@@ -132,4 +132,14 @@ class GameMatchTest {
         assertTrue(rig.written.single().startsWith("Roms/.sources/x1/"), "${rig.written}")
         assertEquals("5", rig.store.match(extra).sgdbId)
     }
+
+    @Test fun a_picked_game_keeps_its_console_until_an_automatic_match_or_another_pick() {
+        val picked = GameMatch().picked(SourceId.SS, "7", 60)
+        assertEquals(60, picked.ssSystem)
+        assertEquals(picked, picked.found(SourceId.SS, "9"))   // a picked id stays, console and all
+        assertEquals(60, picked.pickedOnly()?.ssSystem)
+        assertNull(picked.picked(SourceId.SS, "8").ssSystem)   // picked on the game's own console
+        assertNull(GameMatch(ssId = "1", ssSystem = 60).found(SourceId.SS, "2").ssSystem)
+        assertEquals(60, StoredGameInfo().withMatch(picked).match.ssSystem)
+    }
 }

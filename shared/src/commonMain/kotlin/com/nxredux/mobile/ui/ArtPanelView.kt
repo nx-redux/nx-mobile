@@ -1,5 +1,20 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import com.nxredux.mobile.ui.nx.touchOnly
+import com.nxredux.mobile.ui.nx.NxTouchButtons
+import com.nxredux.mobile.ui.nx.emptyStateButtons
+import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
+import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +75,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.scraper.ScraperSystems
+import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.Hint
@@ -159,18 +177,20 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     val tab = p.current
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         when {
-            tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap)
+            tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap, onHint)
             p.phase == ArtPanelPhase.FETCHING -> ArtPanelMessage("Fetching art…")
             p.phase == ArtPanelPhase.LOADING -> ArtPanelMessage("Looking for pictures…")
             else -> ArtPanelMessage("None found")
         }
     }
     val ready = p.phase == ArtPanelPhase.READY && tab != null
+    // An empty tab shows its ways out (Wrong game?, Search again) in its own middle, so the bar leaves them out.
+    val empty = ready && !p.searching && p.tiles.isEmpty()
     val hints = buildList {
         if (tab != null && (grid.canScrollForward || grid.canScrollBackward)) add(Hint(NxButton.DOWN, "Scroll"))
         if (ready && p.tiles.isNotEmpty()) add(Hint(NxButton.A, "Use"))
-        if (ready) add(Hint(NxButton.X, "Search again"))
-        if (ready && p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
+        if (ready && !empty) add(Hint(NxButton.X, "Search again"))
+        if (ready && !empty && p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
         if (ready && tab?.inUse != null) add(Hint(NxButton.MENU, "Delete"))
         add(Hint(NxButton.B, "Back"))
     }
@@ -179,14 +199,14 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     }
 }
 
-/** The tabs in the in-game menu's look ([MenuTabRow]), the keys that step them ([panelShoulders]) at its right end, as the Details panel's. */
+/** The tabs as the main menu's ([MenuTabRow]: the current word in the accent), the keys that step them ([panelShoulders]) at its right end. */
 @Composable
 private fun ArtTabRow(p: ArtPanel, onTab: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val glyph = HINT_GLYPH_SIZE * nxTextScale()
     val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
-        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER,
+        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER, underline = false,
         hints = { room ->
             if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Shoulders(shoulders, glyph, colors.inkDim)
         },
@@ -209,15 +229,19 @@ private fun Shoulders(shoulders: PanelShoulders, size: Dp, tint: Color) {
 
 /**
  * One tab in a [width] × [height] room, in one scroll: the art in use ([InUseHeader]), the panel's message, then the
- * choices in rows of [artTabColumns], or a line in their place while the art is fetched or read, or "None found".
+ * choices in rows of [artTabColumns]. With none yet, a box filling the room below the art in use: [ArtTabSearching]
+ * while the art is fetched or read, then [ArtTabEmpty] when none was found.
  */
 @Composable
-private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp, height: Dp, onTap: (Int) -> Unit) {
+private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp, height: Dp, onTap: (Int) -> Unit, onHint: (NxButton) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val columns = artTabColumns(tab.slot)
     val ready = p.phase == ArtPanelPhase.READY
-    val message = p.message?.takeIf { ready }
+    // Nothing for this tab yet while the fetch or a source still runs: looking, not empty ("Still looking…" in its place).
+    val looking = tab.tiles.isEmpty() && (!ready || p.searching)
+    // While a source still answers, the spinner tile after the found ones says so ([LookingTile]), not a line.
+    val message = p.message?.takeIf { ready && !looking && it != ArtPanelController.STILL_LOOKING }
     val first = if (message != null) 2 else 1   // the art in use's and the message's items before the tiles
     val focusItem = first + p.focus
     val topItem = if (p.focus < columns) 0 else focusItem   // a first-row tile brings the art in use (and message) too
@@ -268,7 +292,10 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
     val boxWidth = minOf(boxHeight * tab.aspect, gridWidth * IN_USE_MAX_WIDTH_SHARE)
     LazyVerticalGrid(
         GridCells.Fixed(columns), Modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
-        contentPadding = PaddingValues(start = ART_PANEL_GUTTER, end = ART_PANEL_GUTTER + (inner - gridWidth), top = GRID_PAD, bottom = GRID_PAD),
+        // A tab without tiles shows its box across the whole row: the narrower width is only for the tiles.
+        contentPadding = PaddingValues(
+            start = ART_PANEL_GUTTER, end = ART_PANEL_GUTTER + if (tab.tiles.isEmpty()) 0.dp else inner - gridWidth, top = GRID_PAD, bottom = GRID_PAD,
+        ),
         horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP), verticalArrangement = Arrangement.spacedBy(ART_TILE_GAP),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "in-use-${tab.slot}") {
@@ -279,20 +306,127 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
                 Text(m, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
-        val line = when {
-            p.phase == ArtPanelPhase.FETCHING -> "Fetching art…"
-            p.phase == ArtPanelPhase.LOADING -> "Looking for pictures…"
-            tab.tiles.isEmpty() -> "None found"
-            else -> null
+        when {
+            // The room under the art in use (and the message), so the box reaches the bottom without a scroll.
+            tab.tiles.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "box") {
+                val fill = height - GRID_PAD * 2 - boxWidth / tab.aspect - IN_USE_BOTTOM - ART_TILE_GAP - messageRow - 1.dp
+                if (looking) ArtTabSearching(p, tab, fill) else ArtTabEmpty(p, tab, fill, onHint)
+            }
+            else -> {
+                itemsIndexed(tab.tiles, key = { _, t -> t.option.key }) { i, t ->
+                    ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
+                }
+                if (p.searching) item(key = "looking") { LookingTile(tab.aspect) }
+            }
         }
-        if (line != null) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "line") {
-                Text(line, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
-            }
-        } else {
-            itemsIndexed(tab.tiles, key = { _, t -> t.option.key }) { i, t ->
-                ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
-            }
+    }
+}
+
+/** The tab's kind in a sentence: "3D box", "screenshot", "square art". */
+private fun artKindName(tab: ArtTab): String {
+    val name = tab.title.replaceFirstChar { it.lowercase() }
+    return if (tab.slot in ART_WORD_KINDS) "$name art" else name
+}
+
+/** The kinds named by their shape, which read as art kinds only with "art" after them. */
+private val ART_WORD_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
+
+/** The box a tab without tiles shows ([ArtTabSearching], [ArtTabEmpty]): the tiles' look, at least [fill] tall, its content centred. */
+@Composable
+private fun ArtTabBox(fill: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalNxColors.current
+    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = fill.coerceAtLeast(0.dp)).clip(shape).background(colors.pictureGround)
+            .border(1.dp, colors.inkEdge, shape).padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, content = content,
+    )
+}
+
+/** A tab with nothing yet while the art is fetched or the sources asked: a spinner in the accent and what is looked for. */
+@Composable
+private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val body = nxModalSmall()
+    val title = nxModalText()
+    ArtTabBox(fill) {
+        CircularProgressIndicator(
+            Modifier.size((title.value * 1.4f).dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = (title.value * 0.13f).dp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (p.phase == ArtPanelPhase.FETCHING) "Fetching ${artKindName(tab)}…" else "Searching for ${artKindName(tab)}…",
+            color = colors.listText, fontFamily = font, fontSize = title, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("Pictures show here as each source answers.", color = colors.hint, fontFamily = font, fontSize = body, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * After the found ones while a source still answers: a dashed empty tile with an accent spinner and "Looking…" where
+ * the next one lands. Never focused (the d-pad moves over the found ones only), gone once the search ends.
+ */
+@Composable
+private fun LookingTile(aspect: Float) {
+    val colors = LocalNxColors.current
+    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    val corner = with(LocalDensity.current) { NX_TILE_CORNER.dp.toPx() }
+    val edge = colors.inkEdge
+    val title = nxModalText()
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround).drawBehind {
+                val w = 1.dp.toPx()
+                drawRoundRect(
+                    edge, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(corner),
+                    style = Stroke(w * 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                Modifier.size((title.value * 1.2f).dp), color = colors.accent, trackColor = edge, strokeWidth = (title.value * 0.12f).dp,
+            )
+        }
+        Text(
+            "Looking…", Modifier.fillMaxWidth().padding(top = 4.dp), color = colors.inkDim, fontFamily = LocalNxFont.current,
+            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * A tab nothing was found for, in its box ([ArtTabBox]) at least [fill] tall: "No <kind> found", what that means for
+ * the game, and its ways out as buttons: Wrong game? (when the game has a source to pick it on) and Search again.
+ */
+@Composable
+private fun ArtTabEmpty(p: ArtPanel, tab: ArtTab, fill: Dp, onHint: (NxButton) -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val body = nxModalSmall()
+    val hints = buildList {
+        if (p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
+        add(Hint(NxButton.X, "Search again"))
+    }
+    val why = if (p.canPickGame) "No source has one for ${p.title}. If it's the wrong game, pick the right one, or search again later."
+    else "No source has one for ${p.title}. Search again later."
+    ArtTabBox(fill) {
+        Text(
+            "No ${artKindName(tab)} found", color = colors.listText, fontFamily = font, fontSize = nxModalText(),
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            why, Modifier.widthIn(max = 420.dp), color = colors.hint, fontFamily = font, fontSize = body,
+            textAlign = TextAlign.Center, lineHeight = body * 1.35f,
+        )
+        Spacer(Modifier.height(16.dp))
+        // Touch only has no hint bar: the actions are buttons, as an empty page's ([NxEmptyState]).
+        if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
+        else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null) {
+            NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint, scrim = Color.Transparent)
         }
     }
 }
@@ -396,16 +530,20 @@ private fun ArtPanelMessage(text: String) {
 }
 
 /**
- * "Which game is this?" over the panel: the game, its sources (L1 / R1, or a tap on one), then the source's games
- * (name, year, MATCHED on the one the game is matched to now) and "Search another name…" last. A tap on a row picks it
- * ([onTap] with its index, the search row's being the choices' count); B or the scrim goes back. Its hints under the
- * card: A This one, Y Search, B Back, and Scroll while the list runs past its room.
+ * "Which game is this?" over the panel: the game, its sources (L1 / R1, or a tap on one), ScreenScraper's console, then
+ * the source's games (name, year, MATCHED on the one the game is matched to now) and "Search another name…" last. A tap
+ * on a row picks it ([onTap] with its index, the search row's being the choices' count); B or the scrim goes back. Its
+ * hints under the card: A This one, Y Search, B Back, and Scroll while the list runs past its room. While a typed name
+ * waits for its console ([GamePick.consoles]), "Which console?" in its place: the game, then the consoles (A Search).
  */
 @Composable
 private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint: (NxButton) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val rows = g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
+    val consoles = g.consoles
+    val rows = if (consoles != null) ScraperSystems.searchConsoles.map { NxRow(it.name) }
+    else g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
+    val focus = consoles ?: g.focus
     val rowHeight = PICK_ROW * nxTextScale()
     val content = rowHeight * rows.size
     // The list gets what the screen leaves once the card's frame, caption, header lines and hints are counted, so the
@@ -419,12 +557,15 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
         val cap = minOf(PICK_LIST_MAX, room).coerceAtLeast(rowHeight * 2)
         val hints = buildList {
             if (content > cap) add(Hint(NxButton.DOWN, "Scroll"))
-            if (!g.loading) add(Hint(NxButton.A, "This one"))
-            add(Hint(NxButton.Y, "Search"))
+            if (consoles != null) add(Hint(NxButton.A, "Search"))
+            else {
+                if (!g.loading) add(Hint(NxButton.A, "This one"))
+                add(Hint(NxButton.Y, "Search"))
+            }
             add(Hint(NxButton.B, "Back"))
         }
         NxModal(
-            caption = "Which game is this?", kind = ModalKind.MENU, onButton = onHint,
+            caption = if (consoles != null) "Which console?" else "Which game is this?", kind = ModalKind.MENU, onButton = onHint,
             below = {
                 CompositionLocalProvider(LocalNxHintBarStart provides 8.dp, LocalNxHintBarEnd provides 8.dp) {
                     Box(Modifier.onSizeChanged { below = it.height }) { NxHintBar(hints, onHint = onHint, scrim = Color.Transparent) }
@@ -433,23 +574,30 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
         ) {
             Column(Modifier.onSizeChanged { header = it.height }) {
                 Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
-                SourceRow(g, onHint)
-                val status = when {
-                    g.loading -> "Looking…"
-                    g.offline -> "No connection"
-                    g.choices.isEmpty() -> "None found"
-                    else -> null
+                Spacer(Modifier.height(if (consoles != null) 6.dp else 8.dp))
+                if (consoles == null) {
+                    SourceRow(g, onHint)
+                    val on = ScraperSystems.searchConsoles.firstOrNull { it.id == g.system }?.takeIf { g.source == SourceId.SS }
+                    on?.let { Text("On ${it.name}", Modifier.padding(top = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    val status = when {
+                        g.loading -> "Looking…"
+                        g.offline -> "No connection"
+                        g.choices.isEmpty() -> "None found"
+                        else -> null
+                    }
+                    status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
+                    Spacer(Modifier.height(6.dp))
                 }
-                status?.let { Text(it, Modifier.padding(vertical = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall()) }
-                Spacer(Modifier.height(6.dp))
             }
-            NxList(
-                rows, g.focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
-                modifier = Modifier.fillMaxWidth().height(minOf(content, cap)),
-                rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
-                scrollFade = content > cap,
-            )
+            // A fresh list for each step, so the consoles open scrolled to their focus and the games to theirs.
+            key(consoles != null) {
+                NxList(
+                    rows, focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
+                    modifier = Modifier.fillMaxWidth().height(minOf(content, cap)),
+                    rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
+                    scrollFade = content > cap,
+                )
+            }
         }
     }
 }

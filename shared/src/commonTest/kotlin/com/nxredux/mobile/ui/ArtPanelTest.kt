@@ -19,6 +19,7 @@ import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.scraper.OptionImage
 import com.nxredux.mobile.scraper.QuietMatch
+import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.FakeAppSettings
@@ -101,9 +102,10 @@ class ArtPanelTest {
         override val sgdbOn get() = sgdb
         override suspend fun quietMatch(gamePath: String): QuietMatch { calls += "quietMatch"; return match }
         override suspend fun gameSources(gamePath: String) = sources
-        override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult {
-            calls += "choices $source" + (name?.let { " $it" } ?: "")
-            return GameChoicesResult(choices[source].orEmpty(), currentId)
+        override suspend fun gameChoices(gamePath: String, source: String, name: String?, system: Int?): GameChoicesResult {
+            calls += "choices $source" + (name?.let { " $it" } ?: "") + (system?.let { " on $it" } ?: "")
+            // ScreenScraper answers with the console searched, Game Boy (9) being the game's own.
+            return GameChoicesResult(choices[source].orEmpty(), currentId, system = if (source == SourceId.SS) system ?: 9 else null)
         }
         var pickGameGate: CompletableDeferred<Unit>? = null
         override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean { calls += "pickGame"; pickGameGate?.await(); pickedGame = choice; return true }
@@ -480,6 +482,46 @@ class ArtPanelTest {
         assertEquals(2, c.panel.value!!.gamePick!!.focus)
         c.onButton(NxButton.A)
         assertEquals(listOf("Tetris", "Tetris DX"), asked)
+    }
+
+    @Test fun a_name_typed_on_screenscraper_asks_which_console_to_search_it_on() = runTest {
+        val port = FakePort(mixed).apply { sources = listOf(SourceId.SS) }
+        val c = opened(port)
+        c.onButton(NxButton.Y)
+        advanceUntilIdle()
+        assertEquals(9, c.panel.value!!.gamePick!!.system)
+        c.searchName("Tetris DX")
+        val consoles = ScraperSystems.searchConsoles
+        val g = c.panel.value!!.gamePick!!
+        assertEquals(consoles.indexOfFirst { it.id == 9 }, g.consoles)   // on the game's own console
+        assertEquals("choices ${SourceId.SS}", port.calls.last())   // not searched yet
+        c.onButton(NxButton.B)   // back to the game list, nothing searched
+        assertNull(c.panel.value!!.gamePick!!.consoles)
+        assertEquals("choices ${SourceId.SS}", port.calls.last())
+        c.searchName("Tetris DX")
+        val ps4 = consoles.indexOfFirst { it.id == 60 }
+        c.tap(ps4)
+        advanceUntilIdle()
+        assertEquals("choices ${SourceId.SS} Tetris DX on 60", port.calls.last())
+        assertNull(c.panel.value!!.gamePick!!.consoles)
+        assertEquals(60, c.panel.value!!.gamePick!!.system)
+        c.searchName("Tetris")   // the list opens on the console searched last
+        assertEquals(ps4, c.panel.value!!.gamePick!!.consoles)
+        c.onButton(NxButton.UP)
+        c.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertEquals("choices ${SourceId.SS} Tetris on ${consoles[ps4 - 1].id}", port.calls.last())
+    }
+
+    @Test fun a_name_typed_on_steamgriddb_is_searched_at_once() = runTest {
+        val port = FakePort(mixed).apply { sources = listOf(SourceId.SGDB, SourceId.SS) }
+        val c = opened(port)
+        c.onButton(NxButton.Y)
+        advanceUntilIdle()
+        c.searchName("Tetris DX")
+        advanceUntilIdle()
+        assertNull(c.panel.value!!.gamePick!!.consoles)
+        assertEquals("choices ${SourceId.SGDB} Tetris DX", port.calls.last())
     }
 
     @Test fun y_does_nothing_without_sources() = runTest {

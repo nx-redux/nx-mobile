@@ -1246,7 +1246,13 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertNull(r.state.artNameDraft.value)
         assertNull(r.state.textEntry.value)
+        assertNotNull(assertNotNull(r.state.artPanel.value?.gamePick).consoles)    // Which console?, on the pad
+        r.state.onButton(NxButton.DOWN)
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.A)                                               // the game's own console
+        advanceUntilIdle()
         assertEquals(searches + 1, r.http.count("jeuRecherche"))
+        assertTrue(r.http.calls.last { it.contains("jeuRecherche") }.contains("systemeid=12"))
         r.state.onButton(NxButton.UP)                                              // the d-pad moves in the list again
         r.state.onButton(NxButton.DOWN)
         assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).focus)

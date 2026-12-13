@@ -1639,7 +1639,7 @@ class ScrapeEngine(
                     ssStopped = true
                 } else {
                     flush()
-                    val hit = try { ss.androidScreenshot(ref.name) } catch (e: SourceStop) { stop(ss, e); return null }
+                    val hit = try { ss.androidScreenshot(ref.name, withMatch(ref).match) } catch (e: SourceStop) { stop(ss, e); return null }
                     val hits = when (hit) {
                         is AndroidHit.Screenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; ss.androidHits(hit.medias, hit.gameId) }
                         is AndroidHit.NoScreenshot -> { hit.gameId?.let { ids[SourceId.SS] = it }; ss.androidHits(hit.medias, hit.gameId) }

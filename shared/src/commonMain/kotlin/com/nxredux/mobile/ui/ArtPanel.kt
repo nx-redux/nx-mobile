@@ -14,6 +14,7 @@ import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.scraper.OptionImage
 import com.nxredux.mobile.scraper.QuietMatch
+import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.settings.AppSettings
@@ -102,7 +103,8 @@ private fun inUseOf(g: GameEntry, slot: ArtSlot): ContentRef? = when (slot) {
 /**
  * "Which game is this?" over the tabs for one [source] of [sources] (L1 / R1): its [choices], the game's [current] id
  * there, [focus] over the choices then "Search another name…" (at the choices' count), [loading] while asked,
- * [offline] when the source could not be.
+ * [offline] when the source could not be. ScreenScraper's: [system] the console searched; [consoles] the focus in
+ * "Which console?" ([ScraperSystems.searchConsoles]) while a typed name waits for its console (null: not open).
  */
 data class GamePick(
     val source: String,
@@ -112,6 +114,8 @@ data class GamePick(
     val focus: Int,
     val loading: Boolean,
     val offline: Boolean,
+    val system: Int? = null,
+    val consoles: Int? = null,
 )
 
 /**
@@ -217,6 +221,7 @@ internal fun artTileLabel(o: ArtOption): String {
  * X searches every source again, Y opens "Which game is this?", MENU asks to delete the art in use, B closes. In the
  * game list: L1 / R1 switch source, A picks a game (the tabs then read again) or asks for a name on the search row, Y
  * asks for a name ([onAskName] with the name to start from; the answer comes back through [searchName]), B goes back.
+ * On ScreenScraper a typed name then asks "Which console?" to search it on: UP / DOWN, A searches, B goes back.
  */
 class ArtPanelController(
     private val scope: CoroutineScope,
@@ -256,11 +261,15 @@ class ArtPanelController(
     private var sources: List<String> = emptyList()
     /** The name the game list last searched for; null: the game's own. */
     private var askedName: String? = null
+    /** The console ScreenScraper last searched on; null: the game's own. */
+    private var askedSystem: Int? = null
+    /** A name typed on ScreenScraper's list, searched once its console is chosen. */
+    private var typedName: String? = null
 
     /** Opens the panel for [entry]; [fetchFirst]: Fetch art (the game's art is fetched before the list shows). */
     fun open(entry: Listed, fetchFirst: Boolean) {
         load?.cancel(); choosing?.cancel()
-        sources = emptyList(); askedName = null; picksHere = emptyMap()
+        sources = emptyList(); askedName = null; askedSystem = null; picksHere = emptyMap()
         val path = entry.game.path
         _panel.value = ArtPanel(
             path, entry.shown, if (fetchFirst) ArtPanelPhase.FETCHING else ArtPanelPhase.LOADING,
@@ -315,6 +324,16 @@ class ArtPanelController(
     }
 
     private fun onGamePickButton(p: ArtPanel, g: GamePick, b: NxButton) {
+        g.consoles?.let { at ->
+            when (b) {
+                NxButton.B -> _panel.value = p.copy(gamePick = g.copy(consoles = null))
+                NxButton.UP -> if (at > 0) _panel.value = p.copy(gamePick = g.copy(consoles = at - 1))
+                NxButton.DOWN -> if (at < ScraperSystems.searchConsoles.size - 1) _panel.value = p.copy(gamePick = g.copy(consoles = at + 1))
+                NxButton.A -> searchOn(p, g, at)
+                else -> {}
+            }
+            return
+        }
         when (b) {
             NxButton.B -> { choosing?.cancel(); _panel.value = p.copy(gamePick = null) }
             NxButton.L1, NxButton.R1 -> {
@@ -345,6 +364,10 @@ class ArtPanelController(
         val p = _panel.value ?: return
         if (p.confirmDelete != null) return
         p.gamePick?.let { g ->
+            if (g.consoles != null) {
+                if (index in ScraperSystems.searchConsoles.indices) searchOn(p, g, index)
+                return
+            }
             if (g.loading || index !in 0..g.choices.size) return
             _panel.value = p.copy(gamePick = g.copy(focus = index))
             return onButton(NxButton.A)
@@ -355,18 +378,34 @@ class ArtPanelController(
         pick(now, now.tiles[index])
     }
 
-    /** The name typed for the game list ([onAskName]'s answer): its source searched for it. */
+    /**
+     * The name typed for the game list ([onAskName]'s answer): SteamGridDB searched for it, ScreenScraper once
+     * "Which console?" is answered (its focus on the console searched last).
+     */
     fun searchName(name: String) {
         val p = _panel.value ?: return
         val g = p.gamePick ?: return
-        askedName = name.trim().ifEmpty { null }
-        loadChoices(p, g.source)
+        val typed = name.trim().ifEmpty { null }
+        if (g.source != SourceId.SS) {
+            askedName = typed
+            return loadChoices(p, g.source)
+        }
+        typedName = typed
+        val at = ScraperSystems.searchConsoles.indexOfFirst { it.id == g.system }.coerceAtLeast(0)
+        _panel.value = p.copy(gamePick = g.copy(consoles = at))
+    }
+
+    /** The typed name searched on ScreenScraper on console [at] of [ScraperSystems.searchConsoles]. */
+    private fun searchOn(p: ArtPanel, g: GamePick, at: Int) {
+        askedName = typedName
+        askedSystem = ScraperSystems.searchConsoles[at].id
+        loadChoices(p.copy(gamePick = g.copy(consoles = null)), SourceId.SS)
     }
 
     private fun askName(p: ArtPanel) { onAskName(askedName ?: p.title) }
 
     private fun openGamePick(p: ArtPanel, source: String) {
-        askedName = null
+        askedName = null; askedSystem = null
         loadChoices(p.copy(gamePick = GamePick(source, sources, emptyList(), null, 0, loading = true, offline = false)), source)
     }
 
@@ -377,13 +416,14 @@ class ArtPanelController(
         choosing?.cancel()
         _panel.value = p.copy(gamePick = g.copy(source = source, choices = emptyList(), current = null, focus = 0, loading = true, offline = false))
         val name = askedName
+        val system = askedSystem.takeIf { source == SourceId.SS }
         choosing = scope.launch {
-            val r = tryOrAny({ null }) { port.gameChoices(path, source, name) }
+            val r = tryOrAny({ null }) { port.gameChoices(path, source, name, system) }
             _panel.update { now ->
                 val at = now?.gamePick?.takeIf { now.gamePath == path && it.source == source } ?: return@update now
                 val choices = r?.choices.orEmpty()
                 now.copy(gamePick = at.copy(
-                    choices = choices, current = r?.current, loading = false, offline = r == null || r.offline,
+                    choices = choices, current = r?.current, loading = false, offline = r == null || r.offline, system = r?.system ?: system,
                     focus = choices.indexOfFirst { it.id == r?.current }.coerceAtLeast(0),
                 ))
             }
