@@ -126,7 +126,7 @@ private fun GameListCarousel(
             }
             return@BoxWithConstraints
         }
-        if (carouselLeftAnchored(area, LocalDroppedRowRoom.current)) {
+        if (carouselLeftAnchored(area, LocalCarouselBoxSlack.current)) {
             // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
             val leftNameSize = nxLeftNameSize()
             val leftInfoSize = nxStackInfoSize()

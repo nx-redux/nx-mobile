@@ -31,17 +31,27 @@ class LeftCarouselPlaceTest {
         for (h in listOf(box(411f), 287f, 312f, box(480f), box(800f))) assertFalse(carouselLeftAnchored(h), "box $h")
     }
 
-    // Without its hints row (hints off, touch, the pad hidden) a box is read as with it: the small screen stays
-    // left-anchored, a phone sideways stays centred.
-    @Test fun the_hints_row_never_switches_the_layout() {
-        val small = HomeUnits(HomeFace.HANDHELD, cols = 6, unit = 60f, gap = 8f, insetStart = 16f, insetEnd = 16f, w = smallW, h = 320f, edge = 8f, hints = false)
-        val dropped = homeDroppedRowRoom(small, hasTools = false)
-        assertEquals(small.edge + MENU_TAB_ROW_HEIGHT.value - HOME_EMPTY_ROW_EDGE, dropped, 1e-3f)
-        assertEquals(0f, homeDroppedRowRoom(small.copy(hints = true), hasTools = false), 1e-3f)
-        assertEquals(0f, homeDroppedRowRoom(small, hasTools = true), 1e-3f)   // tools keep the row
-        assertTrue(carouselLeftAnchored(smallBox + dropped, dropped))
-        assertFalse(carouselLeftAnchored(smallBox + dropped))
-        assertFalse(carouselLeftAnchored(box(411f) + dropped, dropped))
+    // Every chrome a screen can have reads as a controller's (no edge, hints and top row in): a controller, the pad
+    // or a Layouts toggle coming or going never switches the layout. The small screen stays left-anchored, a phone
+    // sideways centred.
+    @Test fun the_chrome_never_switches_the_layout() {
+        for ((w, h, left) in listOf(Triple(smallW, 320f, true), Triple(860f, 411f, false), Triple(840f, 360f, false))) {
+            val chromes = listOf(
+                HomeFrame(w, h, false),                                   // a controller
+                HomeFrame(w, h, false, edge = SCREEN_EDGE, hints = false), // touch only
+                HomeFrame(w, h, false, hints = false),                    // Button hints off
+                HomeFrame(w, h, false, hints = false, topRow = false),    // the tab words off too
+            )
+            for (f in chromes) {
+                val u = homeUnits(f)
+                val area = homeViewBottom(u, hasTools = false) - homeUntitledTop(u)
+                assertEquals(box(h), area - homeCarouselBoxSlack(u, hasTools = false), 1e-3f, "$f")
+                assertEquals(left, carouselLeftAnchored(area, homeCarouselBoxSlack(u, hasTools = false)), "$f")
+            }
+        }
+        val touch = homeUnits(HomeFrame(smallW, 320f, false, edge = SCREEN_EDGE, hints = false))
+        assertEquals(0f, homeCarouselBoxSlack(homeUnits(HomeFrame(smallW, 320f, false)), hasTools = false), 1e-3f)
+        assertTrue(homeCarouselBoxSlack(touch, hasTools = true) < homeCarouselBoxSlack(touch, hasTools = false))   // tools keep the row
     }
 
     // The selected card fills the box less its margins (held to half the width, then centred), at the

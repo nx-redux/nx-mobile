@@ -129,7 +129,7 @@ internal fun HomeCarouselScreen(
         val box = if (tv) tvCarouselBox(u) else carouselBox(u, strip.isNotEmpty())
         val rowFocused = { selection() < end }
         // No ring on the cards: the centre one is the selection; each keeps its grey hairline ([LocalHomeRing]).
-        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalDroppedRowRoom provides if (tv) 0f else homeDroppedRowRoom(u, strip.isNotEmpty())) {
+        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u, strip.isNotEmpty())) {
         if (art.card) {
             val tiles = remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } }
             if (across) NxCarouselStack(
@@ -182,15 +182,21 @@ private fun homeCardDrawing(content: @Composable () -> Unit): @Composable () -> 
 internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean =
     row != null && (tabMenu || row != MainRow.PickAGame)
 
-/** dp a Carousel's box on Home's frame gains when its bottom row is dropped ([homeViewBottom]: no tools, no hints). */
-internal fun homeDroppedRowRoom(u: HomeUnits, hasTools: Boolean): Float =
-    homeViewBottom(u, hasTools) - homeViewBottom(u.copy(hints = true), hasTools)
+/**
+ * dp a Carousel's box on Home's frame ([carouselBox]) is taller than with a controller's chrome: no screen edge, the
+ * hints row and the top row in. Touch-only adds the edge top and bottom but drops the hints row; Button hints off or
+ * the tab words off drop a row too.
+ */
+internal fun homeCarouselBoxSlack(u: HomeUnits, hasTools: Boolean): Float {
+    val ref = u.copy(edge = 0f, hints = true, topRow = true)
+    return (homeViewBottom(u, hasTools) - homeUntitledTop(u)) - (homeViewBottom(ref, hasTools) - homeUntitledTop(ref))
+}
 
 /**
- * The [homeDroppedRowRoom] of the Carousel box around, so the left-anchored test ([carouselLeftAnchored]) reads the box
- * as with its hints row: hints come and go with a controller or the on-screen pad, and the layout must not.
+ * The [homeCarouselBoxSlack] of the Carousel box around, so the left-anchored test ([carouselLeftAnchored]) reads every
+ * box as with a controller's chrome: a controller, the on-screen pad and the Layouts toggles come and go, the layout must not.
  */
-val LocalDroppedRowRoom = compositionLocalOf { 0f }
+val LocalCarouselBoxSlack = compositionLocalOf { 0f }
 
 /** A Carousel's box on Home's frame: from just under the tab words ([homeUntitledTop]) to the bottom row's top ([homeViewBottom]). */
 internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =

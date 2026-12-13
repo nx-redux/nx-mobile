@@ -592,7 +592,7 @@ fun NxBackdrop(
             }
             return@BoxWithConstraints
         }
-        if (games != null && carouselLeftAnchored(maxHeight.value, LocalDroppedRowRoom.current)) {
+        if (games != null && carouselLeftAnchored(maxHeight.value, LocalCarouselBoxSlack.current)) {
             LeftCutOutRow(
                 games, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
                 layoutKey, maxHeight.value, maxWidth.value, constraints.maxWidth, itemOverride, grey,
