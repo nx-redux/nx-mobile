@@ -86,7 +86,14 @@ def main():
     text = open(licenses).read()
     head = text[:text.index(SECTION)] if SECTION in text else text.rstrip("\n") + "\n\n"
     out = os.path.join(SHADERS, "slang")
-    kept = {p: open(os.path.join(out, p), "rb").read() for p in re.findall(r"`slang/([^`]+)`", head) if os.path.isfile(os.path.join(out, p))}
+    listed = re.findall(r"`slang/([^`]+)`", head)
+    missing = [p for p in listed if not os.path.isfile(os.path.join(out, p))]
+    if missing:
+        raise SystemExit("LICENSES.md lists files added by hand that are not there: %s" % ", ".join(missing))
+    clashing = sorted(set(listed) & {native.get(p, p) for p in seen})
+    if clashing:
+        raise SystemExit("files added by hand that the library also brings: %s" % ", ".join(clashing))
+    kept = {p: open(os.path.join(out, p), "rb").read() for p in listed}
     if os.path.isdir(out):
         shutil.rmtree(out)
     for path, data in kept.items():
