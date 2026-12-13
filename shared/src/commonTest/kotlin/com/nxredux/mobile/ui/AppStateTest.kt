@@ -8854,7 +8854,7 @@ class AppStateTest {
         assertNull(state.downloadPlayAsk.value)
         assertEquals(setOf("3DS"), settings.downloadPlayOff)
         assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))   // back on the menu, the console gone
-        assertEquals("3DS Download Play is off. Turn it back on in Settings → Emulators.", state.notice.value)
+        assertEquals("3DS Download Play is off.", state.notice.value)
     }
 
     @Test fun b_closes_the_download_play_question_unanswered_so_it_asks_again() = runTest {

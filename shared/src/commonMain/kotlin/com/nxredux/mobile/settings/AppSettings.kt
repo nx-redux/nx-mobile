@@ -628,7 +628,7 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
-     * Console tags ("NDS", "3DS") whose Download Play is off (Settings → Emulators): no Download Play row, and no empty
+     * Console tags ("NDS", "3DS") whose Download Play is off (Settings → Emulation): no Download Play row, and no empty
      * console for it. Defaulted, like [debugLog].
      */
     var downloadPlayOff: Set<String>

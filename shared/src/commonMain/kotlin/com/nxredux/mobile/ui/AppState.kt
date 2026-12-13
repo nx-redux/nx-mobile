@@ -1683,7 +1683,7 @@ class AppState(
     /** The consoles as last offered ([offerSystems]), before the empty Download Play consoles join them. */
     private var scannedSystems: List<SystemFolder> = emptyList()
 
-    /** [tag]'s ("NDS", "3DS") Download Play row shows: this platform has it and Settings → Emulators has it on. */
+    /** [tag]'s ("NDS", "3DS") Download Play row shows: this platform has it and Settings → Emulation has it on. */
     private fun downloadPlayOn(tag: String): Boolean = when (tag) {
         "NDS" -> deps.ndsDownloadPlay
         "3DS" -> deps.n3dsDownloadPlay
@@ -2808,8 +2808,8 @@ class AppState(
     fun dismissDownloadPlayAsk() { _downloadPlayAsk.value = null }
 
     /**
-     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulators turns it back on), its
-     * empty console leaves the menu (its open list goes back), and a notice says where the switch is. Ignored in the
+     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulation turns it back on), its
+     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the
      * dialog's first [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
      */
     fun answerDownloadPlay(keep: Boolean) {

@@ -9,15 +9,15 @@ import com.nxredux.mobile.library.SystemFolder
 data class DownloadPlayAsk(val tag: String, val focus: Int = 0) {
     val console: String get() = shortName(tag)
     val title: String get() = "Keep Download Play?"
-    val text: String get() = "You have no $console games. Keep the $console console here so you can join a friend's Download Play game?"
-    /** The notice after Hide: where the switch is. */
-    val hidden: String get() = "$console Download Play is off. Turn it back on in Settings → Emulators."
+    val text: String get() = "You have no $console games. Keep the $console console here so you can join a friend's Download Play game? " +
+        "If you hide it, you can turn it back on in Settings → Emulation."
+    val hidden: String get() = "$console Download Play is off."
 
     companion object {
         const val KEEP = "Keep"
         const val HIDE = "Hide"
 
-        /** "DS" or "3DS", as the Emulators page's switches are named. */
+        /** "DS" or "3DS", as the Emulation page's switches are named. */
         fun shortName(tag: String): String = if (tag == "3DS") "3DS" else "DS"
 
         /**
@@ -32,7 +32,7 @@ data class DownloadPlayAsk(val tag: String, val focus: Int = 0) {
 
         val TAGS = listOf("NDS", "3DS")
 
-        /** The Emulators page's label for [tag]'s switch. */
+        /** The Emulation page's label for [tag]'s switch. */
         fun switchLabel(tag: String): String = "${shortName(tag)} Download Play"
     }
 }
