@@ -2383,7 +2383,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         // Presses while the menu is open never claim a slot.
         const val PLAYERS_FOOTER = "Close the menu, then press a button\non a new controller to join."
         const val ADJUST_BUTTONS_LABEL = "Adjust buttons"
-        const val NO_LOCKED = "Everything unlocked."
+        const val NO_LOCKED = "Everything unlocked.\nTurn off Locked only to see them all."
         /** A layout row the pad skin ignores ([layoutLocked]): its line and its info. */
         const val LAYOUT_SKIN_LINE = "The pad skin places the screens"
         const val AT_LAUNCH_LINE = "Change in Game Settings: applies the next time the game starts"

@@ -1711,7 +1711,7 @@ class InGameMenuModelTest {
         m.intoAchievements()
         m.press(NxButton.Y)
         assertEquals(emptyList(), m.panelState().achievements)
-        assertEquals("Everything unlocked.", m.panelState().achievementsEmptyText)
+        assertEquals(InGameMenuModel.NO_LOCKED, m.panelState().achievementsEmptyText)
         assertEquals(PanelFocus.Tabs, m.state.panelFocus)                       // no row left: the tab row
         assertNull(m.press(NxButton.X))                                         // no row to mute
         assertNull(m.press(NxButton.A))                                         // the tab row opens nothing

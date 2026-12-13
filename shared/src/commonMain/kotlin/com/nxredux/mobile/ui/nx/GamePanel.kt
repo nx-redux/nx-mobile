@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -564,6 +566,25 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
 }
 
 /** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
+/**
+ * A tab with no rows: its [text] in the empty box ([NxEmptyBox]) filling the tab, the first line its title and the rest
+ * under it (how to get some); [loading]: the rows are still coming, a spinner over the title.
+ */
+@Composable
+private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
+    val modifier = Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight()
+    if (!loading) {
+        NxEmptyBoxMessage(text.substringBefore('\n'), text.substringAfter('\n', ""), modifier, titleSize = GP_LABEL_SIZE, bodySize = GP_SMALL_SIZE)
+        return
+    }
+    val colors = LocalNxColors.current
+    NxEmptyBox(modifier) {
+        CircularProgressIndicator(Modifier.size(22.dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = 2.5.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
     val colors = LocalNxColors.current
@@ -612,7 +633,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
         return
     }
     if (state.achievements.isEmpty()) {
-        CentredNote(state.achievementsEmptyText, Modifier.fillMaxSize().padding(start = GP_GUTTER, end = GP_GUTTER, bottom = bottom), GP_SMALL_SIZE)
+        PanelEmptyBox(state.achievementsEmptyText, bottom)
         return
     }
     PanelLazyList(focused, bottom) {
@@ -656,12 +677,7 @@ private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, 
 @Composable
 private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     if (cheats.isEmpty()) {
-        // Its first line says there are none, the rest how to add some: the box's title and its words.
-        NxEmptyBoxMessage(
-            empty.substringBefore('\n'), empty.substringAfter('\n', ""),
-            Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight(),
-            titleSize = GP_LABEL_SIZE, bodySize = GP_SMALL_SIZE,
-        )
+        PanelEmptyBox(empty, bottom)
         return
     }
     // Item indices are the focus indices and the cheats' own (no header item).
@@ -691,7 +707,7 @@ private fun PatchesTab(
     patches: List<PatchRow>, empty: String, reset: Boolean, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit,
 ) {
     if (patches.isEmpty()) {
-        CentredNote(empty, Modifier.fillMaxSize().padding(start = GP_GUTTER, end = GP_GUTTER, bottom = bottom), GP_SMALL_SIZE)
+        PanelEmptyBox(empty, bottom, loading = empty == GamePanelModel.LOADING_PATCHES)
         return
     }
     // Item indices are the focus indices: the rows, then the Reset game row.
