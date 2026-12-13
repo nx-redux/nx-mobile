@@ -1,5 +1,15 @@
 # TODO list
 
+## Arcade logo (feat/arcade-logo): checks and matching changes owed
+
+Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
+(nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
+
+- [ ] Nova, still to look at: Consoles Grid / List / Backdrop layouts, the game panel and the top picture (dual-screen
+      attachment was off).
+- [ ] Docs screenshots still showing the Final Burn Neo logo, retake on the Fold after this merges:
+      `consoles-carousel-vertical.webp`, `consoles-carousel.webp`, `consoles-grid.webp` (and the main-menu.md caption).
+
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
 Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the
