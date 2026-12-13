@@ -275,6 +275,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var saveOnQuit: Boolean by bool(KEY_SAVE_ON_QUIT, true)
 
     override var aResumes: Boolean by bool(KEY_A_RESUMES, true)
+    override var downloadPlayOff: Set<String>
+        get() = prefs.getStringSet(KEY_DOWNLOAD_PLAY_OFF, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_DOWNLOAD_PLAY_OFF, value.toSet()) }
+    override var downloadPlayAsked: Set<String>
+        get() = prefs.getStringSet(KEY_DOWNLOAD_PLAY_ASKED, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_DOWNLOAD_PLAY_ASKED, value.toSet()) }
 
     override var playerName: String
         get() = prefs.getString(KEY_PLAYER_NAME, "").orEmpty()
@@ -535,6 +541,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SCREEN_CARE = "screen_care"
         private const val KEY_SAVE_ON_QUIT = "save_on_quit"
         private const val KEY_A_RESUMES = "a_resumes"
+        private const val KEY_DOWNLOAD_PLAY_OFF = "download_play_off"
+        private const val KEY_DOWNLOAD_PLAY_ASKED = "download_play_asked"
         private const val KEY_SAVE_FORMAT = "save_format"
         private const val KEY_STATE_FORMAT = "state_format"
         private const val KEY_USE_EXTRACTED_FILE_NAME = "use_extracted_file_name"

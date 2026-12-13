@@ -628,6 +628,19 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
+     * Console tags ("NDS", "3DS") whose Download Play is off (Settings → Emulation): no Download Play row, and no empty
+     * console for it. Defaulted, like [debugLog].
+     */
+    var downloadPlayOff: Set<String>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
+    /** Console tags whose "Keep Download Play?" question was answered (or whose switch was set), so it is not asked again. Defaulted, like [debugLog]. */
+    var downloadPlayAsked: Set<String>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
+    /**
      * Settings → Emulation → A resumes (default on): A on a game with a save state continues from it. Off: A starts it
      * fresh, and its menu's Resume continues instead. Defaulted, like [debugLog].
      */

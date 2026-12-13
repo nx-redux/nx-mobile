@@ -4,7 +4,7 @@ Usage: make_art.py <ds art dir> <client capture.png> <out dir>
 
 Kept from the DS art: the case and its paper cover. Replaced: the title (3DS Download Play), the
 DS menu's Download Play tile and the DS Lite (our own two-handheld icon and a plain handheld showing our client),
-and the spine. No screenshot: the row shows the generated picture a game without one gets. The client capture is a phone screenshot of the client; its top screen is found by its black margin.
+and the spine. The 2D box, screenshot and tile art: tools/download-play-tile-art. The client capture is a phone screenshot of the client; its top screen is found by its black margin.
 Fonts are macOS's (Arial Rounded Bold, Avenir Next), as the DS art's.
 """
 import sys
@@ -85,10 +85,9 @@ def client_top(capture):
     return band.crop((x0, 0, x0 + sw, top_h))
 
 
-# --- 2D box: the DS cover's size and grid paper (redrawn as the DS art draws it), a plain white strip, a new title
-# and our icon in place of the DS menu tile
-ds2d = Image.open(f'{DS}/boxart2d.png').convert('RGB')
-strip_w = next(x for x in range(ds2d.width) if ds2d.getpixel((x, ds2d.height // 2))[0] < 250)
+# --- The case's cover, on the 3D box only: the DS case cover's size with its plain white spine strip, grid paper, a
+# new title and our icon. The 2D box art is the tall one from tools/download-play-tile-art.
+COVER_SIZE, strip_w = (514, 458), 64
 
 
 def menu_paper(size, cell):
@@ -108,16 +107,15 @@ def menu_paper(size, cell):
     return im
 
 
-cover = Image.new('RGB', ds2d.size, (255, 255, 255))
-cover.paste(menu_paper((ds2d.width - strip_w, ds2d.height), 64), (strip_w, 0))
+cover = Image.new('RGB', COVER_SIZE, (255, 255, 255))
+cover.paste(menu_paper((COVER_SIZE[0] - strip_w, COVER_SIZE[1]), 64), (strip_w, 0))
 d = ImageDraw.Draw(cover)
-d.line([(strip_w - 1, 0), (strip_w - 1, ds2d.height)], fill=(225, 225, 225), width=2)
-cx = strip_w + (ds2d.width - strip_w) / 2
+d.line([(strip_w - 1, 0), (strip_w - 1, COVER_SIZE[1])], fill=(225, 225, 225), width=2)
+cx = strip_w + (COVER_SIZE[0] - strip_w) / 2
 centered(d, cx, 46, '3DS Download Play', font(ROUNDED, 38), INK, 6, (255, 255, 255))
 icon = halo(pair_icon(120), 6)
 cover.paste(icon, (int(cx - icon.width / 2), 150), icon)
 centered(d, cx, 372, 'Play together from one Game Card', font(AVENIR, 21, 2), (70, 70, 70), 4, (255, 255, 255))
-cover.save(f'{OUT}/boxart2d.png')
 
 
 
