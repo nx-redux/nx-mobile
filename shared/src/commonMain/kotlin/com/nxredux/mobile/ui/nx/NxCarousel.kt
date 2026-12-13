@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.ui.unit.Dp
 import com.nxredux.mobile.ui.screenFrame
+import com.nxredux.mobile.ui.smallScreen
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -127,7 +128,7 @@ private fun GameListCarousel(
             }
             return@BoxWithConstraints
         }
-        if (carouselLeftAnchored(area)) {
+        if (carouselLeftAnchored(area, smallScreen())) {
             // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
             val leftNameSize = nxCardTitleSize() * LEFT_NAME_SHARE
             val leftInfoSize = nxCardTitleSize() * STACK_INFO_SHARE

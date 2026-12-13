@@ -249,8 +249,11 @@ internal const val LEFT_CARD_MAX_SHARE = 0.5f
  */
 internal val LEFT_PEEK: Float get() = NX_SCROLL_FADE.value + 8f
 
-/** Whether a game list Carousel in a box [areaDp] tall is left-anchored ([CAROUSEL_LEFT_BOX_MAX]). */
-internal fun carouselLeftAnchored(areaDp: Float): Boolean = areaDp < CAROUSEL_LEFT_BOX_MAX
+/**
+ * Whether a game list Carousel in a box [areaDp] tall is left-anchored ([CAROUSEL_LEFT_BOX_MAX]). A [smallScreen] always
+ * is: without its hints row (hints off, or touch with no controller) its box grows past the cut-off.
+ */
+internal fun carouselLeftAnchored(areaDp: Float, smallScreen: Boolean = false): Boolean = smallScreen || areaDp < CAROUSEL_LEFT_BOX_MAX
 
 /**
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),

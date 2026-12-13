@@ -31,6 +31,14 @@ class LeftCarouselPlaceTest {
         for (h in listOf(box(411f), 287f, 312f, box(480f), box(800f))) assertFalse(carouselLeftAnchored(h), "box $h")
     }
 
+    // A small screen stays left-anchored without its hints row (touch, no controller), whose box grows past the cut-off.
+    @Test fun a_small_screen_without_hints_stays_left_anchored() {
+        val noHints = 320f - MENU_TAB_ROW_HEIGHT.value
+        assertFalse(carouselLeftAnchored(noHints))
+        assertTrue(carouselLeftAnchored(noHints, smallScreen = true))
+        assertFalse(carouselLeftAnchored(411f - MENU_TAB_ROW_HEIGHT.value, smallScreen = false))
+    }
+
     // The selected card fills the box less its margins (held to half the width, then centred), at the
     // page inset; the caption starts beside it, under its top; the side cards all one size, their bottoms on its bottom.
     @Test fun the_small_screens_places() {
