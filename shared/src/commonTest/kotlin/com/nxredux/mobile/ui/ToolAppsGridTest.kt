@@ -49,6 +49,14 @@ class ToolAppsGridTest {
         assertTrue(toolAppDimmed(drawer = false, hidden))
     }
 
+    // A hidden drawer app fades further than a picker app not yet added.
+    @Test fun hiddenDrawerAppsFadeFurtherThanPickerApps() {
+        val hidden = ToolAppRow("b", "B", shown = false, hidden = true)
+        assertEquals(0.25f, toolAppAlpha(drawer = true, hidden))
+        assertEquals(0.5f, toolAppAlpha(drawer = false, hidden))
+        assertEquals(1f, toolAppAlpha(drawer = true, ToolAppRow("a", "A", shown = true)))
+    }
+
     // An empty drawer whose apps are all hidden says so and offers X; otherwise nothing else is installed.
     @Test fun anEmptyDrawerOffersHiddenApps() {
         assertEquals("Every app is hidden", toolAppsEmpty(drawer = true, hasHidden = true).title)

@@ -89,7 +89,8 @@ internal const val TOOL_APPS_MIN_TILE = 80f      // a tile's narrowest width, dp
 internal const val TOOL_APPS_SMALL_MIN_TILE = 64f   // the Tools tab grid's on a small screen ([com.nxredux.mobile.ui.nx.toolsGridUnits])
 internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its tile's width
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
-private const val TOOL_APPS_HIDDEN_ALPHA = 0.5f // a hidden app's icon and name: dimmed
+private const val TOOL_APPS_UNPICKED_ALPHA = 0.5f // a picker app not yet in the console
+internal const val TOOL_APPS_HIDDEN_ALPHA = 0.25f // a hidden app in the drawer: fainter, so it reads as gone
 
 /** The grid's hints: the drawer leads with Y (icon style) and X (hidden apps, [showHidden] in view). */
 internal fun toolAppsHints(drawer: Boolean, showHidden: Boolean): List<Hint> =
@@ -110,6 +111,12 @@ internal fun toolAppBadged(drawer: Boolean, app: ToolAppRow): Boolean = !drawer 
 
 /** Faded: a hidden app in the drawer, an app outside the console in the games picker. */
 internal fun toolAppDimmed(drawer: Boolean, app: ToolAppRow): Boolean = if (drawer) app.hidden else !app.shown
+
+internal fun toolAppAlpha(drawer: Boolean, app: ToolAppRow): Float = when {
+    !toolAppDimmed(drawer, app) -> 1f
+    drawer -> TOOL_APPS_HIDDEN_ALPHA
+    else -> TOOL_APPS_UNPICKED_ALPHA
+}
 
 /** How many picker tiles of at least [TOOL_APPS_MIN_TILE] fit a body [widthDp] wide less its side insets ([sides], both together); one at least. */
 internal fun toolAppsColumns(widthDp: Float, sides: Float): Int =
@@ -218,7 +225,7 @@ private fun ToolAppsGrid(
             ) {
                 itemsIndexed(apps, key = { _, app -> app.id }) { i, app ->
                     // A tap selects a tile; a tap on the selected one acts as A does; a long press opens the drawer's menu.
-                    ToolAppTile(app, lit = i == selectedIndex, tileW, dim = toolAppDimmed(drawer, app), badge = toolAppBadged(drawer, app), original, onLongPress = onLongPress?.let { f -> { f(i) } }) {
+                    ToolAppTile(app, lit = i == selectedIndex, tileW, dim = toolAppAlpha(drawer, app), badge = toolAppBadged(drawer, app), original, onLongPress = onLongPress?.let { f -> { f(i) } }) {
                         nxTap(i, i == selectedIndex, tapOpens(i), onSelect, onOpen)
                     }
                 }
@@ -233,7 +240,7 @@ private fun ToolAppsGrid(
  * so the lit tile keeps its plate, ringed in the accent, its name in the accent.
  */
 @Composable
-private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolean, badge: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
+private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float, badge: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val filled = lit && !original
     val content = when { filled -> colors.onAccent; lit -> colors.accent; else -> colors.listText }
@@ -245,7 +252,7 @@ private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Boolea
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, onLongClick = onLongPress, onClick = onTap),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(if (dim) TOOL_APPS_HIDDEN_ALPHA else 1f),   // role: a hidden app, dimmed
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(dim),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (original) ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
