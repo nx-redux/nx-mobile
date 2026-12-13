@@ -162,7 +162,8 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
       NX keyboard opens there and the hint bars step aside.
 - [ ] Docs screenshot (nx-redux-docs): a new Change art picture for docs/mobile/artwork.md (the old one-page panel's
-      was removed in docs/change-art-refresh).
+      was removed in docs #118).
+- [ ] Device check of #312's accent tab rows (in-game menu with and without tab focus, Details, RetroAchievements).
 
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
@@ -175,9 +176,10 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
       the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
       (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
-- [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Reset
-      artwork by kind, square art in Grid and Carousel; the docs Carousel pictures re-captured after the device review.
-      (Change art tabs, Which game is this? and Delete: in docs/change-art-refresh.)
+- [x] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key, SteamGridDB art, Reset artwork by kind,
+      Optimize images) in docs #119; Change art tabs, Which game is this? and Delete in docs #118.
+- [ ] Docs pictures: a new Artwork Settings picture (removed in docs #119), the first-setup Fetch artwork picture (still
+      shows a TheGamesDB row), and the docs Carousel pictures re-captured after the device review.
 - [ ] Minor follow-ups from review: the Fetch missing count can exceed what a bulk run queues (counts ignore deleted
       and picked kinds); the ScreenScraper game list shows its first name with no region preference; a deleted 2D box
       stops a missing 3D box being fetched; the tip's key prompt returns to Settings on B.

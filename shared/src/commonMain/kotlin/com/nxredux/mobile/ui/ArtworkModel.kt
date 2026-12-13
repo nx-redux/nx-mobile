@@ -36,7 +36,7 @@ internal val SGDB_TIP_BUTTONS = listOf("Add key", "Not now")
 
 data class ArtworkRow(val action: ArtworkAction, val label: String)
 
-/** A main-menu console group on Fetch by console / Reset artwork: its name, its tags and how many of its games lack art. */
+/** A main-menu console group on Fetch by console: its name, its tags and how many of its games lack art. */
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
 /**

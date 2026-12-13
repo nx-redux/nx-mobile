@@ -407,7 +407,7 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
     )
     ArtworkSettingKind.RESET -> quiet(
         "Delete art the app fetched",
-        "Delete art the app fetched, for every console or one. Art you added yourself is kept.",
+        "Delete art the app fetched, one kind or all of it, for every console. Art you added yourself is kept.",
     )
     ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
 }
