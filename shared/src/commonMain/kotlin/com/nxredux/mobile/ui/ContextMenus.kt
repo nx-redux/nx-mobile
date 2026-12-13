@@ -130,7 +130,7 @@ object ContextMenus {
      * Settings (a game with a core), then Emulator (multi-emulator consoles) or Console (Unassigned: no pin, no collection,
      * no Game Settings, since the game cannot launch). Recently Played: Remove only, after the lead items. A collection:
      * the console items plus Remove from collection. A search list: a collection's items without Remove from collection.
-     * Hidden: none (A unhides). The Android games console: Pin or Unpin, then the art item (Settings › Library › Android
+     * Hidden: none (A unhides). The Android games console: Pin or Unpin, Rename, then the art item (Settings › Library › Android
      * games is the only way out of the console; [pinned]: in the Android pins).
      * [netplay]: the platform has Wi-Fi netplay, so Netplay follows the lead items for a game whose tag has it.
      * [art]: an enabled art source knows the game, so Fetch art (no art yet) or Change art (it has art) follows Game Settings
@@ -149,7 +149,7 @@ object ContextMenus {
         val below = netplay && !netplayLeads && hasNetplay(entry)
         return when (source) {
         is ListSource.Console -> when {
-            source.system.android -> listOfNotNull(if (pinned) unpin else pin, artItem(art))
+            source.system.android -> listOfNotNull(if (pinned) unpin else pin, rename, artItem(art))
             source.system.unassigned -> listOf(hide, rename, ContextItem(ContextKind.CONSOLE, "Console"))
             else -> libraryItems(lead, entry, pinned, below, art)
         }
@@ -160,7 +160,7 @@ object ContextMenus {
         is ListSource.Filtered -> itemsFor(source.parent, entry, pinned, art, netplay, canResume, netplayLeads, aResumes)   // its list's own
         // Every console's games: a ROM's items are a search's, an Android game's those of the Android console's list.
         ListSource.AllGames ->
-            if (entry.system.android) listOfNotNull(if (pinned) unpin else pin, artItem(art))
+            if (entry.system.android) listOfNotNull(if (pinned) unpin else pin, rename, artItem(art))
             else itemsFor(ListSource.Search(""), entry, pinned, art, netplay, canResume, netplayLeads, aResumes)
         ListSource.Hidden -> emptyList()   // A unhides directly
         }

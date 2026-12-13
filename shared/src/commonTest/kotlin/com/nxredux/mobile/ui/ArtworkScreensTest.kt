@@ -120,6 +120,7 @@ class ArtworkScreensTest {
         fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
         zeldaShot: Boolean = true,   // Zelda's hand-placed screenshot
         unmounted: Boolean = false,   // the extra folder's volume is out
+        ownKeyboard: Boolean = false,   // the NX keyboard types prompts, as on a handheld
     ): Rig {
         val fake = FakeRomsSource(
             dirs = mapOf(
@@ -173,6 +174,7 @@ class ArtworkScreensTest {
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
                 launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
                 arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
+                ownKeyboard = ownKeyboard,
             ),
             scope,
         )
@@ -1220,6 +1222,44 @@ class ArtworkScreensTest {
         assertEquals("A kart race.", r.state.gameMeta.value.values.single().synopsis)
     }
 
+    @Test fun search_another_name_types_on_the_nx_keyboard() = runTest {
+        val r = rig(info = true, ownKeyboard = true)
+        r.http.on("jeuRecherche", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeux":[{"id":"9","noms":[{"region":"us","text":"Mario Kart"}],"medias":[]}]}}""",
+        ))
+        r.state.openConsole("GBA")
+        advanceUntilIdle()
+        r.state.onButton(NxButton.MENU)
+        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
+        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.Y)
+        advanceUntilIdle()
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).choices.size)
+        r.state.onButton(NxButton.Y)                                               // Search another name…
+        val entry = assertNotNull(r.state.textEntry.value)
+        assertEquals("Search another name", entry.fields.single().label)
+        assertTrue(r.state.textEntryOpen)                                          // the hint bars step aside, the second screen's keyboard can open
+        val searches = r.http.count("jeuRecherche")
+        r.state.keyboardType(" 2")
+        r.state.onButton(NxButton.START)                                           // the keyboard's Done
+        advanceUntilIdle()
+        assertNull(r.state.artNameDraft.value)
+        assertNull(r.state.textEntry.value)
+        assertFalse(r.state.textEntryOpen)
+        assertNotNull(assertNotNull(r.state.artPanel.value?.gamePick).consoles)    // Which console?, on the pad
+        r.state.onButton(NxButton.DOWN)
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.A)                                               // the game's own console
+        advanceUntilIdle()
+        assertEquals(searches + 1, r.http.count("jeuRecherche"))
+        assertTrue(r.http.calls.last { it.contains("jeuRecherche") }.contains("systemeid=12"))
+        r.state.onButton(NxButton.UP)                                              // the d-pad moves in the list again
+        r.state.onButton(NxButton.DOWN)
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).focus)
+    }
+
     // One screen, no top details: the highlighted game of a game list is still looked up once the highlight rests, and
     // its facts land in the game list's meta (a Carousel's caption, a Grid tile's details).
     @Test fun a_game_lists_highlight_is_looked_up_on_one_screen_too() = runTest {
@@ -1680,7 +1720,7 @@ class ArtworkScreensTest {
         r.state.openSystem(console())
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        assertEquals(listOf(ContextKind.PIN, ContextKind.FETCH_ART), kinds)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), kinds)
         repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
         advanceUntilIdle()

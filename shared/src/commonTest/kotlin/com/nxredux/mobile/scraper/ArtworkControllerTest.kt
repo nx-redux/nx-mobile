@@ -2170,15 +2170,52 @@ class ArtworkControllerTest {
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D), noKey.controller.kindsOn(tetris.gamePath))
     }
 
-    @Test fun game_sources_leave_screenscraper_out_for_android_apps() = runTest {
+    @Test fun game_sources_give_android_apps_screenscraper_too() = runTest {
         val app = Scrape.androidGame("com.a", "A")
         val creds = FakeCredentials().apply { sgdbKey = "KEY" }
         val rig = Rig(this, listOf(tetris, app), creds, more = listOf(SteamGridDbSource(FakeHttp(), { creds.sgdbKey }, { 0L }) {}))
         assertEquals(listOf(SourceId.SGDB, SourceId.SS), rig.controller.gameSources(tetris.gamePath))
-        assertEquals(listOf(SourceId.SGDB), rig.controller.gameSources(app.gamePath))
-        rig.creds.sgdbKey = null
+        assertEquals(listOf(SourceId.SGDB, SourceId.SS), rig.controller.gameSources(app.gamePath))
+        rig.creds.sgdbKey = null   // no SteamGridDB key: ScreenScraper still lets the app be picked
         assertEquals(listOf(SourceId.SS), rig.controller.gameSources(tetris.gamePath))
-        assertEquals(emptyList(), rig.controller.gameSources(app.gamePath))
+        assertEquals(listOf(SourceId.SS), rig.controller.gameSources(app.gamePath))
+    }
+
+    @Test fun an_android_app_searches_screenscraper_on_android_or_the_console_chosen() = runTest {
+        val app = Scrape.androidGame("com.a", "A")
+        val rig = Rig(this, listOf(app))
+        rig.http.on("systemeid=63", Scrape.json("""{"response":{"jeux":[{"id":"1","noms":[{"region":"wor","text":"A"}]}]}}"""))
+        rig.http.on("systemeid=60", Scrape.json("""{"response":{"jeux":[{"id":"7","noms":[{"region":"wor","text":"A Remastered"}]}]}}"""))
+        val own = rig.controller.gameChoices(app.gamePath, SourceId.SS)
+        assertEquals(ScraperSystems.ANDROID, own.system)
+        assertEquals(listOf("A" to null), own.choices.map { it.name to it.system })
+        val ps4 = rig.controller.gameChoices(app.gamePath, SourceId.SS, "A Remastered", 60)
+        assertEquals(60, ps4.system)
+        assertEquals(listOf("A Remastered" to 60), ps4.choices.map { it.name to it.system })
+        assertTrue(rig.http.calls.last().contains("jeuRecherche") && rig.http.calls.last().contains("recherche=A+Remastered"), rig.http.calls.last())
+    }
+
+    @Test fun an_android_app_picked_on_another_console_fetches_that_game_by_id() = runTest {
+        val app = Scrape.androidGame("com.a", "A")
+        val rig = Rig(this, listOf(app))
+        rig.http.on("gameid=7", Scrape.json("""{"response":{"jeu":{"id":"7","medias":[{"type":"ss","region":"us","url":"https://m/7-ss.png"},{"type":"box-2D","region":"us","url":"https://m/7-box.png"}]}}}"""))
+        rig.http.on("https://m/", OK_PNG)
+        assertTrue(rig.controller.pickGame(app.gamePath, GameChoice(SourceId.SS, "7", "A", "2019", system = 60)))
+        val m = assertNotNull(rig.controller.info).match(app)
+        assertEquals(Triple("7", true, 60), Triple(m.ssId, m.ssPicked, m.ssSystem))
+        val asked = rig.http.calls.filter { it.contains("jeuInfos") }
+        assertTrue(asked.isNotEmpty() && asked.all { it.contains("gameid=7") && it.contains("systemeid=60") }, "$asked")
+        assertEquals(0, rig.http.count("jeuRecherche"))   // never by name once picked
+        assertNotNull(rig.art.files[app.fileName])   // the picked game's screenshot
+    }
+
+    @Test fun a_rom_game_picked_on_another_console_is_looked_up_there() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.http.on("gameid=3", Scrape.json("""{"response":{"jeu":{"id":"3","synopsis":[{"langue":"en","text":"The port."}],"medias":[]}}}"""))
+        assertTrue(assertNotNull(rig.controller.info).updateMatch(tetris) { it.picked(SourceId.SS, "3", 12) })
+        val r = assertIs<InfoResult.Found>(rig.controller.lookupInfo(tetris))
+        assertEquals("The port.", r.info.synopsis)
+        assertTrue(rig.http.calls.single { it.contains("jeuInfos") }.contains("systemeid=12"))
     }
 
     @Test fun game_sources_list_screenscraper_only_when_it_is_on_and_knows_the_game() = runTest {
@@ -2191,13 +2228,13 @@ class ArtworkControllerTest {
     }
 
     @Test fun a_source_the_game_has_no_list_for_gives_no_choices_and_no_pick() = runTest {
-        val app = Scrape.androidGame("com.a", "A")
-        val rig = Rig(this, listOf(app))
+        val unknown = Scrape.homeGame("a.zzz", tag = "NOPE")
+        val rig = Rig(this, listOf(unknown))
         rig.http.on("jeuRecherche", Scrape.search(listOf("A") to emptyList()))
-        assertEquals(GameChoicesResult(emptyList(), null), rig.controller.gameChoices(app.gamePath, SourceId.SS))
-        assertFalse(rig.controller.pickGame(app.gamePath, GameChoice(SourceId.SS, "3", "A", null)))
+        assertEquals(GameChoicesResult(emptyList(), null), rig.controller.gameChoices(unknown.gamePath, SourceId.SS))
+        assertFalse(rig.controller.pickGame(unknown.gamePath, GameChoice(SourceId.SS, "3", "A", null)))
         assertTrue(rig.http.calls.isEmpty())
-        assertNull(assertNotNull(rig.controller.info).match(app).ssId)
+        assertNull(assertNotNull(rig.controller.info).match(unknown).ssId)
         val (sg, sgHttp) = sgRig(listOf(tetris), key = null)   // SteamGridDB off
         assertEquals(GameChoicesResult(emptyList(), null), sg.controller.gameChoices(tetris.gamePath, SourceId.SGDB))
         assertFalse(sg.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SGDB, "5247", "Tetris", null)))

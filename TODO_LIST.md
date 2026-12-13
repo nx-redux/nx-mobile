@@ -140,6 +140,15 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
 
+## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
+
+- [ ] Fold check: Rename an Android game, Change art's searching and nothing-found boxes, the Looking… tile, Which
+      game is this? → ScreenScraper → Search another name → Which console? (cover and unfolded).
+- [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
+      NX keyboard opens there and the hint bars step aside.
+- [ ] Docs screenshot (nx-redux-docs): a new Change art picture for docs/mobile/artwork.md (the old one-page panel's
+      was removed in docs/change-art-refresh).
+
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
 - [ ] Device review by the user first (Nova, then Fold): Change art tabs per kind (L1/R1, the hint row,
@@ -151,9 +160,9 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
       the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
       (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
-- [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Change art
-      (tabs, Which game is this?, Delete), Reset artwork by kind, square art in Grid and Carousel; the docs Carousel
-      pictures re-captured after the device review.
+- [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Reset
+      artwork by kind, square art in Grid and Carousel; the docs Carousel pictures re-captured after the device review.
+      (Change art tabs, Which game is this? and Delete: in docs/change-art-refresh.)
 - [ ] Minor follow-ups from review: the Fetch missing count can exceed what a bulk run queues (counts ignore deleted
       and picked kinds); the ScreenScraper game list shows its first name with no region preference; a deleted 2D box
       stops a missing 3D box being fetched; the tip's key prompt returns to Settings on B.

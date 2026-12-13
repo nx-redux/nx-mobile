@@ -3,6 +3,8 @@ package com.nxredux.mobile.scraper
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import com.nxredux.mobile.runner.CoreRegistry
 
 class ScraperSystemsTest {
     @Test fun baseIdsFromTheNxReduxTable() {
@@ -37,4 +39,14 @@ class ScraperSystemsTest {
     }
     @Test fun wiiuHasItsOwnSystem() = assertEquals(18, ScraperSystems.baseIdFor("WIIU"))
     @Test fun excludedTags() = assertEquals(setOf("PORTS", "CUSTOM", "EXTRAS"), ScraperSystems.EXCLUDED_TAGS)
+
+    @Test fun search_consoles_are_every_console_run_here_and_the_extras_a_to_z() {
+        val consoles = ScraperSystems.searchConsoles
+        assertEquals(consoles.sortedBy { it.name.lowercase() }, consoles)
+        assertEquals(consoles.size, consoles.map { it.id }.toSet().size)   // one per system: Super Game Boy is Game Boy's
+        val ids = consoles.map { it.id }.toSet()
+        for (c in CoreRegistry.consoles) assertTrue(ScraperSystems.baseIdFor(c.defaultTag) in ids, c.id)
+        for (id in listOf(ScraperSystems.ANDROID, 138, 59, 60, 284, 62, 32, 33, 34, 225, 296)) assertTrue(id in ids, "$id")
+        assertEquals("PC (DOS)", consoles.single { it.id == 135 }.name)
+    }
 }

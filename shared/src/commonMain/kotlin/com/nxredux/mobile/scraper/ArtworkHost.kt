@@ -80,9 +80,9 @@ enum class QuietMatch {
 
 /**
  * "Which game is this?" for one source: its [choices], the game's [current] id there (null: none saved), and [offline]
- * when the source could not be asked.
+ * when the source could not be asked; [system]: the ScreenScraper system searched (null for SteamGridDB).
  */
-data class GameChoicesResult(val choices: List<GameChoice>, val current: String?, val offline: Boolean = false)
+data class GameChoicesResult(val choices: List<GameChoice>, val current: String?, val offline: Boolean = false, val system: Int? = null)
 
 /** What the art panel asks of the artwork controller ([ArtworkController] implements it; the defaults are its own). */
 interface ArtOptionsPort {
@@ -113,14 +113,14 @@ interface ArtOptionsPort {
     suspend fun quietMatch(gamePath: String): QuietMatch
     /**
      * The sources "Which game is this?" lists for the game, in tab order: SteamGridDB while it is on, then ScreenScraper
-     * for a ROM game (never an Android app).
+     * while it is on and has the game's system (an Android app's: Android).
      */
     suspend fun gameSources(gamePath: String): List<String>
     /**
-     * The games [source] ([SourceId]) finds for [name] (null: the game's own name), and the game's saved id there; none
-     * for a source not in [gameSources].
+     * The games [source] ([SourceId]) finds for [name] (null: the game's own name), ScreenScraper's on [system] (null:
+     * the game's own), and the game's saved id there; none for a source not in [gameSources].
      */
-    suspend fun gameChoices(gamePath: String, source: String, name: String? = null): GameChoicesResult
+    suspend fun gameChoices(gamePath: String, source: String, name: String? = null, system: Int? = null): GameChoicesResult
     /**
      * Saves [choice] as the game's picked match at its source, searches its options again, and puts each art kind on
      * ([kindsOn]) that the user has not picked or deleted to the new game's top choice; false for a source not in
