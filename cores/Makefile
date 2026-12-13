@@ -420,7 +420,7 @@ yabasanshiro_HASH = c6de72c08dda71b74648e9e055598cec1a974a11
 yabasanshiro_BUILD_PATH = yabause/src/libretro
 yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eigen'
 
-# Azahar (Nintendo 3DS), 2126.2 (a lightweight tag on 219d743a1e698101fe1ab8bef43e6563126c3c27). The libretro core is
+# Azahar (Nintendo 3DS), 2127.1 (a lightweight tag on b354888d38e94d3d0df487ffa8be5759b1741ff4). The libretro core is
 # src/citra_libretro, the SHARED target citra_libretro (OUTPUT_NAME azahar_libretro, empty prefix) gated on
 # ENABLE_LIBRETRO=ON, which forces the Qt/SDL2/web/room/cubeb/OpenAL/libusb frontends off by itself. Its
 # CMAKE_LIBRARY_OUTPUT_DIRECTORY is bin/<config>, so the artifact is bin/Release/. Flags follow upstream's Android
@@ -436,6 +436,8 @@ yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eig
 # Accurate Multiplication defaults off, as in Azahar's Android app (costly on mobile GPUs). Disable Right Eye Render is
 # offered and on by default, unlike that app: weak GPUs gain the most from it, and here it applies only while no stereo
 # mode shows the right eye.
+# Local wireless also answers SetProbeResponseParam (the probe tag goes into the beacon) and accepts an EAPoL-Start from
+# any node that is not a spectator.
 # patches/azahar/0001: the Vulkan upload buffer is sized from the device's RAM (64 MiB on 2 GB) instead of a fixed 512 MiB the
 # driver keeps resident. patches/azahar/0002: save states stream through ZSTD both ways, never whole and uncompressed in memory.
 # patches/azahar/0003: OpenGL stream buffers map only the range a draw writes (Mali flushes the whole mapped range on unmap).
@@ -443,7 +445,7 @@ yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eig
 # (upstream CI's version) and azahar_CMAKE / azahar_NINJA below. No FetchContent: ~35 git submodules, all initialised
 # recursively by the template's default. Built-in AES keyblob and open-source shared font: no BIOS. Decrypted games only.
 azahar_REPO = https://github.com/azahar-emu/azahar
-azahar_HASH = 219d743a1e698101fe1ab8bef43e6563126c3c27
+azahar_HASH = b354888d38e94d3d0df487ffa8be5759b1741ff4
 azahar_KIND = cmake
 azahar_CMAKE_TARGET = citra_libretro
 azahar_ARTIFACT = bin/Release/azahar_libretro.so

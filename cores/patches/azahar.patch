@@ -1,11 +1,12 @@
-# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-2.0 or later (its source files; license.txt is
-# the GPLv2 text; see LICENSES/azahar.txt); this patch is distributed under the same licence. It also carries
-# azahar-emu/azahar#2718 (video views), whose new files are GPL-3.0 or later, so the patched core is GPL-3.0.
+# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-3.0 or later since 2127.0 (see
+# LICENSES/azahar.txt); this patch is distributed under the same licence. It also carries azahar-emu/azahar#2718
+# (video views) and two local wireless fixes from AzaharPlus (https://github.com/AzaharPlus/AzaharPlus, GPL-3.0):
+# SetProbeResponseParam with its beacon tag, and EAPoL-Start from any node that is not a spectator.
 diff --git a/CMakeModules/GenerateSettingKeys.cmake b/CMakeModules/GenerateSettingKeys.cmake
-index f75bfe5fe..8ddc63334 100644
+index 7d5af035d..ed91d9bbd 100644
 --- a/CMakeModules/GenerateSettingKeys.cmake
 +++ b/CMakeModules/GenerateSettingKeys.cmake
-@@ -298,6 +298,7 @@ if (ENABLE_LIBRETRO)
+@@ -339,6 +339,7 @@ if (ENABLE_LIBRETRO)
          "enable_touch_pointer_timeout"
          "enable_motion"
          "motion_sensitivity"
@@ -44,12 +45,12 @@ index e28f9941b..4312b31f7 100644
  if(ENABLE_VULKAN)
    target_link_libraries(citra_libretro PRIVATE sirit vulkan-headers vma)
 diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
-index 8a65f9da8..bdf4f25cf 100644
+index 54df4dcdc..c1515a980 100644
 --- a/src/citra_libretro/citra_libretro.cpp
 +++ b/src/citra_libretro/citra_libretro.cpp
 @@ -2,6 +2,7 @@
- // Licensed under GPLv2 or any later version
- // Refer to the license.txt file included.
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
  
 +#include <algorithm>
  #include <list>
@@ -65,7 +66,7 @@ index 8a65f9da8..bdf4f25cf 100644
  
  #include "common/arch.h"
  #if CITRA_ARCH(x86_64)
-@@ -47,6 +51,7 @@
+@@ -48,6 +52,7 @@
  #include "core/hle/kernel/kernel.h"
  #include "core/hle/kernel/memory.h"
  #include "core/hle/kernel/process.h"
@@ -73,7 +74,7 @@ index 8a65f9da8..bdf4f25cf 100644
  #include "core/loader/loader.h"
  #include "core/memory.h"
  
-@@ -63,6 +68,14 @@ public:
+@@ -64,6 +69,14 @@ public:
      bool game_loaded = false;
      bool first_run_loop = true;
      struct retro_hw_render_callback hw_render{};
@@ -88,7 +89,7 @@ index 8a65f9da8..bdf4f25cf 100644
  };
  
  CitraLibRetro* emu_instance;
-@@ -91,6 +104,7 @@ void retro_init() {
+@@ -92,6 +105,7 @@ void retro_init() {
  
  void retro_deinit() {
      LOG_DEBUG(Frontend, "Shutting down core...");
@@ -96,7 +97,7 @@ index 8a65f9da8..bdf4f25cf 100644
      if (Core::System::GetInstance().IsPoweredOn()) {
          Core::System::GetInstance().Shutdown();
      }
-@@ -211,6 +225,73 @@ static void UpdateSettings() {
+@@ -212,6 +226,73 @@ static void UpdateSettings() {
      Core::System::GetInstance().ApplySettings();
  }
  
@@ -170,7 +171,7 @@ index 8a65f9da8..bdf4f25cf 100644
  /**
   * libretro callback; Called every game tick.
   */
-@@ -223,9 +304,18 @@ void retro_run() {
+@@ -224,9 +305,18 @@ void retro_run() {
          return;
      }
  
@@ -189,7 +190,7 @@ index 8a65f9da8..bdf4f25cf 100644
          Core::System::GetInstance().ApplySettings();
          emu_instance->emu_window->UpdateLayout();
      }
-@@ -237,8 +327,6 @@ void retro_run() {
+@@ -238,8 +328,6 @@ void retro_run() {
      }
  
      // Check if the screen swap button is pressed
@@ -198,7 +199,7 @@ index 8a65f9da8..bdf4f25cf 100644
      bool screen_swap_btn =
          !!LibRetro::CheckInput(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
      if (screen_swap_btn != screen_swap_button_state) {
-@@ -269,6 +357,8 @@ void retro_run() {
+@@ -270,6 +358,8 @@ void retro_run() {
          screen_swap_button_state = screen_swap_btn;
      }
  
@@ -207,7 +208,7 @@ index 8a65f9da8..bdf4f25cf 100644
  #ifdef ENABLE_OPENGL
      if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::OpenGL) {
          // We can't assume that the frontend has been nice and preserved all OpenGL settings. Reset.
-@@ -287,6 +377,12 @@ void retro_run() {
+@@ -288,6 +378,12 @@ void retro_run() {
      while (!emu_instance->emu_window->HasSubmittedFrame()) {
          auto result = Core::System::GetInstance().RunLoop();
  
@@ -220,7 +221,7 @@ index 8a65f9da8..bdf4f25cf 100644
          if (result != Core::System::ResultStatus::Success) {
              std::string errorContent = Core::System::GetInstance().GetStatusDetails();
              std::string msg;
-@@ -368,12 +464,33 @@ static void setup_memory_maps() {
+@@ -378,12 +474,33 @@ static void setup_memory_maps() {
      }
  }
  
@@ -254,7 +255,7 @@ index 8a65f9da8..bdf4f25cf 100644
          break; // Expected case
      case Core::System::ResultStatus::ErrorGetLoader:
          LibRetro::DisplayMessage("Failed to obtain loader for specified ROM!");
-@@ -513,6 +630,8 @@ bool retro_load_game(const struct retro_game_info* info) {
+@@ -523,6 +640,8 @@ bool retro_load_game(const struct retro_game_info* info) {
  #endif
  
      UpdateSettings();
@@ -263,7 +264,7 @@ index 8a65f9da8..bdf4f25cf 100644
  
      // If using HW rendering, don't actually load the game here. azahar wants
      // the graphics context ready and available before calling System::Load.
-@@ -634,7 +753,16 @@ bool retro_load_game(const struct retro_game_info* info) {
+@@ -644,7 +763,16 @@ bool retro_load_game(const struct retro_game_info* info) {
  
  void retro_unload_game() {
      LOG_DEBUG(Frontend, "Unloading game...");
@@ -280,7 +281,7 @@ index 8a65f9da8..bdf4f25cf 100644
  }
  
  unsigned retro_get_region() {
-@@ -727,6 +855,11 @@ bool retro_unserialize(const void* data, size_t size) {
+@@ -737,6 +865,11 @@ bool retro_unserialize(const void* data, size_t size) {
      if (!DrainAsyncOperations(system)) {
          return false;
      }
@@ -293,7 +294,7 @@ index 8a65f9da8..bdf4f25cf 100644
      std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
      try {
 diff --git a/src/citra_libretro/core_settings.cpp b/src/citra_libretro/core_settings.cpp
-index 53fb164fe..32aaf5568 100644
+index c9c946449..9240e5ea7 100644
 --- a/src/citra_libretro/core_settings.cpp
 +++ b/src/citra_libretro/core_settings.cpp
 @@ -6,6 +6,7 @@
@@ -304,7 +305,7 @@ index 53fb164fe..32aaf5568 100644
  
  #include "common/file_util.h"
  #include "common/settings.h"
-@@ -58,6 +59,8 @@ static constexpr const char* graphics_api = citra_setting(BaseKeys::graphics_api
+@@ -59,6 +60,8 @@ static constexpr const char* graphics_api = citra_setting(BaseKeys::graphics_api
  static constexpr const char* use_hw_shader = citra_setting(BaseKeys::use_hw_shader);
  static constexpr const char* use_shader_jit = citra_setting(BaseKeys::use_shader_jit);
  static constexpr const char* shaders_accurate_mul = citra_setting(BaseKeys::shaders_accurate_mul);
@@ -313,7 +314,7 @@ index 53fb164fe..32aaf5568 100644
  static constexpr const char* use_disk_shader_cache = citra_setting(BaseKeys::use_disk_shader_cache);
  static constexpr const char* resolution_factor = citra_setting(BaseKeys::resolution_factor);
  static constexpr const char* texture_filter = citra_setting(BaseKeys::texture_filter);
-@@ -67,6 +70,7 @@ static constexpr const char* dump_textures = citra_setting(BaseKeys::dump_textur
+@@ -68,6 +71,7 @@ static constexpr const char* dump_textures = citra_setting(BaseKeys::dump_textur
  } // namespace graphics
  
  namespace layout {
@@ -321,7 +322,7 @@ index 53fb164fe..32aaf5568 100644
  static constexpr const char* layout_option = citra_setting(BaseKeys::layout_option);
  static constexpr const char* swap_screen = citra_setting(BaseKeys::swap_screen);
  static constexpr const char* swap_screen_mode = citra_setting(BaseKeys::swap_screen_mode);
-@@ -340,6 +344,22 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -360,6 +364,22 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
              { config::disabled, "Disabled" },
              { nullptr, nullptr }
          },
@@ -344,7 +345,7 @@ index 53fb164fe..32aaf5568 100644
          config::enabled
      },
      {
-@@ -452,11 +472,35 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -472,11 +492,35 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
      },
  
      // Layout Category
@@ -381,7 +382,7 @@ index 53fb164fe..32aaf5568 100644
          nullptr,
          config::category::layout,
          {
-@@ -472,7 +516,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -492,7 +536,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          config::layout::swap_screen,
          "Prominent 3DS Screen",
          "Prominent Screen",
@@ -392,7 +393,7 @@ index 53fb164fe..32aaf5568 100644
          nullptr,
          config::category::layout,
          {
-@@ -501,7 +547,8 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -521,7 +567,8 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          "Large Screen Proportion",
          "Large Screen Proportion",
          "How many times larger the main screen is compared to the small screen "
@@ -402,7 +403,7 @@ index 53fb164fe..32aaf5568 100644
          nullptr,
          config::category::layout,
          {
-@@ -541,7 +588,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -561,7 +608,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          "single red/cyan image for use with red/cyan glasses. 'Interlaced' alternates "
          "the eyes on odd and even scanlines for interlaced 3D displays, and 'Reverse "
          "Interlaced' swaps which eye is on which line. 'Cardboard VR' outputs side by "
@@ -413,7 +414,7 @@ index 53fb164fe..32aaf5568 100644
          nullptr,
          config::category::layout,
          {
-@@ -560,8 +609,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -580,8 +629,9 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
          config::layout::factor_3d,
          "Stereoscopic 3D Depth",
          "Stereo 3D Depth",
@@ -425,7 +426,7 @@ index 53fb164fe..32aaf5568 100644
          nullptr,
          config::category::layout,
          {
-@@ -570,7 +620,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
+@@ -590,7 +640,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
              {  "80",  "80%" }, {  "90",  "90%" }, { "100", "100%" },
              { nullptr, nullptr }
          },
@@ -434,7 +435,7 @@ index 53fb164fe..32aaf5568 100644
      },
  
      // Storage Category
-@@ -719,7 +769,23 @@ static const retro_core_options_v2 options_v2 = {
+@@ -739,7 +789,23 @@ static const retro_core_options_v2 options_v2 = {
      const_cast<retro_core_option_v2_category*>(option_categories),
      const_cast<retro_core_option_v2_definition*>(option_definitions)};
  
@@ -458,7 +459,7 @@ index 53fb164fe..32aaf5568 100644
      // Try v2 first, then fallback to v1 and v0 if needed
      unsigned version = 0;
      if (!LibRetro::GetCoreOptionsVersion(&version)) {
-@@ -731,6 +797,7 @@ void RegisterCoreOptions(void) {
+@@ -751,6 +817,7 @@ void RegisterCoreOptions(void) {
      if (version >= 2) {
          if (LibRetro::SetCoreOptionsV2(&options_v2)) {
              LOG_INFO(Frontend, "V2 core options set successfully");
@@ -466,7 +467,7 @@ index 53fb164fe..32aaf5568 100644
              return;
          }
      }
-@@ -764,6 +831,7 @@ void RegisterCoreOptions(void) {
+@@ -784,6 +851,7 @@ void RegisterCoreOptions(void) {
  
          if (LibRetro::SetCoreOptionsV1(options_v1.data())) {
              LOG_INFO(Frontend, "V1 core options set successfully");
@@ -474,7 +475,7 @@ index 53fb164fe..32aaf5568 100644
              return;
          }
      }
-@@ -817,6 +885,7 @@ void RegisterCoreOptions(void) {
+@@ -837,6 +905,7 @@ void RegisterCoreOptions(void) {
      // Set V0 variables
      if (LibRetro::SetVariables(variables.data())) {
          LOG_INFO(Frontend, "V0 core options set successfully");
@@ -482,7 +483,24 @@ index 53fb164fe..32aaf5568 100644
      } else {
          LOG_ERROR(Frontend, "Failed to set core options with any version");
      }
-@@ -967,13 +1036,19 @@ static void ParseGraphicsOptions(void) {
+@@ -937,13 +1006,14 @@ static void ParseAudioOptions(void) {
+ }
+ 
+ static Settings::TextureFilter GetTextureFilter(const std::string& name) {
+-    if (name == "Anime4K")
++    // "Anime4K Ultrafast" is the name before 2127.1; players may still have it saved.
++    if (name == "Anime4K" || name == "Anime4K Ultrafast")
+         return Settings::TextureFilter::Anime4K;
+     if (name == "Bicubic")
+         return Settings::TextureFilter::Bicubic;
+     if (name == "ScaleForce")
+         return Settings::TextureFilter::ScaleForce;
+-    if (name == "xBRZ freescale")
++    if (name == "xBRZ")
+         return Settings::TextureFilter::xBRZ;
+     if (name == "MMPX")
+         return Settings::TextureFilter::MMPX;
+@@ -991,13 +1061,19 @@ static void ParseGraphicsOptions(void) {
  #endif
  
      Settings::values.shaders_accurate_mul =
@@ -503,7 +521,7 @@ index 53fb164fe..32aaf5568 100644
      auto resolution = LibRetro::FetchVariable(config::graphics::resolution_factor, "1");
      Settings::values.resolution_factor = std::stoi(resolution);
  
-@@ -1017,22 +1092,17 @@ static Settings::StereoRenderOption GetStereoRenderOption(const std::string& nam
+@@ -1041,22 +1117,17 @@ static Settings::StereoRenderOption GetStereoRenderOption(const std::string& nam
  }
  
  static void ParseLayoutOptions(void) {
@@ -533,7 +551,7 @@ index 53fb164fe..32aaf5568 100644
  
      Settings::values.swap_screen =
          LibRetro::FetchVariable(config::layout::swap_screen, "Top") == "Bottom";
-@@ -1043,6 +1113,77 @@ static void ParseLayoutOptions(void) {
+@@ -1067,6 +1138,77 @@ static void ParseLayoutOptions(void) {
      auto large_screen_proportion =
          LibRetro::FetchVariable(config::layout::large_screen_proportion, "4.00");
      Settings::values.large_screen_proportion = std::stof(large_screen_proportion);
@@ -611,7 +629,7 @@ index 53fb164fe..32aaf5568 100644
  }
  
  static void ParseStorageOptions(void) {
-@@ -1123,7 +1264,9 @@ static void ParseInputOptions(void) {
+@@ -1147,7 +1289,9 @@ static void ParseInputOptions(void) {
              "port:0,sensitivity:" + std::to_string(LibRetro::settings.motion_sensitivity) +
              ",engine:libretro";
      } else {
@@ -623,7 +641,7 @@ index 53fb164fe..32aaf5568 100644
  }
  
 diff --git a/src/citra_libretro/core_settings.h b/src/citra_libretro/core_settings.h
-index 15d613d30..f313bd68f 100644
+index ecb695f75..b7cffe9a5 100644
 --- a/src/citra_libretro/core_settings.h
 +++ b/src/citra_libretro/core_settings.h
 @@ -4,8 +4,11 @@
@@ -673,7 +691,7 @@ index 15d613d30..f313bd68f 100644
 +
  } // namespace LibRetro
 diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
-index f8cfb2c91..f12c8c354 100644
+index 307e14af6..31ae45d28 100644
 --- a/src/citra_libretro/emu_window/libretro_window.cpp
 +++ b/src/citra_libretro/emu_window/libretro_window.cpp
 @@ -12,6 +12,7 @@
@@ -725,7 +743,7 @@ index f8cfb2c91..f12c8c354 100644
      return {baseX, baseY, emulated_pointer};
  }
 diff --git a/src/citra_libretro/environment.cpp b/src/citra_libretro/environment.cpp
-index 23c053b60..4660543d5 100644
+index 72aa8d4b1..753af9c59 100644
 --- a/src/citra_libretro/environment.cpp
 +++ b/src/citra_libretro/environment.cpp
 @@ -7,10 +7,11 @@
@@ -812,7 +830,7 @@ index 23c053b60..4660543d5 100644
      info->geometry.aspect_ratio = (float)geom.width / (float)geom.height;
  }
 diff --git a/src/citra_libretro/environment.h b/src/citra_libretro/environment.h
-index d321f9531..a51322584 100644
+index a6a29c468..20a51b082 100644
 --- a/src/citra_libretro/environment.h
 +++ b/src/citra_libretro/environment.h
 @@ -5,6 +5,7 @@
@@ -878,7 +896,7 @@ index d321f9531..a51322584 100644
  bool SetSerializationQuirks(uint64_t quirks);
  
 diff --git a/src/citra_libretro/input/mouse_tracker.cpp b/src/citra_libretro/input/mouse_tracker.cpp
-index a4ba96467..52f5c3004 100644
+index 7766b23e8..efa2efbc7 100644
 --- a/src/citra_libretro/input/mouse_tracker.cpp
 +++ b/src/citra_libretro/input/mouse_tracker.cpp
 @@ -12,6 +12,7 @@
@@ -889,7 +907,7 @@ index a4ba96467..52f5c3004 100644
  
  #ifdef ENABLE_OPENGL
  #include <glad/glad.h>
-@@ -133,8 +134,11 @@ void MouseTracker::Update(int bufferWidth, int bufferHeight,
+@@ -101,12 +102,15 @@ void MouseTracker::Update(int bufferWidth, int bufferHeight,
                            const Layout::FramebufferLayout& layout) {
      bool state = false;
      bool wasMoved = false;
@@ -899,19 +917,15 @@ index a4ba96467..52f5c3004 100644
  
 -    if (LibRetro::settings.enable_mouse_touchscreen) {
 +    if (LibRetro::settings.enable_mouse_touchscreen && !pointer_blocked) {
-         // Check mouse input
          state |= LibRetro::CheckInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT);
- 
-@@ -161,7 +165,7 @@ void MouseTracker::Update(int bufferWidth, int bufferHeight,
-         }
      }
  
 -    if (LibRetro::settings.enable_touch_touchscreen) {
 +    if (LibRetro::settings.enable_touch_touchscreen && !pointer_blocked) {
-         // Check touchscreen input
          state |= LibRetro::CheckInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED);
+     }
  
-@@ -263,7 +267,8 @@ Frontend::EmuWindow::CursorInfo MouseTracker::GetCursorInfo() {
+@@ -210,7 +214,8 @@ Frontend::EmuWindow::CursorInfo MouseTracker::GetCursorInfo() {
      uint64_t since_last_moved =
          std::chrono::duration_cast<std::chrono::seconds>(current - last_moved).count();
      constexpr auto timeout_secs = 4; // TODO: Make this configurable maybe? -OS
@@ -921,7 +935,7 @@ index a4ba96467..52f5c3004 100644
          visible = false;
      }
      return {visible, projectedX, projectedY};
-@@ -280,12 +285,16 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
+@@ -227,12 +232,16 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
          vertex += fragment_shader_precision_OES;
      }
  
@@ -938,7 +952,7 @@ index a4ba96467..52f5c3004 100644
          }
      )";
  
-@@ -294,11 +303,12 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
+@@ -241,11 +250,12 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
          fragment += fragment_shader_precision_OES;
      }
      fragment += R"(
@@ -952,7 +966,7 @@ index a4ba96467..52f5c3004 100644
          }
      )";
  
-@@ -310,10 +320,14 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
+@@ -257,10 +267,14 @@ OpenGLCursorRenderer::OpenGLCursorRenderer() {
  
      shader.Create(vertex.c_str(), fragment.c_str());
  
@@ -969,7 +983,7 @@ index a4ba96467..52f5c3004 100644
  }
  
  OpenGLCursorRenderer::~OpenGLCursorRenderer() {
-@@ -325,43 +339,22 @@ OpenGLCursorRenderer::~OpenGLCursorRenderer() {
+@@ -272,43 +286,22 @@ OpenGLCursorRenderer::~OpenGLCursorRenderer() {
  void OpenGLCursorRenderer::Render(int bufferWidth, int bufferHeight, float projectedX,
                                    float projectedY, float renderRatio,
                                    const Layout::FramebufferLayout& layout, void* framebuffer_data) {
@@ -1021,7 +1035,7 @@ index a4ba96467..52f5c3004 100644
  
      glBindVertexArray(0);
      glUseProgram(0);
-@@ -393,49 +386,28 @@ void SoftwareCursorRenderer::Render(int bufferWidth, int bufferHeight, float pro
+@@ -340,49 +333,28 @@ void SoftwareCursorRenderer::Render(int bufferWidth, int bufferHeight, float pro
          return; // No framebuffer data available
      }
  
@@ -2437,7 +2451,7 @@ index 000000000..36070234a
 +
 +} // namespace LibRetro::VideoViews
 diff --git a/src/common/file_util.cpp b/src/common/file_util.cpp
-index 3168a2622..9829fcb81 100644
+index 0fb50ed6b..7d4ae278d 100644
 --- a/src/common/file_util.cpp
 +++ b/src/common/file_util.cpp
 @@ -155,6 +155,21 @@ static void StripTailDirSlashes(std::string& fname) {
@@ -2486,20 +2500,11 @@ index 3168a2622..9829fcb81 100644
  
      LOG_ERROR(Common_Filesystem, "Stat failed {}: {}", filename, GetLastErrorMsg());
      return 0;
-@@ -1527,7 +1552,7 @@ std::size_t IOFile::WriteImpl(const void* data, std::size_t length, std::size_t
- 
-     std::size_t written;
- #if defined(HAVE_LIBRETRO_VFS)
--    written = rfwrite(data, elem_size, length, m_file) / elem_size;
-+    written = static_cast<std::size_t>(rfwrite(data, elem_size, length, m_file));
- #else
-     written = std::fwrite(data, elem_size, length, m_file);
- #endif
 diff --git a/src/common/settings.h b/src/common/settings.h
-index c83f322e2..2c5a18e7f 100644
+index 2e040e462..1a5b0758c 100644
 --- a/src/common/settings.h
 +++ b/src/common/settings.h
-@@ -575,6 +575,16 @@ struct Values {
+@@ -611,6 +611,16 @@ struct Values {
      SwitchableSetting<float, true> large_screen_proportion{4.f, 1.f, 16.f,
                                                             Keys::large_screen_proportion};
      SwitchableSetting<int> screen_gap{0, Keys::screen_gap};
@@ -2517,10 +2522,10 @@ index c83f322e2..2c5a18e7f 100644
                                                                   Keys::small_screen_position};
      Setting<u16> custom_top_x{0, Keys::custom_top_x};
 diff --git a/src/core/file_sys/ncch_container.cpp b/src/core/file_sys/ncch_container.cpp
-index 666d6037f..9fd1ea150 100644
+index 7d59d90fb..f9deebc0c 100644
 --- a/src/core/file_sys/ncch_container.cpp
 +++ b/src/core/file_sys/ncch_container.cpp
-@@ -161,6 +161,17 @@ std::unique_ptr<FileUtil::IOFileBase> NCCHContainer::AutoOpenNCCHNCSD(
+@@ -182,6 +182,17 @@ std::unique_ptr<FileUtil::IOFileBase> NCCHContainer::AutoOpenNCCHNCSD(
                  continue;
              }
          }
@@ -2539,7 +2544,7 @@ index 666d6037f..9fd1ea150 100644
          // 2nd: Z3DS file
          if (FileUtil::Z3DSReadIOFile::IsZ3DSIOFile(file.get())) {
 diff --git a/src/core/file_sys/savedata_archive.cpp b/src/core/file_sys/savedata_archive.cpp
-index 4a6b7e9e4..d72c12e19 100644
+index 26060ff51..638a18893 100644
 --- a/src/core/file_sys/savedata_archive.cpp
 +++ b/src/core/file_sys/savedata_archive.cpp
 @@ -35,6 +35,11 @@ public:
@@ -2555,7 +2560,7 @@ index 4a6b7e9e4..d72c12e19 100644
                                                                    const Mode& mode,
                                                                    u32 attributes) {
 diff --git a/src/core/file_sys/savedata_archive.h b/src/core/file_sys/savedata_archive.h
-index bfe8ed998..45ca0a94d 100644
+index 8b53e5891..6781ac2cd 100644
 --- a/src/core/file_sys/savedata_archive.h
 +++ b/src/core/file_sys/savedata_archive.h
 @@ -15,8 +15,9 @@ namespace FileSys {
@@ -2571,10 +2576,10 @@ index bfe8ed998..45ca0a94d 100644
      std::string GetName() const override {
          return "SaveDataArchive: " + mount_point;
 diff --git a/src/core/frontend/framebuffer_layout.cpp b/src/core/frontend/framebuffer_layout.cpp
-index 3a31142a0..e65961a0c 100644
+index 2c823a53b..24ffaaead 100644
 --- a/src/core/frontend/framebuffer_layout.cpp
 +++ b/src/core/frontend/framebuffer_layout.cpp
-@@ -55,7 +55,8 @@ static Common::Rectangle<T> MaxRectangle(Common::Rectangle<T> bounding_window,
+@@ -91,7 +91,8 @@ static Common::Rectangle<T> MaxRectangle(Common::Rectangle<T> bounding_window,
  }
  
  FramebufferLayout DefaultFrameLayout(u32 width, u32 height, bool swapped, bool upright) {
@@ -2584,7 +2589,7 @@ index 3a31142a0..e65961a0c 100644
                              Settings::SmallScreenPosition::BelowLarge);
  }
  
-@@ -519,9 +520,16 @@ FramebufferLayout FrameLayoutFromResolutionScale(u32 res_scale, bool is_secondar
+@@ -555,9 +556,16 @@ FramebufferLayout FrameLayoutFromResolutionScale(u32 res_scale, bool is_secondar
                                          Settings::values.upright_screen.GetValue());
              break;
          case Settings::LayoutOption::Default:
@@ -2604,7 +2609,7 @@ index 3a31142a0..e65961a0c 100644
  
              if (Settings::values.upright_screen.GetValue()) {
                  std::swap(width, height);
-@@ -530,6 +538,7 @@ FramebufferLayout FrameLayoutFromResolutionScale(u32 res_scale, bool is_secondar
+@@ -566,6 +574,7 @@ FramebufferLayout FrameLayoutFromResolutionScale(u32 res_scale, bool is_secondar
                                          Settings::values.upright_screen.GetValue());
              break;
          }
@@ -2612,7 +2617,7 @@ index 3a31142a0..e65961a0c 100644
      }
  
      return layout;
-@@ -705,7 +714,9 @@ std::pair<unsigned, unsigned> GetMinimumSizeFromLayout(Settings::LayoutOption la
+@@ -741,7 +750,9 @@ std::pair<unsigned, unsigned> GetMinimumSizeFromLayout(Settings::LayoutOption la
      case Settings::LayoutOption::Default:
      default:
          min_width = Core::kScreenTopWidth;
@@ -2624,11 +2629,11 @@ index 3a31142a0..e65961a0c 100644
      }
      if (upright_screen) {
 diff --git a/src/core/hle/service/am/am.cpp b/src/core/hle/service/am/am.cpp
-index 602582161..72a0b5324 100644
+index 47330e5b4..00d07a97c 100644
 --- a/src/core/hle/service/am/am.cpp
 +++ b/src/core/hle/service/am/am.cpp
-@@ -116,8 +116,11 @@ public:
-     std::vector<CryptoPP::CBC_Mode<CryptoPP::AES>::Decryption> content;
+@@ -124,8 +124,11 @@ public:
+     std::vector<CryptoPP::SHA256> content_hash;
  };
  
 -NCCHCryptoFile::NCCHCryptoFile(const std::string& out_file, bool encrypted_content) {
@@ -2641,8 +2646,8 @@ index 602582161..72a0b5324 100644
          // A console unique crypto file is used to store the decrypted NCCH file. This is done
          // to prevent Azahar being used as a tool to download easy shareable decrypted contents
          // from the eshop.
-@@ -452,6 +455,14 @@ void CIAFile::AuthorizeDecryptionFromHLE() {
-     decryption_authorized = true;
+@@ -484,6 +487,14 @@ void CIAFile::AuthorizeDecryptionFromHLE() {
+     do_signature_checks = true;
  }
  
 +void CIAFile::AuthorizeDlpChildInstall() {
@@ -2655,8 +2660,8 @@ index 602582161..72a0b5324 100644
 +
  CIAFile::CIAFile(Core::System& system_, Service::FS::MediaType media_type, bool from_cdn_)
      : system(system_), from_cdn(from_cdn_), decryption_authorized(false), media_type(media_type),
-       decryption_state(std::make_unique<DecryptionState>()) {
-@@ -656,7 +667,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
+       decryption_state(std::make_unique<DecryptionState>()),
+@@ -727,7 +738,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                  }
                  current_content_index = static_cast<u16>(i);
                  current_content_file =
@@ -2665,7 +2670,7 @@ index 602582161..72a0b5324 100644
                  current_content_file->decryption_authorized = decryption_authorized;
  
                  current_content_install_result.type = InstallResult::Type::APP;
-@@ -909,7 +920,7 @@ ResultVal<std::size_t> CIAFile::WriteContentDataIndexed(u16 content_index, u64 o
+@@ -1018,7 +1029,7 @@ ResultVal<std::size_t> CIAFile::WriteContentDataIndexed(u16 content_index, u64 o
  
          current_content_index = content_index;
          current_content_file = std::make_unique<NCCHCryptoFile>(content_file_paths[content_index],
@@ -2675,10 +2680,10 @@ index 602582161..72a0b5324 100644
  
          current_content_install_result.type = InstallResult::Type::APP;
 diff --git a/src/core/hle/service/am/am.h b/src/core/hle/service/am/am.h
-index 26e2e7d60..9696fd3b7 100644
+index bb3e9ae81..c3b719580 100644
 --- a/src/core/hle/service/am/am.h
 +++ b/src/core/hle/service/am/am.h
-@@ -127,7 +127,7 @@ using ProgressCallback = void(std::size_t, std::size_t);
+@@ -129,7 +129,7 @@ using ProgressCallback = void(std::size_t, std::size_t);
  
  class NCCHCryptoFile final {
  public:
@@ -2687,7 +2692,7 @@ index 26e2e7d60..9696fd3b7 100644
  
      void Write(const u8* buffer, std::size_t length);
      bool IsError() {
-@@ -261,6 +261,9 @@ public:
+@@ -268,6 +268,9 @@ public:
      }
  
      void AuthorizeDecryptionFromHLE();
@@ -2695,18 +2700,18 @@ index 26e2e7d60..9696fd3b7 100644
 +    /// there is no console unique data (HW::UniqueData::UniqueCryptoFileID::DLPChild).
 +    void AuthorizeDlpChildInstall();
  
- private:
-     friend void AuthorizeCIAFileDecryption(CIAFile* cia_file, Kernel::HLERequestContext& ctx);
-@@ -274,6 +277,7 @@ private:
-     // Sections (tik, tmd, contents) are being imported individually
+     bool SignatureChecksEnabed() const {
+         return do_signature_checks;
+@@ -288,6 +291,7 @@ private:
      bool from_cdn;
+ 
      bool decryption_authorized;
 +    bool dlp_child = false;
+     bool do_signature_checks = false;
+ 
      bool is_done = false;
-     bool is_closed = false;
-     bool is_cancel = false;
 diff --git a/src/core/hle/service/apt/ns.cpp b/src/core/hle/service/apt/ns.cpp
-index ec712497c..056cf975f 100644
+index dd1c63a5c..4f7253a0e 100644
 --- a/src/core/hle/service/apt/ns.cpp
 +++ b/src/core/hle/service/apt/ns.cpp
 @@ -4,6 +4,7 @@
@@ -2735,7 +2740,7 @@ index ec712497c..056cf975f 100644
      system.RequestReset(new_path, mem_mode_u8);
  }
 diff --git a/src/core/hle/service/dlp/dlp_clt_base.cpp b/src/core/hle/service/dlp/dlp_clt_base.cpp
-index 73bc2d5b0..086196776 100644
+index 335d66d7e..9ec0a7923 100644
 --- a/src/core/hle/service/dlp/dlp_clt_base.cpp
 +++ b/src/core/hle/service/dlp/dlp_clt_base.cpp
 @@ -838,7 +838,7 @@ bool DLP_Clt_Base::NeedsContentDownload(Network::MacAddress mac_addr) {
@@ -2748,11 +2753,11 @@ index 73bc2d5b0..086196776 100644
  
      for (u64 nb = 0; auto& frag : frags) {
 diff --git a/src/core/hle/service/nim/nim_aoc.cpp b/src/core/hle/service/nim/nim_aoc.cpp
-index 27137a2bc..dd6e72533 100644
+index 49a04faaf..289d4608d 100644
 --- a/src/core/hle/service/nim/nim_aoc.cpp
 +++ b/src/core/hle/service/nim/nim_aoc.cpp
 @@ -3,6 +3,7 @@
- // Refer to the license.txt file included.
+ // Refer to the misc/licenses/gplv2.txt file included.
  
  #include "common/archives.h"
 +#include "core/hle/ipc_helpers.h"
@@ -2783,7 +2788,7 @@ index 27137a2bc..dd6e72533 100644
 +
  } // namespace Service::NIM
 diff --git a/src/core/hle/service/nim/nim_aoc.h b/src/core/hle/service/nim/nim_aoc.h
-index 003b3fd85..b8b7ee4e6 100644
+index 7632708c4..275f964f1 100644
 --- a/src/core/hle/service/nim/nim_aoc.h
 +++ b/src/core/hle/service/nim/nim_aoc.h
 @@ -14,6 +14,8 @@ public:
@@ -2796,7 +2801,7 @@ index 003b3fd85..b8b7ee4e6 100644
  };
  
 diff --git a/src/core/hle/service/nwm/nwm_uds.cpp b/src/core/hle/service/nwm/nwm_uds.cpp
-index e602bd37c..8c4346e94 100644
+index 8285ef4c0..ee3aeace8 100644
 --- a/src/core/hle/service/nwm/nwm_uds.cpp
 +++ b/src/core/hle/service/nwm/nwm_uds.cpp
 @@ -22,6 +22,7 @@
@@ -2807,7 +2812,30 @@ index e602bd37c..8c4346e94 100644
  #include "core/hle/service/nwm/uds_beacon.h"
  #include "core/hle/service/nwm/uds_connection.h"
  #include "core/hle/service/nwm/uds_data.h"
-@@ -538,6 +539,72 @@ void NWM_UDS::HandleDeauthenticationFrame(const Network::WifiPacket& packet) {
+@@ -227,7 +228,7 @@ void NWM_UDS::HandleEAPoLPacket(const Network::WifiPacket& packet) {
+ 
+         auto node = DeserializeNodeInfo(eapol_start.node);
+ 
+-        if (eapol_start.connection_type == ConnectionType::Client) {
++        if (eapol_start.connection_type != ConnectionType::Spectator) {
+             // Get an unused network node id
+             u16 node_id = GetNextAvailableNodeId();
+             node.network_node_id = node_id;
+@@ -505,7 +506,12 @@ void NWM_UDS::HandleDeauthenticationFrame(const Network::WifiPacket& packet) {
+         return;
+     }
+     if (node_map.find(packet.transmitter_address) == node_map.end()) {
+-        LOG_ERROR(Service_NWM, "Got deauthentication frame from unknown node");
++        LOG_ERROR(Service_NWM,
++                  "Got deauthentication frame from unknown node "
++                  "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
++                  packet.transmitter_address[0], packet.transmitter_address[1],
++                  packet.transmitter_address[2], packet.transmitter_address[3],
++                  packet.transmitter_address[4], packet.transmitter_address[5]);
+         return;
+     }
+ 
+@@ -538,6 +544,72 @@ void NWM_UDS::HandleDeauthenticationFrame(const Network::WifiPacket& packet) {
      SignalEventAsync(connection_status_event);
  }
  
@@ -2880,7 +2908,7 @@ index e602bd37c..8c4346e94 100644
  void NWM_UDS::HandleDataFrame(const Network::WifiPacket& packet) {
      switch (GetFrameEtherType(packet.data)) {
      case EtherType::EAPoL:
-@@ -598,6 +665,8 @@ boost::optional<Network::MacAddress> NWM_UDS::GetNodeMacAddress(u16 dest_node_id
+@@ -598,6 +670,8 @@ boost::optional<Network::MacAddress> NWM_UDS::GetNodeMacAddress(u16 dest_node_id
  
  void NWM_UDS::ShutdownHLE() {
      initialized = false;
@@ -2889,7 +2917,7 @@ index e602bd37c..8c4346e94 100644
  
      for (auto& bind_node : channel_data) {
          SignalEventAsync(bind_node.second.event);
-@@ -698,6 +767,8 @@ ResultVal<std::shared_ptr<Kernel::Event>> NWM_UDS::Initialize(
+@@ -698,6 +772,8 @@ ResultVal<std::shared_ptr<Kernel::Event>> NWM_UDS::Initialize(
  
      current_node = node;
      initialized = true;
@@ -2898,7 +2926,7 @@ index e602bd37c..8c4346e94 100644
  
      recv_buffer_memory = std::move(sharedmem);
      ASSERT_MSG(recv_buffer_memory->GetSize() == sharedmem_size, "Invalid shared memory size.");
-@@ -939,6 +1010,8 @@ void NWM_UDS::Unbind(Kernel::HLERequestContext& ctx) {
+@@ -939,6 +1015,8 @@ void NWM_UDS::Unbind(Kernel::HLERequestContext& ctx) {
  Result NWM_UDS::BeginHostingNetwork(std::span<const u8> network_info_buffer,
                                      std::vector<u8> passphrase) {
      // TODO(Subv): Store the passphrase and verify it when attempting a connection.
@@ -2907,7 +2935,38 @@ index e602bd37c..8c4346e94 100644
  
      {
          std::scoped_lock lock(connection_status_mutex);
-@@ -1648,8 +1721,9 @@ Network::MacAddress NWM_UDS::GetMacAddress() {
+@@ -1610,6 +1688,21 @@ void NWM_UDS::DecryptBeaconData(Kernel::HLERequestContext& ctx) {
+     rb.PushStaticBuffer(std::move(output_buffer), 0);
+ }
+ 
++void NWM_UDS::SetProbeResponseParam(Kernel::HLERequestContext& ctx) {
++    IPC::RequestParser rp(ctx);
++    u32 oui = rp.Pop<u32>();
++    u8 data = static_cast<u8>(rp.Pop<u32>());
++
++    LOG_DEBUG(Service_NWM, "called oui=0x{:08X}, data=0x{:02X}", oui, data);
++
++    probe_oui = oui;
++    probe_data = data;
++
++    IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
++
++    rb.Push(ResultSuccess);
++}
++
+ void NWM_UDS::EjectSpectators(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+ 
+@@ -1626,7 +1719,7 @@ void NWM_UDS::BeaconBroadcastCallback(std::uintptr_t user_data, s64 cycles_late)
+     if (connection_status.status != NetworkStatus::ConnectedAsHost)
+         return;
+ 
+-    std::vector<u8> frame = GenerateBeaconFrame(network_info, node_info);
++    std::vector<u8> frame = GenerateBeaconFrame(network_info, node_info, probe_oui, probe_data);
+ 
+     using Network::WifiPacket;
+     WifiPacket packet;
+@@ -1650,8 +1743,9 @@ Network::MacAddress NWM_UDS::GetMacAddress() {
          room_member && room_member->IsConnected()) {
          mac = room_member->GetMacAddress();
          if (mac != CFG::GetConsoleMacAddress(system)) {
@@ -2919,7 +2978,16 @@ index e602bd37c..8c4346e94 100644
          }
      } else {
          // if we are not connected to the room, we can
-@@ -1734,14 +1808,34 @@ NWM_UDS::NWM_UDS(Core::System& system) : ServiceFramework("nwm::UDS"), system(sy
+@@ -1711,7 +1805,7 @@ NWM_UDS::NWM_UDS(Core::System& system) : ServiceFramework("nwm::UDS"), system(sy
+         {0x001E, &NWM_UDS::ConnectToNetwork, "ConnectToNetwork"},
+         {0x001F, &NWM_UDS::DecryptBeaconData, "DecryptBeaconData"},
+         {0x0020, nullptr, "Flush"},
+-        {0x0021, nullptr, "SetProbeResponseParam"},
++        {0x0021, &NWM_UDS::SetProbeResponseParam, "SetProbeResponseParam"},
+         {0x0022, nullptr, "ScanOnConnection"},
+         // clang-format on
+     };
+@@ -1736,14 +1830,34 @@ NWM_UDS::NWM_UDS(Core::System& system) : ServiceFramework("nwm::UDS"), system(sy
      if (auto room_member = Network::GetRoomMember().lock()) {
          wifi_packet_received = room_member->BindOnWifiPacketReceived(
              [this](const Network::WifiPacket& packet) { OnWifiPacketReceived(packet); });
@@ -2956,10 +3024,29 @@ index e602bd37c..8c4346e94 100644
      system.CoreTiming().UnscheduleEvent(beacon_broadcast_event, 0);
  }
 diff --git a/src/core/hle/service/nwm/nwm_uds.h b/src/core/hle/service/nwm/nwm_uds.h
-index 694919c39..d72ecb645 100644
+index b06b0017f..2630d69e4 100644
 --- a/src/core/hle/service/nwm/nwm_uds.h
 +++ b/src/core/hle/service/nwm/nwm_uds.h
-@@ -560,6 +560,14 @@ private:
+@@ -480,6 +480,18 @@ private:
+      */
+     void DecryptBeaconData(Kernel::HLERequestContext& ctx);
+ 
++    /**
++     * NWM_UDS::SetProbeResponseParam service function.
++     * Sets the probe response parameters for the network.
++     *  Inputs:
++     *      1 : Probe OUI
++     *      2 : Probe data
++     *  Outputs:
++     *      0 : Return header
++     *      1 : Result of function, 0 on success, otherwise error code
++     */
++    void SetProbeResponseParam(Kernel::HLERequestContext& ctx);
++
+     void CheckSpoofFriendCodeSeed(Kernel::HLERequestContext& ctx, NodeInfo& node);
+ 
+     void SignalEventAsync(std::shared_ptr<Kernel::Event> event);
+@@ -560,6 +572,14 @@ private:
      /// Handles the deauthentication frames sent from clients to hosts, when they leave a session
      void HandleDeauthenticationFrame(const Network::WifiPacket& packet);
  
@@ -2974,7 +3061,7 @@ index 694919c39..d72ecb645 100644
      void HandleDataFrame(const Network::WifiPacket& packet);
  
      /// Callback to parse and handle a received wifi packet.
-@@ -639,6 +647,12 @@ private:
+@@ -639,6 +659,12 @@ private:
  
      // Callback identifier for the OnWifiPacketReceived event.
      Network::RoomMember::CallbackHandle<Network::WifiPacket> wifi_packet_received;
@@ -2987,6 +3074,124 @@ index 694919c39..d72ecb645 100644
  
      // Mutex to synchronize access to the connection status between the emulation thread and the
      // network thread.
+@@ -653,6 +679,9 @@ private:
+     // List of the last <MaxBeaconFrames> beacons received from the network.
+     std::list<Network::WifiPacket> received_beacons;
+ 
++    u32 probe_oui = 0;
++    u8 probe_data = 0;
++
+     template <class Archive>
+     void serialize(Archive& ar, const unsigned int);
+     friend class boost::serialization::access;
+diff --git a/src/core/hle/service/nwm/uds_beacon.cpp b/src/core/hle/service/nwm/uds_beacon.cpp
+index 9754815b3..6ef64b009 100644
+--- a/src/core/hle/service/nwm/uds_beacon.cpp
++++ b/src/core/hle/service/nwm/uds_beacon.cpp
+@@ -296,20 +296,50 @@ std::vector<u8> GenerateNintendoSecondEncryptedDataTag(const NetworkInfo& networ
+     return buffer;
+ }
+ 
++/**
++ * Generates a buffer with the Probe Nintendo tag.
++ * @returns A buffer with the Nintendo probe parameter of the beacon frame.
++ */
++std::vector<u8> GenerateNintendoProbeTag(u32 probe_oui, u8 probe_data) {
++    // If the OUI is 0, we assume it's invalid/not set and return an empty tag.
++    if (probe_oui == 0) {
++        return {};
++    }
++
++    ProbeTag tag{};
++    tag.header.tag_id = static_cast<u8>(TagId::VendorSpecific);
++    tag.header.length = sizeof(ProbeTag) - sizeof(TagHeader);
++    tag.oui_type = static_cast<u8>((probe_oui >> 24) & 0xFF);
++
++    tag.oui[0] = static_cast<u8>((probe_oui >> 16) & 0xFF);
++    tag.oui[1] = static_cast<u8>((probe_oui >> 8) & 0xFF);
++    tag.oui[2] = static_cast<u8>(probe_oui & 0xFF);
++
++    tag.data = probe_data;
++
++    std::vector<u8> buffer(sizeof(ProbeTag));
++    std::memcpy(buffer.data(), &tag, sizeof(ProbeTag));
++
++    return buffer;
++}
++
+ /**
+  * Generates a buffer with the Nintendo tagged parameters of an 802.11 Beacon frame
+  * for UDS communication.
+  * @returns A buffer with the Nintendo tagged parameters of the beacon frame.
+  */
+ std::vector<u8> GenerateNintendoTaggedParameters(const NetworkInfo& network_info,
+-                                                 const NodeList& nodes) {
++                                                 const NodeList& nodes, u32 probe_oui,
++                                                 u8 probe_data) {
+     ASSERT_MSG(network_info.max_nodes == nodes.size(), "Inconsistent network state.");
+ 
+     std::vector<u8> buffer = GenerateNintendoDummyTag();
++    std::vector<u8> probe_tag = GenerateNintendoProbeTag(probe_oui, probe_data);
+     std::vector<u8> network_info_tag = GenerateNintendoNetworkInfoTag(network_info);
+     std::vector<u8> first_data_tag = GenerateNintendoFirstEncryptedDataTag(network_info, nodes);
+     std::vector<u8> second_data_tag = GenerateNintendoSecondEncryptedDataTag(network_info, nodes);
+ 
++    buffer.insert(buffer.begin(), probe_tag.begin(), probe_tag.end());
+     buffer.insert(buffer.end(), network_info_tag.begin(), network_info_tag.end());
+     buffer.insert(buffer.end(), first_data_tag.begin(), first_data_tag.end());
+     buffer.insert(buffer.end(), second_data_tag.begin(), second_data_tag.end());
+@@ -317,10 +347,12 @@ std::vector<u8> GenerateNintendoTaggedParameters(const NetworkInfo& network_info
+     return buffer;
+ }
+ 
+-std::vector<u8> GenerateBeaconFrame(const NetworkInfo& network_info, const NodeList& nodes) {
++std::vector<u8> GenerateBeaconFrame(const NetworkInfo& network_info, const NodeList& nodes,
++                                    u32 probe_oui, u8 probe_data) {
+     std::vector<u8> buffer = GenerateFixedParameters();
+     std::vector<u8> basic_tags = GenerateBasicTaggedParameters();
+-    std::vector<u8> nintendo_tags = GenerateNintendoTaggedParameters(network_info, nodes);
++    std::vector<u8> nintendo_tags =
++        GenerateNintendoTaggedParameters(network_info, nodes, probe_oui, probe_data);
+ 
+     buffer.insert(buffer.end(), basic_tags.begin(), basic_tags.end());
+     buffer.insert(buffer.end(), nintendo_tags.begin(), nintendo_tags.end());
+diff --git a/src/core/hle/service/nwm/uds_beacon.h b/src/core/hle/service/nwm/uds_beacon.h
+index 34f127b97..a2d4b03b5 100644
+--- a/src/core/hle/service/nwm/uds_beacon.h
++++ b/src/core/hle/service/nwm/uds_beacon.h
+@@ -21,6 +21,7 @@ constexpr std::array<u8, 3> NintendoOUI = {0x00, 0x1F, 0x32};
+  * VendorSpecific blocks in the Beacon frames.
+  */
+ enum class NintendoTagId : u8 {
++    Probe = 0,
+     Dummy = 20,
+     NetworkInfo = 21,
+     EncryptedData0 = 24,
+@@ -77,6 +78,15 @@ struct DummyTag {
+ 
+ static_assert(sizeof(DummyTag) == 9, "DummyTag has incorrect size.");
+ 
++struct ProbeTag {
++    TagHeader header;
++    std::array<u8, 3> oui;
++    u8 oui_type;
++    u8 data;
++};
++
++static_assert(sizeof(ProbeTag) == 7, "ProbeTag has incorrect size.");
++
+ struct NetworkInfoTag {
+     TagHeader header;
+     std::array<u8, 0x1F> network_info;
+@@ -133,6 +143,7 @@ void DecryptBeacon(const NetworkInfo& network_info, std::vector<u8>& buffer);
+  * This frame contains information about the network and its connected clients.
+  * @returns The generated frame.
+  */
+-std::vector<u8> GenerateBeaconFrame(const NetworkInfo& network_info, const NodeList& nodes);
++std::vector<u8> GenerateBeaconFrame(const NetworkInfo& network_info, const NodeList& nodes,
++                                    u32 probe_oui, u8 probe_data);
+ 
+ } // namespace Service::NWM
 diff --git a/src/core/hle/service/nwm/uds_wireless_hook.h b/src/core/hle/service/nwm/uds_wireless_hook.h
 new file mode 100644
 index 000000000..6f3743288
@@ -3017,12 +3222,12 @@ index 000000000..6f3743288
 +
 +} // namespace Service::NWM
 diff --git a/src/core/hw/unique_data.cpp b/src/core/hw/unique_data.cpp
-index 810650529..faf9c216d 100644
+index 5098cc8fa..478970587 100644
 --- a/src/core/hw/unique_data.cpp
 +++ b/src/core/hw/unique_data.cpp
 @@ -2,6 +2,7 @@
  // Licensed under GPLv2 or any later version
- // Refer to the license.txt file included.
+ // Refer to the misc/licenses/gplv2.txt file included.
  
 +#include <cryptopp/osrng.h>
  #include <cryptopp/sha.h>
@@ -3105,7 +3310,7 @@ index 810650529..faf9c216d 100644
  
      std::vector<u8> key(0x10);
 diff --git a/src/core/hw/unique_data.h b/src/core/hw/unique_data.h
-index cbb1db510..053c24591 100644
+index 1cd3bf34d..9b9481d3a 100644
 --- a/src/core/hw/unique_data.h
 +++ b/src/core/hw/unique_data.h
 @@ -163,8 +163,17 @@ MovableSedFull& GetMovableSed();
@@ -3126,25 +3331,6 @@ index cbb1db510..053c24591 100644
  void InvalidateSecureData();
  
  bool IsUniqueCryptoFile(FileUtil::IOFileBase* file, UniqueCryptoFileID id);
-diff --git a/src/core/savestate.cpp b/src/core/savestate.cpp
-index 16c3db6fd..6f878d60a 100644
---- a/src/core/savestate.cpp
-+++ b/src/core/savestate.cpp
-@@ -299,10 +299,10 @@ bool System::LoadStateBuffer(std::vector<u8> buffer) {
-     }
-     std::string revision = fmt::format("{:02x}", fmt::join(header.revision, ""));
-     if (revision != Common::g_scm_rev) {
--        LOG_ERROR(Core,
--                  "Save state file created from a different revision (core: {}, savestate: {})",
--                  Common::g_scm_rev, revision);
--        return false;
-+        LOG_WARNING(Core,
-+                    "Save state file created from a different revision (core: {}, savestate: {}), "
-+                    "loading anyway",
-+                    Common::g_scm_rev, revision);
-     }
- 
-     std::vector<u8> state(buffer.begin() + sizeof(CSTHeader), buffer.end());
 diff --git a/src/network/CMakeLists.txt b/src/network/CMakeLists.txt
 index 5c5789b87..763463806 100644
 --- a/src/network/CMakeLists.txt
@@ -3158,7 +3344,7 @@ index 5c5789b87..763463806 100644
      socket_manager.cpp
      socket_manager.h
 diff --git a/src/network/room.cpp b/src/network/room.cpp
-index c7e34ee89..ab929e8f5 100644
+index a30ab0acb..08bc885c1 100644
 --- a/src/network/room.cpp
 +++ b/src/network/room.cpp
 @@ -13,6 +13,7 @@
@@ -3180,7 +3366,7 @@ index c7e34ee89..ab929e8f5 100644
  
      room_impl->room_information.name = name;
 diff --git a/src/network/room_member.cpp b/src/network/room_member.cpp
-index 4afa0ce2c..57411eca9 100644
+index decc4e555..ebc385510 100644
 --- a/src/network/room_member.cpp
 +++ b/src/network/room_member.cpp
 @@ -12,10 +12,11 @@
@@ -3277,7 +3463,7 @@ index 000000000..bb33f0274
 +
 +} // namespace CursorDot
 diff --git a/src/video_core/host_shaders/vulkan_cursor.frag b/src/video_core/host_shaders/vulkan_cursor.frag
-index e83cd2ecc..b9b273fb0 100644
+index 66c147bf4..8fc72a0ad 100644
 --- a/src/video_core/host_shaders/vulkan_cursor.frag
 +++ b/src/video_core/host_shaders/vulkan_cursor.frag
 @@ -5,8 +5,9 @@
@@ -3292,7 +3478,7 @@ index e83cd2ecc..b9b273fb0 100644
 +    color = frag_color;
  }
 diff --git a/src/video_core/host_shaders/vulkan_cursor.vert b/src/video_core/host_shaders/vulkan_cursor.vert
-index 7ff2cfe08..5ba2a7845 100644
+index 98462bcdd..51236c2b2 100644
 --- a/src/video_core/host_shaders/vulkan_cursor.vert
 +++ b/src/video_core/host_shaders/vulkan_cursor.vert
 @@ -6,7 +6,11 @@
@@ -3308,7 +3494,7 @@ index 7ff2cfe08..5ba2a7845 100644
 +    frag_color = vert_color;
  }
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
-index fbcf5cecf..9509c9554 100644
+index 3dae1fd1f..74c72b3e5 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 +++ b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 @@ -124,6 +124,8 @@ std::optional<std::vector<ShaderDiskCacheRaw>> ShaderDiskCache::LoadTransferable
@@ -3339,7 +3525,7 @@ index fbcf5cecf..9509c9554 100644
      if (!result) {
          LOG_INFO(Render_OpenGL,
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
-index 5221fdf15..b050db2b7 100644
+index e94eeb137..dea227cda 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 +++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 @@ -20,6 +20,7 @@

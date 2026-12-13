@@ -1,5 +1,15 @@
 # TODO list
 
+## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
+
+Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the
+Fold (Mario Kart 7 local multiplayer: room listed, joined, race in sync) and on the Nova alone (bottom-screen touch in
+Split and in every layout with the second screen off).
+
+- [ ] Release notes and docs "What's new", written with the next release's notes: 3DS save states from earlier
+      versions no longer load (in-game saves are fine). The release notes carry it; no message in the app.
+- [ ] Later, own branch: ROM bundles (.bcci / .bcxi / .bcia: a game with its update and DLC in one file).
+
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
 Checked on the Nova (New Super Mario Bros., Patapon 2, Street Fighter EX Plus Alpha on SwanStation): CRT Geom on Auto

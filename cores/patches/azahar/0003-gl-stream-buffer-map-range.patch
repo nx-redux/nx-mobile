@@ -1,5 +1,5 @@
-# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-2.0 or later (its source files; license.txt is
-# the GPLv2 text; see LICENSES/azahar.txt); this patch is distributed under the same licence.
+# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-3.0 or later since 2127.0 (see
+# LICENSES/azahar.txt); this patch is distributed under the same licence.
 OpenGL stream buffers without persistent mapping map only the range about to be written, not the rest of the buffer:
 Mali's driver flushes the CPU caches over the whole mapped range on every unmap, which cost ~32 ms a frame on a
 Mali-G76 (3DS on OpenGL ES at ~22 fps).
