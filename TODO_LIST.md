@@ -7,6 +7,8 @@
 - [ ] Fold (touch): the eye and palette icons at the title's right; tap the checkbox; hide every app → "Every app is
       hidden" with a Show hidden button.
 - [ ] The confirm dialog's checkbox row on nx_333 (small screen) and with a large text size.
+- [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info
+      panel's description, dialog descriptions.
 - [ ] nx-redux-docs: app drawer page (Hide app, X / Y, the icons) + a screenshot.
 
 ## Notifications on the panel colour (feat/notification-panel): checks owed
