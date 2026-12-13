@@ -227,9 +227,12 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
 }
 
-/** Rows of [tile] tools a [room] dp tall holds clear of its bottom scroll fade: a row under it reads as cut off. */
+/** Rows of [tile] tools a [room] dp tall holds clear of its bottom fade ([TOOLS_FADE_ROOM]): a row under it reads as cut off. */
 internal fun toolsRowsFit(room: Float, tile: Float): Int =
-    max(1, floor((room - NX_SCROLL_FADE.value + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+    max(1, floor((room - TOOLS_FADE_ROOM + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
+
+/** The bottom fade and the selection ring's reach under it ([homeGridScrollEnd]): a grid ending above it doesn't scroll. */
+private const val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
 
 /**
  * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
@@ -240,7 +243,10 @@ internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across:
     if (rows <= 0) return g
     val blockH = rows * u.span(2) + (rows - 1) * u.gap
     val room = g.viewBottom - g.top
-    return if (blockH >= room) g else g.copy(top = g.top + (room - blockH) / 2)
+    if (blockH >= room) return g
+    // Centred, but never so low that the last row reaches the bottom fade.
+    val top = minOf(g.top + (room - blockH) / 2, g.viewBottom - TOOLS_FADE_ROOM - blockH)
+    return g.copy(top = maxOf(g.top, top))
 }
 
 /** Whether a Consoles, Collections or Tools Grid keeps its name line: its Name or its Count shows. */

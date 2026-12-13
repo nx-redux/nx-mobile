@@ -97,6 +97,6 @@ class GamesGridTest {
     @Test fun a_row_under_the_bottom_fade_is_not_counted() {
         assertEquals(2, toolsRowsFit(223f, TOOLS_TAB_TILE))
         assertEquals(4, toolsColumns(8, maxColumns = 5, rowsFit = toolsRowsFit(223f, TOOLS_TAB_TILE)))
-        assertEquals(3, toolsRowsFit(223f + NX_SCROLL_FADE.value, TOOLS_TAB_TILE))
+        assertEquals(3, toolsRowsFit(223f + HOME_FADE + HOME_RING_OUT, TOOLS_TAB_TILE))
     }
 }
