@@ -619,8 +619,15 @@ internal class FrontendRenderer(
     /** The one way a changed core geometry is laid out (the watch's and the flow's), once per distinct geometry. */
     private fun layOutFromCore(g: FloatArray) {
         if (!geometryWatch.shouldLayOut(g)) return
+        handedScale = host.wholePictureScale
         relayoutFrontend(g)
     }
+
+    /**
+     * [FrontendHost.wholePictureScale] as of the core's last new geometry: a 3D scale sent while the core is held (the
+     * menu) reaches the picture only with the frame size it brings, so the frame shown meanwhile keeps the old divisor.
+     */
+    private var handedScale: Int? = null
 
     /**
      * Lays the picture out in the game area and the pad around it. The space the pad leaves ([PadRoom]: the space above
@@ -659,7 +666,7 @@ internal class FrontendRenderer(
             // Both N64 renderers hand over 240 lines a scale.
             isN64 -> GLRetroView.ShaderSourceScale(1, N64Resolution.NATIVE_H)
             // PCSX-ReARMed's 2x leaves its 640-wide and 480-line modes alone, so it is left unshrunk.
-            else -> GLRetroView.ShaderSourceScale(host.wholePictureScale ?: 1)
+            else -> GLRetroView.ShaderSourceScale(handedScale ?: host.wholePictureScale ?: 1)
         }
         // 3DS on one display (and the Panel Up frame) from the map: the app rebuilds Azahar's own layout from it, and
         // that composed frame is the frame every later step lays out.
