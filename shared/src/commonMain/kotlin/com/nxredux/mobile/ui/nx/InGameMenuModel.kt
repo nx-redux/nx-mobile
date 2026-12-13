@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
-import com.nxredux.mobile.achievements.RaBadgeFolders
 import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.achievements.sortedBy
 import com.nxredux.mobile.cheats.CheatEntry
@@ -86,8 +85,6 @@ sealed interface PageKind {
     /** Live adjust of one visual setting (frontend or shader) over the paused frame (the menu collapses to a strip). */
     data class Adjust(val key: String) : PageKind
     data object CoreOptions : PageKind
-    /** This game's RetroAchievements set, one Option row per achievement (no detail page: A does nothing on a row). */
-    data object Achievements : PageKind
     data class Category(val key: String) : PageKind
     data object SaveChanges : PageKind
     /** Quit's choice: Save & Quit (the resume point) or Quit (the last resume point stays), drawn as a dialog ([menuDialog]). */
@@ -95,8 +92,6 @@ sealed interface PageKind {
     /** Reset's confirm (reset always asks first): Reset or Cancel, drawn as a dialog over the root ([menuDialog]). */
     data object ResetGame : PageKind
     data object Message : PageKind
-    /** Which pad is which player (multiplayer cores only). */
-    data object Players : PageKind
 }
 
 sealed interface MenuRow : NxDescribedRow {
@@ -154,7 +149,7 @@ sealed interface OptionEvent {
     data object ClosePopup : OptionEvent
 }
 
-/** A player slot for the Players page ([InGameMenuModel.setPlayers]): [key] null = Empty; [connected] false = held for [name]. */
+/** A player slot for the Players tab ([InGameMenuModel.setPlayers]): [key] null = Empty; [connected] false = held for [name]. */
 data class PlayerSlotRow(val key: String?, val name: String, val connected: Boolean)
 
 /**
@@ -186,7 +181,8 @@ data class MenuPage(
  * [panelVersion] counts changes to the panel's other inputs (players, second screen, achievements, header), which the
  * pages do not show, so a host publishing this state on every change still sees a new value.
  * [preview]: the page the root's highlighted row opens, drawn dimmed on the right in place of the game panel: the Options
- * page while the root's Options row is highlighted, else null (the model keeps it current).
+ * page while the root's Options row is highlighted, else null (the model keeps it current). [achievementDetail]: the id
+ * of the achievement the Achievements tab shows in full in place of its list, null for the list.
  */
 data class MenuState(
     val stack: List<MenuPage>,
@@ -204,6 +200,12 @@ data class MenuState(
     val editing: Boolean = false,
     /** Hosted in the dual-screen panel ([InGameMenuModel.inPanel]): a visual row changes in place there, as any other, with no strip. */
     val inPanel: Boolean = false,
+    val achievementDetail: Int? = null,
+    /**
+     * The stack index of a page the second-screen panel opened straight onto (its Shader row's picker): it and the pages
+     * over it draw alone, one column, and B on it closes the menu, back to the panel it came from. Null: none.
+     */
+    val panelEntry: Int? = null,
 ) {
     val page: MenuPage get() = stack.last()
 
@@ -657,7 +659,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private var muted: Set<Int> = emptySet()
     private var badges: Map<String, String> = emptyMap()
 
-    /** Y on the Achievements page: hide unlocked (and pending) achievements. */
+    /** Y on the Achievements tab: hide unlocked (and pending) achievements. */
     var achievementsLockedOnly = false
         private set
 
@@ -672,7 +674,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     fun press(button: NxButton): MenuEffect? =
         pressMenu(button).takeUnless { it == MenuEffect.Close && netplayQuitOnly }
-            .also { if (it == MenuEffect.Close) state = state.copy(panelFocus = null, popup = null) }
+            .also { if (it == MenuEffect.Close) state = state.copy(panelFocus = null, popup = null, achievementDetail = null, panelEntry = null) }
 
     private fun pressMenu(button: NxButton): MenuEffect? {
         state.popup?.let { return pressPopup(it, button) }
@@ -710,17 +712,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         // Another tab than Menu hides the words: the input is the tab's (its tab row while nothing in it has the focus).
         if (state.panelFocus != null || offMenuTab()) return pressPanel(button)
         if ((button == NxButton.L1 || button == NxButton.R1) && tabsShown()) { stepTab(if (button == NxButton.L1) -1 else 1); return null }
-        if (state.page.kind == PageKind.Achievements) {
-            when (button) {
-                NxButton.Y -> { achievementsLockedOnly = !achievementsLockedOnly; refreshAchievementsPage(); return null }
-                NxButton.X -> selectedAchievementId()?.let { return toggleMute(it) }
-                else -> Unit
-            }
-        } else if (button == NxButton.X) {
+        if (button == NxButton.X) {
             // A button press on Quit (a pad's, the on-screen pad's) picks the quit itself: X leaves the resume point as it is.
             if (selectedAction() == MenuAction.QUIT) return MenuEffect.QuitWithoutResume
             // X shows a row's full description when its row cuts it off or says less, also on visual rows where A adjusts.
-            // Achievements keep X = Mute above.
             if (state.selectedShowsInfo) showInfo(state.page.selected)
             return null
         }
@@ -846,7 +841,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      */
     fun setChoice(row: Int, index: Int): MenuEffect? {
         val r = state.page.rows.getOrNull(row) as? MenuRow.Option ?: return null
-        if (index !in r.choices.indices || state.page.kind == PageKind.Achievements) return null
+        if (index !in r.choices.indices) return null
         select(row)
         // A visual row: the value set, then its live preview comes up to show it.
         if (visualRow(row) != null) return setChoiceValue(r, index).also { intoAdjust(row) }
@@ -857,11 +852,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun setChoiceValue(r: MenuRow.Option, index: Int): MenuEffect? {
         if (index == r.index) return null
         return when {
-            r.key.startsWith(PLAYER_KEY_PREFIX) -> {
-                val candidates = playerCandidates()
-                if (index >= candidates.size) return null
-                MenuEffect.SetPlayer(r.key.removePrefix(PLAYER_KEY_PREFIX).toInt(), candidates[index])
-            }
             r.key == DISC_KEY -> {
                 if (index >= discCount) return null
                 discIndex = index
@@ -906,8 +896,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             is MenuRow.Slot -> if (row.action == SlotAction.SAVE) MenuEffect.SaveSlot(state.slotIndex + 1) else MenuEffect.LoadSlot(state.slotIndex + 1)
             is MenuRow.Submenu -> openSubmenu(row.target)
             is MenuRow.Option -> when {
-                // An achievement row opens nothing (its description is on the row).
-                state.page.kind == PageKind.Achievements -> null
                 // A bind row waits for a press ([captureKey]).
                 state.page.kind == PageKind.Shortcuts && row.choices.isEmpty() -> { bindAction(row.key)?.let(::startCapture); null }
                 state.page.kind == PageKind.ButtonMapping -> { if (row.enabled) mapJob(row.key)?.let(::startMapping); null }
@@ -926,14 +914,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * A on row [index] of the top page starts changing it with LEFT / RIGHT ([MenuState.editing]): an option row of
-     * segments or swatches, off the root and Achievements, not a visual row (A adjusts it: its strip, in the panel in
+     * segments or swatches, off the root, not a visual row (A adjusts it: its strip, in the panel in
      * place) nor a Shortcuts row that binds.
      */
     private fun editsOnA(index: Int): Boolean {
         val row = state.page.rows.getOrNull(index) as? MenuRow.Option ?: return false
         val kind = state.page.kind
         // A visual row opens its live strip instead, except in the panel (no strip there: it changes as any other).
-        if (kind == PageKind.Root || kind == PageKind.Achievements || visualRow(index) != null) return false
+        if (kind == PageKind.Root || visualRow(index) != null) return false
         if (kind == PageKind.Shortcuts && row.choices.isEmpty()) return false
         return row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.SWATCHES
     }
@@ -943,15 +931,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * (not [split]), where they have no pane to go to and change no value until A ([editsOnA]).
      */
     private fun holdsSides(): Boolean =
-        !split && state.page.kind != PageKind.Root && state.page.kind != PageKind.Achievements &&
-            state.page.rows.getOrNull(state.page.selected) is MenuRow.Option
+        !split && state.page.kind != PageKind.Root && state.page.rows.getOrNull(state.page.selected) is MenuRow.Option
 
     /** The action of the top page's highlighted row, or null for another row. */
     private fun selectedAction(): MenuAction? = (state.page.rows.getOrNull(state.page.selected) as? MenuRow.Action)?.action
-
-    /** The top page sits on the root and came from the game panel: no root row opens Achievements or Players. */
-    private fun fromPanel(): Boolean = state.stack.size == 2 &&
-        (state.page.kind == PageKind.Achievements || state.page.kind == PageKind.Players)
 
     /** [row] of the top page opens a page of rows: a submenu. */
     private fun opensPage(row: MenuRow?): Boolean = row is MenuRow.Submenu
@@ -960,14 +943,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * A tap on row [index] of the dimmed left pane, the page of kind [parent] under the top one ([menuPanes]): that level
      * comes back, as B would, on [index]; a row that opens a page opens it in place of the old one, as A there would. The
      * row already open, or a [parent] no longer under the top page, does nothing: a one-tap list ([nxTap]) calls this
-     * twice, and the second call finds the row open (or the level focused). A page the game panel opened beside the root
-     * ([fromPanel]) leaves the root's highlighted row unopened: a tap there comes back as on any other row.
+     * twice, and the second call finds the row open (or the level focused).
      */
     fun tapParent(parent: PageKind, index: Int): MenuEffect? {
         val stack = state.stack
         if (stack.size < 2 || stack[stack.size - 2].kind != parent || state.page.kind is PageKind.Adjust) return null
         val under = stack[stack.size - 2]
-        if (index !in under.rows.indices || (index == under.selected && !(parent == PageKind.Root && fromPanel()))) return null
+        if (index !in under.rows.indices || index == under.selected) return null
         pop()
         select(index)
         return if (opensPage(state.page.rows[index])) activate(index) else null
@@ -1070,7 +1052,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /**
      * This game's achievements ([list] null: the game is not recognised), the (unlocked, total) [summary] for the
      * panel's header, the sort [order], the [muted] ids and the [badges] listing (file name -> image model). Makes the
-     * panel's Achievements tab visible (with a set) and refreshes an open Achievements page.
+     * panel's Achievements tab visible (with a set); details open on one the new set still shows stay open.
      */
     fun setAchievements(list: List<RaAchievement>?, summary: Pair<Int, Int>?, order: RaSortOrder, muted: Set<Int>, badges: Map<String, String>) {
         achievements = list
@@ -1079,7 +1061,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         this.muted = muted
         this.badges = badges
         achievementsAvailable = true
-        refreshAchievementsPage()
         fixPanel()
     }
 
@@ -1088,10 +1069,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         achievementsAvailable = available
         fixPanel()
     }
-
-    /** The badge image model for [a] (the greyed `_lock` variant while locked); null until downloaded. */
-    fun badgePath(a: RaAchievement): String? =
-        RaBadgeFolders.fileName(a.badge, a.state == RaAchievementState.LOCKED)?.let(badges::get)
 
     fun isMuted(id: Int): Boolean = id in muted
 
@@ -1150,20 +1127,15 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     /**
-     * The second-screen panel's Shader row: the menu on the shader picker, over Options, Display and Shaders, so B walks
-     * back through them. Nothing in netplay, as [openOptions].
+     * The second-screen panel's Shader row: the menu on the shader picker alone, one column ([MenuState.panelEntry]): its
+     * levels go back one by one, and B on its top level closes the menu, back to the panel. Nothing in netplay, as
+     * [openOptions].
      */
     fun openShaderPicker() {
         if (sessionLocked || kidsLocked) return
         popTo(PageKind.Root)
-        val root = state.page
-        replaceTop(root.copy(selected = root.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Options }.takeIf { it >= 0 } ?: root.selected))
-        val options = optionsPage()
-        push(options.copy(selected = options.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Settings(OptionGroup.DISPLAY) }.coerceAtLeast(0)))
-        val display = groupPage(OptionGroup.DISPLAY)
-        push(display.copy(selected = display.rows.indexOfFirst { (it as? MenuRow.Submenu)?.target == PageKind.Shaders }.coerceAtLeast(0)))
-        push(shadersPage())
         push(browsePage(""))
+        state = state.copy(panelEntry = state.stack.size - 1)
     }
 
     /**
@@ -1203,26 +1175,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * The host's player slots and connected pads. Called when the menu opens and after every [MenuEffect.SetPlayer] the
-     * host applied; refreshes the panel and an open Players page, keeping their rows.
+     * host applied; refreshes the panel.
      */
     fun setPlayers(slots: List<PlayerSlotRow>, pads: List<PlayerPadRow>) {
         playerSlots = slots
         playerPads = pads
         refreshRoot()
-        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.Players) rebuilt(p, playersPage()).copy(footer = PLAYERS_FOOTER) else p })
     }
-
-    private fun playersPage() = MenuPage(
-        PageKind.Players, PLAYERS_LABEL,
-        // Worded as the game panel words a slot (one wording for both).
-        playerSlots.mapIndexed { i, s ->
-            MenuRow.Option(
-                "Player ${i + 1}", "$PLAYER_KEY_PREFIX$i", GamePanelModel.playerValue(s),
-                choices = listOf("Empty") + playerPads.map { it.name }, index = playerCandidates().indexOf(s.key),
-            )
-        },
-        footer = PLAYERS_FOOTER,
-    )
 
     private fun changePlayer(slot: Int, delta: Int): MenuEffect =
         MenuEffect.SetPlayer(slot, GamePanelModel.cyclePlayer(slot, delta, playerSlots, playerPads))
@@ -1255,14 +1214,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * What the root's game panel draws: the header (the achievement count from [setAchievements] while there is a set),
-     * the tabs that apply (the Menu tab has no tiles: the menu's words stand there), the achievements in the chosen order,
-     * the cheats, the Players page's rows, and the controller's [MenuState.panelFocus].
+     * the tabs that apply (the Menu tab has no tiles: the menu's words stand there), the achievements as the tab lists them
+     * ([visibleAchievements]) with the one open in full and the muted ones, the cheats, the player slots with how a new
+     * controller joins ([PLAYERS_FOOTER]), and the controller's [MenuState.panelFocus].
      */
     fun panelState(): GamePanelState {
         // Asked on every recomposition of the menu: rebuilt (the achievements sorted again) only when an input changed.
         val key = listOf(
             state.panelTab, state.panelFocus, panelHeader, achievements, achievementsAvailable, achievementSummary, achievementOrder,
-            badges, playerSlots, playerPads, sessionLocked, frontendTag, cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
+            achievementsLockedOnly, muted, state.achievementDetail, badges, playerSlots, playerPads, sessionLocked, frontendTag,
+            cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
             patches, patchesAvailable, dolphinPatchCodes, launchNotes,
         )
         panelCache?.takeIf { it.first == key }?.let { return it.second }
@@ -1279,17 +1240,19 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             header.copy(ra = ra), tabs, GamePanelModel.resolveTab(state.panelTab, tabs),
             // No tiles: the skin's touch strip holds the shortcuts, Reset is a root row and the Disc row swaps discs (the
             // second-screen panel keeps its own, [GamePanelModel.shortcuts]).
-            emptyList(), panelAchievements(),
+            emptyList(), visibleAchievements(),
             badges, playerSlots, playerPads, panelCheats(),
             GamePanelModel.noCheatsText(cheatsFolder, cheatsExpected),
             patches = panelPatches(), patchesText = GamePanelModel.patchesText(patches, patchCodeEntries(), dolphinPatchCodes).orEmpty(), patchesReset = patches.needsReset(),
             focus = state.panelFocus,
+            achievementDetail = state.achievementDetail?.let(::achievementWithId), mutedAchievements = muted, achievementsEmptyText = NO_LOCKED, achievementsOpen = true,
+            playersNote = PLAYERS_FOOTER,
         )
     }
 
     /**
      * A tap on the panel (or A on its focused item): Swap disc and Second screen as the menu's own effects, an
-     * achievement's detail page, a player slot or pad as the Players page sets them, a cheat switched, a tab shown, a
+     * achievement's details in place of the tab's list, a player slot set to a pad, a cheat switched, a tab shown, a
      * Fast forward / Rewind toggle ([MenuEffect.SetSpeed]: the host closes the menu), or the Reset dialog pushed.
      */
     fun panelEvent(event: GamePanelEvent): MenuEffect? {
@@ -1307,10 +1270,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             // tab row also shows over the Options page beside the root ([menuTabsShown]): a tab there goes back to the root.
             if (event.tab in panelTabs()) {
                 if (state.stack.size > 1 && state.stack.first().kind == PageKind.Root) popTo(PageKind.Root)
-                state = state.copy(panelTab = event.tab, panelFocus = state.panelFocus?.let { PanelFocus.Tabs })
+                state = state.copy(panelTab = event.tab, panelFocus = state.panelFocus?.let { PanelFocus.Tabs }, achievementDetail = null)
             }
             null
         }
+        // Only a row the tab lists now: a stale tap (the filter or the set changed under it) does nothing.
+        is GamePanelEvent.OpenAchievement -> {
+            if (offMenuTab() && panelTab() == GamePanelTab.ACHIEVEMENTS && visibleAchievements().any { it.id == event.id }) {
+                state = state.copy(achievementDetail = event.id)
+            }
+            null
+        }
+        GamePanelEvent.CloseAchievement -> { state = state.copy(achievementDetail = null); null }
         is GamePanelEvent.SetPlayer -> MenuEffect.SetPlayer(event.slot, event.key)
         is GamePanelEvent.SetCheat -> setCheat(event.index, event.on)
         is GamePanelEvent.SetPatch -> setPatch(event.index, event.on)
@@ -1364,8 +1335,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         patches = patchesAvailable && !sessionLocked,
     )
 
-    private fun panelAchievements(): List<RaAchievement> = achievements.orEmpty().sortedBy(achievementOrder)
-
     private fun panelCheats(): List<CheatRow> = GamePanelModel.cheatTabRows(cheats, dolphinPatchCodes)
 
     /** The Cheats tab's rows' places in the cheat list: a toggle names the cheat, not the row. */
@@ -1383,7 +1352,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun panelItemCount(tab: GamePanelTab): Int = when (tab) {
         GamePanelTab.SHORTCUTS -> 0   // the Menu tab: its words, no items
         GamePanelTab.SETTINGS -> 0    // the second-screen panel's only
-        GamePanelTab.ACHIEVEMENTS -> achievements.orEmpty().size
+        GamePanelTab.ACHIEVEMENTS -> visibleAchievements().size
         GamePanelTab.CHEATS -> panelCheats().size
         GamePanelTab.PATCHES -> patchItemCount()
         GamePanelTab.PLAYERS -> playerSlots.size
@@ -1392,8 +1361,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /**
      * Input while the focus is in the panel, or on another tab than Menu: L1/R1 tabs; on the tab row LEFT/RIGHT step the
      * tabs too and DOWN goes into the tab (the Menu tab: its words; another: its first item); in a tab's list UP/DOWN step
-     * an item, UP from the first to the tab row, LEFT one back; B back to the Menu tab's words; A the item (on the tab row:
-     * the Menu tab goes to its words, Achievements and Players open their full page). Off the Menu tab no focus reads as
+     * an item, UP from the first to the tab row, LEFT one back (a Players row: LEFT / RIGHT step its pad); B back to the
+     * Menu tab's words; A the item (an achievement: its details, [pressAchievements]). Off the Menu tab no focus reads as
      * the tab row.
      */
     private fun pressPanel(button: NxButton): MenuEffect? {
@@ -1401,13 +1370,15 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val onMenu = tab == GamePanelTab.SHORTCUTS
         val count = panelItemCount(tab)
         val at = (state.panelFocus as? PanelFocus.Item)?.index
+        if (tab == GamePanelTab.ACHIEVEMENTS) pressAchievements(button, at)?.let { return it.effect }
+        val player = at?.takeIf { tab == GamePanelTab.PLAYERS && it < playerSlots.size }
         val focus: PanelFocus? = when (button) {
             NxButton.L1, NxButton.R1 -> { stepTab(if (button == NxButton.L1) -1 else 1); return null }
             NxButton.MENU -> return MenuEffect.Close
             NxButton.A -> when {
                 at != null -> return panelItemEvent(tab, at)?.let(::panelEvent)
                 onMenu -> null
-                else -> { openTabPage(tab); return null }
+                else -> state.panelFocus   // another tab's row opens nothing
             }
             NxButton.B -> { if (!onMenu) state = state.copy(panelTab = GamePanelTab.SHORTCUTS); null }
             NxButton.UP -> if (at != null && at > 0) PanelFocus.Item(at - 1) else PanelFocus.Tabs
@@ -1418,14 +1389,66 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
             NxButton.LEFT -> when {
                 at == null -> { stepTab(-1); return null }
+                player != null -> return changePlayer(player, -1)
                 at > 0 -> PanelFocus.Item(at - 1)
                 else -> PanelFocus.Item(at)
             }
-            NxButton.RIGHT -> if (at == null) { stepTab(1); return null } else PanelFocus.Item(at)
+            NxButton.RIGHT -> when {
+                at == null -> { stepTab(1); return null }
+                player != null -> return changePlayer(player, 1)
+                else -> PanelFocus.Item(at)
+            }
             else -> state.panelFocus
         }
         state = state.copy(panelFocus = focus)
         return null
+    }
+
+    /** A press [pressAchievements] took, with its [effect]. */
+    private class Handled(val effect: MenuEffect?)
+
+    /**
+     * The Achievements tab's own keys, with item [at] focused (null: none); null for a press it leaves to [pressPanel].
+     * While one's details show ([MenuState.achievementDetail]) B closes them on its row, X mutes it, L1 / R1 close them
+     * and step the tab, MENU closes the menu, and nothing else does anything. On the list Y switches Locked only and X
+     * mutes the focused row.
+     */
+    private fun pressAchievements(button: NxButton, at: Int?): Handled? {
+        val open = state.achievementDetail
+        if (open != null) return when (button) {
+            NxButton.B -> { state = state.copy(achievementDetail = null); Handled(null) }
+            NxButton.X -> Handled(toggleMute(open))
+            NxButton.L1, NxButton.R1 -> { state = state.copy(achievementDetail = null); stepTab(if (button == NxButton.L1) -1 else 1); Handled(null) }
+            NxButton.MENU -> Handled(MenuEffect.Close)
+            else -> Handled(null)
+        }
+        return when (button) {
+            NxButton.Y -> { toggleLockedOnly(); Handled(null) }
+            NxButton.X -> Handled(at?.let { visibleAchievements().getOrNull(it) }?.let { toggleMute(it.id) })
+            else -> null
+        }
+    }
+
+    /**
+     * Y on the Achievements tab: Locked only on or off, a focused row kept on its achievement while it is still listed (else
+     * on the row at its place), the tab row once none is left.
+     */
+    private fun toggleLockedOnly() {
+        val before = visibleAchievements()
+        val focusedId = (state.panelFocus as? PanelFocus.Item)?.let { before.getOrNull(it.index)?.id }
+        achievementsLockedOnly = !achievementsLockedOnly
+        val after = visibleAchievements()
+        val f = state.panelFocus
+        if (f is PanelFocus.Item) {
+            val same = after.indexOfFirst { it.id == focusedId }
+            val focus = when {
+                after.isEmpty() -> PanelFocus.Tabs
+                same >= 0 -> PanelFocus.Item(same)
+                else -> PanelFocus.Item(f.index.coerceAtMost(after.size - 1))
+            }
+            state = state.copy(panelFocus = focus)
+        }
+        fixPanel()
     }
 
     /**
@@ -1442,22 +1465,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             panelItemCount(next) > 0 -> PanelFocus.Item(0)
             else -> PanelFocus.Tabs
         }
-        state = state.copy(panelTab = next, panelFocus = focus)
-    }
-
-    /** A on the tab row: the Achievements and Players tabs open their full page (Locked only, Mute; the footer). */
-    private fun openTabPage(tab: GamePanelTab) {
-        when (tab) {
-            GamePanelTab.ACHIEVEMENTS -> push(achievementsPage())
-            GamePanelTab.PLAYERS -> push(playersPage())
-            GamePanelTab.SHORTCUTS, GamePanelTab.SETTINGS, GamePanelTab.CHEATS, GamePanelTab.PATCHES -> Unit
-        }
+        state = state.copy(panelTab = next, panelFocus = focus, achievementDetail = null)
     }
 
     /** The shown tab's item that asks for [event] ([panelItemEvent] backwards); null for a tab, the Game pill, or none. */
     private fun panelItemIndex(event: GamePanelEvent): Int? = when (panelTab()) {
         GamePanelTab.SHORTCUTS, GamePanelTab.SETTINGS -> null   // no items
-        GamePanelTab.ACHIEVEMENTS -> null   // its rows ask for nothing
+        GamePanelTab.ACHIEVEMENTS -> (event as? GamePanelEvent.OpenAchievement)?.let { e -> visibleAchievements().indexOfFirst { it.id == e.id } }
         GamePanelTab.CHEATS -> (event as? GamePanelEvent.SetCheat)?.let { cheatSetIndices().indexOf(it.index) }
         GamePanelTab.PATCHES -> when (event) {
             is GamePanelEvent.SetPatch -> event.index
@@ -1469,9 +1483,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         GamePanelTab.PLAYERS -> (event as? GamePanelEvent.SetPlayer)?.slot
     }?.takeIf { it >= 0 }
 
-    /** What A on item [index] of [tab] asks for, as a tap there would ([GamePanel]); null for a disabled shortcut or an achievement. */
+    /** What A on item [index] of [tab] asks for, as a tap there would ([GamePanel]); null for a disabled shortcut. */
     private fun panelItemEvent(tab: GamePanelTab, index: Int): GamePanelEvent? = when (tab) {
-        GamePanelTab.SHORTCUTS, GamePanelTab.SETTINGS, GamePanelTab.ACHIEVEMENTS -> null
+        GamePanelTab.SHORTCUTS, GamePanelTab.SETTINGS -> null
+        GamePanelTab.ACHIEVEMENTS -> visibleAchievements().getOrNull(index)?.let { GamePanelEvent.OpenAchievement(it.id) }
         GamePanelTab.CHEATS -> GamePanelModel.cheatEvent(index, panelCheats())
         GamePanelTab.PATCHES -> panelPatches().let { rows ->
             if (index == rows.size && patches.needsReset()) GamePanelEvent.Reset else GamePanelModel.patchEvent(index, rows)
@@ -1481,7 +1496,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * After the panel's data changed: [MenuState.panelVersion] moves on, a tab no longer shown goes back to Shortcuts, an
-     * item focus stays in range.
+     * item focus stays in range, and an achievement's details close once the tab no longer lists it.
      */
     private fun fixPanel() {
         state = state.copy(panelVersion = state.panelVersion + 1)
@@ -1490,7 +1505,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             is PanelFocus.Item -> panelItemCount(tab).let { n -> if (n == 0) PanelFocus.Tabs else PanelFocus.Item(f.index.coerceAtMost(n - 1)) }
             else -> f
         }
-        if (tab != state.panelTab || focus != state.panelFocus) state = state.copy(panelTab = tab, panelFocus = focus)
+        val detail = state.achievementDetail?.takeIf { id ->
+            offMenuTab() && tab == GamePanelTab.ACHIEVEMENTS && visibleAchievements().any { it.id == id }
+        }
+        if (tab != state.panelTab || focus != state.panelFocus || detail != state.achievementDetail) {
+            state = state.copy(panelTab = tab, panelFocus = focus, achievementDetail = detail)
+        }
     }
 
     /** Row [index] of the top page when it is a visual option (it changes the picture) on a page that isn't its strip. */
@@ -1563,15 +1583,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
             PageKind.SaveChanges -> push(saveChangesPage())
             is PageKind.Category -> push(categoryPage(target.key))
-            // Achievements and Players open from the game panel only ([openTabPage]).
-            PageKind.Achievements, PageKind.Players, is PageKind.Adjust, PageKind.Root, PageKind.Message,
-            PageKind.QuitGame, PageKind.ResetGame -> Unit
+            is PageKind.Adjust, PageKind.Root, PageKind.Message, PageKind.QuitGame, PageKind.ResetGame -> Unit
         }
         return null
     }
 
     private fun back(): MenuEffect? {
-        if (state.stack.size == 1) return MenuEffect.Close
+        if (state.stack.size == 1 || state.stack.size - 1 == state.panelEntry) return MenuEffect.Close
         if (state.page.kind == PageKind.ResetGame) return cancelReset()
         pop()
         return null
@@ -1583,7 +1601,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             null
         }
         is MenuRow.Option -> when {
-            row.key.startsWith(PLAYER_KEY_PREFIX) -> changePlayer(row.key.removePrefix(PLAYER_KEY_PREFIX).toInt(), delta)
             row.key == DISC_KEY -> changeDisc(delta)
             state.page.kind == PageKind.Shortcuts -> touchSlot(row.key)?.let { slot ->
                 val choices = touchChoices()
@@ -1663,9 +1680,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The row for [key]: this console's on this [screen] (the DS / 3DS layout rows differ per screen), else the table's. */
     private fun optionFor(key: String): FrontendOption? = consoleRows().firstOrNull { it.key == key } ?: FrontendOptions.option(key)
 
-    /** The Players page's values for a slot: Empty, then every connected pad ([GamePanelModel.cyclePlayer]'s order). */
-    private fun playerCandidates(): List<String?> = listOf<String?>(null) + playerPads.map { it.key }
-
     /** The panel's patch switch: row [index] [on] or off now (a group, or past them a patch code, switched as a cheat); null when it already is. */
     private fun setPatch(index: Int, on: Boolean): MenuEffect? {
         val name = when (val target = GamePanelModel.patchTarget(index, patches, cheats, dolphinPatchCodes)) {
@@ -1688,46 +1702,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         return MenuEffect.SetCheat(index, on)
     }
 
-    private fun refreshAchievementsPage() {
-        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.Achievements) rebuilt(p, achievementsPage()) else p })
-    }
-
-    /** The achievements in the chosen order, locked ones only while [achievementsLockedOnly]. */
+    /** The Achievements tab's rows: the achievements in the chosen order, locked ones only while [achievementsLockedOnly]. */
     private fun visibleAchievements(): List<RaAchievement> {
         val sorted = achievements.orEmpty().sortedBy(achievementOrder)
         return if (achievementsLockedOnly) sorted.filter { it.state == RaAchievementState.LOCKED } else sorted
     }
 
-    private fun achievementsPage(): MenuPage {
-        val rows = visibleAchievements().map { a ->
-            val value = when (a.state) {
-                RaAchievementState.UNLOCKED -> "Unlocked"
-                RaAchievementState.PENDING -> "Pending sync"
-                RaAchievementState.LOCKED -> "Locked · ${a.points} pts"
-            }
-            MenuRow.Option((if (a.id in muted) "[M] " else "") + a.title, "$ACH_KEY_PREFIX${a.id}", value, a.description)
-        }
-        return MenuPage(PageKind.Achievements, ACHIEVEMENTS_LABEL, rows, footer = if (rows.isEmpty()) NO_LOCKED else "")
-    }
+    private fun achievementWithId(id: Int): RaAchievement? = achievements?.firstOrNull { it.id == id }
 
-    /** The achievement an Achievements page row stands for (the page draws it as an [AchievementRow]); null for any other row. */
-    fun achievementOf(row: MenuRow): RaAchievement? = (row as? MenuRow.Option)?.let { achievementFor(it.key) }
-
-    private fun achievementFor(key: String): RaAchievement? {
-        if (!key.startsWith(ACH_KEY_PREFIX)) return null
-        val id = key.removePrefix(ACH_KEY_PREFIX).toIntOrNull() ?: return null
-        return achievements?.firstOrNull { it.id == id }
-    }
-
-    /** The selected row's achievement on the Achievements page. */
-    private fun selectedAchievementId(): Int? =
-        if (state.page.kind != PageKind.Achievements) null
-        else (state.page.rows.getOrNull(state.page.selected) as? MenuRow.Option)?.let { achievementFor(it.key)?.id }
-
-    /** Flips the mute locally so the `[M]` marker updates now; the host persists it via the effect. */
+    /** Flips the mute locally so the row's Muted mark and the details follow now; the host persists it via the effect. */
     private fun toggleMute(id: Int): MenuEffect {
         muted = if (id in muted) muted - id else muted + id
-        refreshAchievementsPage()
+        fixPanel()
         return MenuEffect.ToggleMute(id)
     }
 
@@ -1794,13 +1780,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     // A push or pop also closes a popup: it belonged to the page it was over.
     // A push or pop also ends a Shortcuts or Button Mapping wait: its row is no longer on top.
     // A push or pop also ends a change ([MenuState.editing]): its row is no longer on top.
-    private fun push(page: MenuPage) { endWait(); state = state.copy(stack = state.stack + page, panelFocus = null, popup = null, editing = false) }
-    private fun pop() { endWait(); if (state.stack.size > 1) state = state.copy(stack = state.stack.dropLast(1), panelFocus = null, popup = null, editing = false) }
+    // A push also closes an achievement's details: they belong to the root's Achievements tab.
+    private fun push(page: MenuPage) { endWait(); state = state.copy(stack = state.stack + page, panelFocus = null, popup = null, editing = false, achievementDetail = null) }
+    private fun pop() { endWait(); if (state.stack.size > 1) state = state.copy(stack = state.stack.dropLast(1), panelFocus = null, popup = null, editing = false).forgetEntry() }
     private fun popTo(kind: PageKind) {
         endWait()
         val i = state.stack.indexOfLast { it.kind == kind }
-        if (i >= 0) state = state.copy(stack = state.stack.take(i + 1), panelFocus = null, popup = null, editing = false)
+        if (i >= 0) state = state.copy(stack = state.stack.take(i + 1), panelFocus = null, popup = null, editing = false).forgetEntry()
     }
+    /** [MenuState.panelEntry] dropped once the stack is back under the page it named. */
+    private fun MenuState.forgetEntry(): MenuState = if (panelEntry != null && panelEntry >= stack.size) copy(panelEntry = null) else this
     private fun replaceTop(page: MenuPage) { state = state.copy(stack = state.stack.dropLast(1) + page) }
     /** [new] with [old]'s title, keeping the selected row by identity (option key / submenu target) when it survives. */
     private fun rebuilt(old: MenuPage, new: MenuPage): MenuPage {
@@ -1810,7 +1799,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val footer = if (new.rows.isNotEmpty()) "" else when (new.kind) {
             PageKind.CoreOptions -> NO_LIVE_OPTIONS
             PageKind.ShaderParams -> ShaderOptions.NO_PARAMS
-            PageKind.Achievements -> NO_LOCKED
             else -> NO_CATEGORY_OPTIONS
         }
         return new.copy(title = old.title, selected = selected, footer = footer)
@@ -1939,17 +1927,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         PageKind.Shaders, "Shaders",
         buildList {
             add(presetRow())
-            // Parameters belong to a shader: with the preset None there is nothing to tune or reset.
+            // Where a shader draws can be set before one is picked; only the parameters belong to the shader in use.
+            // Shader Input only where the picture can be bigger than the console's own: elsewhere both choices feed the same picture.
+            if (Res3dConsole.forTag(frontendTag) != null) {
+                val input = shaders[ShaderOptions.INPUT] ?: ShaderOptions.INPUT_AUTO
+                add(MenuRow.Option(
+                    ShaderOptions.INPUT_LABEL, ShaderOptions.INPUT, input,
+                    choices = ShaderOptions.INPUT_VALUES, index = ShaderOptions.INPUT_VALUES.indexOf(input), detail = ShaderOptions.INPUT_INFO,
+                ))
+            }
+            settingRows().firstOrNull { it.key == NdsOptions.SHADER_SCREENS }?.let { add(frontendRow(it)) }
+            // With the preset None there is nothing to tune or reset.
             if ((shaders[ShaderOptions.PRESET] ?: ShaderOptions.NONE) != ShaderOptions.NONE) {
-                // Only where the picture can be bigger than the console's own: elsewhere both choices feed the same picture.
-                if (Res3dConsole.forTag(frontendTag) != null) {
-                    val input = shaders[ShaderOptions.INPUT] ?: ShaderOptions.INPUT_AUTO
-                    add(MenuRow.Option(
-                        ShaderOptions.INPUT_LABEL, ShaderOptions.INPUT, input,
-                        choices = ShaderOptions.INPUT_VALUES, index = ShaderOptions.INPUT_VALUES.indexOf(input), detail = ShaderOptions.INPUT_INFO,
-                    ))
-                }
-                settingRows().firstOrNull { it.key == NdsOptions.SHADER_SCREENS }?.let { add(frontendRow(it)) }
                 add(MenuRow.Submenu(ShaderOptions.PARAMS_LABEL, PageKind.ShaderParams))
                 add(MenuRow.Action(ShaderOptions.RESET_LABEL, MenuAction.RESET_SHADER_PARAMS))
             }
@@ -1999,13 +1988,30 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * A on a picker preset: it is used now, and (but for None, which has nothing to look at) its preview strip comes up
-     * so the picture shows undimmed; B there comes back to the list.
+     * so the picture shows undimmed ([previewsShader]); B there comes back to the list.
      */
     private fun pickShader(value: String): MenuEffect? {
         val effect = setFrontendValue(ShaderOptions.PRESET, value)
-        if (value != ShaderOptions.NONE && state.page.kind is PageKind.ShaderBrowse) push(adjustPage(ShaderOptions.PRESET))
+        if (value != ShaderOptions.NONE && state.page.kind is PageKind.ShaderBrowse && previewsShader()) push(adjustPage(ShaderOptions.PRESET))
         return effect
     }
+
+    /**
+     * A picked shader gets the preview strip: not in the dual-screen panel, where the picture is on the other display and
+     * shows the pick as it is, unless a DS or 3DS game shades its touch screen too (Shader Screens Both), which is the
+     * panel's own display.
+     */
+    private fun previewsShader(): Boolean = !inPanel || shadesTouchScreen()
+
+    /** A DS or 3DS game whose shader draws on its touch screen too (Shader Screens Both). */
+    private fun shadesTouchScreen(): Boolean =
+        consoleRows().any { it.key == NdsOptions.SHADER_SCREENS } && frontend[NdsOptions.SHADER_SCREENS] == NdsOptions.SHADER_BOTH
+
+    /**
+     * The shader's preview strip is up over a touch screen it shades: on a DS / 3DS split the host gives the touch screen
+     * back to its display meanwhile, so the shader shows on both screens while one is picked.
+     */
+    val touchPreview: Boolean get() = state.page.kind == PageKind.Adjust(ShaderOptions.PRESET) && shadesTouchScreen()
 
     private fun paramRow(p: ShaderParam): MenuRow.Option {
         val value = shaders[ShaderOptions.paramKey(p.id)] ?: ShaderOptions.format2(p.default)
@@ -2374,14 +2380,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val DISC_KEY = "nx:disc"
         const val DISC_LABEL = "Disc"
         const val DISC_INFO = "Left and right change the disc in the drive,\nas opening the lid and swapping it would."
-        const val PLAYERS_LABEL = "Players"
-        const val PLAYER_KEY_PREFIX = "nx:player:"
         // Presses while the menu is open never claim a slot.
         const val PLAYERS_FOOTER = "Close the menu, then press a button\non a new controller to join."
-        const val ACHIEVEMENTS_LABEL = "Achievements"
         const val ADJUST_BUTTONS_LABEL = "Adjust buttons"
         const val NO_LOCKED = "Everything unlocked."
-        const val ACH_KEY_PREFIX = "ach:"
         /** A layout row the pad skin ignores ([layoutLocked]): its line and its info. */
         const val LAYOUT_SKIN_LINE = "The pad skin places the screens"
         const val AT_LAUNCH_LINE = "Change in Game Settings: applies the next time the game starts"

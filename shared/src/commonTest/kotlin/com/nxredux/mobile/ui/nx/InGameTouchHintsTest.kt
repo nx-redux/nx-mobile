@@ -17,10 +17,24 @@ class InGameTouchHintsTest {
         assertEquals(emptyList<Hint>(), touchOnlyHints(root, quit))   // a tap on Quit opens the dialog with both
     }
 
-    @Test fun achievementsKeepTheirFilterAndMute() {
-        val page = MenuPage(PageKind.Achievements, "Achievements", emptyList())
-        val hints = listOf(Hint(NxButton.Y, "Locked only"), Hint(NxButton.X, "Mute"), Hint(NxButton.B, "Back"))
-        assertEquals(listOf(Hint(NxButton.Y, "Locked only"), Hint(NxButton.X, "Mute")), touchOnlyHints(page, hints))
+    @Test fun theAchievementsTabKeepsItsFilterAndMute() {
+        val l1 = Hint(NxButton.L1, "Tab"); val r1 = Hint(NxButton.R1, "Tab"); val back = Hint(NxButton.B, "Back")
+        val y = Hint(NxButton.Y, "Locked only"); val x = Hint(NxButton.X, "Mute")
+        val ach = GamePanelTab.ACHIEVEMENTS
+        // The tab row (a touch player's focus): Locked only.
+        val tabRow = hintsFor(root, null, panelFocus = PanelFocus.Tabs, panelTab = ach)
+        assertEquals(listOf(l1, y, back, r1), tabRow)
+        assertEquals(listOf(y), touchOnlyHints(root, tabRow, ach))
+        // A row: Mute too (a tap on it opens its details).
+        assertEquals(listOf(y, x), touchOnlyHints(root, hintsFor(root, null, panelFocus = PanelFocus.Item(0), panelTab = ach), ach))
+        // The details: Mute, and Back, which the root's bar has no empty space to stand in for.
+        val detail = hintsFor(root, null, panelFocus = PanelFocus.Tabs, panelTab = ach, achievementDetail = true)
+        assertEquals(listOf(x, back), touchOnlyHints(root, detail, ach, achievementDetail = true))
+    }
+
+    @Test fun otherPanelTabsKeepNone() {
+        val players = hintsFor(root, null, panelFocus = PanelFocus.Item(0), panelTab = GamePanelTab.PLAYERS)
+        assertEquals(emptyList<Hint>(), touchOnlyHints(root, players, GamePanelTab.PLAYERS))   // a tap on the row steps it
     }
 
     @Test fun shortcutsKeepNoneAndDefault() {

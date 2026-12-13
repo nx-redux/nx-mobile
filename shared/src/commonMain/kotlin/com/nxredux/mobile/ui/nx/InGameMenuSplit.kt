@@ -23,6 +23,8 @@ data class MenuPanes(val left: MenuPage, val right: MenuPaneContent, val focusLe
 fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = true): MenuPanes? {
     val top = state.page
     if (top.kind is PageKind.Adjust || top.kind == PageKind.Message) return null
+    // A page the panel opened straight, and the levels under it: one column, nothing of the menu beside them.
+    state.panelEntry?.let { if (state.stack.size - 1 >= it) return null }
     if (state.stack.size == 1) {
         val right = when (top.rows.getOrNull(top.selected)) {
             null -> MenuPaneContent.Empty

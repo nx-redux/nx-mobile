@@ -146,6 +146,15 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
 
+## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks and docs owed
+
+- [ ] Players tab on the Nova with a second controller: LEFT / RIGHT step a slot's pad, the join note under the rows.
+- [ ] 3DS on the dual screen with Shader Screens Both: the shader preview takes the panel down and its strip sits over
+      the touch screen; the Fold's cover / inner split too.
+- [ ] Docs (nx-redux-docs): in-game menu Achievements tab (details, Locked only, Mute; touch buttons) and Players tab
+      (LEFT / RIGHT, join note); the dual-screen panel's Shader row (picker alone, no preview but DS / 3DS Both), its
+      tappable achievements with Back; the Shaders page showing Shader Input and Shader Screens without a shader.
+
 ## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
 
 - [ ] Fold check: Rename an Android game, Change art's searching and nothing-found boxes, the Looking… tile, Which

@@ -2216,7 +2216,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         unlockMoments.release()
     }
 
-    /** The Options row and Achievements page: hidden without a session, "Not recognised" while there is no set. */
+    /** The panel's Achievements tab: hidden without a session, "Not recognised" while there is no set. */
     override fun applyAchievements(model: InGameMenuModel) {
         val b = achievements?.takeIf { it.available } ?: return model.setAchievementsAvailable(false)
         val summary = b.summary()

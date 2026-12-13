@@ -771,13 +771,13 @@ class InGameMenuModelTest {
         assertEquals("No settings for this shader.", m.state.page.footer)
     }
 
-    @Test fun shader_input_row_follows_the_preset_on_upscaling_consoles() {
+    @Test fun shader_input_and_screens_stay_with_no_shader_and_only_the_parameters_go() {
         val m = shadersModel(tag = "NDS")
         val rows = m.state.page.rows
         assertEquals(listOf("Shader", "Shader Input", "Shader Screens", "Shader Parameters", "Reset Parameters"), rows.map { it.label })
         assertEquals("Auto", (rows[1] as MenuRow.Option).valueLabel)
         m.setShaders(mapOf("nx_shader" to "None"), presets, emptyList())
-        assertEquals(listOf("Shader"), m.state.page.rows.map { it.label })
+        assertEquals(listOf("Shader", "Shader Input", "Shader Screens"), m.state.page.rows.map { it.label })
     }
 
     @Test fun shader_screens_is_on_the_shaders_page_and_changes_live() {
@@ -879,6 +879,40 @@ class InGameMenuModelTest {
         assertEquals(ShaderBrowse.intro("@CRT"), m.state.page.intro)
     }
 
+    @Test fun in_the_dual_screen_panel_a_pick_is_used_with_no_preview() {
+        val m = pickerModel()
+        m.setInPanel(true)
+        m.select(1); m.press(NxButton.A)   // CRT
+        m.select(2)
+        assertEquals(MenuEffect.SetShader("nx_shader", "slang/crt/crt-royale.slangp"), m.press(NxButton.A))
+        assertEquals(PageKind.ShaderBrowse("@CRT"), m.state.page.kind)   // still the list: the picture is on the other display
+    }
+
+    @Test fun in_the_panel_a_ds_game_shading_both_screens_still_previews_a_pick() {
+        for ((screens, previews) in listOf(NdsOptions.SHADER_TOP to false, NdsOptions.SHADER_BOTH to true)) {
+            val m = shadersModel(values = mapOf("nx_shader" to "None"), tag = "NDS")
+            m.setFrontend(FrontendOptions.defaults("NDS") + (NdsOptions.SHADER_SCREENS to screens), emptyList(), plainLocked, "NDS")
+            m.press(NxButton.A)   // the Shader row
+            m.setInPanel(true)
+            m.select(1); m.press(NxButton.A)   // CRT
+            m.select(2); m.press(NxButton.A)
+            assertEquals(previews, m.state.page.kind == PageKind.Adjust("nx_shader"), screens)
+        }
+    }
+
+    @Test fun a_ds_shaders_preview_counts_as_over_the_touch_screen_only_with_both_screens() {
+        for ((screens, over) in listOf(NdsOptions.SHADER_TOP to false, NdsOptions.SHADER_BOTH to true)) {
+            val m = shadersModel(values = mapOf("nx_shader" to "None"), tag = "NDS")
+            m.setFrontend(FrontendOptions.defaults("NDS") + (NdsOptions.SHADER_SCREENS to screens), emptyList(), plainLocked, "NDS")
+            m.press(NxButton.A)   // the Shader row
+            m.select(1); m.press(NxButton.A)   // CRT
+            m.select(2); m.press(NxButton.A)   // its preview strip
+            assertEquals(over, m.touchPreview, screens)
+            m.press(NxButton.B)   // back to the list
+            assertFalse(m.touchPreview)
+        }
+    }
+
     @Test fun a_on_a_preset_uses_it_and_shows_its_preview_stepping_through_the_level() {
         val m = pickerModel()
         m.select(1); m.press(NxButton.A)   // CRT
@@ -957,21 +991,36 @@ class InGameMenuModelTest {
         assertEquals(PageKind.ShaderBrowse("User/shaders_slang"), m.state.page.kind)
     }
 
-    @Test fun the_panels_shader_row_opens_the_picker_over_options_display_and_shaders() {
+    @Test fun the_panels_shader_row_opens_the_picker_alone_and_b_goes_back_to_the_panel() {
         val m = plain(InGameMenuModel("Game", 9))
         m.setShaders(mapOf("nx_shader" to "None"), library, emptyList())
         m.openShaderPicker()
-        assertEquals(listOf(PageKind.Root, PageKind.Options, DISPLAY, PageKind.Shaders, PageKind.ShaderBrowse("")), m.state.stack.map { it.kind })
+        assertEquals(listOf(PageKind.Root, PageKind.ShaderBrowse("")), m.state.stack.map { it.kind })
         assertEquals("None", m.state.page.rows[m.state.page.selected].label.substringBefore("  "))
+        assertNull(menuPanes(m.state))   // drawn alone: no root list beside it
         m.press(NxButton.B)
-        assertEquals(PageKind.Shaders, m.state.page.kind)
-        m.press(NxButton.B)
-        assertEquals("Shaders", m.state.page.rows[m.state.page.selected].label)
-        m.press(NxButton.B)
-        assertEquals("Display", m.state.page.rows[m.state.page.selected].label)
+        assertNull(m.state.panelEntry)
+    }
+
+    @Test fun the_panels_picker_levels_go_back_one_by_one_then_to_the_panel() {
+        val m = plain(InGameMenuModel("Game", 9))
+        m.setShaders(mapOf("nx_shader" to "User/shaders_slang/crt/b.slangp"), library, emptyList())
+        m.openShaderPicker()
+        m.press(NxButton.A)   // into the folder holding the shader in use
+        assertEquals(3, m.state.stack.size)
+        assertNull(menuPanes(m.state))   // a deeper level is one column too
+        assertNull(m.press(NxButton.B))
+        assertEquals(PageKind.ShaderBrowse(""), m.state.page.kind)
+        assertEquals(MenuEffect.Close, m.press(NxButton.B))
+    }
+
+    @Test fun the_menus_own_shader_row_still_goes_back_through_its_pages() {
+        val m = plain(InGameMenuModel("Game", 9))
+        m.setShaders(mapOf("nx_shader" to "None"), library, emptyList())
+        m.openOptions()
+        assertNull(m.state.panelEntry)
         m.press(NxButton.B)
         assertEquals(PageKind.Root, m.state.page.kind)
-        assertEquals(PageKind.Options, (m.state.page.rows[m.state.page.selected] as MenuRow.Submenu).target)
     }
 
     @Test fun the_picker_opens_on_the_folder_holding_the_shader_in_use() {
@@ -1418,26 +1467,37 @@ class InGameMenuModelTest {
         assertNull(m.state.panelFocus)
     }
 
-    @Test fun achievement_a_in_the_panel_does_nothing() {
+    @Test fun a_on_an_achievement_row_opens_its_details_and_b_closes_them() {
         val m = model()
         m.setAchievements(listOf(ach(2, RaAchievementState.LOCKED, "Zed"), ach(1, RaAchievementState.UNLOCKED, "Alpha")), 1 to 2, RaSortOrder.TITLE_AZ, emptySet(), BADGES)
         m.press(NxButton.RIGHT); m.toTab(GamePanelTab.ACHIEVEMENTS)
         assertEquals(listOf("Alpha", "Zed"), m.panelState().achievements.map { it.title })   // the chosen order
         m.press(NxButton.DOWN); m.press(NxButton.DOWN)
         assertNull(m.press(NxButton.A))
-        assertEquals(PageKind.Root, m.state.page.kind)                 // no detail page
-        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertEquals(PageKind.Root, m.state.page.kind)                 // in the tab, no page of its own
+        assertEquals(2, m.state.achievementDetail)
+        assertEquals("Zed", m.panelState().achievementDetail?.title)
+        assertNull(m.press(NxButton.UP)); assertNull(m.press(NxButton.A)); assertNull(m.press(NxButton.RIGHT))   // the details take no other key
+        assertEquals(2, m.state.achievementDetail)
+        assertNull(m.press(NxButton.B))
+        assertNull(m.state.achievementDetail)
+        assertNull(m.panelState().achievementDetail)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)           // back on its row
+        assertEquals(GamePanelTab.ACHIEVEMENTS, m.state.panelTab)
     }
 
-    @Test fun page_push_resets_panel_focus() {
+    @Test fun page_push_resets_panel_focus_and_closes_the_details() {
         val m = model()
         m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED)), 1 to 1, RaSortOrder.DEFAULT, emptySet(), BADGES)
-        m.press(NxButton.UP); m.toTab(GamePanelTab.ACHIEVEMENTS)
-        m.press(NxButton.A)                                   // A on the tab row opens the full page
+        m.intoAchievements(); m.press(NxButton.A)
+        assertEquals(1, m.state.achievementDetail)
+        m.openResetDialog()                                   // a Reset binding over the open menu
         assertNull(m.state.panelFocus)
+        assertNull(m.state.achievementDetail)
         m.press(NxButton.B)
         assertEquals(PageKind.Root, m.state.page.kind)
         assertNull(m.state.panelFocus)                       // back on the list, not in the panel
+        assertNull(m.state.achievementDetail)
         assertEquals(GamePanelTab.ACHIEVEMENTS, m.state.panelTab)
     }
 
@@ -1567,20 +1627,45 @@ class InGameMenuModelTest {
         m.press(NxButton.UP)                                 // the tab row
         assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
             hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab))
-        m.toTab(GamePanelTab.PLAYERS)
-        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.A, "Open"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
+        m.toTab(GamePanelTab.PLAYERS)                        // its tab row opens nothing
+        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
             hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab))
         m.press(NxButton.DOWN)
-        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
-            hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab))
+        assertEquals(
+            listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.LEFT, "Change"), Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
+            hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab),
+        )
+    }
+
+    @Test fun achievement_hints_follow_the_focus_and_the_details() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        fun hints() = hintsFor(
+            m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab,
+            achievementDetail = m.state.achievementDetail != null,
+        )
+        m.press(NxButton.UP); m.toTab(GamePanelTab.ACHIEVEMENTS)
+        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.Y, "Locked only"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")), hints())
+        m.press(NxButton.DOWN)
+        assertEquals(
+            listOf(
+                Hint(NxButton.L1, "Tab"), Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Locked only"), Hint(NxButton.X, "Mute"),
+                Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab"),
+            ),
+            hints(),
+        )
+        m.press(NxButton.A)
+        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.X, "Mute"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")), hints())
     }
 
     private val BADGES = mapOf("b1.png" to "content://b1", "b2_lock.png" to "content://b2l")
     private fun ach(id: Int, state: RaAchievementState, title: String = "A$id", points: Int = 5) =
         RaAchievement(id, title, "desc $id", points, "b$id", state, if (state == RaAchievementState.LOCKED) null else 100L, "3/10", 30f, 50f, null)
 
-    private fun InGameMenuModel.openAchievements(): InGameMenuModel {
-        press(NxButton.UP); toTab(GamePanelTab.ACHIEVEMENTS); press(NxButton.A)   // A on the tab row opens the full page
+    /** Into the Achievements tab, on its first row. */
+    private fun InGameMenuModel.intoAchievements(): InGameMenuModel {
+        press(NxButton.UP); toTab(GamePanelTab.ACHIEVEMENTS); press(NxButton.DOWN)
+        assertEquals(PanelFocus.Item(0), state.panelFocus)
         return this
     }
 
@@ -1602,28 +1687,115 @@ class InGameMenuModelTest {
         assertNull(m.panelState().header.ra)
     }
 
-    @Test fun achievements_page_lists_sorted_rows_filters_locked_and_toggles_mute() {
+    @Test fun the_achievements_tab_lists_sorted_rows_y_filters_locked_and_x_mutes() {
         val m = model()
         m.setAchievements(listOf(ach(2, RaAchievementState.LOCKED, "Zed"), ach(1, RaAchievementState.UNLOCKED, "Alpha"), ach(3, RaAchievementState.PENDING, "Mid")), 2 to 3, RaSortOrder.TITLE_AZ, setOf(2), BADGES)
-        m.openAchievements()
-        assertEquals(PageKind.Achievements, m.state.page.kind)
-        assertEquals(listOf("Alpha", "Mid", "[M] Zed"), m.state.page.rows.map { it.label })
-        assertEquals(listOf("Unlocked", "Pending sync", "Locked · 5 pts"), m.state.page.rows.map { (it as MenuRow.Option).valueLabel })
-        assertNull(m.press(NxButton.Y)); assertEquals(listOf("[M] Zed"), m.state.page.rows.map { it.label })
-        assertEquals(MenuEffect.ToggleMute(2), m.press(NxButton.X)); assertEquals(listOf("Zed"), m.state.page.rows.map { it.label })
-        m.press(NxButton.Y); assertEquals(3, m.state.page.rows.size)
+        m.intoAchievements()
+        assertEquals(listOf("Alpha", "Mid", "Zed"), m.panelState().achievements.map { it.title })
+        assertEquals(setOf(2), m.panelState().mutedAchievements)                // Zed's row marked Muted
+        assertNull(m.press(NxButton.Y))
+        assertTrue(m.achievementsLockedOnly)
+        assertEquals(listOf("Zed"), m.panelState().achievements.map { it.title })
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)                    // Alpha went: the row at its place
+        assertEquals(MenuEffect.ToggleMute(2), m.press(NxButton.X))
+        assertEquals(emptySet(), m.panelState().mutedAchievements)               // flipped now; the host persists it
+        assertFalse(m.isMuted(2))
+        m.press(NxButton.Y)
+        assertEquals(3, m.panelState().achievements.size)
+        assertEquals(PanelFocus.Item(2), m.state.panelFocus)                    // still on Zed
     }
-    @Test fun achievement_rows_open_nothing_and_x_still_mutes() {
+
+    @Test fun locked_only_leaving_no_rows_says_everything_unlocked_and_y_brings_them_back() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.UNLOCKED)), 2 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.intoAchievements()
+        m.press(NxButton.Y)
+        assertEquals(emptyList(), m.panelState().achievements)
+        assertEquals("Everything unlocked.", m.panelState().achievementsEmptyText)
+        assertEquals(PanelFocus.Tabs, m.state.panelFocus)                       // no row left: the tab row
+        assertNull(m.press(NxButton.X))                                         // no row to mute
+        assertNull(m.press(NxButton.A))                                         // the tab row opens nothing
+        assertEquals(PageKind.Root, m.state.page.kind)
+        m.press(NxButton.Y)                                                     // Y works on the tab row too
+        assertEquals(2, m.panelState().achievements.size)
+        assertEquals(PanelFocus.Tabs, m.state.panelFocus)
+    }
+
+    @Test fun x_mutes_from_the_details_and_the_details_follow() {
         val m = model()
         m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
-        m.openAchievements()
-        assertNull(m.press(NxButton.A)); assertEquals(PageKind.Achievements, m.state.page.kind)   // no detail, no message
-        assertNull(m.press(NxButton.RIGHT)); assertEquals(PageKind.Achievements, m.state.page.kind)
-        assertEquals("content://b1", m.badgePath(m.achievementOf(m.state.page.rows[0])!!))
-        assertEquals("content://b2l", m.badgePath(m.achievementOf(m.state.page.rows[1])!!))   // the locked badge
-        assertEquals(MenuEffect.ToggleMute(1), m.press(NxButton.X))
-        m.press(NxButton.B); assertEquals(PageKind.Root, m.state.page.kind)
+        m.intoAchievements(); m.press(NxButton.DOWN)
+        assertNull(m.press(NxButton.A))
+        assertEquals(2, m.state.achievementDetail)
+        assertEquals(MenuEffect.ToggleMute(2), m.press(NxButton.X))
+        assertEquals(setOf(2), m.panelState().mutedAchievements)                // the details' Muted line shows
+        assertEquals(2, m.state.achievementDetail)                              // still open
+        assertEquals(MenuEffect.ToggleMute(2), m.press(NxButton.X))
+        assertEquals(emptySet(), m.panelState().mutedAchievements)
+        assertNull(m.press(NxButton.Y))                                         // no filter from the details
+        assertFalse(m.achievementsLockedOnly)
+        m.press(NxButton.B)
+        assertNull(m.state.achievementDetail)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        m.press(NxButton.B)
+        assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)                  // B again: the Menu tab, as ever
     }
+
+    @Test fun l1_r1_and_menu_close_the_details() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.intoAchievements(); m.press(NxButton.A)
+        assertEquals(1, m.state.achievementDetail)
+        assertNull(m.press(NxButton.R1))
+        assertNull(m.state.achievementDetail)
+        assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)
+        m.press(NxButton.R1)
+        assertEquals(GamePanelTab.ACHIEVEMENTS, m.state.panelTab)
+        assertNull(m.state.achievementDetail)                                   // not open again on the way back
+        m.press(NxButton.DOWN); m.press(NxButton.A)
+        assertEquals(MenuEffect.Close, m.press(NxButton.MENU))
+        assertNull(m.state.achievementDetail)
+    }
+
+    @Test fun a_tap_on_an_achievement_row_opens_its_details() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.panelEvent(GamePanelEvent.SelectTab(GamePanelTab.ACHIEVEMENTS))    // a tap: no focus
+        assertNull(m.panelEvent(GamePanelEvent.OpenAchievement(2)))
+        assertEquals(2, m.state.achievementDetail)
+        assertNull(m.state.panelFocus)                                          // a touch player's focus stays nowhere
+        assertNull(m.press(NxButton.B))                                         // the tapped Back hint
+        assertNull(m.state.achievementDetail)
+        assertEquals(GamePanelTab.ACHIEVEMENTS, m.state.panelTab)
+        // A stale tap: an achievement the tab no longer lists (filtered out, or not in the set) opens nothing.
+        m.press(NxButton.Y)
+        m.panelEvent(GamePanelEvent.OpenAchievement(1)); assertNull(m.state.achievementDetail)
+        m.panelEvent(GamePanelEvent.OpenAchievement(99)); assertNull(m.state.achievementDetail)
+        // With the controller in the tab, the tap moves its focus to the row.
+        m.press(NxButton.Y); m.press(NxButton.DOWN)
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+        m.panelEvent(GamePanelEvent.OpenAchievement(2))
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertEquals(2, m.state.achievementDetail)
+    }
+
+    @Test fun the_details_close_once_the_tab_no_longer_lists_them() {
+        val m = model()
+        val set = listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED))
+        m.setAchievements(set, 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.intoAchievements(); m.press(NxButton.DOWN); m.press(NxButton.A)
+        m.setAchievements(set.map { if (it.id == 2) it.copy(state = RaAchievementState.UNLOCKED) else it }, 2 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        assertEquals(2, m.state.achievementDetail)                              // unlocked while open: still listed, still open
+        assertEquals(RaAchievementState.UNLOCKED, m.panelState().achievementDetail?.state)
+        m.setAchievements(set.take(1), 1 to 1, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        assertNull(m.state.achievementDetail)
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+        m.press(NxButton.A)
+        m.setAchievementsAvailable(false)                                       // signed out mid-menu
+        assertNull(m.state.achievementDetail)
+        assertNull(m.panelState().achievementDetail)
+    }
+
     @Test fun an_unrecognised_game_has_no_achievements_tab() {
         val m = model()
         m.setAchievements(null, null, RaSortOrder.DEFAULT, emptySet(), BADGES)
@@ -2137,18 +2309,14 @@ class InGameMenuModelTest {
         assertEquals(PageKind.Adjust(FrontendOptions.SHARPNESS), fe.state.page.kind)
     }
 
-    @Test fun x_still_mutes_on_achievements() {
+    @Test fun x_on_an_achievement_row_mutes_it_and_shows_no_info() {
         val m = model()
         m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
-        m.openAchievements()
-        assertEquals(PageKind.Achievements, m.state.page.kind)
-        assertEquals("desc 1", (m.state.page.rows[0] as MenuRow.Option).info)
-        m.setInfoTruncated("desc 1", true)                   // even cut off, X mutes here
+        m.intoAchievements()
         assertEquals(MenuEffect.ToggleMute(1), m.press(NxButton.X))
-        assertEquals(PageKind.Achievements, m.state.page.kind)
-        assertEquals("[M] A1", m.state.page.rows[0].label)
-        assertEquals(listOf(Hint(NxButton.Y, "Locked only"), Hint(NxButton.X, "Mute"), Hint(NxButton.B, "Back")),
-            hintsFor(m.state.page, m.state.page.rows[0], infoTruncated = true))
+        assertNull(m.state.popup)
+        assertEquals(setOf(1), m.panelState().mutedAchievements)
+        assertEquals(PageKind.Root, m.state.page.kind)
     }
 
     @Test fun hints_offer_x_info_only_when_the_info_is_cut_off() {
@@ -2267,11 +2435,6 @@ class InGameMenuModelTest {
     private val padB = PlayerPadRow("k2", "Xbox Wireless Controller")
     private val padC = PlayerPadRow("k3", "Retroid Pocket")   // benched (its slot set to Empty) or not: a candidate all the same
 
-    private fun InGameMenuModel.openPlayers(): InGameMenuModel {
-        press(NxButton.UP); toTab(GamePanelTab.PLAYERS); press(NxButton.A)   // A on the tab row opens the full page
-        return this
-    }
-
     @Test fun players_tab_shows_only_for_a_multiplayer_core() {
         val m = model()
         assertEquals(listOf(GamePanelTab.SHORTCUTS), m.panelState().tabs)
@@ -2313,64 +2476,51 @@ class InGameMenuModelTest {
         assertEquals(PageKind.Root, m.state.page.kind)
     }
 
-    @Test fun players_page_lists_only_the_slots() {
-        val m = model()
-        m.setPlayers(
-            listOf(p1, PlayerSlotRow("k9", "DualSense", connected = false), PlayerSlotRow(null, "", connected = false)),
-            listOf(padA, padB, padC),
-        )
-        m.openPlayers()
-        assertEquals(PageKind.Players, m.state.page.kind)
-        val rows = m.state.page.rows.map { assertIs<MenuRow.Option>(it) }
-        assertEquals(listOf("Player 1", "Player 2", "Player 3"), rows.map { it.label })
-        assertEquals(listOf("8BitDo Pro 2", "DualSense (disconnected)", "Empty"), rows.map { it.valueLabel })
-        assertEquals(InGameMenuModel.PLAYERS_FOOTER, m.state.page.footer)
-    }
-
-    @Test fun a_player_row_cycles_empty_and_every_pad() {
+    @Test fun left_right_on_a_player_row_step_its_pad_back_and_on() {
         val m = model()
         m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
-        m.openPlayers()
-        m.split = true   // two panes: LEFT goes back
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN)   // Player 1
         // Player 1 holds k1; candidates are [Empty, k1, k2, k3]: a benched pad too (the host puts it back in play).
-        assertEquals(4, m.optionRow(0).choices.size)
-        assertEquals(MenuEffect.SetPlayer(0, "k2"), m.stepRow(1))
-        assertEquals(MenuEffect.SetPlayer(0, null), m.stepRow(-1))             // Empty: the host benches k1
+        assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.RIGHT))
+        assertEquals(MenuEffect.SetPlayer(0, null), m.press(NxButton.LEFT))     // Empty: the host benches k1
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)                    // LEFT steps the pad, not the focus
         m.press(NxButton.DOWN)                                                   // Player 2, Empty
-        assertEquals(MenuEffect.SetPlayer(1, "k3"), m.stepRow(-1))             // wraps to the last candidate
-        assertNull(m.press(NxButton.LEFT))                                       // LEFT goes back, it changes nothing
+        assertEquals(MenuEffect.SetPlayer(1, "k3"), m.press(NxButton.LEFT))     // wraps to the last candidate
+        assertEquals(GamePanelTab.PLAYERS, m.state.panelTab)
         assertEquals(PageKind.Root, m.state.page.kind)
     }
 
     @Test fun a_held_slot_cycles_from_empty() {
         val m = model()
         m.setPlayers(listOf(PlayerSlotRow("k9", "DualSense", connected = false), PlayerSlotRow(null, "", connected = false)), listOf(padA, padB))
-        m.openPlayers()
-        assertNull(m.press(NxButton.A))                                         // A opens its picker
-        assertIs<MenuPopup.Picker>(m.state.popup)
-        assertEquals(MenuEffect.SetPlayer(0, "k1"), m.pickChoice(1))           // the held pad is not a choice
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN)
+        assertEquals(MenuEffect.SetPlayer(0, "k1"), m.press(NxButton.RIGHT))   // the held pad is not a candidate
+        assertEquals(MenuEffect.SetPlayer(0, "k1"), m.press(NxButton.A))
+        assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.LEFT))
     }
 
-    @Test fun set_players_refreshes_the_open_page_keeping_the_row() {
+    @Test fun the_players_tab_lists_the_slots_and_how_a_new_controller_joins() {
         val m = model()
-        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB))
-        m.openPlayers()
-        m.press(NxButton.DOWN)                                                   // Player 2
-        m.setPlayers(listOf(p1, PlayerSlotRow("k2", "Xbox Wireless Controller", connected = true)), listOf(padA, padB))
-        assertEquals(1, m.state.page.selected)
-        assertEquals("Xbox Wireless Controller", assertIs<MenuRow.Option>(m.state.page.rows[1]).valueLabel)
+        m.setPlayers(
+            listOf(p1, PlayerSlotRow("k9", "DualSense", connected = false), PlayerSlotRow(null, "", connected = false)),
+            listOf(padA, padB, padC),
+        )
+        assertEquals(listOf("8BitDo Pro 2", "DualSense (disconnected)", "Empty"), m.panelState().players.map(GamePanelModel::playerValue))
+        // Presses while the menu is open never claim a slot, so the note says to close it first.
+        assertEquals("Close the menu, then press a button\non a new controller to join.", m.panelState().playersNote)
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS)
+        assertNull(m.press(NxButton.A))                                         // its tab row opens no page
+        assertEquals(listOf(PageKind.Root), m.state.stack.map { it.kind })
+        assertEquals(PanelFocus.Tabs, m.state.panelFocus)
     }
 
-    @Test fun player_rows_carry_no_info_so_the_footer_shows() {
+    @Test fun set_players_refreshes_the_tab_keeping_the_focused_row() {
         val m = model()
         m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB))
-        m.openPlayers()
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN); m.press(NxButton.DOWN)   // Player 2
         m.setPlayers(listOf(p1, PlayerSlotRow("k2", "Xbox Wireless Controller", connected = true)), listOf(padA, padB))
-        val rows = m.state.page.rows.map { assertIs<MenuRow.Option>(it) }
-        assertEquals(listOf("", ""), rows.take(2).map { it.info })              // Player rows: the footer shows instead
-        assertEquals(InGameMenuModel.PLAYERS_FOOTER, m.state.page.footer)
-        // Presses while the menu is open never claim a slot, so the hint says to close it first.
-        assertEquals("Close the menu, then press a button\non a new controller to join.", m.state.page.footer)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertEquals("Xbox Wireless Controller", GamePanelModel.playerValue(m.panelState().players[1]))
     }
 
     @Test fun netplay_mode_root_is_leave_prompt() {
@@ -2833,19 +2983,7 @@ class InGameMenuModelTest {
         assertEquals(MenuEffect.SetShader("nx_shader_param_SCAN", "1.00"), m.setChoice(0, 2))
     }
 
-    @Test fun player_and_disc_rows_carry_their_choices() {
-        val m = model()
-        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB))
-        m.openPlayers()
-        assertEquals(PageKind.Players, m.state.page.kind)
-        assertEquals(listOf("Empty", "8BitDo Pro 2", "Xbox Wireless Controller"), m.optionRow(0).choices)
-        assertEquals(1, m.optionRow(0).index)
-        assertEquals(0, m.optionRow(1).index)
-        assertEquals(MenuEffect.SetPlayer(1, "k2"), m.setChoice(1, 2))
-        assertEquals(MenuEffect.SetPlayer(0, null), m.setChoice(0, 0))
-        assertNull(m.setChoice(0, 1))                        // already set
-        assertNull(m.setChoice(0, 9))                        // out of range
-
+    @Test fun disc_rows_carry_their_choices() {
         val d = model()
         d.setDiscs(current = 0, count = 3)
         val disc = d.state.page.rows[1] as MenuRow.Option
