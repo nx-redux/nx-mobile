@@ -173,13 +173,28 @@ class SyncRomsTest {
         assertEquals(listOf("p.gb"), u.theirs.map { it.landing })
     }
 
+    @Test fun a_sheet_s_discs_in_a_subfolder_travel_with_it() {
+        val names = listOf("FF7.m3u", ".disk/FF7 (Disc 1).chd", ".disk/FF7 (Disc 2).chd")
+        val own = ExtrasManifest(units = listOf(unit(0, "PS", "FF7.m3u", names = names)))
+        val peer = ExtrasManifest(units = listOf(unit(1, "PS", "FF8.m3u", names = listOf("FF8.m3u", ".disk/FF8 (Disc 1).chd"))))
+        val runs = SyncRoms.plan(Pairing(listOf(gb), emptyList()), own, peer, mapOf(gb.local to emptySet()))
+        assertTrue(runs.any { it.from == RomEnd.Extra(0, "PS") && it.filesFrom == names })
+        assertTrue(runs.any { it.from == RomEnd.Peer("extra-1", "PS") && it.only == listOf("FF8.m3u", ".disk/FF8 (Disc 1).chd") })
+        assertEquals(listOf("./FF7.m3u", "./.disk/FF7 (Disc 1).chd", "./.disk/FF7 (Disc 2).chd"), SyncCommands.filesFromLines(names))
+        // Neither side's home run carries the other's discs back as a second copy.
+        val homePush = runs.single { it.from == RomEnd.Home(gb.local) }
+        assertEquals(home + listOf("/FF8.m3u", "/.disk/FF8 (Disc 1).chd"), homePush.excludes)
+        val homePull = runs.single { it.to == RomEnd.Home(gb.local) && it.from == RomEnd.Peer("roms", gb.remote) }
+        assertEquals(home + listOf("/FF7.m3u", "/.disk/FF7 (Disc 1).chd", "/.disk/FF7 (Disc 2).chd"), homePull.excludes)
+    }
+
     @Test fun unsafe_units_are_dropped() {
         val peer = ExtrasManifest(units = listOf(
             unit(1, "../x", "a.gb"),
             unit(1, "ok/./x", "b.gb"),
             unit(1, "ok//x", "c.gb"),
             unit(1, "ok", ".."),
-            unit(1, "ok", "d.gb", names = listOf("a/b")),
+            unit(1, "ok", "d.gb", names = listOf("a/../b")),
             unit(1, "ok", "e.gb", names = listOf("")),
         ))
         val own = ExtrasManifest(units = listOf(unit(0, "..", "f.gb"), unit(0, "ok", "g/h")))

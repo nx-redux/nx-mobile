@@ -14,30 +14,33 @@ sealed interface CompanionLookup {
 
 /**
  * Multi-file discs: a `.cue` or `.gdi` names its track files, an `.m3u` its discs, a `.ccd`/`.toc` implies its
- * same-stem image. Only plain siblings count: a name with a directory part (after a leading `./` is stripped) is
- * ignored, so a sheet can never reach outside its folder.
+ * same-stem image. A name is a path below the sheet's folder (a sibling, or `.disk/<name>` as the handheld build lays
+ * out multi-disc sets); one that climbs out with `..`, starts at a root or names a drive is ignored, so a sheet can never
+ * reach outside its folder.
  */
 object DiscSheet {
     val EXTENSIONS: Set<String> = setOf("cue", "m3u", "gdi", "ccd", "toc")
     const val HEAD_BYTES = 64 * 1024
+    private val DRIVE = Regex("^[A-Za-z]:")
     private val READ = setOf("cue", "m3u", "gdi")   // ccd/toc are not read: their image shares their stem
     private val IMPLIED = setOf("ccd", "toc")
 
     fun isSheet(fileName: String): Boolean = Names.extensionOf(fileName) in EXTENSIONS
 
-    /** The same-folder names [fileName]'s [text] (read by [decode] or [readSheet]) refers to, in order, each once. */
+    /** The paths below its folder that [fileName]'s [text] (read by [decode] or [readSheet]) refers to, in order, each once. */
     fun references(fileName: String, text: String): List<String> = when (Names.extensionOf(fileName)) {
-        "cue" -> text.lineSequence().mapNotNull(::cueFile).mapNotNull(::sibling).distinct().toList()
+        "cue" -> text.lineSequence().mapNotNull(::cueFile).mapNotNull(::below).distinct().toList()
         "m3u" -> text.lineSequence().map { it.trim().removePrefix("\uFEFF").trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }.mapNotNull(::sibling).distinct().toList()
-        "gdi" -> text.lineSequence().drop(1).mapNotNull(::gdiFile).mapNotNull(::sibling).distinct().toList()
-        "ccd", "toc" -> Names.stripExtension(fileName).let { stem -> listOf("$stem.img", "$stem.bin", "$stem.sub") }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.mapNotNull(::below).distinct().toList()
+        "gdi" -> text.lineSequence().drop(1).mapNotNull(::gdiFile).mapNotNull(::below).distinct().toList()
+        "ccd", "toc" -> Names.stripExtension(fileName.substringAfterLast('/')).let { stem -> listOf("$stem.img", "$stem.bin", "$stem.sub") }
         else -> emptyList()
     }
 
     /**
      * What [sheet] loads, in order: its references and, for an `.m3u`, the references of each cue/gdi/ccd/toc it lists (one
-     * level; a listed `.m3u` is not followed). [read] gives a same-folder file's text; a sheet it cannot read names nothing.
+     * level; a listed `.m3u` is not followed). A listed sheet's own names are below its folder. [read] gives a file's text
+     * by its path below [sheet]'s folder; a sheet it cannot read names nothing.
      */
     suspend fun expand(sheet: String, read: suspend (String) -> String?): List<SheetRef> = expandNamed(sheet) { referencesOf(it, read) }
 
@@ -48,7 +51,8 @@ object DiscSheet {
         for (name in refs(sheet)) {
             out += SheetRef(name, sheet)
             if (isM3u && isSheet(name) && Names.extensionOf(name) != "m3u") {
-                for (inner in refs(name)) out += SheetRef(inner, name)
+                val dir = name.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+                for (inner in refs(name)) out += SheetRef(dir + inner, name)
             }
         }
         return out.distinctBy { it.name.lowercase() }
@@ -89,6 +93,18 @@ object DiscSheet {
         }
         return out
     }
+
+    /**
+     * The lowercased names of the subfolders a cue, gdi or m3u among [files] loads from (`discs/<disc>`), by [named] as in
+     * [hiddenNamed]: what is in them belongs to the sheet, so they are not walked for games of their own.
+     */
+    internal suspend fun foldersNamed(files: List<Entry>, named: suspend (Entry) -> List<String>?): Set<String> =
+        pathsNamed(files, named).mapTo(HashSet()) { it.substringBefore('/') }
+
+    /** The lowercased paths into subfolders (`discs/<disc>`) that a cue, gdi or m3u among [files] names, by [named]. */
+    internal suspend fun pathsNamed(files: List<Entry>, named: suspend (Entry) -> List<String>?): Set<String> =
+        files.filter { Names.extensionOf(it.name) in READ }.flatMap { named(it).orEmpty() }
+            .filter { '/' in it }.mapTo(HashSet()) { it.lowercase() }
 
     /**
      * A sheet's text, without a leading UTF-8 byte order mark: UTF-8 when the bytes are valid UTF-8, else Windows-1252,
@@ -176,7 +192,7 @@ object DiscSheet {
      */
     suspend fun companions(source: RomsSource, folder: ContentRef, fileName: String): CompanionLookup {
         val r = resolve(source, folder, fileName)
-        return r.missing?.let { CompanionLookup.Missing(it.name, it.sheet) } ?: CompanionLookup.Found(r.found.map { (name, e) -> Companion(name, e.ref) })
+        return r.missing?.let { CompanionLookup.Missing(it.name, it.sheet) } ?: CompanionLookup.Found(r.found.map { (name, _, e) -> Companion(name, e.ref) })
     }
 
     /**
@@ -186,34 +202,45 @@ object DiscSheet {
      */
     suspend fun loadedNames(source: RomsSource, folder: ContentRef, fileName: String): List<String> {
         val r = resolve(source, folder, fileName)
-        return (r.found.map { it.second.name } + listOfNotNull(r.missing?.name)).filter { !it.equals(fileName, ignoreCase = true) }.distinctBy { it.lowercase() }
+        return (r.found.map { it.second } + listOfNotNull(r.missing?.name)).filter { !it.equals(fileName, ignoreCase = true) }.distinctBy { it.lowercase() }
     }
+
+    /**
+     * The files in [folder]'s subfolders that its sheets among [names] load (`.disk/<disc>`), under their names as listed:
+     * what a move of the whole folder takes beside its own files.
+     */
+    suspend fun subfolderNames(source: RomsSource, folder: ContentRef, names: List<String>): List<String> =
+        names.filter { Names.extensionOf(it) in READ }.flatMap { n -> resolve(source, folder, n).found.map { it.second } }
+            .filter { '/' in it }.distinctBy { it.lowercase() }
 
     /** A sheet's text as the scanner and a launch read it: its head, [decode]d. */
     suspend fun readSheet(source: RomsSource, file: ContentRef): String? =
         source.readHead(file, HEAD_BYTES)?.let(::decodeHead) ?: source.readText(file)?.let(TextLines::stripBom)
 
-    /** [companions]'s lookup: each name as spelled with the entry found for it, and the first needed one not found. */
-    private class Resolved(val found: List<Pair<String, Entry>>, val missing: SheetRef?)
+    /**
+     * [companions]'s lookup: each name as spelled with its path as listed and the entry found for it, and the first
+     * needed one not found.
+     */
+    private class Resolved(val found: List<Triple<String, String, Entry>>, val missing: SheetRef?)
 
     private suspend fun resolve(source: RomsSource, folder: ContentRef, fileName: String): Resolved {
         if (!isSheet(fileName)) return Resolved(emptyList(), null)
         val files = FileLookup(source, folder)
-        val out = ArrayList<Pair<String, Entry>>()
+        val out = ArrayList<Triple<String, String, Entry>>()
         if (Names.extensionOf(fileName) in IMPLIED) {
-            for (name in references(fileName, "")) files.find(name)?.let { out += name to it }
+            for (name in references(fileName, "")) files.locate(name)?.let { (path, e) -> out += Triple(name, path, e) }
             val image = out.any { Names.extensionOf(it.first) == "img" || Names.extensionOf(it.first) == "bin" }
             return Resolved(out, if (image) null else SheetRef("${Names.stripExtension(fileName)}.img", fileName))
         }
         val read: suspend (String) -> String? = { name -> files.find(name)?.let { source.readHead(it.ref, HEAD_BYTES) }?.let(::decodeHead) }
         for (r in expand(fileName, read)) {
             if (r.name.equals(fileName, ignoreCase = true)) continue
-            val entry = files.find(r.name)
-            if (entry == null) {
+            val found = files.locate(r.name)
+            if (found == null) {
                 if (Names.extensionOf(r.sheet) in IMPLIED) continue
                 return Resolved(out, r)
             }
-            out += r.name to entry
+            out += Triple(r.name, found.first, found.second)
         }
         return Resolved(out, null)
     }
@@ -255,10 +282,12 @@ object DiscSheet {
         return fields.getOrNull(4)
     }
 
-    /** [raw] as a plain sibling name, or null when it points into another folder. */
-    private fun sibling(raw: String): String? {
-        var n = raw.trim().replace('\\', '/')
-        while (n.startsWith("./")) n = n.removePrefix("./")
-        return n.takeIf { it.isNotEmpty() && '/' !in it }
+    /** [raw] as a `/`-separated path below the sheet's folder, or null when it points anywhere else. */
+    internal fun below(raw: String): String? {
+        val n = raw.trim().replace('\\', '/')
+        if (n.startsWith('/') || DRIVE.containsMatchIn(n)) return null
+        val parts = n.split('/').filter { it.isNotEmpty() && it != "." }
+        if (parts.isEmpty() || parts.any { it == ".." }) return null
+        return parts.joinToString("/")
     }
 }
