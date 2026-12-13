@@ -1,5 +1,17 @@
 # TODO list
 
+## PPSSPP 2.0 (chore/ppsspp-2.0): checks and matching changes owed
+
+Checked on the Nova (Vulkan): an auto state saved by the old pin loads and plays on, a v2.0 state saves and resumes,
+60 fps.
+
+- [ ] Nova: a cheat turned on works, and a Rendering Resolution change during play redraws at the new scale (patches
+      0011 and 0013).
+- [ ] PSP link and USB cable between two phones (patches 0012 and 0014 sit on ad hoc code v2.0 changed).
+- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR. Its patch 0005 goes (v2.0's
+      retro_run resumes a paused emu thread itself); the other nine apply. Needs a GCC 8.3 build in its toolchain.
+- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` once merged.
+
 ## Disc sheets naming files in subfolders (fix/m3u-subfolder-paths, #290): checks and follow-ups owed
 
 Checked on the AYANEO: Final Fantasy VII from `.disk/` boots, swaps to disc 2 and lists once; a set in an SD extra
