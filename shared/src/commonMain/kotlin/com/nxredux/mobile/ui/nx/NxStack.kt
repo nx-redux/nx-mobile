@@ -223,7 +223,7 @@ internal fun stackCaptionParts(lines: List<InfoLine>): Pair<List<List<InfoLine>>
  */
 @Composable
 internal fun StackCaption(
-    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, nameSp: Float = 18f,
+    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, nameSp: Float = 18f, infoSp: Float = nameSp * STACK_INFO_SHARE,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     badge: String? = null,      // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     upright: Boolean = false,   // a screen held upright: the game's synopsis under the rows, where it has room ([CaptionSynopsis])
@@ -239,7 +239,7 @@ internal fun StackCaption(
         fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = align,
         lineBreak = LineBreak.Heading, shadow = textShadow,
     )
-    val infoStyle = TextStyle(fontFamily = font, fontSize = (nameSp * STACK_INFO_SHARE).sp, textAlign = align, shadow = textShadow)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = infoSp.sp, textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
     val synopsis = if (upright) LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke() else null
     // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
@@ -247,7 +247,7 @@ internal fun StackCaption(
     val (details, played) = stackCaptionParts(info)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
-        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (nameSp * STACK_INFO_SHARE * CAPTION_SYNOPSIS_LINE).sp),
+        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (infoSp * CAPTION_SYNOPSIS_LINE).sp),
         room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp,
         modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         tail = if (played.isEmpty()) null else { {
