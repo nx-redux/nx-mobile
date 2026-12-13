@@ -23,10 +23,11 @@ val ArtSlot.fileSlot: ArtSlot get() = when (this) {
 const val LEGACY_BOX2D_FOLDER = "box2d"
 
 /**
- * Tools → Artwork → Settings' optional art (NX Redux `scraper_prefs.h`), off by default: [box2d] the 2D box art as
- * an extra download beside the 3D box, [wheel] the game's logo, [mix] the handheld's mix picture (ScreenScraper's, else the
- * device-made one of the screenshot, box and wheel). With [mix] on a game has art only with its mix ([ArtHave.complete]).
- * [square], [landscape], [portrait] and [hero] are SteamGridDB's kinds ([fetches]): all on by default.
+ * Tools → Artwork → Settings' optional art (NX Redux `scraper_prefs.h`): [box2d] the 2D box art as an extra download
+ * beside the 3D box, [wheel] the game's logo, [mix] the handheld's mix picture (ScreenScraper's, else the device-made
+ * one of the screenshot, box and wheel). With [mix] on a game has art only with its mix ([ArtHave.complete]).
+ * [square], [landscape], [portrait] and [hero] are SteamGridDB's kinds ([fetches]). The settings have every one on by
+ * default; the defaults here leave the first three off for a caller that passes none.
  */
 data class ArtExtras(
     val box2d: Boolean = false, val wheel: Boolean = false, val mix: Boolean = false,

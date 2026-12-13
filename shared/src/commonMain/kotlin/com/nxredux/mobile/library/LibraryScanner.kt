@@ -116,7 +116,7 @@ class LibraryScanner(
     /** The games' own badge choices (`badges.txt`, [GameBadges.parse]) by game path, read once per [scan]. */
     private val badgeChoices: suspend () -> Map<String, String> = { emptyMap() },
     /**
-     * The one-time `grid/` and `hero/` move, run on each `.media` listing the scan and [readArt] read (the home tree's,
+     * The one-time `grid/` move, run on each `.media` listing the scan and [readArt] read (the home tree's,
      * the mirrors' and an extra folder's own) before it is mapped. A function, so the app can hand over a mover built
      * after the scanner; null runs none.
      */
