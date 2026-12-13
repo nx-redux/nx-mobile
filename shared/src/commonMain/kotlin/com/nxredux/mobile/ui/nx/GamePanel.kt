@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -83,8 +85,8 @@ import org.jetbrains.compose.resources.painterResource
 /**
  * The game panel, in the in-game menu's look: the header (art or console logo, title, play time, achievement count,
  * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words, the current one in the accent ([MenuTabRow]), then the current tab: Shortcuts as hollow pill
- * buttons in a grid (4 columns, 2 or 1 where a label would not fit, [gamePanelColumns]), Achievements as badge rows, Cheats as
- * rows with a switch, Players as the Players page's rows. The controller's [GamePanelState.focus] sits on the accent pill (the tab row's capsule on
+ * buttons in a grid (4 columns, 2 or 1 where a label would not fit, [gamePanelColumns]), Achievements as badge rows (or one
+ * in full, [GamePanelState.achievementDetail]), Cheats as rows with a switch, Players as a row a slot. The controller's [GamePanelState.focus] sits on the accent pill (the tab row's capsule on
  * Tabs). The Game pill (DS/3DS panel-up) sits bottom-right. The dual-screen panel and the in-game menu share it; the
  * menu draws the header itself across its top ([GamePanelHeaderBar]) and its own tab row across the menu ([showTabs] off:
  * the current tab's body alone), on its own surface ([opaque] off: no black box of the panel's own). [menuInset]: the
@@ -127,10 +129,10 @@ fun GamePanel(
                 when (tab) {
                     GamePanelTab.SHORTCUTS -> ShortcutsTab(state.shortcuts, state.slots, state.slot, state.session, focused, bottom, onEvent)
                     GamePanelTab.SETTINGS -> SettingsTab(state.quick, bottom, onEvent)
-                    GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state.achievements, state.badges, focused, bottom)
+                    GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, bottom, onEvent)
                     GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, bottom, onEvent)
                     GamePanelTab.PATCHES -> PatchesTab(state.patches, state.patchesText, state.patchesReset, focused, bottom, onEvent)
-                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, focused, bottom, onEvent)
+                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, bottom, onEvent)
                 }
             }
         }
@@ -564,6 +566,38 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
 }
 
 /** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
+/**
+ * A tab with no rows: its [text] in the empty box ([NxEmptyBox]) filling the tab, the first line its title and the rest
+ * under it (how to get some); [loading]: the rows are still coming, a spinner over the title.
+ */
+@Composable
+private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
+    val modifier = Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight()
+    if (!loading) {
+        NxEmptyBoxMessage(text.substringBefore('\n'), text.substringAfter('\n', ""), modifier, titleSize = GP_LABEL_SIZE, bodySize = GP_SMALL_SIZE)
+        return
+    }
+    val colors = LocalNxColors.current
+    NxEmptyBox(modifier) {
+        CircularProgressIndicator(Modifier.size(22.dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = 2.5.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
+    val colors = LocalNxColors.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.height(GP_QUICK_CONTROL).clip(shape).gpRing(colors, shape).clickable(onClick = onBack).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("\u2039", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_TITLE_SIZE, maxLines = 1)
+        Text("Back", color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE, maxLines = 1)
+    }
+}
+
 @Composable
 private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     val colors = LocalNxColors.current
@@ -582,23 +616,44 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     }
 }
 
-/** The achievements as [AchievementRow]s; they open nothing (the description is on the row). */
+/**
+ * The achievements as [AchievementRow]s, a tap asking for one's details where they open ([GamePanelState.achievementsOpen],
+ * [GamePanelEvent.OpenAchievement]); while
+ * [GamePanelState.achievementDetail] is set, that one in full ([AchievementDetail]) in place of the list. No rows:
+ * [GamePanelState.achievementsEmptyText], centred.
+ */
 @Composable
-private fun AchievementsTab(list: List<RaAchievement>, badges: Map<String, String>, focused: Int?, bottom: Dp) {
+private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    val detail = state.achievementDetail
+    if (detail != null) {
+        Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
+            if (state.achievementBack) BackPill(Modifier.padding(start = GP_GUTTER, top = 6.dp)) { onEvent(GamePanelEvent.CloseAchievement) }
+            AchievementDetail(detail, raBadgeModel(state.badges, detail), detail.id in state.mutedAchievements, Modifier.weight(1f).fillMaxWidth())
+        }
+        return
+    }
+    if (state.achievements.isEmpty()) {
+        PanelEmptyBox(state.achievementsEmptyText, bottom)
+        return
+    }
     PanelLazyList(focused, bottom) {
-        itemsIndexed(list, key = { _, a -> a.id }) { i, a ->
-            AchievementRow(a.title, a, raBadgeModel(badges, a), focused == i, Modifier)
+        itemsIndexed(state.achievements, key = { _, a -> a.id }) { i, a ->
+            AchievementRow(
+                a, raBadgeModel(state.badges, a), focused == i,
+                if (state.achievementsOpen) Modifier.clickable { onEvent(GamePanelEvent.OpenAchievement(a.id)) } else Modifier,
+                muted = a.id in state.mutedAchievements,
+            )
         }
     }
 }
 
 /**
- * One achievement row, the panel's Achievements tab's and the in-game Achievements page's: the [badge] (its locked
- * variant while locked, [raBadgeModel]: the badge alone says unlocked or not), then [title] with the points in a small
- * pill ([GamePanelModel.pointsBadge]) over the description (2 lines at most); on the accent pill while [selected].
+ * One achievement row: the [badge] (its locked variant while locked, [raBadgeModel]: the badge alone says unlocked or
+ * not), then its title with the points in a small pill ([GamePanelModel.pointsBadge]) and, while its notifications are
+ * [muted], a Muted pill, over the description (2 lines at most); on the accent pill while [selected].
  */
 @Composable
-internal fun AchievementRow(title: String, a: RaAchievement, badge: String?, selected: Boolean, modifier: Modifier) {
+private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, modifier: Modifier, muted: Boolean = false) {
     val colors = LocalNxColors.current
     PanelListRow(selected, modifier) {
         Box(Modifier.size(GP_BADGE).clip(RoundedCornerShape(3.dp)).background(colors.inkFaint)) {
@@ -606,8 +661,9 @@ internal fun AchievementRow(title: String, a: RaAchievement, badge: String?, sel
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RowText(title, selected, Modifier.weight(1f, fill = false))
+                RowText(a.title, selected, Modifier.weight(1f, fill = false))
                 GamePanelModel.pointsBadge(a)?.let { NxCountPill(it, selected, GP_BADGE_TEXT_SIZE) }
+                if (muted) NxCountPill(MUTED_PILL, selected, GP_BADGE_TEXT_SIZE)
             }
             if (a.description.isNotEmpty()) RowSubText(a.description, selected, maxLines = 2)
         }
@@ -621,7 +677,7 @@ internal fun AchievementRow(title: String, a: RaAchievement, badge: String?, sel
 @Composable
 private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     if (cheats.isEmpty()) {
-        CentredNote(empty, Modifier.fillMaxSize().padding(start = GP_GUTTER, end = GP_GUTTER, bottom = bottom), GP_SMALL_SIZE)
+        PanelEmptyBox(empty, bottom)
         return
     }
     // Item indices are the focus indices and the cheats' own (no header item).
@@ -651,7 +707,7 @@ private fun PatchesTab(
     patches: List<PatchRow>, empty: String, reset: Boolean, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit,
 ) {
     if (patches.isEmpty()) {
-        CentredNote(empty, Modifier.fillMaxSize().padding(start = GP_GUTTER, end = GP_GUTTER, bottom = bottom), GP_SMALL_SIZE)
+        PanelEmptyBox(empty, bottom, loading = empty == GamePanelModel.LOADING_PATCHES)
         return
     }
     // Item indices are the focus indices: the rows, then the Reset game row.
@@ -677,15 +733,21 @@ private fun PatchesTab(
 }
 
 /**
- * As the Players page: "Player N" with its pad; a tap steps it to the next of Empty and every connected pad
- * ([GamePanelModel.nextPlayer]): Empty benches the pad that was there, a benched pad chosen plays again.
+ * "Player N" with its pad; a tap steps it to the next of Empty and every connected pad ([GamePanelModel.nextPlayer]):
+ * Empty benches the pad that was there, a benched pad chosen plays again. Under the rows, [note] when there is one.
  */
 @Composable
-private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
-    // Item indices are the focus indices: the slots (no header item).
+private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    // Item indices are the focus indices: the slots (no header item), the note after them.
     PanelLazyList(focused, bottom) {
         itemsIndexed(players) { i, s ->
             PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), focused == i, Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
+        }
+        if (note.isNotEmpty()) item {
+            Text(
+                note, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), color = LocalNxColors.current.hint,   // on the rows' words
+                fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
+            )
         }
     }
 }
@@ -735,12 +797,6 @@ internal fun rememberFocusedListState(focused: Int?, margin: Int = 0): LazyListS
         }
     }
     return state
-}
-
-/** A row with only its [label], in the panel rows' frame: the Achievements page's fallback for a row without an achievement. */
-@Composable
-internal fun PlainPanelRow(label: String, selected: Boolean, modifier: Modifier) {
-    PanelListRow(selected, modifier) { RowText(label, selected, Modifier.weight(1f)) }
 }
 
 @Composable
@@ -855,3 +911,4 @@ private val GP_TITLE_SIZE = 17.sp
 private val GP_LABEL_SIZE = 15.sp
 private val GP_SMALL_SIZE = 13.sp
 private val GP_BADGE_TEXT_SIZE = 11.sp   // the points pill
+private const val MUTED_PILL = "Muted"

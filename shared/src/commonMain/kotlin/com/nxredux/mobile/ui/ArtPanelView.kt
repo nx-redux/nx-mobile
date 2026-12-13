@@ -75,6 +75,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.ui.nx.NxEmptyBox
+import com.nxredux.mobile.ui.nx.NxEmptyBoxMessage
 import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.BackdropArt
@@ -331,18 +333,6 @@ private fun artKindName(tab: ArtTab): String {
 /** The kinds named by their shape, which read as art kinds only with "art" after them. */
 private val ART_WORD_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
 
-/** The box a tab without tiles shows ([ArtTabSearching], [ArtTabEmpty]): the tiles' look, at least [fill] tall, its content centred. */
-@Composable
-private fun ArtTabBox(fill: Dp, content: @Composable ColumnScope.() -> Unit) {
-    val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = fill.coerceAtLeast(0.dp)).clip(shape).background(colors.pictureGround)
-            .border(1.dp, colors.inkEdge, shape).padding(horizontal = 20.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, content = content,
-    )
-}
-
 /** A tab with nothing yet while the art is fetched or the sources asked: a spinner in the accent and what is looked for. */
 @Composable
 private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
@@ -350,7 +340,7 @@ private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
     val font = LocalNxFont.current
     val body = nxModalSmall()
     val title = nxModalText()
-    ArtTabBox(fill) {
+    NxEmptyBox(minHeight = fill) {
         CircularProgressIndicator(
             Modifier.size((title.value * 1.4f).dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = (title.value * 0.13f).dp,
         )
@@ -398,37 +388,18 @@ private fun LookingTile(aspect: Float) {
 }
 
 /**
- * A tab nothing was found for, in its box ([ArtTabBox]) at least [fill] tall: "No <kind> found", what that means for
+ * A tab nothing was found for, in its box ([NxEmptyBoxMessage]) at least [fill] tall: "No <kind> found", what that means for
  * the game, and its ways out as buttons: Wrong game? (when the game has a source to pick it on) and Search again.
  */
 @Composable
 private fun ArtTabEmpty(p: ArtPanel, tab: ArtTab, fill: Dp, onHint: (NxButton) -> Unit) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val body = nxModalSmall()
     val hints = buildList {
         if (p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
         add(Hint(NxButton.X, "Search again"))
     }
     val why = if (p.canPickGame) "No source has one for ${p.title}. If it's the wrong game, pick the right one, or search again later."
     else "No source has one for ${p.title}. Search again later."
-    ArtTabBox(fill) {
-        Text(
-            "No ${artKindName(tab)} found", color = colors.listText, fontFamily = font, fontSize = nxModalText(),
-            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            why, Modifier.widthIn(max = 420.dp), color = colors.hint, fontFamily = font, fontSize = body,
-            textAlign = TextAlign.Center, lineHeight = body * 1.35f,
-        )
-        Spacer(Modifier.height(16.dp))
-        // Touch only has no hint bar: the actions are buttons, as an empty page's ([NxEmptyState]).
-        if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
-        else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null) {
-            NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint, scrim = Color.Transparent)
-        }
-    }
+    NxEmptyBoxMessage("No ${artKindName(tab)} found", why, minHeight = fill, hints = hints, onHint = onHint)
 }
 
 /**

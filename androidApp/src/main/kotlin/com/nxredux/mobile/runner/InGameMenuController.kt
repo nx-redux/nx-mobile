@@ -405,8 +405,6 @@ internal class InGameMenuController(
                         onDismiss = { onMenuPress(NxButton.B) },
                         onChange = { d -> onMenuPress(if (d > 0) NxButton.RIGHT else NxButton.LEFT) },
                         onPress = ::onMenuPress,
-                        badgePath = { a -> menuModel?.badgePath(a) },
-                        rowAchievement = { r -> menuModel?.achievementOf(r) },   // the Achievements page's rows as the panel's
                         onInfoTruncated = { info, t -> if (!host.quitting) menuModel?.let { it.setInfoTruncated(info, t); menuState.value = it.state } },
                         // Two panes on a wide area (the unfolded Fold, a phone in landscape), as Settings.
                         onSplit = { split -> menuModel?.split = split },
@@ -566,6 +564,7 @@ internal class InGameMenuController(
         val model = menuModel ?: return
         val effect = step(model)
         menuState.value = model.state   // publish before handling: Close/Quit clear the menu state
+        dual.previewOnTouch(model.touchPreview)
         handle(effect)
     }
 
@@ -669,7 +668,7 @@ internal class InGameMenuController(
                 if (s.outOfPlay != benchedBefore) {
                     // Empty benched the pad that was there (for this session only), or a benched pad was chosen: the
                     // layout again as on a connect or disconnect (a benched pad does not hide the on-screen pad,
-                    // [layoutControllerNames]), which republishes the Players page and the panel.
+                    // [layoutControllerNames]), which republishes the panel.
                     host.onInputDevicesChanged()
                 } else {
                     menuModel?.let(::publishPlayers)
@@ -841,7 +840,7 @@ internal class InGameMenuController(
         model.setButtonMap(host.buttonMap, profile.wiiPad, profile.n3dsNew, gameCube = profile.kind == PadProfile.Kind.GC)
     }
 
-    /** The Players page's data in the open menu. */
+    /** The Players tab's data in the open menu. */
     fun publishPlayers(model: InGameMenuModel) {
         val (slotRows, padRows) = input.playerRows() ?: return
         model.setPlayers(slotRows, padRows)
