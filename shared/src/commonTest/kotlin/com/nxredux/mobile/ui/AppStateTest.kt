@@ -14806,7 +14806,7 @@ class AppStateTest {
     }
 
     @Test fun y_switches_the_app_icon_style() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = MemorySettings(ContentRef("Home")).apply { appIconStyle = AppIconStyle.MINIMAL }
         val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
         state.load()
         openToolApps(state)
