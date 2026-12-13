@@ -52,7 +52,6 @@ private const val ART_SKIP = "Skip"
 
 /** Onboarding's value pages and the Settings value each row steps, top to bottom (Continue below them). */
 private val ONBOARDING_VALUE_KINDS = mapOf(
-    OnboardingStep.TEXT_SIZE to listOf(SettingsKind.TEXT_SIZE),
     OnboardingStep.SAVE_FORMATS to listOf(SettingsKind.SAVE_FORMAT, SettingsKind.STATE_FORMAT, SettingsKind.EXTRACTED_NAME),
     OnboardingStep.PAD to listOf(SettingsKind.PAD_SKIN, SettingsKind.PAD_THEME),
     OnboardingStep.ACCENT to listOf(SettingsKind.ACCENT, SettingsKind.SECONDARY_ACCENT),
@@ -182,21 +181,19 @@ internal class OnboardingScreensController(
         val pre = setupPreSteps()
         return when (onboarding.step) {
             null, OnboardingStep.WELCOME -> "Welcome"
-            OnboardingStep.TEXT_SIZE -> setupCounter(1)
-            OnboardingStep.BOTTOM_SCREEN -> setupCounter(2)
+            OnboardingStep.BOTTOM_SCREEN -> setupCounter(1)
             else -> setupCounter(onboarding.position().first + pre + setupFolderSteps())
         }
     }
 
     /**
-     * First setup's steps before the folder steps: Text size, System buttons with a controller connected, and Bottom
-     * screen on a device with a built-in second screen.
+     * First setup's steps before the folder steps: Bottom screen on a device with a built-in second screen.
      */
     fun setupPreSteps(): Int =
-        if (!inFirstSetup()) 0 else 1 + (if (deps.builtInSecondScreen()) 1 else 0)
+        if (!inFirstSetup() || !deps.builtInSecondScreen()) 0 else 1
 
     /**
-     * "Setup · Step [at]/m": m the steps as the answers so far make them (Text size, Bottom screen where asked, the folder
+     * "Setup · Step [at]/m": m the steps as the answers so far make them (Bottom screen where asked, the folder
      * steps, then the rest); a yes still to come (a handheld, customising) adds its pages and m grows.
      */
     fun setupCounter(at: Int): String {
@@ -401,12 +398,6 @@ internal class OnboardingScreensController(
             "Customise the layout?", listOf("Pick the menu's look page by page, or keep the defaults. Each can change later in Settings → Layouts."),
             listOf(NxRow("Yes, customise"), NxRow("Use the defaults")),
         )
-        // Asked first, after the welcome: the lists', titles' and hints' text (setup's own pages too), a value row that flips
-        // in place (the page reads at the new size), then Continue.
-        OnboardingStep.TEXT_SIZE -> Triple(
-            "Text size", listOf("How big the text reads in setup and the app. Change it later in Settings → Appearance."),
-            listOf(NxRow("Size", secondary = deps.settings.optionTextSize.label, cycleable = true), NxRow("Continue")),   // the title says Text size
-        )
         // The pad and its theme (only while the pad shows): value rows that flip in place (the real pad follows, to
         // compare), then Continue.
         OnboardingStep.PAD -> Triple(
@@ -463,9 +454,7 @@ internal class OnboardingScreensController(
     fun onboardingRow(index: Int) {
         val s = screen.value as? Screen.Onboarding ?: return
         when (s.step) {
-            OnboardingStep.WELCOME -> { onboarding.startTextSize(); showOnboarding() }
-            OnboardingStep.TEXT_SIZE -> if (index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, index, 1)
-                else afterTextSize()
+            OnboardingStep.WELCOME -> afterWelcome()
             OnboardingStep.BOTTOM_SCREEN -> {
                 if (index == 0) deps.settings.bottomScreen = BottomScreen.MAIN   // Skip keeps Auto
                 startFolderSteps()
@@ -650,7 +639,7 @@ internal class OnboardingScreensController(
         showOnboarding()
     }
 
-    /** B on first setup's home pick: the All files step while access is declared and not granted, else the text size question. */
+    /** B on first setup's home pick: the All files step while access is declared and not granted, else the bottom screen question or the welcome. */
     fun backFromHomePick() {
         val access = deps.allFilesAccess
         if (access != null && access.declared && !access.granted()) {
@@ -658,18 +647,18 @@ internal class OnboardingScreensController(
         } else backToWelcome()
     }
 
-    /** First setup's first folder step (All files access or the home pick), back: the bottom screen question where asked, else the text size question. */
+    /** First setup's first folder step (All files access or the home pick), back: the bottom screen question where asked, else the welcome. */
     fun backToWelcome() {
         welcomeDone = false
         when {
             deps.builtInSecondScreen() -> onboarding.startBottomScreen()
-            else -> onboarding.startTextSize()
+            else -> onboarding.startWelcome()
         }
         showOnboarding()
     }
 
-    /** After the text size: the bottom screen question where there is one, else the folder steps. */
-    private fun afterTextSize() {
+    /** After the welcome: the bottom screen question where there is one, else the folder steps. */
+    private fun afterWelcome() {
         if (deps.builtInSecondScreen()) { onboarding.startBottomScreen(); showOnboarding() } else startFolderSteps()
     }
 
@@ -769,7 +758,7 @@ internal class OnboardingScreensController(
             NxButton.DOWN -> if (onLastRow && pictureView.more) pictureSteps.tryEmit(1) else selection.value = selection.value.down(wrap = true)
             NxButton.LEFT, NxButton.RIGHT -> when (s.step) {
                 OnboardingStep.SAVE_FORMATS -> stepOnboardingValue(OnboardingStep.SAVE_FORMATS, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
-                OnboardingStep.PAD, OnboardingStep.ACCENT, OnboardingStep.TEXT_SIZE -> if (selection.value.index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
+                OnboardingStep.PAD, OnboardingStep.ACCENT -> if (selection.value.index < s.rows.lastIndex) stepOnboardingValue(onboarding.step, selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
                 in ONBOARDING_LAYOUT_STEPS -> if (selection.value.index < s.rows.lastIndex) stepOnboardingLayoutRow(selection.value.index, if (heard == NxButton.LEFT) -1 else 1)
                 else -> Unit
             }

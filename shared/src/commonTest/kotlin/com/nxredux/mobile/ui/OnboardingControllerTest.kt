@@ -10,7 +10,6 @@ import com.nxredux.mobile.ui.OnboardingStep.CUSTOMISE
 import com.nxredux.mobile.ui.OnboardingStep.GAME_LISTS
 import com.nxredux.mobile.ui.OnboardingStep.PAD
 import com.nxredux.mobile.ui.OnboardingStep.TAB_COLLECTIONS
-import com.nxredux.mobile.ui.OnboardingStep.TEXT_SIZE
 import com.nxredux.mobile.ui.OnboardingStep.TAB_CONSOLES
 import com.nxredux.mobile.ui.OnboardingStep.TAB_HOME
 import com.nxredux.mobile.ui.OnboardingStep.TAB_TOOLS
@@ -81,15 +80,6 @@ class OnboardingControllerTest {
         assertEquals(WELCOME, c.back())
     }
 
-    @Test fun textSizeComesAfterTheWelcomeUnnumbered() {
-        val c = OnboardingController()
-        c.startTextSize()
-        assertEquals(TEXT_SIZE, c.step)
-        assertEquals(Pair(0, 0), c.position())
-        assertEquals(WELCOME, c.back())
-        assertTrue(TEXT_SIZE !in onboardingSteps(OnboardingContext(customise = true, padPage = true)))
-    }
-
     @Test fun customisingAddsItsPagesByThePadContext() {
         fun steps(padPage: Boolean) = onboardingSteps(OnboardingContext(handheld = false, customise = true, padPage = padPage))
         val tabs = listOf(TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS)
@@ -121,21 +111,19 @@ class OnboardingControllerTest {
         assertEquals(Pair(n, m), c.position())        // PAD kept in place and in the total
     }
 
-    // The bottom screen question sits right after the text size (before the folder steps), unnumbered; it is not in the
+    // The bottom screen question sits right after the welcome (before the folder steps), unnumbered; it is not in the
     // post-folder list, which starts at the handheld either way.
-    @Test fun theBottomScreenStepFollowsTheTextSizeUnnumbered() {
+    @Test fun theBottomScreenStepFollowsTheWelcomeUnnumbered() {
         assertEquals(
             listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, ACCENT, DONE),
             onboardingSteps(OnboardingContext(handheld = false)),
         )
         assertTrue(BOTTOM_SCREEN !in onboardingSteps(OnboardingContext(customise = true, padPage = true)))
         val c = OnboardingController()
-        c.startTextSize()
         c.startBottomScreen()
         assertEquals(BOTTOM_SCREEN, c.step)
         assertEquals(Pair(0, 0), c.position())
         assertFalse(c.isFirstMain())
-        assertEquals(TEXT_SIZE, c.back())
         assertEquals(WELCOME, c.back())
         c.startMain(resume = BOTTOM_SCREEN)               // never saved, never resumed: the first post-folder step
         assertEquals(HANDHELD, c.step)
@@ -143,9 +131,9 @@ class OnboardingControllerTest {
         assertEquals(Pair(1, 7), c.position())
     }
 
-    @Test fun bottomScreenBackGoesToTextSize() {
+    @Test fun bottomScreenBackGoesToTheWelcome() {
         val c = OnboardingController()
         c.startBottomScreen()
-        assertEquals(TEXT_SIZE, c.back())
+        assertEquals(WELCOME, c.back())
     }
 }

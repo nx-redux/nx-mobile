@@ -132,7 +132,6 @@ class AppStateHomeTest {
         st.load()
         assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(st.screen.value).step)
         st.onButton(NxButton.A)                                    // Get started
-        st.select(1); st.onButton(NxButton.A)                      // Text size: Continue
         assertIs<Screen.PermissionsStep>(st.screen.value)
         st.skipAllFiles()                                          // All files declined
         // On as after a pick: the home page (the media home holds a game), then the ROMs folder offer and the main steps.
@@ -172,7 +171,6 @@ class AppStateHomeTest {
         val st = state(settings, source, Homes(media, media), picker, FakeAllFilesAccess(declared = true, isGranted = false))
         st.load()
         st.onButton(NxButton.A)                                    // Get started
-        st.select(1); st.onButton(NxButton.A)                      // Text size: Continue
         assertIs<Screen.PermissionsStep>(st.screen.value)
         return st to settings
     }
@@ -214,8 +212,8 @@ class AppStateHomeTest {
         val home = assertIs<Screen.FolderSummary>(st.screen.value)
         st.select(folderSummaryRows(home).lastIndex); st.onButton(NxButton.A)
         val (offer, _) = st.setupChrome()
-        // After Text size; no pick between Permissions and the home page, which counts once the scan found games, as after a pick.
-        assertEquals(listOf("Setup · Step 2/10", "Setup · Step 3/11", "Setup · Step 4/11"), listOf(permissions, homePage, offer))
+        // No pick between Permissions and the home page, which counts once the scan found games, as after a pick.
+        assertEquals(listOf("Setup · Step 1/9", "Setup · Step 2/10", "Setup · Step 3/10"), listOf(permissions, homePage, offer))
         // Permissions, the home page, the ROMs folder offer, then onboarding's own steps: no pick among them.
         st.skipFirstExtra()
         assertEquals(OnboardingStep.HANDHELD, assertIs<Screen.Onboarding>(st.screen.value).step)

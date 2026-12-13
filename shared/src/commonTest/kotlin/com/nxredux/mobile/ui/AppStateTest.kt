@@ -305,11 +305,10 @@ class AppStateTest {
     /** Settings as a fresh install has them: no home, onboarding never decided. */
     private fun freshInstall() = MemorySettings().apply { onboardingDone = null }
 
-    /** The welcome's Get started, then the Text size page's Continue: on to the folder steps. */
-    private fun AppState.getStarted() { onButton(NxButton.A); continueTextSize() }
-    private fun AppState.continueTextSize() {
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(screen.value).step)
-        select(1); onButton(NxButton.A)
+    /** The welcome's Get started: on to the folder steps. */
+    private fun AppState.getStarted() {
+        assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(screen.value).step)
+        onButton(NxButton.A)
     }
 
     // An install that already has a home folder decided onboarding before it existed: it reads as done, never the welcome.
@@ -357,20 +356,20 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, home.category)
     }
 
-    // A built-in second screen (a dual-screen handheld's): setup asks which screen is the bottom one right after the text
-    // size, before the folder steps. The main screen's button stores main, the second screen's stores second, Skip stores nothing.
-    @Test fun a_built_in_second_screen_adds_the_bottom_screen_step_after_the_text_size() = runTest {
+    // A built-in second screen (a dual-screen handheld's): setup asks which screen is the bottom one right after the
+    // welcome, before the folder steps. The main screen's button stores main, the second screen's stores second, Skip stores nothing.
+    @Test fun a_built_in_second_screen_adds_the_bottom_screen_step_after_the_welcome() = runTest {
         for (pick in listOf("main", "second", "skip")) {
             val settings = freshInstall()
             val state = state(settings, builtInSecond = { true })
-            state.load(); state.onButton(NxButton.A); state.continueTextSize()
+            state.load(); state.getStarted()
             val s = assertIs<Screen.Onboarding>(state.screen.value)
             assertEquals(OnboardingStep.BOTTOM_SCREEN, s.step)
             assertTrue(s.canGoBack)
             assertEquals(listOf("This is the bottom screen", "Skip"), s.rows.map { it.label })
-            state.onButton(NxButton.B)                                         // back to the text size, and on again
-            assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(state.screen.value).step, pick)
-            state.continueTextSize()
+            state.onButton(NxButton.B)                                         // back to the welcome, and on again
+            assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(state.screen.value).step, pick)
+            state.getStarted()
             when (pick) {
                 "main" -> { state.select(0); state.onButton(NxButton.A) }
                 "second" -> state.onboardingBottomScreenOnSecond()
@@ -399,7 +398,7 @@ class AppStateTest {
     }
 
     // B walks a first run back one page at a time: the handheld question → the ROMs folder → the home folder pick → the
-    // text size question; going forward again comes back to the handheld question.
+    // welcome; going forward again comes back to the handheld question.
     @Test fun b_on_the_handheld_step_goes_back_through_the_folder_steps_to_the_welcome() = runTest {
         val settings = freshInstall()
         val state = state(settings)
@@ -413,47 +412,47 @@ class AppStateTest {
         state.onButton(NxButton.B)
         assertIs<Screen.PickFolder>(state.screen.value)
         state.onButton(NxButton.B)
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(state.screen.value).step)
-        state.continueTextSize()
+        assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(state.screen.value).step)
+        state.getStarted()
         assertIs<Screen.PickFolder>(state.screen.value)
         state.setHomePast(ContentRef("Home"))
         state.select(1); state.onButton(NxButton.A)                        // Skip
         assertEquals(OnboardingStep.HANDHELD, assertIs<Screen.Onboarding>(state.screen.value).step)
     }
 
-    // The folder steps are setup pages too: numbered with the rest, after Text size ("Setup · Step n/m", m the steps the
+    // The folder steps are setup pages too: numbered with the rest ("Setup · Step n/m", m the steps the
     // answers so far make: the home's page joins it once the scan found games), choices as rows.
     @Test fun the_folder_steps_are_numbered_with_the_rest_of_setup() = runTest {
         val settings = freshInstall()
         val state = state(settings, allFiles = FakeAllFilesAccess(declared = true, isGranted = false))
         state.load(); state.getStarted()
         assertIs<Screen.PermissionsStep>(state.screen.value)
-        assertEquals("Setup · Step 2/11" to true, state.setupChrome())
+        assertEquals("Setup · Step 1/10" to true, state.setupChrome())
         state.select(1); state.onButton(NxButton.A)                        // Skip
         assertIs<Screen.PickFolder>(state.screen.value)
-        assertEquals("Setup · Step 3/11" to true, state.setupChrome())
+        assertEquals("Setup · Step 2/10" to true, state.setupChrome())
         state.setHome(ContentRef("Home"))
         assertIs<Screen.FolderSummary>(state.screen.value)                 // the home's games: its page
-        assertEquals("Setup · Step 4/12" to true, state.setupChrome())
+        assertEquals("Setup · Step 3/11" to true, state.setupChrome())
         state.onButton(NxButton.A)                                         // Continue
         assertIs<Screen.AddFirstExtra>(state.screen.value)
-        assertEquals("Setup · Step 5/12" to true, state.setupChrome())
+        assertEquals("Setup · Step 4/11" to true, state.setupChrome())
         assertEquals(ListSelection(0, 2), state.selection.value)
         state.select(1); state.onButton(NxButton.A)                        // Skip
-        assertEquals("Setup · Step 6/12", assertIs<Screen.Onboarding>(state.screen.value).title)
+        assertEquals("Setup · Step 5/11", assertIs<Screen.Onboarding>(state.screen.value).title)
         state.onButton(NxButton.B); state.onButton(NxButton.B); state.onButton(NxButton.B)
         assertIs<Screen.PickFolder>(state.screen.value)
         state.onButton(NxButton.B)
         assertIs<Screen.PermissionsStep>(state.screen.value)                  // still not granted: its step again
     }
 
-    // Without an All files step (access granted, or not declared) the home folder pick follows Text size.
+    // Without an All files step (access granted, or not declared) the home folder pick is the first step.
     @Test fun without_the_all_files_step_the_home_pick_is_step_one() = runTest {
         val state = state(freshInstall())
         state.load(); state.getStarted()
-        assertEquals("Setup · Step 2/10" to true, state.setupChrome())
+        assertEquals("Setup · Step 1/9" to true, state.setupChrome())
         state.onButton(NxButton.B)
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(state.screen.value).step)
+        assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(state.screen.value).step)
     }
 
     // Once setup is done, B on the home folder pick (a lost home) does not reopen the welcome.
@@ -483,57 +482,14 @@ class AppStateTest {
         assertEquals(false, s.canGoBack)
     }
 
-    // Text size is asked first, right after the welcome (every page after it reads at that size): its value row flips
-    // Large / Small in place, Continue goes on to the folder steps, and B from the first folder step comes back to it.
-    @Test fun setup_asks_the_text_size_right_after_the_welcome() = runTest {
-        val settings = freshInstall()
-        val state = state(settings)
-        state.load(); state.onButton(NxButton.A)                           // Get started
-        val s = assertIs<Screen.Onboarding>(state.screen.value)
-        assertEquals(OnboardingStep.TEXT_SIZE, s.step)
-        assertEquals("Setup · Step 1/10", s.title)                            // the count starts here
-        assertEquals(true, s.canGoBack)
-        assertEquals(listOf("Size" to "Large", "Continue" to null), s.rows.map { it.label to it.secondary })
-        // As on every settings page: A starts the change, LEFT / RIGHT make it, UP / DOWN wait, only A or B end it.
-        state.select(0); state.onButton(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.LARGE, settings.optionTextSize)
-        state.onButton(NxButton.A)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.LARGE, settings.optionTextSize)
-        assertNotNull(state.rowEdit.value)
-        state.onButton(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.SMALL, settings.optionTextSize)
-        assertEquals("Small", assertIs<Screen.Onboarding>(state.screen.value).rows[0].secondary)
-        state.onButton(NxButton.DOWN)
-        assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.RIGHT)
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.LARGE, settings.optionTextSize)
-        state.onButton(NxButton.B)
-        assertNull(state.rowEdit.value)
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(state.screen.value).step)   // B ended the change, not the page
-        state.select(1); state.onButton(NxButton.A)                        // Continue
+    // Get started goes straight to the folder steps (the home pick is step 1), and B from there comes back to the welcome.
+    @Test fun get_started_goes_straight_to_the_folder_steps() = runTest {
+        val state = state(freshInstall())
+        state.load(); state.getStarted()
         assertIs<Screen.PickFolder>(state.screen.value)
-        assertNull(settings.onboardingStep?.takeIf { it == OnboardingStep.TEXT_SIZE.name })
-        state.onButton(NxButton.B)
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(state.screen.value).step)
+        assertEquals("Setup · Step 1/9" to true, state.setupChrome())
         state.onButton(NxButton.B)
         assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(state.screen.value).step)
-    }
-
-    // Text size draws as the Settings rows block: its value row as Settings' (Large | Small, the current one picked),
-    // Continue a plain row (drawn as the button under them); a tap on a segment sets the size in place.
-    @Test fun the_text_size_page_is_settings_touch_rows() = runTest {
-        val settings = freshInstall()
-        val state = state(settings)
-        state.load(); state.onButton(NxButton.A)                           // Get started
-        val rows = assertNotNull(assertIs<Screen.Onboarding>(state.screen.value).touchRows)
-        assertEquals(listOf("Large", "Small"), rows[0].choices)
-        assertEquals(0, rows[0].index)
-        assertEquals("", rows[0].detail)                                   // no info popup in setup
-        assertEquals("Continue", rows[1].label)
-        assertTrue(rows[1].choices.isEmpty())
-        state.onboardingSettingEvent(com.nxredux.mobile.ui.nx.NxSettingEvent.Choose(0, 1))
-        assertEquals(com.nxredux.mobile.settings.OptionTextSize.SMALL, settings.optionTextSize)
-        assertEquals(1, assertNotNull(assertIs<Screen.Onboarding>(state.screen.value).touchRows)[0].index)
     }
 
     // Two buttons side by side (the customise question's answers): LEFT takes the first, RIGHT the second, as UP / DOWN.
@@ -547,11 +503,6 @@ class AppStateTest {
         assertEquals(1, state.selection.value.index)                        // no wrap past the second
         state.onButton(NxButton.LEFT)
         assertEquals(0, state.selection.value.index)
-    }
-
-    @Test fun the_customise_question_leaves_text_size_out() = runTest {
-        val (state, _) = atCustomise(yes = false)
-        assertTrue(assertIs<Screen.Onboarding>(state.screen.value).details.none { "text size" in it.lowercase() })
     }
 
     // The menu pad stays hidden through the welcome, the folder steps and onboarding up to its own step.
@@ -610,7 +561,7 @@ class AppStateTest {
         assertEquals(Recents.HOME, s.extraId)
         assertEquals(listOf("Found 2 games in M", "Game Boy (1)", "Game Boy Advance (1)", "", "1 of them is outside Roms."), folderSummaryDetails(s))
         assertEquals(SummaryRowKind.MOVE to "On", folderSummaryRows(s).first().let { it.kind to it.row.secondary })
-        assertEquals("Setup · Step 3/11", state.setupChrome().first)
+        assertEquals("Setup · Step 2/10", state.setupChrome().first)
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue: the move
         state.onButton(NxButton.A); advanceUntilIdle()   // the move's confirmation: Move
         assertTrue("Kirby.gba" in src.listChildren(ContentRef("M/Roms/Game Boy Advance (GBA)")).map { it.name })
@@ -618,7 +569,7 @@ class AppStateTest {
         assertTrue("Moved 1 into M/Roms" in folderSummaryDetails(assertIs<Screen.FolderSummary>(state.screen.value)))
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
         assertIs<Screen.AddFirstExtra>(state.screen.value)
-        assertEquals("Setup · Step 4/11", state.setupChrome().first)
+        assertEquals("Setup · Step 3/10", state.setupChrome().first)
     }
 
     @Test fun a_home_whose_games_are_all_in_roms_has_no_move_row() = runTest {
@@ -636,7 +587,7 @@ class AppStateTest {
         state.load(); state.getStarted()
         state.setHome(ContentRef("E")); advanceUntilIdle()
         assertIs<Screen.AddFirstExtra>(state.screen.value)
-        assertEquals("Setup · Step 3/10", state.setupChrome().first)
+        assertEquals("Setup · Step 2/9", state.setupChrome().first)
     }
 
     @Test fun b_walks_from_the_home_page_to_the_pick_and_from_the_extra_offer_back_to_it() = runTest {
@@ -740,7 +691,7 @@ class AppStateTest {
         assertEquals(2, s.summary.unassigned)                              // thing.chd and v.img: nothing recognised
         assertEquals(listOf("Game Boy Advance" to 1), s.summary.byConsole)
         assertTrue("2 games need a console. Find them in Settings → Library → Unassigned games." in folderSummaryDetails(s))
-        assertEquals("Setup · Step 5/12" to true, state.setupChrome())
+        assertEquals("Setup · Step 4/11" to true, state.setupChrome())
         assertEquals(   // a line per console, then a blank line before what follows
             listOf("Found 3 games in ${s.name}", "Game Boy Advance (1)", "", "2 games need a console. Find them in Settings → Library → Unassigned games."),
             folderSummaryDetails(s),
@@ -757,7 +708,7 @@ class AppStateTest {
         val before = source.listChildren(ContentRef("sd/Loose")).map { it.name }
         state.onButton(NxButton.A)                                                                                      // Continue
         assertEquals(OnboardingStep.HANDHELD, assertIs<Screen.Onboarding>(state.screen.value).step)
-        assertEquals("Setup · Step 6/12", assertIs<Screen.Onboarding>(state.screen.value).title)
+        assertEquals("Setup · Step 5/11", assertIs<Screen.Onboarding>(state.screen.value).title)
         assertEquals(listOf(ContentRef("sd/Loose")), settings.extraFolders.map { it.ref })
         assertEquals(before, source.listChildren(ContentRef("sd/Loose")).map { it.name })
         assertTrue("Kirby.gba" in before)
@@ -3173,8 +3124,8 @@ class AppStateTest {
 
     // --- All files access ---
 
-    // First setup's All files step: B goes back to the text size question, its Skip row on to the home pick.
-    @Test fun b_on_the_all_files_step_goes_back_to_the_text_size_and_skip_goes_on() = runTest {
+    // First setup's All files step: B goes back to the welcome, its Skip row on to the home pick.
+    @Test fun b_on_the_all_files_step_goes_back_to_the_welcome_and_skip_goes_on() = runTest {
         val access = FakeAllFilesAccess(declared = true, isGranted = false)
         val settings = MemorySettings().apply { onboardingDone = null }
         val st = state(settings, allFiles = access)
@@ -3182,13 +3133,13 @@ class AppStateTest {
         st.getStarted()                             // Get started
         assertIs<Screen.PermissionsStep>(st.screen.value)
         st.onButton(NxButton.B)
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(st.screen.value).step)
+        assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(st.screen.value).step)
         assertFalse(settings.allFilesAsked)
-        st.continueTextSize()
+        st.getStarted()
         assertIs<Screen.PermissionsStep>(st.screen.value)
         assertTrue(st.back())                               // the system back likewise
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(st.screen.value).step)
-        st.continueTextSize()
+        assertEquals(OnboardingStep.WELCOME, assertIs<Screen.Onboarding>(st.screen.value).step)
+        st.getStarted()
         st.select(1); st.onButton(NxButton.A)               // Skip
         assertTrue(settings.allFilesAsked)
         assertIs<Screen.PickFolder>(st.screen.value)
