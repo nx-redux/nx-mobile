@@ -645,7 +645,8 @@ class AppState(
             override fun back(): Boolean = this@AppState.back()
             override fun openSelected() = this@AppState.openSelected()
             override fun openContextMenu() = this@AppState.openContextMenu()
-            override fun drawerRows(apps: List<InstalledApp>): List<ToolAppRow> = this@AppState.drawerRows(apps)
+            override fun drawerRows(apps: List<InstalledApp>, showHidden: Boolean): List<ToolAppRow> = this@AppState.drawerRows(apps, showHidden)
+            override val installed: List<InstalledApp>? get() = installedCache
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override fun swapMainRows() = this@AppState.swapMainRows()
             override suspend fun moveToolPinsToAndroid(ids: List<String>) = this@AppState.moveToolPinsToAndroid(ids)
@@ -747,10 +748,12 @@ class AppState(
     }
 
     /** The drawer's apps: every installed app but the Android games console's, marked when it is in Tools. */
-    private fun drawerRows(apps: List<InstalledApp>): List<ToolAppRow> {
+    private fun drawerRows(apps: List<InstalledApp>, showHidden: Boolean): List<ToolAppRow> {
         val console = deps.settings.androidConsoleApps.toSet()
         val inTools = deps.settings.toolApps.toSet()
-        return apps.filter { it.id !in console }.map { ToolAppRow(it.id, it.label, it.id in inTools) }
+        val hidden = deps.settings.hiddenApps.toSet()
+        return apps.filter { it.id !in console && (showHidden || it.id !in hidden) }
+            .map { ToolAppRow(it.id, it.label, it.id in inTools, hidden = it.id in hidden) }
     }
 
     /** The screen's footer mode as App last reported it ([onFooterMode]); HINTS until then, as [LocalFooterMode]'s default. */
@@ -4297,6 +4300,7 @@ class AppState(
             override fun menuClosed() { if (menuStale(_screen.value)) swapMainRows() }
             override suspend fun refreshOpenList(select: String?) = this@AppState.refreshOpenList(select)
             override suspend fun setInTools(id: String, on: Boolean) = androidApps.setInTools(id, on)
+            override fun setAppHidden(id: String, hidden: Boolean) = androidApps.setHidden(id, hidden)
             override fun rescan() = this@AppState.rescan()
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)

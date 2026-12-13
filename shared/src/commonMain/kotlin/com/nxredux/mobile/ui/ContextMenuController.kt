@@ -82,6 +82,9 @@ internal interface ContextMenuHost {
     /** Adds the app [id] to the Tools tab (last) or removes it ([on] false); the drawer's marks and the tabs follow. */
     suspend fun setInTools(id: String, on: Boolean) {}
 
+    /** Hides the app [id] from the drawer (and takes it out of Tools) or unhides it; an open drawer is listed again. */
+    fun setAppHidden(id: String, hidden: Boolean) {}
+
     /** Hides or unhides [entry]'s game (shared with the hidden list's direct unhide). */
     suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean)
 
@@ -246,7 +249,7 @@ internal class ContextMenuController(
                 val app = s.apps.getOrNull(i) ?: return
                 if (index != null) host.select(i)
                 val tool = ToolRow(ToolKind.APP, app.label, null, appId = app.id)
-                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown), tool = tool))
+                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown, hidden = app.hidden), tool = tool))
             }
             else -> Unit
         }
@@ -403,13 +406,17 @@ internal class ContextMenuController(
             promptFocusStep(m.promptFocus, button)?.let { setMenu(m.copy(promptFocus = it)); return }
             if (button == NxButton.A && m.promptFocus == 1) { closeContextMenu(); return }
         }
+        if (p is MenuPrompt.HideApp && button == NxButton.X) { setMenu(m.copy(prompt = p.copy(dontAsk = !p.dontAsk))); return }
         when (button) {
             NxButton.A -> when (p) {
                 is MenuPrompt.Rename -> confirmRename(m, p.draft)
                 is MenuPrompt.NewCollection -> confirmNewCollection(m, p.draft)
                 is MenuPrompt.RenameCollection -> confirmRenameCollection(m, p)
                 is MenuPrompt.DeleteCollection -> deleteCollection(m, p.name)
-                is MenuPrompt.HideApp -> Unit
+                is MenuPrompt.HideApp -> {
+                    if (p.dontAsk) settings.hideAppConfirmOff = true
+                    hideApp(m.copy(prompt = null), p.id, p.inTools, p.pinned)
+                }
             }
             NxButton.B, NxButton.MENU -> closeContextMenu()
             else -> Unit
@@ -424,6 +431,8 @@ internal class ContextMenuController(
             ContextKind.PIN_TOOL -> { m.tool?.let { setToolPinned(m, it.pinKey, true) } ?: closeContextMenu(); return }
             ContextKind.UNPIN_TOOL -> { m.tool?.let { setToolPinned(m, it.pinKey, false) } ?: closeContextMenu(); return }
             ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS -> { m.tool?.appId?.let { setInTools(m, it, kind == ContextKind.ADD_TO_TOOLS) } ?: closeContextMenu(); return }
+            ContextKind.HIDE_APP -> { m.tool?.let { askHideApp(m, it) } ?: closeContextMenu(); return }
+            ContextKind.UNHIDE_APP -> { m.tool?.appId?.let { id -> menuAction(m) { host.setAppHidden(id, false); done("Unhidden") } } ?: closeContextMenu(); return }
             ContextKind.RENAME_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.RenameCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
             // A confirm has no field: its focus starts on Delete.
             ContextKind.DELETE_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.DeleteCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
@@ -541,6 +550,24 @@ internal class ContextMenuController(
         closeContextMenu()
         host.refreshOpenList()
         host.showNotice(if (on) "Added to Tools" else "Removed from Tools")
+    }
+
+    /**
+     * Hide app on [tool]: an app in Tools or on Home asks first (unless its Don't show this again was ticked), since
+     * hiding takes it out of both; an app in neither hides at once.
+     */
+    private fun askHideApp(m: ContextMenu, tool: ToolRow) {
+        val id = tool.appId ?: return closeContextMenu()
+        val inTools = id in settings.toolApps
+        val pinned = tool.pinKey in host.toolPins
+        if ((inTools || pinned) && !settings.hideAppConfirmOff) setMenu(m.copy(prompt = MenuPrompt.HideApp(id, tool.label, inTools, pinned), promptFocus = -1))
+        else hideApp(m, id, inTools, pinned)
+    }
+
+    private fun hideApp(m: ContextMenu, id: String, inTools: Boolean, pinned: Boolean) = menuAction(m) {
+        if (pinned && !host.writeToolPins(ToolPins.remove(host.toolPins, ToolRow(ToolKind.APP, "", null, appId = id).pinKey))) { fail("Could not save the pin"); return@menuAction }
+        host.setAppHidden(id, true)
+        done(hiddenNotice(inTools, pinned))
     }
 
     /** Hides [m]'s game: hidden.txt, then the playable cache, the main menu and the open list are rebuilt. */

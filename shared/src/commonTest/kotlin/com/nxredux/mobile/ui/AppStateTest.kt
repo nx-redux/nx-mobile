@@ -116,6 +116,7 @@ import com.nxredux.mobile.settings.Sources
 import com.nxredux.mobile.storage.LibraryIndexStore
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
 import com.nxredux.mobile.storage.MemoryPrivateFiles
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.MemorySidecarStore
 import com.nxredux.mobile.storage.NoUserData
@@ -14666,7 +14667,7 @@ class AppStateTest {
         openToolApps(state)
         state.select(1); choose(state, ContextKind.PIN_TOOL); advanceUntilIdle()
         assertEquals(listOf("APP:b/B"), state.toolPins)
-        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.UNPIN_TOOL), run { state.onButton(NxButton.MENU); menuKinds(state) })
+        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.UNPIN_TOOL, ContextKind.HIDE_APP), run { state.onButton(NxButton.MENU); menuKinds(state) })
         assertEquals("Unpin from Home", assertIs<Screen.ToolApps>(state.screen.value).menu?.items?.get(1)?.label)
         state.onButton(NxButton.B)                                        // closes the menu, not the drawer
         assertIs<Screen.ToolApps>(state.screen.value)
@@ -14679,6 +14680,136 @@ class AppStateTest {
         openToolApps(state)
         state.select(1); choose(state, ContextKind.UNPIN_TOOL); advanceUntilIdle()
         assertEquals(emptyList(), state.toolPins)
+    }
+
+    /** A drawer state with pins written to memory, so Pin to Home works. */
+    private fun TestScope.pinningState(settings: MemorySettings, launcher: FakeLauncher): AppState {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        return AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+            privateFiles = MemoryPrivateFiles(), compute = UnconfinedTestDispatcher(testScheduler)), scope)
+    }
+
+    private fun drawer(state: AppState) = assertIs<Screen.ToolApps>(state.screen.value)
+
+    @Test fun the_drawer_hides_an_app_at_once_when_it_is_nowhere_else() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        state.select(1); choose(state, ContextKind.HIDE_APP)
+        assertEquals("Hidden", state.notice.value)
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+        assertEquals(listOf("b/B"), settings.hiddenApps)
+        assertEquals(0, state.selection.value.index)
+    }
+
+    @Test fun hiding_an_app_in_tools_and_home_asks_first() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B") }
+        val state = pinningState(settings, FakeLauncher(listOf(alpha, beta)))
+        state.load(); advanceUntilIdle()
+        openToolApps(state)
+        state.select(1); choose(state, ContextKind.PIN_TOOL); advanceUntilIdle()
+        assertEquals(listOf("APP:b/B"), state.toolPins)
+        choose(state, ContextKind.HIDE_APP)
+        assertEquals(MenuPrompt.HideApp("b/B", "Beta", inTools = true, pinned = true), drawer(state).menu?.prompt)
+        state.onButton(NxButton.B); advanceUntilIdle()                    // Cancel: nothing changes
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("b/B"), settings.toolApps)
+        assertEquals(emptyList(), settings.hiddenApps)
+        choose(state, ContextKind.HIDE_APP)
+        state.onButton(NxButton.X)                                        // ticks Don't show this again
+        assertEquals(true, (drawer(state).menu?.prompt as MenuPrompt.HideApp).dontAsk)
+        state.onButton(NxButton.A)
+        assertEquals("Hidden, and taken out of Tools and Home", state.notice.value)
+        advanceUntilIdle()
+        assertEquals(emptyList(), settings.toolApps)
+        assertEquals(emptyList(), state.toolPins)
+        assertEquals(listOf("b/B"), settings.hiddenApps)
+        assertTrue(settings.hideAppConfirmOff)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+    }
+
+    @Test fun dont_show_again_skips_the_confirm() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B"); hideAppConfirmOff = true }
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        state.select(1); choose(state, ContextKind.HIDE_APP)
+        assertEquals("Hidden, and taken out of Tools", state.notice.value)
+        assertNull(drawer(state).menu)
+        assertEquals(emptyList(), settings.toolApps)
+        assertEquals(listOf("b/B"), settings.hiddenApps)
+    }
+
+    @Test fun cancel_does_not_save_dont_show_again() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B") }
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        state.select(1); choose(state, ContextKind.HIDE_APP)
+        state.onButton(NxButton.X); state.onButton(NxButton.B); advanceUntilIdle()
+        assertFalse(settings.hideAppConfirmOff)
+        assertEquals(listOf("b/B"), settings.toolApps)
+    }
+
+    @Test fun x_shows_hidden_apps_faded_and_unhide_brings_them_back() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { hiddenApps = listOf("b/B") }
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+        state.onButton(NxButton.X)
+        assertTrue(drawer(state).showHidden)
+        assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false, hidden = true)), drawer(state).apps)
+        state.select(1); state.onButton(NxButton.MENU)
+        assertEquals(listOf(ContextKind.UNHIDE_APP), menuKinds(state))
+        state.onButton(NxButton.A)
+        assertEquals("Unhidden", state.notice.value)
+        assertEquals(emptyList(), settings.hiddenApps)
+        assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false)), drawer(state).apps)
+        settings.hiddenApps = listOf("a/A")
+        state.onButton(NxButton.B)                                        // leave and reopen: Show hidden is off again
+        openToolApps(state)
+        assertFalse(drawer(state).showHidden)
+        assertEquals(listOf("b/B"), drawer(state).apps.map { it.id })
+    }
+
+    @Test fun hiding_with_show_hidden_on_keeps_the_app_faded() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        state.onButton(NxButton.X)
+        state.select(1); choose(state, ContextKind.HIDE_APP); advanceUntilIdle()
+        assertEquals(listOf(false, true), drawer(state).apps.map { it.hidden })
+        assertEquals(1, state.selection.value.index)
+    }
+
+    @Test fun hiding_the_last_app_leaves_an_empty_drawer() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha)))
+        state.load()
+        openToolApps(state)
+        choose(state, ContextKind.HIDE_APP); advanceUntilIdle()
+        assertEquals(emptyList(), drawer(state).apps)
+        state.onButton(NxButton.B)
+        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
+    }
+
+    @Test fun y_switches_the_app_icon_style() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
+        state.load()
+        openToolApps(state)
+        assertEquals(AppIconStyle.MINIMAL, drawer(state).iconStyle)
+        state.onButton(NxButton.Y)
+        assertEquals(AppIconStyle.ORIGINAL, settings.appIconStyle)
+        assertEquals(AppIconStyle.ORIGINAL, drawer(state).iconStyle)
+        assertEquals("App icons: Original", state.notice.value)
+        state.onButton(NxButton.Y)
+        assertEquals(AppIconStyle.MINIMAL, settings.appIconStyle)
+        assertEquals("App icons: Minimal", state.notice.value)
     }
 
     // An app tile in Tools offers Remove from Tools beside Pin; a built-in tool does not.
