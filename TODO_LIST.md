@@ -1,5 +1,11 @@
 # TODO list
 
+## Arcade logo (feat/arcade-logo): checks and matching changes owed
+
+- [ ] Look at the ARCADE wordmark on the Nova (installed): Home tiles, game panel, top picture, menu backdrop.
+- [ ] Docs site: swap any Final Burn Neo logo for the ARCADE one.
+- [ ] Handheld (nx-redux): same logo change, if it shows the Final Burn Neo logo.
+
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
 Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the

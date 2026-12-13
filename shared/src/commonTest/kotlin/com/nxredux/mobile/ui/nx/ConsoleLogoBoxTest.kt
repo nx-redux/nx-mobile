@@ -17,7 +17,7 @@ class ConsoleLogoBoxTest {
     }
 
     @Test fun a_very_thin_logo_is_held_to_the_cells_width() {
-        val (w, h) = consoleLogoBox(0.05f, cellW, cellH)      // Final Burn Neo's strip
+        val (w, h) = consoleLogoBox(0.05f, cellW, cellH)      // a long thin strip
         assertEquals(0.82f * cellW, w, 0.01f)
         assertEquals(w * 0.05f, h, 0.01f)
     }

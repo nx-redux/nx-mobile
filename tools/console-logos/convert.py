@@ -10,7 +10,7 @@ What it does: every visible filled shape (all white) becomes one <path> with its
 merged into one path so no seams show. The drawable is sized to fit 512 x 128 dp.
 Doom (menu_logo_prboom.xml) is not in the pack: it is the project's own drawing, traced from an earlier PNG.
 Saturn and Wii U (src/saturn.svg, src/wiiu.svg) are not in the pack either: user-supplied, recoloured white, their
-viewBoxes trimmed to the logo.
+viewBoxes trimmed to the logo. Arcade (src/fbn.svg) is the project's own wordmark, made by wordmark.py.
 
     pip install svgelements
     python3 tools/console-logos/convert.py          # writes shared/src/commonMain/composeResources/drawable/
@@ -45,7 +45,7 @@ def d_of(path):
     return ' '.join(out)
 
 
-NOT_FROM_THE_PACK = {'saturn', 'wiiu'}  # user-supplied: no pack credit line in the drawable
+NOT_FROM_THE_PACK = {'saturn', 'wiiu', 'fbn'}  # no pack credit line in the drawable
 
 
 def convert(k):
