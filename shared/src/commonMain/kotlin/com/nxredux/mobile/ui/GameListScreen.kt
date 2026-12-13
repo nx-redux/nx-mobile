@@ -13,6 +13,8 @@ import com.nxredux.mobile.ui.nx.LocalGameCaption
 import com.nxredux.mobile.ui.nx.GameCaption
 import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
 import com.nxredux.mobile.ui.nx.LocalBottomHints
+import com.nxredux.mobile.ui.nx.LocalDroppedRowRoom
+import com.nxredux.mobile.ui.nx.homeDroppedRowRoom
 import androidx.compose.ui.graphics.Color
 import com.nxredux.mobile.ui.nx.NxHintBar
 import androidx.compose.runtime.setValue
@@ -555,7 +557,10 @@ private fun ColumnScope.FramedRow(
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV
-        CompositionLocalProvider(LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty)) {
+        CompositionLocalProvider(
+            LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty),
+            LocalDroppedRowRoom provides if (tv) 0f else homeDroppedRowRoom(u, hasTools = false),
+        ) {
             body(
                 if (tv) tvListCarouselBox(u) else carouselBox(u, hasTools = false),
             )

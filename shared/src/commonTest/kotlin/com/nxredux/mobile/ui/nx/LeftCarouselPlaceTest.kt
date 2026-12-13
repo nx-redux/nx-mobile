@@ -31,12 +31,17 @@ class LeftCarouselPlaceTest {
         for (h in listOf(box(411f), 287f, 312f, box(480f), box(800f))) assertFalse(carouselLeftAnchored(h), "box $h")
     }
 
-    // A small screen stays left-anchored without its hints row (touch, no controller), whose box grows past the cut-off.
-    @Test fun a_small_screen_without_hints_stays_left_anchored() {
-        val noHints = 320f - MENU_TAB_ROW_HEIGHT.value
-        assertFalse(carouselLeftAnchored(noHints))
-        assertTrue(carouselLeftAnchored(noHints, smallScreen = true))
-        assertFalse(carouselLeftAnchored(411f - MENU_TAB_ROW_HEIGHT.value, smallScreen = false))
+    // Without its hints row (hints off, touch, the pad hidden) a box is read as with it: the small screen stays
+    // left-anchored, a phone sideways stays centred.
+    @Test fun the_hints_row_never_switches_the_layout() {
+        val small = HomeUnits(HomeFace.HANDHELD, cols = 6, unit = 60f, gap = 8f, insetStart = 16f, insetEnd = 16f, w = smallW, h = 320f, edge = 8f, hints = false)
+        val dropped = homeDroppedRowRoom(small, hasTools = false)
+        assertEquals(small.edge + MENU_TAB_ROW_HEIGHT.value - HOME_EMPTY_ROW_EDGE, dropped, 1e-3f)
+        assertEquals(0f, homeDroppedRowRoom(small.copy(hints = true), hasTools = false), 1e-3f)
+        assertEquals(0f, homeDroppedRowRoom(small, hasTools = true), 1e-3f)   // tools keep the row
+        assertTrue(carouselLeftAnchored(smallBox + dropped, dropped))
+        assertFalse(carouselLeftAnchored(smallBox + dropped))
+        assertFalse(carouselLeftAnchored(box(411f) + dropped, dropped))
     }
 
     // The selected card fills the box less its margins (held to half the width, then centred), at the
