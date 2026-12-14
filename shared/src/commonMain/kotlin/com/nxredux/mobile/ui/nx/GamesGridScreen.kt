@@ -232,7 +232,7 @@ internal fun toolsRowsFit(room: Float, tile: Float): Int =
     max(1, floor((room - TOOLS_FADE_ROOM + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
 
 /** The bottom fade and the selection ring's reach under it ([homeGridScrollEnd]): a grid ending above it doesn't scroll. */
-private const val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
+private val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
 
 /**
  * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top

@@ -86,8 +86,8 @@ internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + HOME_
 
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
-/** The standard scroll fade. */
-internal const val HOME_FADE = 20f
+/** The standard scroll fade ([NX_SCROLL_FADE]). */
+internal val HOME_FADE: Float = NX_SCROLL_FADE.value
 
 /** The TV dock: tool squares, the two stats chips, the room parting tools from chips. */
 internal const val HOME_DOCK_SQUARE = 56f

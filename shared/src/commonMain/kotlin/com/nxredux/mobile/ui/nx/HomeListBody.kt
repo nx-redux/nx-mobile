@@ -190,7 +190,7 @@ internal fun MainListBody(
         val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
         LazyColumn(
             Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
-                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, strong = true, start = onMore == null, end = onMore == null)
+                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null)
                 .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart, topPad = rise.toFloat()) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
             contentPadding = PaddingValues(top = with(density) { rise.toDp() }),

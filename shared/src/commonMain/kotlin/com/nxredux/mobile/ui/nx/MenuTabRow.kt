@@ -42,7 +42,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
@@ -264,9 +263,9 @@ private fun Modifier.nxScrollEdgeFade(scroll: ScrollState): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
-        if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
+        if (scroll.value > 0) drawRect(nxFadeBrushX(edge = 0f, inner = fade), blendMode = BlendMode.DstIn)
         if (scroll.value < scroll.maxValue) drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width), blendMode = BlendMode.DstIn,
+            nxFadeBrushX(edge = size.width, inner = size.width - fade), blendMode = BlendMode.DstIn,
         )
     }
 

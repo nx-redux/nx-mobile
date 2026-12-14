@@ -22,8 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
@@ -270,11 +268,11 @@ internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, edge: Dp, befor
         val top = place.rowTop.dp.toPx()
         val h = place.selBottom.dp.toPx() - top
         if (before()) drawRect(
-            Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = e, endX = e + f),
+            nxFadeBrushX(edge = e, inner = e + f),
             topLeft = Offset(0f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
         )
         if (after()) drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - e - f, endX = size.width - e),
+            nxFadeBrushX(edge = size.width - e, inner = size.width - e - f),
             topLeft = Offset(size.width - e - f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
         )
     }
@@ -288,9 +286,9 @@ internal fun Modifier.rowEdgeFade(edge: Dp = 0.dp): Modifier =
         drawContent()
         val e = edge.toPx().coerceAtMost(size.width / 4)
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2 - e)
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = e, endX = e + f), blendMode = BlendMode.DstIn)
+        drawRect(nxFadeBrushX(edge = e, inner = e + f), blendMode = BlendMode.DstIn)
         drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - e - f, endX = size.width - e), blendMode = BlendMode.DstIn,
+            nxFadeBrushX(edge = size.width - e, inner = size.width - e - f), blendMode = BlendMode.DstIn,
         )
     }
 

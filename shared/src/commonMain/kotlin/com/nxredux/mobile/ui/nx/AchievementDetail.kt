@@ -81,7 +81,7 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
         }
         val scroll = rememberScrollState()
         // A long description fades where more scrolls in (the lists' cue).
-        Box(Modifier.fillMaxWidth().nxScrollFade(scroll, strong = true).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
             Layout(
                 content = {
                     NxBadge(badgePath, AchievementBadgeMax, corner = 12.dp)

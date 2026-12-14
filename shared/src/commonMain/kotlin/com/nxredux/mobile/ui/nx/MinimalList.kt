@@ -580,11 +580,12 @@ private fun minimalEdgeMask(top: Float, bottom: Float, fade: Float, height: Floa
     if (height <= 0f || bottom <= top) return SolidColor(Color.Transparent)
     val f = fade.coerceAtMost((bottom - top) / 2f)
     fun at(y: Float) = (y / height).coerceIn(0f, 1f)
-    return Brush.verticalGradient(
-        0f to Color.Transparent, at(top) to Color.Transparent, at(top + f) to Color.Black,
-        at(bottom - f) to Color.Black, at(bottom) to Color.Transparent, 1f to Color.Transparent,
-        startY = 0f, endY = height,
-    )
+    // No fade (Home's own overlay fades): a hard cut, as zero-width ramps would leave their stops unordered.
+    val stops = if (f <= 0f) listOf(at(top) to Color.Black, at(bottom) to Color.Black) else
+        nxFadeRamp(edge = at(top), inner = at(top + f)) + nxFadeRamp(edge = at(bottom), inner = at(bottom - f))
+    val all = listOf(0f to Color.Transparent, at(top) to Color.Transparent) + stops +
+        listOf(at(bottom) to Color.Transparent, 1f to Color.Transparent)
+    return Brush.verticalGradient(*all.toTypedArray(), startY = 0f, endY = height)
 }
 
 /** A name ([label]) with its [tag]'s inline placeholder after it and a space, when it has a tag. */
