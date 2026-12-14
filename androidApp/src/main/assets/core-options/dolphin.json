@@ -1533,6 +1533,21 @@
      "default": "disabled"
     },
     {
+     "key": "dolphin_override_game_hacks",
+     "label": "Graphics > Hacks > Ignore Per-Game Hack Settings",
+     "labelCategorized": "Ignore Per-Game Hack Settings",
+     "info": "Keep the EFB Access, EFB to Texture and VI Skip choices above even when a game's INI asks otherwise. Faster on weak hardware, but effects that depend on them can break (e.g. Wind Waker's Picto Box and sun glare).",
+     "values": [
+      "disabled",
+      "enabled"
+     ],
+     "labels": [
+      "",
+      ""
+     ],
+     "default": "disabled"
+    },
+    {
      "key": "dolphin_fast_texture_sampling",
      "label": "Graphics > Hacks > Fast Texture Sampling",
      "labelCategorized": "Fast Texture Sampling",
@@ -2685,7 +2700,7 @@
      "key": "dolphin_log_popups_enabled",
      "label": "Interface > Logging > Popups",
      "labelCategorized": "Popup Logging",
-     "info": "Enable Popup log messages.",
+     "info": "Enable Popup log messages. Some messages will still appear despite setting this to false, such as when dolphin cannot find a suitable Bluetooth USB adapter (if passthrough enabled), as this leads to a failed boot.",
      "values": [
       "disabled",
       "enabled"
@@ -3296,6 +3311,6 @@
    ]
   }
  ],
- "soSha256": "28a4bf1c630f83538309af5466f62186befdbbdce1b8211f83f6d12d25ddd272",
- "probedAt": "2026-11-29"
+ "soSha256": "962530dc47583b1c9d9a3ce8b3280c65e6d19abfadd2a37698bfe088a8f603c2",
+ "probedAt": "2026-12-15"
 }

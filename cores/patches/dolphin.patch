@@ -1,10 +1,10 @@
 # licence: modifies libretro/dolphin (https://github.com/libretro/dolphin), GPL-2.0 or later (its COPYING and
 # LICENSES/GPL-2.0-or-later.txt; see licenses/dolphin.txt); this patch is distributed under the same licence.
 diff --git a/Source/Core/Common/DirectIOFile.cpp b/Source/Core/Common/DirectIOFile.cpp
-index b09ffd176c..a0d1ece49b 100644
+index 0eca535..d605f3a 100644
 --- a/Source/Core/Common/DirectIOFile.cpp
 +++ b/Source/Core/Common/DirectIOFile.cpp
-@@ -176,6 +176,25 @@ bool DirectIOFile::Open(const std::string& path, AccessMode access_mode, OpenMod
+@@ -180,6 +180,25 @@ bool DirectIOFile::Open(const std::string& path, AccessMode access_mode, OpenMod
    return IsOpen();
  }
  
@@ -30,7 +30,7 @@ index b09ffd176c..a0d1ece49b 100644
  bool DirectIOFile::Close()
  {
    if (!IsOpen())
-@@ -184,7 +203,7 @@ bool DirectIOFile::Close()
+@@ -188,7 +207,7 @@ bool DirectIOFile::Close()
    m_current_offset = 0;
  
  #ifdef __LIBRETRO__
@@ -39,7 +39,7 @@ index b09ffd176c..a0d1ece49b 100644
    {
      int result = Libretro::VFile::Close(m_vfs_handle);
      m_vfs_handle = nullptr;
-@@ -202,7 +221,7 @@ bool DirectIOFile::Close()
+@@ -206,7 +225,7 @@ bool DirectIOFile::Close()
  bool DirectIOFile::IsOpen() const
  {
  #ifdef __LIBRETRO__
@@ -48,7 +48,7 @@ index b09ffd176c..a0d1ece49b 100644
      return m_vfs_handle != nullptr;
  #endif
  
-@@ -246,7 +265,7 @@ static bool OverlappedTransfer(HANDLE handle, u64 offset, auto* data_ptr, u64 si
+@@ -250,7 +269,7 @@ static bool OverlappedTransfer(HANDLE handle, u64 offset, auto* data_ptr, u64 si
  bool DirectIOFile::OffsetRead(u64 offset, u8* out_ptr, u64 size)
  {
  #ifdef __LIBRETRO__
@@ -57,7 +57,7 @@ index b09ffd176c..a0d1ece49b 100644
    {
      if (Libretro::VFile::Seek(m_vfs_handle, offset, SEEK_SET) < 0)
        return false;
-@@ -266,7 +285,7 @@ bool DirectIOFile::OffsetRead(u64 offset, u8* out_ptr, u64 size)
+@@ -273,7 +292,7 @@ bool DirectIOFile::OffsetRead(u64 offset, u8* out_ptr, u64 size)
  bool DirectIOFile::OffsetWrite(u64 offset, const u8* in_ptr, u64 size)
  {
  #ifdef __LIBRETRO__
@@ -66,7 +66,7 @@ index b09ffd176c..a0d1ece49b 100644
    {
      if (Libretro::VFile::Seek(m_vfs_handle, offset, SEEK_SET) < 0)
        return false;
-@@ -286,7 +305,7 @@ bool DirectIOFile::OffsetWrite(u64 offset, const u8* in_ptr, u64 size)
+@@ -296,7 +315,7 @@ bool DirectIOFile::OffsetWrite(u64 offset, const u8* in_ptr, u64 size)
  u64 DirectIOFile::GetSize() const
  {
  #ifdef __LIBRETRO__
@@ -75,7 +75,7 @@ index b09ffd176c..a0d1ece49b 100644
      return Libretro::VFile::GetSize(m_vfs_handle);
  #endif
  
-@@ -332,7 +351,7 @@ bool DirectIOFile::Seek(s64 offset, SeekOrigin origin)
+@@ -342,7 +361,7 @@ bool DirectIOFile::Seek(s64 offset, SeekOrigin origin)
  bool DirectIOFile::Flush()
  {
  #ifdef __LIBRETRO__
@@ -84,7 +84,7 @@ index b09ffd176c..a0d1ece49b 100644
      return Libretro::VFile::Flush(m_vfs_handle) == 0;
  #endif
  
-@@ -353,6 +372,7 @@ void DirectIOFile::Swap(DirectIOFile& other)
+@@ -363,6 +382,7 @@ void DirectIOFile::Swap(DirectIOFile& other)
      std::swap(m_mode, other.m_mode);
      std::swap(m_hints, other.m_hints);
    }
@@ -92,7 +92,7 @@ index b09ffd176c..a0d1ece49b 100644
  #endif
  
  #if defined(_WIN32)
-@@ -366,12 +386,15 @@ void DirectIOFile::Swap(DirectIOFile& other)
+@@ -376,12 +396,15 @@ void DirectIOFile::Swap(DirectIOFile& other)
  DirectIOFile DirectIOFile::Duplicate() const
  {
    DirectIOFile result;
@@ -110,7 +110,7 @@ index b09ffd176c..a0d1ece49b 100644
      // We need to reopen the file, since VFS handles cannot be duplicated.
      result.m_vfs_handle = Libretro::VFile::Open(
 diff --git a/Source/Core/Common/DirectIOFile.h b/Source/Core/Common/DirectIOFile.h
-index 6bff9b04ef..51b77901e8 100644
+index 6bff9b0..51b7790 100644
 --- a/Source/Core/Common/DirectIOFile.h
 +++ b/Source/Core/Common/DirectIOFile.h
 @@ -60,6 +60,11 @@ public:
@@ -144,7 +144,7 @@ index 6bff9b04ef..51b77901e8 100644
    friend bool Resize(DirectIOFile& file, u64 size);
  #endif
 diff --git a/Source/Core/DiscIO/Blob.cpp b/Source/Core/DiscIO/Blob.cpp
-index aad8b60b5e..fb60ffad2c 100644
+index aad8b60..fb60ffa 100644
 --- a/Source/Core/DiscIO/Blob.cpp
 +++ b/Source/Core/DiscIO/Blob.cpp
 @@ -212,7 +212,11 @@ u32 SectorReader::ReadChunk(u8* buffer, u64 chunk_num)
@@ -161,7 +161,7 @@ index aad8b60b5e..fb60ffad2c 100644
    if (!file.Read(Common::AsWritableU8Span(magic)))
      return nullptr;
 diff --git a/Source/Core/DiscIO/Blob.h b/Source/Core/DiscIO/Blob.h
-index 3551c31d44..c43310ae6f 100644
+index 3551c31..c43310a 100644
 --- a/Source/Core/DiscIO/Blob.h
 +++ b/Source/Core/DiscIO/Blob.h
 @@ -21,6 +21,7 @@
@@ -183,7 +183,7 @@ index 3551c31d44..c43310ae6f 100644
  using CompressCB = std::function<bool(const std::string& text, float percent)>;
  
 diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
-index 2023b8b1a5..a64e18353b 100644
+index 2ef2c9d..e87c3eb 100644
 --- a/Source/Core/DolphinLibretro/CMakeLists.txt
 +++ b/Source/Core/DolphinLibretro/CMakeLists.txt
 @@ -6,6 +6,7 @@ add_library(dolphin_libretro SHARED
@@ -195,16 +195,17 @@ index 2023b8b1a5..a64e18353b 100644
    VR.cpp
  )
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 97ba667a1e..6c1c291949 100644
+index d976621..e94ac5d 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  
+ #include <algorithm>
 +#include <cctype>
  #include <cmath>
  #include <cstdint>
  #include <libretro.h>
-@@ -425,8 +426,9 @@ void retro_run(void)
+@@ -427,8 +428,9 @@ void retro_run(void)
        Libretro::s_refresh_rate_settled && ((old_rate > 55.0) != (new_rate > 55.0));
      Libretro::s_refresh_rate_settled = true;
  
@@ -216,7 +217,7 @@ index 97ba667a1e..6c1c291949 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -672,9 +674,17 @@ void* retro_get_memory_data(unsigned id)
+@@ -684,9 +686,17 @@ void* retro_get_memory_data(unsigned id)
    return NULL;
  }
  
@@ -235,7 +236,7 @@ index 97ba667a1e..6c1c291949 100644
    bool found = false;
  
    // Match Action Replay codes
-@@ -700,7 +710,7 @@ static void enable_cheat_by_code(bool enabled, const char* code)
+@@ -712,7 +722,7 @@ static void enable_cheat_by_code(bool enabled, const char* code)
    }
  
    // Match Gecko codes only if not already matched
@@ -244,7 +245,7 @@ index 97ba667a1e..6c1c291949 100644
    {
      for (auto& c : Libretro::g_gecko_codes)
      {
-@@ -714,6 +724,8 @@ static void enable_cheat_by_code(bool enabled, const char* code)
+@@ -726,6 +736,8 @@ static void enable_cheat_by_code(bool enabled, const char* code)
  
          serialized += line.original_line;
        }
@@ -253,7 +254,7 @@ index 97ba667a1e..6c1c291949 100644
  
        if (serialized == incoming)
        {
-@@ -723,6 +735,66 @@ static void enable_cheat_by_code(bool enabled, const char* code)
+@@ -735,6 +747,66 @@ static void enable_cheat_by_code(bool enabled, const char* code)
        }
      }
    }
@@ -320,7 +321,7 @@ index 97ba667a1e..6c1c291949 100644
  }
  
  // reset cheats to off
-@@ -761,8 +833,12 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
+@@ -773,8 +845,12 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
    const std::string& game_id = SConfig::GetInstance().GetGameID();
    const u16 game_revision = SConfig::GetInstance().GetRevision();
  
@@ -337,7 +338,7 @@ index 97ba667a1e..6c1c291949 100644
      // Apply Action Replay
 diff --git a/Source/Core/DolphinLibretro/NxDisc.cpp b/Source/Core/DolphinLibretro/NxDisc.cpp
 new file mode 100644
-index 0000000000..5a810c5867
+index 0000000..5a810c5
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NxDisc.cpp
 @@ -0,0 +1,57 @@
@@ -399,7 +400,7 @@ index 0000000000..5a810c5867
 +  delete static_cast<DiscIO::BlobReader*>(h);
 +}
 diff --git a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
-index a3f108e31b..20e82d138e 100644
+index a3f108e..20e82d1 100644
 --- a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
 +++ b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
 @@ -304,6 +304,11 @@ std::unique_ptr<GLContext> CreateSharedGLX(GLContext::Mode mode)
@@ -470,7 +471,7 @@ index a3f108e31b..20e82d138e 100644
    if (auto context = CreateSharedEGL(m_opengl_mode))
      return context;
 diff --git a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.h b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.h
-index 1bf7a790db..155ed3cfb4 100644
+index 1bf7a79..155ed3c 100644
 --- a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.h
 +++ b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.h
 @@ -1,7 +1,9 @@
@@ -485,7 +486,7 @@ index 1bf7a790db..155ed3cfb4 100644
  class GLContextLR : public GLContext
 diff --git a/Source/Core/DolphinLibretro/VideoContexts/nxsharedgl.h b/Source/Core/DolphinLibretro/VideoContexts/nxsharedgl.h
 new file mode 100644
-index 0000000000..0a71c03c5b
+index 0000000..0a71c03
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/VideoContexts/nxsharedgl.h
 @@ -0,0 +1,13 @@

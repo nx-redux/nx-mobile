@@ -1,5 +1,5 @@
 diff --git a/Source/Core/Core/NetPlayClient.cpp b/Source/Core/Core/NetPlayClient.cpp
-index df54510..3548761 100644
+index 61e6329..8afc3d1 100644
 --- a/Source/Core/Core/NetPlayClient.cpp
 +++ b/Source/Core/Core/NetPlayClient.cpp
 @@ -158,7 +158,12 @@ NetPlayClient::NetPlayClient(const std::string& address, const u16 port, NetPlay
@@ -27,7 +27,7 @@ index df54510..3548761 100644
        m_dialog->OnConnectionError(_trans("Could not communicate with host."));
      }
    }
-@@ -915,6 +925,11 @@ void NetPlayClient::OnStartGame(sf::Packet& packet)
+@@ -920,6 +930,11 @@ void NetPlayClient::OnStartGame(sf::Packet& packet)
      packet >> m_net_settings.savedata_load;
      packet >> m_net_settings.savedata_write;
      packet >> m_net_settings.savedata_sync_all_wii;
@@ -40,7 +40,7 @@ index df54510..3548761 100644
      {
        m_net_settings.savedata_write = false;
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 383bd0d..6044926 100644
+index 5eedd57..2b4b9f9 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
 @@ -28,6 +28,7 @@
@@ -73,7 +73,7 @@ index 383bd0d..6044926 100644
  } // namespace Libretro
  
  bool retro_load_game(const struct retro_game_info* game)
-@@ -774,6 +790,18 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -790,6 +806,18 @@ bool retro_load_game(const struct retro_game_info* game)
        Libretro::GetOption<bool>(sysconf::WII_LOGI_MICROPHONE_ENABLE, /*def=*/false));
    }
  
@@ -92,15 +92,15 @@ index 383bd0d..6044926 100644
    const bool disc_based_games_boot_to_wii_menu = Libretro::GetOption<bool>(Libretro::Options::core::DISC_BASED_GAMES_BOOT_TO_WII_MENU, false);
    std::unique_ptr<BootParameters> boot_params = BootParameters::GenerateFromFile(normalized_game_paths);
  
-@@ -866,6 +894,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -882,6 +910,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
  void retro_unload_game(void)
  {
    auto& system = Core::System::GetInstance();
 +  Libretro::NetPlayRoom::StopMatch();
+   Libretro::g_serialize_size = 0;
  
    if (Core::IsRunning(system))
-   {
-@@ -891,7 +920,9 @@ void retro_unload_game(void)
+@@ -908,7 +937,9 @@ void retro_unload_game(void)
    UICommon::ShutdownControllers();
    UICommon::Shutdown();
  
@@ -111,7 +111,7 @@ index 383bd0d..6044926 100644
    {
      Core::SingleCorePostRunShutdown();
  
-@@ -902,6 +933,7 @@ void retro_unload_game(void)
+@@ -919,6 +950,7 @@ void retro_unload_game(void)
    Core::UndeclareAsCPUThread();
    Core::UndeclareAsGPUThread();
    Libretro::ResetDiskControlState();
@@ -120,7 +120,7 @@ index 383bd0d..6044926 100644
  
  namespace Libretro
 diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
-index a64e183..f871888 100644
+index e87c3eb..971b264 100644
 --- a/Source/Core/DolphinLibretro/CMakeLists.txt
 +++ b/Source/Core/DolphinLibretro/CMakeLists.txt
 @@ -6,6 +6,7 @@ add_library(dolphin_libretro SHARED
@@ -285,10 +285,10 @@ index ec40f3c..5868db7 100644
  // VR: player 1's Wiimote takes its motion and pointing from the right VR controller.
  bool UsesVRMotion(unsigned port);
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 06271e3..9de5e06 100644
+index caf7017..fbf6152 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -37,6 +37,7 @@
+@@ -38,6 +38,7 @@
  #include "Core/PatchEngine.h"
  #include "Core/State.h"
  #include "Core/System.h"
@@ -296,7 +296,7 @@ index 06271e3..9de5e06 100644
  #include "DolphinLibretro/Audio.h"
  #include "DolphinLibretro/Input.h"
  #include "DolphinLibretro/Common/Options.h"
-@@ -248,6 +249,12 @@ void retro_reset(void)
+@@ -250,6 +251,12 @@ void retro_reset(void)
  
  void retro_run(void)
  {
