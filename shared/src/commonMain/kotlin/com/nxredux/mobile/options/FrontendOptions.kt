@@ -232,8 +232,8 @@ object FrontendOptions {
      * here on the stored values, so defaults laid under them later ([CoreConfig.resolve]) cannot hide it. An old PSP
      * Rendering Resolution becomes its Max Scale ([PspOptions.carriedMaxScale]), and a GameCube / Wii Internal Resolution
      * its own ([DolphinOptions.carriedMaxScale]), the PlayStation cores' resolution theirs ([Ps1Options.carriedMaxScale]),
-     * a Dreamcast Internal Resolution its own ([DcOptions.carriedMaxScale]) and an N64 resolution its own
-     * ([N64Options.carriedMaxScale]).
+     * a Dreamcast Internal Resolution its own ([DcOptions.carriedMaxScale]), an N64 resolution its own
+     * ([N64Options.carriedMaxScale]) and a PS2 MTVU turned off its VU1 Thread ([Ps2Options.carriedVu1Thread]).
      */
     fun migrateKeys(values: Map<String, String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
@@ -246,6 +246,7 @@ object FrontendOptions {
         out.putAll(Ps1Options.carriedMaxScale(out))
         DcOptions.carriedMaxScale(out)?.let { out[Res3dConsole.DC.maxScaleKey] = it }
         N64Options.carriedMaxScale(out)?.let { out[Res3dConsole.N64.maxScaleKey] = it }
+        Ps2Options.carriedVu1Thread(out)?.let { out[Ps2Options.VU1_THREAD] = it }
         return out
     }
 

@@ -1,26 +1,24 @@
 diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
 --- a/pcsx2-libretro/Main.cpp
 +++ b/pcsx2-libretro/Main.cpp
-@@ -521,9 +521,14 @@
- 		fn();
+@@ -557,8 +557,13 @@ void LibretroCore::DrainCPUThreadQueue()
  	}
  }
-+
+ 
 +// VM vsyncs so far: retro_run reads how many passed between two presented
 +// frames while the frontend fast-forwards.
 +static std::atomic<u64> s_vsync_count{0};
- 
++
  void Host::PumpMessagesOnCPUThread()
  {
 +	s_vsync_count.fetch_add(1, std::memory_order_relaxed);
  	if (s_shutdown_requested.load(std::memory_order_acquire) && VMManager::HasValidVM())
  		VMManager::SetState(VMState::Stopping);
  
-@@ -2348,7 +2353,55 @@
- 	bool options_updated = false;
+@@ -2420,6 +2425,54 @@ RETRO_API void retro_run(void)
  	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated)
  		ApplyCoreOptions(false);
-+
+ 
 +	// A frontend that fast-forwards calls retro_run more often, but the VM
 +	// runs on its own thread against its own clock. Its limiter is lifted for
 +	// as long, and each retro_run then stands for one VM vsync, so the
@@ -40,7 +38,7 @@ diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
 +					VMManager::SetLimiterMode(wanted);
 +			}, false);
 +		}
- 
++
 +		static u64 last_vsync = 0;
 +		static u32 calls_to_skip = 0;
 +		if (fast_forward && calls_to_skip > 0)
@@ -69,13 +67,13 @@ diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
 +		}
 +	}
 +
- 	// M3 input: forward the libretro joypad straight into the DualShock2
- 	// bind slots (bypasses InputManager entirely). Libretro port N drives
- 	// PS2 port N+1, for the two players the core plugs in (InitializeConfig).
+ 	// M3 input: forward the libretro joypads straight into the DualShock2
+ 	// bind slots (bypasses InputManager entirely).
+ 	if (VMManager::HasValidVM())
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKLibretro.cpp b/pcsx2/GS/Renderers/Vulkan/VKLibretro.cpp
 --- a/pcsx2/GS/Renderers/Vulkan/VKLibretro.cpp
 +++ b/pcsx2/GS/Renderers/Vulkan/VKLibretro.cpp
-@@ -177,6 +177,12 @@
+@@ -177,6 +177,12 @@ namespace VKLibretro
  		return true;
  	}
  
@@ -91,7 +89,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKLibretro.cpp b/pcsx2/GS/Renderers/Vulka
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKLibretro.h b/pcsx2/GS/Renderers/Vulkan/VKLibretro.h
 --- a/pcsx2/GS/Renderers/Vulkan/VKLibretro.h
 +++ b/pcsx2/GS/Renderers/Vulkan/VKLibretro.h
-@@ -71,6 +71,7 @@
+@@ -71,6 +71,7 @@ namespace VKLibretro
  	};
  	void PublishFrame(const Frame& frame);
  	bool ConsumeFrame(Frame* out_frame); // true if a new frame arrived since the last consume

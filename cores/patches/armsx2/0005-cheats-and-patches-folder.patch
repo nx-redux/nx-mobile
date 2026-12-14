@@ -1,44 +1,7 @@
-diff --git a/pcsx2/Patch.cpp b/pcsx2/Patch.cpp
---- a/pcsx2/Patch.cpp
-+++ b/pcsx2/Patch.cpp
-@@ -331,10 +331,9 @@ bool Patch::OpenPatchesZip()
- 		static bool warning_shown = false;
- 		if (!warning_shown)
- 		{
--			Host::AddIconOSDMessage("PatchesZipOpenWarning", ICON_FA_BANDAGE,
--				fmt::format(TRANSLATE_FS("Patch", "Failed to open {}. Built-in game patches are not available."),
--					PATCHES_ZIP_NAME),
--				Host::OSD_ERROR_DURATION);
-+			// The libretro core ships no patches.zip: the frontend extracts one into the
-+			// patches folder, read above, so a missing zip is the normal case, not an error.
-+			Console.WarningFmt("Patch: no {}; game patches come from {} only.", PATCHES_ZIP_NAME, EmuFolders::Patches);
- 			warning_shown = true;
- 		}
- 
-@@ -646,7 +645,19 @@ void Patch::ReloadEnabledLists()
- {
- 	const std::vector<std::string> prev_enabled_cheats = std::move(s_enabled_cheats);
- 	if (EmuConfig.EnableCheats && !Achievements::IsHardcoreModeActive())
-+	{
- 		s_enabled_cheats = Host::GetStringListSetting(CHEATS_CONFIG_SECTION, PATCH_ENABLE_CONFIG_KEY);
-+		// A frontend with no list to tick cheats in (the libretro core) turns on every cheat in the
-+		// game's files; unlabelled ones are on anyway.
-+		if (Host::GetBoolSettingValue(CHEATS_CONFIG_SECTION, "EnableAll", false))
-+		{
-+			for (const PatchGroup& group : s_cheat_patches)
-+			{
-+				if (!group.name.empty() && std::find(s_enabled_cheats.begin(), s_enabled_cheats.end(), group.name) == s_enabled_cheats.end())
-+					s_enabled_cheats.push_back(group.name);
-+			}
-+		}
-+	}
- 	else
- 		s_enabled_cheats = {};
- 
 diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
 --- a/pcsx2-libretro/Main.cpp
 +++ b/pcsx2-libretro/Main.cpp
-@@ -1023,11 +1023,13 @@ static struct retro_core_option_v2_definition kOptionDefinitions[] = {
+@@ -1063,11 +1063,13 @@ static struct retro_core_option_v2_definition kOptionDefinitions[] = {
  			{"Bob TFF", nullptr}, {"Bob BFF", nullptr}, {"Blend TFF", nullptr}, {"Blend BFF", nullptr},
  			{"Adaptive TFF", nullptr}, {"Adaptive BFF", nullptr}, {nullptr, nullptr}}, "Automatic"},
  	{"armsx2_no_interlacing_patches", "No-Interlacing Patches (restart)", "No-Interlacing Patches (restart)",
@@ -54,7 +17,7 @@ diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
  		nullptr, "video",
  		{{"disabled", nullptr}, {"enabled", nullptr}, {nullptr, nullptr}}, "disabled"},
  	{"armsx2_blending_accuracy", "Blending Accuracy", "Blending Accuracy",
-@@ -1107,7 +1109,7 @@ static struct retro_core_option_v2_definition kOptionDefinitions[] = {
+@@ -1148,7 +1150,7 @@ static struct retro_core_option_v2_definition kOptionDefinitions[] = {
  		nullptr, "system",
  		{{"enabled", nullptr}, {"disabled", nullptr}, {nullptr, nullptr}}, "enabled"},
  	{"armsx2_cheats", "Enable Cheats", "Enable Cheats",
@@ -62,8 +25,8 @@ diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
 +		"Turns on every cheat in the running game's .pnach files, read from Cheats/PS2 beside the saves.",
  		nullptr, "system",
  		{{"disabled", nullptr}, {"enabled", nullptr}, {nullptr, nullptr}}, "disabled"},
- 	{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, {{nullptr, nullptr}}, nullptr},
-@@ -1972,6 +1974,37 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
+ 	{"armsx2_multitap", "Multitap (restart)", "Multitap (restart)",
+@@ -2047,6 +2049,37 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
  			}
  			EmuFolders::MemoryCards = card_dir;
  			EmuFolders::Savestates = state_dir;
@@ -101,3 +64,40 @@ diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
  		}
  		else
  		{
+diff --git a/pcsx2/Patch.cpp b/pcsx2/Patch.cpp
+--- a/pcsx2/Patch.cpp
++++ b/pcsx2/Patch.cpp
+@@ -331,10 +331,9 @@ bool Patch::OpenPatchesZip()
+ 		static bool warning_shown = false;
+ 		if (!warning_shown)
+ 		{
+-			Host::AddIconOSDMessage("PatchesZipOpenWarning", ICON_FA_BANDAGE,
+-				fmt::format(TRANSLATE_FS("Patch", "Failed to open {}. Built-in game patches are not available."),
+-					PATCHES_ZIP_NAME),
+-				Host::OSD_ERROR_DURATION);
++			// The libretro core ships no patches.zip: the frontend extracts one into the
++			// patches folder, read above, so a missing zip is the normal case, not an error.
++			Console.WarningFmt("Patch: no {}; game patches come from {} only.", PATCHES_ZIP_NAME, EmuFolders::Patches);
+ 			warning_shown = true;
+ 		}
+ 
+@@ -646,7 +645,19 @@ void Patch::ReloadEnabledLists()
+ {
+ 	const std::vector<std::string> prev_enabled_cheats = std::move(s_enabled_cheats);
+ 	if (EmuConfig.EnableCheats && !Achievements::IsHardcoreModeActive())
++	{
+ 		s_enabled_cheats = Host::GetStringListSetting(CHEATS_CONFIG_SECTION, PATCH_ENABLE_CONFIG_KEY);
++		// A frontend with no list to tick cheats in (the libretro core) turns on every cheat in the
++		// game's files; unlabelled ones are on anyway.
++		if (Host::GetBoolSettingValue(CHEATS_CONFIG_SECTION, "EnableAll", false))
++		{
++			for (const PatchGroup& group : s_cheat_patches)
++			{
++				if (!group.name.empty() && std::find(s_enabled_cheats.begin(), s_enabled_cheats.end(), group.name) == s_enabled_cheats.end())
++					s_enabled_cheats.push_back(group.name);
++			}
++		}
++	}
+ 	else
+ 		s_enabled_cheats = {};
+ 

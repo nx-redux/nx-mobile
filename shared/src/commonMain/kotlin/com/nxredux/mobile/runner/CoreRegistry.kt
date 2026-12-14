@@ -223,7 +223,7 @@ object CoreRegistry {
         vulkan = VulkanSwitch(vulkan = mapOf("swanstation_GPU_Renderer" to "Auto"), lock = false, autoOnXclipse = true),
         name = "SwanStation",
     )
-    // PS2 on ARMSX2 (ARMSX2/ARMSX2 2.9, cores/Makefile). Reads <system>/pcsx2/{bios,resources}. Opens the game
+    // PS2 on ARMSX2 (ARMSX2/ARMSX2 3.0, cores/Makefile). Reads <system>/pcsx2/{bios,resources}. Opens the game
     // through the runner's libretro VFS (/rom/<name>, need_fullpath), like Dolphin: no cache copy, so Play builds work.
     private val armsx2 = CoreDescriptor(
         "armsx2", "libarmsx2_libretro_android.so", setOf("iso", "chd", "cso", "zso", "bin", "elf", "gz", "m3u"),
@@ -232,16 +232,17 @@ object CoreRegistry {
         // Patches and cheats off until the player turns them on: the core reads the game's .pnach patches from
         // Cheats/PS2/Patches/ (Tools → Cheats & Patches downloads PCSX2's patches.zip there), switched per game in the
         // in-game Patches tab, and its cheats from Cheats/PS2/ (cores/patches/armsx2/0005), never shipped with the app. Software renderer threads stay hidden: they matter only
-        // to a renderer the app never picks.
+        // to a renderer the app never picks. Multitap stays off and hidden: two players until extra players come to every console.
         defaultOptions = mapOf(
             "armsx2_renderer" to "OpenGL", "armsx2_bios" to "auto", "armsx2_upscale" to "2x",
             "armsx2_widescreen_patches" to "disabled", "armsx2_no_interlacing_patches" to "disabled", "armsx2_cheats" to "disabled", "armsx2_sw_threads" to "2",
+            "armsx2_multitap" to "disabled",
         ),
         // Widescreen / No-Interlacing: rows of the Patches tab now, never the core's own name-matching (Ps2Patches).
-        lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads") + Ps2Patches.RETIRED_OPTIONS,
+        lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads", "armsx2_multitap") + Ps2Patches.RETIRED_OPTIONS,
         vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true,
             adrenoAutoWithCustomDriver = true),
-        // The PS2's two controller ports, both DualShock2 (cores/patches/armsx2/0006); no multitap. Saves stay on card 1.
+        // The PS2's two controller ports, both DualShock2; no multitap. Saves stay on card 1.
         players = 2,
         name = "ARMSX2",
         cheats = false,

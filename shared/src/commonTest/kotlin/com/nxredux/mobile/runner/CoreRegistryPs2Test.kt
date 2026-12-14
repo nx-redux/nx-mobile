@@ -31,6 +31,11 @@ class CoreRegistryPs2Test {
         assertTrue("armsx2_bios" in core.lockedOptions)
     }
 
+    @Test fun multitapLockedOff() {   // two players until extra players come to every console
+        assertEquals("disabled", core.defaultOptions["armsx2_multitap"])
+        assertTrue("armsx2_multitap" in core.lockedOptions)
+    }
+
     @Test fun upscaleLocked() {
         assertEquals("2x", core.defaultOptions["armsx2_upscale"])
         assertTrue("armsx2_upscale" in core.lockedOptions)

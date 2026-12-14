@@ -32,4 +32,16 @@ object Ps2Options {
     fun resolutionRows(displayMax: Int?): List<FrontendOption> = resolutionRows(Res3dConsole.PS2, displayMax)
 
     fun appliesTo(tag: String): Boolean = tag.trim().uppercase() == "PS2"
+
+    /** ARMSX2's VU1 Thread (auto, on, off), which replaced its MTVU switch ([OLD_MTVU], enabled or disabled) in 3.0. */
+    const val VU1_THREAD = "armsx2_vu1_thread"
+    const val OLD_MTVU = "armsx2_mtvu"
+
+    /**
+     * VU1 Thread from a config written before ARMSX2 3.0: MTVU turned off (for a game that hangs with it) stays off. MTVU
+     * on, the old default, is left to Auto, where the game database picks per game. Null when there is nothing to carry
+     * or VU1 Thread is already set.
+     */
+    fun carriedVu1Thread(values: Map<String, String>): String? =
+        if (values[VU1_THREAD] == null && values[OLD_MTVU] == "disabled") "off" else null
 }
