@@ -341,7 +341,7 @@ picodrive_LICENSE = COPYING
 picodrive_SUBMODULES = cpu/cyclone pico/cd/libchdr pico/sound/emu2413 platform/common/dr_libs platform/libpicofe
 
 gearcoleco_REPO = https://github.com/drhelius/Gearcoleco
-gearcoleco_HASH = 2805e70fd56c3bb6a0412a4ddaf210eefc8a5d7c
+gearcoleco_HASH = cc4bea36410d185f97a706f78caf0a96b2d59095
 gearcoleco_LICENSE = LICENSE
 gearcoleco_BUILD_PATH = platforms/libretro
 

@@ -64,7 +64,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | pcsx_rearmed | libretro/pcsx_rearmed | 7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e | ndk-build (dynarec, `USE_LIBRETRO_VFS=1`, patched: enhanced resolution mid-game) | 0:10 |
 | swanstation | libretro/swanstation | 631f0fb31b809e0f889d7c551fe695788e39c1d3 | cmake (GLES/Vulkan HW renderer, patched) | 0:12 |
 | picodrive | irixxxx/picodrive | 9c298c1fe7347a50b07a494cdb8c91d2f9b40c6a | ndk-build (SH2 dynarec, patched; 1.7 MB stripped) | 1:16 |
-| gearcoleco | drhelius/Gearcoleco | 2805e70fd56c3bb6a0412a4ddaf210eefc8a5d7c (1.7.6+11) | ndk-build (`platforms/libretro`; 0.9 MB stripped) | 0:10 |
+| gearcoleco | drhelius/Gearcoleco | cc4bea36410d185f97a706f78caf0a96b2d59095 (1.8.2) | ndk-build (`platforms/libretro`; 0.9 MB stripped) | 0:10 |
 | fbneo | libretro/FBNeo | d15071abf14191eebb4a5d7c7147398edcf237c8 | ndk-build (`src/burner/libretro`, patched: state size check; + `system/fbneo/`; 69.9 MB stripped) | 0:28 |
 | flycast (DC) | flyinghead/flycast | 7adbf3caef251b153e348df3f469a0f35878339d (master, 93 past v2.7) | cmake (dynarec, GLES3, patched; 6 submodules; 17.2 MB stripped) | 1:15 |
 | yabasanshiro (Saturn) | libretro/yabause | c6de72c08dda71b74648e9e055598cec1a974a11 (yabasanshiro branch) | ndk-build (`yabause/src/libretro`, SH-2 dynarec, GLES3, patched: RAM for achievements, disc swap + m3u, per-game 64 KB backup RAM written through atomically, HLE when forced without a BIOS, live resolution, `+`-joined cheat codes split into pairs, the HLE BIOS's 32 KB backup RAM, save states without `tmpfile`; 1.5 MB stripped) | 0:04 |
