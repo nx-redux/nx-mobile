@@ -349,7 +349,7 @@ gearcoleco_BUILD_PATH = platforms/libretro
 # 7z support on, Neo Geo CD off (upstream Android.mk defaults). No rotation patch: the runner honours SET_ROTATION.
 # patches/fbneo/0001: retro_unserialize rejects a state of another size; one from another version was read in misaligned and crashed.
 fbneo_REPO = https://github.com/libretro/FBNeo
-fbneo_HASH = d15071abf14191eebb4a5d7c7147398edcf237c8
+fbneo_HASH = 7d4e059d77e13316ae69445082176d246c066e8f
 fbneo_BUILD_PATH = src/burner/libretro
 
 # flycast (Dreamcast). master 7adbf3ca (93 commits past v2.7; no release since). CMake kind like

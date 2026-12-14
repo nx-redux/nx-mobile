@@ -75,6 +75,19 @@ Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a 
 - [ ] Docs screenshots still showing the Final Burn Neo logo, retake on the Fold after this merges:
       `consoles-carousel-vertical.webp`, `consoles-carousel.webp`, `consoles-grid.webp` (and the main-menu.md caption).
 
+## FBNeo 7d4e059d (chore/fbneo-7d4e059d): release notes owed
+
+Checked on the Nova: 1942 resumes from its old state; Metal Slug's November state is refused cleanly (Neo Geo states
+grew by 664 bytes, so patch 0001 rejects them) and the game boots; a new state saves and reloads; quit clean.
+
+- [ ] Mobile release note at the next release: some arcade save states from earlier versions no longer load (Neo Geo
+      at least; in-game saves and high scores are fine). About 30 fan-hack sets (Street Fighter Alpha/Zero, Final Fight
+      EX, Darkstalkers…) moved to new versions, and a few sets were renamed or folded (4in1 is now 4funin1; the Killer
+      Instinct versions are inside kinst/kinst2), so those old zips no longer match. 527 new sets, among them Sega
+      Model 2 and Namco System 22 games.
+- [ ] Later, own bump: FBNeo head past 2026-12-13 (new dynarec framework with an IR interpreter on arm64, and a
+      PlayStation system), once it has settled.
+
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
 Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the
