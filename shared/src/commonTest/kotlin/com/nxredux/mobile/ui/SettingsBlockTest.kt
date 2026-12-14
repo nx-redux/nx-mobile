@@ -43,17 +43,17 @@ class SettingsBlockTest {
         assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.MAIN_MENU, emptyList())))   // Layouts itself
         assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.SAVES, emptyList())))       // a sub-page
         assertTrue(settingsBlockPage(Screen.EmulatorList(emptyList())))
-        // A Layouts group keeps its picture page; the Android games picker its grid.
-        assertFalse(settingsBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        // A Layouts group too, narrow or wide (its picture under the rows); the Android games picker keeps its grid.
+        assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
         assertFalse(settingsBlockPage(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 
-    @Test fun wideBlockPages() {
-        // The wide stage's frame adds the Layouts groups (their picture under the rows); the Android games picker stays whole.
-        assertTrue(settingsWideBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
-        assertTrue(settingsWideBlockPage(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
-        assertTrue(settingsWideBlockPage(Screen.SettingsMenu(settingsCategories())))
-        assertFalse(settingsWideBlockPage(Screen.ToolApps(emptyList(), AppPick.GAMES)))
+    // A narrow page's first line names every page above it, so a Layouts group's "Home" doesn't read as the Home tab.
+    @Test fun narrow_crumb_is_the_whole_path() {
+        assertEquals("Settings", settingsNarrowCrumb(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
+        assertEquals("Settings / Layouts", settingsNarrowCrumb(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        assertEquals("Settings / Library / Saves", settingsNarrowCrumb(Screen.Settings(SettingsSection.IMPORT_SAVES, emptyList())))
+        assertEquals("Settings", settingsNarrowCrumb(Screen.EmulatorList(emptyList())))
     }
 
     @Test fun frameWidthAndLeft() {
@@ -126,8 +126,8 @@ class SettingsBlockTest {
         assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
         assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.SAVES, emptyList())))
         assertTrue(settingsNarrowBlock(Screen.EmulatorList(emptyList())))
-        // Pages that draw whole stay whole.
-        assertFalse(settingsNarrowBlock(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))   // its picture under the rows
+        // The Android games picker draws whole.
         assertFalse(settingsNarrowBlock(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 
