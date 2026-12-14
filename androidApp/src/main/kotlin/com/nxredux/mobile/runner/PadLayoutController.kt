@@ -46,6 +46,7 @@ import com.nxredux.mobile.ui.nx.CornerButtons
 import com.nxredux.mobile.ui.nx.cornerShortcuts
 import com.nxredux.mobile.ui.nx.isController
 import com.nxredux.mobile.ui.nx.micCornerShown
+import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.PadMotion
 import com.nxredux.mobile.ui.nx.PadStickModes
@@ -646,6 +647,8 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
             }
             // the ColecoVision's keypad over the picture, opened and closed by the cap
             SkinAction.KEYPAD -> if (down) skinViews().forEach { it.keypadOpen = !it.keypadOpen }
+            SkinAction.TURBO_A -> input.onTurboPad(NxButton.A, down)
+            SkinAction.TURBO_B -> input.onTurboPad(NxButton.B, down)
             else -> host.onSkinShortcut(action, down)
         }
     }

@@ -1104,7 +1104,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
      */
     private fun captureKey(event: KeyEvent): Boolean {
         val down = event.pressOrNull() ?: return false
-        if (down && event.repeatCount > 0) return state.capturingShortcut.value != null
+        if (down && event.repeatCount > 0) return state.bindWaits
         if (!state.captureKey(event.keyCode, down)) return false
         onUserInteraction()
         return true

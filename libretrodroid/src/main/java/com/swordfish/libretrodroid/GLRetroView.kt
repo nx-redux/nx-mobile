@@ -668,9 +668,19 @@ class GLRetroView(
         return (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate
     }
 
-    fun sendKeyEvent(action: Int, keyCode: Int, port: Int = 0) {
-        queueEvent { LibretroDroid.onKeyEvent(port, action, keyCode) }
+    /**
+     * A key press or release. A [turbo] press reads pressed and released in turn while held ([setTurboCadence]); the
+     * release lets go of the key however it was pressed.
+     */
+    fun sendKeyEvent(action: Int, keyCode: Int, port: Int = 0, turbo: Boolean = false) {
+        queueEvent { LibretroDroid.onKeyEvent(port, action, keyCode, turbo) }
     }
+
+    /**
+     * Sets the turbo presses' cadence: pressed the first [pressedFrames] of every [period] frames, from the first; at
+     * [pressedFrames] >= [period] never released. Applied live.
+     */
+    fun setTurboCadence(period: Int, pressedFrames: Int) = LibretroDroid.setTurboCadence(period, pressedFrames)
 
     fun sendMotionEvent(source: Int, xAxis: Float, yAxis: Float, port: Int = 0) {
         queueEvent { LibretroDroid.onMotionEvent(port, source, xAxis, yAxis) }

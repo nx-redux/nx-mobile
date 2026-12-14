@@ -744,14 +744,24 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_onTriggerE
     LibretroDroid::getInstance().onTriggerEvent(port, l2, r2);
 }
 
+JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setTurboCadence(
+    JNIEnv* env,
+    jclass obj,
+    jint period,
+    jint pressedFrames
+) {
+    LibretroDroid::getInstance().setTurboCadence(period, pressedFrames);
+}
+
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_onKeyEvent(
     JNIEnv* env,
     jclass obj,
     jint port,
     jint action,
-    jint keyCode
+    jint keyCode,
+    jboolean turbo
 ) {
-    LibretroDroid::getInstance().onKeyEvent(port, action, keyCode);
+    LibretroDroid::getInstance().onKeyEvent(port, action, keyCode, turbo);
 }
 
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(

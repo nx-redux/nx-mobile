@@ -14,6 +14,8 @@ import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.offeredListArts
 import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.kids.KidsController
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.TouchSlot
@@ -95,10 +97,14 @@ internal interface SettingsRowsHost {
     fun kidsRows(): List<SettingsRow>
     fun kidsSetEnabled(on: Boolean)
     fun shortcutRows(): List<SettingsRow>
+    fun turboRows(): List<SettingsRow>
     fun systemButtonRows(): List<SettingsRow>
     /** The Shortcuts page's draft (the stored set when nothing changed yet). */
     fun shortcutSet(): ShortcutSet
     fun setTouch(slot: TouchSlot, action: ShortcutAction?)
+    /** Controls → Turbo's stored values. */
+    fun turboValues(): TurboValues
+    fun setTurboValue(key: String, value: String)
     fun rebuildHomeTab()
     suspend fun refreshMainRows()
     /** The game lists' style and stored orientation as drawn now. */
@@ -180,6 +186,7 @@ internal class SettingsRows(
         SettingsSection.DEFAULT_EMULATORS -> defaultEmulatorRows()
         SettingsSection.BUTTON_LAYOUT -> buttonLayoutRows()
         SettingsSection.SHORTCUTS -> host.shortcutRows()
+        SettingsSection.TURBO -> host.turboRows()
         SettingsSection.SYSTEM_BUTTONS -> host.systemButtonRows()
         SettingsSection.APPEARANCE -> listOf<SettingsRow?>(
             if (!controllerConnected) SettingsRow(SettingsKind.PAD_SKIN, "Pad skin", onOff(deps.settings.padSkin)) else null,
@@ -204,6 +211,8 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.GAME_RUMBLE, "Game rumble", deps.settings.gameRumble.label),
             // Fast forward, rewind and reset buttons, its own page (Shortcuts).
             SettingsRow(SettingsKind.SHORTCUTS, "Shortcuts"),
+            // Turbo fire's buttons and values, its own page (Turbo).
+            SettingsRow(SettingsKind.TURBO, "Turbo"),
             // Which of the pad's buttons are SELECT, START and MENU, its own page (System buttons).
             SettingsRow(SettingsKind.SYSTEM_BUTTONS, "System buttons"),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL),
@@ -440,6 +449,10 @@ internal class SettingsRows(
             // A touch button: None, then every action a touch button can do ([ShortcutAction.touch]).
             SettingsKind.SHORTCUT_TOUCH -> row.touchSlot?.let { slot ->
                 cycle(listOf<ShortcutAction?>(null) + ShortcutAction.entries.filter { it.touch }, host.shortcutSet().touch[slot], { it?.label ?: "None" }) { host.setTouch(slot, it) }
+            }
+            // A turbo value: its row's values, Controls → Turbo's own.
+            SettingsKind.TURBO_VALUE -> row.turboKey?.let(TurboOptions::row)?.let { o ->
+                cycle(o.values, host.turboValues().values[o.key] ?: o.default, o::labelOf) { host.setTurboValue(o.key, it) }
             }
             SettingsKind.BUTTON_LAYOUT_CONSOLE -> cycle(buttonLayoutConsoles, buttonLayoutConsole(), { it.displayName }) { buttonLayoutConsole = it }
             SettingsKind.BUTTON_LAYOUT_WII_PAD -> cycle(wiiPads, buttonLayoutWiiPad, ::wiiPadLabel) { buttonLayoutWiiPad = it }

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.shortcuts.CaptureResult
 import com.nxredux.mobile.shortcuts.KeyCodes
 import com.nxredux.mobile.shortcuts.KeyLabels
@@ -17,7 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What the Shortcuts and System buttons pages need from [AppState]: the Settings page open, its refresh, a notice. */
+/** What the Shortcuts, Turbo and System buttons pages need from [AppState]: the Settings page open, its refresh, a notice. */
 internal interface ControlBindingsHost {
     /** The Settings page showing; null on any other screen. */
     fun openSection(): SettingsSection?
@@ -28,21 +30,25 @@ internal interface ControlBindingsHost {
 }
 
 /**
- * Controls' two binding pages: Shortcuts (its draft, press to bind's raw keys and its rows) and System buttons (the pad
- * it acts on, the role waiting for a press and its rows). The platform's raw keys come here before the menu sees them.
+ * Controls' binding pages: Shortcuts and Turbo (one draft of the bindings, press to bind's raw keys, their rows; Turbo's
+ * values too) and System buttons (the pad it acts on, the role waiting for a press and its rows). The platform's raw
+ * keys come here before the menu sees them.
  */
 internal class ControlBindingsController(
     private val deps: AppDeps,
     private val host: ControlBindingsHost,
 ) {
-    /** Controls -> Shortcuts as edited since it opened; null: closed (or untouched), [AppSettings.shortcuts] is all there is. */
+    /**
+     * Controls -> Shortcuts' and Turbo's bindings as edited since one opened; null: closed (or untouched),
+     * [AppSettings.shortcuts] is all there is.
+     */
     private var shortcutDraft: ShortcutSet? = null
 
-    /** Press to bind's raw keys ([captureKey]); Controls -> Shortcuts' bind rows start it. */
+    /** Press to bind's raw keys ([captureKey]); the Shortcuts and Turbo bind rows start it. */
     private val capture = ShortcutCapture()
 
     private val _capturingShortcut = MutableStateFlow<ShortcutAction?>(null)
-    /** The action a Shortcuts bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
+    /** The action a bind row is waiting on a press for; while set the platform hands raw keys to [captureKey] first. */
     val capturingShortcut: StateFlow<ShortcutAction?> = _capturingShortcut.asStateFlow()
 
     fun shortcutSet(): ShortcutSet = shortcutDraft ?: Shortcuts.decodeBase(deps.settings.shortcuts)
@@ -50,8 +56,8 @@ internal class ControlBindingsController(
     private var controllerConnected = true
 
     /**
-     * The UI reports whether a controller is connected: the Shortcuts page shows its bind rows only with one (the
-     * on-screen pad binds nothing), so a wait ends when it goes.
+     * The UI reports whether a controller is connected: the Shortcuts and Turbo pages show their bind rows only with one
+     * (the on-screen pad binds nothing), so a wait ends when it goes.
      */
     fun onControllerConnected(connected: Boolean) {
         if (controllerConnected == connected) return
@@ -66,7 +72,7 @@ internal class ControlBindingsController(
      * its until released ([ShortcutCapture.takes]). Auto-repeats are the platform's to drop.
      */
     fun captureKey(keyCode: Int, down: Boolean): Boolean {
-        if (capture.active && host.openSection() != SettingsSection.SHORTCUTS) closeShortcuts()   // a stale wait: never the menu's keys
+        if (capture.active && host.openSection() !in BIND_PAGES) closeShortcuts()   // a stale wait: never the menu's keys
         if (!capture.takes(keyCode, down)) return false
         val result = capture.onKey(keyCode, down) ?: return true
         val action = _capturingShortcut.value
@@ -101,11 +107,11 @@ internal class ControlBindingsController(
 
     fun setTouch(slot: TouchSlot, action: ShortcutAction?) { shortcutDraft = shortcutSet().withTouch(slot, action) }
 
-    private fun refreshShortcuts() = host.refreshSettingsOn(SettingsSection.SHORTCUTS)
+    private fun refreshShortcuts() = host.refreshSettingsOn(*BIND_PAGES.toTypedArray())
 
     /**
-     * The Shortcuts page closes (any screen but it, [onScreen]; the app backgrounded): a capture ends, and the draft is
-     * written once, not per change.
+     * The Shortcuts or Turbo page closes (any screen but them, [onScreen]; the app backgrounded): a capture ends, and the
+     * draft is written once, not per change.
      */
     fun closeShortcuts() {
         capture.cancel()
@@ -115,22 +121,48 @@ internal class ControlBindingsController(
     }
 
     /**
-     * Controls -> Shortcuts: one press-to-bind row per action (its button or combo, None unbound; the one waiting shows
-     * [SHORTCUT_PROMPT] and, as its line, how to bind), the two touch buttons' actions, then Clear all. With no
-     * controller the bind rows give way to [SHORTCUTS_NO_CONTROLLER]; their bindings stay.
+     * [a]'s press-to-bind row in [set]: its button or combo, None unbound; waiting, [SHORTCUT_PROMPT] and, as its line,
+     * how to bind.
+     */
+    private fun bindRow(a: ShortcutAction, set: ShortcutSet): SettingsRow {
+        val name = a.label(deps.settings.saveOnQuit)
+        return if (a == _capturingShortcut.value) SettingsRow(SettingsKind.SHORTCUT_BIND, name, SHORTCUT_PROMPT, note = "Hold MENU for a combo", shortcut = a)
+        else SettingsRow(SettingsKind.SHORTCUT_BIND, name, set.bindings[a]?.let(KeyLabels::label) ?: "None", note = if (a.mic) MIC_ROW_NOTE else null, shortcut = a)
+    }
+
+    /**
+     * Controls -> Shortcuts: a press-to-bind row per action but turbo fire's, the touch buttons' actions, then Clear all.
+     * With no controller the bind rows give way to [SHORTCUTS_NO_CONTROLLER]; their bindings stay.
      */
     fun shortcutRows(): List<SettingsRow> {
         val set = shortcutSet()
-        val waiting = _capturingShortcut.value
         val binds = if (!controllerConnected) listOf(SettingsRow(SettingsKind.TEXT, SHORTCUTS_NO_CONTROLLER))
-        else ShortcutAction.entries.map { a ->
-            val name = a.label(deps.settings.saveOnQuit)
-            if (a == waiting) SettingsRow(SettingsKind.SHORTCUT_BIND, name, SHORTCUT_PROMPT, note = "Hold MENU for a combo", shortcut = a)
-            else SettingsRow(SettingsKind.SHORTCUT_BIND, name, set.bindings[a]?.let(KeyLabels::label) ?: "None", note = if (a.mic) MIC_ROW_NOTE else null, shortcut = a)
-        }
+        else ShortcutAction.entries.filter { !it.firesTurbo }.map { bindRow(it, set) }
         return binds + TouchSlot.entries.map { t ->
             SettingsRow(SettingsKind.SHORTCUT_TOUCH, t.label, set.touch[t]?.label ?: "None", touchSlot = t)
         } + SettingsRow(SettingsKind.RESET_DEFAULTS, "Clear all")
+    }
+
+    /** Controls -> Turbo's values every console and game inherits. */
+    fun turboValues(): TurboValues = TurboValues.decode(deps.settings.turbo)
+
+    /** Controls -> Turbo's value [key] set to [value], written at once. */
+    fun setTurboValue(key: String, value: String) { deps.settings.turbo = TurboValues.encode(turboValues().with(key, value)) }
+
+    /**
+     * Controls -> Turbo: Hold Turbo's bind row, the turbo values, the Toggle Turbo bind rows, then Reset to defaults. With
+     * no controller [TURBO_NO_CONTROLLER] stands in for the bind rows; their bindings stay.
+     */
+    fun turboRows(): List<SettingsRow> {
+        val set = shortcutSet()
+        val stored = turboValues()
+        val values = TurboOptions.table.map { o ->
+            SettingsRow(SettingsKind.TURBO_VALUE, o.label, o.labelOf(stored.values[o.key] ?: o.default), turboKey = o.key)
+        }
+        val reset = SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL)
+        if (!controllerConnected) return listOf(SettingsRow(SettingsKind.TEXT, TURBO_NO_CONTROLLER)) + values + reset
+        return listOf(bindRow(ShortcutAction.HOLD_TURBO, set)) + values +
+            ShortcutAction.entries.filter { it.turbo != null }.map { bindRow(it, set) } + reset
     }
 
     // ---- SELECT / START / MENU (Controls → System buttons) ----
@@ -207,19 +239,28 @@ internal class ControlBindingsController(
 
 
     /**
-     * The screen changed to [s]: leaving the Shortcuts page closes it ([closeShortcuts]), leaving System buttons ends
-     * its wait.
+     * The screen changed to [s]: leaving the Shortcuts or Turbo page closes it ([closeShortcuts]), leaving System buttons
+     * ends its wait.
      */
     fun onScreen(s: Screen) {
-        if ((s as? Screen.Settings)?.section != SettingsSection.SHORTCUTS && (shortcutDraft != null || _capturingShortcut.value != null)) closeShortcuts()
+        if ((s as? Screen.Settings)?.section !in BIND_PAGES && (shortcutDraft != null || _capturingShortcut.value != null)) closeShortcuts()
         if ((s as? Screen.Settings)?.section != SettingsSection.SYSTEM_BUTTONS) systemButtonWaiting = null
     }
 
-    /** Shortcuts' Reset: every binding cleared in the draft (written when the page closes). */
-    fun clearShortcuts() { shortcutDraft = ShortcutSet.EMPTY }
+    /** Shortcuts' Clear all: every binding the page lists cleared in the draft (written when the page closes). */
+    fun clearShortcuts() { shortcutDraft = ShortcutSet(shortcutSet().bindings.filterKeys { it.firesTurbo }, emptyMap()) }
+
+    /** Turbo's Reset to defaults: its bindings cleared in the draft (written when the page closes), its values the defaults. */
+    fun resetTurbo() {
+        shortcutDraft = shortcutSet().let { it.copy(bindings = it.bindings.filterKeys { a -> !a.firesTurbo }) }
+        deps.settings.turbo = ""
+    }
 
     /** System buttons' Reset: the connected pad model's SELECT / START / MENU back to its defaults. */
     fun resetSystemButtons() {
         currentPad()?.let { pad -> deps.settings.systemButtons = SystemButtons.encode(SystemButtons.reset(systemButtonMap(), pad.key)) }
     }
 }
+
+/** The pages whose rows bind shortcuts by press, sharing one draft and one capture. */
+internal val BIND_PAGES = setOf(SettingsSection.SHORTCUTS, SettingsSection.TURBO)

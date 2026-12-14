@@ -17,6 +17,7 @@
 
 #include "input.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <android/input.h>
@@ -178,7 +179,7 @@ int Input::convertAndroidToLibretroKey(int keyCode) const {
     }
 }
 
-void Input::onKeyEvent(unsigned int port, int action, int keyCode) {
+void Input::onKeyEvent(unsigned int port, int action, int keyCode, bool turbo) {
     if (port >= 4) return;
     int retroKeyCode = convertAndroidToLibretroKey(keyCode);
     if (retroKeyCode == UNKNOWN_KEY) {
@@ -186,9 +187,12 @@ void Input::onKeyEvent(unsigned int port, int action, int keyCode) {
     }
 
     if (action == AKEY_EVENT_ACTION_DOWN) {
-        pads[port].pressedKeys.insert(retroKeyCode);
+        // A key repeat keeps the turbo phase.
+        if (turbo) pads[port].turboKeys.emplace(retroKeyCode, 0);
+        else pads[port].pressedKeys.insert(retroKeyCode);
     } else if (action == AKEY_EVENT_ACTION_UP) {
         pads[port].pressedKeys.erase(retroKeyCode);
+        pads[port].turboKeys.erase(retroKeyCode);
     }
 }
 
@@ -231,6 +235,8 @@ void Input::onTriggerEvent(unsigned int port, float l2, float r2) {
 // wins over the key (pads that also send KEYCODE_BUTTON_L2/R2 on a light pull keep their partial values); otherwise the
 // digital state answers (pressed = full range), which covers the on-screen pad and digital-only triggers.
 int16_t Input::analogButtonState(unsigned int port, unsigned int id) const {
+    // A turbo pull pulses its pressure too.
+    if (pads[port].turboKeys.count(id) > 0 && !anyPressed(port, id)) return 0;
     int analog = -1;
     if (id == RETRO_DEVICE_ID_JOYPAD_L2) analog = pads[port].l2Analog;
     if (id == RETRO_DEVICE_ID_JOYPAD_R2) analog = pads[port].r2Analog;
@@ -244,7 +250,23 @@ bool Input::anyPressed(unsigned int port, unsigned int id, T &... args) const {
 }
 
 bool Input::anyPressed(unsigned int port, unsigned int id) const {
-    return pads[port].pressedKeys.count(id) > 0;
+    return pads[port].pressedKeys.count(id) > 0 || turboPressed(port, id);
+}
+
+bool Input::turboPressed(unsigned int port, unsigned int id) const {
+    auto held = pads[port].turboKeys.find(id);
+    return held != pads[port].turboKeys.end() && held->second % turboPeriod < turboPressedFrames;
+}
+
+void Input::setTurboCadence(unsigned period, unsigned pressedFrames) {
+    turboPeriod = std::max(period, 1u);
+    turboPressedFrames = pressedFrames;
+}
+
+void Input::advanceTurbo() {
+    for (auto& pad : pads) {
+        for (auto& held : pad.turboKeys) held.second++;
+    }
 }
 
 void Input::setStickyPointer(unsigned int port, bool sticky) {

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.settings.TitleElement
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.InfoElement
@@ -26,6 +27,7 @@ private fun resetText(section: SettingsSection?, scope: String?): SettingText = 
     SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts page, its Info groups included, back to its defaults")
     SettingsSection.CONTROLS -> SettingText("Resets every setting on this page", "Put Pad vibration and Game rumble back to their defaults")
     SettingsSection.SHORTCUTS -> SettingText("Sets every shortcut to None", "Unbind every action and take both touch buttons off the pad")
+    SettingsSection.TURBO -> SettingText("Resets every setting on this page", "Unbind every turbo shortcut and put Turbo Button, Turbo Period and Turbo Duty Cycle back to their defaults")
     SettingsSection.SYSTEM_BUTTONS -> SettingText("Back to this controller's own buttons", "SELECT, START and MENU go back to the buttons that send them; other controllers keep theirs")
     else -> SettingText("Put this page back to its defaults")
 }
@@ -315,6 +317,14 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "buttons. Every console and game uses these unless its in-game Shortcuts page overrides them. If your MENU " +
             "button does nothing, set it in Controls → System buttons.",
     )
+    SettingsKind.TURBO -> quiet(
+        "Buttons that fire repeatedly while held, and how fast",
+        "Hold Turbo fires the Turbo Button repeatedly while held. A Toggle Turbo action makes that button itself fire " +
+            "repeatedly while held, until toggled again or the game closes. Turbo Period and Turbo Duty Cycle set how " +
+            "fast. Every console and game uses these unless its Turbo page changes them: in the game's Controls, in " +
+            "Emulator Settings or in Game Settings.",
+    )
+    SettingsKind.TURBO_VALUE -> quiet(row.turboKey?.let(TurboOptions::row)?.info.orEmpty())
     // While it waits for a press, its line says how to bind.
     SettingsKind.SHORTCUT_BIND -> SettingText(
         row.note.orEmpty(),

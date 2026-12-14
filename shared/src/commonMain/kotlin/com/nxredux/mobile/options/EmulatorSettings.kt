@@ -9,6 +9,8 @@ import com.nxredux.mobile.runner.MapRow
 import com.nxredux.mobile.runner.N3dsNewControls
 import com.nxredux.mobile.runner.NdsRenderer
 import com.nxredux.mobile.runner.WiiController
+import com.nxredux.mobile.shortcuts.ShortcutOverrides
+import com.nxredux.mobile.shortcuts.Shortcuts
 
 /** A Console Settings row; [disabledNote] set: the row shows the note, dimmed, and takes no change. */
 data class ConsoleRow(val option: FrontendOption, val value: String, val disabledNote: String? = null)
@@ -26,6 +28,8 @@ data class EmulatorPage(
      */
     val buttonMap: ButtonMap = ButtonMap.DEFAULT, val mapRows: List<MapRow> = emptyList(),
     val consoleMap: ButtonMap = ButtonMap.DEFAULT,
+    /** The page's own shortcut overrides and turbo values (the file it reads), over Controls → Shortcuts and Turbo. */
+    val shortcuts: ShortcutOverrides = ShortcutOverrides.NONE, val turbo: TurboValues = TurboValues.NONE,
 )
 
 object EmulatorSettings {
@@ -77,6 +81,7 @@ object EmulatorSettings {
             tag, descriptor.id, descriptor.name, consoleRows, core, forGame, forGame && game != null,
             ButtonMap.fromFiles(if (forGame) game else null, console, tag).keeping(ButtonMap.locked(tag)), mapRows(tag, resolved.values),
             ButtonMap.fromFiles(null, console, tag).keeping(ButtonMap.locked(tag)),
+            Shortcuts.fromConfig(resolved.values), TurboValues.fromConfig(resolved.values),
         )
     }
 
@@ -92,6 +97,17 @@ object EmulatorSettings {
     /** The console file's text after [key] = [value]: that line only; locks, binds and every other line kept. */
     fun consoleWrite(console: ConfigFile?, key: String, value: String): String =
         CoreConfig.render(console, listOf(key to value), FrontendOptions::migrateKey)
+
+    /** The console file's text with [lines] set and every line [drop] takes left out; locks and every other line kept. */
+    fun consoleEdit(console: ConfigFile?, lines: List<Pair<String, String>>, drop: (String) -> Boolean): String =
+        CoreConfig.render(console, lines, FrontendOptions::migrateKey, drop = drop)
+
+    /** The game file's text with [lines] set and [drop]'s lines left out: in place, or as [gameWrite]'s first snapshot. */
+    fun gameEdit(page: EmulatorPage, console: ConfigFile?, game: ConfigFile?, lines: List<Pair<String, String>>, drop: (String) -> Boolean): String {
+        if (game != null) return CoreConfig.render(game, lines, FrontendOptions::migrateKey, drop = drop)
+        val core = page.core.orEmpty().map { it.key to it.value }
+        return CoreConfig.render(console, core + lines, FrontendOptions::migrateKey, drop = { it.startsWith(ButtonMap.PREFIX) || drop(it) })
+    }
 
     /** The console file's text with [map] as its `nx_map_*` lines: the others and the retired layout key dropped ([ButtonMap.droppedOnSave]). */
     fun consoleMapWrite(console: ConfigFile?, map: ButtonMap): String =

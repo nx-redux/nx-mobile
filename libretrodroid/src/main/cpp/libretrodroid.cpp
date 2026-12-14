@@ -334,6 +334,7 @@ Input* LibretroDroid::currentInput() {
             old.sticky = old.sticky || stickyPointers[port];
             fresh->restorePointer(port, carryOver(old));
         }
+        fresh->setTurboCadence(turboPeriod, turboPressedFrames);
         input = std::move(fresh);
     }
     return input.get();
@@ -370,10 +371,17 @@ void LibretroDroid::onTriggerEvent(unsigned int port, float l2, float r2) {
     currentInput()->onTriggerEvent(port, l2, r2);
 }
 
-void LibretroDroid::onKeyEvent(unsigned int port, int action, int keyCode) {
-    LOGD("Received key event with action (%d) and keycode (%d)", action, keyCode);
+void LibretroDroid::setTurboCadence(unsigned period, unsigned pressedFrames) {
     std::lock_guard<std::mutex> guard(inputLock);
-    currentInput()->onKeyEvent(port, action, keyCode);
+    turboPeriod = period;
+    turboPressedFrames = pressedFrames;
+    currentInput()->setTurboCadence(period, pressedFrames);
+}
+
+void LibretroDroid::onKeyEvent(unsigned int port, int action, int keyCode, bool turbo) {
+    LOGD("Received key event with action (%d), keycode (%d) and turbo (%d)", action, keyCode, turbo);
+    std::lock_guard<std::mutex> guard(inputLock);
+    currentInput()->onKeyEvent(port, action, keyCode, turbo);
 }
 
 void LibretroDroid::create(
@@ -1011,6 +1019,10 @@ void LibretroDroid::runFrame(bool np, bool lk, float frameSeconds) {
     Environment::getInstance().deliverKeyboardKey();
     dslink::frameBegin();
     core->retro_run();
+    {
+        std::lock_guard<std::mutex> guard(inputLock);
+        currentInput()->advanceTurbo();
+    }
     dslink::frameEnd();
     gldebug::pollErrors();
     rethrowVideoCallbackError();

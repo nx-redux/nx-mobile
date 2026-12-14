@@ -1,5 +1,12 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.options.TurboValues
+import com.nxredux.mobile.shortcuts.KeyCodes
+import com.nxredux.mobile.shortcuts.ShortcutAction
+import com.nxredux.mobile.shortcuts.ShortcutBinding
+import com.nxredux.mobile.shortcuts.ShortcutSet
+import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.GameEntry
@@ -71,7 +78,7 @@ class EmulatorSettingsControllerTest {
     @Test fun top_level_has_console_then_core_rows_then_categories() {
         assertEquals(
             listOf(
-                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout),
+                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Turbo,
                 EmulatorRow.Gap,   // half a row of space between the app's and the core settings
                 EmulatorRow.Header("Emulator"), EmulatorRow.Core(optA, inCategory = false), EmulatorRow.Category("video", "Video"),
                 EmulatorRow.Gap, EmulatorRow.ResetDefaults,
@@ -81,7 +88,7 @@ class EmulatorSettingsControllerTest {
     }
 
     @Test fun the_gap_is_only_between_console_and_core_settings() {
-        assertEquals(listOf(EmulatorRow.Gap), EmulatorRows.build(page(console = emptyList()), null).filter { it == EmulatorRow.Gap })   // no console rows: only Reset's
+        assertEquals(2, EmulatorRows.build(page(console = emptyList()), null).count { it == EmulatorRow.Gap })   // no console rows: Turbo's Controls still
         assertFalse(EmulatorRow.Gap in EmulatorRows.build(page(), "video"))                     // a category: core rows only
         assertEquals(2, EmulatorRows.build(page(core = null), null).count { it == EmulatorRow.Gap })   // before the notice's header, and Reset's
         assertEquals(2, EmulatorRows.build(page(forGame = true, gameFile = true), null).count { it == EmulatorRow.Gap })   // plus one before the last row, Use emulator settings
@@ -91,10 +98,10 @@ class EmulatorSettingsControllerTest {
     @Test fun up_and_down_skip_the_gap() {
         val rows = EmulatorRows.build(page(), null)
         assertFalse(EmulatorRow.Gap.selectable)
-        val console = rows.indexOf(EmulatorRow.Console(layout))
+        val turbo = rows.indexOf(EmulatorRow.Turbo)
         val core = rows.indexOf(EmulatorRow.Core(optA, inCategory = false))
-        assertEquals(core, EmulatorRows.step(rows, console, 1))
-        assertEquals(console, EmulatorRows.step(rows, core, -1))
+        assertEquals(core, EmulatorRows.step(rows, turbo, 1))
+        assertEquals(turbo, EmulatorRows.step(rows, core, -1))
     }
 
     @Test fun the_section_headers_are_grey_labels_not_rows() {
@@ -103,7 +110,7 @@ class EmulatorSettingsControllerTest {
 
     @Test fun the_gap_draws_as_half_a_row_of_space() {
         val rows = EmulatorRows.build(page(), null).map { NxRow("", spacer = it == EmulatorRow.Gap) }
-        assertEquals(20.dp * 6 + 10.dp * 2, nxOptionsListHeight(rows, 20.dp))   // 6 rows and two gaps (the last before Reset to defaults)
+        assertEquals(20.dp * 7 + 10.dp * 2, nxOptionsListHeight(rows, 20.dp))   // 7 rows and two gaps (the last before Reset to defaults)
     }
 
     @Test fun a_game_page_with_a_game_file_ends_with_use_emulator_settings() {
@@ -113,15 +120,19 @@ class EmulatorSettingsControllerTest {
         assertFalse(EmulatorRow.UseEmulatorSettings in EmulatorRows.build(page(forGame = true, gameFile = false), null))
     }
 
-    @Test fun a_core_without_a_table_shows_the_notice_and_no_console_header_without_console_rows() {
+    @Test fun a_core_without_a_table_shows_the_notice() {
         assertEquals(
-            listOf(EmulatorRow.Header("Emulator"), EmulatorRow.Notice("This emulator's options aren't available outside a game.")),
+            listOf(
+                EmulatorRow.Header("Controls"), EmulatorRow.Turbo, EmulatorRow.Gap,
+                EmulatorRow.Header("Emulator"), EmulatorRow.Notice("This emulator's options aren't available outside a game."),
+                EmulatorRow.Gap, EmulatorRow.ResetDefaults,
+            ),
             EmulatorRows.build(page(console = emptyList(), core = null), null),
         )
     }
 
     @Test fun an_empty_core_table_gets_no_core_header() {
-        assertEquals(listOf(EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Gap, EmulatorRow.ResetDefaults), EmulatorRows.build(page(core = emptyList()), null))
+        assertEquals(listOf(EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Turbo, EmulatorRow.Gap, EmulatorRow.ResetDefaults), EmulatorRows.build(page(core = emptyList()), null))
     }
 
     // The app's settings under a header per group (Display, Controls, Gameplay, Audio), in group order, a gap between.
@@ -132,7 +143,7 @@ class EmulatorSettingsControllerTest {
         assertEquals(
             listOf(
                 EmulatorRow.Header("Display"), EmulatorRow.Console(bottom), EmulatorRow.Gap,
-                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Gap,
+                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Turbo, EmulatorRow.Gap,
                 EmulatorRow.Header("Gameplay"), EmulatorRow.Console(speed), EmulatorRow.Gap,
                 EmulatorRow.Header("Audio"), EmulatorRow.Console(audio), EmulatorRow.Gap,
                 EmulatorRow.ResetDefaults,
@@ -153,7 +164,7 @@ class EmulatorSettingsControllerTest {
     @Test fun hosted_app_rows_come_last_under_their_header() {
         assertEquals(
             listOf(
-                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Gap,
+                EmulatorRow.Header("Controls"), EmulatorRow.Console(layout), EmulatorRow.Turbo, EmulatorRow.Gap,
                 EmulatorRow.Header("Emulator"), EmulatorRow.Core(optA, inCategory = false), EmulatorRow.Category("video", "Video"), EmulatorRow.Gap,
                 EmulatorRow.ResetDefaults, EmulatorRow.Gap,   // the reset leaves the app-wide rows alone, so it comes before them
                 EmulatorRow.Header("Cable Link"), delayRow, clearRow,
@@ -217,6 +228,8 @@ class EmulatorSettingsControllerTest {
     private class MemorySettings(treeRef: ContentRef? = null) : FakeAppSettings(treeRef) {
         override var cableLinkDelayPin = com.nxredux.mobile.netplay.NetplayCores.CABLE_LINK_DELAY_DEFAULT
         override var cableLinkDelayOverlay = false
+        override var shortcuts = ""
+        override var turbo = ""
     }
 
     private val source = FakeRomsSource(
@@ -429,7 +442,7 @@ class EmulatorSettingsControllerTest {
         assertEquals(listOf(BottomScreenOptions.KEY), options(state).rows.filterIsInstance<EmulatorRow.Console>().map { it.row.option.key })
         state.onSecondScreenChanged(false)
         await { options(state).rows.none { it is EmulatorRow.Console } }
-        assertEquals(listOf(EmulatorRow.Header("Controls"), EmulatorRow.ButtonMapping, EmulatorRow.Gap, EmulatorRow.ResetDefaults), options(state).rows)
+        assertEquals(listOf(EmulatorRow.Header("Controls"), EmulatorRow.Turbo, EmulatorRow.ButtonMapping, EmulatorRow.Gap, EmulatorRow.ResetDefaults), options(state).rows)
     }
 
     @Test fun a_first_game_change_writes_a_snapshot_with_the_console_binds() = runTest {
@@ -530,7 +543,11 @@ class EmulatorSettingsControllerTest {
         assertEquals(EmulatorRow.ResetDefaults, rows.last())
         assertEquals(EmulatorRow.Gap, rows[rows.size - 2])
         assertFalse(EmulatorRow.ResetDefaults in EmulatorRows.build(page(forGame = true, gameFile = true), null))
-        assertFalse(EmulatorRow.ResetDefaults in EmulatorRows.build(page(console = emptyList(), core = emptyList()), null))
+        // Turbo alone is still settings of the console's own to reset.
+        assertEquals(
+            listOf(EmulatorRow.Header("Controls"), EmulatorRow.Turbo, EmulatorRow.Gap, EmulatorRow.ResetDefaults),
+            EmulatorRows.build(page(console = emptyList(), core = emptyList()), null),
+        )
     }
 
     @Test fun reset_to_defaults_asks_then_deletes_the_console_file_and_keeps_game_files() = runTest {
@@ -812,6 +829,101 @@ class EmulatorSettingsControllerTest {
     }
 
     private fun bindRow(state: AppState, label: String) = options(state).rows.filterIsInstance<EmulatorRow.MapBind>().single { it.label == label }
+
+    // --- the Turbo list ---
+
+    private fun openTurbo(state: AppState) {
+        select(state) { it == EmulatorRow.Turbo }
+        state.onButton(NxButton.A)
+        assertTrue(options(state).turbo)
+    }
+
+    private fun turboValue(state: AppState, key: String) = options(state).rows.filterIsInstance<EmulatorRow.TurboValue>().single { it.option.key == key }
+    private fun turboBind(state: AppState, a: ShortcutAction) = options(state).rows.filterIsInstance<EmulatorRow.TurboBind>().single { it.action == a }
+
+    // What the console's file sets, the rest inherited from Controls → Shortcuts and Controls → Turbo.
+    @Test fun the_turbo_list_shows_the_console_over_controls() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply {
+            shortcuts = Shortcuts.encodeBase(ShortcutSet(mapOf(ShortcutAction.HOLD_TURBO to ShortcutBinding(null, KeyCodes.BUTTON_R1)), emptyMap()))
+            turbo = TurboValues.encode(TurboValues(mapOf(TurboOptions.PERIOD to "6")))
+        }
+        val state = TestState(MemoryConfigs(mapOf("GBA-gpsp/minarch.cfg" to "${TurboOptions.BUTTON} = A\n")), settings = settings)
+        state.onControllerConnected(true)   // the bind rows show with one only
+        openOptions(state, "gpsp")
+        openTurbo(state)
+        assertTrue(emulatorOptionsTitle(options(state)).endsWith("› Turbo"))
+        assertEquals(
+            listOf(ShortcutAction.HOLD_TURBO.label) + TurboOptions.table.map { it.label } + ShortcutAction.entries.filter { it.turbo != null }.map { it.label },
+            options(state).rows.map { emulatorTouchRow(it).label },
+        )
+        assertEquals(EmulatorRow.TurboBind(ShortcutAction.HOLD_TURBO, "R1", inherited = true), turboBind(state, ShortcutAction.HOLD_TURBO))
+        assertEquals(EmulatorRow.TurboValue(TurboOptions.row(TurboOptions.BUTTON)!!, "A", inherited = false), turboValue(state, TurboOptions.BUTTON))
+        assertEquals("6 frames (default)", emulatorTouchRow(turboValue(state, TurboOptions.PERIOD)).value)
+        state.onButton(NxButton.B)
+        assertFalse(options(state).turbo)
+        assertEquals(EmulatorRow.Turbo, selected(state))
+    }
+
+    @Test fun without_a_controller_the_turbo_list_keeps_only_its_values() = runTest {
+        val state = TestState(MemoryConfigs())
+        openOptions(state, "gpsp")
+        openTurbo(state)
+        assertEquals(listOf<EmulatorRow>(EmulatorRow.Notice(TURBO_NO_CONTROLLER)), options(state).rows.filter { it !is EmulatorRow.TurboValue })
+        state.onControllerConnected(true)
+        assertTrue(options(state).rows.any { it is EmulatorRow.TurboBind })
+    }
+
+    @Test fun a_turbo_value_writes_the_console_file_and_y_gives_it_back() = runTest {
+        val configs = MemoryConfigs(mapOf("GBA-gpsp/minarch.cfg" to "opt_a = z\n"))
+        val state = TestState(configs)
+        openOptions(state, "gpsp")
+        openTurbo(state)
+        select(state) { (it as? EmulatorRow.TurboValue)?.option?.key == TurboOptions.PERIOD }
+        state.padStep(NxButton.RIGHT)
+        await { turboValue(state, TurboOptions.PERIOD).value == "5" }
+        assertTrue("${TurboOptions.PERIOD} = 5" in configs.files.getValue("GBA-gpsp/minarch.cfg").lines())
+        state.onButton(NxButton.Y)
+        await { turboValue(state, TurboOptions.PERIOD).inherited }
+        val text = configs.files.getValue("GBA-gpsp/minarch.cfg")
+        assertTrue("opt_a = z" in text.lines() && "nx_turbo_" !in text, text)
+    }
+
+    @Test fun a_turbo_bind_row_binds_by_press_and_x_sets_none() = runTest {
+        val configs = MemoryConfigs()
+        val state = TestState(configs)
+        state.onControllerConnected(true)
+        openOptions(state, "gpsp")
+        openTurbo(state)
+        select(state) { (it as? EmulatorRow.TurboBind)?.action == ShortcutAction.HOLD_TURBO }
+        state.onButton(NxButton.A)
+        assertTrue(turboBind(state, ShortcutAction.HOLD_TURBO).waiting)
+        assertTrue(state.bindWaits)
+        assertTrue(state.captureKey(KeyCodes.BUTTON_R2, down = true))
+        await { turboBind(state, ShortcutAction.HOLD_TURBO).value == "R2" }
+        assertFalse(turboBind(state, ShortcutAction.HOLD_TURBO).inherited)
+        assertTrue(state.captureKey(KeyCodes.BUTTON_R2, down = false))   // its release is the wait's too
+        assertTrue(configs.files.getValue("GBA-gpsp/minarch.cfg").lines().any { it.startsWith(Shortcuts.keyFor(ShortcutAction.HOLD_TURBO)) })
+        state.onButton(NxButton.X)
+        await { turboBind(state, ShortcutAction.HOLD_TURBO).value == "None" }
+        assertFalse(turboBind(state, ShortcutAction.HOLD_TURBO).inherited)   // None here, not Controls → Shortcuts'
+        state.onButton(NxButton.Y)
+        await { turboBind(state, ShortcutAction.HOLD_TURBO).inherited }
+        assertFalse("nx_bind_" in configs.files.getValue("GBA-gpsp/minarch.cfg"))
+    }
+
+    // A game's first turbo change writes its file as any first change does: a snapshot, the console's lines in it.
+    @Test fun a_games_turbo_value_writes_the_game_file() = runTest {
+        val configs = MemoryConfigs(mapOf("GBA-gpsp/minarch.cfg" to "${TurboOptions.BUTTON} = A\nopt_a = z\n"))
+        val state = TestState(configs)
+        openGame(state)
+        openTurbo(state)
+        select(state) { (it as? EmulatorRow.TurboValue)?.option?.key == TurboOptions.PERIOD }
+        state.padStep(NxButton.RIGHT)
+        await { turboValue(state, TurboOptions.PERIOD).value == "5" }
+        val game = configs.files.getValue("GBA-gpsp/Mario.cfg").lines()
+        assertTrue("${TurboOptions.PERIOD} = 5" in game && "${TurboOptions.BUTTON} = A" in game, game.toString())
+        assertEquals("${TurboOptions.BUTTON} = A\nopt_a = z\n", configs.files["GBA-gpsp/minarch.cfg"])   // the console file is untouched
+    }
 
     @Test fun consolePageHasButtonMapping() = runTest {
         val state = TestState(MemoryConfigs(), src = padSource)

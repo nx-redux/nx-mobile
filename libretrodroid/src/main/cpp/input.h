@@ -19,6 +19,7 @@
 #define LIBRETRODROID_INPUT_H
 
 #include <cstdint>
+#include <unordered_map>
 #include <unordered_set>
 #include <array>
 
@@ -31,6 +32,8 @@ class Input {
 private:
     struct GamePadState {
         std::unordered_set<int> pressedKeys;
+        // Keys held as turbo: retro id -> frames run since the press.
+        std::unordered_map<int, unsigned> turboKeys;
 
         int dpadXAxis = 0;
         int dpadYAxis = 0;
@@ -50,6 +53,8 @@ public:
     static constexpr int MOTION_SOURCE_ANALOG_RIGHT = 2;
     static constexpr int MOTION_SOURCE_POINTER = 3;
     static constexpr int MAX_RANGE_MOTION = 0x7fff;
+    // Until setTurboCadence: a turbo key pressed for the first half of every DEFAULT_TURBO_PERIOD frames.
+    static constexpr unsigned DEFAULT_TURBO_PERIOD = 4;
 
     static constexpr int RETRO_DEVICE_ID_JOYPAD_UP_LEFT = 50;
     static constexpr int RETRO_DEVICE_ID_JOYPAD_UP_RIGHT = 51;
@@ -58,7 +63,8 @@ public:
 
     int16_t getInputState(unsigned port, unsigned device, unsigned index, unsigned id);
 
-    void onKeyEvent(unsigned int port, int action, int keyCode);
+    // A key press or release; [turbo]: the press pulses while held. A release lets go of the key either way.
+    void onKeyEvent(unsigned int port, int action, int keyCode, bool turbo = false);
     void onMotionEvent(int port, int motionSource, float xAxis, float yAxis);
     void onTriggerEvent(unsigned int port, float l2, float r2);
 
@@ -66,6 +72,11 @@ public:
     void setStickyPointer(unsigned int port, bool sticky);
     void setPointerVelocity(unsigned int port, float vx, float vy);
     void advancePointers(float seconds);
+    // Once after every retro_run: the held turbo keys move on a frame.
+    void advanceTurbo();
+    // A turbo key reads pressed its first [pressedFrames] of every [period] frames, from its first frame on; at
+    // [pressedFrames] >= [period] it never reads released.
+    void setTurboCadence(unsigned period, unsigned pressedFrames);
     PointerState pointerOf(unsigned int port) const;
     void restorePointer(unsigned int port, const PointerState& state);
 
@@ -75,10 +86,13 @@ private:
     template<typename ...T>
     bool anyPressed(unsigned int port, unsigned int id, T&... args) const;
     bool anyPressed(unsigned int port, unsigned int id) const;
+    bool turboPressed(unsigned int port, unsigned int id) const;
     int convertAndroidToLibretroKey(int keyCode) const;
     int16_t analogButtonState(unsigned int port, unsigned int id) const;
 
     GamePadState pads[4];
+    unsigned turboPeriod = DEFAULT_TURBO_PERIOD;
+    unsigned turboPressedFrames = DEFAULT_TURBO_PERIOD / 2;
 };
 
 }

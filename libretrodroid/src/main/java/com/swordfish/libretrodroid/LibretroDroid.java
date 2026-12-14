@@ -253,7 +253,11 @@ public class LibretroDroid {
     public static native void onMotionEvent(int port, int motionSource, float xAxis, float yAxis);
     public static native void onTouchEvent(float xAxis, float yAxis);
 
-    public static native void onKeyEvent(int port, int action, int keyCode);
+    /** A key press or release on [port]. [turbo]: the press pulses while held; the release lets go of it either way. */
+    public static native void onKeyEvent(int port, int action, int keyCode, boolean turbo);
+
+    /** Sets the turbo keys' cadence: pressed the first [pressedFrames] of every [period] frames. Any thread. */
+    public static native void setTurboCadence(int period, int pressedFrames);
 
     /** Analog trigger pressure 0..1 for L2/R2, answered to RETRO_DEVICE_INDEX_ANALOG_BUTTON reads. */
     public static native void onTriggerEvent(int port, float l2, float r2);
