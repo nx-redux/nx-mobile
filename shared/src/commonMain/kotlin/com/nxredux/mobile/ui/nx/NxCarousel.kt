@@ -102,7 +102,7 @@ private fun GameListCarousel(
     val portrait = LocalPortrait.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val font = LocalNxFont.current
-        // The selected title, its rows at the vertical stack's share of it ([StackCaption]).
+        // The selected title's info rows at the vertical stack's share of its name ([StackCaption]).
         val nameSize = nxCaptionNameSize()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
         val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center)

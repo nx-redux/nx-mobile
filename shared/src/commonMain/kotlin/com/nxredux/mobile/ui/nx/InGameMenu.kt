@@ -529,7 +529,7 @@ internal fun menuRowHeight(height: Dp, landscapeHeight: Dp?): Dp {
 
 /**
  * The root list's share of the root's width beside the panel: narrower in [portrait], so the panel gets the room; still
- * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`) at the default text size.
+ * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`).
  */
 internal fun rootListShare(portrait: Boolean): Float = if (portrait) 0.32f else 0.34f
 
@@ -549,7 +549,7 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
 @Composable
 private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
     val onSlot = page.rows.getOrNull(page.selected) is MenuRow.Slot
-    val rowHeight = menuWordRowHeight(pageRowHeight)
+    val rowHeight = menuWordPitch(pageRowHeight)
     // A static local: a new lambda every frame would recompose everything under it.
     val tapOpens = remember(page.rows) { { i: Int -> !inGameRowTakesTwoTaps(page.rows.getOrNull(i)) } }
     CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
@@ -596,10 +596,6 @@ private fun MenuWordList(
         scrollFade = true,   // the selected word kept clear of the fade
     )
 }
-
-/** A word list's row pitch from the page's [pageRowHeight]: as the option pages', with [menuWordPitch]'s air. */
-@Composable
-private fun menuWordRowHeight(pageRowHeight: Dp): Dp = menuWordPitch(pageRowHeight)
 
 /**
  * The in-game menu's word lists' selected word: the accent while the list has the focus, else a grey ([NxColors.inkOpen])
@@ -728,7 +724,7 @@ private fun RowsBody(
     focused: Boolean = false,
     opened: Boolean = false,
 ) {
-    val itemHeight = menuWordRowHeight(rowHeight)
+    val itemHeight = menuWordPitch(rowHeight)
     Box(
         modifier.fillMaxWidth().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, top = wordListTopPad(itemHeight)),
         contentAlignment = Alignment.TopStart,

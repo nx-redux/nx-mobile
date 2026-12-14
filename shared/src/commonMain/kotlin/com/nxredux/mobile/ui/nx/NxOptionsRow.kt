@@ -50,7 +50,7 @@ const val NX_OPTIONS_VALUE_OF_LABEL = 0.8f
 fun nxListLabel(): TextUnit = nxListLabelSize(NxListPitch)
 
 /** A game card's name (the game list Carousel's selected one, Home's cards). */
-internal fun nxCardTitleSize(): TextUnit = CARD_NAME_LARGE.sp
+internal fun nxCardTitleSize(): TextUnit = CARD_NAME_SIZE.sp
 
 /**
  * A centred caption's name under a horizontal Carousel: a card's name, on a small screen ([smallScreen]) the
@@ -65,16 +65,16 @@ internal fun nxCaptionInfoSize(): TextUnit = smallScreen().let { small ->
     (centredName(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE).sp
 }
 
-private fun centredName(small: Boolean): Float = CARD_NAME_LARGE * if (small) LEFT_NAME_SHARE else 1f
+private fun centredName(small: Boolean): Float = CARD_NAME_SIZE * if (small) LEFT_NAME_SHARE else 1f
 
 /** A left-anchored caption's name: [LEFT_NAME_SHARE] of a card's name. */
-internal fun nxLeftNameSize(): TextUnit = (CARD_NAME_LARGE * LEFT_NAME_SHARE).sp
+internal fun nxLeftNameSize(): TextUnit = (CARD_NAME_SIZE * LEFT_NAME_SHARE).sp
 
 /** A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of a card's name. */
-internal fun nxStackInfoSize(): TextUnit = (CARD_NAME_LARGE * STACK_INFO_SHARE).sp
+internal fun nxStackInfoSize(): TextUnit = (CARD_NAME_SIZE * STACK_INFO_SHARE).sp
 
 /** A card's name, sp ([nxCardTitleSize]). */
-internal const val CARD_NAME_LARGE = 18f
+internal const val CARD_NAME_SIZE = 18f
 
 /** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
 internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
