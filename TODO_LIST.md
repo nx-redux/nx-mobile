@@ -1,5 +1,13 @@
 # TODO list
 
+## Settings root, Layouts pages, framed margins (fix/settings-root-top-align): checks owed
+
+Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame).
+
+- [ ] Fold with a controller or the skin, and the Flip: the 5 dp framed margins on Home, the game lists and the
+      in-game menu.
+- [ ] nx-redux-docs: Settings screenshots showing a Layouts page get the breadcrumb.
+
 ## One text size, Text size removed (chore/remove-text-size): checks and docs owed
 
 Checked on nx_333: Home pixel-identical to the earlier Large build, Tools unchanged, Appearance without Text size, a
