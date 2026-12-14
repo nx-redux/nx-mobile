@@ -20,14 +20,15 @@ class GameListHintsTest {
     ) = gameListHints(menuAvailable, panel, netplay, canOpen, resume, openLabel, jump, panelLabel = panelLabel(dual = false))
 
     @Test fun aConsoleListsHintsInPadOrder() {
-        // A console's list: Options, Details, Netplay, then A Open (or Resume), in that order.
+        // A console's list: Options, Details, Netplay, B Back (B leaves the list), then A Open (or Resume), in that order.
+        val back = Hint(NxButton.B, "Back")
         assertEquals(
-            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay"), Hint(NxButton.A, "Open")),
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay"), back, Hint(NxButton.A, "Open")),
             hints(),
         )
         assertEquals(Hint(NxButton.A, "Resume"), hints(resume = true).last())
-        assertEquals(listOf(Hint(NxButton.A, "Unhide")), hints(menuAvailable = false, panel = false, netplay = false, openLabel = "Unhide"))
-        assertEquals(listOf(Hint(NxButton.MENU, "Options")), hints(panel = false, netplay = false, canOpen = false))
+        assertEquals(listOf(back, Hint(NxButton.A, "Unhide")), hints(menuAvailable = false, panel = false, netplay = false, openLabel = "Unhide"))
+        assertEquals(listOf(Hint(NxButton.MENU, "Options"), back), hints(panel = false, netplay = false, canOpen = false))
     }
 
     // Jump is on R2 (next letter), so a tap on it moves forward even at the top of the list. It heads the list's
@@ -36,7 +37,7 @@ class GameListHintsTest {
         val tab = hints(jump = true)
         assertEquals(Hint(NxButton.R2, "Jump"), tab.first())
         assertEquals(hints(), tab.drop(1))
-        assertEquals(listOf(Hint(NxButton.R2, "Jump")), hints(menuAvailable = false, panel = false, netplay = false, canOpen = false, jump = true))
+        assertEquals(listOf(Hint(NxButton.R2, "Jump"), Hint(NxButton.B, "Back")), hints(menuAvailable = false, panel = false, netplay = false, canOpen = false, jump = true))
     }
 
     // The Games tab's row beside the tab words: the console list's own hints by priority (Options, Netplay, Details,
@@ -55,6 +56,25 @@ class GameListHintsTest {
         assertEquals(emptyList(), tab(fit = 0))                                      // room for none
         assertEquals(listOf(options, netplay, details), tab(fit = 9))                // never more than three
         assertEquals(listOf(jump), prioritisedHints(gamesTabHintCandidates(listOf(jump, Hint(NxButton.A, "Open"))), 3))
+    }
+
+    // The Games tab is the main menu, where B does nothing: no B Back, though its list offers one. A hidden tab pushed
+    // over the menu goes back on B: B Back last, so the first to go when the room is short.
+    @Test fun theGamesTabSaysBackOnlyWhilePushed() {
+        val back = Hint(NxButton.B, "Back")
+        assertFalse(back in gamesTabHintCandidates(hints()))
+        assertEquals(back, gamesTabHintCandidates(hints(), pushed = true).last())
+        assertEquals(gamesTabHintCandidates(hints()), gamesTabHintCandidates(hints(), pushed = true).dropLast(1))
+    }
+
+    // The main menu's tabs: B does nothing, so no B Back; a pushed hidden tab goes back on B, said last.
+    @Test fun theMainMenuSaysBackOnlyOnAPushedTab() {
+        val tool = MainRow.Tool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
+        assertFalse(mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = false).any { it.button == NxButton.B })
+        assertEquals(
+            listOf(Hint(NxButton.A, "Open"), Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back")),
+            mainMenuHints(tool, MenuCategory.TOOLS, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true, pushed = true),
+        )
     }
 
     // A typed prompt open on the page (the main menu's or the Games tab's search, a rename): its bottom row shows no
@@ -155,10 +175,10 @@ class GameListHintsTest {
         assertEquals(listOf("Recent", "Search", "Layout"), launcherTopActions(onHint = {}, canSearch = true, onLayout = {}).map { it.description })
     }
 
-    @Test fun visibleBarHintsOmitsBBackOnly() {
-        // B Back is omitted while other B actions (Cancel, Resume) stay in pad order.
+    @Test fun visibleBarHintsKeepEveryHintInPadOrder() {
+        // B Back shows as any other B action (Cancel, Resume) does, in pad order.
         assertEquals(
-            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.A, "Open")),
+            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open")),
             visibleBarHints(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.B, "Back"), Hint(NxButton.MENU, "Options"))),
         )
         assertEquals(

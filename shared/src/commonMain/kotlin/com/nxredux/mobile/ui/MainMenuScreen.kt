@@ -203,8 +203,8 @@ fun MainMenuScreen(
             // Contextual actions for the highlighted row first; Recent and Search only without touchscreen top icons.
             val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
             val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-            remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel) {
-                mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null })
+            remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed) {
+                mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed)
             }
         }
         // Every page one line under the tab words ([MenuTopRow]).
@@ -381,12 +381,12 @@ internal fun MenuTopRow(
 /**
  * The main menu's and the Games tab's bottom row with the tab words on the top line ([MenuTopRow]): the hints alone, from
  * its start on the page inset ([alone]; at its right end only beside Home's pinned tools), as many as fit (one upright, two sideways; the Games tab's by priority,
- * [gamesTabHintCandidates]).
+ * [gamesTabHintCandidates]; [pushed]: a hidden tab opened over the menu, where B goes back).
  */
 @Composable
 internal fun MenuHintsRow(
     onHint: ((NxButton) -> Unit)?, showHints: Boolean, modifier: Modifier = Modifier, gamesTab: Boolean = false,
-    alone: Boolean = false, hints: @Composable () -> List<Hint>,
+    alone: Boolean = false, pushed: Boolean = false, hints: @Composable () -> List<Hint>,
 ) {
     Box(Modifier.pageFixed().then(modifier)) {
         if (!showHints) return@Box
@@ -394,8 +394,8 @@ internal fun MenuHintsRow(
         val portrait = LocalPortrait.current
         // A row of its own: as many as fit, the least wanted left out first ([NxPriorityHints]); beside Home's pinned
         // tools, the first one or two.
-        val shown = remember(all, portrait, gamesTab, alone) {
-            if (gamesTab) gamesTabHintCandidates(all) else if (alone) all else all.take(if (portrait) 1 else 2).inPadOrder()
+        val shown = remember(all, portrait, gamesTab, alone, pushed) {
+            if (gamesTab) gamesTabHintCandidates(all, pushed) else if (alone) all else all.take(if (portrait) 1 else 2).inPadOrder()
         }
         val inset = nxPageInset()
         BoxWithConstraints(
@@ -565,6 +565,7 @@ internal fun mainMenuHints(
     canSearch: Boolean,
     hasTopIcons: Boolean,
     details: String? = null,   // Home on a game with details: X and the panel's name
+    pushed: Boolean = false,   // a hidden tab opened over the menu: B goes back, said last (the first to go for room)
 ): List<Hint> = buildList {
     // A console, collection or tool opens with A: said, so a row with no menu still has a hint.
     if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
@@ -575,6 +576,7 @@ internal fun mainMenuHints(
         add(Hint(NxButton.SELECT, "Recent"))
         if (canSearch) add(Hint(NxButton.START, "Search"))
     }
+    if (pushed) add(Hint(NxButton.B, "Back"))
 }
 
 /** Whether [row] launches a game (Home's Continue, a pinned game, an Android game's pin too, a shelf game). */

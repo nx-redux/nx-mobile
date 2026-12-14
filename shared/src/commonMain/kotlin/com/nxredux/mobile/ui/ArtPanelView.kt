@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.emptyStateButtons
-import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
