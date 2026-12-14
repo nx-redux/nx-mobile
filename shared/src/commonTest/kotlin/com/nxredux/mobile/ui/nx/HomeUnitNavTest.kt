@@ -38,11 +38,11 @@ class HomeUnitNavTest {
         assertEquals(0f, homeGridScroll(0, rows = 4, u = nova, hasTools = true))
         assertEquals(0f, homeGridScroll(null, rows = 4, u = nova, hasTools = true))
     }
-    // The grid's first row at 25 (35 + 24 + 10 − 44, the body under the top row's room); row 2's top 313; the visible
-    // room 15..392 (the name's foot to the bottom row's top) centres a 132 dp tile at 137.5.
-    @Test fun scrollRowTwoCentres() = assertEquals(175.5f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
-    // The last row stops clear of the bottom fade, its ring too: content end 589 − (392 − 20 − 5).
-    @Test fun scrollClampsAtEnd() = assertEquals(222f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
+    // The grid's first row at 34 (44 + 24 + 10 − 44, the body under the top row's room); row 2's top 322; the visible
+    // room 24..392 (the name's foot to the bottom row's top) centres a 132 dp tile at 142.
+    @Test fun scrollRowTwoCentres() = assertEquals(180f, homeGridScroll(2, rows = 4, u = nova, hasTools = true), 0.01f)
+    // The last row stops clear of the bottom fade, its ring too: content end 598 − (392 − 20 − 5).
+    @Test fun scrollClampsAtEnd() = assertEquals(231f, homeGridScroll(3, rows = 4, u = nova, hasTools = true), 0.01f)
     private val tablet = homeUnits(HomeFrame(1316f, 779f, false, insetStart = 38f, insetEnd = 38f))
     // The tablet: the first row at 300; a later one centred between the details' fade (294) and the dock's (679 − 28),
     // the dock a band over the bottom row.

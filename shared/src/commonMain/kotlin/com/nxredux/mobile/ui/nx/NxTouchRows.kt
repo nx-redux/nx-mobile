@@ -459,7 +459,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
                 )
                 LazyColumn(
-                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list, strong = true),
+                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
                     state = list,
                 ) {
                     itemsIndexed(choices) { i, label ->

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.emptyStateButtons
-import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -292,7 +291,7 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
     val boxHeight = minOf(height * IN_USE_HEIGHT_SHARE, room).coerceAtLeast(IN_USE_FLOOR)
     val boxWidth = minOf(boxHeight * tab.aspect, gridWidth * IN_USE_MAX_WIDTH_SHARE)
     LazyVerticalGrid(
-        GridCells.Fixed(columns), Modifier.fillMaxSize().nxScrollFade(grid, strong = true), state = grid,
+        GridCells.Fixed(columns), Modifier.fillMaxSize().nxScrollFade(grid), state = grid,
         // A tab without tiles shows its box across the whole row: the narrower width is only for the tiles.
         contentPadding = PaddingValues(
             start = ART_PANEL_GUTTER, end = ART_PANEL_GUTTER + if (tab.tiles.isEmpty()) 0.dp else inner - gridWidth, top = GRID_PAD, bottom = GRID_PAD,

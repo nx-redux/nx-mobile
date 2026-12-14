@@ -71,7 +71,7 @@ internal fun OptionsBody(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
                 )
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState, strong = true),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState),
                     state = listState, flingBehavior = rememberNxRowSnapFling(listState),
                 ) {
                     items(count) { i ->

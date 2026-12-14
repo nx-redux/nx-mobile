@@ -67,7 +67,7 @@ internal fun NxEmptyBoxMessage(
         if (hints.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
-            else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null) {
+            else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
                 NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint, scrim = Color.Transparent)
             }
         }

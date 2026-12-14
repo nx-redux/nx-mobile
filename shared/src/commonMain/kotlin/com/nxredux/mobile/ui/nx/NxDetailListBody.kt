@@ -163,7 +163,7 @@ fun NxDetailListBody(
                     NxList(
                         rest, (listSelected - pinned).takeIf { listSelected >= 0 && it in rest.indices } ?: -1, { onSelect(it + pinned) }, { onOpen(it + pinned) },
                         Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.weight(1f) else Modifier.height(if (fills) scrollHeight else rowsSlot))
-                            .nxScrollFade(listState, strong = true),
+                            .nxScrollFade(listState),
                         listState = listState, rowHeightOverride = listPitch, textSizeOverride = rowText?.invoke(label) ?: label, edgeMargin = 1,
                         restInk = if (quietRows) colors.inkName else null, greyPill = quietRows,
                     )

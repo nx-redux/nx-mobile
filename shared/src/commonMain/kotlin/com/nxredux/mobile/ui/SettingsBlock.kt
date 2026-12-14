@@ -496,7 +496,7 @@ internal fun SettingsWordList(
     // Its own height, held to the room: past it the list scrolls, the next row peeking under the fade.
     Box(modifier) {
         LazyColumn(
-            Modifier.fillMaxWidth().nxScrollFade(listState, strong = true),
+            Modifier.fillMaxWidth().nxScrollFade(listState),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->

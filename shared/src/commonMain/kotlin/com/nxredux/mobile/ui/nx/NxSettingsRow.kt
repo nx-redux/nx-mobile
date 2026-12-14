@@ -344,7 +344,7 @@ fun NxSettingsList(
         }
         LazyColumn(
             // The edges fade by pixel, the next row peeking.
-            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState, strong = true),
+            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->

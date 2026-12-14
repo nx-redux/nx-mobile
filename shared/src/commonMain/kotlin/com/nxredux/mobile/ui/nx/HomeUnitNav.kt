@@ -77,7 +77,7 @@ internal const val HOME_TV_TALL_H = 900f
 internal fun homeTvSynopsisLines(u: HomeUnits): Int = if (u.h >= HOME_TV_TALL_H) 5 else 3
 /** A tablet's details area's height, the grid's top: taller by the extra synopsis lines on a tall one (20 dp each). */
 internal fun homeTvGridTop(u: HomeUnits): Float = HOME_TV_GRID_TOP + (homeTvSynopsisLines(u) - 3) * 20f
-private const val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
+private val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
 
 /** [u]'s grid geometry: the handheld's under the top block, the tablet's under the details area and over the dock. */
 internal fun homeGridGeometry(u: HomeUnits, hasTools: Boolean): HomeGridGeometry = when (u.face) {

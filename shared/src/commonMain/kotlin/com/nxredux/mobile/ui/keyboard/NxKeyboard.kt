@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.keyboard
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +130,8 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
                 }
             }
         }
-        NxHintBar(keyboardHints(entry, confirmLabel), onHint = onHint, always = true)
+        // Docked across the screen, so never reaching past it.
+        CompositionLocalProvider(LocalNxHintBarReach provides 0.dp) { NxHintBar(keyboardHints(entry, confirmLabel), onHint = onHint, always = true) }
     }
 }
 

@@ -39,8 +39,8 @@ internal const val HOME_DETAILS_H = 40f
 /** The first grid row's top, a gap under the details' line. */
 internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
 
-/** The top row's height, at the screen's top: lower than the bottom row's, so the name sits nearer the tabs and further from the grid. */
-internal const val HOME_TOP_ROW = 35f
+/** The top row's height, at the screen's top: the bottom row's ([MENU_TAB_ROW_HEIGHT]), so the two bands match. */
+internal const val HOME_TOP_ROW = 44f
 
 /** The room between the name's line and the grid: the selection ring's reach and more. */
 private const val HOME_NAME_GAP = 10f
@@ -86,8 +86,8 @@ internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + HOME_
 
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
-/** The standard scroll fade. */
-internal const val HOME_FADE = 20f
+/** The standard scroll fade ([NX_SCROLL_FADE]). */
+internal val HOME_FADE: Float = NX_SCROLL_FADE.value
 
 /** The TV dock: tool squares, the two stats chips, the room parting tools from chips. */
 internal const val HOME_DOCK_SQUARE = 56f

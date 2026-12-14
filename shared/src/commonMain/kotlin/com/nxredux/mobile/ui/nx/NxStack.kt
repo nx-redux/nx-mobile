@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -176,9 +174,9 @@ private fun Modifier.nxStackEdgeFade(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = f), blendMode = BlendMode.DstIn)
+        drawRect(nxFadeBrushY(edge = 0f, inner = f), blendMode = BlendMode.DstIn)
         drawRect(
-            Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - f, endY = size.height), blendMode = BlendMode.DstIn,
+            nxFadeBrushY(edge = size.height, inner = size.height - f), blendMode = BlendMode.DstIn,
         )
     }
 

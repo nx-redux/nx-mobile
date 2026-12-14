@@ -117,7 +117,7 @@ fun NxScreenScaffold(
                         val listWidth = maxWidth
                         // An options list fades itself (its rows rest whole).
                         val fade = rowKind != NxRowKind.OPTIONS
-                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, strong = true) else Modifier)) {
+                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState) else Modifier)) {
                             if (rowKind == NxRowKind.OPTIONS) {
                                 NxOptionsList(
                                     rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight, listText = NxTextSizes.listLabel(bandPitch),

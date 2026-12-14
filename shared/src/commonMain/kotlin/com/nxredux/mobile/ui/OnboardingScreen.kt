@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
+import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -204,8 +205,8 @@ data class PictureView(val more: Boolean = false, val past: Boolean = false)
 
 /**
  * A setup page's bottom row: its buttons ([labels], rows [first] on; [SetupButtons]) at its start, [start] in, and the
- * [hints] at its end in what they leave (one that no longer fits is left out, as the bar does, the page's end margin
- * kept); touch only, the buttons alone. Inside the screen's frame ([ScreenEdges], drawn over every page), so a button
+ * [hints] at its end in what they leave, from its start without buttons (one that no longer fits is left out, as the bar
+ * does, the page's end margin kept); touch only, the buttons alone. Inside the screen's frame ([ScreenEdges], drawn over every page), so a button
  * and its pad ring never run under it. The folder picker's actions sit in it too.
  */
 @Composable
@@ -219,8 +220,10 @@ internal fun SetupBottomRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (labels.isNotEmpty()) Box(Modifier.padding(start = start)) { SetupButtons(labels, first, selected, size, onSelect, onOpen) }
+        // The buttons hold the row's start, so beside them the hints keep its end.
         CompositionLocalProvider(
             LocalNxHintBarStart provides if (labels.isNotEmpty()) SETUP_BAR_GAP else LocalNxHintBarStart.current, LocalNxHintBarEnd provides end,
+            LocalNxHintBarAlignEnd provides labels.isNotEmpty(),
         ) { NxHintBar(hints, Modifier.weight(1f), onHint = onHint) }
     }
 }

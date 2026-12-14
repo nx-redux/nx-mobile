@@ -232,7 +232,7 @@ fun NxOptionsList(
             // Elsewhere a resting list draws down to its last whole row; in the Settings rows block it fills its room, the
             // next row peeking under the fade.
             modifier = Modifier.fillMaxSize().then(if (block) Modifier else Modifier.nxOptionsWholeRows(listState, geometry))
-                .nxScrollFade(listState, strong = true),
+                .nxScrollFade(listState),
             // its end rest's pad
             contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() }),
             flingBehavior = rememberNxOptionsSnapFling(listState, geometry),

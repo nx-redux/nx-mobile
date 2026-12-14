@@ -156,7 +156,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
                 )
             }
         }
@@ -221,7 +221,7 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
         }
     }
     Column(
-        Modifier.fillMaxSize().nxScrollFade(text, strong = true).verticalScroll(text)
+        Modifier.fillMaxSize().nxScrollFade(text).verticalScroll(text)
             .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
     ) {
         if (banner != null) {
