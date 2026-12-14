@@ -37,10 +37,10 @@ class LeftCarouselPlaceTest {
     @Test fun the_chrome_never_switches_the_layout() {
         for ((w, h, left) in listOf(Triple(smallW, 320f, true), Triple(860f, 411f, false), Triple(840f, 360f, false))) {
             val chromes = listOf(
-                HomeFrame(w, h, false),                                   // a controller
-                HomeFrame(w, h, false, edge = SCREEN_EDGE, hints = false), // touch only
-                HomeFrame(w, h, false, hints = false),                    // Button hints off
-                HomeFrame(w, h, false, hints = false, topRow = false),    // the tab words off too
+                HomeFrame(w, h, false, edge = FRAMED_SCREEN_EDGE),                                   // a controller
+                HomeFrame(w, h, false, edge = SCREEN_EDGE, hints = false),                           // touch only
+                HomeFrame(w, h, false, edge = FRAMED_SCREEN_EDGE, hints = false),                    // Button hints off
+                HomeFrame(w, h, false, edge = FRAMED_SCREEN_EDGE, hints = false, topRow = false),    // the tab words off too
             )
             for (f in chromes) {
                 val u = homeUnits(f)

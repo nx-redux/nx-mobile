@@ -999,12 +999,13 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
 
 /**
  * Settings on a narrow window (a phone held upright, a landscape window too narrow for the stage), one level at a time:
- * the root is the section block alone; a page below it is the rows block ([settingsNarrowBlock]), "Settings / <title>" its
- * first line; B (or the back gesture) goes back. A Layouts group and the Android games picker draw whole.
+ * the root is the section block alone; a page below it is the rows block ([settingsNarrowBlock]), its path then its
+ * title its first line ([settingsNarrowCrumb]); B (or the back gesture) goes back. The Android games picker draws whole.
  */
 @Composable
 private fun NarrowSettingsPage(state: AppState, s: Screen, selection: State<ListSelection>) {
-    val block = remember { SettingsBlockMode(SETTINGS_TITLE) }
+    val crumb = settingsNarrowCrumb(s)
+    val block = remember(crumb) { SettingsBlockMode(crumb) }
     CompositionLocalProvider(LocalSettingsBlock provides block.takeIf { settingsNarrowBlock(s) }) {
         SettingsPage(state, s, selection, titled = false)
     }

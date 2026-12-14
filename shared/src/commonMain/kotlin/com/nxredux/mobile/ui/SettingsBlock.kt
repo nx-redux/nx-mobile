@@ -373,23 +373,23 @@ val LocalSettingsBlock = compositionLocalOf<SettingsBlockMode?> { null }
 val SETTINGS_ROWS_TOP = 24.dp
 
 /**
- * Whether [screen] draws as the rows block one level at a time (a narrow window, [settingsNarrowBlock]): the root,
- * every Settings page and sub-page, and Emulation's Default settings pages. A Layouts group keeps its page with the
- * picture, and the Android games picker its grid. The wide stage adds the Layouts groups ([settingsWideBlockPage]).
+ * Whether [screen] draws as the rows block, one level at a time on a narrow window ([settingsNarrowBlock]) or in the
+ * wide stage's fixed frame: the root, every Settings page and sub-page (a Layouts group its picture under the rows, in
+ * the block), and Emulation's Default settings pages. The Android games picker draws whole, its grid.
  */
 fun settingsBlockPage(screen: Screen): Boolean = when (screen) {
-    is Screen.SettingsMenu, is Screen.EmulatorList, is Screen.EmulatorConsoles -> true
-    is Screen.Settings -> !screen.section.layoutGroup
+    is Screen.SettingsMenu, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.Settings -> true
     is Screen.EmulatorOptions -> !gameSettingsModal(screen)
     else -> false
 }
 
 /**
- * Whether [screen] draws in the wide stage's fixed frame: a block page ([settingsBlockPage]) or a Layouts group (its
- * rows, then its picture under them, in the block). The Android games picker draws whole.
+ * A narrow page's crumb: "Settings", then every page above [screen] ("Settings / Library / Saves"), so a page whose
+ * name is also a tab's (Layouts → Home) says where it is.
  */
-fun settingsWideBlockPage(screen: Screen): Boolean =
-    settingsBlockPage(screen) || (screen is Screen.Settings && screen.section.layoutGroup)
+fun settingsNarrowCrumb(screen: Screen): String =
+    generateSequence((screen as? Screen.Settings)?.section?.parent) { it.parent }.toList().reversed()
+        .fold(SETTINGS_TITLE) { crumb, section -> settingsBlockLine(crumb, section.label) }
 
 /**
  * [content] given a word block's width ([SettingsWordBlock] for [title] and [words], a tool's [headline] and

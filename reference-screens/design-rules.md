@@ -22,8 +22,8 @@ The rules are in three layers, each adding to the one above:
 | | Top / bottom edge | Sides |
 |---|---|---|
 | Touch-only (phone, tablet) | 12 ([SCREEN_EDGE]) | 27 ([PAGE_INSET_TOUCH] = 12 + 14 + 1) |
-| Framed: a controller | 0 (a 5 dp frame, [FRAMED_SCREEN_EDGE]) | 20 ([PAGE_INSET_FRAMED] = 5 + 14 + 1) |
-| Framed: the skin showing | 0 (the same frame) | 20 |
+| Framed: a controller | 5 (the frame, [FRAMED_SCREEN_EDGE]) | 20 ([PAGE_INSET_FRAMED] = 5 + 14 + 1) |
+| Framed: the skin showing | 5 (the same frame) | 20 |
 
 - Each side margin is the screen's frame, a highlight's room (14, [nxListInset]) and 1 more, so the selection pill
   always clears the frame.
@@ -32,7 +32,8 @@ The rules are in three layers, each adding to the one above:
   sideways and 62 tablet are gone.
 - A camera cutout on a side wins when it is deeper than the side margin ([pageInsetSide]).
 - A black frame round every page, the opening's corners rounded 16 ([ScreenEdges], [screenFrame]): the edge margins
-  on all four sides (touch-only, 12), or 5 on a framed screen (a controller or the skin), which keeps no margin: a Backdrop picture, the rows' see-through ground and a Carousel stop short of the device's edge;
+  on all four sides (touch-only, 12), or 5 on a framed screen (a controller or the skin). Nothing is laid out under the frame: the top
+  and bottom rows sit inside it, as the side insets do. A Backdrop picture, the rows' see-through ground and a Carousel stop short of the device's edge;
   a Carousel's 20 dp side fades start inside them ([rowEdgeFade]).
 - The side margin is where text, tab words, tiles, hints and icons start and end. Only a highlight (the selection ring,
   a list row's pill) reaches outside it.
@@ -45,6 +46,10 @@ The rules are in three layers, each adding to the one above:
   it is, but a setting that leaves a row or line empty gives its room back: a dropped top or bottom row makes the
   content area taller, so its ends (and anything centred in it) follow, and hidden Page title and Info parts close up
   (Top row, below).
+- A word list that rests on the bottom (the Settings root's sections) stays there only while it leaves a quarter of
+  the page or more above it. Tighter (a small handheld held sideways), it starts near the top, its label 24 dp down
+  where a Settings page's first row is ([settingsRootBlockY]), so no thin empty band sits over words pressed to the
+  foot.
 
 **Scrolling.**
 - A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies
