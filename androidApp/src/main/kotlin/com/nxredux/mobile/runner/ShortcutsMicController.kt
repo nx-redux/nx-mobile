@@ -254,6 +254,11 @@ internal class ShortcutsMicController(
         val speed = host.speed
         val before = touchShortcuts.value.keys
         touchShortcuts.value = visibleTouchShortcuts(effectiveShortcuts, speed.output, speed.inSession, rewind = speed.rewindShown, turbo = turbo.buttons)
+        // A held button that went or changed never sends its release: a Hold Turbo or Hold Rewind must not stick.
+        touchHeld.entries.filter { (slot, action) -> touchShortcuts.value[slot]?.action != action }.forEach { (slot, action) ->
+            touchHeld.remove(slot)
+            onShortcut(action, false)
+        }
         padLayout.refreshSkinShortcuts()
         dual.refreshDualPanel()   // its touch buttons' tiles
         // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again.
