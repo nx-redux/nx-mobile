@@ -3,15 +3,14 @@
 ## Turbo follow-up: release fix, Shortcuts under Controls, TA / TB Turbo (fix/turbo-release-and-hold): checks owed
 
 Checked on the Nova with a key trace: Hold Turbo with B held, both orders; GBA on gpSP with TA / TB Turbo at Emulator
-(X, L2 reach the core as themselves) and at App (X fires A as turbo, A held + X tapped keeps A held).
+and at App. Checked on the nx_nova emulator with a key trace: the skins' turbo caps on gpSP, mGBA and Gambatte at
+Emulator (X / Y / L2 / R2 reach the core as themselves) and at App (A / B turbo; L / R turbo on mGBA only), and a touch
+Hold Turbo button. Docs: nx-redux-docs #123.
 
-- [ ] Phone: the skins' turbo caps (GB TA / TB, GBA TL / TR on mGBA) in both modes; a touch Hold Turbo shortcut
-      released while the touch buttons rebuild doesn't stick.
-- [ ] mGBA: L2 / R2 (TL / TR) in both modes; gambatte on GB: X / Y in both modes.
+- [ ] A touch Hold Turbo held while the touch buttons change (needs two fingers: a real phone).
 - [ ] A GB/GBA link session that ends while X is held at App: the release lets X go.
-- [ ] nx-redux-docs: turbo page (Hold Turbo Button name and place, TA / TB Turbo on GB/GBC/SGB/GBA, settings per
-      emulator and game), in-game Shortcuts now under Options → Controls.
 - [ ] Mobile release note at the next release: TA / TB Turbo, Hold Turbo Button, Shortcuts under Controls in game.
+- [ ] The in-game Turbo page's touch hint names Y by the pad's cap (TB DEFAULT on Game Boy).
 - [ ] Next branch: a Shortcuts page in Emulator Settings.
 
 ## Settings root, Layouts pages, framed margins (#320): checks owed
