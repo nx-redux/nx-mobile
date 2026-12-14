@@ -391,7 +391,7 @@ class ShortcutsSettingsTest {
     @Test fun turboPageRows() = runTest {
         val s = state()
         s.openTurbo()
-        assertEquals(listOf("Hold Turbo", "Turbo Button", "Turbo Period", "Turbo Duty Cycle") + toggleTurbo + RESET_DEFAULTS_LABEL, s.page().rows.map { it.label })
+        assertEquals(listOf("Hold Turbo", "Hold Turbo Button", "Turbo Period", "Turbo Duty Cycle") + toggleTurbo + RESET_DEFAULTS_LABEL, s.page().rows.map { it.label })
         assertEquals(listOf("B", "4 frames", "Half Period"), s.page().rows.filter { it.kind == SettingsKind.TURBO_VALUE }.map { it.secondary })
         assertTrue(s.page().rows.filter { it.kind == SettingsKind.SHORTCUT_BIND }.all { it.secondary == "None" })
     }
@@ -442,7 +442,7 @@ class ShortcutsSettingsTest {
         val s = state()
         s.onControllerConnected(false)
         s.openTurbo()
-        assertEquals(listOf("Turbo Button", "Turbo Period", "Turbo Duty Cycle", RESET_DEFAULTS_LABEL), s.page().rows.filter { it.selectable }.map { it.label })
+        assertEquals(listOf("Hold Turbo Button", "Turbo Period", "Turbo Duty Cycle", RESET_DEFAULTS_LABEL), s.page().rows.filter { it.selectable }.map { it.label })
         assertEquals(TURBO_NO_CONTROLLER, s.page().rows.first().label)
     }
 }

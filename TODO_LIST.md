@@ -1,5 +1,18 @@
 # TODO list
 
+## Turbo follow-up: release fix, Shortcuts under Controls, TA / TB Turbo (fix/turbo-release-and-hold): checks owed
+
+Checked on the Nova with a key trace: Hold Turbo with B held, both orders; GBA on gpSP with TA / TB Turbo at Emulator
+and at App. Checked on the nx_nova emulator with a key trace: the skins' turbo caps on gpSP, mGBA and Gambatte at
+Emulator (X / Y / L2 / R2 reach the core as themselves) and at App (A / B turbo; L / R turbo on mGBA only), and a touch
+Hold Turbo button. Docs: nx-redux-docs #123.
+
+- [ ] A touch Hold Turbo held while the touch buttons change (needs two fingers: a real phone).
+- [ ] A GB/GBA link session that ends while X is held at App: the release lets X go.
+- [ ] Mobile release note at the next release: TA / TB Turbo, Hold Turbo Button, Shortcuts under Controls in game.
+- [ ] The in-game Turbo page's touch hint names Y by the pad's cap (TB DEFAULT on Game Boy).
+- [ ] Next branch: a Shortcuts page in Emulator Settings.
+
 ## Settings root, Layouts pages, framed margins (#320): checks owed
 
 Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on

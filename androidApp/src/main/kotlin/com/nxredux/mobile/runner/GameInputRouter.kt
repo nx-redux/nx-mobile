@@ -71,6 +71,8 @@ internal interface GameInputHost : LifecycleOwner {
     fun isTurbo(button: NxButton): Boolean
     /** The pad button Hold Turbo fires now. */
     val turboButton: NxButton
+    /** Keycodes the core reads as its own turbo buttons that go as the app's turbo of another keycode instead. */
+    val appTurboCodes: Map<Int, Int>
     fun padProfile(): PadProfile
     fun publishNotifications()
     fun toggleMenu()
@@ -162,8 +164,34 @@ internal class GameInputRouter(private val host: GameInputHost) {
     /** Whether each device id is a physical pad ([isPhysical]), cached per id. */
     private val physicalPads = HashMap<Int, Boolean>()
 
-    /** Each held on-screen button's sent code, so its release repeats its press's. */
-    private val padSent = SentKeys<NxButton>()
+    /** Each held on-screen button's sent code, so its release repeats its press's; a turbo cap apart from its button's own. */
+    private val padSent = SentKeys<Pair<NxButton, Boolean>>()
+
+    /** Who holds each core key: a release lets go only once no other press still holds it. */
+    private val keyHolds = KeyHolds()
+    /** The code each held press went as, by (port, code, holder). */
+    private val heldSent = HashMap<Triple<Int, Int, Any>, Int>()
+
+    /**
+     * [code] pressed or released on [port] by [holder], through [keyHolds]. A core turbo button the app fires
+     * ([GameInputHost.appTurboCodes]) goes as a turbo press of the button it pulses.
+     */
+    private fun sendHeld(port: Int, code: Int, holder: Any, down: Boolean, turbo: Boolean = false) {
+        val view = host.retroView ?: return
+        // The release goes where its press went, though App turbo may have turned on or off in between (a link session ends).
+        val hold = Triple(port, code, holder)
+        val sent: Int
+        val sends = if (down) {
+            val pulsed = host.appTurboCodes[code]
+            sent = pulsed ?: code
+            heldSent[hold] = sent
+            keyHolds.press(port, sent, holder, turbo || pulsed != null)
+        } else {
+            sent = heldSent.remove(hold) ?: code
+            keyHolds.release(port, sent, holder)
+        }
+        sends.forEach { view.sendKeyEvent(if (it.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent, port, it.turbo) }
+    }
 
     /**
      * The keycode a hardware key is sent to the runner as, null to send nothing. Face keys go by their letter
@@ -710,11 +738,12 @@ internal class GameInputRouter(private val host: GameInputHost) {
         val job = placed ?: ndsThumbButton(code) ?: return
         val isTrigger = job == NxButton.L2 || job == NxButton.R2
         val turbo = down && turboPress(trigger, port)
+        val holder = AxisHold(trigger, port)
         when {
-            host.isNds -> if (routeNds(job, down) && !isTrigger) sendJobKey(job, down, port, turbo)
-            host.isN3ds -> if (placed == null || routeN3ds(placed, down)) sendJobKey(job, down, turbo = turbo)
-            isWiiu && port == 0 && placed != null && !isTrigger -> if (routeWiiu(placed, down)) sendJobKey(job, down, port, turbo)
-            else -> sendJobKey(job, down, port, turbo)
+            host.isNds -> if (routeNds(job, down) && !isTrigger) sendJobKey(job, down, holder, port, turbo)
+            host.isN3ds -> if (placed == null || routeN3ds(placed, down)) sendJobKey(job, down, holder, turbo = turbo)
+            isWiiu && port == 0 && placed != null && !isTrigger -> if (routeWiiu(placed, down)) sendJobKey(job, down, holder, port, turbo)
+            else -> sendJobKey(job, down, holder, port, turbo)
         }
     }
 
@@ -757,28 +786,28 @@ internal class GameInputRouter(private val host: GameInputHost) {
      * A job ([button]) pressed or released in the core, as that key from a physical pad would be sent ([runnerKey]): by
      * name on N64, else by letter or position through the pad map. [turbo]: the press pulses.
      */
-    private fun sendJobKey(button: NxButton, down: Boolean, port: Int = 0, turbo: Boolean = false) {
+    private fun sendJobKey(button: NxButton, down: Boolean, holder: Any, port: Int = 0, turbo: Boolean = false) {
         val keyCode = PadKeymap.keyCodeFor(button) ?: return
         val code = when {
             !host.isN64 -> host.padMap.sendKey(PhysicalKeys.toRunner(host.gameTag, keyCode))
             PadKeymap.buttonFor(keyCode) == null -> keyCode   // a stick click goes as itself, as its key does
             else -> N64Input.toRunner(button, keyCode)
         }
-        code?.let { host.retroView?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, it, port, turbo) }
+        code?.let { sendHeld(port, it, holder, down, turbo) }
     }
 
     // The job Hold Turbo presses, kept for its release.
     private var heldTurbo: NxButton? = null
 
-    /** Hold Turbo: the game's Turbo Button pressed as turbo on P1's port while [down], as a physical press of it. */
+    /** Hold Turbo: the game's Hold Turbo Button pressed as turbo on P1's port while [down], as a physical press of it. */
     fun holdTurbo(down: Boolean) {
         if (down) {
             if (heldTurbo != null) return
             val button = host.turboButton
             heldTurbo = button
-            sendJobKey(button, down = true, turbo = true)
+            sendJobKey(button, down = true, HoldTurbo, turbo = true)
         } else {
-            heldTurbo?.let { sendJobKey(it, down = false) }
+            heldTurbo?.let { sendJobKey(it, down = false, HoldTurbo) }
             heldTurbo = null
         }
     }
@@ -809,7 +838,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     fun releaseAllGameInput() {
         // Port 0 keeps its folded stick d-pad state; the other players' ports are released in full.
         val p0 = inputs[0]
-        p0.sent.clear(); padSent.clear()
+        p0.sent.clear(); padSent.clear(); keyHolds.clear(); heldSent.clear()
         p0.triggers.releaseAll()
         p0.selectHeld = false
         p0.startHeld = false
@@ -858,6 +887,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
     /** Lets go of everything [port] held in the core: its keys, directions, sticks and DC or GameCube analog triggers. */
     fun releasePort(port: Int) {
         inputs[port].reset()
+        keyHolds.clear(port)
+        heldSent.keys.removeAll { it.first == port }
         if (port == 0) releaseShortcuts()   // P1's pad went: a SELECT or Hold FF held on it must not stay held
         val view = host.retroView ?: return
         RELEASED_BUTTONS.forEach { b -> PadKeymap.keyCodeFor(b)?.let { view.sendKeyEvent(KeyEvent.ACTION_UP, it, port) } }
@@ -940,8 +971,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
             val code = if (host.isN64) N64Input.toRunner(btn, PadKeymap.keyCodeFor(btn) ?: 0)
                 else PadKeymap.keyCodeFor(host.padMap.sends(btn))
             if (code == null || code == 0) return
-            val sent = if (down) padSent.down(btn, code) else padSent.up(btn, code)
-            view.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent, turbo = down && (turbo || turboPress(btn, 0)))
+            val sent = if (down) padSent.down(btn to turbo, code) else padSent.up(btn to turbo, code)
+            sendHeld(0, sent, PadHold(btn, turbo), down, turbo = turbo || turboPress(btn, 0))
         }
     }
 
@@ -1198,7 +1229,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         }
         // By letter (or by position on positional consoles) through the console's pad map; N64 by name ([runnerKey]).
         // Turbo goes by the physical button, whatever job the mapping gives it.
-        runnerKey(event, keyCode, mapped, port)?.let { host.retroView?.sendKeyEvent(event.action, it, port, turboPress(button, port)) }
+        runnerKey(event, keyCode, mapped, port)?.let { sendHeld(port, it, KeyHold(event.deviceId, keyCode), down = true, turboPress(button, port)) }
         return true
     }
 
@@ -1242,10 +1273,16 @@ internal class GameInputRouter(private val host: GameInputHost) {
             if (!routeWiiu(b, down = false)) return true
         }
         // By letter (or by position on positional consoles) through the console's pad map; N64 by name ([runnerKey]).
-        runnerKey(event, keyCode, mapped, port)?.let { host.retroView?.sendKeyEvent(event.action, it, port) }
+        runnerKey(event, keyCode, mapped, port)?.let { sendHeld(port, it, KeyHold(event.deviceId, keyCode), down = false) }
         return true
     }
 }
+
+/** The holders of a core key ([KeyHolds]): an on-screen button ([turbo]: its turbo cap), a hardware key, an axis trigger, Hold Turbo. */
+private data class PadHold(val button: NxButton, val turbo: Boolean)
+private data class KeyHold(val deviceId: Int, val keyCode: Int)
+private data class AxisHold(val trigger: NxButton, val port: Int)
+private data object HoldTurbo
 
 /** [map] as the pad's keys follow it: the [locked] keys on their own jobs ([ButtonMap.keeping]). */
 internal fun inputMap(map: ButtonMap, locked: Set<MapKey>): ButtonMap = map.keeping(locked)

@@ -156,7 +156,7 @@ internal class ControlBindingsController(
     fun turboRows(): List<SettingsRow> {
         val set = shortcutSet()
         val stored = turboValues()
-        val values = TurboOptions.table.map { o ->
+        val values = TurboOptions.rows(null).map { o ->
             SettingsRow(SettingsKind.TURBO_VALUE, o.label, o.labelOf(stored.values[o.key] ?: o.default), turboKey = o.key)
         }
         val reset = SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL)

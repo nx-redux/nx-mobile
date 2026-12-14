@@ -3,18 +3,31 @@ package com.nxredux.mobile.options
 import com.nxredux.mobile.ui.nx.NxButton
 
 /**
- * Turbo fire's values, for every console, as RetroArch's Turbo Button, Turbo Period and Turbo Duty Cycle: the button
- * the Hold Turbo shortcut fires, the frames one turbo press and release take, and how many of them the button is
- * pressed (Half Period: half, rounded down). Set app-wide, a console's or game's own over them ([TurboValues]), and
- * applied live. Compact rows, as [SpeedOptions].
+ * Turbo fire's values, for every console, as RetroArch's Turbo Button (here Hold Turbo Button), Turbo Period and
+ * Turbo Duty Cycle: the button the Hold Turbo shortcut fires, the frames one turbo press and release take, and how many
+ * of them the button is pressed (Half Period: half, rounded down). Set app-wide, an emulator's or game's own over them
+ * ([TurboValues]), and applied live. Compact rows, as [SpeedOptions].
  */
 object TurboOptions {
     const val BUTTON = "nx_turbo_button"
     const val PERIOD = "nx_turbo_period"
     const val DUTY_CYCLE = "nx_turbo_duty_cycle"
     const val HALF_PERIOD = "Half Period"
+    const val SOURCE = "nx_turbo_source"
+    const val SOURCE_EMULATOR = "Emulator"
+    const val SOURCE_APP = "App"
 
-    /** The Turbo Button's values, named as the Toggle Turbo shortcuts name them. */
+    /**
+     * The buttons an emulator fires turbo with itself (gambatte, gpSP and mGBA read RetroPad X / Y as Turbo A / B, mGBA
+     * also L2 / R2 as Turbo L / R; gpSP's R2 is its fast-forward), each with the button it pulses; empty for one without.
+     */
+    fun coreTurbo(tag: String?): Map<NxButton, NxButton> = when (tag) {
+        "GB", "GBC", "SGB", "GBA" -> mapOf(NxButton.X to NxButton.A, NxButton.Y to NxButton.B)
+        "MGBA" -> mapOf(NxButton.X to NxButton.A, NxButton.Y to NxButton.B, NxButton.L2 to NxButton.L1, NxButton.R2 to NxButton.R1)
+        else -> emptyMap()
+    }
+
+    /** The Hold Turbo Button's values, named as the Toggle Turbo shortcuts name them. */
     internal val buttons = linkedMapOf(
         "A" to NxButton.A, "B" to NxButton.B, "X" to NxButton.X, "Y" to NxButton.Y,
         "L" to NxButton.L1, "L2" to NxButton.L2, "R" to NxButton.R1, "R2" to NxButton.R2,
@@ -32,11 +45,16 @@ object TurboOptions {
 
     private fun frames(n: Int) = if (n == 1) "1 frame" else "$n frames"
 
-    /** The value rows, in the order every turbo page lists them. */
+    /** The value rows, in the order every turbo page lists them; [rows] picks a console's. */
     val table: List<FrontendOption> = listOf(
         FrontendOption(
-            BUTTON, "Turbo Button", buttons.keys.toList(), DEFAULT_BUTTON,
+            BUTTON, "Hold Turbo Button", buttons.keys.toList(), DEFAULT_BUTTON,
             "The button the Hold Turbo shortcut fires\nrepeatedly while held. This button itself\nstays a normal one.",
+            visual = false,
+        ),
+        FrontendOption(
+            SOURCE, "TA / TB Turbo", listOf(SOURCE_EMULATOR, SOURCE_APP), SOURCE_EMULATOR,
+            "Who fires the pad's turbo buttons: the\nemulator at its own speed, or the app at\nTurbo Period and Turbo Duty Cycle.",
             visual = false,
         ),
         FrontendOption(
@@ -53,6 +71,19 @@ object TurboOptions {
 
     /** The row stored as [key]; null for any other key. */
     fun row(key: String): FrontendOption? = table.firstOrNull { it.key == key }
+
+    /** The row stored as [key] as [tag]'s page offers it ([rows]); null when that page has no such row. */
+    fun row(key: String, tag: String?): FrontendOption? = rows(tag).firstOrNull { it.key == key }
+
+    /**
+     * The value rows [tag]'s turbo page lists (null: the app-wide page): TA / TB Turbo only where the core has its own
+     * turbo ([coreTurbo]), whose buttons leave Hold Turbo Button's choices, as turbo of a turbo button.
+     */
+    fun rows(tag: String?): List<FrontendOption> {
+        val core = coreTurbo(tag)
+        if (core.isEmpty()) return table.filter { it.key != SOURCE }
+        return table.map { o -> if (o.key == BUTTON) o.copy(values = o.values.filter { buttons[it] !in core }) else o }
+    }
 }
 
 /**
@@ -94,13 +125,15 @@ data class TurboValues(val values: Map<String, String> = emptyMap()) {
 }
 
 /**
- * Turbo fire as the game reads it: the cadence, pressed the first [pressedFrames] of every [period] frames, and the
- * [button] Hold Turbo fires.
+ * Turbo fire as the game reads it: the cadence, pressed the first [pressedFrames] of every [period] frames, the
+ * [button] Hold Turbo fires, and who fires the core's own turbo buttons ([appTurbo]).
  */
 data class TurboSettings(
     val period: Int = TurboOptions.DEFAULT_PERIOD,
     val pressedFrames: Int = period / 2,
     val button: NxButton = TurboOptions.buttons.getValue(TurboOptions.DEFAULT_BUTTON),
+    /** TA / TB Turbo is App: the core's own turbo buttons ([TurboOptions.coreTurbo]) fire the app's turbo instead. */
+    val appTurbo: Boolean = false,
 ) {
     companion object {
         /** From saved [values]; anything unknown is the default. */
@@ -109,7 +142,7 @@ data class TurboSettings(
                 ?: TurboOptions.DEFAULT_PERIOD
             val duty = values[TurboOptions.DUTY_CYCLE]?.toIntOrNull()?.takeIf { it in TurboOptions.dutyCycles }
             val button = TurboOptions.buttons[values[TurboOptions.BUTTON]] ?: TurboOptions.buttons.getValue(TurboOptions.DEFAULT_BUTTON)
-            return TurboSettings(period, duty ?: period / 2, button)
+            return TurboSettings(period, duty ?: period / 2, button, values[TurboOptions.SOURCE] == TurboOptions.SOURCE_APP)
         }
     }
 }

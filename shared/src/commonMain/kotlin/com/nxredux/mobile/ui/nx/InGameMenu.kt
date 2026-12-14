@@ -980,7 +980,7 @@ private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, inP
 private val NONE_HINT = Hint(NxButton.X, "None")
 
 /**
- * An Options → Shortcuts or Turbo row: waiting for a press, only B Cancel (every other key is the press); a bind row's
+ * A Controls → Shortcuts or Turbo row: waiting for a press, only B Cancel (every other key is the press); a bind row's
  * A Bind, a touch button's or turbo [value]'s Change and Choose; then X None (a value: X Info while [infoTruncated])
  * and Y Default (back to Controls → Shortcuts or Turbo).
  */

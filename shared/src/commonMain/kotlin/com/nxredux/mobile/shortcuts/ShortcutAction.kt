@@ -1,5 +1,6 @@
 package com.nxredux.mobile.shortcuts
 
+import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.ui.nx.NxButton
 
 /**
@@ -32,7 +33,7 @@ enum class ShortcutAction(
     TOGGLE_TURBO_L2("Toggle Turbo L2", "toggle_turbo_l2", false, turbo = NxButton.L2),
     TOGGLE_TURBO_R("Toggle Turbo R", "toggle_turbo_r", false, turbo = NxButton.R1),
     TOGGLE_TURBO_R2("Toggle Turbo R2", "toggle_turbo_r2", false, turbo = NxButton.R2),
-    /** Fires the game's Turbo Button ([com.nxredux.mobile.options.TurboSettings.button]) as turbo while held. */
+    /** Fires the game's Hold Turbo Button ([com.nxredux.mobile.options.TurboSettings.button]) as turbo while held. */
     HOLD_TURBO("Hold Turbo", "hold_turbo", false);
 
     /** A turbo fire action: a Toggle Turbo or Hold Turbo. */
@@ -47,6 +48,12 @@ enum class ShortcutAction(
 
     companion object {
         fun fromKey(key: String): ShortcutAction? = entries.firstOrNull { it.key == key }
+
+        /** The Toggle Turbo actions [tag]'s pages offer: none for a button its core already fires as turbo ([TurboOptions.coreTurbo]). */
+        fun turboToggles(tag: String?): List<ShortcutAction> {
+            val core = TurboOptions.coreTurbo(tag)
+            return entries.filter { it.turbo != null && it.turbo !in core }
+        }
     }
 }
 

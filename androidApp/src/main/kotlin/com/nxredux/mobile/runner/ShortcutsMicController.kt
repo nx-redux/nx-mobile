@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
 import com.nxredux.mobile.options.TurboSettings
+import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.shortcuts.ClaimedInput
@@ -49,7 +50,7 @@ internal interface ShortcutsMicHost : GameScreenHost {
     fun loadFromSlot(slot: Int)
     /** Shows [text] over the picture for [ms]. */
     fun showNotice(text: String, ms: Long)
-    /** Presses the game's Turbo Button as turbo while [down]; the release lets go of what the press pressed. */
+    /** Presses the game's Hold Turbo Button as turbo while [down]; the release lets go of what the press pressed. */
     fun holdTurbo(down: Boolean)
     /** The game's frontend values: its Game Settings → Audio → Mic button ([AudioOptions.MIC_BUTTON]) among them. */
     val frontendValues: Map<String, String>
@@ -131,6 +132,12 @@ internal class ShortcutsMicController(
             setSession(netplay = netplay)
         } else null
         turbo = TurboControl().apply { setSession(netplay = netplay) }
+        coreTurbo = TurboOptions.coreTurbo(tag)
+        coreTurboCodes = coreTurbo.entries.mapNotNull { (from, to) ->
+            val f = PadKeymap.keyCodeFor(from) ?: return@mapNotNull null
+            val t = PadKeymap.keyCodeFor(to) ?: return@mapNotNull null
+            f to t
+        }.toMap()
         shortcutBase = Shortcuts.decodeBase(host.settings.shortcuts)
         shortcutClaimed = ConsoleHotkeys.claimed(tag)
         turboBase = TurboValues.decode(host.settings.turbo)
@@ -160,7 +167,8 @@ internal class ShortcutsMicController(
             return
         }
         action.turbo?.let { button ->
-            if (down) toggleTurbo(action, button)
+            // The core already fires this button as turbo: the pages offer no such toggle, an app-wide binding does nothing.
+            if (down && button !in coreTurbo) toggleTurbo(action, button)
             return
         }
         if (action == ShortcutAction.HOLD_TURBO) {
@@ -178,6 +186,19 @@ internal class ShortcutsMicController(
 
     /** Whether [button]'s presses fire turbo now (its Toggle Turbo shortcut turned it on). */
     fun isTurbo(button: NxButton): Boolean = button in turbo.buttons
+
+    // The game's core turbo buttons ([TurboOptions.coreTurbo]) and their keycodes, each with the one it pulses.
+    private var coreTurbo: Map<NxButton, NxButton> = emptyMap()
+    private var coreTurboCodes: Map<Int, Int> = emptyMap()
+
+    /** The button Hold Turbo fires: a core turbo button set as Hold Turbo Button fires the button it pulses. */
+    val holdTurboButton: NxButton get() = turboSettings.button.let { coreTurbo[it] ?: it }
+
+    /**
+     * The core turbo buttons' keycodes the app fires as turbo instead, each with the keycode it pulses: only while TA / TB
+     * Turbo is App and turbo may fire (netplay leaves them to the core, the same on both sides).
+     */
+    val appTurboCodes: Map<Int, Int> get() = if (coreTurboCodes.isNotEmpty() && turbo.allowed && turboSettings.appTurbo) coreTurboCodes else emptyMap()
 
     private fun toggleTurbo(action: ShortcutAction, button: NxButton) {
         val on = turbo.toggle(button) ?: return
@@ -254,6 +275,11 @@ internal class ShortcutsMicController(
         val speed = host.speed
         val before = touchShortcuts.value.keys
         touchShortcuts.value = visibleTouchShortcuts(effectiveShortcuts, speed.output, speed.inSession, rewind = speed.rewindShown, turbo = turbo.buttons)
+        // A held button that went or changed never sends its release: a Hold Turbo or Hold Rewind must not stick.
+        touchHeld.entries.filter { (slot, action) -> touchShortcuts.value[slot]?.action != action }.forEach { (slot, action) ->
+            touchHeld.remove(slot)
+            onShortcut(action, false)
+        }
         padLayout.refreshSkinShortcuts()
         dual.refreshDualPanel()   // its touch buttons' tiles
         // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again.
