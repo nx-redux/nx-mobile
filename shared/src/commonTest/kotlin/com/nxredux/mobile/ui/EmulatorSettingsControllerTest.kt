@@ -855,7 +855,7 @@ class EmulatorSettingsControllerTest {
         assertEquals(
             // gpSP fires X / Y as turbo itself: who fires them is asked, and they get no toggle.
             listOf(ShortcutAction.HOLD_TURBO.label) + TurboOptions.table.map { it.label } +
-                listOf("A", "B", "L", "R").map { "Toggle Turbo $it" },
+                listOf("A", "B", "L", "L2", "R", "R2").map { "Toggle Turbo $it" },
             options(state).rows.map { emulatorTouchRow(it).label },
         )
         assertEquals(EmulatorRow.TurboBind(ShortcutAction.HOLD_TURBO, "R1", inherited = true), turboBind(state, ShortcutAction.HOLD_TURBO))

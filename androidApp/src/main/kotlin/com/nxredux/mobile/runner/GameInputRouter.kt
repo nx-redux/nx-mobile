@@ -169,6 +169,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
 
     /** Who holds each core key: a release lets go only once no other press still holds it. */
     private val keyHolds = KeyHolds()
+    /** The code each held press went as, by (port, code, holder). */
+    private val heldSent = HashMap<Triple<Int, Int, Any>, Int>()
 
     /**
      * [code] pressed or released on [port] by [holder], through [keyHolds]. A core turbo button the app fires
@@ -176,9 +178,18 @@ internal class GameInputRouter(private val host: GameInputHost) {
      */
     private fun sendHeld(port: Int, code: Int, holder: Any, down: Boolean, turbo: Boolean = false) {
         val view = host.retroView ?: return
-        val pulsed = host.appTurboCodes[code]
-        val sent = pulsed ?: code
-        val sends = if (down) keyHolds.press(port, sent, holder, turbo || pulsed != null) else keyHolds.release(port, sent, holder)
+        // The release goes where its press went, though App turbo may have turned on or off in between (a link session ends).
+        val hold = Triple(port, code, holder)
+        val sent: Int
+        val sends = if (down) {
+            val pulsed = host.appTurboCodes[code]
+            sent = pulsed ?: code
+            heldSent[hold] = sent
+            keyHolds.press(port, sent, holder, turbo || pulsed != null)
+        } else {
+            sent = heldSent.remove(hold) ?: code
+            keyHolds.release(port, sent, holder)
+        }
         sends.forEach { view.sendKeyEvent(if (it.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent, port, it.turbo) }
     }
 
@@ -827,7 +838,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     fun releaseAllGameInput() {
         // Port 0 keeps its folded stick d-pad state; the other players' ports are released in full.
         val p0 = inputs[0]
-        p0.sent.clear(); padSent.clear(); keyHolds.clear()
+        p0.sent.clear(); padSent.clear(); keyHolds.clear(); heldSent.clear()
         p0.triggers.releaseAll()
         p0.selectHeld = false
         p0.startHeld = false
@@ -877,6 +888,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     fun releasePort(port: Int) {
         inputs[port].reset()
         keyHolds.clear(port)
+        heldSent.keys.removeAll { it.first == port }
         if (port == 0) releaseShortcuts()   // P1's pad went: a SELECT or Hold FF held on it must not stay held
         val view = host.retroView ?: return
         RELEASED_BUTTONS.forEach { b -> PadKeymap.keyCodeFor(b)?.let { view.sendKeyEvent(KeyEvent.ACTION_UP, it, port) } }

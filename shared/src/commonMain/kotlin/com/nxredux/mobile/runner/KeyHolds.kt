@@ -26,7 +26,7 @@ class KeyHolds {
         return sends(wasPlain, wasTurbo, h)
     }
 
-    /** [holder] lets go of [code] on [port]; a key nothing tracked is released anyway, as before there was tracking. */
+    /** [holder] lets go of [code] on [port]; a key nothing tracked is released anyway. */
     fun release(port: Int, code: Int, holder: Any): List<Send> {
         val key = port to code
         val h = held[key] ?: return listOf(Send(down = false))

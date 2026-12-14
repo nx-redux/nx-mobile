@@ -52,7 +52,8 @@ class TurboOptionsTest {
         val choices = { tag: String? -> TurboOptions.row(TurboOptions.BUTTON, tag)!!.values }
         assertEquals(listOf("A", "B", "X", "Y", "L", "L2", "R", "R2"), choices("NES"))
         assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("GB"))
-        assertEquals(listOf("A", "B", "L", "R"), choices("GBA"))
+        assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("GBA"))
+        assertEquals(listOf("A", "B", "L", "R"), choices("MGBA"))
     }
 
     @Test fun rowsAreCompact() {

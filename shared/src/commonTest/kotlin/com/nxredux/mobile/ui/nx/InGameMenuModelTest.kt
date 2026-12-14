@@ -3394,11 +3394,11 @@ class InGameMenuModelTest {
         val m = turbo(tag = "GBA")
         assertEquals(
             listOf("Hold Turbo", "Hold Turbo Button", "TA / TB Turbo", "Turbo Period", "Turbo Duty Cycle") +
-                listOf("A", "B", "L", "R").map { "Toggle Turbo $it" },
+                listOf("A", "B", "L", "L2", "R", "R2").map { "Toggle Turbo $it" },
             m.state.page.rows.map { it.label },
         )
         assertEquals("Emulator (default)", m.row("TA / TB Turbo").valueLabel)
-        assertEquals(listOf("A", "B", "L", "R"), m.row("Hold Turbo Button").choices)
+        assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), m.row("Hold Turbo Button").choices)
         m.selectRow("TA / TB Turbo")
         assertEquals(MenuEffect.TurboChanged(TurboValues(mapOf(TurboOptions.SOURCE to TurboOptions.SOURCE_APP))), m.stepRow(1))
         assertEquals("App", m.row("TA / TB Turbo").valueLabel)
