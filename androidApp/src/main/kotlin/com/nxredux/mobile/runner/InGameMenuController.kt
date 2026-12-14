@@ -53,7 +53,6 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.LocalHintGlyphs
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalWindowSize
@@ -385,7 +384,6 @@ internal class InGameMenuController(
                     LocalWindowSize provides window, LocalInSkin provides (skinGlass != null), LocalControllerConnected provides connected,
                     // No controller and no skin round the menu (its picture full screen): no pad to press hints with.
                     LocalInGameTouchOnly provides (footerModeFor(connected, padVisible = skinGlass != null) == FooterMode.BUTTONS),
-                    LocalNxOptionText provides host.settings.optionTextSize.ofListLabel,   // Appearance → Text size
                 ) {
                 // In the glass: the camera cutout reaches into it only as far as it runs past the glass's top (and
                 // a bottom one past its bottom), so the part outside is taken off before the menu pads by it.

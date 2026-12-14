@@ -24,7 +24,7 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     SYSTEM_BUTTONS, SYSTEM_BUTTON_BIND,
     // Emulation -> GPU driver ([GPU_DRIVER] opens it): a driver to use (System driver or an installed one), and Add driver.
     GPU_DRIVER_ITEM, GPU_DRIVER_ADD,
-    LAYOUT_HOME, LAYOUT_GAMES_TAB, LAYOUT_CONSOLES, LAYOUT_COLLECTIONS, LAYOUT_TOOLS, LAYOUT_TOP_ROW, LAYOUT_BUTTON_HINTS, LAYOUT_SWITCHER, TEXT_SIZE,
+    LAYOUT_HOME, LAYOUT_GAMES_TAB, LAYOUT_CONSOLES, LAYOUT_COLLECTIONS, LAYOUT_TOOLS, LAYOUT_TOP_ROW, LAYOUT_BUTTON_HINTS, LAYOUT_SWITCHER,
     // Layouts → Top row → Tabs; an Info group's Show / Hide of one element ([SettingsRow.info]).
     TAB_WORDS, TAB_NAME, INFO_SHOWN,
     // Layouts → Top row's Recent and Search icons; a Page title group's Show / Hide of one part ([SettingsRow.title]).

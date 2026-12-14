@@ -8,8 +8,8 @@ import androidx.compose.ui.unit.sp
  * The one set of text sizes outside the main menu's own layouts (Home, Grid, Carousel, Backdrop, the pad). Each role's
  * factor is defined here once; pages ask for a role, never multiply a size themselves.
  *
- * Most roles are a share of the **list label** ([listLabel]: 62% of the target row pitch, [NxListPitch] under
- * Appearance → Text size, never of the rows a list's height fits, so it is the same in either orientation): the
+ * Most roles are a share of the **list label** ([listLabel]: 62% of the target row pitch, [NxListPitch],
+ * never of the rows a list's height fits, so it is the same in either orientation): the
  * headline above it, the secondary text one [STEP] below it, a caption two steps below. The page
  * title, the hint bar, the pad's labels and the in-game notices are fixed; the modal and in-game
  * message texts are fixed. No page text is a share of the screen height.
@@ -76,17 +76,17 @@ object NxTextSizes {
 }
 
 /**
- * A modal's text sizes under Appearance → Text size ([nxTextScale]) and, as every list's text, Android's font size (held
- * by [NxTheme]): [NxTextSizes.modalText] and its siblings at Large.
+ * A modal's text sizes under Android's font size, as every list's text (held by [NxTheme]): [NxTextSizes.modalText]
+ * and its siblings.
  */
 @androidx.compose.runtime.Composable
-internal fun nxModalText(): TextUnit = NxTextSizes.modalText * nxTextScale()
+internal fun nxModalText(): TextUnit = NxTextSizes.modalText
 
 @androidx.compose.runtime.Composable
-internal fun nxModalSmall(): TextUnit = NxTextSizes.modalSmall * nxTextScale()
+internal fun nxModalSmall(): TextUnit = NxTextSizes.modalSmall
 
 @androidx.compose.runtime.Composable
-internal fun nxModalButton(): TextUnit = NxTextSizes.modalButton * nxTextScale()
+internal fun nxModalButton(): TextUnit = NxTextSizes.modalButton
 
 @androidx.compose.runtime.Composable
-internal fun nxDialogBody(): TextUnit = NxTextSizes.dialogBody * nxTextScale()
+internal fun nxDialogBody(): TextUnit = NxTextSizes.dialogBody

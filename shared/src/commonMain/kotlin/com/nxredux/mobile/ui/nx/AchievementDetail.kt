@@ -56,7 +56,7 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val bounded = maxHeight.value.isFinite()
-        val label = nxListLabelSize() * nxTextScale()   // Appearance → Text size
+        val label = nxListLabelSize()
         val name = NxTextSizes.headline(label)
         val body = NxTextSizes.secondary(label)
         val padV = 8.dp

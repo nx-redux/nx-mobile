@@ -138,7 +138,7 @@ fun NxRichList(
     NxKeepSelectedInView(listState, selectedIndex, rows.size, edgeMargin)
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val listPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val listPitch = NxListPitch
         val fixedPx = rowPitch?.let { with(density) { it.roundToPx() } }?.coerceAtLeast(1)
         val count = if (fixedPx != null) maxOf(1, with(density) { maxHeight.roundToPx() } / fixedPx) else nxRichRowCountFor(maxHeight, listPitch)
         // Whole-px rows and a list of exactly [count] of them, so it rests on whole rows ([nxRowsSlotPx]); with [rowPitch]

@@ -60,7 +60,7 @@ fun NxDetailListBody(
     // the rows from the bottom (the landscape split, pinned, action and title rows are a whole page's).
     LocalSettingsBlock.current?.let { block ->
         val header: (@Composable () -> Unit)? = if (details.isEmpty()) null else ({
-            val size = NxTextSizes.secondary(NxTextSizes.listLabel(NxListPitch) * nxTextScale())
+            val size = NxTextSizes.secondary(NxTextSizes.listLabel(NxListPitch))
             Text(
                 details.joinToString("\n"), color = colors.hint, fontFamily = font, fontSize = size, lineHeight = size * 1.35f,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset()).padding(bottom = 6.dp),
@@ -80,18 +80,18 @@ fun NxDetailListBody(
         val cap = if (landscape && landscapeWidth < 1f) Modifier.widthIn(max = maxWidth * landscapeWidth) else Modifier
         val inset = nxListInset()   // the list's row-label inset, so title and details line up with the labels
         // Sized from the row labels, not the screen height, so a tall display does not blow the details up.
-        val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val pitch = NxListPitch
         val label = nxListLabelSize(pitch)
         // The headline and lines from the fixed pitch, not this body's: a page under the on-screen pad (a shorter body,
         // fewer and taller rows) words them at the same size as one without it.
-        val detailLabel = NxTextSizes.listLabel(NxListPitch) * nxTextScale()   // Appearance → Text size
+        val detailLabel = NxTextSizes.listLabel(NxListPitch)
         val headlineSize = NxTextSizes.headline(detailLabel)
         val dimSize = NxTextSizes.secondary(detailLabel)
         // Rows at the body's pitch, not one fitted to what the details leave, so one detail line more or less never
         // changes the pitch or text size. Rows that fit show whole; more scroll, fading at the edge more is that way
         // ([nxScrollFade]). With details the list starts a fixed gap under them; without, it is centred in the space. An
         // options list that fits is only as tall as its rows.
-        val listPitch = bodyHeight / nxRowCountFor(bodyHeight, pitch)   // options rows are list rows (Text size already in the pitch)
+        val listPitch = bodyHeight / nxRowCountFor(bodyHeight, pitch)   // options rows are list rows
         // An options page with no details lays out its title as the titled lists do ([NxTitledBody]), its rows at the top under it.
         val balanced = rowKind == NxRowKind.OPTIONS && details.isEmpty()
         // Options rows, and any page's rows under details, sit at the top of the list area.

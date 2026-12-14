@@ -31,7 +31,6 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxListPitch
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.nxTextScale
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -131,7 +130,7 @@ internal fun SetupBlockPage(
 ) {
     val shown = buttons.coerceIn(0, rows.size)
     val list = rows.dropLast(shown)
-    val word = NxTextSizes.listLabel(NxListPitch) * nxTextScale()
+    val word = NxTextSizes.listLabel(NxListPitch)
     val listSelected = selected.takeIf { it < list.size } ?: -1
     val plateStart = settingsPlateStart()
     // On a narrow page edge (a pad skin's glass) the pill and its pad ring would reach past the page and be cut: the

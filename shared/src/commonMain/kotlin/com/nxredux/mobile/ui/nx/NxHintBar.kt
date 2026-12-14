@@ -283,10 +283,9 @@ fun NxHintBar(
     val shows = hintBarShowsHints(LocalNxPageTyping.current, always)
     val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
-    // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
-    val scale = nxTextScale()
+    // ~60% of the glyph height; fixed, not screen- or font-scaled.
     val labelSize = nxHintLabelSize()
-    val glyphSize = HINT_GLYPH_SIZE * scale
+    val glyphSize = HINT_GLYPH_SIZE
     // The hints in pad order, each whole or not at all. Too many for the bar (a phone's portrait width with five hints):
     // A Select and B Back go first ([plainHint]), then those that would still run past the right edge, rightmost first.
     // The bar's height is a glyph's whatever is left out.
@@ -360,7 +359,7 @@ internal fun NxHintItem(
 internal fun NxFittedHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
     if (hints.isEmpty()) return
     val glyphs = LocalHintGlyphs.current
-    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val glyphSize = HINT_GLYPH_SIZE
     val labelSize = nxHintLabelSize()
     Layout(
         content = {
@@ -411,7 +410,7 @@ internal fun prioritisedHints(hints: List<Hint>, fit: Int): List<Hint> = hints.t
 internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
     if (hints.isEmpty()) return
     val glyphs = LocalHintGlyphs.current
-    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val glyphSize = HINT_GLYPH_SIZE
     val labelSize = nxHintLabelSize()
     Layout(
         content = {
@@ -433,9 +432,9 @@ internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) ->
     }
 }
 
-/** A hint's label size: [NxTextSizes.hint], scaled by Appearance → Text size; the main menu's tab words share it. */
+/** A hint's label size: [NxTextSizes.hint]; the main menu's tab words share it. */
 @Composable
-internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned() * nxTextScale()
+internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned()
 
 /** A hint every list has, the first to go when a bar's hints don't fit ([NxHintBar]): A "Select" and B "Back". */
 internal fun plainHint(h: Hint): Boolean =

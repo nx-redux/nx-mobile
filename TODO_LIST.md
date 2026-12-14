@@ -1,5 +1,17 @@
 # TODO list
 
+## One text size, Text size removed (chore/remove-text-size): checks and docs owed
+
+Checked on nx_333: Home pixel-identical to the earlier Large build, Tools unchanged, Appearance without Text size, a
+stored Small removed on start.
+
+- [ ] Fold (cover and inner), Nova (both screens, in-game menu), Flip: everything at Large; first setup goes from
+      Welcome to Bottom screen (Nova, Flip) or the folder steps (Fold), B back to Welcome.
+- [ ] Small-screen and Flip checks owed from #314: landscape skin stays left-anchored as hints come and go; 68 dp
+      Tools tiles.
+- [ ] nx-redux-docs: drop Text size from appearance, settings, getting-started (setup's first page), foldables,
+      in-game-menu and the mobile FAQ; mobile release note line.
+
 ## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
 
 - [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info

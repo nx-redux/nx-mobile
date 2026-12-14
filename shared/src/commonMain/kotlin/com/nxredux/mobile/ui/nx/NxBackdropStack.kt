@@ -111,7 +111,7 @@ fun NxBackdropStack(
                     }
                 },
                 overlay = { StackCaption(
-                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = nxCaptionName(CARD_NAME_LARGE).value, infoSp = nxStackInfoSize().value,   // Appearance → Text size
+                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = true, nameSp = CARD_NAME_SIZE, infoSp = nxStackInfoSize().value,
                     alignment = alignment,
                     badge = captionBadge(),
                     upright = stackPortraitFamily(screenW, screenH, portrait),

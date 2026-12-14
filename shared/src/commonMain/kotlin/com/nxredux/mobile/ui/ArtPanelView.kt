@@ -105,7 +105,6 @@ import com.nxredux.mobile.ui.nx.nxKeepRoom
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxTextScale
 import kotlin.math.abs
 
 /** The room above the panel's tab row and under its hints. */
@@ -205,7 +204,7 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
 @Composable
 private fun ArtTabRow(p: ArtPanel, onTab: (Int) -> Unit) {
     val colors = LocalNxColors.current
-    val glyph = HINT_GLYPH_SIZE * nxTextScale()
+    val glyph = HINT_GLYPH_SIZE
     val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
         p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER, underline = false,
@@ -490,7 +489,7 @@ private fun InUseBadge(modifier: Modifier) {
     val colors = LocalNxColors.current
     Text(
         "In use", modifier.background(colors.accent, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
-        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp * nxTextScale(), maxLines = 1, softWrap = false,
+        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false,
     )
 }
 
@@ -515,7 +514,7 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
     val rows = if (consoles != null) ScraperSystems.searchConsoles.map { NxRow(it.name) }
     else g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
     val focus = consoles ?: g.focus
-    val rowHeight = PICK_ROW * nxTextScale()
+    val rowHeight = PICK_ROW
     val content = rowHeight * rows.size
     // The list gets what the screen leaves once the card's frame, caption, header lines and hints are counted, so the
     // card never scrolls as a whole: only the list does, and it keeps the selection clear of its fade.
@@ -593,6 +592,6 @@ private fun SourceRow(g: GamePick, onHint: (NxButton) -> Unit) {
                 )
             }
         }
-        if (g.sources.size > 1 && shoulders != PanelShoulders.NONE) Shoulders(shoulders, HINT_GLYPH_SIZE * nxTextScale(), colors.inkDim)
+        if (g.sources.size > 1 && shoulders != PanelShoulders.NONE) Shoulders(shoulders, HINT_GLYPH_SIZE, colors.inkDim)
     }
 }

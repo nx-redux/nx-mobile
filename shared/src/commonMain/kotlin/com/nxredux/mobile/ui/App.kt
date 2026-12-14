@@ -151,7 +151,6 @@ import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.NxDefaults
 import com.nxredux.mobile.ui.nx.NxBackdropPicture
 import com.nxredux.mobile.ui.nx.backdropPictureTarget
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.NxHelpText
 import com.nxredux.mobile.ui.nx.NxSettingInfoPopup
 import com.nxredux.mobile.ui.nx.NxSettingPicker
@@ -374,11 +373,11 @@ private fun ReleaseUndrawnPictures(state: AppState) {
 /**
  * The settings the launcher screens' look reads: Appearance → Accent and Secondary accent ([colors]; Auto follows the
  * accent), Layouts → Button hints, Home stats, the Netplay hint and the other Layouts switches ([toggles]) (the chrome,
- * [launcherChromeFor]), and Appearance → Text size ([optionText]).
+ * [launcherChromeFor]).
  */
 internal data class MenuLook(
     val colors: NxColors, val buttonHints: Boolean, val homeStats: Boolean,
-    val netplayHint: Boolean, val optionText: Float, val unselectedArt: UnselectedArt = UnselectedArt.DEFAULT,
+    val netplayHint: Boolean, val unselectedArt: UnselectedArt = UnselectedArt.DEFAULT,
     val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT, val toggles: LayoutToggles = LayoutToggles.ALL,
 )
 
@@ -391,7 +390,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
         val st = state.settings
         MenuLook(
             colors, st.menuButtonHints, st.menuHomeStats,
-            st.showNetplayHint, st.optionTextSize.ofListLabel, st.unselectedArt, st.appIconStyle,
+            st.showNetplayHint, st.unselectedArt, st.appIconStyle,
             layoutToggles(
                 st.infoHidden, st.titleHidden, st.menuTabWords, st.menuRecentIcon, st.menuSearchIcon, st.menuTabName,
                 st.gameListLayoutOptions, st.gameListAchievementsPanel,
@@ -403,7 +402,7 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
 /**
  * The CompositionLocals every launcher screen reads, for the main window's [App] and the second display's
  * [MenuTopScreen] alike: the [footer] mode, the launcher chrome ([launcherChromeFor] from [look] and [footer]), the
- * [touchscreen], whether a physical [controller] is connected, the app icons and the option text size.
+ * [touchscreen], whether a physical [controller] is connected and the app icons.
  */
 @Composable
 internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, controller: Boolean, content: @Composable () -> Unit) {
@@ -421,7 +420,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
         LocalPromptKeyboard provides keyboard,
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,
-        LocalAppIcons provides state.appIcons, LocalNxOptionText provides look.optionText, LocalDialogFocus provides state.dialogFocus,
+        LocalAppIcons provides state.appIcons, LocalDialogFocus provides state.dialogFocus,
         LocalUnselectedArt provides look.unselectedArt, LocalAppIconStyle provides look.appIconStyle,
         LocalDualMenu provides state.dualMenu.collectAsState().value,
         content = content,

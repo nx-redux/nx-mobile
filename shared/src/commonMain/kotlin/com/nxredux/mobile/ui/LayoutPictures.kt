@@ -81,8 +81,6 @@ import com.nxredux.mobile.ui.nx.NxOptionsSidePad
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxOptionsList
 import com.nxredux.mobile.ui.nx.nxOptionsFitHeight
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
-import com.nxredux.mobile.ui.nx.nxOptionsRowHeight
 import com.nxredux.mobile.ui.nx.NxListPitch
 import com.nxredux.mobile.ui.nx.NxPageTitle
 import com.nxredux.mobile.ui.nx.NxTextSizes
@@ -304,7 +302,7 @@ internal fun LayoutPreviewPage(
     // [rowsMax]: the most the touch rows may take, so the picture under them keeps its room (they scroll past it).
     val text: @Composable (Modifier, Dp, NxListFooter?) -> Unit = { cap, rowsMax, footer -> Column(cap) {
         // The value rows, as the formats step draws them ("< value >" while selected); on a short page they scroll.
-        val optionPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val optionPitch = NxListPitch
         if (touchRows != null) touchRows(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = rowsMax), footer)
         else NxOptionsList(
             rows, selected.takeIf { it < rows.size } ?: -1, onSelect, onRow, rowHeight = optionPitch, listText = NxTextSizes.listLabel(optionPitch),
@@ -339,7 +337,7 @@ internal fun LayoutPreviewPage(
                 }
                 else Column {
                     // No touch rows: the options rows, the picture under them.
-                    val optionPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+                    val optionPitch = NxListPitch
                     NxOptionsList(
                         rows, selected.takeIf { it < rows.size } ?: -1, onSelect, onRow, rowHeight = optionPitch, listText = NxTextSizes.listLabel(optionPitch),
                         modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(nxOptionsFitHeight(rows, optionPitch)),

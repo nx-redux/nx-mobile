@@ -225,21 +225,6 @@ enum class GridArt(val label: String) {
     }
 }
 
-/** Appearance → Text size: an options row's label as a share of the list label ([ofListLabel]). */
-enum class OptionTextSize(val label: String, val ofListLabel: Float) {
-    LARGE("Large", 0.8f), SMALL("Small", 0.6f);
-
-    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
-    fun step(by: Int): OptionTextSize = entries.stepFrom(this, by)
-
-    companion object {
-        val DEFAULT = LARGE
-
-        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
-        fun fromStored(name: String?): OptionTextSize = entries.firstOrNull { it.name == name } ?: DEFAULT
-    }
-}
-
 /**
  * Layouts → Game Switcher layout: FULL (the default), one game's resume frame at a time; LIST, the
  * recent games as a game list's List, the selected one's resume frame behind it.
@@ -443,10 +428,6 @@ interface AppSettings {
     /** Layouts → Game Switcher layout ([SwitcherLayout.DEFAULT] Full screen). */
     var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.DEFAULT
-        set(value) {}
-    /** Appearance → Text size: the options lists' text ([OptionTextSize.DEFAULT] Large). */
-    var optionTextSize: OptionTextSize
-        get() = OptionTextSize.DEFAULT
         set(value) {}
     /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean

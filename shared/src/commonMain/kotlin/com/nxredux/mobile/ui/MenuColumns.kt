@@ -5,7 +5,7 @@ import com.nxredux.mobile.ui.nx.NX_ROW_HEADER_GAP
 import com.nxredux.mobile.ui.nx.NX_ROW_HEADER_LINE
 import com.nxredux.mobile.ui.nx.NxButton
 
-/** A context menu row's height at Appearance → Text size Large; the rows scale with the text. */
+/** A context menu row's height. */
 internal val MENU_ROW = 28.dp
 
 /** Most items a two-column context menu holds (two full [MODAL_ROWS] columns). */
@@ -25,7 +25,7 @@ internal fun menuListCapPx(availablePx: Int, rowPx: Int): Int = maxOf(MODAL_ROWS
 
 /**
  * A menu column's height in rows: its [rows], a name line ([NX_ROW_HEADER_LINE]) for each of its [names], and the gap
- * ([NX_ROW_HEADER_GAP]) above every name but the one at its top. Text size scales all three alike, so this holds at any size.
+ * ([NX_ROW_HEADER_GAP]) above every name but the one at its top.
  */
 internal fun menuColumnHeight(rows: Int, names: Int): Float =
     rows + names * NX_ROW_HEADER_LINE + (names - 1).coerceAtLeast(0) * (NX_ROW_HEADER_GAP / MENU_ROW)

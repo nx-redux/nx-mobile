@@ -1,7 +1,7 @@
 # Reference screens
 
 Screenshots of agreed layouts, one folder per device or emulator, to compare against when the UI changes. Each emulator
-window is shown on the Mac at the real device's physical size; default text size; Appearance → Unselected art
+window is shown on the Mac at the real device's physical size; Android's default font size; Appearance → Unselected art
 Greyscale, so the unselected items read grey. The rules the layouts follow are in [design-rules.md](design-rules.md).
 
 The `nx_nova/` shots are also onboarding's layout pictures, bundled at 640×480 as

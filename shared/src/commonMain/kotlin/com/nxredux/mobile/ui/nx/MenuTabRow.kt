@@ -96,7 +96,7 @@ internal const val NX_MENU_GLIDE_MS = 240
 fun MenuTabRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier, overArt: Boolean = false, focused: Boolean = false,
     onLongPress: (() -> Unit)? = null, underline: Boolean = false, trailing: (@Composable () -> Unit)? = null,
-    labelSize: TextUnit = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // the words' size: the page title's, or (the bottom tabs) a hint's
+    labelSize: TextUnit = NxTextSizes.pageTitle.pinned(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
     notes: List<String?> = emptyList(),
@@ -241,7 +241,7 @@ internal fun menuTitleStyle(overArt: Boolean = false): TextStyle {
     val shadow = if (overArt) overArtShadow(LocalNxColors.current.background) else null
     return LocalTextStyle.current.let { if (shadow == null) it else it.copy(shadow = shadow) }.copy(
         color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-        fontSize = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // Appearance → Text size
+        fontSize = NxTextSizes.pageTitle.pinned(),
     )
 }
 

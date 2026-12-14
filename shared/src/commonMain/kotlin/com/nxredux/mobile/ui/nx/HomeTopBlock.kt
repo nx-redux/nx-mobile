@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.gametime.GameTimeFormat
@@ -46,10 +45,6 @@ import com.nxredux.mobile.ui.ToolKind
 import com.nxredux.mobile.ui.homeStrip
 import com.nxredux.mobile.ui.homeStripTitle
 import org.jetbrains.compose.resources.painterResource
-
-/** [sp] at Appearance → Text size ([nxTextScale]), as every text on Home. */
-@Composable
-internal fun homeSp(sp: Float): TextUnit = (sp * nxTextScale()).sp
 
 /** Why a row is on Home: its badge's glyph and its name in the top block. */
 enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME }
@@ -239,7 +234,7 @@ internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
 internal fun HomeNameText(
     text: String, color: Color, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
 ) = Text(
-    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(16f), lineHeight = homeSp(20f),
+    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
     maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
     style = CENTRED_LINES,
 )
@@ -324,7 +319,7 @@ internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
 private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     val font = LocalNxFont.current
     @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
-        text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(size), lineHeight = homeSp(size + 4),
+        text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size + 4).sp,
         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier, style = CENTRED_LINES,
     )
     val grey = LocalNxColors.current.hint
