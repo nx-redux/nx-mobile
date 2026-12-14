@@ -58,7 +58,7 @@ fun NxEmptyState(
             // Touch only has no hint bar: the actions are buttons ([emptyStateButtons]).
             // NxHintBar fills its width after our modifier; IntrinsicSize.Max pins that width to the pills themselves.
             if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
-            else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null) {
+            else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
                 NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint)
             }
         }

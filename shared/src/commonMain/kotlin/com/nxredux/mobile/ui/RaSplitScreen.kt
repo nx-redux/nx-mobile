@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,10 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
-import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.NxHintBar
 
 /**
  * The RetroAchievements column browser on a split window ([raSplitView]): the level the user is on ([page], drawn with
@@ -31,8 +27,7 @@ internal fun RaSplitScreen(state: AppState, s: Screen, page: @Composable () -> U
     val panes: @Composable (Float) -> Unit = { share ->
         SplitPanes(
             left = { parent?.let { RaParentPane(state, it) } },
-            // The page's hints start where its list does (the thumbnails' edge) and end on the screen's page inset.
-            right = { CompositionLocalProvider(LocalNxHintBarStart provides nxListInset(), LocalNxHintBarEnd provides nxPageInset().end) { page() } },
+            right = { page() },
             over = { if (s is Screen.RaSettings) RaSettingsDialogs(s, state, state::onButton) },
             leftShare = share,
         )
@@ -59,7 +54,7 @@ internal fun RaPageWithProfile(state: AppState, c: RaController, split: Boolean,
             right = {
                 Column(Modifier.fillMaxSize()) {
                     RaProfilePane(p, Modifier.weight(1f))
-                    HintsBesideWords(SETTINGS_ROOT_HINTS, state::onButton)
+                    NxHintBar(SETTINGS_ROOT_HINTS, onHint = state::onButton)
                 }
             },
             leftShare = share,

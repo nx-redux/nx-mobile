@@ -169,6 +169,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                             LocalNxHintBarStart provides HelpCardPadding,
                             LocalNxHintBarEnd provides HelpCardPadding,
                             LocalNxHintBarHeight provides null,
+                            LocalNxHintBarReach provides 0.dp,
                         ) {
                             NxHintBar(
                                 hints, Modifier.padding(top = 4.dp), scrim = Color.Transparent, always = true,
