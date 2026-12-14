@@ -359,19 +359,21 @@
      "default": "Accurate"
     },
     {
-     "key": "armsx2_mtvu",
-     "label": "MTVU (Multi-Threaded VU1)",
-     "labelCategorized": "MTVU (Multi-Threaded VU1)",
-     "info": "Runs VU1 on its own thread. Large speedup on multi-core CPUs; a small number of games hang with it.",
+     "key": "armsx2_vu1_thread",
+     "label": "VU1 Thread",
+     "labelCategorized": "VU1 Thread",
+     "info": "Runs VU1, the PS2's vector unit, on its own thread. Auto lets the emulator choose for each game; the game database's setting for a game beats On or Off.",
      "values": [
-      "enabled",
-      "disabled"
+      "auto",
+      "on",
+      "off"
      ],
      "labels": [
-      "",
-      ""
+      "Auto",
+      "On",
+      "Off"
      ],
-     "default": "enabled"
+     "default": "auto"
     },
     {
      "key": "armsx2_instant_vu1",
@@ -439,8 +441,34 @@
      "default": "disabled"
     }
    ]
+  },
+  {
+   "key": "input",
+   "label": "Input",
+   "info": "Controller ports and the Multitap.",
+   "items": [
+    {
+     "key": "armsx2_multitap",
+     "label": "Multitap (restart)",
+     "labelCategorized": "Multitap (restart)",
+     "info": "Connects a Multitap to a controller port. Ports are ordered 1A, 1B-1D, 2A, 2B-2D.",
+     "values": [
+      "disabled",
+      "port1",
+      "port2",
+      "both"
+     ],
+     "labels": [
+      "",
+      "Port 1",
+      "Port 2",
+      "Ports 1 and 2"
+     ],
+     "default": "disabled"
+    }
+   ]
   }
  ],
- "soSha256": "a6c58e68437d7571c3e0c7f89ca12c95b8f996ec656468569519055a2b113b3f",
- "probedAt": "2026-11-28"
+ "soSha256": "33f8f92905c458c7d79bfa0067cd019063be750d7dcb4abe6f57ca5b36a1cd17",
+ "probedAt": "2026-12-14"
 }
