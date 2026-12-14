@@ -39,8 +39,8 @@ internal const val HOME_DETAILS_H = 40f
 /** The first grid row's top, a gap under the details' line. */
 internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
 
-/** The top row's height, at the screen's top: lower than the bottom row's, so the name sits nearer the tabs and further from the grid. */
-internal const val HOME_TOP_ROW = 35f
+/** The top row's height, at the screen's top: the bottom row's ([MENU_TAB_ROW_HEIGHT]), so the two bands match. */
+internal const val HOME_TOP_ROW = 44f
 
 /** The room between the name's line and the grid: the selection ring's reach and more. */
 private const val HOME_NAME_GAP = 10f

@@ -134,9 +134,9 @@ class LeftCarouselPlaceTest {
             for (d in listOf(-1f, 1f, 2f, 3f)) assertEquals(p.selBottom, p.itemTop(d) + p.selH * p.scale(d), 1e-3f, "$label at $d")
             assertTrue(p.side >= LEFT_SIDE_MIN - 1e-3f && p.side <= LEFT_SIDE_SCALE + 1e-3f, label)
         }
-        // The 427 x 320 dp screen's card: about 147 dp tall, the gaps about 8 dp over the page's rhythm each.
+        // The 427 x 320 dp screen's card: about 140 dp tall, the gaps about 8 dp over the page's rhythm each.
         val p = place(CarouselArt.LANDSCAPE)
-        assertTrue(p.selH in 142f..152f, "card ${p.selH}")
+        assertTrue(p.selH in 135f..145f, "card ${p.selH}")
         // On a narrow body the card is held to the body less both insets.
         val narrow = place(CarouselArt.LANDSCAPE, w = 300f)
         assertEquals(300f - 2 * inset, narrow.selW, 1e-3f)
