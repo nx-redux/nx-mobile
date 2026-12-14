@@ -68,7 +68,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | fbneo | libretro/FBNeo | d15071abf14191eebb4a5d7c7147398edcf237c8 | ndk-build (`src/burner/libretro`, patched: state size check; + `system/fbneo/`; 69.9 MB stripped) | 0:28 |
 | flycast (DC) | flyinghead/flycast | 7adbf3caef251b153e348df3f469a0f35878339d (master, 93 past v2.7) | cmake (dynarec, GLES3, patched; 6 submodules; 17.2 MB stripped) | 1:15 |
 | yabasanshiro (Saturn) | libretro/yabause | c6de72c08dda71b74648e9e055598cec1a974a11 (yabasanshiro branch) | ndk-build (`yabause/src/libretro`, SH-2 dynarec, GLES3, patched: RAM for achievements, disc swap + m3u, per-game 64 KB backup RAM written through atomically, HLE when forced without a BIOS, live resolution, `+`-joined cheat codes split into pairs, the HLE BIOS's 32 KB backup RAM, save states without `tmpfile`; 1.5 MB stripped) | 0:04 |
-| azahar (3DS) | azahar-emu/azahar | b354888d38e94d3d0df487ffa8be5759b1741ff4 (2127.1) | cmake 3.30.3 (GLES 3.2/Vulkan, patched; ~35 submodules) | |
+| azahar (3DS) | azahar-emu/azahar | 5f885223e336d9059835cc37255a3999f7dcb042 (2127.1.1) | cmake 3.30.3 (GLES 3.2/Vulkan, patched; ~35 submodules) | |
 | dolphin | libretro/dolphin | 32c61f9d0e933331bb7087ba57e96883241b4960 | cmake 3.30.3 (LTO, GLES, patched; 34 submodules; + system/dolphin-emu/Sys 14 MB; ~15 MB stripped) | 4:09 |
 | armsx2 (PS2) | ARMSX2/ARMSX2 | 6d9511e29e3e00d5ab78899f5292b967ab850ddb (nightly-20261114) | cmake 3.30.3 (thin LTO + upstream's profile; upstream's dependency script into build/armsx2-deps; GLES/Vulkan; page size read at runtime, so 4 KB and 16 KB kernels; games open through the libretro VFS, no ISO copy; + system/pcsx2/resources 11 MB; 33.5 MB stripped) | 5:12 |
 | cemu (Wii U) | WizzardSK/cemu-libretro | dbf18093970bd3091e201a0a893eacd0256f9c26 (libretro branch, upstream Cemu 2.6-411-gb487cb70) | cmake 3.30.3 (Vulkan only, patched: Stacked layout, no cursor, screens keep their last picture; ~95 vcpkg packages built for arm64-android into a binary cache under build/cemu-vcpkg-cache; needs pkg-config and autotools; 22 MB stripped) | 2:09 (packages from the binary cache) |
@@ -192,6 +192,9 @@ fields without version tags, so a state from another revision can only be truste
 
 2126.2 → 2127.1: the format changed (HLE DSP delay and reverb effects, DSP sleep state, the new CSND service), so states
 from earlier cores are refused.
+
+2127.1 → 2127.1.1: no format change (the right eye disabler keeps no state and resets after a load), but 2127.1 never
+reached a release, so its states stay refused by the revision check rather than patched in.
 
 The patch also carries azahar-emu/azahar#2718 (video views: the app lays out the 3DS screens from the core's map). On
 every pin bump, re-check it: the PR's commits re-apply, its Frontend Layout and 3D option is still `citra_frontend_layout`

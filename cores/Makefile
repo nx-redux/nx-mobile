@@ -420,7 +420,7 @@ yabasanshiro_HASH = c6de72c08dda71b74648e9e055598cec1a974a11
 yabasanshiro_BUILD_PATH = yabause/src/libretro
 yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eigen'
 
-# Azahar (Nintendo 3DS), 2127.1 (a lightweight tag on b354888d38e94d3d0df487ffa8be5759b1741ff4). The libretro core is
+# Azahar (Nintendo 3DS), 2127.1.1 (a lightweight tag on 5f885223e336d9059835cc37255a3999f7dcb042). The libretro core is
 # src/citra_libretro, the SHARED target citra_libretro (OUTPUT_NAME azahar_libretro, empty prefix) gated on
 # ENABLE_LIBRETRO=ON, which forces the Qt/SDL2/web/room/cubeb/OpenAL/libusb frontends off by itself. Its
 # CMAKE_LIBRARY_OUTPUT_DIRECTORY is bin/<config>, so the artifact is bin/Release/. Flags follow upstream's Android
@@ -445,7 +445,7 @@ yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eig
 # (upstream CI's version) and azahar_CMAKE / azahar_NINJA below. No FetchContent: ~35 git submodules, all initialised
 # recursively by the template's default. Built-in AES keyblob and open-source shared font: no BIOS. Decrypted games only.
 azahar_REPO = https://github.com/azahar-emu/azahar
-azahar_HASH = b354888d38e94d3d0df487ffa8be5759b1741ff4
+azahar_HASH = 5f885223e336d9059835cc37255a3999f7dcb042
 azahar_KIND = cmake
 azahar_CMAKE_TARGET = citra_libretro
 azahar_ARTIFACT = bin/Release/azahar_libretro.so
