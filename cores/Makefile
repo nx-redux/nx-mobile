@@ -106,7 +106,7 @@ snes9x_BUILD_PATH = libretro
 # patches/genesis_plus_gx/0001: retro_cheat_set heap-copies the code and stops at MAX_CHEATS parts; the 151st part
 # wrote past cheatlist[] and codes over 255 chars were cut.
 genesis_plus_gx_REPO = https://github.com/libretro/Genesis-Plus-GX
-genesis_plus_gx_HASH = f27655b592ef43f317272d79883bcaa10d3ac8ad
+genesis_plus_gx_HASH = 51348f65738b0c75f4b8b4488fbc67645e3769af
 genesis_plus_gx_LICENSE = LICENSE.txt core/ntsc/license.txt
 genesis_plus_gx_BUILD_PATH = libretro
 
