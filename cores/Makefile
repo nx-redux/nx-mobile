@@ -303,7 +303,7 @@ gpsp_FLAGS = NX_SIOLS_DIR=$(CURDIR)/sio_lockstep
 gpsp_LICENSE_EXTRA = sio_lockstep/NOTICE.txt
 
 pcsx_rearmed_REPO = https://github.com/libretro/pcsx_rearmed
-pcsx_rearmed_HASH = 7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e
+pcsx_rearmed_HASH = e18c57469424764a191275868fa292da5899cb42
 pcsx_rearmed_LICENSE = COPYING
 # Only libpicofe is needed (nx-redux does the same); the recursive default would pull unused nested submodules.
 pcsx_rearmed_SUBMODULES = frontend/libpicofe
