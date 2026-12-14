@@ -45,6 +45,10 @@ The rules are in three layers, each adding to the one above:
   it is, but a setting that leaves a row or line empty gives its room back: a dropped top or bottom row makes the
   content area taller, so its ends (and anything centred in it) follow, and hidden Page title and Info parts close up
   (Top row, below).
+- A word list that rests on the bottom (the Settings root's sections) stays there only while it leaves a quarter of
+  the page or more above it. Tighter (a small handheld held sideways), it starts near the top, its label 24 dp down
+  where a Settings page's first row is ([settingsRootBlockY]), so no thin empty band sits over words pressed to the
+  foot.
 
 **Scrolling.**
 - A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies

@@ -22,6 +22,16 @@ class SettingsBlockTest {
         assertEquals(SettingsSizeClass.TABLET, settingsSizeClass(841f, 673f))
     }
 
+    // The root block rests on the bottom while the room above it is a quarter of the page or more; tighter, it starts near
+    // the top, so a short screen doesn't leave a band of nothing over it and the words crowding the foot.
+    @Test fun root_block_drops_to_the_bottom_only_with_room_to_spare() {
+        assertEquals(380, settingsRootBlockY(total = 700, block = 320, topGap = 40))   // a phone held sideways: on the bottom
+        assertEquals(175, settingsRootBlockY(total = 700, block = 525, topGap = 40))   // exactly a quarter left: still on the bottom
+        assertEquals(40, settingsRootBlockY(total = 720, block = 600, topGap = 40))    // nx_333: the gap from the top
+        assertEquals(10, settingsRootBlockY(total = 720, block = 710, topGap = 40))    // less room than the gap: all of it
+        assertEquals(0, settingsRootBlockY(total = 500, block = 900, topGap = 40))     // taller than the page: from the top, scrolling
+    }
+
     // One size on every screen, a phone held upright too.
     @Test fun sectionSize() {
         assertEquals(26.sp, SETTINGS_SECTION_SIZE)
