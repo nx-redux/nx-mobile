@@ -56,9 +56,9 @@ class InGameMenuModelTest {
     private fun model() = plain(InGameMenuModel("Tetris", slotCount = 8, initialSlot = 2))
 
     /** The Options page of [plain]'s console: its Gameplay and Audio rows locked, so only Display and Controls (Pad Opacity). */
-    private val PLAIN_OPTIONS = listOf("Display", "Controls", "Shortcuts", "Emulator", "Save Changes")
+    private val PLAIN_OPTIONS = listOf("Display", "Controls", "Emulator", "Save Changes")
     /** The Options page with every group. */
-    private val FULL_OPTIONS = listOf("Display", "Controls", "Gameplay", "Audio", "Shortcuts", "Emulator", "Save Changes")
+    private val FULL_OPTIONS = listOf("Display", "Controls", "Gameplay", "Audio", "Emulator", "Save Changes")
     private val DISPLAY = PageKind.Settings(OptionGroup.DISPLAY)
 
     private val palette = CoreOption("pal", "a", label = "Palette", info = "Colors.", category = "video",
@@ -526,7 +526,7 @@ class InGameMenuModelTest {
         m.press(NxButton.B)                                  // back to Options
         assertNull(m.activate(m.optionsRow("Controls")))
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
-        assertEquals(listOf("Pad Opacity (landscape)", "Turbo", "Button Mapping"), m.state.page.rows.map { it.label })
+        assertEquals(listOf("Pad Opacity (landscape)", "Shortcuts", "Turbo", "Button Mapping"), m.state.page.rows.map { it.label })
         val opacity = m.optionRow(0)
         assertEquals(listOf("100%", "60%", "40%", "25%"), opacity.choices)
         assertEquals(1, opacity.index)                       // 60%, the default
@@ -1569,12 +1569,12 @@ class InGameMenuModelTest {
         assertNull(m.tapPreview(1))                          // Continue: no preview, nothing opens
         assertEquals(1, m.state.stack.size)
         m.select(m.labels().indexOf("Options"))
-        val shortcuts = m.state.preview!!.rows.indexOfFirst { it.label == "Shortcuts" }
-        assertNull(m.tapPreview(shortcuts))
+        val emulator = m.state.preview!!.rows.indexOfFirst { it.label == "Emulator" }
+        assertNull(m.tapPreview(emulator))
         assertEquals(listOf(PageKind.Root, PageKind.Options), m.state.stack.map { it.kind })
-        assertEquals(shortcuts, m.state.page.selected)
+        assertEquals(emulator, m.state.page.selected)
         // nxTap's second call finds the page open: nothing changes.
-        assertNull(m.tapPreview(shortcuts))
+        assertNull(m.tapPreview(emulator))
         assertEquals(PageKind.Options, m.state.page.kind)
     }
 
@@ -1855,7 +1855,7 @@ class InGameMenuModelTest {
         assertEquals(
             mapOf(
                 "Display" to PICTURE_ROWS,
-                "Controls" to listOf("Pad Opacity (landscape)", "Turbo", "Button Mapping"),
+                "Controls" to listOf("Pad Opacity (landscape)", "Shortcuts", "Turbo", "Button Mapping"),
                 "Gameplay" to SPEED_ROWS,
                 "Audio" to listOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"),
             ),
@@ -3130,13 +3130,13 @@ class InGameMenuModelTest {
         assertEquals("Colors.", core.optionRow(0).detail)
     }
 
-    // ------------------------------------------------------------------ Options → Shortcuts
+    // ------------------------------------------------------------------ Options → Controls → Shortcuts
 
     private val r1 = ShortcutBinding(null, KeyCodes.BUTTON_R1)
     private val r2 = ShortcutBinding(null, KeyCodes.BUTTON_R2)
     private val menuR1 = ShortcutBinding(KeyCodes.BUTTON_MODE, KeyCodes.BUTTON_R1)
 
-    /** The Options → Shortcuts page over [base] and [overrides], for [tag] (its hotkeys claimed). */
+    /** The Options → Controls → Shortcuts page over [base] and [overrides], for [tag] (its hotkeys claimed). */
     private fun shortcuts(
         base: ShortcutSet = ShortcutSet.EMPTY,
         overrides: ShortcutOverrides = ShortcutOverrides.NONE,
@@ -3146,10 +3146,16 @@ class InGameMenuModelTest {
     ): InGameMenuModel {
         val m = model()
         m.setShortcuts(base, overrides, ConsoleHotkeys.claimed(tag), canRewind, canMic)
-        m.select(4); m.activate(4)                                         // Options
-        assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Shortcuts" }))
+        m.openShortcuts()
         assertEquals(PageKind.Shortcuts, m.state.page.kind)
         return m
+    }
+
+    /** Options → Controls → Shortcuts, from the root. */
+    private fun InGameMenuModel.openShortcuts() {
+        select(4); activate(4)                                             // Options
+        assertNull(activate(state.page.rows.indexOfFirst { it.label == "Controls" }))
+        assertNull(activate(state.page.rows.indexOfFirst { it.label == "Shortcuts" }))
     }
 
     private fun InGameMenuModel.row(label: String): MenuRow.Option = state.page.rows.first { it.label == label } as MenuRow.Option
@@ -3159,8 +3165,7 @@ class InGameMenuModelTest {
         val m = model()
         m.saveOnQuit = false
         m.setShortcuts(ShortcutSet.EMPTY, ShortcutOverrides.NONE, ConsoleHotkeys.claimed(plainTag), true, false)
-        m.select(4); m.activate(4)
-        assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Shortcuts" }))
+        m.openShortcuts()
         val labels = m.state.page.rows.map { it.label }
         assertTrue("Quit" in labels)
         assertFalse("Save & Quit" in labels)
@@ -3172,6 +3177,7 @@ class InGameMenuModelTest {
         m.setShortcuts(ShortcutSet.EMPTY, ShortcutOverrides.NONE, ConsoleHotkeys.claimed(plainTag), true, false, canSaveStates = false)
         val options = m.state.page.rows.indexOfFirst { it.label == "Options" }
         m.select(options); m.activate(options)
+        assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Controls" }))
         assertNull(m.activate(m.state.page.rows.indexOfFirst { it.label == "Shortcuts" }))
         val labels = m.state.page.rows.map { it.label }
         assertFalse("Save State" in labels)

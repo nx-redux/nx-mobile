@@ -459,7 +459,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun softwareLocked(key: String) = nds3dSoftware && key in NdsOptions.RESOLUTION_KEYS
 
-    // Options → Shortcuts ([setShortcuts]): Controls → Shortcuts, this console's or game's overrides over it, the
+    // Options → Controls → Shortcuts ([setShortcuts]): Controls → Shortcuts, this console's or game's overrides over it, the
     // console's hotkeys (they win: a row on one is Unavailable, press to bind refuses one), whether the core rewinds.
     private var shortcutBase = ShortcutSet.EMPTY
     /** This console's or game's overrides as edited on the Shortcuts page (absent: inherits Controls → Shortcuts). */
@@ -1892,7 +1892,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         buildList {
             // The app's settings by what they are for (Display, Controls, Gameplay, Audio), each only with rows to show.
             shownGroups().forEach { add(MenuRow.Submenu(it.label, PageKind.Settings(it))) }
-            add(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts))
             add(MenuRow.Submenu(EMULATOR_LABEL, PageKind.CoreOptions))   // the core's own options
             add(MenuRow.Submenu("Save Changes", PageKind.SaveChanges))
         },
@@ -1908,7 +1907,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         PageKind.Settings(group), group.label,
         settingRows().filter { OptionGroup.of(it.key) == group && it.key != NdsOptions.SHADER_SCREENS }.map(::frontendRow)
             .let { rows -> if (group == OptionGroup.DISPLAY) withShaders(rows) else rows } +
-            (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(TURBO_LABEL, PageKind.Turbo), MenuRow.Submenu(BUTTON_MAPPING_LABEL, PageKind.ButtonMapping)) else emptyList()) +
+            (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts), MenuRow.Submenu(TURBO_LABEL, PageKind.Turbo), MenuRow.Submenu(BUTTON_MAPPING_LABEL, PageKind.ButtonMapping)) else emptyList()) +
             // Controls ends with Adjust buttons, only while the pad skin's buttons are drawn (a controller draws none)
             (if (group == OptionGroup.CONTROLS && adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
     )
@@ -2086,7 +2085,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             )
         }
 
-    // ------------------------------------------------------------------ Options → Shortcuts
+    // ------------------------------------------------------------------ Options → Controls → Shortcuts
 
     /**
      * Controls → Shortcuts ([base]), this console's or game's [overrides] over it (the resolved config's `nx_bind_*`, or
