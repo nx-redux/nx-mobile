@@ -196,7 +196,7 @@ internal fun HomeTvDetails(
         stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
         head = {
             HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
         },
     ) {
         if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
@@ -218,7 +218,7 @@ internal fun TvDetailsBlock(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val textW = u.w * if (u.w > u.h) HOME_TV_TEXT_SHARE_WIDE else HOME_TV_TEXT_SHARE_TALL
-    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(40f), lineHeight = homeSp(46f))
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 46.sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val nameLines = remember(name, nameStyle, textW, density) {
@@ -236,10 +236,10 @@ internal fun TvDetailsBlock(
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
-            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(15f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             synopsis?.let {
                 Text(
-                    it, color = colors.hint, fontFamily = font, fontSize = homeSp(15f), lineHeight = homeSp(20f),
+                    it, color = colors.hint, fontFamily = font, fontSize = 15.sp, lineHeight = 20.sp,
                     maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
                     textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
                 )
@@ -247,8 +247,8 @@ internal fun TvDetailsBlock(
             if (stats != null) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
                 stats.forEach { (label, value) ->
                     Column {
-                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(26f), maxLines = 1)
-                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), letterSpacing = 1.sp, maxLines = 1)
+                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, maxLines = 1)
+                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
                     }
                 }
             }

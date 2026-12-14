@@ -434,16 +434,16 @@ internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT
 @Composable
 internal fun menuTopLift(): Dp = (HOME_ICONS_CENTRE - HOME_TOP_ROW / 2).dp - menuEdge()
 
-/** The margin above the main menu's top row and below its bottom row ([SCREEN_EDGE]); a pad skin's frame is one already. */
-@Composable
-internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) 0.dp else SCREEN_EDGE.dp
-
 /**
- * The black frame round every page ([ScreenEdges]): the screen's edge margins where it has them ([menuEdge],
- * touch-only), else, with a controller or the pad skin (no margin), a thin one ([FRAMED_SCREEN_EDGE]).
+ * The margin above the main menu's top row and below its bottom row: [SCREEN_EDGE] touch-only; with a controller or
+ * the pad skin (a frame of their own) only the thin frame ([FRAMED_SCREEN_EDGE]), so the frame never covers a row.
  */
 @Composable
-internal fun screenFrame(): Dp = menuEdge().takeIf { it > 0.dp } ?: FRAMED_SCREEN_EDGE.dp
+internal fun menuEdge(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) FRAMED_SCREEN_EDGE.dp else SCREEN_EDGE.dp
+
+/** The black frame round every page ([ScreenEdges]): the screen's edge margins ([menuEdge]), nothing laid out under it. */
+@Composable
+internal fun screenFrame(): Dp = menuEdge()
 
 /**
  * The screen's frame over every page, all four sides ([screenFrame]), solid ground with the opening's

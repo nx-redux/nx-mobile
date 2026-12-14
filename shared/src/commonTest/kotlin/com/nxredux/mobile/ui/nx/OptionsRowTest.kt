@@ -1,32 +1,15 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.settings.OptionTextSize
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** The options row: a list row's pitch and label, its value a little smaller, NX Redux's value arrows and padding. */
 class OptionsRowTest {
-    // An options row's label is 0.8 of its list's label, the value 0.8 of that; Text size scales the list (its pitch) instead.
+    // An options row's label is 0.8 of its list's label, the value 0.8 of that.
     @Test fun labelIsFourFifthsOfTheListLabelAndTheValueOfThat() {
         assertEquals(16f, nxOptionsLabelSize(20.sp).value, 1e-4f)
         assertEquals(12.8f, nxOptionsValueSize(20.sp).value, 1e-4f)
-    }
-
-    // Text size scales a list's pitch: Large as is, Small 0.6 / 0.8 of it (and the text follows the row).
-    @Test fun textSizeScalesTheListPitch() {
-        assertEquals(32f, nxOptionsRowHeight(32.dp).value, 1e-4f)
-        assertEquals(24f, nxOptionsRowHeight(32.dp, OptionTextSize.SMALL.ofListLabel).value, 1e-4f)
-        // Whole rows stretch to fill the height, so Small's text is smaller, though not exactly 0.75 of Large's.
-        assertTrue(nxListLabelSize(NxListPitch * 0.75f).value < nxListLabelSize().value)
-    }
-
-    // The page title and the hint bar scale with Text size too: 1 at Large, 0.75 at Small.
-    @Test fun fixedSizesScaleWithTheTextSize() {
-        assertEquals(1f, nxTextScale(OptionTextSize.LARGE.ofListLabel), 1e-4f)
-        assertEquals(0.75f, nxTextScale(OptionTextSize.SMALL.ofListLabel), 1e-4f)
     }
 
     @Test fun innerPaddingIsTenDp() {

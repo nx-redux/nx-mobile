@@ -256,7 +256,7 @@ private fun InGameMenuContent(
     // Without the panel beside the root (netplay) the header stays; the root's right side is left empty.
     val beside = panel?.takeIf { panelBeside }
     // The save-slot card's text: the list label size.
-    val slotTextSize = nxListLabel()   // Appearance → Text size
+    val slotTextSize = nxListLabel()
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
@@ -529,7 +529,7 @@ internal fun menuRowHeight(height: Dp, landscapeHeight: Dp?): Dp {
 
 /**
  * The root list's share of the root's width beside the panel: narrower in [portrait], so the panel gets the room; still
- * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`) at the default text size.
+ * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`).
  */
 internal fun rootListShare(portrait: Boolean): Float = if (portrait) 0.32f else 0.34f
 
@@ -549,7 +549,7 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
 @Composable
 private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
     val onSlot = page.rows.getOrNull(page.selected) is MenuRow.Slot
-    val rowHeight = menuWordRowHeight(pageRowHeight)
+    val rowHeight = menuWordPitch(pageRowHeight)
     // A static local: a new lambda every frame would recompose everything under it.
     val tapOpens = remember(page.rows) { { i: Int -> !inGameRowTakesTwoTaps(page.rows.getOrNull(i)) } }
     CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
@@ -597,10 +597,6 @@ private fun MenuWordList(
     )
 }
 
-/** A word list's row pitch from the page's [pageRowHeight]: as the option pages' under Appearance → Text size, with [menuWordPitch]'s air. */
-@Composable
-private fun menuWordRowHeight(pageRowHeight: Dp): Dp = menuWordPitch(nxOptionsRowHeight(pageRowHeight, LocalNxOptionText.current))
-
 /**
  * The in-game menu's word lists' selected word: the accent while the list has the focus, else a grey ([NxColors.inkOpen])
  * a step lighter than the rest's ([NxColors.inkDim]), so the open row reads apart from the focused one even with a white accent.
@@ -633,11 +629,11 @@ internal fun wordListHeight(rowHeight: Dp, rows: Int, density: Density): Dp =
 private const val MENU_WORD_PITCH = 1.4f
 
 /**
- * The in-game menu's words, the root list's and the Options page's alike (under Appearance → Text size only): a step
+ * The in-game menu's words, the root list's and the Options page's alike: a step
  * under Settings' section words ([SETTINGS_SECTION_SIZE]); the root read too big over the game at their size.
  */
 @Composable
-internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned() * nxTextScale()
+internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned()
 
 private val MENU_WORD_SIZE = 22.sp
 
@@ -728,7 +724,7 @@ private fun RowsBody(
     focused: Boolean = false,
     opened: Boolean = false,
 ) {
-    val itemHeight = menuWordRowHeight(rowHeight)
+    val itemHeight = menuWordPitch(rowHeight)
     Box(
         modifier.fillMaxWidth().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, top = wordListTopPad(itemHeight)),
         contentAlignment = Alignment.TopStart,

@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.nxModalText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,7 +68,7 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         menu.items.mapIndexed { i, item -> NxRow(item.label, header = item.kind.group.label.takeIf { i in named }) }
     }
     val selected = sub?.index ?: menu.index
-    val rowHeight = MENU_ROW * nxTextScale()   // the rows grow with their text (Appearance → Text size)
+    val rowHeight = MENU_ROW
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = menuColumns(rows.size, maxWidth >= MENU_TWO_COLUMN_MIN_SCREEN)
         LaunchedEffect(columns) { onColumns(columns) }

@@ -1,5 +1,27 @@
 # TODO list
 
+## Settings root, Layouts pages, framed margins (#320): checks owed
+
+Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on
+Home, the game lists, Tools, Settings and the in-game menu). The Fold counts as checked with the Nova. Docs #122 has
+the breadcrumb line.
+
+- [ ] Flip: the 5 dp framed margins on Home, the game lists and the in-game menu.
+
+## One text size, Text size removed (#319): checks and docs owed
+
+Checked on nx_333 and the Nova: everything at Large, Appearance without Text size, the in-game menu, and first setup
+(Get started to Step 1/11, B back to Welcome). The Fold counts as checked with the Nova. Docs #122 merged, with the
+Settings and setup screenshots retaken on the Nova.
+
+- [ ] First setup's Bottom screen step on a two-screen device (the Nova with its second screen, or the Flip).
+- [ ] Small-screen and Flip checks owed from #314: landscape skin stays left-anchored as hints come and go; 68 dp
+      Tools tiles.
+- [ ] nx-redux-docs: setup screenshots not retaken (old step counters): first-run-artwork (don't publish an account
+      name), first-run-permissions, first-run-found-games, first-run-android-games (a fresh install).
+- [ ] Mobile release note at the next release: Text size gone (Android's font size instead), setup one step shorter,
+      framed screens' 5 dp margins, Settings root near the top on short screens, Layouts pages with their path.
+
 ## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
 
 - [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info

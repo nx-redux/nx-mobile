@@ -66,7 +66,7 @@ fun NxCarouselStack(
         val itemRow = g.asItemRow()
         val logoInset = remember(itemRow) { rowLogoInset(itemRow) }
         val toolSize = carouselToolSize(itemRow)
-        val nameSp = nxCaptionName(CARD_NAME_LARGE).value   // the horizontal Carousel's, both orientations: Appearance → Text size
+        val nameSp = CARD_NAME_SIZE   // the horizontal Carousel's, both orientations
         val infoSp = nxStackInfoSize().value
         NxStack(
             tiles.size, selectedIndex, g, RowStyle.CAROUSEL,

@@ -49,18 +49,12 @@ class SystemButtonsOnboardingTest {
         return state
     }
 
-    private fun AppState.toTextSizeContinue() {
-        onButton(NxButton.A)   // the welcome's Get started
-        assertEquals(OnboardingStep.TEXT_SIZE, assertIs<Screen.Onboarding>(screen.value).step)
-        select(1); onButton(NxButton.A)
-    }
-
-    // A controller adds no step: the text size goes straight on to the folders, as without one.
+    // A controller adds no step: Get started goes straight on to the folders, as without one.
     @Test fun controllerAddsNoSetupStep() = runTest {
         pads = listOf(aya)
         val fresh = Settings(treeRef = null, onboardingDone = null)
         val s = state(fresh)
-        s.toTextSizeContinue()
+        s.onButton(NxButton.A)   // the welcome's Get started
         assertFalse(s.screen.value is Screen.Onboarding)
         assertEquals("", fresh.systemButtons)
     }

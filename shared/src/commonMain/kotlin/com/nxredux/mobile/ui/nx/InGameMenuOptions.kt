@@ -50,7 +50,7 @@ internal fun OptionsBody(
         CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxTextSizes.menuInfo, FontWeight.SemiBold, NxTextSizes.menuInfoLine)
         return
     }
-    val itemHeight = nxOptionsRowHeight(rowHeight, LocalNxOptionText.current)   // Appearance → Text size
+    val itemHeight = rowHeight
     val listState = rememberLazyListState()
     val tapOpens = LocalNxTapOpens.current
     val editing = LocalMenuEditing.current

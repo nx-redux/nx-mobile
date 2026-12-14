@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
@@ -39,7 +40,7 @@ fun SettingsMenuScreen(
 
 /**
  * A root page in the Settings style (Settings, Tools → Artwork): its word block ([SettingsWordBlock] with [title] and
- * [words]) anchored bottom-left at the gutter, [settingsContentBottom] up; the status [lines] ([SettingsStatusLines])
+ * [words]) anchored bottom-left at the gutter, [settingsContentBottom] up, while it leaves room to spare ([settingsRootBlockY]); the status [lines] ([SettingsStatusLines])
  * at the top left, [SETTINGS_MARK_TOP] down; [headline] and [description]: a tool's head in the block ([SettingsWordHead]). On a short screen the lines push the block down, never draw over it. The rest
  * of the screen is empty ([SettingsBackground]). A tap on a word calls [onTap];
  * A opens, B goes back to Tools. [rowsFocused]: the two-pane stage's left pane while its page has the focus (the current
@@ -59,14 +60,15 @@ fun SettingsRootScreen(
 ) {
     val barRow = settingsBarRow(hintBar, LocalFooterMode.current, LocalNxHintBarHidden.current)
     Column(modifier.fillMaxSize()) {
-        // The block bottom-anchored (the lines at the top) while it fits; where it can't (a skin's small touch screen),
-        // the page scrolls under the fade ([nxScrollFade]), the current word kept in view clear of it ([SettingsWordBlock]).
+        // The block bottom-anchored (the lines at the top) while it leaves room to spare, else from the top
+        // ([settingsRootBlockY]); where it can't fit (a skin's small touch screen), the page scrolls under the fade
+        // ([nxScrollFade]), the current word kept in view clear of it ([SettingsWordBlock]).
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scroll = rememberScrollState()
             Column(
                 Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll)
                     .heightIn(min = maxHeight),
-                verticalArrangement = if (lines.isEmpty() && top == null) Arrangement.Bottom else Arrangement.SpaceBetween,
+                verticalArrangement = if (lines.isEmpty() && top == null) SettingsRootBlockArrangement else Arrangement.SpaceBetween,
             ) {
                 if (lines.isNotEmpty() || top != null) Column(
                     Modifier.padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = settingsPlateEnd()),
@@ -83,5 +85,25 @@ fun SettingsRootScreen(
             }
         }
         if (barRow) NxHintBar(hints, onHint = onHint)
+    }
+}
+
+/**
+ * Where a root page's lone word block starts in a page [total] px tall: on the bottom while the room it leaves above is
+ * a quarter of the page or more, else near the top, [topGap] down (as far as the room allows). On the bottom a short
+ * screen (a small handheld held sideways) would leave a thin band of nothing over a block that fills the page, the words
+ * pressed to its foot.
+ */
+internal fun settingsRootBlockY(total: Int, block: Int, topGap: Int): Int =
+    (total - block).let { free -> if (free * 4 >= total) free else topGap.coerceIn(0, maxOf(free, 0)) }
+
+/**
+ * [settingsRootBlockY] as the root page column's arrangement (its one child, the word block). Near the top, the block's
+ * label sits where a Settings page's first row does ([SETTINGS_ROWS_TOP]); its own top padding is already part of it.
+ */
+private object SettingsRootBlockArrangement : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var y = settingsRootBlockY(totalSize, sizes.sum(), (SETTINGS_ROWS_TOP - NX_HINT_BAR_PAD).roundToPx())
+        sizes.forEachIndexed { i, h -> outPositions[i] = y; y += h }
     }
 }

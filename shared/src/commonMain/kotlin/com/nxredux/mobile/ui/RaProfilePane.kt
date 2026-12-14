@@ -43,7 +43,6 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxTextScale
 
 /** A game's progress in the profile: "18 of 42 achievements". */
 internal fun raProfileProgress(g: RaGameView): String = "${g.unlocked} of ${g.total} achievements"
@@ -60,7 +59,7 @@ internal fun raProfileUnlockLine(u: RaProfileUnlock, time: (Long) -> String): St
 @Composable
 internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp = 28.dp, start: Dp = 20.dp) {
     val colors = LocalNxColors.current
-    val label = NxTextSizes.secondary(nxListLabelSize()) * nxTextScale()
+    val label = NxTextSizes.secondary(nxListLabelSize())
     val small = NxTextSizes.secondary(label)
     val scroll = rememberScrollState()
     Column(
@@ -109,7 +108,7 @@ internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = nu
             val p = profile
             if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start)
             else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                ProfileText(if (state.settings.raToken == null) "Sign in under Settings to see your profile." else "Reading your achievements…", colors.hint, NxTextSizes.secondary(nxListLabelSize()) * nxTextScale())
+                ProfileText(if (state.settings.raToken == null) "Sign in under Settings to see your profile." else "Reading your achievements…", colors.hint, NxTextSizes.secondary(nxListLabelSize()))
             }
         }
         NxHintBar(listOf(Hint(NxButton.B, "Back")), onHint = onHint)

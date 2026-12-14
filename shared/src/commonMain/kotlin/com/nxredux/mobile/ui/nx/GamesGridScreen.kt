@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.GridTile
@@ -171,7 +172,7 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
         synopsis = firstParagraph(synopsisOf(stored))?.let(::breakAfterHyphens),
         stats = homeTvStats(facts.info(entry), facts.signedIn, facts.now()), centred = centred,
         head = {
-            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = homeSp(14f), maxLines = 1)
+            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
         },
     )
 }
@@ -397,9 +398,9 @@ private fun GamesTopBlock(
                 // The console, then the stats after the separator dot, as the stats' own segments are parted.
                 if (consoleDrawn) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
-                    fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), lineHeight = homeSp(16f), maxLines = 1, softWrap = false,
+                    fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false,
                 )
-                HomeFactsLine(facts, homeSp(12f), Modifier.weight(1f).height(homeSp(16f).value.dp))
+                HomeFactsLine(facts, 12.sp, Modifier.weight(1f).height(16.sp.value.dp))
             }
         }
     }

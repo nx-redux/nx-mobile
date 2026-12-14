@@ -138,7 +138,7 @@ private const val MINIMAL_RISE_DP = 24f
 private const val MINIMAL_RISE_END = (MINIMAL_RISE_DELAY_MS + MINIMAL_RISE_STAGGER_MS * MINIMAL_RISE_STAGGERED + MINIMAL_RISE_MS).toFloat()
 
 /**
- * A Minimal name's size in dp, the same on every screen (Appearance → Text size scales it): a larger screen shows more
+ * A Minimal name's size in dp, the same on every screen: a larger screen shows more
  * names. A short band, one holding fewer than [MINIMAL_SHORT_ROWS] rows at that size (the cover screen with the pad),
  * uses [MINIMAL_NAME_SHORT_DP] instead, whatever the orientation ([minimalNameSize]).
  */
@@ -146,11 +146,9 @@ private const val MINIMAL_NAME_DP = 38f
 private const val MINIMAL_NAME_SHORT_DP = 30f
 private const val MINIMAL_SHORT_ROWS = 8
 
-/** The names' size (dp × [textScale]) in a band [bandHeightDp] tall: the short size below [MINIMAL_SHORT_ROWS] regular pitches. */
-internal fun minimalNameSize(bandHeightDp: Float, textScale: Float): Float {
-    val regular = MINIMAL_NAME_DP * textScale
-    return if (bandHeightDp < MINIMAL_SHORT_ROWS * (regular + 2f)) MINIMAL_NAME_SHORT_DP * textScale else regular
-}
+/** The names' size, dp, in a band [bandHeightDp] tall: the short size below [MINIMAL_SHORT_ROWS] regular pitches. */
+internal fun minimalNameSize(bandHeightDp: Float): Float =
+    if (bandHeightDp < MINIMAL_SHORT_ROWS * (MINIMAL_NAME_DP + 2f)) MINIMAL_NAME_SHORT_DP else MINIMAL_NAME_DP
 
 /**
  * The outline ladder: an outlined name's opacity at [d] px (centre to centre) from the selected name's line, [reach] px
@@ -304,7 +302,7 @@ internal fun MinimalScreen(
     val density = LocalDensity.current
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
     val sizeBandH = band?.let { b -> b.bottom - b.top + with(density) { sizeRoomBelow.toPx() } } ?: 0f
-    val size = nameSize?.let { it * nxTextScale() } ?: minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
+    val size = nameSize ?: minimalNameSize(with(density) { sizeBandH.toDp().value })
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {

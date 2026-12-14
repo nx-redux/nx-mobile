@@ -59,7 +59,6 @@ import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxTextScale
 
 /** The least side of the layout menus: a finger's target. */
 private val CELL = 44.dp
@@ -95,7 +94,6 @@ internal fun scrollToShow(scroll: Int, viewport: Int, top: Int, bottom: Int): In
 @Composable
 private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val colors = LocalNxColors.current
-    val scale = nxTextScale()
     Column(
         modifier.semantics(mergeDescendants = true) { role = Role.Button; selected = inUse }
             .pointerInput(choice) { detectTapGestures { onTap() } }
@@ -107,7 +105,7 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
         LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH * GLYPH_SCALE, LAYOUT_GLYPH_HEIGHT * GLYPH_SCALE))
         Text(
             choice.label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp * scale, lineHeight = 14.sp * scale, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }
@@ -267,9 +265,8 @@ private fun LayoutPanel(
 private fun LayoutValueRow(label: String, value: String, focused: Boolean, modifier: Modifier, onStep: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val scale = nxTextScale()
-    val textSize = VALUE_TEXT.sp * scale
-    val lineHeight = VALUE_LINE.sp * scale
+    val textSize = VALUE_TEXT.sp
+    val lineHeight = VALUE_LINE.sp
     Row(
         modifier.fillMaxWidth().heightIn(min = VALUE_ROW_HEIGHT)
             .background(layoutRowPlate(colors, focused), VALUE_ROW_SHAPE)

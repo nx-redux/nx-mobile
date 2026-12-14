@@ -68,7 +68,6 @@ import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalWindowSize
 import com.nxredux.mobile.ui.nx.MenuEffect
@@ -642,11 +641,10 @@ internal class DualScreenController(
         onSecondChanged?.invoke()
     }
 
-    /** The app's theme (accent, option text size) for the panel, on either display. */
+    /** The app's theme (accent) for the panel, on either display. */
     private fun panelTheme(): @Composable (@Composable () -> Unit) -> Unit {
         val colors = nxColorsFor(owner.settings.accent, owner.settings.secondaryAccent)
-        val optionText = owner.settings.optionTextSize.ofListLabel
-        return { content -> NxTheme(colors) { CompositionLocalProvider(LocalNxOptionText provides optionText) { content() } } }
+        return { content -> NxTheme(colors) { content() } }
     }
 
     /**
