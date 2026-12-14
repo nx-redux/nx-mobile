@@ -183,9 +183,9 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
     row != null && (tabMenu || row != MainRow.PickAGame)
 
 /**
- * dp a Carousel's box on Home's frame ([carouselBox]) is taller than with a controller's chrome: no screen edge, the
- * hints row and the top row in. Touch-only adds the edge top and bottom but drops the hints row; Button hints off or
- * the tab words off drop a row too.
+ * dp a Carousel's box on Home's frame ([carouselBox]) is taller than the one chrome every layout choice is made
+ * against: no screen edge, the hints row and the top row in. A controller's frame takes its edge top and bottom;
+ * touch-only adds a wider edge but drops the hints row; Button hints off or the tab words off drop a row too.
  */
 internal fun homeCarouselBoxSlack(u: HomeUnits, hasTools: Boolean): Float {
     val ref = u.copy(edge = 0f, hints = true, topRow = true)
