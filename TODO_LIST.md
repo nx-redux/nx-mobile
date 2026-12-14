@@ -1,24 +1,26 @@
 # TODO list
 
-## Settings root, Layouts pages, framed margins (fix/settings-root-top-align): checks owed
+## Settings root, Layouts pages, framed margins (#320): checks owed
 
-Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame).
+Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on
+Home, the game lists, Tools, Settings and the in-game menu). The Fold counts as checked with the Nova. Docs #122 has
+the breadcrumb line.
 
-- [ ] Fold with a controller or the skin, and the Flip: the 5 dp framed margins on Home, the game lists and the
-      in-game menu.
-- [ ] nx-redux-docs: Settings screenshots showing a Layouts page get the breadcrumb.
+- [ ] Flip: the 5 dp framed margins on Home, the game lists and the in-game menu.
 
-## One text size, Text size removed (chore/remove-text-size): checks and docs owed
+## One text size, Text size removed (#319): checks and docs owed
 
-Checked on nx_333: Home pixel-identical to the earlier Large build, Tools unchanged, Appearance without Text size, a
-stored Small removed on start.
+Checked on nx_333 and the Nova: everything at Large, Appearance without Text size, the in-game menu, and first setup
+(Get started to Step 1/11, B back to Welcome). The Fold counts as checked with the Nova. Docs #122 merged, with the
+Settings and setup screenshots retaken on the Nova.
 
-- [ ] Fold (cover and inner), Nova (both screens, in-game menu), Flip: everything at Large; first setup goes from
-      Welcome to Bottom screen (Nova, Flip) or the folder steps (Fold), B back to Welcome.
+- [ ] First setup's Bottom screen step on a two-screen device (the Nova with its second screen, or the Flip).
 - [ ] Small-screen and Flip checks owed from #314: landscape skin stays left-anchored as hints come and go; 68 dp
       Tools tiles.
-- [ ] nx-redux-docs: drop Text size from appearance, settings, getting-started (setup's first page), foldables,
-      in-game-menu and the mobile FAQ; mobile release note line.
+- [ ] nx-redux-docs: setup screenshots not retaken (old step counters): first-run-artwork (don't publish an account
+      name), first-run-permissions, first-run-found-games, first-run-android-games (a fresh install).
+- [ ] Mobile release note at the next release: Text size gone (Android's font size instead), setup one step shorter,
+      framed screens' 5 dp margins, Settings root near the top on short screens, Layouts pages with their path.
 
 ## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
 
