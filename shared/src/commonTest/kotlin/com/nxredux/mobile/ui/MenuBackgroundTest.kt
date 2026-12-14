@@ -32,10 +32,13 @@ class MenuBackgroundTest {
         }
     }
 
-    // List Home draws the selected game's picture itself, on the right ([HomeListScreen]): its background is plain too.
-    @Test fun list_home_background_is_plain() {
-        for (row in listOf(cont, MainRow.Pin(Listed(md, game)), MainRow.Shelf(Listed(md, game), HomeShelf.NEW), tool, MainRow.PickAGame))
-            assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, row), "$row")
+    // List Home's background is the selected game's, as the Games tab's List shows it; Continue's resume frame stands in
+    // for its screenshot. A pinned tool or Pick a game: plain.
+    @Test fun listHomeBackgroundIsTheSelectedGames() {
+        assertEquals(MenuBackground.Game(Listed(md, game), "frame.png"), menuBackground(MenuStyle.LIST, MenuCategory.HOME, cont))
+        assertEquals(MenuBackground.Game(Listed(md, game)), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Pin(Listed(md, game))))
+        assertEquals(MenuBackground.Game(Listed(md, game)), menuBackground(MenuStyle.LIST, MenuCategory.HOME, MainRow.Shelf(Listed(md, game), HomeShelf.NEW)))
+        for (row in listOf(tool, MainRow.PickAGame)) assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.LIST, MenuCategory.HOME, row), "$row")
     }
 
     @Test fun aListConsoleWithHardwareShowsItsPad() {

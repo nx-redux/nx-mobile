@@ -47,6 +47,7 @@ import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
@@ -55,7 +56,6 @@ import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxRichList
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.SlidePanel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -74,8 +74,8 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import coil3.size.Size as CoilSize
 import com.nxredux.mobile.ui.nx.boxDropShadow
+import coil3.size.Size as CoilSize
 
 /** The room above the panel's header and under its list. */
 private val PANEL_EDGE = 20.dp
@@ -142,7 +142,7 @@ private fun ColumnScope.RaPanelBody(
     if (tabRow) PanelTabRow(p, tabs, tab, onTab) else Spacer(Modifier.height(4.dp))
     // The same room under the list as above the header.
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = PANEL_EDGE), contentAlignment = Alignment.Center) {
-        val label = nxListLabelSize() * nxTextScale()   // the tool's own sizes; Appearance → Text size
+        val label = nxListLabelSize()   // the tool's own sizes
         val c = p.content
         val a = (c as? RaPanelContent.Game)?.achievements?.getOrNull(p.row)
         when {
@@ -156,7 +156,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
                 )
             }
         }
@@ -170,7 +170,7 @@ private fun ColumnScope.RaPanelBody(
 @Composable
 private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: (PanelTab) -> Unit) {
     val colors = LocalNxColors.current
-    val glyph = HINT_GLYPH_SIZE * nxTextScale()
+    val glyph = HINT_GLYPH_SIZE
     val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
         tabs.map { gameInfoLabel(it == PanelTab.ACHIEVEMENTS) }, tabs.indexOf(tab), onTab = { onTab(tabs[it]) },
@@ -211,18 +211,17 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     }
     var failed by remember { mutableStateOf(emptySet<String>()) }
     val banner = detailsBanner(art, failed)
-    val scale = nxTextScale()   // Appearance → Text size
-    val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo * scale) } }
+    val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo) } }
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(
-                it, color = colors.listText, fontFamily = font, fontSize = SYNOPSIS_SIZE * scale, fontWeight = FontWeight.Normal,
-                lineHeight = SYNOPSIS_LINE_HEIGHT * scale, modifier = modifier,
+                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = SYNOPSIS_SIZE, fontWeight = FontWeight.Normal,
+                lineHeight = SYNOPSIS_LINE_HEIGHT, modifier = modifier,
             )
         }
     }
     Column(
-        Modifier.fillMaxSize().nxScrollFade(text, strong = true).verticalScroll(text)
+        Modifier.fillMaxSize().nxScrollFade(text).verticalScroll(text)
             .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
     ) {
         if (banner != null) {

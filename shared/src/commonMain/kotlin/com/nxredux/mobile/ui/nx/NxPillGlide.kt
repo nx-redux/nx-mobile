@@ -189,12 +189,15 @@ private fun PillGlideFollow(glide: NxPillGlide, selectedIndex: () -> Int, count:
  * in, a list whose rows have a gutter), centred in its row. Clipped to the list, so a pill entering from beyond an edge
  * is revealed only through the edge row. [headed]: rows under names, placed by it rather than by [pitch] alone.
  */
-internal fun Modifier.nxPillGlide(glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f, headed: NxHeadedLayout? = null): Modifier =
+internal fun Modifier.nxPillGlide(
+    glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f, headed: NxHeadedLayout? = null,
+    topPad: Float = 0f,   // the list's content padding over its first row, px: the rows start that far down
+): Modifier =
     clipToBounds().drawBehind {
         val size = glide.size() ?: return@drawBehind
         val rowTop = headed?.pillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
             ?: nxPillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch)
-        val top = rowTop + (pitch - size.height) / 2f
+        val top = topPad + rowTop + (pitch - size.height) / 2f
         val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
         val radius = minOf(size.width, size.height) / 2f
         drawRoundRect(color, Offset(left, top), size, CornerRadius(radius))

@@ -50,7 +50,7 @@ internal fun OptionsBody(
         CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxTextSizes.menuInfo, FontWeight.SemiBold, NxTextSizes.menuInfoLine)
         return
     }
-    val itemHeight = nxOptionsRowHeight(rowHeight, LocalNxOptionText.current)   // Appearance → Text size
+    val itemHeight = rowHeight
     val listState = rememberLazyListState()
     val tapOpens = LocalNxTapOpens.current
     val editing = LocalMenuEditing.current
@@ -71,7 +71,7 @@ internal fun OptionsBody(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
                 )
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState, strong = true),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState),
                     state = listState, flingBehavior = rememberNxRowSnapFling(listState),
                 ) {
                     items(count) { i ->
@@ -155,7 +155,7 @@ private fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {
     ) {
         Box(Modifier.then(if (selected) Modifier.background(nxHighlight(), RoundedCornerShape(50)) else Modifier).padding(horizontal = NxOptionsInnerPad, vertical = 4.dp)) {
             Text(
-                label, color = if (selected) colors.onAccent else colors.inkDim, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Normal,
+                label, color = if (selected) colors.onAccent else colors.inkDim, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.01).em,   // as the Options page's words beside it
                 fontSize = size, lineHeight = size * 1.25f, maxLines = 1,
             )

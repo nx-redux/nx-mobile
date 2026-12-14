@@ -69,4 +69,11 @@ class DualMenuTest {
         assertFalse(promptOnSecondWindow(menuOnSecond = false, textEntryOpen = true))
         assertFalse(promptOnSecondWindow(menuOnSecond = false, textEntryOpen = false))
     }
+
+    // Home's Most played card shows its game's details, as a game row does; without that game, the backdrop.
+    @Test fun the_most_played_card_shows_its_games_details() {
+        val home = systems(MainRow.MostPlayedCard)
+        assertEquals(TopContent.GameDetails(listed), DualMenu.top(home, 0, mostPlayed = listed))
+        assertEquals(TopContent.Backdrop, DualMenu.top(home, 0))
+    }
 }

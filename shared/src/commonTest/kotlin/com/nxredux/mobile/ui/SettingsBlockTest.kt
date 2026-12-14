@@ -22,6 +22,16 @@ class SettingsBlockTest {
         assertEquals(SettingsSizeClass.TABLET, settingsSizeClass(841f, 673f))
     }
 
+    // The root block rests on the bottom while the room above it is a quarter of the page or more; tighter, it starts near
+    // the top, so a short screen doesn't leave a band of nothing over it and the words crowding the foot.
+    @Test fun root_block_drops_to_the_bottom_only_with_room_to_spare() {
+        assertEquals(380, settingsRootBlockY(total = 700, block = 320, topGap = 40))   // a phone held sideways: on the bottom
+        assertEquals(175, settingsRootBlockY(total = 700, block = 525, topGap = 40))   // exactly a quarter left: still on the bottom
+        assertEquals(40, settingsRootBlockY(total = 720, block = 600, topGap = 40))    // nx_333: the gap from the top
+        assertEquals(10, settingsRootBlockY(total = 720, block = 710, topGap = 40))    // less room than the gap: all of it
+        assertEquals(0, settingsRootBlockY(total = 500, block = 900, topGap = 40))     // taller than the page: from the top, scrolling
+    }
+
     // One size on every screen, a phone held upright too.
     @Test fun sectionSize() {
         assertEquals(26.sp, SETTINGS_SECTION_SIZE)
@@ -33,17 +43,17 @@ class SettingsBlockTest {
         assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.MAIN_MENU, emptyList())))   // Layouts itself
         assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.SAVES, emptyList())))       // a sub-page
         assertTrue(settingsBlockPage(Screen.EmulatorList(emptyList())))
-        // A Layouts group keeps its picture page; the Android games picker its grid.
-        assertFalse(settingsBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        // A Layouts group too, narrow or wide (its picture under the rows); the Android games picker keeps its grid.
+        assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
         assertFalse(settingsBlockPage(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 
-    @Test fun wideBlockPages() {
-        // The wide stage's frame adds the Layouts groups (their picture under the rows); the Android games picker stays whole.
-        assertTrue(settingsWideBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
-        assertTrue(settingsWideBlockPage(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
-        assertTrue(settingsWideBlockPage(Screen.SettingsMenu(settingsCategories())))
-        assertFalse(settingsWideBlockPage(Screen.ToolApps(emptyList(), AppPick.GAMES)))
+    // A narrow page's first line names every page above it, so a Layouts group's "Home" doesn't read as the Home tab.
+    @Test fun narrow_crumb_is_the_whole_path() {
+        assertEquals("Settings", settingsNarrowCrumb(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
+        assertEquals("Settings / Layouts", settingsNarrowCrumb(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        assertEquals("Settings / Library / Saves", settingsNarrowCrumb(Screen.Settings(SettingsSection.IMPORT_SAVES, emptyList())))
+        assertEquals("Settings", settingsNarrowCrumb(Screen.EmulatorList(emptyList())))
     }
 
     @Test fun frameWidthAndLeft() {
@@ -116,8 +126,8 @@ class SettingsBlockTest {
         assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.LIBRARY, emptyList())))
         assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.SAVES, emptyList())))
         assertTrue(settingsNarrowBlock(Screen.EmulatorList(emptyList())))
-        // Pages that draw whole stay whole.
-        assertFalse(settingsNarrowBlock(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
+        assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))   // its picture under the rows
+        // The Android games picker draws whole.
         assertFalse(settingsNarrowBlock(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 

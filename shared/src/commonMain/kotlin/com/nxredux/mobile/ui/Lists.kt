@@ -73,7 +73,7 @@ sealed interface MainRow {
     }
     /**
      * Home on the large face: a game on a discovery shelf ([HomeShelf]); A launches it, as a pin. [tag]: its own badge
-     * (Most played: its play time), else the shelf's reason where it has one ([homeShelfBadge]).
+     * (Most played: its play time; Pick up again: when it was last played), else none.
      */
     data class Shelf(val entry: Listed, val shelf: HomeShelf, val tag: String? = null) : MainRow, HomeShot {
         override var shot: String? = null; private set
@@ -85,7 +85,7 @@ sealed interface MainRow {
         val system: SystemFolder get() = systems.first()
     }
     /** A collection (Collections tab): A opens its list. */
-    data class Collection(val name: String, val count: Int? = null) : MainRow   // count: the games its list shows; null when its file would not read
+    data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : MainRow   // count: the games its list shows; null when its file would not read; previews: its first games' pictures ([previewPictures])
     /** A tool (Tools tab): A opens it. */
     data class Tool(val row: ToolRow) : MainRow
     /** Home: the last played game (resumable or not). */
@@ -150,3 +150,14 @@ internal fun gameLookup(systems: List<SystemFolder>): Map<GameRef, Listed> = Has
 
 /** How many of a collection's [lines] resolve in [lookup] ([playableLookup]): the games its opened list shows. */
 internal fun resolvedCount(lines: List<String>, lookup: Map<GameRef, Listed>): Int = lines.count { l -> GamePath.split(l)?.let(lookup::containsKey) == true }
+
+/** A collection's first [max] [lines] that resolve in [lookup], in order: the games its Grid tile shows ([previewPictures]). */
+internal fun resolvedPreviews(lines: List<String>, lookup: Map<GameRef, Listed>, max: Int = COLLECTION_PREVIEWS): List<String> =
+    lines.filter { l -> GamePath.split(l)?.let(lookup::containsKey) == true }.take(max)
+
+/** The pictures of a collection's first games ([resolvedPreviews]) as the library has them now: each its square art, else its screenshot, else its abstract picture. */
+internal fun previewPictures(lines: List<String>, lookup: Map<GameRef, Listed>): List<String> =
+    lines.mapNotNull { l -> resolveIn(lookup, l) }.mapNotNull { e -> com.nxredux.mobile.ui.nx.gameTilePictures(e, null, portrait = false).urls.firstOrNull() }
+
+/** How many of a collection's first games its Grid tile shows. */
+internal const val COLLECTION_PREVIEWS = 2

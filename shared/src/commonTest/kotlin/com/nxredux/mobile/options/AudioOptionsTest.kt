@@ -1,5 +1,6 @@
 package com.nxredux.mobile.options
 
+import kotlin.test.assertFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,7 +23,7 @@ class AudioOptionsTest {
     @Test fun everyConsoleHasTheRowAfterTheSpeedRows() {
         for (tag in listOf("GBA", "NDS", "PS", "3DS", "DC", "")) {
             val rows = ConsoleSettings.tableFor(tag)
-            assertEquals(AudioOptions.rows, rows.takeLast(AudioOptions.rows.size), tag)
+            assertEquals(AudioOptions.rowsFor(tag), rows.takeLast(AudioOptions.rowsFor(tag).size), tag)
             assertTrue(ConsoleSettings.all.containsAll(AudioOptions.rows), tag)
         }
     }
@@ -53,5 +54,35 @@ class AudioOptionsTest {
         assertEquals(0, AudioOptions.fillGapsOf(emptyMap()))
         assertEquals(0, AudioOptions.fillGapsOf(mapOf(AudioOptions.FILL_GAPS to "sometimes")))
         assertEquals(false, AudioOptions.fillGapsRow.atLaunch)
+    }
+
+    // The pad's mic button, per game, on the two consoles with a mic: DS and 3DS.
+    @Test fun the_mic_button_row_is_ds_and_3ds_only() {
+        assertTrue(AudioOptions.MIC_BUTTON in AudioOptions.rowsFor("NDS").map { it.key })
+        assertTrue(AudioOptions.MIC_BUTTON in AudioOptions.rowsFor("3DS").map { it.key })
+        assertTrue(AudioOptions.MIC_BUTTON !in AudioOptions.rowsFor("GBA").map { it.key })
+        assertTrue(AudioOptions.MIC_BUTTON !in FrontendOptions.defaults("GBA"))
+        assertEquals("hide", FrontendOptions.defaults("NDS")[AudioOptions.MIC_BUTTON])
+        assertEquals(OptionGroup.AUDIO, OptionGroup.of(AudioOptions.MIC_BUTTON))
+    }
+
+    @Test fun the_mic_button_is_hidden_unless_shown() {
+        assertEquals("hide", AudioOptions.micButtonRow.default)
+        assertFalse(AudioOptions.micButtonShown(emptyMap()))
+        assertFalse(AudioOptions.micButtonShown(mapOf(AudioOptions.MIC_BUTTON to "hide")))
+        assertTrue(AudioOptions.micButtonShown(mapOf(AudioOptions.MIC_BUTTON to "show")))
+        assertEquals("show", AudioOptions.micButtonValue(true))
+        assertEquals("hide", AudioOptions.micButtonValue(false))
+    }
+
+    // The app-wide switch on: DS / 3DS games without their own choice show the button.
+    @Test fun the_old_switch_on_seeds_show() {
+        assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("NDS", legacyShown = true))
+        assertEquals(mapOf(AudioOptions.MIC_BUTTON to "show"), AudioOptions.micButtonDefaults("3DS", legacyShown = true))
+        assertEquals(emptyMap(), AudioOptions.micButtonDefaults("NDS", legacyShown = false))
+        assertEquals(emptyMap(), AudioOptions.micButtonDefaults("GBA", legacyShown = true))
+        val ds = com.nxredux.mobile.runner.CoreRegistry.forTag("NDS")!!
+        val page = EmulatorSettings.page("NDS", ds, null, ds.defaultOptions + AudioOptions.micButtonDefaults("NDS", true), null, null, forGame = true)
+        assertEquals("show", page.console.first { it.option.key == AudioOptions.MIC_BUTTON }.value)
     }
 }

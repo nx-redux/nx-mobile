@@ -50,14 +50,14 @@ fun NxRichListBody(
             }
             SettingsRowsBlock(block, listOfNotNull(title.takeIf { it.isNotEmpty() }, titleSuffix).joinToString(" "), Modifier.weight(1f), header) {
                 if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
+                    val pitch = NxListPitch
                     // Rich rows at their own pitch (1.5 plain rows), as many as there are up to the room; past it the list
                     // scrolls, the next row peeking under the fade.
                     val rowPitch = pitch * RICH_ROW_OF_PITCH
                     val height = minOf(maxHeight, rowPitch * rows.size)
                     NxRichList(
                         rows, selectedIndex, onSelect, onOpen,
-                        Modifier.fillMaxWidth().height(height).nxScrollFade(listState, strong = true),
+                        Modifier.fillMaxWidth().height(height).nxScrollFade(listState),
                         listState = listState, onLongPress = onLongPress, labelSize = nxListLabelSize(pitch), edgeMargin = 1, rowPitch = rowPitch,
                     )
                 }
@@ -67,7 +67,7 @@ fun NxRichListBody(
         return
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val pitch = NxListPitch
         val label = nxListLabelSize(pitch)
         val inset = nxListInset()
         Column(Modifier.fillMaxSize()) {
@@ -86,7 +86,7 @@ fun NxRichListBody(
                                 // capsule keeps its padding around it, so its edge lies that padding left of the image.
                                 NxRichList(
                                     rows, selectedIndex, onSelect, onOpen,
-                                    Modifier.fillMaxSize().nxScrollFade(listState, strong = true).padding(start = inset - NxRichThumbGap),
+                                    Modifier.fillMaxSize().nxScrollFade(listState).padding(start = inset - NxRichThumbGap),
                                     listState = listState, onLongPress = onLongPress, labelSize = label, edgeMargin = 1,
                                 )
                             }

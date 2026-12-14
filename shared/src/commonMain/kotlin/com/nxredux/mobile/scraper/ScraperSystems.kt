@@ -40,6 +40,27 @@ object ScraperSystems {
 
     fun baseIdFor(tag: String): Int? = ids[CoreRegistry.baseTag(tag)]
 
+    /** Systems searched by another name than their console's (Doom's games are DOS games). */
+    private val SEARCH_NAMES = mapOf(135 to "PC (DOS)")
+
+    /** Consoles with no emulator here, offered for a search all the same: an app's ports, a newer console's game. */
+    private val EXTRA_CONSOLES = listOf(
+        SearchConsole(ANDROID, "Android"), SearchConsole(138, "PC (Windows)"),
+        SearchConsole(59, "Sony PlayStation 3"), SearchConsole(60, "Sony PlayStation 4"), SearchConsole(284, "Sony PlayStation 5"),
+        SearchConsole(62, "Sony PlayStation Vita"), SearchConsole(32, "Microsoft Xbox"), SearchConsole(33, "Microsoft Xbox 360"),
+        SearchConsole(34, "Microsoft Xbox One"), SearchConsole(225, "Nintendo Switch"), SearchConsole(296, "Nintendo Switch 2"),
+    )
+
+    /**
+     * "Which console?" for a ScreenScraper search by name, A–Z: every console NX Redux runs (one entry per system, so
+     * Super Game Boy is Game Boy's) and [EXTRA_CONSOLES].
+     */
+    val searchConsoles: List<SearchConsole> by lazy {
+        (CoreRegistry.consoles.mapNotNull { c -> baseIdFor(c.defaultTag)?.let { SearchConsole(it, SEARCH_NAMES[it] ?: c.displayName) } } + EXTRA_CONSOLES)
+            .distinctBy { it.id }
+            .sortedBy { it.name.lowercase() }
+    }
+
     /** The whole tag table (the other sources' maps are tested against every id in it). */
     val table: Map<String, Int> get() = ids
 
@@ -62,3 +83,6 @@ object ScraperSystems {
         }
     }
 }
+
+/** A ScreenScraper system [id] offered by [name] for a search ([ScraperSystems.searchConsoles]). */
+data class SearchConsole(val id: Int, val name: String)

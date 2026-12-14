@@ -45,27 +45,35 @@ class LooseResolver internal constructor(
         return out
     }
 
-    /** [dir] is listed through [reads] once per scan; its sidecar comes from that listing. */
+    /**
+     * [dir] is listed through [reads] once per scan; its sidecar comes from that listing. [loaded]: lowercased paths below
+     * [dir] that a sheet in a folder above loads (`discs/<disc>`), so they are not listed again here.
+     */
     private suspend fun walk(
-        dir: ContentRef, sourceId: String, relativeDir: String, ancestors: List<String>, out: MutableList<LooseFile>, skip: Set<String> = emptySet(),
+        dir: ContentRef, sourceId: String, relativeDir: String, ancestors: List<String>, out: MutableList<LooseFile>,
+        skip: Set<String> = emptySet(), loaded: Set<String> = emptySet(),
     ) {
         val children = reads.list(dir)
         val sidecar = reads.sidecars.read(sourceId, relativeDir, children)
         val folder = Resolution.FolderHints.of(ancestors, defaultTag)
         // A bin/cue or m3u set shows once, as its sheet.
         val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
-        val hidden = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files)
+        val below = loaded + DiscSheet.pathsNamed(files, heads::sheetNames)
+        val hidden = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files) + below.filter { '/' !in it }
         val sets = MsuSets.Folder(files.map { it.name })
         val discSets = DiscSets.groups(files.map { it.name }.filter { it.lowercase() !in hidden })
         val start = out.size
         for (c in children) {
             if (Names.isHidden(c.name)) continue
             if (c.isDirectory) {
-                if (c.name.lowercase() in skip) continue   // only the root's: deeper walks get none
+                if (c.name.lowercase() in skip) continue   // only the root's, deeper walks get none
                 val childDir = if (relativeDir.isEmpty()) c.name else "$relativeDir/${c.name}"
                 val childAncestors = listOf(c.name) + ancestors
-                val game = gameFolder(c, reads.list(c.ref), sourceId, childDir, childAncestors, dir, relativeDir)
-                if (game != null) out += game else walk(c.ref, sourceId, childDir, childAncestors, out)
+                val prefix = c.name.lowercase() + "/"
+                val inside = below.filter { it.startsWith(prefix) }.mapTo(HashSet()) { it.removePrefix(prefix) }
+                // A folder a sheet here loads from is walked for anything else in it, never taken as one game.
+                val game = if (inside.isEmpty()) gameFolder(c, reads.list(c.ref), sourceId, childDir, childAncestors, dir, relativeDir) else null
+                if (game != null) out += game else walk(c.ref, sourceId, childDir, childAncestors, out, loaded = inside)
                 continue
             }
             if (c.name.lowercase() in hidden) continue
@@ -187,12 +195,15 @@ internal class HeadReads(private val source: RomsSource, previous: List<IndexedH
     suspend fun zipEntry(file: Entry): String? =
         names(file) { source.readHead(file.ref, ZipPeek.HEAD_BYTES)?.let { listOfNotNull(ZipPeek.firstEntryName(it)) } }?.firstOrNull()
 
+    private val thisScan = HashMap<String, List<String>?>()   // by ref: a file asked twice in one scan is read once
+
     private suspend fun names(file: Entry, read: suspend () -> List<String>?): List<String>? {
+        if (file.ref.value in thisScan) return thisScan[file.ref.value]
         val modified = file.lastModified
-        val known = before[file.ref.value]?.takeIf { modified != null && it.size == file.sizeBytes && it.modified == modified }
-        if (known != null) { kept[known.ref] = known; return known.names }
-        val names = read() ?: return null
-        if (modified != null) kept[file.ref.value] = IndexedHead(file.ref.value, file.sizeBytes, modified, names)
+        val known = before[file.ref.value]?.takeIf { modified != null && it.size == file.sizeBytes && it.modified == modified && it.version == IndexedHead.VERSION }
+        if (known != null) { kept[known.ref] = known; return known.names.also { thisScan[known.ref] = it } }
+        val names = read().also { thisScan[file.ref.value] = it } ?: return null
+        if (modified != null) kept[file.ref.value] = IndexedHead(file.ref.value, file.sizeBytes, modified, names, IndexedHead.VERSION)
         return names
     }
 }

@@ -20,6 +20,19 @@ import kotlinx.coroutines.launch
 /** Appearance → Unselected art, for Home's pictures and every game list's Grid. */
 val LocalUnselectedArt = compositionLocalOf { UnselectedArt.DEFAULT }
 
+/**
+ * Whether a carousel's side items go grey by Appearance → Unselected art ([mode]): Full colour never, Greyscale always,
+ * Row focus while the row does not hold the selection ([rowFocused] false: Home's bottom row has it).
+ */
+internal fun unselectedGreys(mode: UnselectedArt, rowFocused: Boolean): Boolean = when (mode) {
+    UnselectedArt.FULL_COLOUR -> false
+    UnselectedArt.GREYSCALE -> true
+    UnselectedArt.ROW_FOCUS -> !rowFocused
+}
+
+/** Whether a drained tile's unlit picture goes grey ([nxDrain]); a carousel sets it by [unselectedGreys]. */
+val LocalDrainGrey = compositionLocalOf { true }
+
 /** A picture's colour ([saturation], 0 greyscale to 1 full) and [brightness] (1 as drawn). */
 data class ArtTint(val saturation: Float, val brightness: Float)
 

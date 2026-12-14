@@ -20,4 +20,12 @@ class TagLineTest {
     @Test fun the_handhelds_tag_not_the_internal_one() = assertEquals("GPGX", tagLine(listed("GPGX_SMS", null)))
 
     @Test fun unassigned_shows_its_dir() = assertEquals("a/b", tagLine(listed("", "a/b", unassigned = true)))
+
+    // The Games tab's title names the selected game's console, so its rows carry no tag; a search and the hidden list,
+    // titled by their own names, keep each game's.
+    @Test fun only_lists_whose_title_doesnt_name_the_console_show_tags() {
+        assertEquals(false, listShowsConsoleTag(ListSource.AllGames))
+        assertEquals(true, listShowsConsoleTag(ListSource.Search("mario")))
+        assertEquals(true, listShowsConsoleTag(ListSource.Hidden))
+    }
 }

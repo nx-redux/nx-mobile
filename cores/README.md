@@ -47,7 +47,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | mgba | libretro/mgba | 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6 | cmake (patched: real link cable, pair mode) | 0:09 |
 | melondsds | JesseTG/melonds-ds | f394adbacb5722ee97c1b37c8064da9a25818310 (v1.4.0) | cmake (JIT, GLES 3.2 port of the new GL renderer, patched; 11 FetchContent deps pinned offline; 6.6 MB stripped) | 0:50 |
 | mupen64plus_next | libretro/mupen64plus-libretro-nx | 15bada85906593376e8fd697f1b0b3af3a20f512 | ndk-build (GLES3, patched: cheat code parts; hi-res packs read through the VFS; live 3D resolution) | 0:20 |
-| ppsspp | hrydgard/ppsspp | d4e3c7eb2bf0ec9241621b3752cd3e5406178c78 | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
+| ppsspp | hrydgard/ppsspp | 30ac244e064748164c2ea4a135a597761aa1ab63 (v2.0) | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
 | race | libretro/race | c7810dd7f172827bfa2004813bc000b13786636b | ndk-build (patched: old states) | 0:04 |
 | mednafen_pce_fast | libretro/beetle-pce-fast-libretro | 2de1ce1c3f237b161c126c54ba407990bb86d1e9 | ndk-build (patched: cheat codes) | 0:05 |
 | mednafen_vb | libretro/beetle-vb-libretro | d5ae54c8e23b573a3b34e888b2d48a588027e92c | ndk-build | 0:03 |
@@ -68,7 +68,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | fbneo | libretro/FBNeo | d15071abf14191eebb4a5d7c7147398edcf237c8 | ndk-build (`src/burner/libretro`, patched: state size check; + `system/fbneo/`; 69.9 MB stripped) | 0:28 |
 | flycast (DC) | flyinghead/flycast | 7adbf3caef251b153e348df3f469a0f35878339d (master, 93 past v2.7) | cmake (dynarec, GLES3, patched; 6 submodules; 17.2 MB stripped) | 1:15 |
 | yabasanshiro (Saturn) | libretro/yabause | c6de72c08dda71b74648e9e055598cec1a974a11 (yabasanshiro branch) | ndk-build (`yabause/src/libretro`, SH-2 dynarec, GLES3, patched: RAM for achievements, disc swap + m3u, per-game 64 KB backup RAM written through atomically, HLE when forced without a BIOS, live resolution, `+`-joined cheat codes split into pairs, the HLE BIOS's 32 KB backup RAM, save states without `tmpfile`; 1.5 MB stripped) | 0:04 |
-| azahar (3DS) | azahar-emu/azahar | 219d743a1e698101fe1ab8bef43e6563126c3c27 (2126.2) | cmake 3.30.3 (GLES 3.2/Vulkan, patched; ~35 submodules) | |
+| azahar (3DS) | azahar-emu/azahar | b354888d38e94d3d0df487ffa8be5759b1741ff4 (2127.1) | cmake 3.30.3 (GLES 3.2/Vulkan, patched; ~35 submodules) | |
 | dolphin | libretro/dolphin | 32c61f9d0e933331bb7087ba57e96883241b4960 | cmake 3.30.3 (LTO, GLES, patched; 34 submodules; + system/dolphin-emu/Sys 14 MB; ~15 MB stripped) | 4:09 |
 | armsx2 (PS2) | ARMSX2/ARMSX2 | 6d9511e29e3e00d5ab78899f5292b967ab850ddb (nightly-20261114) | cmake 3.30.3 (thin LTO + upstream's profile; upstream's dependency script into build/armsx2-deps; GLES/Vulkan; page size read at runtime, so 4 KB and 16 KB kernels; games open through the libretro VFS, no ISO copy; + system/pcsx2/resources 11 MB; 33.5 MB stripped) | 5:12 |
 | cemu (Wii U) | WizzardSK/cemu-libretro | dbf18093970bd3091e201a0a893eacd0256f9c26 (libretro branch, upstream Cemu 2.6-411-gb487cb70) | cmake 3.30.3 (Vulkan only, patched: Stacked layout, no cursor, screens keep their last picture; ~95 vcpkg packages built for arm64-android into a binary cache under build/cemu-vcpkg-cache; needs pkg-config and autotools; 22 MB stripped) | 2:09 (packages from the binary cache) |
@@ -177,24 +177,21 @@ Checked: v1.3.1 → v1.4.0 (2026-11-07, Nova): old states refused cleanly (major
 ## Azahar (3DS): check save states on every pin bump
 
 Pin and build notes are in the `Makefile` above `azahar_HASH`. A 3DS save state records the git revision of the core
-that wrote it. Upstream's libretro core refuses any state from another revision, so before our patch every pin bump
-broke all the states players had. `patches/azahar.patch` (`src/core/savestate.cpp`, `System::LoadStateBuffer`) loads
-such a state with a warning instead.
-
-**The risk:** the revision check was upstream's guard against a changed state format. Without it, a state from an older
-core is read by the new code. If the format changed, it usually fails cleanly: the reader throws, `retro_unserialize`
-returns false and the app shows its load failure. A change the reader does not notice could instead load a broken
-game state.
+that wrote it, and upstream's libretro core refuses any state from another revision (`System::LoadStateBuffer` in
+`src/core/savestate.cpp`): `retro_unserialize` returns false and the app shows its load failure. Upstream adds state
+fields without version tags, so a state from another revision can only be trusted after checking the diff.
 
 **So on every Azahar pin bump:**
 
 1. Look at the upstream diff between the two pins for serialization changes: `serialize`, `SERIALIZE_EXPORT`,
    `BOOST_CLASS_VERSION`, `template <class Archive>` and new members of serialized classes.
-2. On a device, resume a state saved by the old core (the `Mario Kart 7` race state is the usual one) and play on for
-   a minute: the race goes on, with no error in the log beyond the revision warning.
-3. If the format changed, say so in the release notes so players know older 3DS states will not load.
+2. If nothing changed, the patch may let states from the old revision load (as it did for 2126.1.2 → 2126.2), and a
+   device check must resume an old state (the `Mario Kart 7` race state is the usual one) and play on for a minute.
+3. If the format changed, old states stay refused: say so in the release notes so players know older 3DS states will
+   not load.
 
-Checked: 2126.1.2 → 2126.2 (2026-11-05, Nova): old states load and play.
+2126.2 → 2127.1: the format changed (HLE DSP delay and reverb effects, DSP sleep state, the new CSND service), so states
+from earlier cores are refused.
 
 The patch also carries azahar-emu/azahar#2718 (video views: the app lays out the 3DS screens from the core's map). On
 every pin bump, re-check it: the PR's commits re-apply, its Frontend Layout and 3D option is still `citra_frontend_layout`

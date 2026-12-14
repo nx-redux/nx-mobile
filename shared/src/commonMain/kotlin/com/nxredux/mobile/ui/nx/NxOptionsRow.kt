@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,8 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.settings.OptionTextSize
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -47,37 +46,47 @@ enum class NxRowKind { PILL, OPTIONS }
 /** An options row's value of its label: smaller, so the label leads. */
 const val NX_OPTIONS_VALUE_OF_LABEL = 0.8f
 
-/** Appearance → Text size's share of the list label for an options row's label ([OptionTextSize.ofListLabel]), as App provides it. */
-val LocalNxOptionText = staticCompositionLocalOf { OptionTextSize.DEFAULT.ofListLabel }
+/** The list label: the label of [NxListPitch], whatever height the rows fit. */
+fun nxListLabel(): TextUnit = nxListLabelSize(NxListPitch)
+
+/** A game card's name (the game list Carousel's selected one, Home's cards). */
+internal fun nxCardTitleSize(): TextUnit = CARD_NAME_SIZE.sp
 
 /**
- * A list's row pitch under Appearance → Text size ([ofListLabel], [LocalNxOptionText]): [listPitch] at Large, in
- * proportion at Small (0.6 / 0.8). Every list (pill and options) is scaled here, its text following the row.
+ * A centred caption's name under a horizontal Carousel: a card's name, on a small screen ([smallScreen]) the
+ * left-anchored row's 16 of 18 ([LEFT_NAME_SHARE]), so the caption doesn't crowd the card.
  */
-fun nxOptionsRowHeight(listPitch: Dp, ofListLabel: Float = OptionTextSize.DEFAULT.ofListLabel): Dp =
-    listPitch * (ofListLabel / OptionTextSize.LARGE.ofListLabel)
-
-/** The list label under the screen's Appearance → Text size: the label of the scaled [NxListPitch], whatever height the rows fit. */
 @Composable
-fun nxListLabel(): TextUnit = nxListLabelSize(nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current))
+internal fun nxCaptionNameSize(): TextUnit = centredName(smallScreen()).sp
 
-/** Appearance → Text size as a scale of the fixed sizes (page title, hint bar): 1 at Large, 0.75 at Small. */
-fun nxTextScale(ofListLabel: Float): Float = ofListLabel / OptionTextSize.LARGE.ofListLabel
-
-/** The scale ([nxTextScale]) under the screen's Appearance → Text size ([LocalNxOptionText]). */
+/** A centred caption's info rows: [STACK_INFO_SHARE] of its name, on a small screen [SMALL_CAPTION_INFO_SHARE]. */
 @Composable
-fun nxTextScale(): Float = nxTextScale(LocalNxOptionText.current)
+internal fun nxCaptionInfoSize(): TextUnit = smallScreen().let { small ->
+    (centredName(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE).sp
+}
 
-/** A game card's name (the game list Carousel's selected one, Home's cards): 18 sp at Large, under Text size. */
-@Composable
-internal fun nxCardTitleSize(): TextUnit = 18.sp * nxTextScale()
+private fun centredName(small: Boolean): Float = CARD_NAME_SIZE * if (small) LEFT_NAME_SHARE else 1f
+
+/** A left-anchored caption's name: [LEFT_NAME_SHARE] of a card's name. */
+internal fun nxLeftNameSize(): TextUnit = (CARD_NAME_SIZE * LEFT_NAME_SHARE).sp
+
+/** A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of a card's name. */
+internal fun nxStackInfoSize(): TextUnit = (CARD_NAME_SIZE * STACK_INFO_SHARE).sp
+
+/** A card's name, sp ([nxCardTitleSize]). */
+internal const val CARD_NAME_SIZE = 18f
+
+/** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
+internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
 
 /** A game card's stats and info lines: 80% of its name ([nxCardTitleSize]). */
-@Composable
 internal fun nxCardStatsSize(): TextUnit = nxCardTitleSize() * 0.8f
 
-/** An options row's label from its list's label [listText] (already scaled by Text size): Large's share of it (0.8). */
-fun nxOptionsLabelSize(listText: TextUnit): TextUnit = listText * OptionTextSize.LARGE.ofListLabel
+/** An options row's label as a share of its list's label. */
+const val NX_OPTIONS_LABEL_OF_LIST = 0.8f
+
+/** An options row's label from its list's label [listText] ([NX_OPTIONS_LABEL_OF_LIST]). */
+fun nxOptionsLabelSize(listText: TextUnit): TextUnit = listText * NX_OPTIONS_LABEL_OF_LIST
 
 /** An options row's value from its list's label [listText]: [NX_OPTIONS_VALUE_OF_LABEL] of the row's label. */
 fun nxOptionsValueSize(listText: TextUnit): TextUnit = nxOptionsLabelSize(listText) * NX_OPTIONS_VALUE_OF_LABEL
@@ -201,7 +210,7 @@ fun NxOptionsList(
     onLongPress: ((Int) -> Unit)? = null,
 ) {
     val innerPad = NxOptionsInnerPad
-    val labelSize = nxOptionsLabelSize(listText)   // [listText] carries Text size (the list's scaled pitch)
+    val labelSize = nxOptionsLabelSize(listText)
     val valueSize = nxOptionsValueSize(listText)
     val tapOpens = LocalNxTapOpens.current
     BoxWithConstraints(modifier) {
@@ -223,7 +232,7 @@ fun NxOptionsList(
             // Elsewhere a resting list draws down to its last whole row; in the Settings rows block it fills its room, the
             // next row peeking under the fade.
             modifier = Modifier.fillMaxSize().then(if (block) Modifier else Modifier.nxOptionsWholeRows(listState, geometry))
-                .nxScrollFade(listState, strong = true),
+                .nxScrollFade(listState),
             // its end rest's pad
             contentPadding = PaddingValues(bottom = with(density) { geometry.endPadPx.toDp() }),
             flingBehavior = rememberNxOptionsSnapFling(listState, geometry),

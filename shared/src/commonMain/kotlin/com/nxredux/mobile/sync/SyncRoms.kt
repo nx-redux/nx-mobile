@@ -245,8 +245,8 @@ object SyncRoms {
      *   nor where the peer has an entry in a sibling of `remote`, or a name of one of its extra units of `remote`'s or a
      *   sibling's tag, but not in `remote` ("peer elsewhere"). Siblings come from [peerFolders] (the peer's top-level
      *   listing), else from the keys of [remoteNames].
-     * - [PairUnits.pushSkip]: every landing of the peer's extra units of those tags, plus this phone's `local` names the
-     *   peer has elsewhere.
+     * - [PairUnits.pushSkip]: every landing of the peer's extra units of those tags and every path of theirs into a
+     *   subfolder, plus this phone's `local` names the peer has elsewhere.
      * - [PairUnits.pullSkip] ("mine elsewhere"): the names in this phone's home siblings of `local`, plus every name of
      *   its extra units of a sibling's tag or `local`'s own tag (a companion BIOS set counts), less those in `local`.
      * - [PairUnits.theirs] it pulls: in neither `local` nor mine's landings nor [PairUnits.pullSkip].
@@ -274,7 +274,7 @@ object SyncRoms {
         val consoleTags = (localSiblings + p.local).mapNotNull { Names.parseSystemFolder(it)?.second?.uppercase() }.toSet() + p.tag.uppercase()
         val pullSkip = (localSiblings.flatMap { homeNames[it].orEmpty() }.filter { !Names.isHidden(it.lowercase()) } +
             own.units.filter { (it.tag.uppercase() in consoleTags || SyncMap.ofConsole(it.tag, p.local)) && safe(it) }.flatMap { it.names })
-            .filter { plainName(it) && it.lowercase() !in homeLower }.distinct()
+            .filter { plainPath(it) && it.lowercase() !in homeLower }.distinct()
         val pullSkipLower = pullSkip.mapTo(HashSet()) { it.lowercase() }
         // A peer phone's pair: every emulator of the folder's console moves (a phone folder's tag names only its console).
         val owned = own.units.filter { (it.tag in p.pushTags || !mapped && SyncMap.ofConsole(it.tag, p.local)) && it.landing !in home && safe(it) }
@@ -284,7 +284,9 @@ object SyncRoms {
         val mine = owned.filter { it.landing !in peerLandings && it.landing.lowercase() !in peerElsewhere }
         val theirs = peerUnits.filter { it.landing !in home && it.landing !in mineLandings && it.landing.lowercase() !in pullSkipLower }
         // Every landing of the peer's extras of this console, also those `theirs` drops because this home has them.
-        val pushSkip = (peerConsoleUnits.map { it.landing } + home.filter { it.lowercase() in peerElsewhere && plainName(it) }).distinct()
+        // A unit's discs in a subfolder (`.disk/<disc>`) by path: the folder itself may hold this home's own.
+        val pushSkip = (peerConsoleUnits.flatMap { u -> listOf(u.landing) + u.names.filter { '/' in it } } +
+            home.filter { it.lowercase() in peerElsewhere && plainName(it) }).distinct()
         return PairUnits(mine, theirs, pushSkip, pullSkip)
     }
 
@@ -354,7 +356,10 @@ object SyncRoms {
 
     private fun plainName(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\n' !in name && '\r' !in name
 
-    /** [u] is safe to turn into paths: its parent is empty (the extra's root) or plain, its landing and names are plain names. */
+    /**
+     * [u] is safe to turn into paths: its parent is empty (the extra's root) or plain, its landing a plain name, and its
+     * names plain paths (a disc sheet's `.disk/<disc>`).
+     */
     internal fun safe(u: ExtraUnit): Boolean =
-        (u.parent.isEmpty() || plainPath(u.parent)) && plainName(u.landing) && u.names.all(::plainName)
+        (u.parent.isEmpty() || plainPath(u.parent)) && plainName(u.landing) && u.names.all(::plainPath)
 }

@@ -26,7 +26,7 @@ enum class OptionGroup(val label: String) {
         )
         private val GAMEPLAY_KEYS = setOf(SpeedOptions.MAX_FF, SpeedOptions.FF_AUDIO, SpeedOptions.REWIND, SpeedOptions.REWIND_AUDIO, FrameSkipOptions.KEY, Ps2Options.BIOS)
         private val MULTIPLAYER_KEYS = setOf(NdsOptions.LOCAL_WIRELESS, N3dsOptions.LOCAL_WIRELESS, PspOptions.LOCAL_WIRELESS, WiiuOptions.LOCAL_ONLINE)
-        private val AUDIO_KEYS = setOf(AudioOptions.RESAMPLING, AudioOptions.BUFFER, AudioOptions.FILL_GAPS)
+        private val AUDIO_KEYS = setOf(AudioOptions.RESAMPLING, AudioOptions.BUFFER, AudioOptions.FILL_GAPS, AudioOptions.MIC_BUTTON)
 
         /** The group of the setting stored as [key]; the picture rows (every other one) are [DISPLAY]. */
         fun of(key: String): OptionGroup = when (key) {

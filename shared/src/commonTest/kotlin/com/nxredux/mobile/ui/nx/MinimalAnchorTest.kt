@@ -18,4 +18,12 @@ class MinimalAnchorTest {
     @Test fun room_below_counts_as_the_bands() {
         assertEquals(minimalAnchor(bandTop = 100f, bandBottom = 1000f), minimalAnchor(bandTop = 100f, bandBottom = 900f, roomBelow = 100f), 1e-3f)
     }
+
+    // A page with no title (the main menu's Minimal tabs) lets its names fade on up past the icons' room to the page's
+    // top; the selection's line and the names' size keep the band under the icons, so a tab switch moves nothing.
+    @Test fun the_names_fade_above_the_band_to_the_page_top() {
+        assertEquals(148.5f, minimalFadeTop(bandTop = 148.5f, abovePx = 0f))
+        assertEquals(0f, minimalFadeTop(bandTop = 148.5f, abovePx = 148.5f))
+        assertEquals(0f, minimalFadeTop(bandTop = 100f, abovePx = 148.5f))
+    }
 }

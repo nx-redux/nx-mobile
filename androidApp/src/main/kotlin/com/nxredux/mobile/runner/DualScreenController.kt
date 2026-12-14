@@ -65,9 +65,9 @@ import com.nxredux.mobile.ui.nx.GamePanelModel
 import com.nxredux.mobile.ui.nx.GamePanelState
 import com.nxredux.mobile.ui.nx.GamePanelTab
 import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalWindowSize
 import com.nxredux.mobile.ui.nx.MenuEffect
@@ -256,6 +256,8 @@ internal class DualScreenController(
     // The game panel on the second display (PANEL, PANEL_UP), or on main while the picture is on the second one: its tab
     // and what it draws ([panelState], rebuilt by [refreshDualPanel] while it is up).
     var dualPanelTab = GamePanelTab.SHORTCUTS
+    /** The achievement the panel's Achievements tab shows in full in place of its list; null for the list. */
+    private var dualAchievement: Int? = null
     private val dualPanel = mutableStateOf<GamePanelState?>(null)
     private var panelWasShown = false            // at the last syncPanel: it re-reads the discs as the panel comes up
     // The game panel's data, shared by the in-game menu's panel and the dual-screen one.
@@ -328,7 +330,8 @@ internal class DualScreenController(
     fun secondPictureDisplay(): Pair<Int, Int>? =
         presentationShape?.takeIf { dualMode != DualMode.OFF && pictureOn == PictureOn.SECOND }?.let { it.width to it.height }
 
-    fun menuOnSecond(): Boolean = DualMenu.menuOnSecond(menuHost(), dualMode, pictureOn, presentation != null)
+    // A shader preview over the touch screen ([previewOnTouch]): its strip on this display, over the touch screen it shades.
+    fun menuOnSecond(): Boolean = !previewLowered && DualMenu.menuOnSecond(menuHost(), dualMode, pictureOn, presentation != null)
 
     /** Shows [content] as the in-game menu on the second display; null takes it away. */
     fun showMenuOnSecond(content: (@Composable () -> Unit)?) { presentation?.showMenu(content) }
@@ -638,11 +641,10 @@ internal class DualScreenController(
         onSecondChanged?.invoke()
     }
 
-    /** The app's theme (accent, option text size) for the panel, on either display. */
+    /** The app's theme (accent) for the panel, on either display. */
     private fun panelTheme(): @Composable (@Composable () -> Unit) -> Unit {
         val colors = nxColorsFor(owner.settings.accent, owner.settings.secondaryAccent)
-        val optionText = owner.settings.optionTextSize.ofListLabel
-        return { content -> NxTheme(colors) { CompositionLocalProvider(LocalNxOptionText provides optionText) { content() } } }
+        return { content -> NxTheme(colors) { content() } }
     }
 
     /**
@@ -877,8 +879,10 @@ internal class DualScreenController(
                     GamePanel(state.copy(showGamePill = gamePill), ::onGamePanelEvent)
                 } else BoxWithConstraints(Modifier.fillMaxSize()) {
                     val frame = menuFrame(padLayout, onSecond, DpSize(maxWidth, maxHeight))
+                    // The menu's controller flag too: it picks the page inset ([nxPageInset]), so the panel's sides are the menu's.
                     CompositionLocalProvider(
                         LocalWindowSize provides frame.window, LocalPortrait provides frame.portrait, LocalInSkin provides (frame.skinGlass != null),
+                        LocalControllerConnected provides padLayout.controllerConnected.value,
                     ) {
                         GamePanel(state.copy(showGamePill = gamePill), ::onGamePanelEvent, menuInset = true)
                     }
@@ -891,7 +895,7 @@ internal class DualScreenController(
      * The dual-screen panel's state: the header ([panelHeader], with the achievement count while there is a set), the tabs
      * that apply, the Shortcuts (the touch buttons' tiles, Swap disc for a multi-disc game, Fast forward, Rewind and Reset, all outside netplay;
      * in a session the session's card, then only the Mic, and Swap disc on the DS wireless), this game's achievements in the menu's order, the cheats (the
-     * host's set: one owner, as the menu's), and the Players page's rows.
+     * host's set: one owner, as the menu's), and the Players tab's rows.
      */
     private fun panelState(): GamePanelState {
         val b = owner.achievements?.takeIf { it.available }
@@ -922,6 +926,10 @@ internal class DualScreenController(
             quick = quickSettings(),
             achievements = list,
             badges = b?.badges.orEmpty(),
+            // Touch is the only way in here: a tap opens one in full, a Back button on it comes back (no B to press).
+            achievementDetail = dualAchievement?.let { id -> list.firstOrNull { it.id == id } },
+            mutedAchievements = b?.muted.orEmpty(),
+            achievementsOpen = true, achievementBack = true,
             players = players?.first.orEmpty(),
             playerPads = players?.second.orEmpty(),
             cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.dolphinPatchCodes),
@@ -952,7 +960,7 @@ internal class DualScreenController(
             add(GamePanelModel.quickChoice(key, o.label, o.values, owner.frontendValues[key] ?: o.default, labels, enabled = key !in locked))
         }
         // Chosen in the in-game menu's picker: far too many presets to step through on a row.
-        add(QuickSetting.Shader(ShaderOptions.PRESET_LABEL, ShaderBrowse.label(ShaderOptions.preset(renderer.shaderValues) ?: ShaderOptions.NONE)))
+        add(QuickSetting.Shader(ShaderOptions.PRESET_LABEL, ShaderBrowse.label(ShaderOptions.preset(renderer.shaderValues) ?: ShaderOptions.NONE, renderer.presetNames)))
     }
 
     /** The in-game menu flipped the panel up ([menuOpening]): closing it flips the panel back ([menuClosed]). */
@@ -969,8 +977,25 @@ internal class DualScreenController(
         syncDual()
     }
 
+    /** The panel was up over the touch screen and a shader preview took it down ([previewOnTouch]). */
+    private var previewLowered = false
+
+    /**
+     * A shader preview over a DS / 3DS touch screen it shades ([InGameMenuModel.touchPreview]): a panel up over the touch
+     * screen goes down while it shows, so the touch screen is back here with the shader, the strip over it ([menuOnSecond]:
+     * [placeMenu] follows the flip); up again after it.
+     */
+    fun previewOnTouch(on: Boolean) {
+        when {
+            on && panelUp -> { panelUp = false; previewLowered = true; syncDual() }
+            !on && previewLowered -> { previewLowered = false; if (owner.menuOpen) { panelUp = true; syncDual() } }
+        }
+    }
+
     /** The in-game menu closed: a panel it flipped up gives the touch screen back. */
     fun menuClosed() {
+        // Closed from the preview: the panel it took down stays down unless the player had raised it before the menu.
+        if (previewLowered) { previewLowered = false; if (!menuRaisedPanel) { panelUp = true; syncDual() } }
         if (!menuRaisedPanel) return
         menuRaisedPanel = false
         if (panelUp) { panelUp = false; syncDual() }
@@ -999,7 +1024,7 @@ internal class DualScreenController(
     /**
      * A touch on the dual-screen panel: Swap disc, a touch button's tile, the Players and Cheats rows as the in-game menu's own effects
      * (the menu, if open over the game, follows), a tab, the Game pill flipping the DS/3DS screen back, a Fast forward /
-     * Rewind toggle, or Reset (the in-game menu's dialog). Achievement rows ask for nothing.
+     * Rewind toggle, or Reset (the in-game menu's dialog). An achievement's row opens nothing here: this panel has no details.
      */
     private fun onGamePanelEvent(e: GamePanelEvent) {
         if (owner.quitting) return
@@ -1025,7 +1050,8 @@ internal class DualScreenController(
                 // A held action runs the game: a panel flipped up over the DS/3DS screen gives the screen back, as for FF.
                 if (e.down && (panelUp || boardPanelUp) && (e.action == ShortcutAction.HOLD_FF || e.action == ShortcutAction.HOLD_REWIND)) flipPanelDown()
             }
-            is GamePanelEvent.SelectTab -> { dualPanelTab = e.tab; refreshDualPanel() }
+            // A tab tap (the Achievements tab's own too) leaves an achievement's details for the list.
+            is GamePanelEvent.SelectTab -> { dualPanelTab = e.tab; dualAchievement = null; refreshDualPanel() }
             is GamePanelEvent.SetPlayer -> owner.handleMenuEffect(MenuEffect.SetPlayer(e.slot, e.key))
             is GamePanelEvent.SetCheat -> owner.handleMenuEffect(MenuEffect.SetCheat(e.index, e.on))
             is GamePanelEvent.SetPatch -> when (val t = GamePanelModel.patchTarget(e.index, owner.patchSet, owner.cheatSet.entries, owner.dolphinPatchCodes)) {
@@ -1042,6 +1068,8 @@ internal class DualScreenController(
             }
             is GamePanelEvent.SetMicButton -> if (owner.micTile() != null) owner.handleMenuEffect(MenuEffect.SetMicButton(e.shown))
             GamePanelEvent.Reset -> if (!owner.sessionLocked) owner.askReset()
+            is GamePanelEvent.OpenAchievement -> { dualAchievement = e.id; refreshDualPanel() }
+            GamePanelEvent.CloseAchievement -> { dualAchievement = null; refreshDualPanel() }
         }
     }
 

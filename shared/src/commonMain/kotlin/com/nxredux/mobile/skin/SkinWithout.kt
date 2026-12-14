@@ -22,8 +22,9 @@ fun SkinPackManifest.withoutControl(id: String): SkinPackManifest = copy(
  * This drawing with the control [id] gone and its row closed up: the mates in its group (the group named with it, as
  * `MENU+MIC+SWAP`) slide in by one button's pitch from each side, half each way, so the row keeps its middle; [id]'s
  * cap pieces go; the well (the group's other pieces) loses a pitch's length at its middle, a stretched slice by
- * drawing narrower, art by cutting out a strip and keeping the two ends. A row when the mates share its height, else a
- * column. Unchanged (the same object) when it has no such control.
+ * drawing narrower, art by cutting out a strip and keeping the two ends. Left with one button, only its cap stays (a
+ * single cap has no well; an earlier cut's near-square ends are told from it as larger). A row when the mates share
+ * its height, else a column. Unchanged (the same object) when it has no such control.
  */
 fun BoxSize.withoutControl(id: String): BoxSize {
     val gone = controls.firstOrNull { it.id == id } ?: return this
@@ -45,9 +46,18 @@ fun BoxSize.withoutControl(id: String): BoxSize {
     val group = mates + gone
     fun capOf(p: PieceSpec): ControlSpec? {
         if (p.scaleX > 0f || abs(p.w - p.h) > minOf(p.w, p.h) / 5) return null
-        return group.filter { holds(p, it) }.singleOrNull()
+        return group.filter { holds(p, it) }.distinctBy { it.id }.singleOrNull()   // a button listed twice on one spot is one
     }
     fun moved(c: ControlSpec): Float = if (along(c) < along(gone)) half else -half
+
+    val left = mates.map { it.id }.toSet()   // the buttons still drawn (the group's name keeps ones already taken out)
+    if (left.size == 1) {
+        val keep = inGroup.filter { capOf(it)?.id in left }.minByOrNull { it.w * it.acrossScale * it.h * it.scale }
+        return copy(
+            pieces = pieces.flatMap { p -> if (p !in inGroup) listOf(p) else if (p === keep) listOf(p.shifted(across, moved(capOf(p)!!))) else emptyList() },
+            controls = controls.filter { it !== gone }.map { c -> if (c.id !in left) c else if (across) c.copy(x = c.x + moved(c)) else c.copy(y = c.y + moved(c)) },
+        )
+    }
 
     val wells = inGroup.filter { capOf(it) == null }
     fun start(p: PieceSpec) = (if (across) p.x else p.y).toFloat()

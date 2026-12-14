@@ -84,7 +84,7 @@ class MenuStylesTest {
         assertEquals("CONSOLES=HORIZONTAL\nTOOLS=VERTICAL", MenuStyles.encodeOrientations(m))
         assertEquals(m, MenuStyles.decodeOrientations(MenuStyles.encodeOrientations(m)))
         assertEquals(
-            m,
+            m + (MenuCategory.HOME to MenuOrientation.VERTICAL),
             MenuStyles.decodeOrientations("CONSOLES=HORIZONTAL\nTOOLS=VERTICAL\nRECENT=VERTICAL\nCOLLECTIONS=SIDEWAYS\nHOME=VERTICAL\njunk"),
         )
         assertEquals(emptyMap(), MenuStyles.decodeOrientations(null))

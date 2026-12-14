@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +24,8 @@ import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.LocalNxHintBarKeepHeight
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxOptionsInnerPad
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
-import com.nxredux.mobile.ui.nx.nxPageInset
 
 /** An unfocused pane's opacity. */
 internal const val UNFOCUSED_ALPHA = 0.6f
@@ -35,7 +35,7 @@ internal const val UNFOCUSED_ALPHA = 0.6f
  * right. On the Settings root the sections have the focus and the rows preview the highlighted section (no selection,
  * a tap opens it on that row, [AppState.settingsPreviewTap]); on a page the rows have it and the current section drops
  * to the open grey with a "›" (a tap on a section, [AppState.settingsCategoryTap]). A Layouts group's picture is part
- * of its block, under the rows ([settingsWideBlockPage]); the Android games picker draws whole from
+ * of its block, under the rows ([settingsBlockPage]); the Android games picker draws whole from
  * [SETTINGS_SPLIT_LEFT]. The Remove folder and Reset dialogs are drawn over the whole stage.
  */
 @Composable
@@ -49,7 +49,7 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
         current = { if (root != null) selection.value.index else categories.indexOf(settingsCategoryOf(s)).coerceAtLeast(0) },
         root = root != null,
         onWordTap = state::settingsCategoryTap,
-        blockPage = settingsWideBlockPage(s),
+        blockPage = settingsBlockPage(s),
         onHint = state::onButton,
         preview = {
             WithIndex(selection) { i ->
@@ -99,7 +99,6 @@ internal fun SettingsStage(
     rootHints: List<Hint> = SETTINGS_ROOT_HINTS, top: (@Composable () -> Unit)? = null,
 ) {
     val gutter = settingsPlateEnd()   // the right side's plate edge: the frame's and the picture's right edge
-    val hintEnd = nxPageInset().end   // hints end on the page inset, matching the main menu and the controls' right edge
     WithSettingsWordBlockWidth(title, words) { blockWidth ->
         val sectionRight = settingsSectionStart() + blockWidth
         Box(Modifier.fillMaxSize()) {
@@ -118,18 +117,13 @@ internal fun SettingsStage(
                             WithCurrent(current) { SettingsRootScreen(title, words, lines, it, onWordTap, rowsFocused = !root, hintBar = true, hints = emptyList()) }
                         }
                         Box(Modifier.padding(start = left).fillMaxSize()) {
-                            // A page's own hint bar on the right: from its rows' text edge (the left column already keeps the
-                            // room between the panes, so no section-words inset on this side), the gutter on the screen's side.
-                            CompositionLocalProvider(
-                                LocalSettingsBlock provides wideBlock.takeIf { blockPage },
-                                LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides hintEnd,
-                            ) {
-                                if (root) preview() else page()
-                            }
-                        }
-                        if (root) {
-                            Box(Modifier.padding(start = left).fillMaxSize()) {
-                                HintsBesideWords(rootHints, onHint, Modifier.align(Alignment.BottomStart))
+                            // A page's own hint bar on the right, reaching back under the words ([HintsFromScreenStart]).
+                            HintsFromScreenStart(left) {
+                                CompositionLocalProvider(LocalSettingsBlock provides wideBlock.takeIf { blockPage }) {
+                                    if (root) preview() else page()
+                                }
+                                // The root's own hints, in the row the word block keeps clear under itself.
+                                if (root) NxHintBar(rootHints, Modifier.align(Alignment.BottomStart), onHint = onHint)
                             }
                         }
                     }
@@ -141,14 +135,13 @@ internal fun SettingsStage(
 }
 
 /**
- * A word block's own [hints] ([onHint] answers a tap on one) at the foot of the side beside it, in the row the block
- * keeps clear under itself, as that side's page draws its own: from the side's rows' text edge to the page inset.
+ * A two-pane right pane's [content], [left] (the left pane's width) in from the screen's start: its hint bars reach
+ * back over the left pane, so their hints start on the page inset under the words, as a one-pane page's and the in-game
+ * menu's do, and end on the page inset.
  */
 @Composable
-internal fun HintsBesideWords(hints: List<Hint>, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier) =
-    CompositionLocalProvider(LocalNxHintBarStart provides NxOptionsInnerPad, LocalNxHintBarEnd provides nxPageInset().end) {
-        NxHintBar(hints, modifier, onHint = onHint)
-    }
+internal fun HintsFromScreenStart(left: Dp, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalNxHintBarReach provides left, LocalNxHintBarStart provides null, LocalNxHintBarEnd provides null, content = content)
 
 /** [content] with [current]'s value, read in this scope only (as [WithIndex]). */
 @Composable
@@ -158,7 +151,7 @@ private fun WithCurrent(current: () -> Int, content: @Composable (Int) -> Unit) 
  * The two-pane frame on a wide landscape window ([settingsSplit]): [left] in [leftShare] of the width, [right] in the
  * rest, no line between them (as Settings' stage), then [over] drawn over both panes (a dialog's scrim covers the
  * whole window). Both panes' hint bars keep their height, so their rows stay level when only the focused one shows
- * hints (a word block pane's empty bar keeps the row clear under its words, its hints beside it, [HintsBesideWords]).
+ * hints (a word block pane's empty bar keeps the row clear under its words, its hints drawn by the pane beside it, [HintsFromScreenStart]).
  * Used by the column browsers (RetroAchievements, Game Tracker) and the in-game menu, which passes its own [leftShare].
  */
 @Composable
@@ -166,11 +159,12 @@ internal fun SplitPanes(
     left: @Composable () -> Unit, right: @Composable () -> Unit, over: @Composable () -> Unit = {},
     leftShare: Float = SETTINGS_SPLIT_LEFT,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val leftWidth = maxWidth * leftShare
         CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(leftShare).fillMaxHeight()) { left() }
-                Box(Modifier.weight(1f - leftShare).fillMaxHeight()) { right() }
+                Box(Modifier.weight(1f - leftShare).fillMaxHeight()) { HintsFromScreenStart(leftWidth) { right() } }
             }
         }
         over()

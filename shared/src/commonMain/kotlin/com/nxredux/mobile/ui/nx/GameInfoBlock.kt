@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -475,7 +476,8 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
         if (lines.isNotEmpty()) Box(Modifier.fillMaxWidth().height(NX_EASED_FADE_REACH).nxEasedFade(colors.background, NX_SWITCHER_BAR_ALPHA))
         Layout(
             content = {
-                Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { hints() }
+                // The info holds the row's start, so the hints keep its end.
+                Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { CompositionLocalProvider(LocalNxHintBarAlignEnd provides true) { hints() } }
                 if (lines.isNotEmpty()) Box(Modifier.layoutId(SWITCHER_ROW_INFO)) { GameInfoBlock(lines, alignEnd = false, maxLines = 2) }
                 val rows = switcherInfoRows(lines)
                 if (rows.size == 2) Column(Modifier.layoutId(SWITCHER_ROW_INFO_ROWS)) { rows.forEach { GameInfoBlock(it, alignEnd = false) } }

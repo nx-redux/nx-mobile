@@ -17,6 +17,9 @@ data class HomeStats(
     val days: List<Long> = emptyList(), val monthDays: Int = 0,
 )
 
+/** Home's stats before any are computed: a screen draws these until [HomeView.stats] arrives. */
+internal val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
+
 /**
  * The Home tab: the top section (Continue or Pick a game, any inline games), the row games, the
  * strip, the shelves' games and the pinned tools.

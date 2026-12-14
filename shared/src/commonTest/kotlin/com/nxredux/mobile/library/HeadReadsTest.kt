@@ -79,6 +79,41 @@ class HeadReadsTest {
         assertEquals(setOf("readHead:$ps/Crash.cue", "readHead:x/w.zip"), src.calls.filter { it.startsWith("readHead:") }.toSet())
     }
 
+    // A sheet read before its subfolder paths were kept is read again once.
+    @Test fun a_head_of_an_older_version_is_read_again() = runTest {
+        val src = CountingRomsSource(library())
+        val scanner = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") })
+        val first = scanner.scan(ContentRef("H"), listOf(extra), emptyMap())
+        val old = first.copy(heads = first.heads.map { if (it.ref == "$ps/FF7.m3u") it.copy(version = 0) else it })
+        src.calls.clear()
+        val second = scanner.scan(ContentRef("H"), listOf(extra), emptyMap(), previous = old)
+        assertEquals(setOf("readHead:$ps/FF7.m3u"), src.calls.filter { it.startsWith("readHead:") }.toSet())
+        assertEquals(first.heads.toSet(), second.heads.toSet())
+    }
+
+    // What a sheet loads from a subfolder lists once, as the sheet: a disc folder at home whole, in an extra only the discs.
+    @Test fun what_a_sheet_loads_from_a_subfolder_is_not_listed_again() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)"),
+                ps to listOf("FF7.m3u", "FF7 (Disc 1)", "FF8.m3u", ".disk"),
+                "$ps/FF7 (Disc 1)" to listOf("FF7 (Disc 1).cue", "FF7 (Disc 1).bin"),
+                "$ps/.disk" to listOf("FF8 (Disc 1).chd"),
+                "x" to listOf("FF9.m3u", "discs", "Other"), "x/discs" to listOf("FF9 (Disc 1).cue", "FF9 (Disc 1).bin", "Spyro.chd"),
+                "x/Other" to listOf("Crash.chd"),
+            ),
+            texts = mapOf(
+                "$ps/FF7.m3u" to "FF7 (Disc 1)/FF7 (Disc 1).cue\n",
+                "$ps/FF7 (Disc 1)/FF7 (Disc 1).cue" to "FILE \"FF7 (Disc 1).bin\" BINARY\n",
+                "$ps/FF8.m3u" to ".disk/FF8 (Disc 1).chd\n",
+                "x/FF9.m3u" to "discs/FF9 (Disc 1).cue\n",
+                "x/discs/FF9 (Disc 1).cue" to "FILE \"FF9 (Disc 1).bin\" BINARY\n",
+            ),
+        )
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }).scan(ContentRef("H"), listOf(extra), emptyMap())
+        assertEquals(listOf("Crash.chd", "FF7.m3u", "FF8.m3u", "FF9.m3u", "Spyro.chd"), index.systems.flatMap { s -> s.games.map { it.file } }.sorted())
+    }
+
     // The index keeps the heads through its codec, so a cold start's scan benefits too.
     @Test fun the_heads_survive_the_stored_index() = runTest {
         val src = library()

@@ -105,8 +105,10 @@ internal interface FrontendHost : LifecycleOwner {
     fun secondRegions(g: FloatArray, ds: List<NdsRegion>?): List<ScreenRegion>
     /** The open in-game menu's shader rows, and its frontend rows (overlay list, locks, overlay availability), again. */
     fun publishMenuShaders()
-    /** A shader preset was turned on or off: the 3D Resolution's Auto follows it ([Nds3dResolution.value]'s shaded). */
-    fun onShaderPresetToggled()
+    /** Whether the shader takes the native picture changed ([ShaderOptions.usesNative]): the 3D Resolution's Auto follows it. */
+    fun onShaderInputChanged()
+    /** The scale of the picture the PS1 (SwanStation), PS2 and Saturn hand over now ([Res3dConsole.handedScale]); null elsewhere. */
+    val wholePictureScale: Int?
     fun publishMenuFrontend()
     fun toast(msg: String): android.widget.Toast
     /** The core is held (the in-game menu, another app focused): it makes no new frame meanwhile. */
@@ -250,7 +252,7 @@ internal class FrontendRenderer(
     }
 
     // ---- shader presets ----
-    var shaderValues: Map<String, String> = ShaderOptions.fromConfig(emptyMap())   // nx_shader + stored nx_shader_param_*
+    var shaderValues: Map<String, String> = ShaderOptions.fromConfig(emptyMap())   // nx_shader, nx_shader_input + stored nx_shader_param_*
     var shaderParams: List<ShaderParam> = emptyList()                              // of the active preset (empty for None)
     var presetNames: List<String> = emptyList()
     private var shaderGeneration = 0          // drops preset loads overtaken by a newer preset change
@@ -358,7 +360,10 @@ internal class FrontendRenderer(
     fun applyShader(values: Map<String, String>) {
         val previous = shaderValues
         shaderValues = values
-        if ((ShaderOptions.preset(previous) != null) != (ShaderOptions.preset(values) != null)) host.onShaderPresetToggled()
+        if (ShaderOptions.usesNative(previous) != ShaderOptions.usesNative(values)) {
+            host.onShaderInputChanged()
+            relayoutFrontend()
+        }
         val view = host.retroView ?: return
         val preset = ShaderOptions.preset(values)
         // Compared with the last request, not the last completed load: any change (None included) must cancel a
@@ -614,8 +619,15 @@ internal class FrontendRenderer(
     /** The one way a changed core geometry is laid out (the watch's and the flow's), once per distinct geometry. */
     private fun layOutFromCore(g: FloatArray) {
         if (!geometryWatch.shouldLayOut(g)) return
+        handedScale = host.wholePictureScale
         relayoutFrontend(g)
     }
+
+    /**
+     * [FrontendHost.wholePictureScale] as of the core's last new geometry: a 3D scale sent while the core is held (the
+     * menu) reaches the picture only with the frame size it brings, so the frame shown meanwhile keeps the old divisor.
+     */
+    private var handedScale: Int? = null
 
     /**
      * Lays the picture out in the game area and the pad around it. The space the pad leaves ([PadRoom]: the space above
@@ -639,11 +651,14 @@ internal class FrontendRenderer(
         val packed = geometry ?: view.getGameGeometry()
         view.mainCovered = host.mainShowsNoPicture()
         screenMap = screenMapFor(view, packed)
+        // The launch's first frame comes with no geometry change: it is drawn at the scale the launch sent.
+        if (handedScale == null) handedScale = host.wholePictureScale
         // The PSP and Dolphin report exactly the frame they send, so the scale can follow a new frame size before the next
         // layout.
         val frameHeight = packed[1].roundToInt()
         val map = screenMap
         view.shaderSourceScale = when {
+            !ShaderOptions.usesNative(shaderValues) -> GLRetroView.ShaderSourceScale()
             map != null -> GLRetroView.ShaderSourceScale(map.topScale(n3ds = host.isN3ds))
             isPsp -> GLRetroView.ShaderSourceScale(PspResolution.frameScale(frameHeight), frameHeight)
             isDolphin -> GLRetroView.ShaderSourceScale(DolphinResolution.frameScale(frameHeight), frameHeight)
@@ -652,7 +667,8 @@ internal class FrontendRenderer(
             isDc -> GLRetroView.ShaderSourceScale(1, DcResolution.NATIVE_H)
             // Both N64 renderers hand over 240 lines a scale.
             isN64 -> GLRetroView.ShaderSourceScale(1, N64Resolution.NATIVE_H)
-            else -> GLRetroView.ShaderSourceScale()
+            // PCSX-ReARMed's 2x leaves its 640-wide and 480-line modes alone, so it is left unshrunk.
+            else -> GLRetroView.ShaderSourceScale(handedScale ?: 1)
         }
         // 3DS on one display (and the Panel Up frame) from the map: the app rebuilds Azahar's own layout from it, and
         // that composed frame is the frame every later step lays out.

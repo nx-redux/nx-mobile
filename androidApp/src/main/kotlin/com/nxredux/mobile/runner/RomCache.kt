@@ -85,6 +85,9 @@ object RomCache {
         return keep
     }
 
+    /** [name] is one of the cache's own folders, never an entry: a copy there would be swept as a stale marker. */
+    fun isOwn(name: String): Boolean = name == HOLDS || name == LOCKS
+
     /** Records a use of top-level [entry] (and of [inner], the ROM inside an extraction): their mtimes become now. */
     fun touch(entry: File, inner: File? = null) {
         val now = System.currentTimeMillis()

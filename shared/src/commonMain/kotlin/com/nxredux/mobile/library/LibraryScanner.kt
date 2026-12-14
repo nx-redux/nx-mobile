@@ -116,7 +116,7 @@ class LibraryScanner(
     /** The games' own badge choices (`badges.txt`, [GameBadges.parse]) by game path, read once per [scan]. */
     private val badgeChoices: suspend () -> Map<String, String> = { emptyMap() },
     /**
-     * The one-time `grid/` and `hero/` move, run on each `.media` listing the scan and [readArt] read (the home tree's,
+     * The one-time `grid/` move, run on each `.media` listing the scan and [readArt] read (the home tree's,
      * the mirrors' and an extra folder's own) before it is mapped. A function, so the app can hand over a mover built
      * after the scanner; null runs none.
      */
@@ -330,12 +330,14 @@ class LibraryScanner(
             val files = children.filter { !it.isDirectory && !Names.isHidden(it.name) }
             val loaded = DiscSheet.hiddenNamed(files, heads::sheetNames) + MsuSets.hiddenSheets(files)
             val hidden = loaded + DiscSets.hidden(files.map { it.name }.filter { it.lowercase() !in loaded }, own)
+            val sheetFolders = DiscSheet.foldersNamed(files, heads::sheetNames)
             val discs = CoreRegistry.forTag(own)?.extensions?.let { "m3u" in it || "cue" in it || "gdi" in it } == true
             val msu = console?.id in MsuSets.CONSOLES
             val sets = if (msu) MsuSets.Folder(files.map { it.name }) else null
             for (c in children) {
                 if (Names.isHidden(c.name)) continue
                 if (c.isDirectory) {
+                    if (c.name.lowercase() in sheetFolders) continue
                     if (discs || msu) gameFolder(reads, c, entry.ref, relativeDir, own, console, discs, msu)?.let { (t, f) -> byTag.getOrPut(t) { ArrayList() } += f }
                     continue
                 }

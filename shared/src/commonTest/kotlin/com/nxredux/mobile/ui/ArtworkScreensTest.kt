@@ -120,6 +120,7 @@ class ArtworkScreensTest {
         fitter: com.nxredux.mobile.scraper.ImageFitter = FakeFitter(),
         zeldaShot: Boolean = true,   // Zelda's hand-placed screenshot
         unmounted: Boolean = false,   // the extra folder's volume is out
+        ownKeyboard: Boolean = false,   // the NX keyboard types prompts, as on a handheld
     ): Rig {
         val fake = FakeRomsSource(
             dirs = mapOf(
@@ -173,6 +174,7 @@ class ArtworkScreensTest {
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
                 launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
                 arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
+                ownKeyboard = ownKeyboard,
             ),
             scope,
         )
@@ -226,7 +228,9 @@ class ArtworkScreensTest {
         val r = rig(onboardingAt = OnboardingStep.ARTWORK)
         val s = assertIs<Screen.Onboarding>(r.state.screen.value)
         // The source's account above the two buttons; the page opens on Fetch now.
-        assertEquals(listOf("ScreenScraper" to "Sign in", "Create an account" to null, "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
+        // The sign-up link names its source and site; Fetch now and Skip are the page's two buttons, Fetch now the main one.
+        assertEquals(listOf("ScreenScraper" to "Sign in", "Create a ScreenScraper account" to "screenscraper.fr", "Fetch now" to null, "Skip" to null), s.rows.map { it.label to it.secondary })
+        assertEquals(2, setupButtons(assertNotNull(s.touchRows), button = true))
         assertEquals(2, r.state.selection.value.index)
         assertTrue(s.details.any { "4 games" in it }, "${s.details}")
         assertTrue(s.details.any { "Signing in is optional" in it }, "${s.details}")   // anonymous fetches still run
@@ -817,19 +821,19 @@ class ArtworkScreensTest {
 
     @Test fun onboarding_recommends_a_key_while_none_is_set() = runTest {
         val r = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
-        val rows = assertIs<Screen.Onboarding>(r.state.screen.value).rows
-        assertEquals(
-            "Recommended: square art for Grid and Carousel. Free key at steamgriddb.com.",
-            rows.single { it.label == "SteamGridDB key" }.secondary,
-        )
-        assertTrue(rows.any { it.label == "Get a key" })
+        val page = assertIs<Screen.Onboarding>(r.state.screen.value)
+        val rows = page.rows
+        // The row's value stays short ("Add"); the recommendation is in the page's lines, where it has room.
+        assertEquals("Add", rows.single { it.label == "SteamGridDB key" }.secondary)
+        assertTrue(page.details.any { "A free SteamGridDB key adds square art for Grid and Carousel." in it }, "${page.details}")
+        assertTrue(rows.any { it.label == "Get a SteamGridDB key" })
     }
 
     @Test fun create_an_account_opens_screenscrapers_sign_up_while_signed_out() = runTest {
         val onboarding = rig(onboardingAt = OnboardingStep.ARTWORK)
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
-        assertEquals(rows.indexOfFirst { it.label == "ScreenScraper" } + 1, rows.indexOfFirst { it.label == "Create an account" })
-        onboarding.state.select(rows.indexOfFirst { it.label == "Create an account" }); onboarding.state.onButton(NxButton.A)
+        assertEquals(rows.indexOfFirst { it.label == "ScreenScraper" } + 1, rows.indexOfFirst { it.label == "Create a ScreenScraper account" })
+        onboarding.state.select(rows.indexOfFirst { it.label == "Create a ScreenScraper account" }); onboarding.state.onButton(NxButton.A)
         assertEquals(listOf(SS_SIGNUP_URL), onboarding.opened)
         assertEquals("https://www.screenscraper.fr/membreinscription.php", SS_SIGNUP_URL)
 
@@ -843,7 +847,7 @@ class ArtworkScreensTest {
         assertEquals(listOf(SS_SIGNUP_URL), r.opened)
 
         val signedIn = rig(onboardingAt = OnboardingStep.ARTWORK, stored = { ssUsername = "me"; ssPassword = "secret" })
-        assertTrue(assertIs<Screen.Onboarding>(signedIn.state.screen.value).rows.none { it.label == "Create an account" })
+        assertTrue(assertIs<Screen.Onboarding>(signedIn.state.screen.value).rows.none { it.label == "Create a ScreenScraper account" })
         val settingsSignedIn = rig(stored = { ssUsername = "me"; ssPassword = "secret" })
         settingsSignedIn.state.openArtSettings()
         assertTrue(assertIs<Screen.ArtworkSettings>(settingsSignedIn.state.screen.value).rows.none { it.kind == ArtworkSettingKind.SS_SIGNUP })
@@ -852,7 +856,7 @@ class ArtworkScreensTest {
     @Test fun get_a_key_opens_the_site() = runTest {
         val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
-        onboarding.state.select(rows.indexOfFirst { it.label == "Get a key" }); onboarding.state.onButton(NxButton.A)
+        onboarding.state.select(rows.indexOfFirst { it.label == "Get a SteamGridDB key" }); onboarding.state.onButton(NxButton.A)
         assertEquals(listOf(SGDB_KEY_URL), onboarding.opened)
         assertEquals("https://www.steamgriddb.com/profile/preferences/api", SGDB_KEY_URL)
 
@@ -959,7 +963,7 @@ class ArtworkScreensTest {
         val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK, stored = { sgdbApiKey = "KEY" })
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
         assertEquals("Set", rows.single { it.label == "SteamGridDB key" }.secondary)
-        assertTrue(rows.none { it.label == "Get a key" })
+        assertTrue(rows.none { it.label == "Get a SteamGridDB key" })
     }
 
     @Test fun account_rows_name_no_thegamesdb() = runTest {
@@ -1216,6 +1220,44 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertEquals("A kart race.", r.state.topDetails.value?.scraped?.synopsis)
         assertEquals("A kart race.", r.state.gameMeta.value.values.single().synopsis)
+    }
+
+    @Test fun search_another_name_types_on_the_nx_keyboard() = runTest {
+        val r = rig(info = true, ownKeyboard = true)
+        r.http.on("jeuRecherche", com.nxredux.mobile.scraper.Scrape.json(
+            """{"response":{"jeux":[{"id":"9","noms":[{"region":"us","text":"Mario Kart"}],"medias":[]}]}}""",
+        ))
+        r.state.openConsole("GBA")
+        advanceUntilIdle()
+        r.state.onButton(NxButton.MENU)
+        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
+        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        r.state.onButton(NxButton.Y)
+        advanceUntilIdle()
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).choices.size)
+        r.state.onButton(NxButton.Y)                                               // Search another name…
+        val entry = assertNotNull(r.state.textEntry.value)
+        assertEquals("Search another name", entry.fields.single().label)
+        assertTrue(r.state.textEntryOpen)                                          // the hint bars step aside, the second screen's keyboard can open
+        val searches = r.http.count("jeuRecherche")
+        r.state.keyboardType(" 2")
+        r.state.onButton(NxButton.START)                                           // the keyboard's Done
+        advanceUntilIdle()
+        assertNull(r.state.artNameDraft.value)
+        assertNull(r.state.textEntry.value)
+        assertFalse(r.state.textEntryOpen)
+        assertNotNull(assertNotNull(r.state.artPanel.value?.gamePick).consoles)    // Which console?, on the pad
+        r.state.onButton(NxButton.DOWN)
+        r.state.onButton(NxButton.UP)
+        r.state.onButton(NxButton.A)                                               // the game's own console
+        advanceUntilIdle()
+        assertEquals(searches + 1, r.http.count("jeuRecherche"))
+        assertTrue(r.http.calls.last { it.contains("jeuRecherche") }.contains("systemeid=12"))
+        r.state.onButton(NxButton.UP)                                              // the d-pad moves in the list again
+        r.state.onButton(NxButton.DOWN)
+        assertEquals(1, assertNotNull(r.state.artPanel.value?.gamePick).focus)
     }
 
     // One screen, no top details: the highlighted game of a game list is still looked up once the highlight rests, and
@@ -1678,7 +1720,7 @@ class ArtworkScreensTest {
         r.state.openSystem(console())
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        assertEquals(listOf(ContextKind.PIN, ContextKind.FETCH_ART), kinds)
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), kinds)
         repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
@@ -2098,6 +2140,10 @@ class ArtworkScreensTest {
         assertEquals("…", optimizeRowText(null, null))                      // still counting
         assertEquals("512 B", optimizeRowText(OptimizePlan(1, 512), null))
         assertEquals("Optimizing… 3 / 7", optimizeRowText(OptimizePlan(7, 512), 3 to 7))
+        assertEquals("2 Mix pictures", optimizeRowText(OptimizePlan(2, 0, trims = 2), null))   // only Mixes to trim
+        assertEquals("512 B", optimizeRowText(OptimizePlan(3, 512, trims = 2), null))
+        assertEquals("2 Mix pictures lose their clear edges.", optimizeConfirmText("2 Mix pictures"))
+        assertEquals("1 Mix picture loses its clear edges.", optimizeConfirmText(optimizeRowText(OptimizePlan(1, 0, trims = 1), null)))
     }
 
     @Test fun optimize_is_dimmed_while_art_is_being_fetched() = runTest {

@@ -31,6 +31,7 @@ import com.nxredux.mobile.ui.SettingsBlockMode
 import com.nxredux.mobile.ui.SettingsRowsBlock
 import com.nxredux.mobile.ui.SettingsWordList
 import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.bottomRowRoom
 
 /**
@@ -76,8 +77,7 @@ fun NxScreenScaffold(
         NxRowsBlockPage(block, title, rows, listSelection, hints, onSelect, onOpen, modifier, onHint, onLongPress, rowKind, header, listState)
         return
     }
-    // Every list's pitch under Appearance → Text size: the list's at Large, in proportion at Small (the text follows the row).
-    val bandPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
+    val bandPitch = NxListPitch
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // The body ends at the hint bar's top edge.
@@ -102,7 +102,7 @@ fun NxScreenScaffold(
                         // its first row sits where the Settings menu's does.
                         val options = rowKind == NxRowKind.OPTIONS && title != null
                         val slack = 2f / LocalDensity.current.density
-                        // A titled options list that fits takes its own height (its rows are list rows: Text size already in the pitch).
+                        // A titled options list that fits takes its own height (its rows are list rows in the pitch).
                         val optionsHeight = if (options) nxOptionsFitHeight(rows, rowHeight) else 0.dp
                         val fits = options && optionsHeight.value <= maxHeight.value + slack
                         // An options gap takes half a row of the slot: the whole rows fit in the rest.
@@ -117,7 +117,7 @@ fun NxScreenScaffold(
                         val listWidth = maxWidth
                         // An options list fades itself (its rows rest whole).
                         val fade = rowKind != NxRowKind.OPTIONS
-                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState, strong = true) else Modifier)) {
+                        Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState) else Modifier)) {
                             if (rowKind == NxRowKind.OPTIONS) {
                                 NxOptionsList(
                                     rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight, listText = NxTextSizes.listLabel(bandPitch),
@@ -134,7 +134,7 @@ fun NxScreenScaffold(
                                     nxLabelEndPad(listWidth, insets.getLeft(this, dir).toDp(), insets.getRight(this, dir).toDp(), nxListInset())
                                 }
                                 NxList(rows, listSelection, onSelect, onOpen, Modifier.fillMaxSize(), listState = listState, rowHeightOverride = rowHeight, onLongPress = onLongPress, edgeMargin = 1,
-                                    endPadOverride = if (artBox) maxOf(endPad, listArtLabelEnd(listWidth.value, nxPageInset().end.value).dp) else endPad)
+                                    endPadOverride = if (artBox) maxOf(endPad, listArtLabelEnd(listWidth.value, nxPageInset().end.value, smallScreen()).dp) else endPad)
                             }
                         }
                     }
@@ -211,7 +211,7 @@ internal fun nxTitledBodySlot(height: Int, headHeight: Int, shift: Int, toFoot: 
 
 /**
  * A list page as the Settings rows block ([SettingsRowsBlock]): [title] its first line, [header] under it, the rows at
- * the list pitch (Appearance → Text size) taking only their own height, from the bottom; past the room they scroll under
+ * the list pitch taking only their own height, from the bottom; past the room they scroll under
  * the fade ([nxScrollFade]), the next row peeking, the selection kept a row clear of it. Pill-kind rows draw as the section block's words
  * ([SettingsWordList], no pill), options rows as NX Redux's options row; the hint bar below, as the page's.
  */
@@ -222,7 +222,7 @@ internal fun NxRowsBlockPage(
     onLongPress: ((Int) -> Unit)? = null, rowKind: NxRowKind = NxRowKind.PILL, header: (@Composable () -> Unit)? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
-    val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)
+    val pitch = NxListPitch
     Column(modifier.fillMaxSize()) {
         SettingsRowsBlock(block, title, Modifier.weight(1f), header) {
             if (rowKind == NxRowKind.OPTIONS) {

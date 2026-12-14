@@ -440,8 +440,7 @@ private const val PICKER_ROWS = 7
 @Composable
 fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val colors = LocalNxColors.current
-    val k = nxTextScale()   // Appearance → Text size
-    val rowH = PickerRow * k
+    val rowH = PickerRow
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
     Box(
@@ -460,7 +459,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
                 )
                 LazyColumn(
-                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list, strong = true),
+                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
                     state = list,
                 ) {
                     itemsIndexed(choices) { i, label ->
@@ -496,7 +495,7 @@ private fun PickerRowView(label: String, cursor: Boolean, current: Boolean, heig
 @Composable
 internal fun NxAddGlyph(label: TextUnit) {
     Text(
-        "+", color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Normal,
+        "+", color = LocalNxColors.current.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
         fontSize = label * 1.4f, lineHeight = label * 1.4f, maxLines = 1,
     )
 }

@@ -1,26 +1,25 @@
 package com.nxredux.mobile.ui
 
 /**
- * The onboarding steps AppState draws as [Screen.Onboarding]. WELCOME opens a first launch, then TEXT_SIZE (asked first:
- * every page after it reads at the size picked), then BOTTOM_SCREEN on a device with a built-in second screen; the folder
+ * The onboarding steps AppState draws as [Screen.Onboarding]. WELCOME opens a first launch, then BOTTOM_SCREEN on a
+ * device with a built-in second screen; the folder
  * steps (All files access, the home folder, an extra folder, Android games) are AppState's own screens between those and
  * the first of the rest ([onboardingSteps], from HANDHELD), DONE last. In step order: the menu pad stays hidden before PAD
  * ([AppState.menuPadShown] compares by it), and a step off the list is placed by it.
  */
 enum class OnboardingStep {
-    WELCOME, TEXT_SIZE, BOTTOM_SCREEN, HANDHELD, SAVE_FORMATS, IMPORT_SAVES, SYNC_OFFER, ARTWORK, RA_SIGN_IN, RA_DOWNLOAD,
-    CUSTOMISE, PAD, TITLE, TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS,
+    WELCOME, BOTTOM_SCREEN, HANDHELD, SAVE_FORMATS, IMPORT_SAVES, SYNC_OFFER, ARTWORK, RA_SIGN_IN, RA_DOWNLOAD,
+    CUSTOMISE, PAD, TAB_HOME, TAB_CONSOLES, TAB_COLLECTIONS, TAB_TOOLS, GAME_LISTS,
     ACCENT, KIDS, DONE,
 }
 
 /**
  * What decides which steps show: the handheld answer ([handheld], null while unanswered), a RetroAchievements sign-in,
- * the customise answer ([customise]), and the device: [padPage] (no controller, a clip-on included: the menu pad is a choice),
- * [buttons] (a controller, or the pad shown: the page title and hints can hide).
+ * the customise answer ([customise]), and the device: [padPage] (no controller, a clip-on included: the menu pad is a choice).
  */
 data class OnboardingContext(
     val signedIn: Boolean = false, val handheld: Boolean? = null,
-    val customise: Boolean? = null, val padPage: Boolean = false, val buttons: Boolean = false,
+    val customise: Boolean? = null, val padPage: Boolean = false,
     /** Kids Mode can run here (a launcher and its controller): Who's this for? is asked; My kids runs Kids Mode's setup there. */
     val kidsOffered: Boolean = false,
 )
@@ -41,7 +40,6 @@ fun onboardingSteps(ctx: OnboardingContext): List<OnboardingStep> = buildList {
     add(OnboardingStep.CUSTOMISE)
     if (ctx.customise == true) {
         if (ctx.padPage) add(OnboardingStep.PAD)
-        if (ctx.buttons) add(OnboardingStep.TITLE)
         add(OnboardingStep.TAB_HOME); add(OnboardingStep.TAB_CONSOLES); add(OnboardingStep.TAB_COLLECTIONS); add(OnboardingStep.TAB_TOOLS)
         add(OnboardingStep.GAME_LISTS)
     }
@@ -49,6 +47,10 @@ fun onboardingSteps(ctx: OnboardingContext): List<OnboardingStep> = buildList {
     if (ctx.kidsOffered) add(OnboardingStep.KIDS)   // last but Done: My kids runs Kids Mode's setup, then Done
     add(OnboardingStep.DONE)
 }
+
+/** The step stored as [name]; an older build's page title page resumes at the page after it, Home's layout. */
+fun storedOnboardingStep(name: String?): OnboardingStep? =
+    if (name == "TITLE") OnboardingStep.TAB_HOME else OnboardingStep.entries.firstOrNull { it.name == name }
 
 /** Where onboarding is: the step shown (null when not running) and its answers. */
 class OnboardingController {
@@ -58,10 +60,7 @@ class OnboardingController {
 
     fun startWelcome() { step = OnboardingStep.WELCOME }
 
-    /** The text size question, right after the welcome (before the folder steps). */
-    fun startTextSize() { step = OnboardingStep.TEXT_SIZE }
-
-    /** The bottom screen question, right after the text size on a device with a built-in second screen (before the folder steps). */
+    /** The bottom screen question, right after the welcome on a device with a built-in second screen (before the folder steps). */
     fun startBottomScreen() { step = OnboardingStep.BOTTOM_SCREEN }
 
     /** The post-folder steps from [resume] when it still applies, else the first of them. */
@@ -86,13 +85,12 @@ class OnboardingController {
 
     /**
      * The step before this one; WELCOME and the first post-folder step ([isFirstMain]: the folder steps are not undone)
-     * stay where they are, TEXT_SIZE goes to WELCOME and BOTTOM_SCREEN to TEXT_SIZE.
+     * stay where they are, BOTTOM_SCREEN goes to WELCOME.
      */
     fun back(): OnboardingStep? {
         val s = step ?: return null
         if (s == OnboardingStep.WELCOME) return s
-        if (s == OnboardingStep.TEXT_SIZE) { step = OnboardingStep.WELCOME; return step }
-        if (s == OnboardingStep.BOTTOM_SCREEN) { step = OnboardingStep.TEXT_SIZE; return step }
+        if (s == OnboardingStep.BOTTOM_SCREEN) { step = OnboardingStep.WELCOME; return step }
         val steps = onboardingSteps(context)
         step = steps.lastOrNull { it < s } ?: s
         return step
@@ -106,7 +104,7 @@ class OnboardingController {
 
     fun finish() { step = null }
 
-    /** "Step n of m" over [onboardingSteps]; (0, 0) on WELCOME, TEXT_SIZE, BOTTOM_SCREEN or when not running. */
+    /** "Step n of m" over [onboardingSteps]; (0, 0) on WELCOME, BOTTOM_SCREEN or when not running. */
     fun position(): Pair<Int, Int> {
         val s = step ?: return 0 to 0
         if (s <= OnboardingStep.BOTTOM_SCREEN) return 0 to 0

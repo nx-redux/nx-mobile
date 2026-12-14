@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,8 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -39,8 +41,6 @@ import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gameShotBackground
-import com.nxredux.mobile.ui.listShotBackground
-import com.nxredux.mobile.ui.isWideArt
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
@@ -65,25 +65,6 @@ internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when 
 /** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
-
-/**
- * List Home's picture for [row], behind its names: [homePictures]' save frame first (Continue's resume frame, a game's
- * hidden save frame: where the player left off), then the List layout's picture ([listShotBackground]: its hero, then
- * its screenshot, never landscape art, whose logo would sit under the names), last its abstract picture. On a
- * [portrait] screen its wide art fills the height ([HomePictures.tallWide]). Rows with no game: none.
- */
-internal fun listHomePictures(row: MainRow, portrait: Boolean): HomePictures {
-    val (e, frame) = when (row) {
-        is MainRow.Continue -> row.entry to continueFrame(row)
-        is MainRow.Pin -> row.entry to row.shot
-        is MainRow.Shelf -> row.entry to row.shot
-        else -> return HomePictures(emptyList(), null)
-    }
-    val hero = e.game.heroRef?.value
-    val urls = listOfNotNull(frame, hero, e.game.screenshotRef?.value, abstractArtFor(e)).distinct()
-    val wide = if (portrait) urls.filterTo(HashSet()) { it != frame && isWideArt(e, it) } else emptySet()
-    return HomePictures(urls, frame, wide)
-}
 
 /**
  * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the
@@ -143,7 +124,7 @@ private const val CARD_FADE_SHARE = 0.55f
 @Composable
 private fun CardTitle(title: String, small: Boolean, modifier: Modifier = Modifier) = Text(
     title, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-    fontSize = homeSp(if (small) 11f else 12f), lineHeight = homeSp(14f), maxLines = 1, modifier = modifier,
+    fontSize = (if (small) 11f else 12f).sp, lineHeight = 14.sp, maxLines = 1, modifier = modifier,
 )
 
 /** The cards' bottom fade: black at the foot to clear [CARD_FADE_SHARE] up, so the text over it reads. */
@@ -151,7 +132,8 @@ private fun CardTitle(title: String, small: Boolean, modifier: Modifier = Modifi
 private fun CardFade(modifier: Modifier) {
     val ground = LocalNxColors.current.background
     // role: the card fade's clear end, then 85% partway, then the ground at the foot
-    Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)))
+    val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
+    Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
 }
 
 private val CARD_ART_TOP = 26.dp
@@ -162,12 +144,14 @@ private val CARD_TOP_FADE = 28.dp
 private fun CardTopFade() {
     val ground = LocalNxColors.current.background
     // role: the card top fade: the ground, 60% partway, then clear
-    Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).background(Brush.verticalGradient(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))))
+    val stops = listOf(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))
+    Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
 }
 
 /**
  * This month: its title at the top, the month's day grid as the background (7 a row), a bottom fade under the play
- * time and the achievements. Selected, the played days take the accent. Never greyed.
+ * time and the achievements; on a landscape card the grid on the right beside them instead. Selected, the played days
+ * take the accent. Never greyed.
  */
 @Composable
 internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selected: Boolean, modifier: Modifier = Modifier) {
@@ -177,14 +161,22 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
         val small = maxWidth < 150.dp
         val pad = 10.dp
         val gap = 3.dp
-        val cell = (maxWidth - pad * 2 - gap * 6) / 7
-        HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
-        CardFade(Modifier.align(Alignment.BottomCenter))
+        // A landscape card (Home Grid's Art type Landscape): the day grid on the right, centred top to bottom, the
+        // title and the play time beside it on the left; a square one: the grid across, the text over its foot.
+        val wide = maxWidth > maxHeight * 1.4f
+        if (wide) {
+            val cell = (maxHeight - CARD_ART_TOP - pad - gap * 4) / 5
+            HomeMonthGrid(cells, selected, cell, gap, Modifier.align(Alignment.CenterEnd).padding(end = pad).width(cell * 7 + gap * 6).height(cell * 5 + gap * 4))
+        } else {
+            val cell = (maxWidth - pad * 2 - gap * 6) / 7
+            HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
+            CardFade(Modifier.align(Alignment.BottomCenter))
+        }
         CardTitle("This month", small, Modifier.padding(start = pad, top = pad))
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
-            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(if (small) 17f else 20f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 17f else 20f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             homeMonthAchievements(strip)?.let {
-                Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -205,8 +197,8 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(if (small) 14f else 16f), lineHeight = homeSp(if (small) 17f else 19f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            time?.let { Text("$it this month", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(11f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 14f else 16f).sp, lineHeight = (if (small) 17f else 19f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            time?.let { Text("$it this month", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -231,8 +223,8 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(34f), lineHeight = homeSp(38f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("games · $consoles consoles", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("games · $consoles consoles", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -243,7 +235,7 @@ internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier =
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(modifier.homeFrame(selected, 12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
-        Text("$count games ready", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(22f), lineHeight = homeSp(26f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = homeSp(13f), maxLines = 2)
+        Text("$count games ready", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
     }
 }

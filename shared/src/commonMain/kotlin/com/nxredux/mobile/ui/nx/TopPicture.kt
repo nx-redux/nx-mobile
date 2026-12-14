@@ -78,15 +78,15 @@ private val TOP_TIGHT_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, 
 
 /** A top page's title: big and bold, two lines at most. */
 @Composable
-internal fun TopTitle(text: String) = Text(
+internal fun TopTitle(text: String, maxLines: Int = 2) = Text(
     text, color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontSize = 40.sp, lineHeight = 42.sp,
-    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeightStyle = TOP_TIGHT_LINES),
+    fontWeight = FontWeight.Bold, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeightStyle = TOP_TIGHT_LINES),
 )
 
 /** The one grey line under a [TopTitle]. */
 @Composable
-internal fun TopLine(text: String) = Text(
-    text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = 18.sp, maxLines = 1,
+internal fun TopLine(text: String, maxLines: Int = 1) = Text(
+    text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = 18.sp, maxLines = maxLines,
     overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeightStyle = TOP_TIGHT_LINES), modifier = Modifier.padding(top = 2.dp),
 )
 

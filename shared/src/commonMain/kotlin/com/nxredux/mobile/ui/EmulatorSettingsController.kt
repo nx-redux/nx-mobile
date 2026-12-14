@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.tryOrNull
@@ -321,6 +322,8 @@ internal class EmulatorSettingsController(
     private val turboBase: () -> TurboValues = { TurboValues.NONE },
     /** A controller is connected: the Turbo list shows its bind rows only with one. */
     private val controllerConnected: () -> Boolean = { true },
+    /** The app-wide mic button switch, read as the DS / 3DS default ([AudioOptions.micButtonDefaults]). */
+    private val micButtonLegacy: () -> Boolean = { false },
 ) {
     private var gpu: String? = null   // [gpuName] once it answered
     private val lock = Mutex()
@@ -482,7 +485,7 @@ internal class EmulatorSettingsController(
         val screen = screenClass()
         val drivers = gpuDrivers()
         fun page(resolved: Boolean = false, crashNote: String? = null) = EmulatorSettings.page(
-            tag, d, coreOptions.table(d.id), defaults(d), files.first, files.second, forGame = game != null, vulkanFailed = vulkanFailed(d.id),
+            tag, d, coreOptions.table(d.id), defaults(d) + AudioOptions.micButtonDefaults(tag, micButtonLegacy()), files.first, files.second, forGame = game != null, vulkanFailed = vulkanFailed(d.id),
             secondScreen = secondScreen(), screen = screen, displayMax = Res3dConsole.forTag(tag)?.displayMaxOf(windowPx(), screen),
             wiiuWide = windowPx()?.let { (w, h) -> isWideWindow(w, h) } ?: true,
             biosFiles = if (Ps2Options.appliesTo(tag)) ps2BiosFiles() else emptyList(),

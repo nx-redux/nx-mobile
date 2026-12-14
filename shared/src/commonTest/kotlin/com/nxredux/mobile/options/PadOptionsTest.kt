@@ -27,7 +27,7 @@ class PadOptionsTest {
     }
 
     @Test fun nds_keeps_its_rows() {
-        assertEquals(NdsOptions.table + NdsOptions.shaderScreensRow + NdsOptions.localWirelessRow + BottomScreenOptions.row + (SpeedOptions.table + AudioOptions.rows), ConsoleSettings.tableFor("NDS"))
+        assertEquals(NdsOptions.table + NdsOptions.shaderScreensRow + NdsOptions.localWirelessRow + BottomScreenOptions.row + (SpeedOptions.table + AudioOptions.rowsFor("NDS")), ConsoleSettings.tableFor("NDS"))
     }
 
     @Test fun keys_are_unique_and_findable() {

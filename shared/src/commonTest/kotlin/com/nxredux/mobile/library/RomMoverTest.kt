@@ -59,6 +59,59 @@ class RomMoverTest {
         assertEquals(listOf("N.chd"), listedNames(src, "x"))
     }
 
+    // An m3u whose discs sit in a .disk subfolder takes them along into a .disk of its own; the emptied one goes.
+    @Test fun discs_in_a_subfolder_move_into_the_same_subfolder() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms"), "H/Roms" to emptyList(),
+                "x" to listOf("FF7.m3u", ".disk"), "x/.disk" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"),
+            ),
+            texts = mapOf("x/FF7.m3u" to ".disk/FF7 (Disc 1).chd\n.disk/FF7 (Disc 2).chd\n"),
+        )
+        val ps = LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), listOf(IndexedSystem("PS", "Sony PlayStation", games = listOf(game("FF7.m3u", "FF7")))))
+        val items = plan(src, ps, "x")
+        assertEquals(listOf("FF7.m3u", ".disk/FF7 (Disc 1).chd", ".disk/FF7 (Disc 2).chd"), items[0].files)
+        assertEquals(MoveResult(moved = 1), RomMover(src, ContentRef("H")).run(items, { _, _ -> }) { false })
+        assertEquals(setOf("FF7.m3u", ".disk"), listedNames(src, "H/Roms/Sony PlayStation (PS)").toSet())
+        assertEquals(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"), listedNames(src, "H/Roms/Sony PlayStation (PS)/.disk"))
+        assertEquals(emptyList(), listedNames(src, "x"))
+    }
+
+    // A disc already in the target's subfolder, in any case, is a clash: nothing moves, and no empty subfolder is left behind.
+    @Test fun a_taken_name_in_the_subfolder_is_a_clash() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)"),
+                "H/Roms/Sony PlayStation (PS)" to listOf(".DISK"), "H/Roms/Sony PlayStation (PS)/.DISK" to listOf("ff7 (disc 2).chd"),
+                "x" to listOf("FF7.m3u", ".disk"), "x/.disk" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"),
+            ),
+            texts = mapOf("x/FF7.m3u" to ".disk/FF7 (Disc 1).chd\n.disk/FF7 (Disc 2).chd\n"),
+        )
+        val ps = LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), listOf(IndexedSystem("PS", "Sony PlayStation", games = listOf(game("FF7.m3u", "FF7")))))
+        assertEquals(MoveResult(clashed = 1), RomMover(src, ContentRef("H")).run(plan(src, ps, "x"), { _, _ -> }) { false })
+        assertEquals(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"), listedNames(src, "x/.disk").sorted())
+        assertEquals(listOf("ff7 (disc 2).chd"), listedNames(src, "H/Roms/Sony PlayStation (PS)/.DISK"))
+    }
+
+    // A disc that will not move puts back what moved, and the subfolder made for it goes.
+    @Test fun a_failed_disc_in_a_subfolder_undoes_the_set() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms"), "H/Roms" to emptyList(),
+                "x" to listOf("FF7.m3u", ".disk"), "x/.disk" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"),
+            ),
+            texts = mapOf("x/FF7.m3u" to ".disk/FF7 (Disc 1).chd\n.disk/FF7 (Disc 2).chd\n"),
+        )
+        val ps = LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), listOf(IndexedSystem("PS", "Sony PlayStation", games = listOf(game("FF7.m3u", "FF7")))))
+        val items = plan(src, ps, "x")
+        var moves = 0
+        src.onMove = { if (++moves == 3) throw IllegalStateException("provider failed") }   // the second disc
+        assertEquals(MoveResult(failed = 1), RomMover(src, ContentRef("H")).run(items, { _, _ -> }) { false })
+        assertEquals(setOf("FF7.m3u", ".disk"), listedNames(src, "x").toSet())
+        assertEquals(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd"), listedNames(src, "x/.disk").sorted())
+        assertEquals(emptyList(), listedNames(src, "H/Roms/Sony PlayStation (PS)"))
+    }
+
     // A name already in the target leaves both where they are.
     @Test fun a_clash_leaves_the_game_in_place() = runTest {
         val src = source(home = listOf("K.gba"))
@@ -127,6 +180,24 @@ class RomMoverTest {
         assertEquals(setOf("Old.gba", "K.gba"), listedNames(src, "H/Roms/Game Boy Advance (GBA)").toSet())
         assertEquals(setOf("G.cue", "G (Track 1).bin", "G (Track 2).bin"), listedNames(src, "H/Roms/Sony PlayStation (PS)/G").toSet())
         assertEquals(listOf("Roms"), listedNames(src, "H"))                     // Stuff, Stuff/PS and Stuff/PS/G emptied: gone
+    }
+
+    // A disc folder whose m3u loads from its own .disk subfolder takes the discs along.
+    @Test fun a_disc_folder_moves_with_the_discs_its_sheet_loads_from_a_subfolder() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms", "PS"), "H/Roms" to emptyList(), "H/PS" to listOf("G"), "H/PS/G" to listOf("G.m3u", ".disk"),
+                "H/PS/G/.disk" to listOf("G (Disc 1).cue", "G (Disc 1).bin"),
+            ),
+            texts = mapOf("H/PS/G/G.m3u" to ".disk/G (Disc 1).cue\n", "H/PS/G/.disk/G (Disc 1).cue" to "FILE \"G (Disc 1).bin\" BINARY\n"),
+            bytes = mapOf("H/PS/G/.disk/G (Disc 1).bin" to ByteArray(10)),
+        )
+        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val mover = RomMover(src, ContentRef("H"))
+        val r = mover.run(mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList())), { _, _ -> }) { false }
+        assertEquals(MoveResult(moved = 1), r)
+        assertEquals(listOf("G.m3u"), listedNames(src, "H/Roms/Sony PlayStation (PS)/G").filter { it != ".disk" })
+        assertEquals(setOf("G (Disc 1).cue", "G (Disc 1).bin"), listedNames(src, "H/Roms/Sony PlayStation (PS)/G/.disk").toSet())
     }
 
     @Test fun a_loose_disc_set_outside_roms_gets_no_playlist_and_moves_whole() = runTest {

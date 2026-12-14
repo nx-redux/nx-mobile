@@ -1070,7 +1070,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     /**
      * The port [device]'s input goes to: 0 for a one-player core, the on-screen pad or a non-pad device; else its
      * player slot, claimed when [claim] (a key-down, an axis past half) and it has none. Null drops the input: every
-     * slot is taken, or the pad is benched (its slot set to Empty on the Players page).
+     * slot is taken, or the pad is benched (its slot set to Empty on the Players tab).
      */
     private fun portFor(device: InputDevice?, claim: Boolean): Int? {
         val s = slots ?: return 0
@@ -1099,7 +1099,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         host.onPlayersChanged()
     }
 
-    /** The Players page's rows: each slot (Empty, a live pad, a held one) and each connected pad, names numbered; null without slots. */
+    /** The Players tab's rows: each slot (Empty, a live pad, a held one) and each connected pad, names numbered; null without slots. */
     fun playerRows(): Pair<List<PlayerSlotRow>, List<PlayerPadRow>>? {
         val s = slots ?: return null
         val pads = connectedPads()

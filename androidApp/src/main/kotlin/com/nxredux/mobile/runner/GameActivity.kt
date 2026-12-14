@@ -483,6 +483,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var descriptorDefaults: Map<String, String> = emptyMap()
         private set
     override var storedValues: Map<String, String> = emptyMap()   // the config's resolved values (launch, or the last restore)
+    var launchCoreValues: Map<String, String> = emptyMap()
+        set(value) { field = value; appliedCoreValues = emptyMap() }
+    private var appliedCoreValues: Map<String, String> = emptyMap()   // set mid-game ([applyOptions]), over the launch's
     override var cheatsSupported = true   // false for a core that ignores cheats (the panels hide their Cheats tab); set at launch
         private set
     @Volatile override var gameReady = false   // set on the first rendered frame; SRAM is only valid after load
@@ -1819,6 +1822,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun applyFrontend(values: Map<String, String>) {
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         val oldBottomScreen = frontendValues[BottomScreenOptions.KEY]
+        val oldMicButton = AudioOptions.micButtonShown(frontendValues)
         val oldLocalWireless = localWirelessKey?.let { frontendValues[it] }
         val res3dKeys = res3d.console?.keys.orEmpty()
         val old3d = res3dKeys.map { frontendValues[it] }
@@ -1827,6 +1831,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (res3d.applies() && res3dKeys.map { values[it] } != old3d) res3d.offer(sizeChange = false)
         // Display → Bottom screen (the menu, live): the picture may move. Posted, as for the Sega pad.
         if (values[BottomScreenOptions.KEY] != oldBottomScreen) findViewById<View?>(R.id.root)?.post { dual.recheckPictureOn() }
+        // Audio → Mic button (the menu or the Mic tile, live): the pad's row and the mic follow.
+        if (AudioOptions.micButtonShown(values) != oldMicButton) shortcuts.onMicButtonChanged()
         // Multiplayer → Local Wireless (the menu, live).
         if (localWirelessKey?.let { values[it] } != oldLocalWireless) switchLocalWireless(values)
         val segaSetting = values[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
@@ -1976,6 +1982,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (netplayLocks) return   // netplay: no core option changes mid-session (the other device would not follow)
         val view = retroView ?: return
         if (vars.isEmpty()) return
+        appliedCoreValues = appliedCoreValues + vars.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }
         vars.firstOrNull { it.key == N3dsOptions.STACKED_SMALL_PROPORTION }?.value?.let { renderer.n3dsProportion = it }
         view.queueEvent { runCatching { view.updateVariables(*vars.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "setting options failed", it) } }
     }
@@ -2211,7 +2218,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         unlockMoments.release()
     }
 
-    /** The Options row and Achievements page: hidden without a session, "Not recognised" while there is no set. */
+    /** The panel's Achievements tab: hidden without a session, "Not recognised" while there is no set. */
     override fun applyAchievements(model: InGameMenuModel) {
         val b = achievements?.takeIf { it.available } ?: return model.setAchievementsAvailable(false)
         val summary = b.summary()
@@ -2328,7 +2335,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             isFocusable = false
             setContent {
                 val config = LocalConfiguration.current
-                NxTheme {
+                // the Accent setting, as the in-game menu has it: a toast's primary button is drawn in it
+                NxTheme(remember { nxColorsFor(settings.accent, settings.secondaryAccent) }) {
                     val (toasts, pill) = notificationState.value
                     // The overlay starts at the screen top (under a portrait cutout). In portrait with the pad band shown
                     // it ends above the band, not at the bottom edge, so the bottom is not inset; otherwise (landscape, or
@@ -2621,11 +2629,18 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         withMenu { it.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams) }
     }
 
-    override val shaderOn: Boolean get() = ShaderOptions.preset(renderer.shaderValues) != null
+    override val shaderNative: Boolean get() = ShaderOptions.usesNative(renderer.shaderValues)
 
-    override fun onShaderPresetToggled() {
+    override fun onShaderInputChanged() {
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
+
+    // SwanStation switches renderer only on a restart, so the launch's renderer is the one drawing.
+    override val wholePictureScale: Int?
+        get() = res3d.value?.let { n ->
+            res3d.console?.handedScale(n, launchCoreValues[Res3dConsole.SWANSTATION_RENDERER],
+                appliedCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE] ?: launchCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE])
+        }
 
     override fun publishMenuFrontend() {
         withMenu {
@@ -2740,6 +2755,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var configSource by game::configSource
         override var lockedOptions by game::lockedOptions
         override var storedValues by game::storedValues
+        override var launchCoreValues by game::launchCoreValues
         override var restartOnlyOptions by game::restartOnlyOptions
         override var forcedOptions by game::forcedOptions
         override var hiddenValues by game::hiddenValues

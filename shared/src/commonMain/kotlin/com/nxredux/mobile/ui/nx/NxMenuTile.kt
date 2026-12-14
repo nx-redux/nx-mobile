@@ -209,7 +209,7 @@ private fun TileContent(
                 InView {
                     AsyncImage(
                         model = tile.backgroundUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().then(if (drained) Modifier.nxDrain(litness) else Modifier),
+                        modifier = Modifier.fillMaxSize().then(if (drained && LocalDrainGrey.current) Modifier.nxDrain(litness) else Modifier),
                     )
                 }
                 ToolIcon(
@@ -303,10 +303,10 @@ private fun GameTile(
             GameTileLayer.PICTURE -> if (icon != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Image(
                     icon, contentDescription = null, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
+                    modifier = Modifier.fillMaxSize(APP_ICON_SHARE).then(if (drained && LocalDrainGrey.current) Modifier.graphicsLayer { alpha = nxDimInk(litness()) } else Modifier),
                 )
             } else InView {
-                val drain = if (drained) Modifier.nxDrain(litness) else Modifier
+                val drain = if (drained && LocalDrainGrey.current) Modifier.nxDrain(litness) else Modifier
                 if (art?.fit == TileFit.HERO) AsyncImage(
                     model = url, contentDescription = null, contentScale = ContentScale.FillHeight, alignment = Alignment.CenterEnd,
                     modifier = Modifier.fillMaxSize().then(drain), onState = onState,
@@ -362,10 +362,10 @@ private fun GameTile(
                 val name = ColorProducer { if (!drained) colors.listText else lerp(colors.listText.copy(alpha = DRAIN_NAME_ALPHA), colors.accent, litness()) }   // role: an unselected Grid tile's name
                 // The info line with the List's inline trophy ([infoText]), the icon fitted to the 11 sp line (12 dp where
                 // it fits); on Home the info lines are a step under the title's 13 sp, at 11 sp on 14 dp lines.
-                // Home's cards: the info at the game list Carousel card's size, under Text size.
+                // Home's cards: the info at the game list Carousel card's size.
                 // A tile's name at [HOME_TILE_NAME] (half a step under the Carousel card's name, still over its info); the hero
                 // card's a step under the card's plus [HOME_HERO_NAME_PLUS].
-                val homeName = if (heroName) (NxTextSizes.secondary(nxCardTitleSize()).value + HOME_HERO_NAME_PLUS).sp else HOME_TILE_NAME * nxTextScale()
+                val homeName = if (heroName) (NxTextSizes.secondary(nxCardTitleSize()).value + HOME_HERO_NAME_PLUS).sp else HOME_TILE_NAME
                 val statsSp = if (homeCaption) nxCardStatsSize() else INFO_SP
                 val statsLine = if (homeCaption) HOME_INFO_LINE else LINE_HEIGHT
                 val lineDp = with(LocalDensity.current) { (statsSp * statsLine).toDp() }
@@ -599,12 +599,7 @@ internal fun backdropSaturation(distance: Float): Float = (1f - abs(distance)).c
 /** An art-less tile's ink opacity at [litness]: [DRAIN_INK_ALPHA] unlit, full lit. */
 internal fun nxDimInk(litness: Float): Float = DRAIN_INK_ALPHA + (1f - DRAIN_INK_ALPHA) * litness
 
-/** An unselected Grid Home tile's badge ([HomeBadge]): [DRAIN_BADGE_ALPHA] unlit, full lit, at [litness]. */
-private const val DRAIN_BADGE_ALPHA = 0.3f   // role: an unselected Grid Home tile's badge
-
-internal fun nxDimBadge(litness: Float): Float = DRAIN_BADGE_ALPHA + (1f - DRAIN_BADGE_ALPHA) * litness
-
-/** A Grid Home tile's name at Large, under Text size: between its info line (14.4 sp) and the Carousel card's name (18 sp). */
+/** A Grid Home tile's name: between its info line (14.4 sp) and the Carousel card's name (18 sp). */
 internal val HOME_TILE_NAME = 16.sp
 
 /** An unselected Grid tile's lines under its name: ink at this, about 4.5:1 on its tile. */

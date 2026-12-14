@@ -118,9 +118,9 @@ sealed interface Screen {
      * [search]: START's search prompt is open with this text as typed. [pushed]: a tab Layouts hides, opened over the
      * menu from MENU ([AppState.openHiddenTab]): [tabs] holds that one tab, titled with its label; B returns. [hidden]: the
      * tabs Layouts hides that have content (MENU's and the long press's items); none while [pushed]. [layoutMenu]: the
-     * Layout dropdown is open, on that choice of [MenuTabLayouts.choices].
+     * Layout panel is open, the pad on that item ([MenuTabLayoutPanel]).
      */
-    data class Systems(val tabs: List<MenuTab>, val tab: Int = 0, val menu: ContextMenu? = null, val search: String? = null, val pushed: Boolean = false, val hidden: List<MenuCategory> = emptyList(), val layoutMenu: Int? = null) : Screen {
+    data class Systems(val tabs: List<MenuTab>, val tab: Int = 0, val menu: ContextMenu? = null, val search: String? = null, val pushed: Boolean = false, val hidden: List<MenuCategory> = emptyList(), val layoutMenu: LayoutPanelItem? = null) : Screen {
         /** The current tab's items: what the selection indexes. */
         val rows: List<MainRow> get() = tabs.getOrNull(tab)?.rows.orEmpty()
         val category: MenuCategory? get() = tabs.getOrNull(tab)?.category
@@ -162,7 +162,14 @@ sealed interface Screen {
      * Android games, detected games first, then every other app; [ToolAppRow.shown] is "in the Android games console",
      * and A puts one in or takes it out.
      */
-    data class ToolApps(val apps: List<ToolAppRow>, val pick: AppPick = AppPick.TOOLS, val menu: ContextMenu? = null) : Screen
+    data class ToolApps(
+        val apps: List<ToolAppRow>, val pick: AppPick = AppPick.TOOLS, val menu: ContextMenu? = null,
+        val showHidden: Boolean = false,
+        /** Some installed app is hidden: an empty drawer offers X rather than saying nothing is installed. */
+        val hasHidden: Boolean = false,
+        // The drawer's own copy of Layouts → Tools → App icons, so Y repaints it at once (an equal screen is not republished).
+        val iconStyle: com.nxredux.mobile.settings.AppIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT,
+    ) : Screen
     /** [confirmRemove]: the "remove Cheats & Patches?" dialog is open. */
     data class CheatDb(val confirmRemove: Boolean = false) : Screen
     /** Tools → Device Sync: no list selection here; its page (and the link choice) live in [AppDeps.deviceSync]. */

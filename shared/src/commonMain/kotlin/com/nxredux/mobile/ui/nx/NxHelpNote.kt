@@ -158,7 +158,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                             fontSize = anchor?.titleSize ?: nxModalSmall(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(8.dp))
-                        val body = 16.sp * nxTextScale()   // Appearance → Text size
+                        val body = 16.sp
                         Text(helpFlow(n.text), color = colors.main, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = body, lineHeight = body * 1.45f)
                     }
                     // No OK row and no Close (B closes, as anywhere): with a pad, only Scroll under the card while the d-pad scrolls it.
@@ -169,6 +169,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                             LocalNxHintBarStart provides HelpCardPadding,
                             LocalNxHintBarEnd provides HelpCardPadding,
                             LocalNxHintBarHeight provides null,
+                            LocalNxHintBarReach provides 0.dp,
                         ) {
                             NxHintBar(
                                 hints, Modifier.padding(top = 4.dp), scrim = Color.Transparent, always = true,

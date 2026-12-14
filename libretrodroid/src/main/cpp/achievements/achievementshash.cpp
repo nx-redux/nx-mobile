@@ -12,6 +12,7 @@
 #include "chdreader.h"
 #include "discfile.h"
 #include "../log.h"
+#include "../utils/utils.h"
 
 namespace libretrodroid {
 
@@ -23,6 +24,8 @@ static const char* baseName(const char* p) { const char* s = strrchr(p, '/'); re
 int AchievementsHash::lookup(const char* path) {
     if (!path) return -1;
     for (auto& f : currentFiles) if (f.first == path) return f.second;
+    std::string clean = Utils::cleanPath(path);
+    for (auto& f : currentFiles) if (Utils::cleanPath(f.first) == clean) return f.second;
     const char* base = baseName(path);
     for (auto& f : currentFiles) if (strcasecmp(baseName(f.first.c_str()), base) == 0) return f.second;
     return -1;

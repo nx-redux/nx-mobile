@@ -24,11 +24,14 @@ class N3dsDownloadPlayTest {
         assertTrue(N3dsDownloadPlay.isRow(rows.single().game.ref.value))
     }
 
-    @Test fun the_row_has_no_screenshot_so_its_generated_picture_shows() {
+    @Test fun the_row_has_its_own_tile_pictures_in_place_of_the_generated_one() {
         N3dsDownloadPlay.dir = "/data/app/files/n3ds-dlp"
         try {
-            assertEquals(null, N3dsDownloadPlay.withEntry(listOf(system("3DS")), emptyList()).single().game.screenshotRef)
-            assertFalse("screenshot.png" in N3dsDownloadPlay.ART_FILES)
+            val g = N3dsDownloadPlay.withEntry(listOf(system("3DS")), emptyList()).single().game
+            for ((file, ref) in listOf("screenshot.png" to g.screenshotRef, "square.png" to g.squareRef, "landscape.png" to g.landscapeRef, "portrait.png" to g.portraitRef)) {
+                assertEquals("file:///data/app/files/n3ds-dlp/$file", ref?.value)
+                assertTrue(file in N3dsDownloadPlay.ART_FILES)
+            }
         } finally {
             N3dsDownloadPlay.dir = null
         }

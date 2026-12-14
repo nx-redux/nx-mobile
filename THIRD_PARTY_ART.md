@@ -1,7 +1,7 @@
 # Third-party art
 
 Main menu console logos (`shared/src/commonMain/composeResources/drawable/menu_logo_*.xml`, except the Android,
-3DS, Saturn and Doom logos below) are converted from Dan Patrick's professionally redrawn console logos, v2.1 SVG
+3DS, Saturn, Doom and Arcade logos below) are converted from Dan Patrick's professionally redrawn console logos, v2.1 SVG
 set ("Light - Just White"):
 https://archive.org/details/console-logos-professionally-redrawn-plus-official-versions
 
@@ -12,6 +12,10 @@ with black fills, recoloured white, and its viewBox trimmed to the logo. Console
 trademarks of their owners.
 
 The Doom logo (`menu_logo_prboom.xml`) is the project's own drawing, traced from the earlier PNG. Doom is a trademark of its owner.
+
+The Arcade logo (`menu_logo_fbn.xml`) is the project's own wordmark: ARCADE set in Press Start 2P by CodeMan38
+(SIL Open Font License 1.1, https://github.com/google/fonts/tree/main/ofl/pressstart2p), outlined to paths by
+`tools/console-logos/wordmark.py`.
 
 ## Vector logos (`menu_logo_android.xml`, `menu_logo_3ds.xml`, `menu_logo_saturn.xml`, `menu_logo_wiiu.xml`)
 
@@ -29,7 +33,7 @@ Converted from SVG to Android vector drawables (paths unchanged, filled white):
 ## Tab row icons (`nav_icon_*.xml`)
 
 Google's Material Icons "search", "history", "delete", "filter_list", "create_new_folder", "call_merge", "call_split", "sd_card",
-"vertical_align_top", "grid_view" and "info_outline", under the Apache License 2.0 (https://github.com/google/material-design-icons). Paths unchanged, filled white (grid_view drawn
+"vertical_align_top", "grid_view", "info_outline", "visibility" and "palette", under the Apache License 2.0 (https://github.com/google/material-design-icons). Paths unchanged, filled white (grid_view drawn
 at 80% scale).
 
 ## Pad mic button (`pad_mic.xml`)

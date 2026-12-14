@@ -1,8 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -31,13 +31,6 @@ class GridLayoutTest {
         assertEquals(1, gridStep(0, 2, 3, NxButton.RIGHT))
         assertEquals(1, gridStep(1, 2, 3, NxButton.DOWN))     // one row: stays
         assertEquals(0, gridStep(0, 0, 3, NxButton.DOWN))     // empty: stays
-    }
-
-    // The main menu's tab row: UP from the top row reaches it; UP on it lands on the bottom row. Row-major 0 1 2 / 3 4 (columns 3).
-    @Test fun gridTopRowIsTheFirstRow() {
-        assertTrue(gridAtTop(0, 5, 3)); assertTrue(gridAtTop(2, 5, 3))
-        assertFalse(gridAtTop(3, 5, 3)); assertFalse(gridAtTop(4, 5, 3))
-        assertTrue(gridAtTop(0, 0, 3))                                         // empty: the top
     }
 
     // The logo as drawn (Fit in its box): its own aspect (height over width) capped at the box; no logo, half the box.
@@ -69,5 +62,16 @@ class ToolsColumnsTest {
     @Test fun moreThanFitKeepsEveryColumnAndScrolls() {
         assertEquals(6, toolsColumns(20, 6, 3))
         assertEquals(2, toolsColumns(9, 2, 1))    // a narrow screen: what fits
+    }
+
+    // Tools: one tile size on every screen; only the columns and the rows in view change.
+    @Test fun toolsTilesAreOneSizeOnEveryScreen() {
+        val small = gridFixedTools(369f, 200f, 20f, 20f)   // the unfolded Fold's bottom glass, upright
+        val big = gridFixedTools(933f, 600f, 30f, 30f)     // the unfolded Fold without a skin
+        assertEquals(3, small.columns)
+        assertTrue(big.columns > small.columns)
+        assertTrue(small.tileW in TOOL_APPS_MIN_TILE..(TOOL_APPS_MIN_TILE * 2), "${small.tileW}")
+        assertEquals(small.tileW, small.tileH)   // square: the icon alone, its name in the title
+        assertTrue(small.rows >= 1)
     }
 }

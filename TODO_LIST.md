@@ -1,5 +1,122 @@
 # TODO list
 
+## Settings root, Layouts pages, framed margins (#320): checks owed
+
+Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on
+Home, the game lists, Tools, Settings and the in-game menu). The Fold counts as checked with the Nova. Docs #122 has
+the breadcrumb line.
+
+- [ ] Flip: the 5 dp framed margins on Home, the game lists and the in-game menu.
+
+## One text size, Text size removed (#319): checks and docs owed
+
+Checked on nx_333 and the Nova: everything at Large, Appearance without Text size, the in-game menu, and first setup
+(Get started to Step 1/11, B back to Welcome). The Fold counts as checked with the Nova. Docs #122 merged, with the
+Settings and setup screenshots retaken on the Nova.
+
+- [ ] First setup's Bottom screen step on a two-screen device (the Nova with its second screen, or the Flip).
+- [ ] Small-screen and Flip checks owed from #314: landscape skin stays left-anchored as hints come and go; 68 dp
+      Tools tiles.
+- [ ] nx-redux-docs: setup screenshots not retaken (old step counters): first-run-artwork (don't publish an account
+      name), first-run-permissions, first-run-found-games, first-run-android-games (a fresh install).
+- [ ] Mobile release note at the next release: Text size gone (Android's font size instead), setup one step shorter,
+      framed screens' 5 dp margins, Settings root near the top on short screens, Layouts pages with their path.
+
+## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
+
+- [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info
+      panel's description, dialog descriptions.
+- [ ] nx-redux-docs: app drawer page (Hide app, X / Y, the icons) + a screenshot.
+
+## Notifications on the panel colour (feat/notification-panel): checks owed
+
+Checked on the Nova: the layout tip on the panel ground with the larger padding, Close in the teal accent.
+
+- [ ] Fold (cover and inner) and nx_333: the toasts and the pill top-centre over the pad, and in the corners with a
+      controller; a long toast wraps inside the width cap with the new padding.
+- [ ] The menu pages' notice line (e.g. "Library rescanned") on the panel ground.
+- [ ] Docs screenshots showing an in-game toast or the layout tip, if any: retake on the Fold.
+
+## PPSSPP 2.0 (chore/ppsspp-2.0): matching changes owed
+
+Checked on the Nova (Vulkan): an auto state saved by the old pin loads and plays on, a v2.0 state saves and resumes,
+60 fps, two cheats kept at once (0011), a 3x to 1x Rendering Resolution change redraws at once (0013). Nova + Fold
+(`psp_cable.py`, Tekken 6): the battle lobby meets over the Wi-Fi and over the cable, and after a pull both log in
+again and meet over the Wi-Fi; replug and idle pass. Still failing as on the old pin: `late` (see PSP ad hoc
+over the USB cable).
+
+- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR. Its patch 0005 goes (v2.0's
+      retro_run resumes a paused emu thread itself); the other nine apply. Needs a GCC 8.3 build in its toolchain.
+- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` once merged.
+- [ ] `psp_cable.py`: with only the switch phone's USB data off, the host still sees the cable (it is a USB device on
+      the other phone's power), so `nocable` holds for it on the host and `pull` sees no `cable none` there (it moves
+      to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
+
+## Arcade logo (feat/arcade-logo): checks and matching changes owed
+
+Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
+(nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
+
+- [ ] Nova, still to look at: Consoles Grid / List / Backdrop layouts, the game panel and the top picture (dual-screen
+      attachment was off).
+- [ ] Docs screenshots still showing the Final Burn Neo logo, retake on the Fold after this merges:
+      `consoles-carousel-vertical.webp`, `consoles-carousel.webp`, `consoles-grid.webp` (and the main-menu.md caption).
+
+## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
+
+Checked on the AYANEO (old Mario Kart 7 state refused cleanly, malisx2 Vulkan and OpenGL run), on the Nova and the
+Fold (Mario Kart 7 local multiplayer: room listed, joined, race in sync) and on the Nova alone (bottom-screen touch in
+Split and in every layout with the second screen off).
+
+- [ ] Release notes and docs "What's new", written with the next release's notes: 3DS save states from earlier
+      versions no longer load (in-game saves are fine). The release notes carry it; no message in the app.
+- [ ] Later, own branch: ROM bundles (.bcci / .bcxi / .bcia: a game with its update and DLC in one file).
+
+## Shader Input (native tag, Auto / Native / Full): device checks owed
+
+Checked on the Nova (New Super Mario Bros., Patapon 2, Street Fighter EX Plus Alpha on SwanStation): CRT Geom on Auto
+draws at 1x and Fast Sharpen at Auto's upscale, Native and Full override both ways, on DS and PSP; Shader Input and the
+picker re-pick the 3D resolution mid-game; a game saved with `crt-geom.slangp` loads the `-native` preset at 1x; a
+player's `nxtest.glsl` gets the upscale and `nxtest (native).glsl` 1x; Display ends Shaders, Debug HUD and the Shaders
+page lists Shader Input and Shader Screens; SwanStation on Native at 2x feeds the shader 1x (scanline spacing as at 1x).
+
+Also checked on the Nova with the dual-screen attachment: Save writes the `-native` path for a game saved under the
+old name; PS2 (Ace Combat 5) and Saturn (Mega Man X4) on Native at 2x / 4x feed the shader 1x; SwanStation on Native
+feeds 1x on the hardware and Software renderers and with Box downsampling; a 3D Resolution change in the menu leaves
+the held picture as it was; the panel's Shader tap opens the picker (B walks back to Options) and DS Shader Screens
+changes live; the preview strip re-picks the 3D resolution once per native / full flip (the core is held there, on
+dual screen too).
+
+- [ ] A PlayStation game with an interlaced (480-line) menu on SwanStation, Native at 2x+: the shader gets 1x.
+
+## Mic button per game (feat/mic-button-setting): checks and follow-ups owed
+
+DS and 3DS games have a Mic button row in Game Settings → Audio (per game, default Hide; the old app-wide switch is the default for a player who had it on); the Mic tile and the Toggle mic binding follow it.
+
+- [ ] Device: the Fold cover (no game panel beside the menu): Game Settings → Audio → Mic button → Show, the pad draws the button; the Mic tile agrees on the Nova's dual screen; Hide turns the mic off.
+- [ ] Docs (nx-redux-docs): the DS / 3DS mic page names the Game Settings row.
+- [ ] GameCube mic later: Dolphin's GameCube Microphone (`dolphin_enable_gamecube_mic`, slot B, its `dolphin_hotkey_activate_microphone`); mark Dolphin `microphone = true`; a Microphone row; the GameCube skins have no MIC cap.
+- [ ] Wii mics later: Dolphin's Wii Speak and Logitech USB microphone options (which games use which).
+- [ ] Wii U: Cemu's libretro build has no mic input (its mic reads cubeb); only with core work.
+
+## Layouts settings reorganised (feat/layouts-settings): checks owed
+
+Wired: each page's Info group (phone single screen only), Page title groups, Top row Tabs / Recent / Search, the Carousel end swipe; Extra info, Game info and Page title retired from the menus (kept only for the one-time migration). Setup simplified on the same branch: no page title / hints page, layout pages with only Layout, Orientation and Art type and the nx_nova reference screens as pictures, buttons in the bottom row, the menu pad hidden until its page, the d-pad stepping through a layout picture.
+
+- [ ] Docs (nx-redux-docs): Layouts section rewritten (Tabs / Every page, Top row, Button hints, Info and Page title groups, Games takes Game lists, Orientation's three values, the Carousel end swipe).
+- [ ] Settings' tablet check uses the whole window (Home's face rule): check it agrees with Home on the Fold unfolded and a tablet near the 600 dp line.
+- [ ] sameSettingsRow could compare SettingsRow.info / title if rows ever follow an Info or Page title group.
+- [ ] Device look on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333: Info toggles in captions and name lines, Home's reasons without time, title parts hidden in place, the lone tab word, hidden Recent / Search icons, the Carousel end swipe (Home, a tab, the Games tab).
+- [ ] Carousel end swipe "settled" is the selection resting 350 ms (CAROUSEL_SETTLE_MS): tune on the device if a long glide lets a swipe through.
+- [ ] A game with an RA set and no stored genre, Details on and Achievements off: no "Game" stand-in, so its caption and header line are empty (gameInfoLines decides the stand-in before the Info filter).
+- [ ] Home's Carousel end count uses the whole-window tablet check (MainMenuScreen) while Home's face uses the body frame: near the 600 dp line the end swipe may fire a card early or late.
+- [ ] Docs (nx-redux-docs): First setup rewritten: no Page title and button hints page, the layout pages' rows (Layout, Orientation, Art type) and pictures, the Fetch artwork page (named links, Fetch now / Skip), the menu pad from its own page on, the buttons in the bottom row.
+- [ ] Setup on a tablet: the bottom row's buttons and hints, a layout page's side picture (600 dp or wider) or the picture under the rows, the d-pad stepping through it.
+- [ ] Reference screens: Home's shots are a first run (no play history on nx_nova); recapture with a played library if onboarding should show one. Settings → Layouts still shows the old onboarding_* captures.
+- [ ] A DS game on a phone without the mic button: MENU alone, no well (the skin row fix); check a 3DS and a Dreamcast pad (pairs losing a button) on the Fold.
+- [ ] Setup resumed on Accent, Kids or Done after a kill (customise answered Yes) keeps the menu pad hidden until the menu: startMain marks customise only for steps before Accent.
+- [ ] Quick d-pad presses through a layout picture each cancel the step before (a third of the room per press, less when pressed fast); accumulate a target if it feels short.
+
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
 - [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk
@@ -23,15 +140,56 @@
 - [ ] Docs (nx-redux-docs): Layouts, Layout panel, Art type, Backdrop, Grid Landscape art.
 - [ ] Layouts onboarding pictures re-captured, including a Landscape Grid one.
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; it still lists symbols the Layout panel work renamed or removed.
-- [ ] Landscape Grid: a 10-unit grid (phone sideways) leaves ~20% blank on the right; fit whole tiles to the width
-      (card size tuning branch).
 - [ ] Change art refresh for SAF (`content://`) homes and extras: a pick over the same name keeps its ref, so the old
       picture stays in the memory cache (the `?v=` stamp covers `file://` only; a stamped content uri would need the
       mapper to strip the query).
 
+## Tabs on top, Home's frame on every page (feat/home-tabs-top): checks and follow-ups owed
+
+- [ ] Device checks: the tablet Games tab and console lists (Grid, Carousel) on the Fold inner screen; the Nova's two
+      screens after the latest top-screen changes (hero background, synopsis, play line); a real tablet (Tab S10 FE).
+- [ ] Art to fetch: 2D box, Wheel and Mix now default on, for existing installs too (never set before): their next
+      missing-art fetch also gets those kinds. Say so in the release notes.
+- [ ] Tablet List and Minimal game lists don't report their frame: after a fold or turn on them, the Layout panel's
+      Orientation row follows the last Grid or Carousel page until one is shown.
+- [ ] Next branch: onboarding Layouts pictures, docs screenshots (every page on Home's frame, two screens, tablet),
+      Layout option tweaks.
+
+## Card sizes, cut-out rows, small screens (feat/card-size-tuning): checks and follow-ups owed
+
+- [ ] Device checks: the Nova (with its second screen), the Fold cover and inner, the tablet; Carousel, List and Grid in
+      every art type against `reference-screens/`; the main menu Layout panel on each tab (Consoles' Orientation row).
+- [ ] Optimize images on a real library: Mixes trimmed of their clear edges in place, nothing lost on a SAF home.
+- [ ] Optimize images counts Mixes a download already trimmed until a run finds them tight; a fetch could add what it
+      writes to the kept list ([OptimizeKept]) so the row's count is right before the first run.
+- [ ] Small-screen Carousel Home: the facts line beside the card fits only the console; the band over the card is empty.
+- [ ] Small-screen cut-out Carousel: the caption takes the new selection's width at once while the row still slides.
+- [ ] Games tab with Page title off: nothing shows a game's console now that its rows carry no console tag.
+- [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
+- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
+
+## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks and docs owed
+
+- [ ] Players tab on the Nova with a second controller: LEFT / RIGHT step a slot's pad, the join note under the rows.
+- [ ] 3DS on the dual screen with Shader Screens Both: the shader preview takes the panel down and its strip sits over
+      the touch screen; the Fold's cover / inner split too.
+- [ ] Docs (nx-redux-docs): in-game menu Achievements tab (details, Locked only, Mute; touch buttons) and Players tab
+      (LEFT / RIGHT, join note); the dual-screen panel's Shader row (picker alone, no preview but DS / 3DS Both), its
+      tappable achievements with Back; the Shaders page showing Shader Input and Shader Screens without a shader.
+
+## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
+
+- [ ] Fold check: Rename an Android game, Change art's searching and nothing-found boxes, the Looking… tile, Which
+      game is this? → ScreenScraper → Search another name → Which console? (cover and unfolded).
+- [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
+      NX keyboard opens there and the hint bars step aside.
+- [ ] Docs screenshot (nx-redux-docs): a new Change art picture for docs/mobile/artwork.md (the old one-page panel's
+      was removed in docs #118).
+- [ ] Device check of #312's accent tab rows (in-game menu with and without tab focus, Details, RetroAchievements).
+
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
-- [ ] Device review by the user first (Nova, then Fold and AYANEO): Change art tabs per kind (L1/R1, the hint row,
+- [ ] Device review by the user first (Nova, then Fold): Change art tabs per kind (L1/R1, the hint row,
       ≡ Delete, Y Which game is this?, a MATCHED row, Search another name), the full-screen panel in landscape and
       portrait, Reset artwork by kind (Delete and turn off), the SteamGridDB key tip and its Get a key link, square
       Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
@@ -40,9 +198,10 @@
       the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
       (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
-- [ ] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key recommended and what it adds), Change art
-      (tabs, Which game is this?, Delete), Reset artwork by kind, square art in Grid and Carousel; the docs Carousel
-      pictures re-captured after the device review.
+- [x] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key, SteamGridDB art, Reset artwork by kind,
+      Optimize images) in docs #119; Change art tabs, Which game is this? and Delete in docs #118.
+- [ ] Docs pictures: a new Artwork Settings picture (removed in docs #119), the first-setup Fetch artwork picture (still
+      shows a TheGamesDB row), and the docs Carousel pictures re-captured after the device review.
 - [ ] Minor follow-ups from review: the Fetch missing count can exceed what a bulk run queues (counts ignore deleted
       and picked kinds); the ScreenScraper game list shows its first name with no region preference; a deleted 2D box
       stops a missing 3D box being fetched; the tip's key prompt returns to Settings on B.
@@ -73,7 +232,7 @@
 Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
 console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
 
-- [ ] The Fold (cover and unfolded) and the AYANEO: Home in all four layouts, a console's list, the Tools grid.
+- [ ] The Fold (cover and unfolded): Home in all four layouts, a console's list, the Tools grid.
 - [ ] A tablet (Tab S10 FE) on its side and upright: Home's dock and chips, the Games tab's Grid top block.
 - [ ] Upright tablets 600-771 dp wide: the dock fits only "+N" beside the two chips (the chips also start off the
       page under about 672 dp). Needs a design: stack the chips, or drop them when they don't fit.
@@ -90,15 +249,6 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 - [ ] The three Consoles Background pictures (`*_background`) are still the older look: the Nova has no console
       bg.png, so Background draws as None there.
 
-## DS sprite fix on Adreno 6xx: checks owed
-
-Checked: the #276 reporter's Retroid Pocket 5 (Adreno 650) draws New Super Mario Bros.' sprites clean in OpenGL with
-this fix; the AYANEO (Mali) and the Nova (Adreno 740) unchanged, 60 fps at 3x.
-
-- [ ] A DS game in OpenGL with mosaic sprites and rotated / scaled sprites (e.g. a boss intro or Mario Kart DS's
-      menus), on the Nova and the AYANEO: drawn as before.
-- [ ] Offer the sprite-shader change to upstream melonDS (desktop build checked first).
-
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 
 Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
@@ -109,6 +259,13 @@ Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
 - [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
       fails there falls back to OpenGL ES.
+
+## DS / 3DS suggestions from #276: later
+
+- [ ] Custom screen sizes: a bigger main screen and a smaller second one than the layouts offer now, without switching
+      layouts (asked for small phones).
+- [ ] PNG overlays (CRT frames and the like) on DS and 3DS: hidden today because the app places the two screens itself.
+      Unlike a shader they stack with 3D Resolution.
 
 ## Shrunk release build: device checks owed
 
@@ -124,7 +281,7 @@ shrunk build:
       runs; a game that is hung or crashing still reads as alive.
 - [ ] A BIOS import, a custom GPU driver install, a save transfer.
 - [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
-- [ ] The Fold and the AYANEO: start, both menus, one game each.
+- [ ] The Fold: start, both menus, one game each.
 - [ ] After a core or library bump that adds a Java callback from native code: its class is in
       `libretrodroid/consumer-rules.pro`.
 
@@ -495,27 +652,25 @@ Device checks still owed (the areas core patches 0002–0006 touch):
 - [ ] Memory cards: save in game, quit, relaunch → the save is there; a card from the old pin still loads. (Nova 2026-11-22: card unchanged across quits and a kill; an in-game save needs play to a save point.)
 - [ ] Two players: second controller claims port 2 and plays.
 - [ ] 16 KB pages (nx16k): a PS2 game starts and runs on the new pin.
-- [ ] OpenGL ES at 2x on the AYANEO with the optimised build, measured cool (the first passes heat-throttled). (AYANEO 2026-11-22: never under 37.7 °C on USB power; the Budokai Tenkaichi 3 ROM is gone, only its states.)
 - [ ] Custom GPU driver on a build with the slang merge (#144): one launch on the Nova with a Turnip package. (Nova 2026-11-22: no driver installed in the dev app.)
 
 Left on the devices (2026-11-16):
 
-- [ ] AYANEO: ARMSX2 Nightly installed (with the battle state and auto-load on); the battle state in slot 0 of Budokai Tenkaichi 3; malisx2 in the dev app's driver folder; Debug log on.
 - [ ] Nova: Debug log on; `/sdcard/NXRedux/drivers` and the installed drivers from the GPU driver tests.
 
 ## Codebase review (comments, stale code, repeated code, simplifications, AppState split): device checks owed
 
 Checked on the emulator only (GBA game starts, draws, quits; first setup up to Permissions). On real devices:
 
-- [ ] Custom GPU driver: add a package from a zip on Android 9–12 (the AYANEO) and on the Nova. (AYANEO 2026-11-22: no driver zip at hand.) Nova passed with Turnip v26.0.0 R8 (2026-11-23).
+- [ ] Custom GPU driver: add a package from a zip on Android 9–12 (needs a device on 9–12). Nova passed with Turnip v26.0.0 R8 (2026-11-23).
 - [ ] First setup end to end on a fresh install (text size → permissions → folders → Device Sync step → artwork and
       RetroAchievements sign-in → Done); kill the app mid-setup and reopen. (Needs a fresh install.)
 - [ ] Netplay: host advertises over Wi-Fi and over the cable; a second device finds it. Wi-Fi passed (AYANEO found "Mario Kart 64 (192.168.1.13)", 2026-11-22); cable owed.
 
 ## Found 2026-11-23: open
 
-- [ ] DS Large layout with a translucent inset (Pad skin off): a dark rectangle ~40 px bigger than the inset darkens the big screen around it, also at 100% opacity (AYANEO). Check whether intended.
-- [ ] DS Layout row with a controller (built-in or plugged in, so no skin): it applies, not "Unavailable — The pad skin places the screens". Fixed; AYANEO check owed. Under a shown skin the DS rows stay hidden (Fold cover 2026-11-24).
+- [ ] DS Large layout with a translucent inset (Pad skin off): a dark rectangle ~40 px bigger than the inset darkens the big screen around it, also at 100% opacity (seen on the AYANEO; check on the Nova). Check whether intended.
+- [ ] DS Layout row with a controller (built-in or plugged in, so no skin): it applies, not "Unavailable — The pad skin places the screens". Fixed; Nova check owed. Under a shown skin the DS rows stay hidden (Fold cover 2026-11-24).
 - [ ] Update row: after "Update failed" (a redirect), A retries the same release; checking again needs an app restart (Nova, local feed). Check whether intended.
 
 ## Sega netplay: both players on the host's Controller Type
@@ -537,9 +692,8 @@ Device checks owed:
 - [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Single screen (the TV alone).
 - [ ] In-game menu after SWAP hides the lower-glass screen (DS, 3DS, Wii U).
 - [ ] Core message toasts: no noisy core floods (a long shader compile, the FDS disk swap, Azahar wireless on a second display).
-- [ ] AYANEO (Mali, 2 GB): the RAM warning shows once; whether a light game starts.
 - [ ] Release build: the Cemu core from CI loads (no local jniLibs).
-- [ ] Layout and Big Screen defaults with nothing picked: the TV is the big screen everywhere (a skin's top glass included); landscape is Single screen on a regular phone, the Flip, the Fold cover and the Nova, Large screen on the Fold inner screen, a tablet and the AYANEO; portrait is Large screen over the touch pad and Stacked with a controller; SWAP shows the GamePad; a picked layout or Big Screen is kept.
+- [ ] Layout and Big Screen defaults with nothing picked: the TV is the big screen everywhere (a skin's top glass included); landscape is Single screen on a regular phone, the Flip, the Fold cover and the Nova, Large screen on the Fold inner screen and a tablet; portrait is Large screen over the touch pad and Stacked with a controller; SWAP shows the GamePad; a picked layout or Big Screen is kept.
 - [ ] Extra controllers as Pro Controllers: two-player Smash; a slot set to Empty on the Players page unplugs its Pro Controller. Passed on the Nova: Donkey Kong Country: Tropical Freeze and Mario Kart 8 two-player, and an 8BitDo joining at Mario Kart 8's menu. An 8BitDo Ultimate 2 in Switch mode reports its bottom button as B, so its A and B land swapped.
 
 Follow-ups:

@@ -77,6 +77,9 @@ class TopDetailsTest {
 
     @Test fun a_game_never_played_says_so() {
         assertEquals("Never played", playLine(null, now))
+        // No play record but a resume save: when it was saved, not "Never played".
+        assertEquals("Last played today", playLine(null, now, savedAt = now))
+        assertEquals("Last played today", playLine(GameInfo(now, null, null, null), now, savedAt = now - 40 * day))   // the record wins
         assertEquals("Never played", playLine(GameInfo(null, 0L, null, 0L), now))
         assertEquals("Never played", playLine(GameInfo(null, null, RaProgress(0, 10, "A"), null), now))
     }
@@ -135,16 +138,6 @@ class TopDetailsTest {
         assertFalse(detailsMark(560.dp, 150.dp))                // too short for the content's least
     }
 
-    // The synopsis takes the lines the other details leave: none below one line, never more than eight.
-    @Test fun the_synopsis_fits_the_space_left() {
-        assertEquals(0, synopsisLines(20.dp, 21.dp))    // the 10 dp gap leaves less than a line
-        assertEquals(1, synopsisLines(31.dp, 21.dp))
-        assertEquals(3, synopsisLines(80.dp, 21.dp))
-        assertEquals(8, synopsisLines(400.dp, 21.dp))
-        assertEquals(0, synopsisLines(0.dp, 21.dp))
-        assertEquals(0, synopsisLines((-5).dp, 21.dp))
-    }
-
     @Test fun a_picture_keeps_its_own_aspect() {
         val shot = ShelfImage.Shot("/x.png")
         assertEquals(4f / 3f, detailsPictureRatio(shot, 640f, 480f))
@@ -182,5 +175,18 @@ class TopDetailsTest {
         assertNull(topPictureCacheKey(ShelfImage.Shot("file:///Home/Roms/GBA/.media/Mario.png")))
         assertNull(topPictureCacheKey(ShelfImage.Box("https://example.com/box.png")))
         assertNull(topPictureCacheKey(ShelfImage.Placeholder))
+    }
+
+    @Test fun firstParagraphIsUpToTheFirstLineBreak() {
+        assertEquals("Mario saves the day.", firstParagraph("Mario saves the day.\n\nBowser returns."))
+        assertEquals("One line.", firstParagraph("\n  One line.  \nTwo."))
+        assertEquals("Only one.", firstParagraph("Only one."))
+        assertEquals(null, firstParagraph("  \n "))
+        assertEquals(null, firstParagraph(null))
+    }
+
+    @Test fun aHyphenBetweenLettersTakesABreak() {
+        assertEquals("an ultra-\u200Bhigh-\u200Btech ship", breakAfterHyphens("an ultra-high-tech ship"))
+        assertEquals("1-2 players - co-\u200Bop", breakAfterHyphens("1-2 players - co-op"))
     }
 }

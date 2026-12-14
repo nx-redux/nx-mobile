@@ -167,13 +167,13 @@ class InGameMenuSplitTest {
         val m = model()
         m.onRow("Options"); m.press(NxButton.A)
         m.onRow("Display"); m.press(NxButton.A)
-        val shaders = m.state.stack[1].rows.indexOfFirst { it.label == "Shaders" }
-        m.tapParent(PageKind.Options, shaders)
-        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shaders), m.state.stack.map { it.kind })
-        assertEquals(shaders, m.state.stack[1].selected)
+        val shortcuts = m.state.stack[1].rows.indexOfFirst { it.label == "Shortcuts" }
+        m.tapParent(PageKind.Options, shortcuts)
+        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shortcuts), m.state.stack.map { it.kind })
+        assertEquals(shortcuts, m.state.stack[1].selected)
         // nxTap's second call (and a tap on the row already open) finds it open: nothing changes.
-        m.tapParent(PageKind.Options, shaders)
-        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shaders), m.state.stack.map { it.kind })
+        m.tapParent(PageKind.Options, shortcuts)
+        assertEquals(listOf(PageKind.Root, PageKind.Options, PageKind.Shortcuts), m.state.stack.map { it.kind })
     }
 
     @Test fun aTapOnAParentRowThatOpensNothingFocusesThatLevel() {
@@ -188,17 +188,13 @@ class InGameMenuSplitTest {
         assertEquals(1, m.state.stack.size)
     }
 
-    @Test fun aTapOnTheRootsHighlightedRowBesideAPanelPageComesBackToTheRoot() {
+    @Test fun aOnAPanelTabRowOpensNoPageBesideTheRoot() {
         val m = model()
         m.setPlayers(listOf(PlayerSlotRow("a", "Pad A", connected = true), PlayerSlotRow(null, "", connected = false)), listOf(PlayerPadRow("a", "Pad A"), PlayerPadRow("b", "Pad B")))
         val continueRow = m.state.page.rows.indexOfFirst { it.label == "Continue" }
         m.select(continueRow)
         m.panelEvent(GamePanelEvent.SelectTab(GamePanelTab.PLAYERS))
-        m.press(NxButton.A)                                 // off the Menu tab no focus is its tab row: the Players tab's full page, beside the root
-        assertEquals(listOf(PageKind.Root, PageKind.Players), m.state.stack.map { it.kind })
-        assertEquals(continueRow, m.state.stack[0].selected)
-        // Continue is highlighted but not open: the tap comes back to the root on it, as on any other row.
-        assertNull(m.tapParent(PageKind.Root, continueRow))
+        assertNull(m.press(NxButton.A))                     // off the Menu tab no focus is its tab row: the rows are the tab's own
         assertEquals(listOf(PageKind.Root), m.state.stack.map { it.kind })
         assertEquals(continueRow, m.state.page.selected)
     }

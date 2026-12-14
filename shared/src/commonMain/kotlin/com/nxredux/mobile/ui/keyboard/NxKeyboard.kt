@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.keyboard
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -31,13 +33,12 @@ import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.nxHighlight
-import com.nxredux.mobile.ui.nx.nxTextScale
 import androidx.compose.ui.text.style.TextOverflow
 import com.nxredux.mobile.ui.nx.touchOnly
 
@@ -93,8 +94,8 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
     // A short screen: the keys give way, so the prompt's box above them and the hint row under them both stay in sight.
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     // With no pad there is no hint row under the keys: they keep the same room below as above.
-    val under = if (touchOnly()) KEYBOARD_TOP else KEYBOARD_HINTS_ROOM * nxTextScale()
-    val keyHeight = (KEY_HEIGHT * nxTextScale()).let { full ->
+    val under = if (touchOnly()) KEYBOARD_TOP else KEYBOARD_HINTS_ROOM
+    val keyHeight = KEY_HEIGHT.let { full ->
         if (window <= 0.dp) full
         else ((window * KEYBOARD_MAX_SHARE - under - KEYBOARD_TOP - gap * (rows.size - 1)) / rows.size).coerceIn(KEY_MIN_HEIGHT, full)
     }
@@ -121,15 +122,16 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
                         ) {
                             Text(
                                 label(key, entry, confirmLabel), color = if (on) colors.listTextSelected else if (action) colors.onAccent else colors.listText,
-                                fontFamily = LocalNxFont.current, fontWeight = if (on || action) FontWeight.SemiBold else FontWeight.Normal,
-                                fontSize = 16.sp * nxTextScale(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontFamily = LocalNxFontWeights.current, fontWeight = if (on || action) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
             }
         }
-        NxHintBar(keyboardHints(entry, confirmLabel), onHint = onHint, always = true)
+        // Docked across the screen, so never reaching past it.
+        CompositionLocalProvider(LocalNxHintBarReach provides 0.dp) { NxHintBar(keyboardHints(entry, confirmLabel), onHint = onHint, always = true) }
     }
 }
 

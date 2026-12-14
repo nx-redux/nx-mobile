@@ -24,8 +24,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
     private val prefs = Prefs.open(context, PREFS_NAME)
 
     init {
-        prefs.edit { remove("tgdb_api_key") }   // the TheGamesDB key of an earlier version, no longer used
-        if (!AppProcess.isGame()) moveGameListStyleToCarouselArt(prefs)   // the game process only reads: its cached copy may lag and re-run the move over newer picks
+        prefs.edit { remove("tgdb_api_key"); remove("option_text_size") }   // settings of earlier versions, no longer used
+        if (!AppProcess.isGame()) { moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }   // the game process only reads: its cached copy may lag and re-run the move over newer picks
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -92,7 +92,14 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var toolApps: List<String> by lines(KEY_TOOL_APPS)
 
+    override var hiddenApps: List<String> by lines(KEY_HIDDEN_APPS)
+
+    override var hideAppConfirmOff: Boolean by bool(KEY_HIDE_APP_CONFIRM_OFF, false)
+
     override var androidConsoleApps: List<String> by lines(KEY_ANDROID_CONSOLE_APPS)
+    override var androidNames: Map<String, String>
+        get() = AndroidNames.decode(prefs.getString(KEY_ANDROID_NAMES, "")!!)
+        set(value) = prefs.edit { putString(KEY_ANDROID_NAMES, AndroidNames.encode(value)) }
 
     override var mainMenuTipHidden: Boolean by bool(KEY_MAIN_MENU_TIP_HIDDEN, false)
 
@@ -100,7 +107,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var androidGamesAsked: Boolean by bool(KEY_ANDROID_GAMES_ASKED, false)
     override var micAsked: Boolean by bool(KEY_MIC_ASKED, false)
-    override var micButtonShown: Boolean by bool(KEY_MIC_BUTTON_SHOWN, false)
+    override val micButtonShown: Boolean by bool(KEY_MIC_BUTTON_SHOWN, false)
     override var layoutTipHidden: Boolean by bool(KEY_LAYOUT_TIP_HIDDEN, false)
     // Falls back to the DS flag (which the 3DS shared before it had its own) until this one is written.
     override var layoutTipHidden3ds: Boolean
@@ -154,9 +161,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var sgdbApiKey: String? by nullableString(KEY_SGDB_KEY)
 
     override var artReplaceExisting: Boolean by bool(KEY_ART_REPLACE, false)
-    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, false)
-    override var artWheel: Boolean by bool(KEY_ART_WHEEL, false)
-    override var artMix: Boolean by bool(KEY_ART_MIX, false)
+    override var artBox2d: Boolean by bool(KEY_ART_BOX2D, true)
+    override var artWheel: Boolean by bool(KEY_ART_WHEEL, true)
+    override var artMix: Boolean by bool(KEY_ART_MIX, true)
     override var artSquare: Boolean by bool(KEY_ART_SQUARE, true)
     override var artLandscape: Boolean by bool(KEY_ART_LANDSCAPE, true)
     override var artPortrait: Boolean by bool(KEY_ART_PORTRAIT, true)
@@ -173,6 +180,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var showNewShelf: Boolean by bool(KEY_SHOW_NEW_SHELF, true)
     override var showNotStartedShelf: Boolean by bool(KEY_SHOW_NOT_STARTED_SHELF, true)
     override var showMostPlayedShelf: Boolean by bool(KEY_SHOW_MOST_PLAYED_SHELF, true)
+    override var showPickUpShelf: Boolean by bool(KEY_SHOW_PICK_UP_SHELF, true)
     override var showNetplayHint: Boolean by bool(KEY_SHOW_NETPLAY_HINT, true)
 
     override var consoleArt: ConsoleArt
@@ -187,6 +195,19 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var gameListArt: GameListArt
         get() = GameListArt.fromStored(prefs.getString(KEY_GAME_LIST_ART, null))
         set(value) = prefs.edit { putString(KEY_GAME_LIST_ART, value.name) }
+    override var homeListArt: GameListArt
+        get() = GameListArt.fromStored(prefs.getString(KEY_HOME_LIST_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_LIST_ART, value.name) }
+    override var homeGridArt: GridArt
+        get() = GridArt.fromStored(prefs.getString(KEY_HOME_GRID_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_GRID_ART, value.name) }
+    override var homeCarouselArt: CarouselArt
+        get() = CarouselArt.fromStored(prefs.getString(KEY_HOME_CAROUSEL_ART, null))
+        set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ART, value.name) }
+    override var homeCarouselBackdrop: Boolean by bool(KEY_HOME_CAROUSEL_BACKDROP, true)
+    override var homeCarouselAlignment: VerticalListAlignment
+        get() = prefs.getString(KEY_HOME_CAROUSEL_ALIGNMENT, null)?.let { runCatching { VerticalListAlignment.valueOf(it) }.getOrNull() } ?: VerticalListAlignment.DEFAULT
+        set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ALIGNMENT, value.name) }
     override var carouselArt: CarouselArt
         get() = CarouselArt.fromStored(prefs.getString(KEY_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_CAROUSEL_ART, value.name) }
@@ -199,16 +220,21 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.fromStored(prefs.getString(KEY_SWITCHER_LAYOUT, null))
         set(value) = prefs.edit { putString(KEY_SWITCHER_LAYOUT, value.name) }
-    override var optionTextSize: OptionTextSize
-        get() = OptionTextSize.fromStored(prefs.getString(KEY_OPTION_TEXT_SIZE, null))
-        set(value) = prefs.edit { putString(KEY_OPTION_TEXT_SIZE, value.name) }
 
-    override var menuPageTitle: Boolean by bool(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
 
     override var menuButtonHints: Boolean by bool(KEY_MENU_BUTTON_HINTS, MenuStyles.DEFAULT_BUTTON_HINTS)
 
-    override var menuExtraInfo: Boolean by bool(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO)
     override var menuHomeStats: Boolean by bool(KEY_MENU_HOME_STATS, MenuStyles.DEFAULT_HOME_STATS)
+    override var infoHidden: Set<InfoKey>
+        get() = prefs.getStringSet(KEY_INFO_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), InfoKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_INFO_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
+    override var menuTabName: Boolean by bool(KEY_MENU_TAB_NAME, true)
+    override var titleHidden: Set<TitleKey>
+        get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_TITLE_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
+    override var menuRecentIcon: Boolean by bool(KEY_MENU_RECENT_ICON, true)
+    override var menuSearchIcon: Boolean by bool(KEY_MENU_SEARCH_ICON, true)
     override var gameListLayoutOptions: Boolean by bool(KEY_GAME_LIST_LAYOUT_OPTIONS, true)
     override var gameListAchievementsPanel: Boolean by bool(KEY_GAME_LIST_ACHIEVEMENTS_PANEL, true)
 
@@ -251,13 +277,18 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var pauseWhenUnfocused: Boolean by bool(KEY_PAUSE_UNFOCUSED, true)
 
-    override var menuInfoAchievements: Boolean by bool(KEY_MENU_INFO_ACHIEVEMENTS, MenuStyles.DEFAULT_INFO_ACHIEVEMENTS)
 
     override var screenCare: Boolean by bool(KEY_SCREEN_CARE, true)
 
     override var saveOnQuit: Boolean by bool(KEY_SAVE_ON_QUIT, true)
 
     override var aResumes: Boolean by bool(KEY_A_RESUMES, true)
+    override var downloadPlayOff: Set<String>
+        get() = prefs.getStringSet(KEY_DOWNLOAD_PLAY_OFF, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_DOWNLOAD_PLAY_OFF, value.toSet()) }
+    override var downloadPlayAsked: Set<String>
+        get() = prefs.getStringSet(KEY_DOWNLOAD_PLAY_ASKED, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_DOWNLOAD_PLAY_ASKED, value.toSet()) }
 
     override var playerName: String
         get() = prefs.getString(KEY_PLAYER_NAME, "").orEmpty()
@@ -370,6 +401,27 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     companion object {
         /**
+         * Once each, while not stored yet: the old Extra info and Game info become every page's Info toggles, the old Page title every
+         * page's Page title toggles ([InfoToggles]). The old keys stay.
+         */
+        internal fun moveExtraInfoToInfoToggles(prefs: SharedPreferences) {
+            if (!prefs.contains(KEY_INFO_HIDDEN)) {
+                val hidden = InfoToggles.hiddenAfterExtraInfo(
+                    prefs.getBoolean(KEY_MENU_EXTRA_INFO, MenuStyles.DEFAULT_EXTRA_INFO), prefs.getBoolean(KEY_MENU_INFO_ACHIEVEMENTS, true),
+                )
+                prefs.edit { putStringSet(KEY_INFO_HIDDEN, hidden.mapTo(HashSet()) { it.stored }) }
+            }
+            if (!prefs.contains(KEY_TITLE_HIDDEN)) {
+                val pageTitle = prefs.getBoolean(KEY_MENU_PAGE_TITLE, MenuStyles.DEFAULT_PAGE_TITLE)
+                val hidden = InfoToggles.titleHiddenAfterPageTitle(pageTitle)
+                prefs.edit {
+                    putStringSet(KEY_TITLE_HIDDEN, hidden.mapTo(HashSet()) { it.stored })
+                    if (!pageTitle) putBoolean(KEY_MENU_TAB_NAME, false)   // a list's title follows Tab name
+                }
+            }
+        }
+
+        /**
          * Once, while Art type is unset: the stored game list style and Backdrop art become Carousel's Art type and
          * Backdrop switch ([GameListCarouselMigration]). The old Backdrop art key stays, never written again.
          */
@@ -396,7 +448,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_LIST_ORIENTATION = "game_list_orientation"
         private const val KEY_GAME_LIST_VERTICAL_ALIGNMENT = "game_list_vertical_alignment"
         private const val KEY_TOOL_APPS = "tool_apps"
+        private const val KEY_HIDDEN_APPS = "hidden_apps"
+        private const val KEY_HIDE_APP_CONFIRM_OFF = "hide_app_confirm_off"
         private const val KEY_ANDROID_CONSOLE_APPS = "android_console_apps"
+        private const val KEY_ANDROID_NAMES = "android_names"
         private const val KEY_ANDROID_GAMES_ASKED = "android_games_asked"
         private const val KEY_ALL_FILES_ASKED = "all_files_asked"
         private const val KEY_MIC_ASKED = "mic_asked"
@@ -439,21 +494,33 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_NEW_SHELF = "show_new_shelf"
         private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
+        private const val KEY_SHOW_PICK_UP_SHELF = "show_pick_up_shelf"
         private const val KEY_SHOW_NETPLAY_HINT = "show_netplay_hint"
         private const val KEY_CONSOLE_ART = "console_art"
         private const val KEY_UNSELECTED_ART = "unselected_art"
         private const val KEY_APP_ICON_STYLE = "app_icon_style"
         private const val KEY_GAME_LIST_ART = "game_list_art"
+        private const val KEY_HOME_LIST_ART = "home_list_art"
+        private const val KEY_HOME_GRID_ART = "home_grid_art"
+        private const val KEY_HOME_CAROUSEL_ART = "home_carousel_art"
+        private const val KEY_HOME_CAROUSEL_BACKDROP = "home_carousel_backdrop"
+        private const val KEY_HOME_CAROUSEL_ALIGNMENT = "home_carousel_alignment"
         private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
         private const val KEY_CAROUSEL_ART = "carousel_art"
         private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"
         private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
         private const val KEY_SWITCHER_LAYOUT = "switcher_layout"
-        private const val KEY_OPTION_TEXT_SIZE = "option_text_size"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
+        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
         private const val KEY_MENU_EXTRA_INFO = "menu_extra_info"
         private const val KEY_MENU_HOME_STATS = "menu_home_stats"
+        private const val KEY_INFO_HIDDEN = "info_hidden"
+        private const val KEY_MENU_TAB_WORDS = "menu_tab_words"
+        private const val KEY_MENU_TAB_NAME = "menu_tab_name"
+        private const val KEY_TITLE_HIDDEN = "title_hidden"
+        private const val KEY_MENU_RECENT_ICON = "menu_recent_icon"
+        private const val KEY_MENU_SEARCH_ICON = "menu_search_icon"
         private const val KEY_GAME_LIST_LAYOUT_OPTIONS = "game_list_layout_options"
         private const val KEY_GAME_LIST_ACHIEVEMENTS_PANEL = "game_list_achievements_panel"
         private const val KEY_MAIN_MENU_TIP_HIDDEN = "main_menu_tip_hidden"
@@ -485,7 +552,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SCREEN_CARE = "screen_care"
         private const val KEY_SAVE_ON_QUIT = "save_on_quit"
         private const val KEY_A_RESUMES = "a_resumes"
-        private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"
+        private const val KEY_DOWNLOAD_PLAY_OFF = "download_play_off"
+        private const val KEY_DOWNLOAD_PLAY_ASKED = "download_play_asked"
         private const val KEY_SAVE_FORMAT = "save_format"
         private const val KEY_STATE_FORMAT = "state_format"
         private const val KEY_USE_EXTRACTED_FILE_NAME = "use_extracted_file_name"

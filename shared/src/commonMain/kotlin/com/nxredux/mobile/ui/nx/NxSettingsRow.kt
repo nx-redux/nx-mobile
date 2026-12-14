@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -284,9 +285,9 @@ fun NxSettingsList(
     onTruncated: (String, Boolean) -> Unit = { _, _ -> },
     preview: Boolean = false,
     footer: NxListFooter? = null,
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    val itemHeight = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
-    val listState = rememberLazyListState()
+    val itemHeight = NxListPitch
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
         val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
         // A forced segmented row too wide for even its own line here: a picker instead.
@@ -343,7 +344,7 @@ fun NxSettingsList(
         }
         LazyColumn(
             // The edges fade by pixel, the next row peeking.
-            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState, strong = true),
+            Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
@@ -382,7 +383,7 @@ fun NxSettingsSingleRow(
     onSelect: () -> Unit, onOpen: () -> Unit, onEvent: (NxSettingEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val itemHeight = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+    val itemHeight = NxListPitch
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
         val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
         val fitted = remember(row, sizes.segmentsFitLine) { row.fittedTo(sizes.segmentsFitLine) }

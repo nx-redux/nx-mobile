@@ -21,6 +21,16 @@ class EmulatorSettingsTest {
     ))
     private fun cfg(text: String) = CoreConfig.parse(text)
 
+    // The Mic button is a game's choice: its page has the row, the console defaults (Emulator Settings) never.
+    @Test fun the_mic_button_row_is_on_a_ds_games_page_only() {
+        for (tag in listOf("NDS", "3DS")) {
+            val core = com.nxredux.mobile.runner.CoreRegistry.forTag(tag)!!
+            fun keys(game: Boolean) = EmulatorSettings.page(tag, core, null, core.defaultOptions, null, null, forGame = game).console.map { it.option.key }
+            assertTrue(AudioOptions.MIC_BUTTON in keys(game = true), tag)
+            assertTrue(AudioOptions.MIC_BUTTON !in keys(game = false), tag)
+        }
+    }
+
     // The rows read only at launch, left out of the in-game menu, are set here.
     @Test fun the_rows_read_at_launch_are_listed() {
         val wii = com.nxredux.mobile.runner.CoreRegistry.forTag("WII")!!

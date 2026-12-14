@@ -135,7 +135,7 @@ enum class AppIconStyle(val label: String) {
     MINIMAL("Minimal"), ORIGINAL("Original");
 
     companion object {
-        val DEFAULT = MINIMAL
+        val DEFAULT = ORIGINAL
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): AppIconStyle = entries.firstOrNull { it.name == name } ?: DEFAULT
@@ -225,21 +225,6 @@ enum class GridArt(val label: String) {
     }
 }
 
-/** Appearance → Text size: an options row's label as a share of the list label ([ofListLabel]). */
-enum class OptionTextSize(val label: String, val ofListLabel: Float) {
-    LARGE("Large", 0.8f), SMALL("Small", 0.6f);
-
-    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
-    fun step(by: Int): OptionTextSize = entries.stepFrom(this, by)
-
-    companion object {
-        val DEFAULT = LARGE
-
-        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
-        fun fromStored(name: String?): OptionTextSize = entries.firstOrNull { it.name == name } ?: DEFAULT
-    }
-}
-
 /**
  * Layouts → Game Switcher layout: FULL (the default), one game's resume frame at a time; LIST, the
  * recent games as a game list's List, the selected one's resume frame behind it.
@@ -291,11 +276,17 @@ interface AppSettings {
     var gameListVerticalAlignment: VerticalListAlignment
     /** Android apps shown in the Tools tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
     var toolApps: List<String>
+    /** Apps hidden from the app drawer ([com.nxredux.mobile.launcher.InstalledApp.id]); X in the drawer shows them. */
+    var hiddenApps: List<String>
+    /** The drawer's Hide confirm's Don't show this again. */
+    var hideAppConfirmOff: Boolean
     /**
      * The Android console's members ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added: by the onboarding
      * question or Settings → Library → Android games. One no longer installed is skipped but kept.
      */
     var androidConsoleApps: List<String>
+    /** An Android game's own name by app id ([com.nxredux.mobile.launcher.InstalledApp.id]), when the user renamed it; kept for an app not installed. */
+    var androidNames: Map<String, String>
     /**
      * The first-launch tips' Don't show again ([com.nxredux.mobile.ui.FirstTip]): the main menu's (MENU, SELECT + START,
      * START, SELECT) and a game list's (Y, X). Hidden here, so a store that keeps none (a test's) never shows them; the
@@ -338,13 +329,13 @@ interface AppSettings {
     var sgdbApiKey: String?
     /** Art settings → Replace existing art: a fetch re-downloads games that already have art (default off). */
     var artReplaceExisting: Boolean
-    /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default off). */
+    /** Art settings → 2D box art: a fetch also downloads the flat 2D box art beside the 3D box (default on). */
     var artBox2d: Boolean
-        get() = false
+        get() = true
         set(value) {}
-    /** Art settings → Wheel: a fetch also downloads the game's logo (default off). */
+    /** Art settings → Wheel: a fetch also downloads the game's logo (default on). */
     var artWheel: Boolean
-        get() = false
+        get() = true
         set(value) {}
     /** Art settings → Square art: a fetch also downloads SteamGridDB's square art, with its key (default on). */
     var artSquare: Boolean
@@ -370,9 +361,9 @@ interface AppSettings {
     var sgdbTipHidden: Boolean
         get() = false
         set(value) {}
-    /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default off; a game has art only with it). */
+    /** Art settings → Mix: fetch the mix picture, else the device makes NX Redux's screenshot + box + wheel one (default on; a game has art only with it). */
     var artMix: Boolean
-        get() = false
+        get() = true
         set(value) {}
     /**
      * [migrateMixWheel] has run: Wheel was switched on once for a user who had Mix on when it forced the wheel.
@@ -390,11 +381,15 @@ interface AppSettings {
         set(value) {}
     var showCollectionsTab: Boolean
     var showToolsTab: Boolean
-    /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. Pick up again always shows. */
+    /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. */
     var showNewShelf: Boolean
     var showNotStartedShelf: Boolean
     /** Layouts → Most played shelf: Home shows it (true, the default) or not. */
     var showMostPlayedShelf: Boolean
+        get() = true
+        set(value) {}
+    /** Layouts → Pick up again shelf: Home shows it (true, the default) or not. */
+    var showPickUpShelf: Boolean
         get() = true
         set(value) {}
     /** Layouts → Netplay hint: Y Netplay shows in a game list's hint bar (true, the default) or not; hidden, it leads a game's context menu. */
@@ -403,10 +398,20 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
-    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Minimal). */
+    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Original). */
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
+    /** Layouts → Home → List art: List Home's picture, apart from the game lists' ([GameListArt.DEFAULT] Screenshot). */
+    var homeListArt: GameListArt
+    /** Layouts → Home → Art type: Home Grid's game tiles, square or landscape, apart from the game lists' ([GridArt.DEFAULT] Square art). */
+    var homeGridArt: GridArt
+    /** Layouts → Home → Art type under Carousel: Carousel Home's cards or cut-outs, apart from the game lists' ([CarouselArt.DEFAULT]). */
+    var homeCarouselArt: CarouselArt
+    /** Layouts → Home → Backdrop: the selected game's picture behind Carousel Home (default on), apart from the game lists'. */
+    var homeCarouselBackdrop: Boolean
+    /** Home's Layout panel → Orientation Vertical left or right: the side Carousel Home's stood-on-end row is on, apart from the game lists'. */
+    var homeCarouselAlignment: VerticalListAlignment
     /** Layouts → Art type: the game lists' Carousel art ([CarouselArt.DEFAULT] 3D box art). */
     var carouselArt: CarouselArt
     /** Layouts → Art type under the game lists' Grid ([GridArt.DEFAULT] Square art). */
@@ -424,26 +429,37 @@ interface AppSettings {
     var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.DEFAULT
         set(value) {}
-    /** Appearance → Text size: the options lists' text ([OptionTextSize.DEFAULT] Large). */
-    var optionTextSize: OptionTextSize
-        get() = OptionTextSize.DEFAULT
-        set(value) {}
-    /**
-     * Layouts → Page title: what the title row shows (default on): a game list's title and the game info under it, Home's
-     * stats and a main menu Grid's selected name and count; hidden, their room stays empty.
-     * The main menu's tabs always show ([com.nxredux.mobile.ui.nx.launcherChromeFor]).
-     */
-    var menuPageTitle: Boolean
     /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
     var menuButtonHints: Boolean
-    /**
-     * Layouts → Extra info: the launcher menus' game stats (the play time, achievements and next goal on cards, tiles,
-     * captions and the game list header, Home's cards too); default on. It applies everywhere, touch only or not; hidden,
-     * its room stays empty. Console and collection game counts are not stats and stay. Home's strip follows [menuHomeStats].
-     */
-    var menuExtraInfo: Boolean
-    /** Layouts → Home stats: Home's stats strip (its cards' info follows [menuExtraInfo]); default on. */
+    /** Layouts → Home → Stats: Home's stats strip (its cards' info follows Home's Info group); default on. */
     var menuHomeStats: Boolean
+    /**
+     * Layouts → each page's Info group: the elements hidden there ([InfoKey]); empty, everything shows. Applies on a
+     * phone's single screen only: a tablet and two screens show everything.
+     */
+    var infoHidden: Set<InfoKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → each page's Page title group: the names and counts hidden there ([TitleKey]); empty, everything shows. */
+    var titleHidden: Set<TitleKey>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Recent icon; hidden, SELECT still opens Recent. */
+    var menuRecentIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Search icon; hidden, START still opens Search. */
+    var menuSearchIcon: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tabs: the tab names in the top row; hidden, the row and its icons stay where they are. */
+    var menuTabWords: Boolean
+        get() = MenuStyles.DEFAULT_TAB_WORDS
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Layouts → Top row → Tab name: with the tabs hidden, the current tab's name in their place (default on); hidden, the row holds its icons alone. */
+    var menuTabName: Boolean
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") value) {}
     /**
      * Layouts → Layout options: a game list's Layout icon and its dropdown (default on). Hidden, the layout changes in
      * Layouts only.
@@ -606,6 +622,19 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
+     * Console tags ("NDS", "3DS") whose Download Play is off (Settings → Emulation): no Download Play row, and no empty
+     * console for it. Defaulted, like [debugLog].
+     */
+    var downloadPlayOff: Set<String>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
+    /** Console tags whose "Keep Download Play?" question was answered (or whose switch was set), so it is not asked again. Defaulted, like [debugLog]. */
+    var downloadPlayAsked: Set<String>
+        get() = emptySet()
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
+    /**
      * Settings → Emulation → A resumes (default on): A on a game with a save state continues from it. Off: A starts it
      * fresh, and its menu's Resume continues instead. Defaulted, like [debugLog].
      */
@@ -613,14 +642,6 @@ interface AppSettings {
         get() = true
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
-    /**
-     * Layouts → Game info: what a game's caption shows under its play time. Off (Details): its genre and release. On
-     * (Achievements, the default: [MenuStyles.DEFAULT_INFO_ACHIEVEMENTS]): its achievements where it has some to show,
-     * else the genre and release. Defaulted, like [debugLog].
-     */
-    var menuInfoAchievements: Boolean
-        get() = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
-        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
      * The in-game Mic toggle has asked for the microphone permission once (never again from the toggle); Settings →
@@ -631,12 +652,12 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
-     * The DS / 3DS pad's mic button shown (the in-game Mic tile): hidden, the row closes up without it and the game hears
-     * nothing. Off by default. Defaulted, like [debugLog].
+     * The app-wide mic button switch, read only as the DS / 3DS Mic button default
+     * ([com.nxredux.mobile.options.AudioOptions.micButtonDefaults]), so a player who showed the button keeps it shown.
+     * Defaulted, like [debugLog].
      */
-    var micButtonShown: Boolean
+    val micButtonShown: Boolean
         get() = false
-        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /** The DS layout chord's tip ([com.nxredux.mobile.runner.LayoutTip]) hidden for good from its button. Defaulted, like [debugLog]. */
     var layoutTipHidden: Boolean
@@ -748,3 +769,34 @@ interface FolderPicker {
     /** Releases whatever grant the platform holds on [ref] (after the user removed an extra folder). */
     fun forget(ref: ContentRef)
 }
+
+/**
+ * Whether [art]'s pictures are fetched (Tools → Artwork → Art to fetch): 3D box art always, the rest by their switch.
+ * A type whose art is not fetched is not offered where art is picked ([offeredCarouselArts]).
+ */
+fun AppSettings.fetches(art: CarouselArt): Boolean = when (art) {
+    CarouselArt.BOX3D -> true
+    CarouselArt.BOX2D -> artBox2d
+    CarouselArt.WHEEL -> artWheel
+    CarouselArt.MIX -> artMix
+    CarouselArt.SQUARE -> artSquare
+    CarouselArt.LANDSCAPE -> artLandscape
+    CarouselArt.PORTRAIT -> artPortrait
+}
+
+/** Whether [art]'s pictures are fetched or always there: the screenshot, 3D box art and None always; the rest by their switch. */
+fun AppSettings.fetches(art: GameListArt): Boolean = when (art) {
+    GameListArt.SCREENSHOT, GameListArt.BOX3D, GameListArt.NONE -> true
+    GameListArt.BOX2D -> artBox2d
+    GameListArt.WHEEL -> artWheel
+    GameListArt.MIX -> artMix
+}
+
+/** The Carousel art types offered where art is picked: the fetched ones ([fetches]), and [current] whatever it is. */
+fun AppSettings.offeredCarouselArts(current: CarouselArt): List<CarouselArt> = CarouselArt.entries.filter { it == current || fetches(it) }
+
+/** The List art types offered where art is picked: the fetched ones ([fetches]), and [current] whatever it is. */
+fun AppSettings.offeredListArts(current: GameListArt): List<GameListArt> = GameListArt.entries.filter { it == current || fetches(it) }
+
+/** The value [by] places from [current] in [values], wrapping; [current] missing: the first. */
+fun <T> List<T>.stepIn(current: T, by: Int): T = if (isEmpty()) current else this[(indexOf(current).coerceAtLeast(0) + by).mod(size)]

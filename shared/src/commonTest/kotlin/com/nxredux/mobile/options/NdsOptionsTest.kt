@@ -51,7 +51,7 @@ class NdsOptionsTest {
         assertEquals(listOf("auto", "quality", "performance"), mode.values)
         assertEquals(listOf("Auto", "Quality", "Performance"), mode.valueLabels)
         assertEquals("auto", mode.default)
-        assertEquals("How sharply 3D models are drawn. 2D art, text and the screen's size don't change.\nWith a shader on, Auto draws at 1x: the shader works from the console's own resolution.", mode.info)
+        assertEquals("How sharply 3D models are drawn. 2D art, text and the screen's size don't change.\nWhile a shader takes the console's own picture (Shader Input, on the in-game Shaders page), Auto draws at 1x.", mode.info)
         assertEquals("4", max.default)
         assertEquals(NdsOptions.MODE_3D to setOf("auto"), max.shownWhen)
         assertEquals("2", scale.default)
@@ -81,7 +81,7 @@ class NdsOptionsTest {
 
     @Test fun only_nds_gets_the_ds_rows() {
         val pad = listOf(BottomScreenOptions.row) + (SpeedOptions.table + AudioOptions.rows)
-        val dsPad = listOf(BottomScreenOptions.row) + (SpeedOptions.table + AudioOptions.rows)
+        val dsPad = listOf(BottomScreenOptions.row) + (SpeedOptions.table + AudioOptions.rowsFor("NDS"))
         assertEquals(NdsOptions.table + NdsOptions.shaderScreensRow + NdsOptions.localWirelessRow + dsPad + FrontendOptions.table, FrontendOptions.allFor("NDS"))
         assertEquals(NdsOptions.table + NdsOptions.shaderScreensRow + NdsOptions.localWirelessRow + dsPad + FrontendOptions.table, FrontendOptions.allFor(" nds "))
         assertEquals(pad + FrontendOptions.table, FrontendOptions.allFor("GBA"))

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -30,9 +32,22 @@ private fun anyGamepad(im: InputManager?): Boolean {
     return im.inputDeviceIds.any { id -> im.getInputDevice(id)?.isController() == true }
 }
 
+/**
+ * A debuggable build's stand-in controller, for emulators that have none: `adb shell setprop debug.nxredux.controller 1`
+ * (then restart the app) shows the menu as with a controller connected, its button hints too; `0` or unset goes by
+ * the devices.
+ */
+private fun debugController(context: Context): Boolean {
+    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
+    return runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.nxredux.controller") == "1"
+    }.getOrDefault(false)
+}
+
 @Composable
 actual fun rememberControllerConnected(): Boolean {
     val context = LocalContext.current
+    if (remember { debugController(context) }) return true
     val im = remember { context.getSystemService(InputManager::class.java) }
     var connected by remember { mutableStateOf(anyGamepad(im)) }
     DisposableEffect(im) {

@@ -14,16 +14,20 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
 
-/** One collection's cached game count: good while its file still has stamp [file] and the library still has stamp [library]. */
+/**
+ * One collection's cached game count, and the lines of its first games ([previews], whose pictures the main menu Grid's
+ * tile shows, looked up when drawn so new art shows at once): good while its file still has stamp [file] and the library
+ * still has stamp [library].
+ */
 @Serializable
-data class CachedCount(val name: String, val file: String, val library: String, val count: Int)
+data class CachedCount(val name: String, val file: String, val library: String, val count: Int, val previews: List<String> = emptyList())
 
 @Serializable
 private data class CountCacheFile(val version: Int, val entries: List<CachedCount> = emptyList())
 
 /** JSON for `collection-counts.json`. Anything that does not decode, or another [VERSION], is an empty cache. */
 object CollectionCountCodec {
-    const val VERSION = 1
+    const val VERSION = 3   // an older file has no previews, or their pictures: counted again for them
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(entries: Collection<CachedCount>): String =
@@ -125,7 +129,12 @@ class CollectionCountCache(
     fun valid(name: String, file: String?, library: String): Int? =
         if (file == null) null else entries[name]?.takeIf { it.file == file && it.library == library }?.count
 
-    fun put(name: String, file: String, library: String, count: Int) { entries[name] = CachedCount(name, file, library, count) }
+    fun put(name: String, file: String, library: String, count: Int, previews: List<String> = emptyList()) {
+        entries[name] = CachedCount(name, file, library, count, previews)
+    }
+
+    /** [name]'s cached pictures of its first games (good with its count, [valid]). */
+    fun previews(name: String): List<String> = entries[name]?.previews.orEmpty()
 
     fun remove(name: String) { entries.remove(name) }
 

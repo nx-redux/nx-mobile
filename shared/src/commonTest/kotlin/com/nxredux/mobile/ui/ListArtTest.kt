@@ -6,6 +6,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.GameListArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ListArtTest {
     private val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
@@ -59,5 +60,13 @@ class ListArtTest {
     @Test fun the_names_stop_short_of_the_box() {
         assertEquals(800f * LIST_ART_WIDTH_SHARE + 24f + 8f, listArtLabelEnd(800f, insetEnd = 24f))
         assertEquals(400f * LIST_ART_WIDTH_SHARE + 16f + 8f, listArtLabelEnd(400f, insetEnd = 16f))
+    }
+
+    // A small screen's names need the width: the box takes a smaller share there, the names reaching further.
+    @Test fun a_small_screens_box_is_narrower_so_the_names_get_more_room() {
+        assertEquals(LIST_ART_SMALL_WIDTH_SHARE, listArtWidthShare(small = true))
+        assertEquals(LIST_ART_WIDTH_SHARE, listArtWidthShare(small = false))
+        assertEquals(427f * LIST_ART_SMALL_WIDTH_SHARE + 38f + 8f, listArtLabelEnd(427f, insetEnd = 38f, small = true))
+        assertTrue(LIST_ART_SMALL_WIDTH_SHARE < LIST_ART_WIDTH_SHARE)
     }
 }

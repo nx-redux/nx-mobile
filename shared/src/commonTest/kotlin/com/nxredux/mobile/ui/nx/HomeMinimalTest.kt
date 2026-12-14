@@ -21,14 +21,12 @@ class HomeMinimalTest {
         assertEquals(0f, minimalOutlineAlpha(10f, 0f, 2.2f))   // no band to show in
     }
 
-    // Short bands (fewer than 8 regular 38-size pitches) use the 30 size; the text scale scales both and the threshold.
+    // Short bands (fewer than 8 regular 38-size pitches) use the 30 size.
     @Test fun short_bands_use_the_30_size() {
-        assertEquals(38f, minimalNameSize(bandHeightDp = 320f, textScale = 1f))   // 8 × 40: not fewer
-        assertEquals(38f, minimalNameSize(bandHeightDp = 600f, textScale = 1f))
-        assertEquals(30f, minimalNameSize(bandHeightDp = 319f, textScale = 1f))
-        assertEquals(30f, minimalNameSize(bandHeightDp = 200f, textScale = 1f))
-        assertEquals(30f * 1.2f, minimalNameSize(bandHeightDp = 350f, textScale = 1.2f), 1e-4f)   // 8 × 47.6 = 380.8
-        assertEquals(38f * 1.2f, minimalNameSize(bandHeightDp = 400f, textScale = 1.2f), 1e-4f)
+        assertEquals(38f, minimalNameSize(bandHeightDp = 320f))   // 8 × 40: not fewer
+        assertEquals(38f, minimalNameSize(bandHeightDp = 600f))
+        assertEquals(30f, minimalNameSize(bandHeightDp = 319f))
+        assertEquals(30f, minimalNameSize(bandHeightDp = 200f))
     }
 
     // exponent = clamp(rowsBelow / 4, 1.0, 2.2).

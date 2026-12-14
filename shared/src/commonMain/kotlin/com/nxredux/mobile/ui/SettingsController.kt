@@ -10,7 +10,6 @@ import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GameRumble
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.settings.OptionTextSize
 import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.PadVibration
 import com.nxredux.mobile.settings.SecondaryAccent
@@ -326,7 +325,7 @@ internal class SettingsController(
     /** [section]'s page as it stands now; [confirm]: the remove dialog over it. */
     fun settingsPage(section: SettingsSection, confirm: ExtraFolder? = null): Screen.Settings {
         val rows = content.settingsRows(section)
-        return Screen.Settings(section, rows, confirm, content.settingsDetails(section), content.layoutShot(section), content.settingsBanner(section), rows.map(::settingChoices))
+        return Screen.Settings(section, rows, confirm, content.settingsDetails(section), null, content.settingsBanner(section), rows.map(::settingChoices))
     }
 
     /** [row]'s values for its touch control: its [settingValue]'s labels and current one; Use as home screen's and All files access's Off / On. */
@@ -380,7 +379,6 @@ internal class SettingsController(
             }
             s.accent = AccentPreset.DEFAULT
             s.secondaryAccent = SecondaryAccent.DEFAULT
-            s.optionTextSize = OptionTextSize.DEFAULT
             s.unselectedArt = UnselectedArt.DEFAULT
         } else if (section == SettingsSection.MAIN_MENU) {
             s.appIconStyle = AppIconStyle.DEFAULT
@@ -388,17 +386,19 @@ internal class SettingsController(
             s.menuOrientations = emptyMap()
             s.gameListStyle = MenuStyles.DEFAULT_GAME_LIST_STYLE
             s.gameListOrientation = MenuStyles.DEFAULT_ORIENTATION
-            s.gameListVerticalAlignment = VerticalListAlignment.DEFAULT
+            s.gameListVerticalAlignment = VerticalListAlignment.DEFAULT; s.homeCarouselAlignment = VerticalListAlignment.DEFAULT
             s.showHomeTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showConsolesTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showGamesTab = MenuStyles.DEFAULT_TAB_SHOWN
             s.showCollectionsTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showToolsTab = MenuStyles.DEFAULT_TAB_SHOWN
-            s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true
+            s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true; s.showPickUpShelf = true
             s.showNetplayHint = true
-            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
+            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()
-            s.menuPageTitle = MenuStyles.DEFAULT_PAGE_TITLE
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
-            s.menuExtraInfo = MenuStyles.DEFAULT_EXTRA_INFO
-            s.menuInfoAchievements = MenuStyles.DEFAULT_INFO_ACHIEVEMENTS
+            s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
+            s.menuTabName = true
+            s.infoHidden = emptySet()
+            s.titleHidden = emptySet()
+            s.menuRecentIcon = true; s.menuSearchIcon = true
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true
             s.gameListAchievementsPanel = true

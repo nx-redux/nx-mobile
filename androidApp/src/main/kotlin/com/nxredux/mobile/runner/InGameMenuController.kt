@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.clip
 import android.content.res.Configuration
 import android.view.Gravity
 import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import kotlin.math.roundToInt
 import android.widget.FrameLayout
@@ -53,7 +54,6 @@ import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.LocalHintGlyphs
-import com.nxredux.mobile.ui.nx.LocalNxOptionText
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalWindowSize
@@ -389,10 +389,9 @@ internal class InGameMenuController(
                 val window = frame.window
                 CompositionLocalProvider(
                     LocalHintGlyphs provides hintGlyphs, LocalPortrait provides portraitLayout, LocalPadBelow provides padBelow,
-                    LocalWindowSize provides window, LocalInSkin provides (skinGlass != null),
+                    LocalWindowSize provides window, LocalInSkin provides (skinGlass != null), LocalControllerConnected provides connected,
                     // No controller and no skin round the menu (its picture full screen): no pad to press hints with.
                     LocalInGameTouchOnly provides (footerModeFor(connected, padVisible = skinGlass != null) == FooterMode.BUTTONS),
-                    LocalNxOptionText provides host.settings.optionTextSize.ofListLabel,   // Appearance → Text size
                 ) {
                 // In the glass: the camera cutout reaches into it only as far as it runs past the glass's top (and
                 // a bottom one past its bottom), so the part outside is taken off before the menu pads by it.
@@ -412,8 +411,6 @@ internal class InGameMenuController(
                         onDismiss = { onMenuPress(NxButton.B) },
                         onChange = { d -> onMenuPress(if (d > 0) NxButton.RIGHT else NxButton.LEFT) },
                         onPress = ::onMenuPress,
-                        badgePath = { a -> menuModel?.badgePath(a) },
-                        rowAchievement = { r -> menuModel?.achievementOf(r) },   // the Achievements page's rows as the panel's
                         onInfoTruncated = { info, t -> if (!host.quitting) menuModel?.let { it.setInfoTruncated(info, t); menuState.value = it.state } },
                         // Two panes on a wide area (the unfolded Fold, a phone in landscape), as Settings.
                         onSplit = { split -> menuModel?.split = split },
@@ -573,6 +570,7 @@ internal class InGameMenuController(
         val model = menuModel ?: return
         val effect = step(model)
         menuState.value = model.state   // publish before handling: Close/Quit clear the menu state
+        dual.previewOnTouch(model.touchPreview)
         handle(effect)
     }
 
@@ -677,7 +675,7 @@ internal class InGameMenuController(
                 if (s.outOfPlay != benchedBefore) {
                     // Empty benched the pad that was there (for this session only), or a benched pad was chosen: the
                     // layout again as on a connect or disconnect (a benched pad does not hide the on-screen pad,
-                    // [layoutControllerNames]), which republishes the Players page and the panel.
+                    // [layoutControllerNames]), which republishes the panel.
                     host.onInputDevicesChanged()
                 } else {
                     menuModel?.let(::publishPlayers)
@@ -853,7 +851,7 @@ internal class InGameMenuController(
         model.setButtonMap(host.buttonMap, profile.wiiPad, profile.n3dsNew, gameCube = profile.kind == PadProfile.Kind.GC)
     }
 
-    /** The Players page's data in the open menu. */
+    /** The Players tab's data in the open menu. */
     fun publishPlayers(model: InGameMenuModel) {
         val (slotRows, padRows) = input.playerRows() ?: return
         model.setPlayers(slotRows, padRows)

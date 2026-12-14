@@ -24,20 +24,20 @@ data class StoredGameInfo(
     val synopsis: String? = null, val genre: String? = null, val year: String? = null, val publisher: String? = null,
     val lang: String? = null, val ssId: String? = null, val fetchedAt: Long = 0L,
     val sgdbId: String? = null, val ssPicked: Boolean = false, val sgdbPicked: Boolean = false,
-    val sgdbNone: List<String> = emptyList(),
+    val sgdbNone: List<String> = emptyList(), val ssSystem: Int? = null,
 ) {
     companion object {
         fun of(info: SsGameInfo, ssId: String?, fetchedAt: Long) =
             StoredGameInfo(info.synopsis, info.genre, info.year, info.publisher, info.lang, ssId, fetchedAt)
     }
 
-    val match: GameMatch get() = GameMatch(ssId, sgdbId, ssPicked, sgdbPicked)
+    val match: GameMatch get() = GameMatch(ssId, sgdbId, ssPicked, sgdbPicked, ssSystem)
     val hasFacts: Boolean get() = fetchedAt > 0L
 
     /** [sgdbNone] as kinds; a name this build does not know is left out. */
     val noneKinds: Set<ArtSlot> get() = sgdbNone.mapNotNullTo(HashSet()) { n -> ArtSlot.entries.firstOrNull { it.name == n } }
 
-    fun withMatch(m: GameMatch) = copy(ssId = m.ssId, sgdbId = m.sgdbId, ssPicked = m.ssPicked, sgdbPicked = m.sgdbPicked)
+    fun withMatch(m: GameMatch) = copy(ssId = m.ssId, sgdbId = m.sgdbId, ssPicked = m.ssPicked, sgdbPicked = m.sgdbPicked, ssSystem = m.ssSystem)
 }
 
 /** Where the info files are: [ScrapeEngine]'s art-target resolution, so a game's info sits beside its art. */

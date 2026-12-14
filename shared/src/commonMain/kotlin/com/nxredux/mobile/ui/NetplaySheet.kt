@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.nxDialogBody
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
@@ -152,8 +151,8 @@ fun NetplaySheet(
 private fun SheetList(rows: List<NxRow>, selected: Int, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit) {
     NxList(
         rows, selected, onSelect = onSelect, onOpen = { i -> onSelect(i); onButton(NxButton.A) },
-        modifier = Modifier.height(SheetRowHeight * nxTextScale() * minOf(rows.size, MODAL_ROWS)),
-        rowHeightOverride = SheetRowHeight * nxTextScale(), pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
+        modifier = Modifier.height(SheetRowHeight * minOf(rows.size, MODAL_ROWS)),
+        rowHeightOverride = SheetRowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
     )
 }
 
@@ -179,12 +178,12 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
         labels.forEachIndexed { i, label ->
             val on = i == picked
             Box(
-                Modifier.weight(1f).heightIn(min = NxModalControlHeight * nxTextScale() - 8.dp).clip(plate)
+                Modifier.weight(1f).heightIn(min = NxModalControlHeight - 8.dp).clip(plate)
                     .then(if (on) Modifier.background(colors.inkFaint, plate) else Modifier).clickable { onPick(i) }.padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, color = if (on) colors.listText else colors.hint, fontFamily = font,
+                    label, color = if (on) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

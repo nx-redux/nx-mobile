@@ -14,11 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -55,7 +58,7 @@ import com.nxredux.mobile.ui.genreParts
  * list, every row one line at the same pitch. Every name starts [nxListInset] inside the selected pill's edge, the
  * pill's edge on the gutter. Unselected names are the ink at 70% ([NxColors.inkName]); the selected row is the only accent thing: the accent pill,
  * black text. A row's tag sits after its name (a Home game's reason, [homeListRows]: Continue, New or Not started; a
- * console's tag where two share a name). On Home the selected game's facts (Extra info) are a line under the stats
+ * console's tag where two share a name). On Home the selected game's facts (its Info group) are a line under the stats
  * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the second
  * row from an edge ([homeListScrollUniform]), the edges fading where more is that way ([nxScrollFade]).
  */
@@ -63,12 +66,9 @@ import com.nxredux.mobile.ui.genreParts
 /** The facts line's crossfade ([HomeFactsLine]). */
 private const val HOME_LIST_CAPTION_MS = 120
 
-/** List Home's row pitch at Large text (Appearance → Text size scales it). */
+/** List Home's row pitch. */
 private val HOME_LIST_PITCH = 36.dp
 
-/** List Home's row pitch at the text size in use. */
-@Composable
-internal fun homeListPitch(): Dp = nxOptionsRowHeight(HOME_LIST_PITCH, LocalNxOptionText.current)
 
 /** The tag's gap after its name. */
 private val HOME_LIST_TAG_GAP = 12.dp
@@ -107,13 +107,20 @@ internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, In
 internal fun homeListTopPx(start: Int, band: Int, total: Int, pitch: Int): Int =
     if (total <= band) start + (band / maxOf(1, pitch)) * pitch - total else start
 
+/**
+ * How far an untitled list reaches over its rows' top ([MainListBody]'s riseAbove), px: the whole [pitch] rows of
+ * [want] that fit above [top], so its top edge is a row line and the scroll fade lies over the row there, as at the bottom.
+ */
+internal fun homeListRise(want: Int, top: Int, pitch: Int): Int =
+    if (pitch <= 0) 0 else (minOf(want, top).coerceAtLeast(0) / pitch) * pitch
+
 /** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
 
 /**
- * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (half a row under
- * the title's room: [titledListTop]; the fade parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
+ * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (the fade
+ * parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
  * selected row opens ([nxTap]).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -125,6 +132,9 @@ internal fun MainListBody(
     endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
     onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
     lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
+    riseAbove: Dp = 0.dp,   // room over [top] the rows scroll on up into before they fade (an untitled tab's, to the page's top); they rest where they were
+    contentArea: Boolean = false,   // Home's content area: a list that fits starts at [top], and a longer one fills the band to its end, its last row cut by the fade
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether rows lie above and below the band; given, the list draws no fades of its own (Home's overlay fades)
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -132,7 +142,7 @@ internal fun MainListBody(
     val tapOpens = LocalNxTapOpens.current
     val nameSize = nxListLabel()
     val infoSize = nxDescSize()   // a Settings row's description size
-    val basePitch = homeListPitch()
+    val basePitch = HOME_LIST_PITCH
     val pill = basePitch * (1 - 2 * NX_PILL_PAD)   // the pill's height, whatever the rows stretch to
     val pitchPx = with(density) { basePitch.roundToPx() }
     val inset = nxPageInset()   // the names on it, the pill's edges outside it
@@ -144,7 +154,7 @@ internal fun MainListBody(
         // Every row its own pitch: a list longer than the band shows the whole rows that fit, never stretched apart.
         val pitch = with(density) { pitchPx.toDp() }
         val total = names.size * pitchPx
-        val viewport = homeListViewport(band, total, pitchPx)
+        val viewport = if (contentArea) band else homeListViewport(band, total, pitchPx)
         if (onPageRows != null) {
             val report by rememberUpdatedState(onPageRows)
             val whole = maxOf(1, band / maxOf(1, pitchPx))
@@ -152,6 +162,10 @@ internal fun MainListBody(
         }
         // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
         MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
+        if (onMore != null) {
+            val report by rememberUpdatedState(onMore)
+            LaunchedEffect(state) { snapshotFlow { state.canScrollBackward to state.canScrollForward }.collect { (a, b) -> report(a, b) } }
+        }
         // A list that fits ends on the band's last whole row, the list just its rows tall (the pill counts rows from the
         // list's top, so no empty room above them); a longer one fills it, from right under its top ([homeListTopPx]).
         val fits = total <= band
@@ -165,11 +179,18 @@ internal fun MainListBody(
         val selectionState = rememberUpdatedState(selection)
         val shownState = rememberUpdatedState(lit())
         val shown = shownState.value
+        // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
+        // shown ones scroll on up into it and fade at its top.
+        val startPx = with(density) { start.roundToPx() }
+        val riseTop = if (contentArea) startPx else homeListTopPx(startPx, band, total, pitchPx)
+        // Whole rows only, as the band's bottom: its top on a row line, the scroll fade over the row there.
+        val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
         LazyColumn(
-            Modifier.align(Alignment.TopStart).padding(top = with(density) { homeListTopPx(start.roundToPx(), band, total, pitchPx).toDp() })
-                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, strong = true)
-                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
+            Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
+                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null)
+                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart, topPad = rise.toFloat()) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
+            contentPadding = PaddingValues(top = with(density) { rise.toDp() }),
         ) {
             itemsIndexed(names) { r, name ->
                 // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.
@@ -255,15 +276,23 @@ private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, t
     }
 }
 
-/** A game's reason tag, [HOME_LIST_TAG_GAP] after its name: a plain word in inkDim; on the accent pill, dark. */
+/**
+ * A game's reason tag, [HOME_LIST_TAG_GAP] after its name: its word in a thin outlined pill, no fill, the outline and
+ * the word in inkDim; on the accent pill, both dark.
+ */
 @Composable
 private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
     val colors = LocalNxColors.current
+    val ink = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim   // role: the tag word on the accent
     Text(
-        tag, color = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim,   // role: the tag word on the accent
-        fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+        tag, color = ink, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
+        modifier = Modifier.border(HOME_LIST_TAG_LINE, ink, RoundedCornerShape(percent = 50)).padding(horizontal = HOME_LIST_TAG_PAD_X, vertical = HOME_LIST_TAG_PAD_Y),
     )
 }
+
+private val HOME_LIST_TAG_LINE = 1.dp
+private val HOME_LIST_TAG_PAD_X = 8.dp
+private val HOME_LIST_TAG_PAD_Y = 1.dp
 
 /** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy, the clock or a [genre] pill. */
 internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)

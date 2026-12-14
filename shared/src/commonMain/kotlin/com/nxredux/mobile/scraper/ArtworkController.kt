@@ -777,10 +777,9 @@ class ArtworkController(
         )
     }
 
-    // ScreenScraper's Android lookup goes by the app's label, never a saved id: a game picked there would not apply.
     override suspend fun gameSources(gamePath: String): List<String> = withContext(work) {
         val ref = game(gamePath)
-        val ss = engine.ss?.takeIf { ref != null && !ref.android && it.enabled && it.knows(ref) }
+        val ss = engine.ss?.takeIf { ref != null && it.enabled && it.knows(ref) }
         listOfNotNull(SourceId.SGDB.takeIf { sgdbOn }, SourceId.SS.takeIf { ss != null })
     }
 
@@ -810,17 +809,18 @@ class ArtworkController(
         withContext(NonCancellable) { tryQuietly { info?.updateSgdbNone(ref, remove = ScrapeEngine.RIDE_ALONG.toSet()) } }
     }
 
-    override suspend fun gameChoices(gamePath: String, source: String, name: String?): GameChoicesResult = withContext(work) {
+    override suspend fun gameChoices(gamePath: String, source: String, name: String?, system: Int?): GameChoicesResult = withContext(work) {
         val ref = game(gamePath)?.takeIf { source in gameSources(gamePath) } ?: return@withContext GameChoicesResult(emptyList(), null)
         val m = info?.match(ref) ?: GameMatch()
         val current = when (source) { SourceId.SS -> m.ssId; SourceId.SGDB -> m.sgdbId; else -> null }
         val asked = name ?: ref.name
+        val searched = if (source == SourceId.SS) system ?: ref.systemId() else null
         val choices = when (source) {
-            SourceId.SS -> engine.ss?.games(ref, asked)
+            SourceId.SS -> engine.ss?.games(ref, asked, searched)
             SourceId.SGDB -> engine.sgdb?.games(asked)
             else -> null
         }
-        choices?.let { GameChoicesResult(it, current) } ?: GameChoicesResult(emptyList(), current, offline = true)
+        choices?.let { GameChoicesResult(it, current, system = searched) } ?: GameChoicesResult(emptyList(), current, offline = true, system = searched)
     }
 
     /**
@@ -834,7 +834,7 @@ class ArtworkController(
     override suspend fun pickGame(gamePath: String, choice: GameChoice): Boolean = withContext(work) {
         val infos = info ?: return@withContext false
         val ref = game(gamePath)?.takeIf { choice.source in gameSources(gamePath) } ?: return@withContext false
-        if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id) } }) return@withContext false
+        if (!withContext(NonCancellable) { infos.updateMatch(ref) { it.picked(choice.source, choice.id, choice.system) } }) return@withContext false
         if (choice.source == SourceId.SS) infos.clearMiss(gamePath)
         if (choice.source == SourceId.SGDB) forgetSgdbNone(gamePath)
         // The source's lists were of the game before: until this search's answer, Change art asks it again. The other
@@ -1133,7 +1133,7 @@ class ArtworkController(
     /** What [optimizeArt] would convert now ([OptimizePlan]), sized as listed. */
     suspend fun optimizePlan(): OptimizePlan = withContext(work) {
         val items = optimizeItems()
-        OptimizePlan(items.size, items.sumOf { it.bytes })
+        OptimizePlan(items.size, items.filter { !it.trim }.sumOf { it.bytes }, trims = items.count { it.trim })
     }
 
     /**
@@ -1170,6 +1170,7 @@ class ArtworkController(
                         ScrapeEngine.Optimized.KEPT -> Unit
                     }
                     if (r.settled) settled += item
+                    r.keep?.let { settled += it }
                     progress(i + 1, items.size)
                 }
             } finally {

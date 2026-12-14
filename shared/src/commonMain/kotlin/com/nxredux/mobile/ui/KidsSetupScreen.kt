@@ -104,6 +104,5 @@ internal fun KidsSetupScreen(
         if (s.setup) "Kids Mode setup" else "Kids Mode", headline, kidsSetupLines(s), touchRows, buttons,
         selected, hints, onSelect, onRow, onHint, modifier, onSetting = onSetting,
         onMore = if (more) { { onHint(NxButton.Y) } } else null,   // Y's: the step's fuller text in the app's message dialog
-        pinButtons = true,   // Continue stays in view at the bottom over the menu pad too; only the list scrolls
     )
 }

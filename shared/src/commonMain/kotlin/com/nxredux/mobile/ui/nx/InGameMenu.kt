@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -42,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,7 +61,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.ui.SETTINGS_SECTION_SIZE
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
@@ -89,8 +85,7 @@ data class SlotUi(
  * model; a row's control, info icon and the picker / info popup over the page ([MenuState.popup]) send [onOption]. A tap
  * on a message page, or on the hint bar of any non-root page, calls [onDismiss]. On an Adjust page only a bottom strip is drawn; the rest stays transparent
  * so the paused frame shows ([opaque]: the header on the background above it instead). Its CHANGE hint calls [onChange]
- * with +1 and its NEXT hint sends DOWN to [onPress] (see [adjustHintButton]). The Achievements page draws its rows as
- * the panel's ([rowAchievement] each row's achievement, its badge from [badgePath]); they open nothing.
+ * with +1 and its NEXT hint sends DOWN to [onPress] (see [adjustHintButton]).
  *
  * The [panel]'s header ([GamePanelHeaderBar]) spans the top of every page, in place of a page title (the page's name
  * without a panel). Beside the root list sits the rest of the game panel ([GamePanel]; its taps go to [onPanelEvent]), but
@@ -116,8 +111,6 @@ fun InGameMenu(
     onDismiss: () -> Unit = {},
     onChange: (Int) -> Unit = {},
     onPress: (NxButton) -> Unit = {},
-    badgePath: (RaAchievement) -> String? = { null },
-    rowAchievement: (MenuRow) -> RaAchievement? = { null },
     onInfoTruncated: (String, Boolean) -> Unit = { _, _ -> },
     onSplit: (Boolean) -> Unit = {},
     onParentTap: (PageKind, Int) -> Unit = { _, _ -> },
@@ -143,13 +136,12 @@ fun InGameMenu(
             // Over the dual-screen panel (opaque) the picture is on the other display: the header over the strip instead.
             AdjustContent(under.page, rowHeight, onDismiss, onChange, onPress, header = panel?.header?.takeIf { opaque })
         } else {
-            val detail = AchievementsUi(badgePath, rowAchievement)
             // Portrait: the Options page beside the root only while its words fit there ([rememberOptionsBeside]).
             val optionsBeside = split || rememberOptionsBeside(under, maxWidth)
             val panes = menuPanes(under, split, optionsBeside)
             val splitUi = panes?.let { SplitUi(it, wide = split, onParentTap, onPreviewTap) }
             val panelUi = panel?.let { PanelUi(it, onPanelEvent) }
-            InGameMenuContent(under, slots, rowHeight, onSelect, onActivate, onDismiss, onChange, onPress, detail, onInfoTruncated, splitUi, panelUi, panelBeside, opaque, onOption)
+            InGameMenuContent(under, slots, rowHeight, onSelect, onActivate, onDismiss, onChange, onPress, onInfoTruncated, splitUi, panelUi, panelBeside, opaque, onOption)
         }
         if (dialog != null) {
             // No key hints: Quit's opens on a tap only (a pad's A / X quit on the row itself); Reset's, from a binding too,
@@ -211,20 +203,29 @@ private val LocalMenuTabsAbove = compositionLocalOf { false }
 val LocalInGameTouchOnly = compositionLocalOf { false }
 
 /**
- * [hints] reduced to those a touch-only player has no other way to: the Achievements page's Locked only and Mute, a
+ * [hints] reduced to those a touch-only player has no other way to: the Achievements tab's Locked only and Mute (shown
+ * as [panelTab]), and Back from an achievement's details ([achievementDetail]: the root has no bar to tap for it); a
  * Shortcuts or Turbo row's None and Default. The rest are a tap on the row (A), the row's value (LEFT / RIGHT) or Back (B).
  */
-internal fun touchOnlyHints(page: MenuPage, hints: List<Hint>): List<Hint> = when (page.kind) {
-    PageKind.Achievements, PageKind.Shortcuts -> hints.filter { it.button == NxButton.X || it.button == NxButton.Y }
+internal fun touchOnlyHints(page: MenuPage, hints: List<Hint>, panelTab: GamePanelTab? = null, achievementDetail: Boolean = false): List<Hint> = when {
+    panelTab == GamePanelTab.ACHIEVEMENTS ->
+        hints.filter { it.button == NxButton.X || it.button == NxButton.Y || (achievementDetail && it.button == NxButton.B) }
+    page.kind == PageKind.Shortcuts -> hints.filter { it.button == NxButton.X || it.button == NxButton.Y }
     // A turbo value's X is its info, which the row's icon opens.
-    PageKind.Turbo -> hints.filter { it.button == NxButton.Y || it == NONE_HINT }
+    page.kind == PageKind.Turbo -> hints.filter { it.button == NxButton.Y || it == NONE_HINT }
     else -> emptyList()
 }
 
-/** The menu's hint bar: all [hints] with a pad to press them; touch only, [touchOnlyHints], and no bar (no room) without any. */
+/**
+ * The menu's hint bar: all [hints] with a pad to press them; touch only, [touchOnlyHints] (with the shown panel tab
+ * [panelTab] and an achievement's details open, [achievementDetail]), and no bar (no room) without any.
+ */
 @Composable
-private fun MenuHintBar(page: MenuPage, hints: List<Hint>, modifier: Modifier = Modifier, onHint: (NxButton) -> Unit) {
-    val shown = if (LocalInGameTouchOnly.current) touchOnlyHints(page, hints) else hints
+private fun MenuHintBar(
+    page: MenuPage, hints: List<Hint>, modifier: Modifier = Modifier, panelTab: GamePanelTab? = null, achievementDetail: Boolean = false,
+    onHint: (NxButton) -> Unit,
+) {
+    val shown = if (LocalInGameTouchOnly.current) touchOnlyHints(page, hints, panelTab, achievementDetail) else hints
     if (shown.isEmpty() && LocalInGameTouchOnly.current) return
     NxHintBar(shown, modifier, onHint = onHint)
 }
@@ -246,7 +247,6 @@ private fun InGameMenuContent(
     onDismiss: () -> Unit,
     onChange: (Int) -> Unit,
     onPress: (NxButton) -> Unit,
-    detail: AchievementsUi,
     onInfoTruncated: (String, Boolean) -> Unit,
     split: SplitUi?,
     panel: PanelUi?,
@@ -258,7 +258,7 @@ private fun InGameMenuContent(
     // Without the panel beside the root (netplay) the header stays; the root's right side is left empty.
     val beside = panel?.takeIf { panelBeside }
     // The save-slot card's text: the list label size.
-    val slotTextSize = nxListLabel()   // Appearance → Text size
+    val slotTextSize = nxListLabel()
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
@@ -289,12 +289,11 @@ private fun InGameMenuContent(
             if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
-                SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption, Modifier.weight(1f))
+                SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption, Modifier.weight(1f))
             } else if (split != null) {
-                RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption, Modifier.weight(1f))
+                RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption, Modifier.weight(1f))
             } else when (page.kind) {
                 PageKind.Message -> MessageBody(page, onDismiss, Modifier.weight(1f))
-                PageKind.Achievements -> AchievementsBody(page, detail, onSelect, Modifier.weight(1f))
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
                 else -> key(page.kind) {
                     OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, Modifier.weight(1f))
@@ -320,8 +319,12 @@ private fun InGameMenuContent(
         } else {
             Modifier
         }
+        val panelFocus = state.panelFocus ?: PanelFocus.Tabs.takeIf { offMenuTab }
+        val detail = state.achievementDetail != null
         MenuHintBar(
-            page, hintsFor(page, selectedRow, state.selectedShowsInfo, state.panelFocus ?: PanelFocus.Tabs.takeIf { offMenuTab }, state.panelTab, editing = state.editing, inPanel = state.inPanel), hintModifier,
+            page,
+            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail),
+            hintModifier, panelTab = state.panelTab.takeIf { panelFocus != null }, achievementDetail = detail,
             onHint = { onPress(menuHintButton(it)) },
         )
     }
@@ -343,7 +346,6 @@ private fun RootBody(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    detail: AchievementsUi,
     onInfoTruncated: (String, Boolean) -> Unit,
     onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
@@ -371,7 +373,7 @@ private fun RootBody(
             Column(Modifier.fillMaxSize()) {
                 // The words keep [StackedRightMin] clear under them (they scroll past it), so the slot card or the page still shows.
                 list(Modifier.fillMaxWidth().heightIn(max = wordsMax))
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption,
+                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
                     Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
             }
         } else {
@@ -379,7 +381,7 @@ private fun RootBody(
                 list(Modifier.width(words).fillMaxHeight())
                 // Always reserve the right column so the list keeps a fixed width and doesn't shift
                 // when Save/Load (which shows the slot preview in place of the panel) is selected.
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption,
+                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
                     Modifier.weight(1f).fillMaxHeight().padding(start = RootColumnGap))
             }
         }
@@ -445,7 +447,7 @@ private fun rememberWordListWidth(page: MenuPage, size: TextUnit, opened: Boolea
                 append(label)
                 value?.let { append("  "); withStyle(SpanStyle(fontSize = NxTextSizes.secondary(size))) { append(it) } }
             }
-            measurer.measure(text, TextStyle(fontFamily = font, fontSize = size, fontWeight = FontWeight.Normal), maxLines = 1).size.width
+            measurer.measure(text, TextStyle(fontFamily = font, fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1).size.width
         } ?: 0
         // [NxList] keeps [NX_LIST_END_SHARE] of its width clear at the end; a hair over, so rounding never cuts the last letter.
         (with(density) { px.toDp() } + MenuPillPadding * 2 + 2.dp) / (1f - NX_LIST_END_SHARE)
@@ -467,7 +469,6 @@ private fun MenuRightPane(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    detail: AchievementsUi,
     onInfoTruncated: (String, Boolean) -> Unit,
     onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
@@ -486,12 +487,12 @@ private fun MenuRightPane(
         )
         // The Menu tab's panel body would be its shortcut grid, which the menu's own panel never has (its words stand in for it).
         MenuPaneContent.Panel, MenuPaneContent.Empty -> Spacer(modifier)
-        is MenuPaneContent.Page -> PagePane(content.page, !panes.focusLeft, split, rowHeight, onSelect, onActivate, detail, onInfoTruncated, onOption, modifier)
+        is MenuPaneContent.Page -> PagePane(content.page, !panes.focusLeft, split, rowHeight, onSelect, onActivate, onInfoTruncated, onOption, modifier)
     }
 }
 
 /**
- * A page in the right pane: focused, the page itself (touch rows, or the Achievements rows); beside the focused root the
+ * A page in the right pane: focused, the page itself (touch rows); beside the focused root the
  * Options preview ([MenuState.preview], the only page shown unfocused there), no row highlighted, a tap on a row opening
  * it there ([SplitUi.onPreviewTap]).
  */
@@ -503,7 +504,6 @@ private fun PagePane(
     rowHeight: Dp,
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
-    detail: AchievementsUi,
     onInfoTruncated: (String, Boolean) -> Unit,
     onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
@@ -515,7 +515,6 @@ private fun PagePane(
             if (focused) RowsBody(page, rowHeight, onSelect, onActivate, modifier, focused = true)
             else RowsBody(page.copy(selected = -1), rowHeight, split.onPreviewTap, split.onPreviewTap, modifier)
         }
-        page.kind == PageKind.Achievements -> AchievementsBody(page, detail, onSelect, modifier)
         else -> key(page.kind) { OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, modifier) }
     }
 }
@@ -532,7 +531,7 @@ internal fun menuRowHeight(height: Dp, landscapeHeight: Dp?): Dp {
 
 /**
  * The root list's share of the root's width beside the panel: narrower in [portrait], so the panel gets the room; still
- * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`) at the default text size.
+ * wide enough for the longest root row (Continue, the Disc row with its `<  1/2  >`).
  */
 internal fun rootListShare(portrait: Boolean): Float = if (portrait) 0.32f else 0.34f
 
@@ -552,7 +551,7 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
 @Composable
 private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
     val onSlot = page.rows.getOrNull(page.selected) is MenuRow.Slot
-    val rowHeight = menuWordRowHeight(pageRowHeight)
+    val rowHeight = menuWordPitch(pageRowHeight)
     // A static local: a new lambda every frame would recompose everything under it.
     val tapOpens = remember(page.rows) { { i: Int -> !inGameRowTakesTwoTaps(page.rows.getOrNull(i)) } }
     CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
@@ -600,10 +599,6 @@ private fun MenuWordList(
     )
 }
 
-/** A word list's row pitch from the page's [pageRowHeight]: as the option pages' under Appearance → Text size, with [menuWordPitch]'s air. */
-@Composable
-private fun menuWordRowHeight(pageRowHeight: Dp): Dp = menuWordPitch(nxOptionsRowHeight(pageRowHeight, LocalNxOptionText.current))
-
 /**
  * The in-game menu's word lists' selected word: the accent while the list has the focus, else a grey ([NxColors.inkOpen])
  * a step lighter than the rest's ([NxColors.inkDim]), so the open row reads apart from the focused one even with a white accent.
@@ -636,11 +631,11 @@ internal fun wordListHeight(rowHeight: Dp, rows: Int, density: Density): Dp =
 private const val MENU_WORD_PITCH = 1.4f
 
 /**
- * The in-game menu's words, the root list's and the Options page's alike (under Appearance → Text size only): a step
+ * The in-game menu's words, the root list's and the Options page's alike: a step
  * under Settings' section words ([SETTINGS_SECTION_SIZE]); the root read too big over the game at their size.
  */
 @Composable
-internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned() * nxTextScale()
+internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned()
 
 private val MENU_WORD_SIZE = 22.sp
 
@@ -659,7 +654,6 @@ private fun SplitBody(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    detail: AchievementsUi,
     onInfoTruncated: (String, Boolean) -> Unit,
     onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
@@ -673,11 +667,11 @@ private fun SplitBody(
             leftShare = if (grows) maxOf(SETTINGS_SPLIT_LEFT, wordsNeed / maxWidth).coerceAtMost(WORDS_PANE_MAX_SHARE) else SETTINGS_SPLIT_LEFT,
             left = {
                 val l = leftPane(state, split, onSelect, onActivate, onChange)
-                PaneBody(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, detail, l.focused, l.opened)
+                PaneBody(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, l.focused, l.opened)
             },
             right = {
                 MenuRightPane(
-                    state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, detail, onInfoTruncated, onOption,
+                    state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
                     Modifier.fillMaxSize(),
                     slotModifier = Modifier.fillMaxSize().padding(start = 16.dp, end = nxListInset(), top = 8.dp, bottom = 8.dp),   // its end on the page inset
                 )
@@ -687,9 +681,8 @@ private fun SplitBody(
 }
 
 /**
- * The left pane's page: the root list, the Achievements page, or a page of word rows (the parent of the page on the
- * right). The word lists mark [focused] by their selected word's ink ([menuWordInk]); the Achievements page dims
- * ([UNFOCUSED_ALPHA]) without it.
+ * The left pane's page: the root list, or a page of word rows (the parent of the page on the right). The word lists
+ * mark [focused] by their selected word's ink ([menuWordInk]).
  */
 @Composable
 private fun PaneBody(
@@ -698,7 +691,6 @@ private fun PaneBody(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    detail: AchievementsUi,
     focused: Boolean,
     opened: Boolean = false,   // the page beside it is this one's selected row, opened: its word ends in [OPENED_MARK]
 ) {
@@ -708,7 +700,6 @@ private fun PaneBody(
             Modifier.fillMaxSize().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, bottom = 8.dp),
             contentAlignment = Alignment.TopStart,
         ) { RootList(page, rowHeight, onSelect, onActivate, onChange, focused, opened) }
-        PageKind.Achievements -> AchievementsBody(page, detail, onSelect, Modifier.fillMaxSize().alpha(if (focused) 1f else UNFOCUSED_ALPHA))   // role: an unfocused pane, dimmed
         else -> key(page.kind) { RowsBody(page, rowHeight, onSelect, onActivate, Modifier.fillMaxSize(), focused, opened) }
     }
 }
@@ -735,7 +726,7 @@ private fun RowsBody(
     focused: Boolean = false,
     opened: Boolean = false,
 ) {
-    val itemHeight = menuWordRowHeight(rowHeight)
+    val itemHeight = menuWordPitch(rowHeight)
     Box(
         modifier.fillMaxWidth().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, top = wordListTopPad(itemHeight)),
         contentAlignment = Alignment.TopStart,
@@ -807,36 +798,6 @@ private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifie
         )
     }
 }
-
-/** What the Achievements page draws: the host's badge lookup, and the achievement each of its rows stands for. */
-private class AchievementsUi(
-    val badgePath: (RaAchievement) -> String?,
-    val rowAchievement: (MenuRow) -> RaAchievement?,
-)
-
-/**
- * The Achievements page: its rows as the panel's ([AchievementRow]: badge, name with the points pill, description), the
- * row's label kept (its `[M]` mute marker); a tap selects it (X then mutes it), nothing opens. Empty (Locked only with
- * none left), the page's footer in the middle.
- */
-@Composable
-private fun AchievementsBody(page: MenuPage, detail: AchievementsUi, onSelect: (Int) -> Unit, modifier: Modifier) {
-    if (page.rows.isEmpty()) {
-        CentredNote(page.footer, modifier.fillMaxWidth(), NxTextSizes.menuInfoLine)
-        return
-    }
-    PanelLazyList(page.selected, modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = NxOptionsSidePad, vertical = 8.dp)) {
-        // The row's own key (one per achievement, kept through a mute's label change): no lookup per row to key it.
-        itemsIndexed(page.rows, key = { i, row -> (row as? MenuRow.Option)?.key ?: "row:$i" }) { i, row ->
-            val selected = i == page.selected
-            val tap = Modifier.clickable { onSelect(i) }
-            // A row with no achievement behind it (a host without the lookup) still shows and takes the selection.
-            val a = detail.rowAchievement(row)
-            if (a != null) AchievementRow(row.label, a, detail.badgePath(a), selected, tap) else PlainPanelRow(row.label, selected, tap)
-        }
-    }
-}
-
 
 /**
  * Adjust mode: one strip at the bottom of the menu area (label left on the accent, `<  value  >` right on the Secondary
@@ -943,30 +904,44 @@ private fun AdjustArrow(text: String, size: TextUnit, color: Color, onClick: () 
 
 /**
  * The hint bar's hints for [page] with [row] highlighted; while the controller is in the root's game panel ([panelFocus],
- * on [panelTab]) the panel's: L1/R1 tabs, A on an item (Open on the Achievements or Players tab row), B back to the list.
+ * on [panelTab]) the panel's ([panelHints]).
  */
 internal fun hintsFor(
     page: MenuPage, row: MenuRow?, infoTruncated: Boolean = false, panelFocus: PanelFocus? = null, panelTab: GamePanelTab? = null,
     editing: Boolean = false,   // the row is being changed ([MenuState.editing]): LEFT / RIGHT change, B done
     inPanel: Boolean = false,   // in the dual-screen panel ([MenuState.inPanel]): a visual row changes as any other
+    achievementDetail: Boolean = false,   // an achievement's details show in the tab ([MenuState.achievementDetail])
 ): List<Hint> {
     if (editing && panelFocus == null) return NX_EDIT_HINTS
-    return pageHints(page, row, infoTruncated, panelFocus, panelTab, inPanel)
+    if (panelFocus != null) return panelHints(panelFocus, panelTab, achievementDetail)
+    return pageHints(page, row, infoTruncated, inPanel)
 }
 
-private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, panelFocus: PanelFocus?, panelTab: GamePanelTab?, inPanel: Boolean): List<Hint> = when {
-    panelFocus != null -> buildList {
-        add(Hint(NxButton.L1, "Tab"))
-        if (panelFocus is PanelFocus.Item) { if (panelTab != GamePanelTab.ACHIEVEMENTS) add(Hint(NxButton.A, "Select")) }   // its rows open nothing
-        else if (panelTab == GamePanelTab.ACHIEVEMENTS || panelTab == GamePanelTab.PLAYERS) add(Hint(NxButton.A, "Open"))
-        add(Hint(NxButton.B, "Back"))
-        add(Hint(NxButton.R1, "Tab"))
+/**
+ * The game panel's hints, L1 / R1 the tabs around the rest: an achievement's details X Mute and B Back; an Achievements
+ * row A Open, Y Locked only and X Mute (its tab row Y alone: Locked only can leave no row to open or mute); a Players row LEFT
+ * Change and A Select; another tab's row A Select; and B back to the Menu tab.
+ */
+private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail: Boolean): List<Hint> = buildList {
+    add(Hint(NxButton.L1, "Tab"))
+    val item = focus is PanelFocus.Item
+    when {
+        tab == GamePanelTab.ACHIEVEMENTS && achievementDetail -> add(Hint(NxButton.X, "Mute"))
+        tab == GamePanelTab.ACHIEVEMENTS -> {
+            if (item) add(Hint(NxButton.A, "Open"))
+            add(Hint(NxButton.Y, "Locked only"))
+            if (item) add(Hint(NxButton.X, "Mute"))
+        }
+        tab == GamePanelTab.PLAYERS && item -> { add(Hint(NxButton.LEFT, "Change")); add(Hint(NxButton.A, "Select")) }
+        item -> add(Hint(NxButton.A, "Select"))
     }
+    add(Hint(NxButton.B, "Back"))
+    add(Hint(NxButton.R1, "Tab"))
+}
+
+private fun pageHints(page: MenuPage, row: MenuRow?, infoTruncated: Boolean, inPanel: Boolean): List<Hint> = when {
     page.kind is PageKind.Adjust -> listOf(Hint(NxButton.LEFT, "Change"), Hint(NxButton.UP, "Next"), Hint(NxButton.B, "Done"))
     page.kind == PageKind.Message -> listOf(Hint(NxButton.B, "Back"))
-    page.kind == PageKind.Achievements && row != null -> listOf(Hint(NxButton.Y, "Locked only"), Hint(NxButton.X, "Mute"), Hint(NxButton.B, "Back"))
-    // Filtered to nothing ("Everything unlocked."): Y still brings the full list back.
-    page.kind == PageKind.Achievements -> listOf(Hint(NxButton.Y, "Locked only"), Hint(NxButton.B, "Back"))
     page.rows.isEmpty() -> listOf(Hint(NxButton.B, "Back"))   // e.g. an empty category: A does nothing
     page.kind == PageKind.Root && row is MenuRow.Slot ->
         listOf(Hint(NxButton.LEFT, "Slot"), Hint(NxButton.A, row.label), Hint(NxButton.B, "Resume"))

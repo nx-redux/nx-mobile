@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_button_a
@@ -221,6 +222,13 @@ val LocalNxHintBarStart = staticCompositionLocalOf<Dp?> { null }
 val LocalNxHintBarEnd = staticCompositionLocalOf<Dp?> { null }
 
 /**
+ * How far the hint bars below reach back past their own start: a two-pane right pane's, the left pane's width
+ * ([com.nxredux.mobile.ui.HintsFromScreenStart]), so its hints start on the screen's page inset as a one-pane page's do.
+ * Bars embedded in a card or box keep to it (0).
+ */
+val LocalNxHintBarReach = staticCompositionLocalOf { 0.dp }
+
+/**
  * The hint bars below's least height, their hints centred in it: defaults to the main menu's tab row's
  * ([MENU_TAB_ROW_HEIGHT]), so every screen's hints sit at the same baseline. Null: as tall as a glyph and its padding
  * (used by compact embedded bars like [NxEmptyState] and [NxHelpNote]).
@@ -231,10 +239,10 @@ val LocalNxHintBarHeight = staticCompositionLocalOf<Dp?> { MENU_TAB_ROW_HEIGHT }
 val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
 
 /**
- * Hint bars below right-align their hints (matching the main menu's bottom row). Default true app-wide; centred empty
- * states opt out.
+ * Whether hint bars below put their hints at their end ([hintBarStartX]): only where something else holds the row's
+ * start (the Game Switcher's info, setup's buttons). Every other bar starts at its start edge.
  */
-val LocalNxHintBarAlignEnd = staticCompositionLocalOf { true }
+val LocalNxHintBarAlignEnd = staticCompositionLocalOf { false }
 
 /**
  * Whether a hint bar is drawn under [footer] and [hidden] ([LocalNxHintBarHidden]). One not drawn takes no room either,
@@ -251,9 +259,8 @@ internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean):
  */
 internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
 
-/** The hints shown in a bar: B Back is omitted (universal on a handheld), remaining hints in pad order. */
-internal fun visibleBarHints(hints: List<Hint>): List<Hint> =
-    hints.filterNot { it.button == NxButton.B && it.label.equals("Back", ignoreCase = true) }.inPadOrder()
+/** The hints shown in a bar, in pad order: every one, B Back included, so going back is never a guess. */
+internal fun visibleBarHints(hints: List<Hint>): List<Hint> = hints.inPadOrder()
 
 /** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), its info row's fade edge too. */
 val NX_SWITCHER_BAR_ALPHA: Float = NxDefaults.colors.scrimSwitcher.alpha
@@ -283,12 +290,11 @@ fun NxHintBar(
     val shows = hintBarShowsHints(LocalNxPageTyping.current, always)
     val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
-    // ~60% of the glyph height; fixed, not screen- or font-scaled, but scaled by Appearance → Text size with the glyph.
-    val scale = nxTextScale()
+    // ~60% of the glyph height; fixed, not screen- or font-scaled.
     val labelSize = nxHintLabelSize()
-    val glyphSize = HINT_GLYPH_SIZE * scale
+    val glyphSize = HINT_GLYPH_SIZE
     // The hints in pad order, each whole or not at all. Too many for the bar (a phone's portrait width with five hints):
-    // A Select and B Back go first ([plainHint]), then those that would still run past the right edge, rightmost first.
+    // A Select and B Back go first ([plainHint]), then those that would still run past the end edge, last first.
     // The bar's height is a glyph's whatever is left out.
     val ordered = visibleBarHints(hints)
     val alignEnd = LocalNxHintBarAlignEnd.current
@@ -301,7 +307,7 @@ fun NxHintBar(
                 NxHintItem(hint, glyph, glyphSize, labelSize, item)
             }
         },
-        modifier = modifier.then(if (shows) Modifier else Modifier.alpha(0f)).fillMaxWidth().background(scrim)   // role: a bar under the typing keyboard, its room kept
+        modifier = modifier.reachBack(LocalNxHintBarReach.current).then(if (shows) Modifier else Modifier.alpha(0f)).fillMaxWidth().background(scrim)   // role: a bar under the typing keyboard, its room kept
             .then(LocalNxHintBarHeight.current?.let { Modifier.heightIn(min = it) } ?: Modifier)
             .padding(
                 start = LocalNxHintBarStart.current ?: pageInset.start, end = LocalNxHintBarEnd.current ?: LocalNxHintBarStart.current ?: pageInset.end,
@@ -322,7 +328,7 @@ fun NxHintBar(
             end = x + p.width
         }
         val h = maxOf(shown.maxOfOrNull { it.first.height } ?: 0, c.minHeight)
-        val startX = if (alignEnd && c.hasBoundedWidth) (c.maxWidth - end).coerceAtLeast(0) else 0
+        val startX = hintBarStartX(alignEnd, c.hasBoundedWidth, c.maxWidth, end)
         layout(hintBarWidth(c.hasBoundedWidth, c.maxWidth, end), h) {
             shown.forEach { (p, x) -> p.place(startX + x, (h - p.height) / 2) }
         }
@@ -360,7 +366,7 @@ internal fun NxHintItem(
 internal fun NxFittedHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
     if (hints.isEmpty()) return
     val glyphs = LocalHintGlyphs.current
-    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val glyphSize = HINT_GLYPH_SIZE
     val labelSize = nxHintLabelSize()
     Layout(
         content = {
@@ -411,7 +417,7 @@ internal fun prioritisedHints(hints: List<Hint>, fit: Int): List<Hint> = hints.t
 internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> Unit)?, modifier: Modifier = Modifier) {
     if (hints.isEmpty()) return
     val glyphs = LocalHintGlyphs.current
-    val glyphSize = HINT_GLYPH_SIZE * nxTextScale()
+    val glyphSize = HINT_GLYPH_SIZE
     val labelSize = nxHintLabelSize()
     Layout(
         content = {
@@ -433,13 +439,24 @@ internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) ->
     }
 }
 
-/** A hint's label size: [NxTextSizes.hint], scaled by Appearance → Text size; the main menu's tab words share it. */
+/** A hint's label size: [NxTextSizes.hint]; the main menu's tab words share it. */
 @Composable
-internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned() * nxTextScale()
+internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned()
 
 /** A hint every list has, the first to go when a bar's hints don't fit ([NxHintBar]): A "Select" and B "Back". */
 internal fun plainHint(h: Hint): Boolean =
     h.button == NxButton.A && h.label.equals("Select", true) || h.button == NxButton.B && h.label.equals("Back", true)
+
+/** The bar widened by [reach] past its start, drawn from there; its own room in the layout unchanged. */
+private fun Modifier.reachBack(reach: Dp): Modifier = if (reach <= 0.dp) this else layout { m, c ->
+    val r = reach.roundToPx()
+    val p = m.measure(if (c.hasBoundedWidth) c.copy(minWidth = c.minWidth + r, maxWidth = c.maxWidth + r) else c)
+    layout((p.width - r).coerceAtLeast(0), p.height) { p.placeRelative(-r, 0) }
+}
+
+/** Where a bar's [hints] (their width) start: at 0, or flush with its end when [alignEnd] and [bounded]. */
+internal fun hintBarStartX(alignEnd: Boolean, bounded: Boolean, maxWidth: Int, hints: Int): Int =
+    if (alignEnd && bounded) (maxWidth - hints).coerceAtLeast(0) else 0
 
 /**
  * The hint bar's width: the [maxWidth] it is given, or, asked [bounded] false (an intrinsic width: NxEmptyState sizes

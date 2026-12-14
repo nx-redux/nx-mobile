@@ -101,10 +101,6 @@ data class NxColors(
      * light. Its alpha is [NX_SWITCHER_BAR_ALPHA], where Full screen's info row fade and the tab row's top band fade from.
      */
     val scrimSwitcher: Color = Color(0xE6000000)
-    /** What dims a Backdrop game list's screenshot (NxBackdropPicture), under its shade: the picture at 15%, so the boxes in front stand clear of it. */
-    val scrimBackdrop: Color = Color(0xD9000000)
-    /** A notice's backing: App's notice line and NxNotifications' toasts. */
-    val scrimNotice: Color = Color(0xCC000000)
     /** The in-game menu's wash over the paused frame behind its pages (InGameMenu): the game shows only faintly. */
     val scrimMenuWash: Color = Color(0xF5000000)
     /** The paused picture's display while the menu is in the dual-screen panel (PausedPictureCover): the game still seen. */
@@ -117,7 +113,10 @@ data class NxColors(
     val scrimHelp: Color = Color(0xCC000000)
     /** NxLoadingOverlay's scrim: darker than [scrimModal], so its message reads over list text. */
     val scrimLoading: Color = Color(0xE6000000)
-    /** A modal's panel: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker. */
+    /**
+     * A panel over the content: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker, and the
+     * notices (App's notice line, NxNotifications' pill and toasts), so everything above the page reads as one layer.
+     */
     val modalPanel: Color = Color(0xFF121212)
     /** The card in a modal's panel that holds its body: NxModal, GameSettingsModal, NxTouchRows' picker. */
     val modalCard: Color = Color(0xFF1E1E1E)

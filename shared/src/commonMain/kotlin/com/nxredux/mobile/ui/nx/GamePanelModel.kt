@@ -105,9 +105,9 @@ sealed interface PanelFocus {
 /**
  * What the game panel shows: the [header], the visible [tabs] and the current [tab], the Shortcuts tab's [shortcuts],
  * this game's [achievements] with the downloaded [badges] (file name → image model), and the Players tab's [players]
- * and [playerPads] (the Players page's types: the slots, and the pads a slot can be set to), the Cheats tab's [cheats]
- * and what it says without any ([noCheatsText]). [focus]: where the controller is (null: not in the panel). [showGamePill]:
- * the DS/3DS panel-up Game pill (bottom-right), which sends [GamePanelEvent.ShowGame].
+ * and [playerPads] (the slots, and the pads a slot can be set to), the Cheats tab's [cheats] and what it says without
+ * any ([noCheatsText]). [focus]: where the controller is (null: not in the panel). [showGamePill]: the DS/3DS panel-up
+ * Game pill (bottom-right), which sends [GamePanelEvent.ShowGame].
  */
 data class GamePanelState(
     val header: GamePanelHeader,
@@ -135,6 +135,20 @@ data class GamePanelState(
     val quick: List<QuickSetting> = emptyList(),
     /** The Shortcuts tab's session card; null outside a session. */
     val session: GamePanelSession? = null,
+    /**
+     * The achievement shown in full in place of the Achievements tab's list ([GamePanelEvent.OpenAchievement]); the
+     * [mutedAchievements] ids, marked on their rows; what the tab says with no rows ([achievementsEmptyText]: its
+     * Locked only filter left none).
+     */
+    val achievementDetail: RaAchievement? = null,
+    /** A tap on an achievement row asks for its details ([GamePanelEvent.OpenAchievement]). */
+    val achievementsOpen: Boolean = false,
+    /** The details carry a Back button ([GamePanelEvent.CloseAchievement]): a panel only touch reaches, with no B to press. */
+    val achievementBack: Boolean = false,
+    val mutedAchievements: Set<Int> = emptySet(),
+    val achievementsEmptyText: String = "",
+    /** Under the Players tab's rows: how a new controller joins (the in-game menu's; closing it is the way). */
+    val playersNote: String = "",
 )
 
 /** What a tap (or A) on the panel asks the game for. */
@@ -170,6 +184,10 @@ sealed interface GamePanelEvent {
     data class SetMicButton(val shown: Boolean) : GamePanelEvent
     /** Reset: always asks first (the in-game menu's Reset dialog). */
     data object Reset : GamePanelEvent
+    /** Achievement [id]'s row tapped: its details in place of the list. */
+    data class OpenAchievement(val id: Int) : GamePanelEvent
+    /** The details' Back button ([GamePanelState.achievementBack]): the list again. */
+    data object CloseAchievement : GamePanelEvent
 }
 
 /** The panel's rules, pure so the in-game menu and both hosts share them. */
@@ -339,11 +357,11 @@ object GamePanelModel {
         return candidates[(at + delta).mod(candidates.size)]
     }
 
-    /** A tap on player [slot]: its next value ([cyclePlayer]), as RIGHT on the Players page steps it. */
+    /** A tap on player [slot]: its next value ([cyclePlayer]), as A or RIGHT on its row steps it. */
     fun nextPlayer(slot: Int, players: List<PlayerSlotRow>, pads: List<PlayerPadRow>): GamePanelEvent.SetPlayer =
         GamePanelEvent.SetPlayer(slot, cyclePlayer(slot, 1, players, pads))
 
-    /** A player slot's value: "Empty", the name, or "<name> (disconnected)"; the panel and the Players page both show it. */
+    /** A player slot's value: "Empty", the name, or "<name> (disconnected)". */
     fun playerValue(s: PlayerSlotRow): String = when {
         s.key == null -> "Empty"
         s.connected -> s.name

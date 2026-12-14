@@ -145,14 +145,15 @@ class MixRulesTest {
         assertEquals(listOf(Scrape.png(20).body!!.toList()), rig.pixels.decoded.map { it.toList() })
     }
 
-    @Test fun aDownloadedMixIsWrittenOnTheMixCanvasAsWebp() = runTest {
+    // Fitted whole on the mix canvas, then the canvas's clear sides cut off: a square download is written square.
+    @Test fun aDownloadedMixIsWrittenFittedToTheCanvasWithoutItsClearSidesAsWebp() = runTest {
         val a = ssMix().apply { offer("Tetris.gb", ArtSlot.MIX, "https://a/mix") }
         val rig = Rig(a, extras = ArtExtras(mix = true))
         rig.putBoxAndShot()
         rig.http.on("https://a/", Scrape.png(20))
         rig.run(listOf(tetris.copy(have = Scrape.HAS_ART)))
         val placed = rig.pixels.encoded.last()
-        assertEquals(MixCompositor.W to MixCompositor.H, placed.width to placed.height)
+        assertEquals(MixCompositor.H to MixCompositor.H, placed.width to placed.height)
         assertContentEquals(FakePixels.MIX_WEBP, rig.fs.bytesAt("$media/mix/Tetris.webp"))
         assertEquals(MIX_WEBP_PATH to ArtOrigin(SourceId.SS, "Tetris.gb", "https://a/mix"), rig.written.last())
         assertEquals(SourceId.SS, rig.log.origin(MIX_WEBP_PATH)?.source)

@@ -56,7 +56,7 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val bounded = maxHeight.value.isFinite()
-        val label = nxListLabelSize() * nxTextScale()   // Appearance → Text size
+        val label = nxListLabelSize()
         val name = NxTextSizes.headline(label)
         val body = NxTextSizes.secondary(label)
         val padV = 8.dp
@@ -81,7 +81,7 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
         }
         val scroll = rememberScrollState()
         // A long description fades where more scrolls in (the lists' cue).
-        Box(Modifier.fillMaxWidth().nxScrollFade(scroll, strong = true).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
             Layout(
                 content = {
                     NxBadge(badgePath, AchievementBadgeMax, corner = 12.dp)

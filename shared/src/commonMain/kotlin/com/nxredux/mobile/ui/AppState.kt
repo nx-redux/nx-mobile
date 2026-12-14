@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.HomeFace
+import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.settings.stepIn
+import com.nxredux.mobile.settings.offeredListArts
+import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.library.LocalRomFinder
 import com.nxredux.mobile.netplay.cablelink.LinkRomCache
 import com.nxredux.mobile.tryOr
@@ -148,7 +153,6 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.launcherChromeFor
 import com.nxredux.mobile.ui.nx.DialogFocus
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridAtTop
 import com.nxredux.mobile.ui.nx.gridStep
 import com.nxredux.mobile.ui.nx.rowStep
 import com.nxredux.mobile.ui.nx.stackStep
@@ -550,6 +554,10 @@ class AppState(
     /** The tips shown this launch: Got it closes one until the next launch. */
     private val tipsShown = HashSet<FirstTip>()
     private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
+    private val _downloadPlayAsk = MutableStateFlow<DownloadPlayAsk?>(null)
+    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
+    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> = _downloadPlayAsk.asStateFlow()
+    private var downloadPlayGuard: Job? = null   // as [androidAskGuard]: the A that opened the console doesn't answer it
     /**
      * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
@@ -603,13 +611,19 @@ class AppState(
             override fun raSignedIn(): Boolean = this@AppState.raSignedIn()
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
-            // Most played wears its game's play time ("12h 30m"), as the shelf orders them.
-            override fun shelfTag(shelf: HomeShelf, game: Listed): String? =
-                if (shelf != HomeShelf.MOST_PLAYED) null else _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
+            // Most played: its play time; Pick up again: when it was last played.
+            override fun shelfTag(shelf: HomeShelf, game: Listed): String? = when (shelf) {
+                HomeShelf.MOST_PLAYED -> _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
+                HomeShelf.PICK_UP -> _gameInfo.value[game.game.path]?.lastPlayedAt?.let { whenText(clockNow(), it) }
+                else -> null
+            }
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
             override fun homeCards(): Boolean = deps.settings.menuHomeStats
+            // As drawn: on two screens Home's Carousel runs across ([orientationOf]), so its keys do too.
+            override fun homeVertical(): Boolean = !_dualMenu.value &&
+                MenuStyles.orientationOf(deps.settings.menuOrientations, MenuCategory.HOME) == MenuOrientation.VERTICAL
             override fun libraryCounts(): Pair<Int, Int> =
                 allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
             override fun openPinnedTool(row: ToolRow) { rememberMenuSelection(); openTool(row) }
@@ -638,7 +652,8 @@ class AppState(
             override fun back(): Boolean = this@AppState.back()
             override fun openSelected() = this@AppState.openSelected()
             override fun openContextMenu() = this@AppState.openContextMenu()
-            override fun drawerRows(apps: List<InstalledApp>): List<ToolAppRow> = this@AppState.drawerRows(apps)
+            override fun drawerRows(apps: List<InstalledApp>, showHidden: Boolean): List<ToolAppRow> = this@AppState.drawerRows(apps, showHidden)
+            override val installed: List<InstalledApp>? get() = installedCache
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override fun swapMainRows() = this@AppState.swapMainRows()
             override suspend fun moveToolPinsToAndroid(ids: List<String>) = this@AppState.moveToolPinsToAndroid(ids)
@@ -680,6 +695,9 @@ class AppState(
     val layoutPicks: StateFlow<Int> = _layoutPicks.asStateFlow()
 
     private val _dualMenu = MutableStateFlow(false)
+    private val _pageTablet = MutableStateFlow(false)
+    /** [homeTablet] to observe: a fold or a turn changes it on whichever page is showing. */
+    val pageTablet: StateFlow<Boolean> = _pageTablet.asStateFlow()
     /**
      * The main menu is on two screens: a second display ([onDualMenu]) or the skin's two screens ([onSkinDualMenu]). The
      * preview and the game list's details live on the top one.
@@ -737,10 +755,12 @@ class AppState(
     }
 
     /** The drawer's apps: every installed app but the Android games console's, marked when it is in Tools. */
-    private fun drawerRows(apps: List<InstalledApp>): List<ToolAppRow> {
+    private fun drawerRows(apps: List<InstalledApp>, showHidden: Boolean): List<ToolAppRow> {
         val console = deps.settings.androidConsoleApps.toSet()
         val inTools = deps.settings.toolApps.toSet()
-        return apps.filter { it.id !in console }.map { ToolAppRow(it.id, it.label, it.id in inTools) }
+        val hidden = deps.settings.hiddenApps.toSet()
+        return apps.filter { it.id !in console && (showHidden || it.id !in hidden) }
+            .map { ToolAppRow(it.id, it.label, it.id in inTools, hidden = it.id in hidden) }
     }
 
     /** The screen's footer mode as App last reported it ([onFooterMode]); HINTS until then, as [LocalFooterMode]'s default. */
@@ -757,7 +777,7 @@ class AppState(
     /** The launcher screens' chrome in effect: the settings under [footerMode], the rule App draws by. */
     internal fun launcherChrome(): LauncherChrome =
         deps.settings.let { s ->
-            launcherChromeFor(s.menuPageTitle, s.menuButtonHints, footerMode, s.menuExtraInfo, s.showNetplayHint, homeStats = s.menuHomeStats)
+            launcherChromeFor(s.menuButtonHints, footerMode, s.showNetplayHint, homeStats = s.menuHomeStats)
         }
 
     private val _nav = MutableStateFlow(NavStep())
@@ -805,6 +825,7 @@ class AppState(
             override fun systems(): List<SystemFolder> = systemsCache
             override fun consoleEntries(systems: List<SystemFolder>): List<Listed> = this@AppState.consoleEntries(systems)
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
+            override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
             override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
@@ -894,7 +915,9 @@ class AppState(
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun netplayAvailable(): Boolean = netplay != null
+            override fun settingsTablet(): Boolean = settingsTablet
             override fun showNotice(text: String) = this@AppState.showNotice(text)
+            override suspend fun downloadPlayChanged() = this@AppState.downloadPlayChanged()
             override fun refreshSettings() = settingsUi.refreshSettings()
             override fun refreshSettingsOn(vararg sections: SettingsSection) = this@AppState.refreshSettingsOn(*sections)
             override fun showSettingsOn(section: SettingsSection, kind: SettingsKind) = settingsUi.showSettingsOn(section, kind)
@@ -974,6 +997,9 @@ class AppState(
     )
     /** Whether the main menu's pad skin shows now ([OnboardingScreensController.menuPadShown]). */
     fun menuPadShown(): Boolean = onboardingUi.menuPadShown()
+    /** A layout page's d-pad steps through the picture under its rows ([OnboardingScreensController.pictureScroll]). */
+    val onboardingPictureScroll: SharedFlow<Int> get() = onboardingUi.pictureScroll
+    fun onOnboardingPictureView(view: PictureView) = onboardingUi.onPictureView(view)
     /** A folder step's page title and whether B goes back from it. */
     fun setupChrome(): Pair<String, Boolean> = onboardingUi.setupChrome()
     /** The device as App sees it: portrait or not, a controller or not. */
@@ -1049,7 +1075,10 @@ class AppState(
                 topScreen.followTopDetails()
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
-                if (it !is Screen.Games) { ra.closeRaPanel() } else { ra.followRaPanel() }
+                // The Details panel follows its own page (a game list, or Home); another page closes it.
+                val page = panelPage(it)
+                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
+                lastPanelPage = page
                 if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
             }
         }
@@ -1340,7 +1369,7 @@ class AppState(
                 systemsCache.filter { !it.unassigned }.groupBy { it.displayName }.values.map { MainRow.System(it) },
                 androidConsole.also { menuAndroidConsole = it },
             ),
-            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it)) },   // as counted so far; the rest come after
+            collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it), previewPictures(collectionCounter.previewsOf(it), lookup)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
             homeRows = homeTab.homeRows(built),
@@ -1378,6 +1407,7 @@ class AppState(
      * ([swapMainRows] waits while one is open); closing the menu does that too ([ContextMenuHost.menuClosed]).
      */
     fun onHomeLayout(frame: HomeFrame) {
+        onPageFrame(frame)
         if (frame == homeTab.homeFrame) { val s = _screen.value as? Screen.Systems ?: return; if (s.menu == null && menuStale(s)) swapMainRows(); return }
         homeTab.homeFrame = frame
         rebuildHomeTab()
@@ -1504,11 +1534,14 @@ class AppState(
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
             // On a choice the dropdown still lists ([applyDualMenu] closes it when the choices change, so this only guards).
-            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, _dualMenu.value) } ?: layoutPanelOpening())
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanelOpening())
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
-            val choices = prev.category?.let(MenuTabLayouts::choices).orEmpty()
-            if (choices.isNotEmpty()) return menu.copy(layoutMenu = prev.layoutMenu.coerceIn(0, choices.lastIndex))
+            val category = prev.category
+            if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
+                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))
+                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it.section in sections } ?: menuPanelOpening(category))
+            }
         }
         val draft = when (prev) {
             is Screen.Systems -> prev.search
@@ -1654,11 +1687,35 @@ class AppState(
         (gen > systemsWritten).also {
             if (it) {
                 systemsWritten = gen
-                systemsCache = systems.let { if (deps.ndsDownloadPlay) DsMenu.withConsole(it) else it }
-                    .let { if (deps.n3dsDownloadPlay) N3dsDownloadPlay.withConsole(it) else it }
+                scannedSystems = systems
+                systemsCache = withDownloadPlay(systems)
                 topScreen.followTopStats()
             }
         }
+    }
+
+    /** The consoles as last offered ([offerSystems]), before the empty Download Play consoles join them. */
+    private var scannedSystems: List<SystemFolder> = emptyList()
+
+    /** [tag]'s ("NDS", "3DS") Download Play row shows: this platform has it and Settings → Emulation has it on. */
+    private fun downloadPlayOn(tag: String): Boolean = when (tag) {
+        "NDS" -> deps.ndsDownloadPlay
+        "3DS" -> deps.n3dsDownloadPlay
+        else -> false
+    } && tag !in deps.settings.downloadPlayOff
+
+    private fun withDownloadPlay(systems: List<SystemFolder>): List<SystemFolder> =
+        systems.let { if (downloadPlayOn("NDS")) DsMenu.withConsole(it) else it }
+            .let { if (downloadPlayOn("3DS")) N3dsDownloadPlay.withConsole(it) else it }
+
+    /** A Download Play switch changed: the consoles take or drop their empty console, and the main menu follows. */
+    private suspend fun downloadPlayChanged() {
+        systemsLock.withLock {
+            systemsCache = withDownloadPlay(scannedSystems)
+            consoleEntriesOf = null   // a console with games keeps its list object, so the cache can't tell its row changed
+            topScreen.followTopStats()
+        }
+        refreshMainRows()
     }
 
     private suspend fun showSystems(playable: List<SystemFolder>) {
@@ -2737,6 +2794,55 @@ class AppState(
         val source = ListSource.Console(consoleGroup(system) ?: listOf(system))
         val entries = consoleEntries(source.systems)
         showList(source, entries, select?.let { p -> entries.indexOfFirst { it.game.path == p } } ?: 0)
+        maybeAskDownloadPlay(source.systems)
+    }
+
+    /**
+     * Asks "Keep Download Play?" over a DS or 3DS console holding only its Download Play row, once an answer. Not in
+     * Kids Mode (the answer changes a setting), nor over another dialog.
+     */
+    private fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
+        if (!kidsUi.kidsToolsAllowed || _downloadPlayAsk.value != null) return
+        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _error.value != null) return
+        val ask = DownloadPlayAsk.askFor(systems, ::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
+        downloadPlayGuard?.cancel()
+        downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
+        _downloadPlayAsk.value = ask
+    }
+
+    /** The Download Play question's pad: LEFT / RIGHT light Keep or Hide, A answers the lit one, B closes it unanswered. */
+    private fun onDownloadPlayAskButton(ask: DownloadPlayAsk, button: NxButton) {
+        when (button) {
+            NxButton.LEFT -> _downloadPlayAsk.value = ask.copy(focus = 0)
+            NxButton.RIGHT -> _downloadPlayAsk.value = ask.copy(focus = 1)
+            NxButton.A -> answerDownloadPlay(keep = ask.focus == 0)
+            NxButton.B -> dismissDownloadPlayAsk()
+            else -> Unit
+        }
+    }
+
+    /** B on the Download Play question: closed with no answer, so the console asks again next time. */
+    fun dismissDownloadPlayAsk() { _downloadPlayAsk.value = null }
+
+    /**
+     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulation turns it back on), its
+     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the dialog's first
+     * [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
+     */
+    fun answerDownloadPlay(keep: Boolean) {
+        if (downloadPlayGuard?.isActive == true) return
+        val ask = _downloadPlayAsk.value ?: return
+        _downloadPlayAsk.value = null
+        deps.settings.downloadPlayAsked = deps.settings.downloadPlayAsked + ask.tag
+        if (keep) return
+        deps.settings.downloadPlayOff = deps.settings.downloadPlayOff + ask.tag
+        // Leave the list before the refresh, which can wait on a scan: until it lands, A there would still start the row.
+        val list = _screen.value as? Screen.Games
+        if (list != null && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
+        scope.launch {
+            downloadPlayChanged()
+            showNotice(ask.hidden)
+        }
     }
 
     /**
@@ -2768,8 +2874,8 @@ class AppState(
     private var consoleEntriesOf: Pair<List<SystemFolder>, HashMap<List<String>, Pair<List<SystemFolder>, List<Listed>>>>? = null
 
     private fun buildConsoleEntries(systems: List<SystemFolder>): List<Listed> =
-        gameEntries(systems).let { if (deps.ndsDownloadPlay) DsMenu.withEntry(systems, it) else it }
-            .let { if (deps.n3dsDownloadPlay) N3dsDownloadPlay.withEntry(systems, it) else it }
+        gameEntries(systems).let { if (downloadPlayOn("NDS")) DsMenu.withEntry(systems, it) else it }
+            .let { if (downloadPlayOn("3DS")) N3dsDownloadPlay.withEntry(systems, it) else it }
 
     private fun gameEntries(systems: List<SystemFolder>): List<Listed> {
         systems.singleOrNull()?.let { s -> return s.games.map { Listed(s, it) } }
@@ -2996,9 +3102,7 @@ class AppState(
             is Screen.Systems -> {
                 val category = s.category ?: return
                 if (s.menu != null || s.search != null || MenuTabLayouts.choices(category).isEmpty()) return
-                val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
-                val orientation = MenuStyles.orientationOf(deps.settings.menuOrientations, category)
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else MenuTabLayouts.indexOf(category, style, orientation))
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else menuPanelOpening(category))
             }
             else -> Unit
         }
@@ -3039,7 +3143,7 @@ class AppState(
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
             _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The game list's Layout panel closes, an edit in it with it (a tap outside it, its B hint). */
@@ -3063,7 +3167,7 @@ class AppState(
                 if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
                 else {
                     val style = deps.settings.gameListStyle
-                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, _dualMenu.value), at, button, GameListLayouts.styleIndex(style)))
+                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, gameListsAcross()), at, button, GameListLayouts.styleIndex(style)))
                 }
             NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
@@ -3071,16 +3175,84 @@ class AppState(
         }
     }
 
-    /** The main menu tab's Layout dropdown has the buttons: the d-pad moves in its grid ([layoutMenuMove]), A picks, B closes. */
-    private fun onLayoutMenuButton(s: Screen.Systems, at: Int, button: NxButton) {
-        val count = s.category?.let(MenuTabLayouts::choices)?.size ?: 0
+    /** A main menu tab's Layout panel opens on its layout in use. */
+    private fun menuPanelOpening(category: MenuCategory): LayoutPanelItem =
+        LayoutPanelItem(LayoutSection.LAYOUT, MenuTabLayouts.styleIndex(MenuStyles.styleOf(deps.settings.menuStyles, category)))
+
+    /**
+     * A main menu tab's Layout panel has the buttons, as the game list's: the d-pad moves through it ([layoutPanelMove]);
+     * A applies a style cell or steps a value row forward; LEFT and RIGHT on a value row step it at once; B closes the panel.
+     */
+    private fun onLayoutMenuButton(s: Screen.Systems, at: LayoutPanelItem, button: NxButton) {
+        val category = s.category ?: return
+        val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
+        val onValueRow = at.section != LayoutSection.LAYOUT
         when (button) {
-            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                if (count > 0) _screen.value = s.copy(layoutMenu = layoutMenuMove(at, count, layoutMenuColumns(count), button))
-            NxButton.A -> pickLayout(at)
+            NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
+                if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepMenuLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
+                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style, acrossOnly(category)), at, button, MenuTabLayouts.styleIndex(style)))
+            NxButton.A -> if (onValueRow) stepMenuLayoutRow(at.section, 1) else pickMenuLayoutItem(at)
             NxButton.B -> _screen.value = s.copy(layoutMenu = null)
             else -> Unit
         }
+    }
+
+    /**
+     * A style cell picked in a main menu tab's Layout panel, by A or a tap: the tab's layout applies at once (a Carousel in
+     * its stored orientation) and the panel stays open on it, the Consoles tab's Carousel showing its Orientation row.
+     */
+    fun pickMenuLayoutItem(item: LayoutPanelItem) {
+        val s = _screen.value as? Screen.Systems ?: return
+        val category = s.category ?: return
+        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT) return
+        val cell = MenuTabLayouts.cells(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category)).getOrNull(item.index) ?: return
+        applyMenuTabLayout(s, category, item, style = cell.style)
+    }
+
+    /** A main menu tab's Layout panel's value row stepped [delta] values (LEFT, RIGHT or A on it, or a tap on its arrows), wrapping. */
+    fun stepMenuLayoutRow(section: LayoutSection, delta: Int) {
+        val s = _screen.value as? Screen.Systems ?: return
+        val category = s.category ?: return
+        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))) return
+        when (section) {
+            // Home's turns to either side, as the game lists' ([GameListLayouts.orientations]).
+            LayoutSection.ORIENTATION -> {
+                val choices = MenuTabLayouts.orientationsOf(category)
+                val now = MenuTabLayouts.orientationIndex(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category), deps.settings.homeCarouselAlignment)
+                val next = choices[(now + delta).mod(choices.size)]
+                next.alignment?.let { deps.settings.homeCarouselAlignment = it; syncArtLayout() }
+                applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
+            }
+            // Home's own art: the Grid's and the Carousel's Art type, List's List art.
+            LayoutSection.ART -> {
+                when (MenuStyles.styleOf(deps.settings.menuStyles, category)) {
+                    MenuStyle.GRID -> deps.settings.homeGridArt = deps.settings.homeGridArt.step(delta)
+                    // Only the fetched art types ([offeredCarouselArts]), and the one in use.
+                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt =
+                        deps.settings.offeredCarouselArts(deps.settings.homeCarouselArt).stepIn(deps.settings.homeCarouselArt, delta)
+                    else -> deps.settings.homeListArt = deps.settings.offeredListArts(deps.settings.homeListArt).stepIn(deps.settings.homeListArt, delta)
+                }
+                syncArtLayout()
+                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+            }
+            // Carousel Home's own Backdrop.
+            LayoutSection.BACKDROP -> {
+                deps.settings.homeCarouselBackdrop = !deps.settings.homeCarouselBackdrop
+                syncArtLayout()
+                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+            }
+            else -> Unit
+        }
+    }
+
+    /** [category]'s [style] and [orientation] as given, in Settings → Layouts; the open panel stays, its highlight on [highlight]. */
+    private fun applyMenuTabLayout(s: Screen.Systems, category: MenuCategory, highlight: LayoutPanelItem, style: MenuStyle? = null, orientation: MenuOrientation? = null) {
+        style?.let { deps.settings.menuStyles = deps.settings.menuStyles + (category to it) }
+        orientation?.let { deps.settings.menuOrientations = deps.settings.menuOrientations + (category to it) }
+        gridColumns = 0   // a Grid reports its own columns on its first layout
+        _layoutPicks.value++
+        _screen.value = s.copy(layoutMenu = highlight)
+        if (category == MenuCategory.HOME) rebuildHomeTab()
     }
 
     /**
@@ -3090,7 +3262,7 @@ class AppState(
      */
     fun pickLayoutItem(item: LayoutPanelItem) {
         val s = _screen.value as? Screen.Games ?: return
-        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, _dualMenu.value)) return
+        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, gameListsAcross())) return
         applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
     }
 
@@ -3103,15 +3275,15 @@ class AppState(
         val s = _screen.value as? Screen.Games ?: return
         val look = GameListLook.of(deps.settings)
         val row = LayoutPanelItem(section)
-        if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, _dualMenu.value)) return
+        if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, gameListsAcross())) return
         val next = GameListLayouts.stepped(section, look, delta)
         when (section) {
             LayoutSection.LAYOUT -> Unit
             LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = GameListLayouts.orientations[next])
             LayoutSection.ART -> when (look.style) {
                 MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
-                MenuStyle.LIST -> applyGameListLayout(row, listArt = GameListLayouts.listArts[next])
-                else -> applyGameListLayout(row, art = GameListLayouts.arts[next])
+                MenuStyle.LIST -> applyGameListLayout(row, listArt = look.listArts[next])
+                else -> applyGameListLayout(row, art = look.arts[next])
             }
             LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
         }
@@ -3338,6 +3510,9 @@ class AppState(
     val hasAchievements: Boolean get() = ra.hasAchievements
     /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
+    private var lastPanelPage: Any? = null   // the page the screen showed last ([panelPage])
+    /** Whether the Details panel opens on [entry] (its icon and X hint on Home). */
+    fun offersPanel(entry: Listed?): Boolean = ra.offersPanel(entry)
     /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
     fun openRaPanel() = ra.openRaPanel()
     fun closeRaPanel() = ra.closeRaPanel()
@@ -3525,12 +3700,12 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || updatePopupShows() || _error.value != null) return null
+        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return null
         if (netplay?.page?.value != null) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null) return null
         val stats = topScreen.topStats.value ?: return null
-        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index))) return null
+        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index, homeView.value.top))) return null
         if (stats.shelf.none { it.entry.game.path == entry.game.path }) return null
         return launchPinned(entry)
     }
@@ -3578,7 +3753,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_GAME_LISTS, SettingsKind.LAYOUT_TITLE_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -3725,6 +3900,7 @@ class AppState(
         gpuDrivers = { deps.gpuDrivers?.takeIf { it.unavailableReason() == null }?.installed() },
         gpuDriverAppWide = { deps.settings.gpuDriver },
         gpuName = { tryOrNull { deps.deviceGpu() } },
+        micButtonLegacy = { deps.settings.micButtonShown },
         gpuDriverCrashed = { path -> GpuDriverCrash.crashed(deps.settings.gpuDriverCrashes, path) },
         clearGpuDriverCrash = { path -> deps.settings.gpuDriverCrashes = GpuDriverCrash.clearGame(deps.settings.gpuDriverCrashes, path).takeIf { it.isNotEmpty() } },
         alwaysListed = { if (deps.linkRomCache != null) listOf(EmulatorRows.CABLE_LINK_TAG) else emptyList() },
@@ -4033,7 +4209,7 @@ class AppState(
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
         ArtPanelController(
             scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
-            onAskName = { _artNameDraft.value = it }, resolve = ::resolveOne,
+            onAskName = { setArtNameDraft(it) }, resolve = ::resolveOne,
             onGamePicked = { path -> scope.launch { topScreen.refreshGameMeta(path) } },
         )
     }
@@ -4044,7 +4220,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
     /** The art panel; null while closed (always, without a controller). */
@@ -4072,14 +4248,21 @@ class AppState(
     /** A tap on the art panel's tab [index]. Not under the name prompt. */
     fun artPanelTab(index: Int) { if (_artNameDraft.value == null) artPanels?.selectTab(index) }
     /** Closes the art panel (a tap beside it). */
-    fun closeArtPanel() { _artNameDraft.value = null; artPanels?.close() }
+    fun closeArtPanel() { setArtNameDraft(null); artPanels?.close() }
     /** The art panel's name prompt's live text. */
-    fun artNameDraft(text: String) { if (_artNameDraft.value != null) _artNameDraft.value = text }
+    fun artNameDraft(text: String) { if (_artNameDraft.value != null) setArtNameDraft(text) }
+    /** Opens, changes or closes the "Search another name…" prompt; the NX keyboard follows a change. */
+    private fun setArtNameDraft(text: String?) {
+        if (_artNameDraft.value == text) return
+        _artNameDraft.value = text
+        keyboard.sync()
+    }
+
     /** The name prompt's A searches the game list for the name; B (or START) leaves it. */
     private fun onArtNameButton(draft: String, button: NxButton) {
         when (button) {
-            NxButton.A -> if (draft.isNotBlank()) { _artNameDraft.value = null; artPanels?.searchName(draft) }
-            NxButton.B, NxButton.START -> _artNameDraft.value = null
+            NxButton.A -> if (draft.isNotBlank()) { setArtNameDraft(null); artPanels?.searchName(draft) }
+            NxButton.B, NxButton.START -> setArtNameDraft(null)
             else -> Unit
         }
     }
@@ -4141,7 +4324,10 @@ class AppState(
             override fun menuClosed() { if (menuStale(_screen.value)) swapMainRows() }
             override suspend fun refreshOpenList(select: String?) = this@AppState.refreshOpenList(select)
             override suspend fun setInTools(id: String, on: Boolean) = androidApps.setInTools(id, on)
+            override fun setAppHidden(id: String, hidden: Boolean) = androidApps.setHidden(id, hidden)
             override fun rescan() = this@AppState.rescan()
+            override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
+            override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
@@ -4350,17 +4536,43 @@ class AppState(
     private fun gameListLayout(): Pair<MenuStyle, MenuOrientation> {
         val s = deps.settings
         val style = MenuStyles.drawnGameListStyle(s.gameListStyle, s.carouselArt)
-        return if (_dualMenu.value) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
+        return if (gameListsAcross()) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
     }
 
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
     internal fun picturesDrawn(): Map<MenuCategory, Set<PictureKind>> {
         val s = deps.settings
-        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop)
+        return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop, s.homeListArt)
     }
 
     /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */
-    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !_dualMenu.value
+    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !gameListsAcross()
+
+    /** Whether the game lists' Carousel only runs across: on two screens, and on a tablet, where it sits in Home's frame. */
+    internal fun gameListsAcross(): Boolean = _dualMenu.value || homeTablet()
+
+    /**
+     * Whether [category]'s Carousel only runs across, so its Layout panel offers no Orientation: on two screens, and Home on
+     * a tablet, whose Carousel sits in the Grid's frame.
+     */
+    internal fun acrossOnly(category: MenuCategory): Boolean = _dualMenu.value || category == MenuCategory.HOME && homeTablet()
+
+    /** Whether the page in view is laid out as a tablet ([HomeFace.TV]): the frame Home or a game list last reported. */
+    internal fun homeTablet(): Boolean = _pageTablet.value
+
+    /** A page's body as laid out (Home's, a game list's Grid or Carousel): whether it is a tablet's ([homeTablet]). */
+    fun onPageFrame(frame: HomeFrame) {
+        _pageTablet.value = homeUnits(frame).face == HomeFace.TV
+    }
+
+    /** Settings' window is a tablet's ([settingsTablet]); reported while Settings shows, where no menu page lays out. */
+    private var settingsTablet = false
+
+    fun onSettingsTablet(tablet: Boolean) {
+        if (settingsTablet == tablet) return
+        settingsTablet = tablet
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_SWITCHER)   // their Info rows come or go
+    }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
     internal fun currentOrientation(): MenuOrientation = orientationOf(_screen.value)
@@ -4370,7 +4582,9 @@ class AppState(
      * is Carousel or Backdrop, else HORIZONTAL (List, Grid, Home and every other screen).
      */
     internal fun orientationOf(screen: Screen): MenuOrientation = when (val s = screen) {
-        is Screen.Systems -> s.category?.takeIf { it != MenuCategory.HOME }?.let {
+        // On two screens a tab's Carousel runs across, as the game lists' ([MenuStyles.dualGameListLayout]): the top screen
+        // has the details a vertical one's caption column would hold. The stored orientation is kept for one screen.
+        is Screen.Systems -> s.category?.takeIf { !_dualMenu.value }?.let {
             MenuStyles.effectiveOrientation(styleOf(s), MenuStyles.orientationOf(deps.settings.menuOrientations, it))
         } ?: MenuOrientation.HORIZONTAL
         is Screen.Games -> gameListLayout().let { (style, o) -> MenuStyles.effectiveOrientation(style, o) }
@@ -4380,14 +4594,13 @@ class AppState(
     /**
      * The d-pad on a laid-out Grid (main menu tab or game list) steps by tiles. Past the first / last tile the main menu
      * (the Games tab too) switches tab (a fresh press only, never a key [repeat]: a held key stops at the edge); any other
-     * game list stops. On the main menu UP from the top row ([gridAtTop]) stays instead of wrapping. False when the screen is not a laid-out Grid (the caller does the List step).
+     * game list stops. False when the screen is not a laid-out Grid (the caller does the List step).
      */
     private fun gridMove(button: NxButton, repeat: Boolean = false): Boolean {
         if (gridColumns <= 0 || currentStyle() != MenuStyle.GRID) return false
         val s = _screen.value
         if (s !is Screen.Systems && s !is Screen.Games) return false
         val sel = _selection.value
-        if (s is Screen.Systems && button == NxButton.UP && gridAtTop(sel.index, sel.count, gridColumns)) return true
         val next = gridStep(sel.index, sel.count, gridColumns, button)
         if (next == null) {
             // A pushed tab has no tab to switch to: its Grid wraps LEFT / RIGHT at its ends instead (a fresh press only).
@@ -4398,6 +4611,7 @@ class AppState(
             if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
             return true
         }
+        if (repeat && wrapped(button, sel.index, next)) return true   // a held key stops at the edge; a fresh press wraps
         _selection.value = sel.copy(index = next)
         refreshResume()
         return true
@@ -4475,6 +4689,7 @@ class AppState(
             return
         }
         if (_updateConfirm.value != null) { onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
+        _downloadPlayAsk.value?.let { onDownloadPlayAskButton(it, button); return }
         if (updatePopupShows()) { onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
@@ -4517,6 +4732,12 @@ class AppState(
         (_screen.value as? Screen.Systems)?.let { s ->
             s.search?.let { onSearchButton(s, it, button); return }
             s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
+            // LEFT / RIGHT move Home's own way; the panel follows the game, closing on a card or tool.
+            ra.raPanel.value?.let {
+                if ((button == NxButton.LEFT || button == NxButton.RIGHT) && homeTab.homeMove(button, repeat)) return
+                ra.onRaPanelButton(it, button); return
+            }
         }
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
@@ -4558,7 +4779,7 @@ class AppState(
             NxButton.UP -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) {
                 if (_screen.value !is Screen.Systems || _selection.value.count > 0) { _selection.value = _selection.value.up(wrap = !repeat || !launcherList()); refreshResume() }
             }
-            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
+            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
             // The main menu (the Games tab too): LEFT / RIGHT are L1 / R1 (a Grid or row switches only past its ends), on a
             // fresh press only: a held key's repeats never switch tabs. Any other List or Minimal game list pages ([pageMove]).
             NxButton.LEFT, NxButton.RIGHT -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) when {
@@ -4576,7 +4797,7 @@ class AppState(
             NxButton.SELECT -> switcher.openSwitcher()
             // A game list searches its own games; the main menu, the Games tab too, every game (START's global search).
             NxButton.START -> if (_screen.value.let { it is Screen.Games && !it.isTab }) openListSearch() else openSearch()
-            NxButton.X -> if (_screen.value is Screen.Games) ra.openRaPanel()   // the highlighted game's panel: its details and achievements
+            NxButton.X -> ra.openRaPanel()   // a game list's or Home's highlighted game: its details and achievements
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (on the Games tab a fresh press only, as LEFT / RIGHT); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {
@@ -4599,10 +4820,10 @@ class AppState(
 
     /**
      * A text field is up (Rename, New collection, a collection's Rename, the RetroAchievements or Artwork sign-in, an art
-     * key prompt, a search prompt, the picker's New folder): the platform lets the field see the d-pad first (LEFT/RIGHT
+     * key prompt, a search prompt, the picker's New folder, the art panel's Search another name): the platform lets the field see the d-pad first (LEFT/RIGHT
      * move its cursor) instead of routing it straight to [onButton].
      */
-    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value)
+    val textEntryOpen: Boolean get() = textEntryOpen(_screen.value) || (_artNameDraft.value != null && artPanel.value != null)
 
     /** The NX keyboard types the open prompt: the platform draws it, and Android's isn't chosen or can't open there. */
     val nxKeyboard: Boolean get() = deps.ownKeyboard && (!deps.settings.androidKeyboard || deps.promptOnSecondDisplay())
@@ -4652,6 +4873,7 @@ class AppState(
         fun signIn(id: Any, user: String, password: String, setUser: (String) -> Unit, setPassword: (String) -> Unit) =
             PromptSpec(id, listOf(EntryField("Username", user), EntryField("Password", password, password = true)), listOf(setUser, setPassword), "Sign in")
         fun one(id: Any, label: String, value: String, set: (String) -> Unit, confirm: String = "OK") = PromptSpec(id, listOf(EntryField(label, value)), listOf(set), confirm)
+        _artNameDraft.value?.takeIf { artPanel.value != null }?.let { return one("art-name", "Search another name", it, ::artNameDraft, "Search") }
         return when (val s = _screen.value) {
             is Screen.RaSettings -> if (s.signingIn) signIn("ra", s.draftUser, s.draftPassword, ::raDraftUser, ::raDraftPassword) else null
             is Screen.Onboarding -> when {
@@ -4703,6 +4925,7 @@ class AppState(
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
         if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
         if (_updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
+        if (_downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
         if (updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
@@ -4726,7 +4949,7 @@ class AppState(
                 if (s.menu != null) { closeContextMenu(); return true }
                 if (s.search != null) { _screen.value = s.copy(search = null); return true }
                 if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); return true }
-                if (_artNameDraft.value != null) { _artNameDraft.value = null; return true }
+                if (_artNameDraft.value != null) { setArtNameDraft(null); return true }
                 if (artPanel.value != null) { artPanels?.onButton(NxButton.B); return true }   // closes its sheet, else it
                 if (ra.backRaPanel()) return true
                 // The Games tab is the main menu: its B is the menu's (nothing to pop), a pushed one's goes back under it.
@@ -4874,7 +5097,7 @@ class AppState(
     /** The Android games console as [installedCache] and the settings make it now ([androidConsoleOf]); null with no game or before the first load. */
     private fun buildAndroidConsole(): SystemFolder? {
         val installed = installedCache ?: return null
-        return androidConsoleOf(androidGames(installed), deps.androidArtStore)
+        return androidConsoleOf(androidGames(installed), deps.androidArtStore, deps.settings.androidNames)
     }
 
     /**
@@ -5088,7 +5311,7 @@ class AppState(
      */
     private fun maybeShowTip() {
         if (_firstTip.value != null || onboardingUi.firstSetup || loader.active || kidsUi.kidsLocked) return
-        if (_androidGamesAsk.value != null || _updateConfirm.value != null || updatePopupShows() || _error.value != null) return
+        if (_androidGamesAsk.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return
         if (netplay?.page?.value != null) return
         val s = _screen.value
         val free = s.contextMenu == null && when (s) {
@@ -5150,3 +5373,9 @@ internal fun permissionRows(s: Screen.PermissionsStep): List<PermissionRow> = li
     PermissionRow.CONTINUE,
 )
 
+/** The page [s] is for the Details panel: a game list's source, Home; null where it never shows. */
+private fun panelPage(s: Screen): Any? = when {
+    s is Screen.Games -> s.source
+    s is Screen.Systems && s.category == MenuCategory.HOME -> MenuCategory.HOME
+    else -> null
+}

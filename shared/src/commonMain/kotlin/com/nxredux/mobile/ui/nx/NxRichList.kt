@@ -133,11 +133,12 @@ fun NxRichList(
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
+    val weights = LocalNxFontWeights.current
     val tapOpens = LocalNxTapOpens.current
     NxKeepSelectedInView(listState, selectedIndex, rows.size, edgeMargin)
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val listPitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val listPitch = NxListPitch
         val fixedPx = rowPitch?.let { with(density) { it.roundToPx() } }?.coerceAtLeast(1)
         val count = if (fixedPx != null) maxOf(1, with(density) { maxHeight.roundToPx() } / fixedPx) else nxRichRowCountFor(maxHeight, listPitch)
         // Whole-px rows and a list of exactly [count] of them, so it rests on whole rows ([nxRowsSlotPx]); with [rowPitch]
@@ -223,7 +224,7 @@ fun NxRichList(
                                 val styled = buildAnnotatedString {
                                     spans.forEach { span ->
                                         val style = if (span.emphasis) SpanStyle(color = toneColor, fontWeight = FontWeight.Bold)
-                                        else SpanStyle(color = toneColor.copy(alpha = toneColor.alpha * NX_SUBTITLE_DIM_ALPHA), fontWeight = FontWeight.Normal)   // role: a subtitle span's plain text, its tone dimmed
+                                        else SpanStyle(color = toneColor.copy(alpha = toneColor.alpha * NX_SUBTITLE_DIM_ALPHA), fontFamily = weights, fontWeight = FontWeight.Normal)   // role: a subtitle span's plain text, its tone dimmed
                                         withStyle(style) { append(span.text) }
                                     }
                                 }

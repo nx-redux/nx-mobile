@@ -173,7 +173,22 @@ enum class Res3dConsole(
         else -> emptyMap()
     }
 
+    /**
+     * The scale of the picture the core hands over while it draws at [n], for a shader that takes the console's own
+     * picture. PlayStation on SwanStation, the PS2 and the Saturn draw every frame at it, an interlaced one too, so no
+     * frame height tells it; null for the others. SwanStation hands over 1x on its Software renderer ([renderer]) and
+     * with Box downsampling ([downsample]).
+     */
+    fun handedScale(n: Int, renderer: String?, downsample: String?): Int? = when (this) {
+        PS1 -> if (renderer == "Software" || downsample == "Box") 1 else n
+        PS2, SATURN -> n
+        else -> null
+    }
+
     companion object {
+        const val SWANSTATION_RENDERER = "swanstation_GPU_Renderer"
+        const val SWANSTATION_DOWNSAMPLE = "swanstation_GPU_DownsampleMode"
+
         /** The console for a system [tag]; null when it has no 3D Resolution. */
         fun forTag(tag: String): Res3dConsole? = when (tag.trim().uppercase()) {
             "NDS" -> DS
@@ -233,9 +248,9 @@ object Nds3dResolution {
 
     /**
      * The scale to send for [mode]: [current] is the shown scale (null: no screens placed yet, so [displayMax] stands in),
-     * [maxScale] the Auto cap and [scale] the Performance pick. [shaded]: a shader preset is on; it is drawn from the native
-     * picture, so Auto draws at 1x rather than render detail the shader shrinks away. Auto is 1x too where
-     * [Res3dConsole.autoNative].
+     * [maxScale] the Auto cap and [scale] the Performance pick. [shaded]: the shader takes the native picture
+     * ([com.nxredux.mobile.options.ShaderOptions.usesNative]), so Auto draws at 1x rather than render detail the shader
+     * shrinks away. Auto is 1x too where [Res3dConsole.autoNative].
      */
     fun value(
         mode: Nds3dMode, maxScale: Int, scale: Int, current: Int?, displayMax: Int, console: Res3dConsole = Res3dConsole.DS,

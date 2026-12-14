@@ -29,9 +29,9 @@ class CollectionCountCacheTest {
         assertEquals(emptyMap(), CollectionCountCodec.decode(null))
         assertEquals(emptyMap(), CollectionCountCodec.decode("{not json"))
         assertEquals(emptyMap(), CollectionCountCodec.decode("[]"))
-        val old = CollectionCountCodec.encode(listOf(rpgs)).replace("\"version\":1", "\"version\":0")
+        val old = CollectionCountCodec.encode(listOf(rpgs)).replace("\"version\":3", "\"version\":2")   // previews as pictures
         assertEquals(emptyMap(), CollectionCountCodec.decode(old))
-        assertEquals(emptyMap(), CollectionCountCodec.decode("""{"version":1,"entries":[{"name":"X","file":"h:1:1","library":"l","count":-1}]}"""))
+        assertEquals(emptyMap(), CollectionCountCodec.decode("""{"version":3,"entries":[{"name":"X","file":"h:1:1","library":"l","count":-1}]}"""))
     }
 
     @Test fun a_count_is_valid_only_while_both_stamps_match() = runTest {

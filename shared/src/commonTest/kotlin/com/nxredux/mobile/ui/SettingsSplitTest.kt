@@ -165,4 +165,14 @@ class SettingsSplitTest {
         assertEquals((260f + 24f) / 640f, share, 1e-5f)
         assertEquals(SETTINGS_SPLIT_LEFT, raSplitLeftShare(0.dp, sectionRight = 260.dp, gutter = 24.dp))   // not measured yet
     }
+
+    // Settings' own tablet check, from the window it is drawn in: the unfolded Fold and a tablet are tablets; the Fold's
+    // cover and a phone either way are not.
+    @Test fun settings_tablet_follows_the_window() {
+        assertTrue(settingsTablet(DpSize(933.dp, 704.dp)))
+        assertTrue(settingsTablet(DpSize(1280.dp, 800.dp)))
+        assertTrue(settingsTablet(DpSize(800.dp, 1280.dp)))
+        assertFalse(settingsTablet(DpSize(904.dp, 412.dp)))
+        assertFalse(settingsTablet(DpSize(412.dp, 904.dp)))
+    }
 }

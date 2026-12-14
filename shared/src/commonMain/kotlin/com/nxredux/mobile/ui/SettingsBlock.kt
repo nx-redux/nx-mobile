@@ -71,7 +71,6 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.pinned
 import org.jetbrains.compose.resources.painterResource
 import com.nxredux.mobile.ui.nx.nxDescSize
@@ -97,7 +96,7 @@ internal fun settingsPlateStart(): Dp = nxPageInset().pillStart
 @Composable
 internal fun settingsPlateEnd(): Dp = nxPageInset().pillEnd
 
-/** A section word's size on every screen, upright or not (before Appearance → Text size). */
+/** A section word's size on every screen, upright or not. */
 val SETTINGS_SECTION_SIZE: TextUnit = 26.sp
 
 /** The small NX mark's size (the top screen's, [com.nxredux.mobile.ui.nx.TopMark]), and the Settings root's status lines' inset from the top. */
@@ -249,11 +248,10 @@ fun SettingsWordBlock(
 @Composable
 internal fun SettingsWordHead(headline: String?, description: List<String>, gap: Boolean = true) {
     val colors = LocalNxColors.current
-    val scale = nxTextScale()
     Column(Modifier.padding(bottom = if (gap) SETTINGS_HEAD_GAP else 0.dp)) {
         if (!headline.isNullOrEmpty()) Text(
             headline, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
-            fontSize = SETUP_TITLE_SIZE.pinned() * scale, lineHeight = SETUP_TITLE_SIZE.pinned() * scale * 1.15f, maxLines = 2,
+            fontSize = SETUP_TITLE_SIZE.pinned(), lineHeight = SETUP_TITLE_SIZE.pinned() * 1.15f, maxLines = 2,
         )
         if (description.isNotEmpty()) {
             val body = nxOptionsLabelSize(nxListLabel())
@@ -268,9 +266,9 @@ internal fun SettingsWordHead(headline: String?, description: List<String>, gap:
 /** From a tool's head ([SettingsWordHead]) down to its words. */
 private val SETTINGS_HEAD_GAP = 16.dp
 
-/** The block's small text (its title, a root page's status lines): menuInfo under Appearance → Text size. */
+/** The block's small text (its title, a root page's status lines): menuInfo. */
 @Composable
-private fun settingsSmallSize(): TextUnit = NxTextSizes.menuInfo.pinned() * nxTextScale()
+private fun settingsSmallSize(): TextUnit = NxTextSizes.menuInfo.pinned()
 
 /**
  * A root page's status lines ([SettingsRootScreen]): small lines in hint at the block title's size, 6 dp apart,
@@ -287,12 +285,11 @@ fun SettingsStatusLines(lines: List<String>, modifier: Modifier = Modifier) {
 }
 
 /**
- * A block word's style: [base] (a section's [SETTINGS_SECTION_SIZE]) under Appearance →
- * Text size, letter spacing −0.01 em, on a 1.2 line box with the word centred in it, so each word is one pitch.
+ * A block word's style: [base] (a section's [SETTINGS_SECTION_SIZE]), letter spacing −0.01 em, on a 1.2 line box with the word centred in it, so each word is one pitch.
  */
 @Composable
 private fun settingsWordStyle(base: TextUnit = SETTINGS_SECTION_SIZE): TextStyle {
-    val size = base.pinned() * nxTextScale()
+    val size = base.pinned()
     val pitch = size * SETTINGS_SECTION_LINE
     return TextStyle(
         fontFamily = LocalNxFont.current, fontSize = size, letterSpacing = (-0.01).em, lineHeight = pitch,
@@ -336,7 +333,7 @@ internal fun SettingsBackground() {
  */
 data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null)
 
-/** A setup page's title (its step's question), bold in ink, up to two lines, under Appearance → Text size. */
+/** A setup page's title (its step's question), bold in ink, up to two lines. */
 internal val SETUP_TITLE_SIZE = 30.sp
 /** From a setup page's step counter down to its title: none, as the title's own line box leaves ~8 dp between the glyphs. */
 private val SETUP_TITLE_GAP = 0.dp
@@ -345,14 +342,13 @@ private val SETUP_TITLE_GAP = 0.dp
 @Composable
 internal fun SetupHeader(counter: String, title: String) {
     val colors = LocalNxColors.current
-    val scale = nxTextScale()
     Text(
-        counter, color = colors.inkDim, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
+        counter, color = colors.inkDim, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned(),
         maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset()),
     )
     if (title.isNotEmpty()) Text(
         title, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
-        fontSize = SETUP_TITLE_SIZE.pinned() * scale, lineHeight = SETUP_TITLE_SIZE.pinned() * scale * 1.15f, maxLines = 2,
+        fontSize = SETUP_TITLE_SIZE.pinned(), lineHeight = SETUP_TITLE_SIZE.pinned() * 1.15f, maxLines = 2,
         modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), top = SETUP_TITLE_GAP),
     )
 }
@@ -377,23 +373,23 @@ val LocalSettingsBlock = compositionLocalOf<SettingsBlockMode?> { null }
 val SETTINGS_ROWS_TOP = 24.dp
 
 /**
- * Whether [screen] draws as the rows block one level at a time (a narrow window, [settingsNarrowBlock]): the root,
- * every Settings page and sub-page, and Emulation's Default settings pages. A Layouts group keeps its page with the
- * picture, and the Android games picker its grid. The wide stage adds the Layouts groups ([settingsWideBlockPage]).
+ * Whether [screen] draws as the rows block, one level at a time on a narrow window ([settingsNarrowBlock]) or in the
+ * wide stage's fixed frame: the root, every Settings page and sub-page (a Layouts group its picture under the rows, in
+ * the block), and Emulation's Default settings pages. The Android games picker draws whole, its grid.
  */
 fun settingsBlockPage(screen: Screen): Boolean = when (screen) {
-    is Screen.SettingsMenu, is Screen.EmulatorList, is Screen.EmulatorConsoles -> true
-    is Screen.Settings -> !screen.section.layoutGroup
+    is Screen.SettingsMenu, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.Settings -> true
     is Screen.EmulatorOptions -> !gameSettingsModal(screen)
     else -> false
 }
 
 /**
- * Whether [screen] draws in the wide stage's fixed frame: a block page ([settingsBlockPage]) or a Layouts group (its
- * rows, then its picture under them, in the block). The Android games picker draws whole.
+ * A narrow page's crumb: "Settings", then every page above [screen] ("Settings / Library / Saves"), so a page whose
+ * name is also a tab's (Layouts → Home) says where it is.
  */
-fun settingsWideBlockPage(screen: Screen): Boolean =
-    settingsBlockPage(screen) || (screen is Screen.Settings && screen.section.layoutGroup)
+fun settingsNarrowCrumb(screen: Screen): String =
+    generateSequence((screen as? Screen.Settings)?.section?.parent) { it.parent }.toList().reversed()
+        .fold(SETTINGS_TITLE) { crumb, section -> settingsBlockLine(crumb, section.label) }
 
 /**
  * [content] given a word block's width ([SettingsWordBlock] for [title] and [words], a tool's [headline] and
@@ -449,7 +445,6 @@ fun SettingsRowsBlock(
     header: (@Composable () -> Unit)? = null, rows: @Composable () -> Unit,
 ) {
     val colors = LocalNxColors.current
-    val scale = nxTextScale()
     Column(
         modifier.fillMaxSize().padding(
             start = if (mode.crumb != null) settingsPlateStart() else 0.dp,   // narrow: the plates' edge on both sides; wide: from the frame's left edge
@@ -464,7 +459,7 @@ fun SettingsRowsBlock(
             append(text.drop(crumbEnd))   // the title in the hint grey
         }
         if (line.isNotEmpty()) Text(
-            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned() * scale,
+            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned(),
             maxLines = 1, softWrap = false,
             modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
         )
@@ -501,7 +496,7 @@ internal fun SettingsWordList(
     // Its own height, held to the room: past it the list scrolls, the next row peeking under the fade.
     Box(modifier) {
         LazyColumn(
-            Modifier.fillMaxWidth().nxScrollFade(listState, strong = true),
+            Modifier.fillMaxWidth().nxScrollFade(listState),
             state = listState, flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->

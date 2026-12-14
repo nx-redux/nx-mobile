@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -116,6 +119,7 @@ private const val MINIMAL_TAG_PAD_X = 8f
 private const val MINIMAL_TAG_PAD_Y = 2f
 private const val MINIMAL_TAG_H = MINIMAL_TAG_LINE_SP + 2 * MINIMAL_TAG_PAD_Y
 private const val MINIMAL_TAG_GAP = 12f
+private const val MINIMAL_TAG_LINE = 1f
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -134,7 +138,7 @@ private const val MINIMAL_RISE_DP = 24f
 private const val MINIMAL_RISE_END = (MINIMAL_RISE_DELAY_MS + MINIMAL_RISE_STAGGER_MS * MINIMAL_RISE_STAGGERED + MINIMAL_RISE_MS).toFloat()
 
 /**
- * A Minimal name's size in dp, the same on every screen (Appearance → Text size scales it): a larger screen shows more
+ * A Minimal name's size in dp, the same on every screen: a larger screen shows more
  * names. A short band, one holding fewer than [MINIMAL_SHORT_ROWS] rows at that size (the cover screen with the pad),
  * uses [MINIMAL_NAME_SHORT_DP] instead, whatever the orientation ([minimalNameSize]).
  */
@@ -142,11 +146,9 @@ private const val MINIMAL_NAME_DP = 38f
 private const val MINIMAL_NAME_SHORT_DP = 30f
 private const val MINIMAL_SHORT_ROWS = 8
 
-/** The names' size (dp × [textScale]) in a band [bandHeightDp] tall: the short size below [MINIMAL_SHORT_ROWS] regular pitches. */
-internal fun minimalNameSize(bandHeightDp: Float, textScale: Float): Float {
-    val regular = MINIMAL_NAME_DP * textScale
-    return if (bandHeightDp < MINIMAL_SHORT_ROWS * (regular + 2f)) MINIMAL_NAME_SHORT_DP * textScale else regular
-}
+/** The names' size, dp, in a band [bandHeightDp] tall: the short size below [MINIMAL_SHORT_ROWS] regular pitches. */
+internal fun minimalNameSize(bandHeightDp: Float): Float =
+    if (bandHeightDp < MINIMAL_SHORT_ROWS * (MINIMAL_NAME_DP + 2f)) MINIMAL_NAME_SHORT_DP else MINIMAL_NAME_DP
 
 /**
  * The outline ladder: an outlined name's opacity at [d] px (centre to centre) from the selected name's line, [reach] px
@@ -265,6 +267,8 @@ internal fun MinimalScreen(
     sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
     lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
+    fadeAbove: Dp = 0.dp,   // the names show and fade this far over the band's top ([minimalFadeTop]); the line and size keep the band
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether names lie past the band's top and bottom; given, the names stop sharp at its edges (Home's overlay fades)
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -298,13 +302,13 @@ internal fun MinimalScreen(
     val density = LocalDensity.current
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
     val sizeBandH = band?.let { b -> b.bottom - b.top + with(density) { sizeRoomBelow.toPx() } } ?: 0f
-    val size = nameSize?.let { it * nxTextScale() } ?: minimalNameSize(with(density) { sizeBandH.toDp().value }, nxTextScale())
+    val size = nameSize ?: minimalNameSize(with(density) { sizeBandH.toDp().value })
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
                 MinimalNames(
                     names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    with(density) { lineRoomBelow.toPx() }, lit,
+                    with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() }, onMore,
                 )
             }
         }
@@ -360,6 +364,9 @@ private class MinimalTexts(
  */
 private const val MINIMAL_ANCHOR_SHARE = .33f
 
+/** Where the names fade at the top: [abovePx] over the band's [bandTop] (a page with no title: up to its top), never past the box's. */
+internal fun minimalFadeTop(bandTop: Float, abovePx: Float): Float = (bandTop - abovePx).coerceAtLeast(0f)
+
 internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
     (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
 
@@ -374,7 +381,7 @@ private fun MinimalNames(
     names: List<NxRow>, area: Rect, boxH: Float, size: Float, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?, selected: MinimalSelected, inset: PageInset, layoutKey: Any?,
     motion: MinimalMotion, page: MinimalPage?, onSwipeSelect: ((Int) -> Unit)?, onPageRows: ((Int) -> Unit)?,
-    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true },
+    lineRoomBelowPx: Float = 0f, lit: () -> Boolean = { true }, fadeAbovePx: Float = 0f, onMore: ((Boolean, Boolean) -> Unit)? = null,
 ) {
     val count = names.size
     if (count == 0) return
@@ -456,10 +463,18 @@ private fun MinimalNames(
     val y = { i: Int -> anchorPx + (i - at()) * pitchPx + grown(i) }
     // The ladder's D above the line and below it (to the band's edges, and half a row past them), and its exponent from
     // the rows below the line (a short band's gentler fall).
-    val reachUp = minimalLadderReach(line - area.top, pitchPx)
+    val fadeTop = minimalFadeTop(area.top, fadeAbovePx)
+    val reachUp = minimalLadderReach(line - fadeTop, pitchPx)
     val reachDown = minimalLadderReach(area.bottom - line, pitchPx)
     val exponent = minimalLadderExponent((area.bottom - line) / pitchPx)
-    val maskPx = with(density) { MINIMAL_EDGE_MASK.toPx() }
+    val maskPx = if (onMore != null) 0f else with(density) { MINIMAL_EDGE_MASK.toPx() }
+    if (onMore != null) {
+        // Names past the band's edges: the first above its top, the last below its bottom.
+        val report by rememberUpdatedState(onMore)
+        LaunchedEffect(count, area) {
+            snapshotFlow { (y(0) < fadeTop - 0.5f) to (y(count - 1) + pitchPx > area.bottom + 0.5f) }.collect { (a, b) -> report(a, b) }
+        }
+    }
     // The names in view: a screen's rows above the selection's place and below it, around the shown position and the
     // selection (so a step's incoming name is there before it glides in).
     val above = ceil(anchorPx / pitchPx).toInt() + 1
@@ -486,7 +501,7 @@ private fun MinimalNames(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(minimalEdgeMask(area.top, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
+                drawRect(minimalEdgeMask(fadeTop, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
             },
     ) {
         for (i in window) key(slots.getValue(i)) {
@@ -523,7 +538,9 @@ private fun MinimalNames(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                             Box(
                                 Modifier.width(boxW).height(MINIMAL_TAG_H.dp)
-                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop },
+                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }
+                                    // A thin outlined pill, as List Home's tags.
+                                    .border(MINIMAL_TAG_LINE.dp, tagStyle.color, RoundedCornerShape(percent = 50)),
                                 contentAlignment = Alignment.Center,
                             ) { Text(it, style = tagStyle, maxLines = 1) }
                         }
@@ -561,11 +578,12 @@ private fun minimalEdgeMask(top: Float, bottom: Float, fade: Float, height: Floa
     if (height <= 0f || bottom <= top) return SolidColor(Color.Transparent)
     val f = fade.coerceAtMost((bottom - top) / 2f)
     fun at(y: Float) = (y / height).coerceIn(0f, 1f)
-    return Brush.verticalGradient(
-        0f to Color.Transparent, at(top) to Color.Transparent, at(top + f) to Color.Black,
-        at(bottom - f) to Color.Black, at(bottom) to Color.Transparent, 1f to Color.Transparent,
-        startY = 0f, endY = height,
-    )
+    // No fade (Home's own overlay fades): a hard cut, as zero-width ramps would leave their stops unordered.
+    val stops = if (f <= 0f) listOf(at(top) to Color.Black, at(bottom) to Color.Black) else
+        nxFadeRamp(edge = at(top), inner = at(top + f)) + nxFadeRamp(edge = at(bottom), inner = at(bottom - f))
+    val all = listOf(0f to Color.Transparent, at(top) to Color.Transparent) + stops +
+        listOf(at(bottom) to Color.Transparent, 1f to Color.Transparent)
+    return Brush.verticalGradient(*all.toTypedArray(), startY = 0f, endY = height)
 }
 
 /** A name ([label]) with its [tag]'s inline placeholder after it and a space, when it has a tag. */

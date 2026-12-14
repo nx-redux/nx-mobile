@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.nxModalText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.nx.DialogCheck
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
@@ -49,6 +49,14 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
             )
             return
         }
+        is MenuPrompt.HideApp -> {
+            NxDialog(
+                "Hide ${p.label}?", hideAppText(p.inTools, p.pinned),
+                onConfirm = { onButton(NxButton.A) }, confirmLabel = "Hide", onCancel = { onButton(NxButton.B) },
+                check = DialogCheck("Don't show this again", p.dontAsk) { onButton(NxButton.X) },
+            )
+            return
+        }
         is MenuPrompt.NewCollection -> { NxTextPrompt("New collection name", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         null -> Unit
     }
@@ -60,7 +68,7 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         menu.items.mapIndexed { i, item -> NxRow(item.label, header = item.kind.group.label.takeIf { i in named }) }
     }
     val selected = sub?.index ?: menu.index
-    val rowHeight = MENU_ROW * nxTextScale()   // the rows grow with their text (Appearance → Text size)
+    val rowHeight = MENU_ROW
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = menuColumns(rows.size, maxWidth >= MENU_TWO_COLUMN_MIN_SCREEN)
         LaunchedEffect(columns) { onColumns(columns) }

@@ -35,7 +35,6 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.ModalActionWeight
 import com.nxredux.mobile.ui.nx.NxModalAction
 import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxTextScale
 import com.nxredux.mobile.ui.nx.toolIcon
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,7 +124,6 @@ private val KEY_CARD_STACKED = 460.dp
 internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val scale = nxTextScale()
     val shape = RoundedCornerShape(12.dp)
     val focused = focus >= 0
     // On a short screen the page scrolls: the card comes into view when the pad reaches it.
@@ -152,12 +150,12 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
                 .background(colors.inkEdge).padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(30.dp * scale).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(toolIcon(ToolKind.ARTWORK)), null, tint = colors.accent, modifier = Modifier.size(18.dp * scale))
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(toolIcon(ToolKind.ARTWORK)), null, tint = colors.accent, modifier = Modifier.size(18.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.menuInfo * scale)
-                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.modalSmall * scale, modifier = Modifier.padding(top = 2.dp))
+                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.menuInfo)
+                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.modalSmall, modifier = Modifier.padding(top = 2.dp))
                 }
                 if (!stacked) buttons()
             }
@@ -407,7 +405,7 @@ internal fun artworkSettingInfo(row: ArtworkSettingRow): SettingText = when (row
     )
     ArtworkSettingKind.RESET -> quiet(
         "Delete art the app fetched",
-        "Delete art the app fetched, for every console or one. Art you added yourself is kept.",
+        "Delete art the app fetched, one kind or all of it, for every console. Art you added yourself is kept.",
     )
     ArtworkSettingKind.SGDB_REMOVE, ArtworkSettingKind.SECTION, ArtworkSettingKind.GAP -> SettingText("")
 }

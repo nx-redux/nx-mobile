@@ -81,9 +81,17 @@ class ArtChoiceTest {
 
     @Test fun landscape_falls_back_to_hero_then_screenshot() {
         assertEquals(TileArt("l", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, "s", "l", "h", null, null, "shot"))
-        assertEquals(TileArt("h", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, null, null, "h", null, null, "shot"))
+        assertEquals(TileArt("h", TileFit.CROP), cardArt(CarouselArt.LANDSCAPE, null, null, "h", null, null, "shot"))
         assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, "shot"))
         assertNull(cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, null))
+    }
+
+    // In a Landscape card, landscape art (its own shape) keeps the right-anchored fit; a hero, far wider, is centre-cropped
+    // so neither end loses more than the other; a screenshot is centre-cropped.
+    @Test fun landscape_card_fit_by_source() {
+        assertEquals(TileFit.HERO, cardArt(CarouselArt.LANDSCAPE, null, "l", "h", null, null, "shot")?.fit)
+        assertEquals(TileFit.CROP, cardArt(CarouselArt.LANDSCAPE, null, null, "h", null, null, "shot")?.fit)
+        assertEquals(TileFit.CROP, cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, "shot")?.fit)
     }
 
     @Test fun square_falls_back_to_screenshot() {
@@ -120,7 +128,7 @@ class ArtChoiceTest {
     // A card whose picture does not load falls to the next link of its chain, as a cut-out does.
     @Test fun a_card_whose_picture_failed_takes_the_next_link() {
         assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", null, null, null, null, "shot", failed = setOf("s")))
-        assertEquals(TileArt("h", TileFit.HERO), cardArt(CarouselArt.LANDSCAPE, null, "l", "h", null, null, "shot", failed = setOf("l")))
+        assertEquals(TileArt("h", TileFit.CROP), cardArt(CarouselArt.LANDSCAPE, null, "l", "h", null, null, "shot", failed = setOf("l")))
         assertNull(cardArt(CarouselArt.PORTRAIT, null, null, null, "p", "b2", null, failed = setOf("p", "b2")))
     }
 }

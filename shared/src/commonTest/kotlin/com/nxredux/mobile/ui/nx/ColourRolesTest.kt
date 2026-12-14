@@ -24,7 +24,6 @@ class ColourRolesTest {
         val c = NxColors()
         assertEquals(Color(0xCC000000), c.scrimHints)
         assertEquals(Color(0xE6000000), c.scrimSwitcher)
-        assertEquals(Color(0xD9000000), c.scrimBackdrop)
     }
 
     // A genre tag is solid: the ink's fill, a black outline and word, on every accent.

@@ -23,10 +23,11 @@ val ArtSlot.fileSlot: ArtSlot get() = when (this) {
 const val LEGACY_BOX2D_FOLDER = "box2d"
 
 /**
- * Tools → Artwork → Settings' optional art (NX Redux `scraper_prefs.h`), off by default: [box2d] the 2D box art as
- * an extra download beside the 3D box, [wheel] the game's logo, [mix] the handheld's mix picture (ScreenScraper's, else the
- * device-made one of the screenshot, box and wheel). With [mix] on a game has art only with its mix ([ArtHave.complete]).
- * [square], [landscape], [portrait] and [hero] are SteamGridDB's kinds ([fetches]): all on by default.
+ * Tools → Artwork → Settings' optional art (NX Redux `scraper_prefs.h`): [box2d] the 2D box art as an extra download
+ * beside the 3D box, [wheel] the game's logo, [mix] the handheld's mix picture (ScreenScraper's, else the device-made
+ * one of the screenshot, box and wheel). With [mix] on a game has art only with its mix ([ArtHave.complete]).
+ * [square], [landscape], [portrait] and [hero] are SteamGridDB's kinds ([fetches]). The settings have every one on by
+ * default; the defaults here leave the first three off for a caller that passes none.
  */
 data class ArtExtras(
     val box2d: Boolean = false, val wheel: Boolean = false, val mix: Boolean = false,
@@ -71,8 +72,9 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
 
 /**
  * The per-slot caps. Pixel size never filters or ranks a pick; it only bounds what is written. The 2D box and the wheel
- * within NX Redux's 480x576 (`scraper_compositor.h`), never grown; the mix is made at exactly its canvas size
- * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one), so its cap only names the encoding.
+ * within NX Redux's 480x576 (`scraper_compositor.h`), never grown; the mix is made on its canvas
+ * ([MixCompositor.create], or [MixCompositor.onCanvas] for a downloaded one) and written with the canvas's clear sides
+ * cut off ([MixCompositor.trimClear]), so its cap only names the encoding.
  *
  * Every kind is written as WebP: far smaller than PNG for the same look, and art folders are shared across devices, so
  * one size for all. Lossy at quality 80 with alpha kept, but the screenshot: lossless, so pixel art stays sharp (PNG

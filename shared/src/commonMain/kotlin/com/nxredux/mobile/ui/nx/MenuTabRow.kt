@@ -42,7 +42,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
@@ -68,9 +67,6 @@ import androidx.compose.ui.unit.TextUnit
 /** The tab row's height (the main menu's top band fades from its top edge past it). */
 internal val MENU_TAB_ROW_HEIGHT = 44.dp
 
-/** How much of the main menu's bottom tab row's empty top the page above takes ([MainMenuScreen]'s bottom row room). */
-internal val MENU_TAB_ROW_PULL = 8.dp
-
 /** The room under each tab word, which the selected tab's 3 dp underline sits at the bottom of. */
 private val TAB_WORD_BOTTOM = 7.dp
 
@@ -83,14 +79,14 @@ internal const val NX_MENU_GLIDE_MS = 240
 
 
 /**
- * The main menu's category tabs: plain words in the ink, the current one full and the rest in [NxColors.inkDim], with a 3 dp pill under it that glides to the next
- * tab (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
+ * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
+ * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
  * orientation. Words that do not fit the row scroll, keeping the current tab in view. [overArt] (a Backdrop game tab,
  * over its picture): the inactive words are the ink at 62% instead, and every word gets a dark shadow
  * ([overArtShadow]). [focused] (the d-pad is on the tab row): the current word sits on the accent pill ([TAB_PLATE_X] ×
  * [TAB_PLATE_Y] round it) in place of the underline. [onLongPress]: a long press anywhere on the row opens the
- * hidden-tab menu. [underline] false: no pill under the current word (the main menu's bottom tabs; the lit word alone
- * marks it). [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
+ * hidden-tab menu. [underline]: the current word in the ink with a 3 dp pill under it that glides to the next tab,
+ * in place of the accent word. [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
  * [launcherTopActions]); the words keep the rest of the row. [notes]: a word's count after it ("0 of 72"), in the hint
  * grey while its tab is current, else dim with its word.
  */
@@ -98,8 +94,8 @@ internal const val NX_MENU_GLIDE_MS = 240
 @Composable
 fun MenuTabRow(
     labels: List<String>, selected: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier, overArt: Boolean = false, focused: Boolean = false,
-    onLongPress: (() -> Unit)? = null, underline: Boolean = true, trailing: (@Composable () -> Unit)? = null,
-    labelSize: TextUnit = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // the words' size: the page title's, or (the bottom tabs) a hint's
+    onLongPress: (() -> Unit)? = null, underline: Boolean = false, trailing: (@Composable () -> Unit)? = null,
+    labelSize: TextUnit = NxTextSizes.pageTitle.pinned(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
     notes: List<String?> = emptyList(),
@@ -244,7 +240,7 @@ internal fun menuTitleStyle(overArt: Boolean = false): TextStyle {
     val shadow = if (overArt) overArtShadow(LocalNxColors.current.background) else null
     return LocalTextStyle.current.let { if (shadow == null) it else it.copy(shadow = shadow) }.copy(
         color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-        fontSize = NxTextSizes.pageTitle.pinned() * nxTextScale(),   // Appearance → Text size
+        fontSize = NxTextSizes.pageTitle.pinned(),
     )
 }
 
@@ -267,9 +263,9 @@ private fun Modifier.nxScrollEdgeFade(scroll: ScrollState): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
-        if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
+        if (scroll.value > 0) drawRect(nxFadeBrushX(edge = 0f, inner = fade), blendMode = BlendMode.DstIn)
         if (scroll.value < scroll.maxValue) drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width), blendMode = BlendMode.DstIn,
+            nxFadeBrushX(edge = size.width, inner = size.width - fade), blendMode = BlendMode.DstIn,
         )
     }
 

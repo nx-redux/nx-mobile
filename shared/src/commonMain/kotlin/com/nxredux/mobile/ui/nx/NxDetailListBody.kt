@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.SetupButtons
+import com.nxredux.mobile.ui.SetupBottomRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +44,7 @@ fun NxDetailListBody(
     actionRows: Int = 0,   // options rows: the last this many are pill rows at the list pitch under the options, half a row apart (Continue)
     actionsAtTop: Boolean = false,   // the action rows at the title's right instead ([NxTitleActions]): a landscape setup page
     titleActions: Int = 0,   // the last this many rows at the title's right, the action rows (if any) the ones before them; not with actionsAtTop
-    actionsSideBySide: Boolean = false,   // pill rows: the bottom-pinned actions side by side as setup's buttons ([SetupButtons]): the first on the accent, the rest outlined, the pad's place a ring (the folder picker)
+    actionsSideBySide: Boolean = false,   // pill rows: the bottom-pinned actions in the bottom row with the hints, as setup's buttons ([SetupBottomRow]) (the folder picker)
     landscapeColumns: IntRange? = null,   // these detail lines in columns on a landscape body (a long console list)
     landscapeWidth: Float = 1f,   // a landscape body's details and rows at most this share of its width (setup: long lines wrap)
     landscapeSplit: Boolean = false,   // pill rows on a landscape body: details and pinned rows at the left, the rest a full-height list at the right
@@ -61,7 +60,7 @@ fun NxDetailListBody(
     // the rows from the bottom (the landscape split, pinned, action and title rows are a whole page's).
     LocalSettingsBlock.current?.let { block ->
         val header: (@Composable () -> Unit)? = if (details.isEmpty()) null else ({
-            val size = NxTextSizes.secondary(NxTextSizes.listLabel(NxListPitch) * nxTextScale())
+            val size = NxTextSizes.secondary(NxTextSizes.listLabel(NxListPitch))
             Text(
                 details.joinToString("\n"), color = colors.hint, fontFamily = font, fontSize = size, lineHeight = size * 1.35f,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset()).padding(bottom = 6.dp),
@@ -81,18 +80,18 @@ fun NxDetailListBody(
         val cap = if (landscape && landscapeWidth < 1f) Modifier.widthIn(max = maxWidth * landscapeWidth) else Modifier
         val inset = nxListInset()   // the list's row-label inset, so title and details line up with the labels
         // Sized from the row labels, not the screen height, so a tall display does not blow the details up.
-        val pitch = nxOptionsRowHeight(NxListPitch, LocalNxOptionText.current)   // Appearance → Text size
+        val pitch = NxListPitch
         val label = nxListLabelSize(pitch)
         // The headline and lines from the fixed pitch, not this body's: a page under the on-screen pad (a shorter body,
         // fewer and taller rows) words them at the same size as one without it.
-        val detailLabel = NxTextSizes.listLabel(NxListPitch) * nxTextScale()   // Appearance → Text size
+        val detailLabel = NxTextSizes.listLabel(NxListPitch)
         val headlineSize = NxTextSizes.headline(detailLabel)
         val dimSize = NxTextSizes.secondary(detailLabel)
         // Rows at the body's pitch, not one fitted to what the details leave, so one detail line more or less never
         // changes the pitch or text size. Rows that fit show whole; more scroll, fading at the edge more is that way
         // ([nxScrollFade]). With details the list starts a fixed gap under them; without, it is centred in the space. An
         // options list that fits is only as tall as its rows.
-        val listPitch = bodyHeight / nxRowCountFor(bodyHeight, pitch)   // options rows are list rows (Text size already in the pitch)
+        val listPitch = bodyHeight / nxRowCountFor(bodyHeight, pitch)   // options rows are list rows
         // An options page with no details lays out its title as the titled lists do ([NxTitledBody]), its rows at the top under it.
         val balanced = rowKind == NxRowKind.OPTIONS && details.isEmpty()
         // Options rows, and any page's rows under details, sit at the top of the list area.
@@ -109,7 +108,9 @@ fun NxDetailListBody(
         val actions = (if (rowKind == NxRowKind.OPTIONS) actionRows else if (rowKind == NxRowKind.PILL) pinnedBottom else 0).coerceIn(0, body.size - pinned)
         val rest = body.drop(pinned).dropLast(if (rowKind == NxRowKind.PILL) actions else 0)
         val options = if (actions > 0) body.dropLast(actions) else body
-        val tail = if (actionsAtTop) emptyList() else body.takeLast(actions)
+        // Side by side, the actions sit in the bottom row with the hints ([SetupBottomRow]), out of the list area.
+        val barTail = if (actionsAtTop || !actionsSideBySide) emptyList() else body.takeLast(actions)
+        val tail = if (actionsAtTop || actionsSideBySide) emptyList() else body.takeLast(actions)
         // The list's selection: none while a title action is selected (an index past the list would draw an empty pill).
         val listSelected = selectedIndex.takeIf { it < body.size } ?: -1
         // Landscape split: the scrolling rows get their own column at the right, so more of them show.
@@ -122,8 +123,7 @@ fun NxDetailListBody(
             val slack = 2f / LocalDensity.current.density
             val headHeight = if (split) 0.dp else headHeight
             val headGap = if (headHere > 0) listPitch * NX_OPTIONS_GAP else 0.dp
-            val tailHeight = if (actionsSideBySide && tail.isNotEmpty()) maxOf(SIDE_BY_SIDE_ACTIONS_HEIGHT, listPitch)
-                else with(LocalDensity.current) { nxRowsSlotPx(listPitch.roundToPx(), tail.size).toDp() }
+            val tailHeight = with(LocalDensity.current) { nxRowsSlotPx(listPitch.roundToPx(), tail.size).toDp() }
             val tailGap = if (tail.isNotEmpty()) listPitch * NX_OPTIONS_GAP else 0.dp
             val listHeight = maxHeight - headHeight - headGap - tailHeight - tailGap
             // Under details the list keeps a fixed gap from the last detail line.
@@ -163,7 +163,7 @@ fun NxDetailListBody(
                     NxList(
                         rest, (listSelected - pinned).takeIf { listSelected >= 0 && it in rest.indices } ?: -1, { onSelect(it + pinned) }, { onOpen(it + pinned) },
                         Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.weight(1f) else Modifier.height(if (fills) scrollHeight else rowsSlot))
-                            .nxScrollFade(listState, strong = true),
+                            .nxScrollFade(listState),
                         listState = listState, rowHeightOverride = listPitch, textSizeOverride = rowText?.invoke(label) ?: label, edgeMargin = 1,
                         restInk = if (quietRows) colors.inkName else null, greyPill = quietRows,
                     )
@@ -174,9 +174,7 @@ fun NxDetailListBody(
                     val tailStart = body.size - tail.size
                     // Quiet actions: the word alone while unlit, the selected one on the pill (touch too).
                     val tailLit = if (listSelected < 0) -1 else listSelected - tailStart
-                    if (actionsSideBySide) Box(Modifier.fillMaxWidth().height(tailHeight), contentAlignment = Alignment.CenterStart) {
-                        SetupButtons(tail.map { it.label }, tailStart, listSelected, label, onSelect, onOpen)
-                    } else NxList(
+                    NxList(
                         tail, tailLit, { onSelect(it + tailStart) }, { onOpen(it + tailStart) },
                         Modifier.fillMaxWidth().height(tailHeight), rowHeightOverride = listPitch, textSizeOverride = label, outlined = true,
                         restInk = if (quietRows) colors.inkDim else null,
@@ -197,7 +195,7 @@ fun NxDetailListBody(
                 // Only when the lines in one column would leave the rows too little room (measured below).
                 val columnable = landscapeColumns?.takeIf { landscape && it.first > 0 && it.last < details.size && it.count() > 1 }
                 val dimLine: @Composable (String, Modifier) -> Unit = { line, m ->
-                    Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.Normal,
+                    Text(line, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
                         fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel), modifier = m)
                 }
                 val left: @Composable (IntRange?) -> Unit = { columned ->
@@ -222,7 +220,7 @@ fun NxDetailListBody(
                                 Text(line, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = headlineSize)
                             } else {
                                 if (i > 0) Spacer(Modifier.height(2.dp))
-                                Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.Normal, fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel))
+                                Text(line, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = if (headline) dimSize else NxTextSizes.caption(detailLabel))
                             }
                         }
                     }
@@ -287,7 +285,12 @@ fun NxDetailListBody(
                     }
                 }
             }
-            NxHintBar(hints, onHint = onHint)
+            // The body starts on the page's pill edge: on a framed screen the pad ring would reach under the frame, so
+            // the words step in by what is missing (as setup's buttons).
+            if (barTail.isNotEmpty()) SetupBottomRow(
+                barTail.map { it.label }, body.size - barTail.size, listSelected, label, onSelect, onOpen, hints, onHint ?: {},
+                start = (NxPadRingRoom * 2 - nxPageInset().pillStart).coerceAtLeast(0.dp),
+            ) else NxHintBar(hints, onHint = onHint)
         }
     }
 }
@@ -301,5 +304,3 @@ private val NxTouchButtonsGap = 16.dp
 /** Setup's pages in landscape: the details and rows at most this share of the width, so long lines wrap. */
 const val NxSetupLandscapeWidth = 0.8f
 
-/** The side-by-side actions' line: a setup button's tap target. */
-private val SIDE_BY_SIDE_ACTIONS_HEIGHT = 48.dp
