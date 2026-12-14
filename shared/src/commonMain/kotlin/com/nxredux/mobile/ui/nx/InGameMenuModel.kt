@@ -882,7 +882,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             state.page.kind == PageKind.Shortcuts -> touchSlot(r.key)?.let { slot ->
                 touchChoices().let { if (index < it.size) setTouchOverride(slot, it[index]) else null }
             }
-            state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key)?.values?.getOrNull(index)?.let { setTurboValue(r.key, it) }
+            state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key, frontendTag)?.values?.getOrNull(index)?.let { setTurboValue(r.key, it) }
             isSettingsPage(state.page.kind) -> settingValues(r.key)?.getOrNull(index)?.let { setFrontendValue(r.key, it) }
             else -> options.firstOrNull { it.key == r.key }?.let { o -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { setCoreOption(o, it) } }
         }
@@ -1630,7 +1630,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                 val choices = touchChoices()
                 setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)])
             }
-            state.page.kind == PageKind.Turbo -> TurboOptions.row(row.key)?.let { o ->
+            state.page.kind == PageKind.Turbo -> TurboOptions.row(row.key, frontendTag)?.let { o ->
                 val i = o.values.indexOf(turboValue(o))
                 setTurboValue(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
             }
@@ -2231,7 +2231,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /** The turbo value key of row [index] on the Turbo page; null for any other row or page. */
     private fun turboKey(index: Int): String? = (state.page.rows.getOrNull(index) as? MenuRow.Option)?.key
-        ?.takeIf { state.page.kind == PageKind.Turbo && TurboOptions.row(it) != null }
+        ?.takeIf { state.page.kind == PageKind.Turbo && TurboOptions.row(it, frontendTag) != null }
 
     /** The pages whose rows bind shortcuts by press: Shortcuts and Turbo. */
     private fun bindsShortcuts(kind: PageKind) = kind == PageKind.Shortcuts || kind == PageKind.Turbo
@@ -2304,14 +2304,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun turboPage(): MenuPage {
         val effective = effectiveShortcuts()
         fun binds(actions: List<ShortcutAction>) = if (controllerConnected) actions.map { bindRow(it, effective) } else emptyList()
-        val values = TurboOptions.table.map { o ->
+        val values = TurboOptions.rows(frontendTag).map { o ->
             val value = turboValue(o)
             MenuRow.Option(
                 o.label, o.key, shown(o.labelOf(value), o.key !in turboOverrides.values), o.brief,
                 choices = o.values.map(o::labelOf), index = o.values.indexOf(value), detail = o.info,
             )
         }
-        val rows = binds(listOf(ShortcutAction.HOLD_TURBO)) + values + binds(ShortcutAction.entries.filter { it.turbo != null })
+        val rows = binds(listOf(ShortcutAction.HOLD_TURBO)) + values + binds(ShortcutAction.turboToggles(frontendTag))
         return MenuPage(PageKind.Turbo, TURBO_LABEL, rows, footer = SHORTCUTS_FOOTER, intro = if (controllerConnected) "" else TURBO_NO_CONTROLLER)
     }
 

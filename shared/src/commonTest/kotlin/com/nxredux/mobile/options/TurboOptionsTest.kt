@@ -33,6 +33,28 @@ class TurboOptionsTest {
         for (v in listOf("0", "31", "x")) assertEquals(TurboSettings(), TurboSettings.parse(mapOf(TurboOptions.DUTY_CYCLE to v)))
     }
 
+    @Test fun whoFiresTheCoresTurboIsTheEmulatorUnlessApp() {
+        assertFalse(TurboSettings.parse(emptyMap()).appTurbo)
+        assertTrue(TurboSettings.parse(mapOf(TurboOptions.SOURCE to TurboOptions.SOURCE_APP)).appTurbo)
+        assertFalse(TurboSettings.parse(mapOf(TurboOptions.SOURCE to "x")).appTurbo)
+    }
+
+    @Test fun onlyACoreWithItsOwnTurboGetsTheSourceRow() {
+        val keys = { tag: String? -> TurboOptions.rows(tag).map { it.key } }
+        val values = listOf(TurboOptions.BUTTON, TurboOptions.PERIOD, TurboOptions.DUTY_CYCLE)
+        assertEquals(values, keys(null))
+        assertEquals(values, keys("NES"))
+        for (tag in listOf("GB", "GBC", "SGB", "GBA", "MGBA")) assertEquals(listOf(TurboOptions.BUTTON, TurboOptions.SOURCE, TurboOptions.PERIOD, TurboOptions.DUTY_CYCLE), keys(tag))
+        assertEquals(null, TurboOptions.row(TurboOptions.SOURCE, "NES"))
+    }
+
+    @Test fun aCoresTurboButtonsLeaveTurboButton() {
+        val choices = { tag: String? -> TurboOptions.row(TurboOptions.BUTTON, tag)!!.values }
+        assertEquals(listOf("A", "B", "X", "Y", "L", "L2", "R", "R2"), choices("NES"))
+        assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("GB"))
+        assertEquals(listOf("A", "B", "L", "R"), choices("GBA"))
+    }
+
     @Test fun rowsAreCompact() {
         for (o in TurboOptions.table) {
             assertEquals("", o.brief, o.label)

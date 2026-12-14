@@ -2458,7 +2458,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override fun holdTurbo(down: Boolean) = input.holdTurbo(down)
 
-    override val turboButton: NxButton get() = shortcuts.turboSettings.button
+    override val turboButton: NxButton get() = shortcuts.holdTurboButton
+
+    override val appTurboCodes: Map<Int, Int> get() = shortcuts.appTurboCodes
 
     override val turboOverrides: TurboValues get() = shortcuts.turboOverrides
 

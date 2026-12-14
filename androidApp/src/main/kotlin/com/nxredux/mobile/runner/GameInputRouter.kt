@@ -71,6 +71,8 @@ internal interface GameInputHost : LifecycleOwner {
     fun isTurbo(button: NxButton): Boolean
     /** The pad button Hold Turbo fires now. */
     val turboButton: NxButton
+    /** Keycodes the core reads as its own turbo buttons that go as the app's turbo of another keycode instead. */
+    val appTurboCodes: Map<Int, Int>
     fun padProfile(): PadProfile
     fun publishNotifications()
     fun toggleMenu()
@@ -168,11 +170,16 @@ internal class GameInputRouter(private val host: GameInputHost) {
     /** Who holds each core key: a release lets go only once no other press still holds it. */
     private val keyHolds = KeyHolds()
 
-    /** [code] pressed or released on [port] by [holder], through [keyHolds]. */
+    /**
+     * [code] pressed or released on [port] by [holder], through [keyHolds]. A core turbo button the app fires
+     * ([GameInputHost.appTurboCodes]) goes as a turbo press of the button it pulses.
+     */
     private fun sendHeld(port: Int, code: Int, holder: Any, down: Boolean, turbo: Boolean = false) {
         val view = host.retroView ?: return
-        val sends = if (down) keyHolds.press(port, code, holder, turbo) else keyHolds.release(port, code, holder)
-        sends.forEach { view.sendKeyEvent(if (it.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, port, it.turbo) }
+        val pulsed = host.appTurboCodes[code]
+        val sent = pulsed ?: code
+        val sends = if (down) keyHolds.press(port, sent, holder, turbo || pulsed != null) else keyHolds.release(port, sent, holder)
+        sends.forEach { view.sendKeyEvent(if (it.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, sent, port, it.turbo) }
     }
 
     /**
@@ -781,7 +788,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     // The job Hold Turbo presses, kept for its release.
     private var heldTurbo: NxButton? = null
 
-    /** Hold Turbo: the game's Turbo Button pressed as turbo on P1's port while [down], as a physical press of it. */
+    /** Hold Turbo: the game's Hold Turbo Button pressed as turbo on P1's port while [down], as a physical press of it. */
     fun holdTurbo(down: Boolean) {
         if (down) {
             if (heldTurbo != null) return

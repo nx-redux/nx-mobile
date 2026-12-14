@@ -198,9 +198,9 @@ object EmulatorRows {
         fun bind(a: ShortcutAction) = EmulatorRow.TurboBind(
             a, effective.bindings[a]?.let(KeyLabels::label) ?: NONE_LABEL, a !in page.shortcuts.bindings, a == waiting, effective.blocked[a]?.note,
         )
-        val values = TurboOptions.table.map { o -> EmulatorRow.TurboValue(o, turboValue(page, turboBase, o), o.key !in page.turbo.values) }
+        val values = TurboOptions.rows(page.tag).map { o -> EmulatorRow.TurboValue(o, turboValue(page, turboBase, o), o.key !in page.turbo.values) }
         if (!controller) return listOf<EmulatorRow>(EmulatorRow.Notice(TURBO_NO_CONTROLLER)) + values
-        return listOf(bind(ShortcutAction.HOLD_TURBO)) + values + ShortcutAction.entries.filter { it.turbo != null }.map(::bind)
+        return listOf(bind(ShortcutAction.HOLD_TURBO)) + values + ShortcutAction.turboToggles(page.tag).map(::bind)
     }
 
     /** [o]'s value on [page]: its file's, else [turboBase]'s, else the row default. */

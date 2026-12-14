@@ -853,11 +853,14 @@ class EmulatorSettingsControllerTest {
         openTurbo(state)
         assertTrue(emulatorOptionsTitle(options(state)).endsWith("› Turbo"))
         assertEquals(
-            listOf(ShortcutAction.HOLD_TURBO.label) + TurboOptions.table.map { it.label } + ShortcutAction.entries.filter { it.turbo != null }.map { it.label },
+            // gpSP fires X / Y as turbo itself: who fires them is asked, and they get no toggle.
+            listOf(ShortcutAction.HOLD_TURBO.label) + TurboOptions.table.map { it.label } +
+                listOf("A", "B", "L", "R").map { "Toggle Turbo $it" },
             options(state).rows.map { emulatorTouchRow(it).label },
         )
         assertEquals(EmulatorRow.TurboBind(ShortcutAction.HOLD_TURBO, "R1", inherited = true), turboBind(state, ShortcutAction.HOLD_TURBO))
-        assertEquals(EmulatorRow.TurboValue(TurboOptions.row(TurboOptions.BUTTON)!!, "A", inherited = false), turboValue(state, TurboOptions.BUTTON))
+        assertEquals(EmulatorRow.TurboValue(TurboOptions.row(TurboOptions.BUTTON, "GBA")!!, "A", inherited = false), turboValue(state, TurboOptions.BUTTON))
+        assertEquals("Emulator (default)", emulatorTouchRow(turboValue(state, TurboOptions.SOURCE)).value)
         assertEquals("6 frames (default)", emulatorTouchRow(turboValue(state, TurboOptions.PERIOD)).value)
         state.onButton(NxButton.B)
         assertFalse(options(state).turbo)
