@@ -14,12 +14,11 @@ data class MenuPanes(val left: MenuPage, val right: MenuPaneContent, val focusLe
 /**
  * The panes [state] draws as, or null for a page drawn whole (an Adjust strip, a Message). On the root the root is
  * focused on the left and the right is the game panel ([InGameMenuModel.panelState]), but for Save / Load, which show the
- * slot card, and Options, which previews its page ([MenuState.preview]). Deeper (a column browser, as the
- * RetroAchievements levels) the top page is focused on the right and the page under it dimmed on the left, its
- * highlighted row the one that opened the top. When the menu does not [split] (portrait) only the root and the Options
- * page over it draw as two (in the root's columns), while its words fit beside the root's ([optionsBeside]: else the
- * Options page draws whole, and the root keeps the panel beside it instead of the preview); a deeper page draws whole.
- * A page opened from Options, and anything under it, draws whole in both ([underOptions]): its rows get the full width.
+ * slot card, and Options, which previews its page ([MenuState.preview]). On the Options page that page is focused on the
+ * right and the root dimmed on the left, its highlighted row Options. When the menu does not [split] (portrait) this
+ * holds while the Options words fit beside the root's ([optionsBeside]: else the Options page draws whole, and the root
+ * keeps the panel beside it instead of the preview). Every page under Options draws whole ([underOptions]), split or
+ * not: its rows get the full width.
  */
 fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = true): MenuPanes? {
     val top = state.page

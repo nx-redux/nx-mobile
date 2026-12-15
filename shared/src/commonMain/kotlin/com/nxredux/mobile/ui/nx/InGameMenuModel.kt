@@ -684,8 +684,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         private set
 
     /**
-     * The menu is drawn as two panes ([com.nxredux.mobile.ui.settingsSplit], set by the host's UI): RIGHT on a row that opens a page opens
-     * it, as A (a column browser); value rows still change.
+     * The menu is drawn as two panes ([com.nxredux.mobile.ui.settingsSplit], set by the host's UI): RIGHT on a root row
+     * that opens a page opens it, as A, and LEFT / RIGHT hold on a setting only off the two panes ([holdsSides]).
      */
     var split: Boolean = false
 
@@ -750,9 +750,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             // The first word: UP goes up to the tab row over it (the words do not wrap there).
             NxButton.UP -> { if (root && tabsShown() && state.page.selected == 0) state = state.copy(panelFocus = PanelFocus.Tabs) else move(-1); null }
             NxButton.DOWN -> { move(1); null }
-            // Off the root LEFT / RIGHT never change a value: A starts that ([editsOnA]). In two panes ([split]) LEFT goes
-            // back to the page on the left and RIGHT opens a row's page; one page leaves a value row alone (no pane to go
-            // to). The root's Disc row and Save / Load step at once.
+            // Off the root LEFT / RIGHT never change a value: A starts that ([editsOnA]). LEFT goes back a page and RIGHT
+            // opens a row's page, but a page drawn whole leaves a value row alone ([holdsSides]: no pane to go to). The
+            // root's Disc row and Save / Load step at once.
             NxButton.LEFT -> when {
                 root -> { intoAdjust(state.page.selected); change(-1) }
                 holdsSides() -> null

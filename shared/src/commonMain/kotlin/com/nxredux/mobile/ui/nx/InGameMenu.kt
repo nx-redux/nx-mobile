@@ -95,9 +95,10 @@ data class SlotUi(
  *
  * On a wide window ([settingsSplit] on [LocalWindowSize], the Settings rule, reported through [onSplit]) the menu draws
  * as two panes ([menuPanes]) under the one header and over the one hint bar: the root beside the panel (or the slot
- * card), a deeper page beside its dimmed parent (a tap there calls [onParentTap] with the parent's kind). Adjust strips
- * and message pages stay whole. Otherwise (portrait) the root keeps the panel in its right column, the Options page
- * beside the dimmed root too, and a deeper page takes the whole width, with its name in the title row over it. On the
+ * card), the Options page beside the dimmed root (a tap there calls [onParentTap] with the root's kind). Adjust strips,
+ * message pages and every page under Options stay whole. Otherwise (portrait) the root keeps the panel in its right
+ * column, the Options page beside the dimmed root too, and a deeper page takes the whole width, with its name in the
+ * title row over it. On the
  * root's Options row the right side previews the Options page ([MenuState.preview]), dimmed; a tap on one of its rows
  * calls [onPreviewTap].
  */
@@ -659,8 +660,7 @@ private fun SplitBody(
     modifier: Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // The root's words' pane grows for a row longer than its usual share holds (Disconnect with its countdown). A
-        // deeper page keeps the share: its pane is the dimmed parent, and its rows draw no values to make room for.
+        // The root's words' pane grows for a row longer than its usual share holds (Disconnect with its countdown).
         val wordsNeed = rememberWordListWidth(split.panes.left, menuWordSize(), opened = true) + (nxListInset() - MenuPillPadding) + 12.dp
         val grows = split.panes.left.kind == PageKind.Root
         SplitPanes(
@@ -712,7 +712,7 @@ private val MenuPillPadding = 10.dp
 
 
 /**
- * A page of words: the split menu's parent page ([PaneBody]), and the Options page itself ([PagePane]). Its rows as
+ * A page of words: the Options page ([PagePane]). Its rows as
  * Settings' section words (the labels alone at [menuWordSize]; the selected one's ink by [focused], [menuWordInk]), from
  * the top level with the root list. A tap goes to [onSelect] / [onActivate] (the parent tap).
  */
