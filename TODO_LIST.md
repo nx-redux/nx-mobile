@@ -13,6 +13,27 @@ Hold Turbo button. Docs: nx-redux-docs #123.
 - [ ] The in-game Turbo page's touch hint names Y by the pad's cap (TB DEFAULT on Game Boy).
 - [ ] Next branch: a Shortcuts page in Emulator Settings.
 
+## Core bumps later (from the 2026-12-15 scan)
+
+Each is evaluated again at bump time against the head then current, one PR each plus the matching nx-redux PR.
+
+- [ ] gpSP 5819380c → head (32 commits on 2026-12-14, about 2026-12-18/19 if upstream stays quiet): CPU fixes in the
+      interpreter and both dynarecs (LDM/STM ^, Rd = PC, PC + 12 reads, FIQ banking), the BIOS Div hang, SIODATA8
+      offset, RFU and serial hardening. Patches are nx-redux's and shared, pins must match: drop 002 and 007
+      (upstream has queues of 32 and the bounds checks), cut 001 to the forced WAIT that tells the game of a
+      disconnect, re-make 004 SIO lockstep. Checks: old states, audio by ear, Wi-Fi adapter (Union Room, with a
+      disconnect) and Cable Link (trade or battle) Nova ↔ Brick and phone ↔ phone.
+- [ ] Gambatte 77f2567d → head (25 commits, with gpSP): state fixes (same bytes every save, RTC only when the cart
+      has one, OAM / PPU / timer resume, frame-blend kept), noise LFSR fix, one-pass state load. Old states load
+      through the labelled parser, but older cores refuse the new longer states: phone and Brick move together.
+      Upstream's new link interface needs a frontend API libretrodroid lacks, so the link stays on net_serial; 002
+      still applies. Checks: old GB/GBC states (and an RTC game), new states, GB link Nova ↔ Brick, audio.
+- [ ] FBNeo 7d4e059d → head once the PlayStation / ZN / System 10-12 drivers and the dynarec settle (66 commits by
+      2026-12-15): SSF2 QSound byte order, YM2610/2612 pan after a state load, Model 2 pitch. Checks: SSF2 audio, a
+      Neo Geo state, one MIPS3 game, a ZN or System 11/12 game's speed, input names against saved remaps.
+- [ ] Mupen64Plus-Next: skipped at 15bada85; its one new commit (EGL display ownership) changes nothing on Android.
+      Take it with the next bump that has real changes.
+
 ## Settings root, Layouts pages, framed margins (#320): checks owed
 
 Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on
@@ -85,8 +106,6 @@ grew by 664 bytes, so patch 0001 rejects them) and the game boots; a new state s
       EX, Darkstalkers…) moved to new versions, and a few sets were renamed or folded (4in1 is now 4funin1; the Killer
       Instinct versions are inside kinst/kinst2), so those old zips no longer match. 527 new sets, among them Sega
       Model 2 and Namco System 22 games.
-- [ ] Later, own bump: FBNeo head past 2026-12-13 (new dynarec framework with an IR interpreter on arm64, and a
-      PlayStation system), once it has settled.
 
 ## Azahar 2127.1 (feat/azahar-2127-1): release notes and follow-ups owed
 
