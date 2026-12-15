@@ -30,6 +30,19 @@ class NxBackupAgent : BackupAgent() {
         super.onFullBackup(data)
     }
 
+    /** Some Android versions set a restored file's date from the archive's seconds as if they were milliseconds. */
+    override fun onRestoreFile(
+        data: ParcelFileDescriptor?,
+        size: Long,
+        destination: File?,
+        type: Int,
+        mode: Long,
+        mtime: Long,
+    ) {
+        super.onRestoreFile(data, size, destination, type, mode, mtime)
+        if (type == TYPE_FILE && mtime > 0) destination?.setLastModified(mtime * 1000)
+    }
+
     /** Runs in restricted mode: no Application, so the settings file is opened directly. */
     override fun onRestoreFinished() {
         val prefs = getSharedPreferences(AndroidAppSettings.PREFS_NAME, Context.MODE_PRIVATE)
