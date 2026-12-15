@@ -3,11 +3,10 @@
 # VFS serving the ROM and its MSU-1 files) left it empty, so MSU-1 looked for <rom>.msu and <rom>-N.pcm nowhere.
 --- a/libretro/libretro.cpp
 +++ b/libretro/libretro.cpp
-@@ -1493,6 +1493,16 @@
-     init_descriptors();
- 
+@@ -1514,18 +1514,22 @@
      update_variables();
-+
+     update_overclock(false);
+ 
 +    /* nx-redux: the ROM's folder is known for a load by path too (a frontend
 +     * VFS serves the content and its MSU-1 files by path, with no data):
 +     * MSU-1 and the ROMFILENAME_DIR lookups resolve beside it, not in the
@@ -17,10 +16,10 @@
 +        extract_basename(g_basename, game->path, sizeof(g_basename));
 +        extract_directory(g_rom_dir, game->path, sizeof(g_rom_dir));
 +    }
- 
++
      if(game->data == NULL && game->size == 0 && game->path != NULL)
          rom_loaded = Memory.LoadROM(game->path);
-@@ -1500,12 +1510,6 @@
+     else
      {
          uint8 *biosrom = new uint8[0x100000];
  

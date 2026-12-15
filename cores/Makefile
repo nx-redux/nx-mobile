@@ -99,7 +99,7 @@ fceumm_LICENSE = Copying src/ntsc/license.txt
 # patches/snes9x/0002: a load by path (the runner's VFS serving an MSU-1 ROM with its .msu/.pcm files) records the ROM's
 # folder too, so MSU-1 finds its files beside it.
 snes9x_REPO = https://github.com/libretro/snes9x
-snes9x_HASH = fae2fea08f74180759ef540ee94259213f503480
+snes9x_HASH = af870e0e46e02c64818d02db221040cc06d4aafc
 snes9x_LICENSE = LICENSE
 snes9x_BUILD_PATH = libretro
 
