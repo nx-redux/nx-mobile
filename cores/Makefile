@@ -609,7 +609,7 @@ cemu_FLAGS = -DANDROID_STL=c++_static -DENABLE_LIBRETRO=ON -DENABLE_BLUEZ=OFF -D
 
 # No Brick pak: pinned at upstream HEAD on the day it was added.
 px68k_REPO = https://github.com/libretro/px68k-libretro
-px68k_HASH = 1eb9c3f469b85f7d3560bf5aa8c65f7ebcc25084
+px68k_HASH = d61c37ba7d744137642d0f871fd2296ac3337527
 px68k_LICENSE = COPYING midi/mt32emu/munt/mt32emu/COPYING.LESSER.txt m68000/musashi/softfloat/README.txt
 px68k_LICENSE_EXTRA = notices/px68k-musashi.txt notices/px68k-fmgen.txt
 px68k_BUILD_PATH = libretro
