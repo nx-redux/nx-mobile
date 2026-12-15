@@ -393,7 +393,7 @@ flycast_SUBMODULES = --recursive core/deps/libchdr core/deps/tinygettext core/de
   core/deps/glslang core/deps/Vulkan-Headers core/deps/VulkanMemoryAllocator
 flycast_FLAGS = -DLIBRETRO=ON -DUSE_GLES=ON -DUSE_OPENMP=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DNX_LIBRETRO_GGPO=ON
 
-# YabaSanshiro (Saturn): libretro/yabause's yabasanshiro branch, head c6de72c0 (2026-11-25). ndk-build in
+# YabaSanshiro (Saturn): libretro/yabause's yabasanshiro branch, head 848ad362 (2026-12-13). ndk-build in
 # yabause/src/libretro (jni/Android.mk, LOCAL_MODULE retro): GLES 3, the arm64 SH-2 dynarec. Its one submodule (eigen,
 # for the standalone retro_arena UI) is not built, so it is not fetched. Licence notices: LICENSES/yabasanshiro.txt.
 # patches/yabasanshiro/0001: Low and High Work RAM as one fixed block, exposed as SYSTEM_RAM and as a memory map at
@@ -418,7 +418,7 @@ flycast_FLAGS = -DLIBRETRO=ON -DUSE_GLES=ON -DUSE_OPENMP=OFF -DCMAKE_OSX_ARCHITE
 # patches/yabasanshiro/0009: the 68000 sound CPU's registers go into save states (the Musashi interface saved none, so a
 # state loaded before the BIOS started the sound CPU, a resume at launch, was silent); SCSP chunk version 4.
 yabasanshiro_REPO = https://github.com/libretro/yabause
-yabasanshiro_HASH = c6de72c08dda71b74648e9e055598cec1a974a11
+yabasanshiro_HASH = 848ad362e946dee15ff6f9fa66a61366913eda8e
 yabasanshiro_BUILD_PATH = yabause/src/libretro
 yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eigen'
 

@@ -2,9 +2,11 @@
 # A save state passes through tmpfile(), which has no writable folder in an Android app process: it returned NULL and the
 # first fwrite aborted the app. The state's temporary file falls back to one in the system folder, unlinked as soon as it
 # is open; a state that still cannot be made fails, and retro_serialize no longer copies from a missing buffer.
+diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+index e58bd08e..de15a64d 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
-@@ -895,10 +895,15 @@
+@@ -902,10 +902,15 @@ bool retro_serialize(void *data, size_t size)
  
     int error = YabSaveStateBuffer (&buffer, &out_size);
  
@@ -22,7 +24,7 @@
  }
  
  bool retro_unserialize(const void *data, size_t size)
-@@ -1266,6 +1271,7 @@
+@@ -1292,6 +1297,7 @@ void retro_init(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) && dir)
     {
        strncpy(g_system_dir, dir, sizeof(g_system_dir));
@@ -30,9 +32,11 @@
     }
  
     if (environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir)
+diff --git a/yabause/src/memory.c b/yabause/src/memory.c
+index 50faa59d..2ed7006a 100644
 --- a/yabause/src/memory.c
 +++ b/yabause/src/memory.c
-@@ -46,6 +46,9 @@
+@@ -46,6 +46,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  #endif
  #include <stdio.h>
  #include <stdlib.h>
@@ -42,18 +46,17 @@
  #include <sys/stat.h>
  #include <ctype.h>
  
-@@ -1448,7 +1451,35 @@
- }
+@@ -1449,6 +1452,34 @@ void FormatBackupRam(void *mem, u32 size)
  
  //////////////////////////////////////////////////////////////////////////////
-+
+ 
 +static char yab_temp_dir[512];
 +
 +void YabSetTempDir(const char *dir)
 +{
 +   snprintf(yab_temp_dir, sizeof(yab_temp_dir), "%s", dir ? dir : "");
 +}
- 
++
 +/* A state passes through a temporary file. tmpfile() has no writable folder in an Android app process (it returns
 + * NULL), so it falls back to one in the frontend's folder, unlinked as soon as it is open. */
 +static FILE *YabTempFile(void)
@@ -78,7 +81,7 @@
  int YabSaveStateBuffer(void ** buffer, size_t * size)
  {
     FILE * fp;
-@@ -1458,7 +1489,8 @@
+@@ -1458,7 +1489,8 @@ int YabSaveStateBuffer(void ** buffer, size_t * size)
     if (buffer != NULL) *buffer = NULL;
     *size = 0;
  
@@ -88,7 +91,7 @@
  
     ScspLockThread();
     status = YabSaveStateStream(fp);
-@@ -1642,7 +1674,8 @@
+@@ -1642,7 +1674,8 @@ int YabLoadStateBuffer(const void * buffer, size_t size)
     FILE * fp;
     int status;
  
@@ -98,9 +101,11 @@
     fwrite(buffer, 1, size, fp);
  
     fseek(fp, 0, SEEK_SET);
+diff --git a/yabause/src/memory.h b/yabause/src/memory.h
+index d4728d37..7c667adb 100644
 --- a/yabause/src/memory.h
 +++ b/yabause/src/memory.h
-@@ -438,6 +438,7 @@
+@@ -438,6 +438,7 @@ extern "C" {
    int YabLoadStateStream(FILE *stream);
    int YabSaveStateBuffer(void **buffer, size_t *size);
    int YabLoadStateBuffer(const void *buffer, size_t size);

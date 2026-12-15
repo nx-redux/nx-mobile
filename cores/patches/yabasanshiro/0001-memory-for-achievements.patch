@@ -5,7 +5,7 @@
 # sets were made against. The map is handed in retro_load_game, before the machine (and its RAM) is set up at the first
 # context reset, hence the static block.
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 9aa9254..4c5acbd 100644
+index bf18f1f0..99be353c 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
 @@ -23,6 +23,7 @@
@@ -16,7 +16,7 @@ index 9aa9254..4c5acbd 100644
  
  #include "cs0.h"
  #include "cs2.h"
-@@ -1304,6 +1305,14 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1324,6 +1325,14 @@ bool retro_load_game(const struct retro_game_info *info)
  
     environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, desc);
  
@@ -31,7 +31,7 @@ index 9aa9254..4c5acbd 100644
     yinit.cdcoretype       = CDCORE_ISO;
     yinit.cdpath           = full_path;
     yinit.biospath         = (hle_bios_force ? NULL : bios_path);
-@@ -1336,13 +1345,18 @@ unsigned retro_api_version(void)
+@@ -1356,13 +1365,18 @@ unsigned retro_api_version(void)
      return RETRO_API_VERSION;
  }
  
@@ -51,7 +51,7 @@ index 9aa9254..4c5acbd 100644
  }
  
 diff --git a/yabause/src/memory.c b/yabause/src/memory.c
-index ee7be64..50faa59 100644
+index ee7be642..50faa59d 100644
 --- a/yabause/src/memory.c
 +++ b/yabause/src/memory.c
 @@ -99,6 +99,10 @@ readlongfunc ReadLongList[0x1000];
@@ -66,7 +66,7 @@ index ee7be64..50faa59 100644
  u8 *BupRam;
  
 diff --git a/yabause/src/memory.h b/yabause/src/memory.h
-index 3c8363b..d4728d3 100644
+index 3c8363be..d4728d37 100644
 --- a/yabause/src/memory.h
 +++ b/yabause/src/memory.h
 @@ -377,6 +377,7 @@ extern "C" {
@@ -78,7 +78,7 @@ index 3c8363b..d4728d3 100644
    extern u8 *BupRam;
    extern u8 BupRamWritten;
 diff --git a/yabause/src/yabause.c b/yabause/src/yabause.c
-index 5034521..74a542d 100644
+index 50345219..74a542d2 100644
 --- a/yabause/src/yabause.c
 +++ b/yabause/src/yabause.c
 @@ -212,11 +212,9 @@ int YabauseInit(yabauseinit_struct *init)

@@ -7,7 +7,7 @@
 # after a save no longer frees the backup RAM the game goes on using. A write that fails (a full or read-only folder) is
 # logged once and tried again when the game next changes the backup RAM and at unload, not every frame.
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 691e55e..19aa4f9 100644
+index dc815c63..13a06bf0 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
 @@ -13,6 +13,7 @@
@@ -18,7 +18,7 @@ index 691e55e..19aa4f9 100644
  #endif
  
  #include <libretro.h>
-@@ -1145,6 +1146,56 @@ static bool disk_load_list(const char *path)
+@@ -1171,6 +1172,56 @@ static bool disk_load_list(const char *path)
     return true;
  }
  
@@ -75,19 +75,19 @@ index 691e55e..19aa4f9 100644
  void retro_init(void)
  {
     struct retro_log_callback log;
-@@ -1172,9 +1223,8 @@ void retro_init(void)
+@@ -1198,9 +1249,8 @@ void retro_init(void)
        strncpy(g_save_dir, dir, sizeof(g_save_dir));
     }
  
 -   char save_dir[PATH_MAX];
--   snprintf(save_dir, sizeof(save_dir), "%s%cyabasanshiro%c", g_save_dir, slash, slash);
+-   join_path(save_dir, sizeof(save_dir), g_save_dir, "yabasanshiro");
 -   path_mkdir(save_dir);
 +   if (g_save_dir[0])
 +      path_mkdir(g_save_dir);
  
     if (environ_cb(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, NULL))
        libretro_supports_bitmasks = true;
-@@ -1220,7 +1270,7 @@ bool retro_load_game_common()
+@@ -1246,7 +1296,7 @@ bool retro_load_game_common()
     yinit.buppath                   = bup_path;
     yinit.use_new_scsp              = 1;
     yinit.scsp_sync_count_per_frame = 1;
@@ -96,11 +96,11 @@ index 691e55e..19aa4f9 100644
     yinit.scsp_main_mode            = 0;
     yinit.videoformattype           = VIDEOFORMATTYPE_NTSC;
     yinit.video_filter_type         = 0;
-@@ -1298,7 +1348,14 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1324,7 +1374,16 @@ bool retro_load_game(const struct retro_game_info *info)
        log_cb(RETRO_LOG_WARN, "HLE bios is enabled, this is for debugging purpose only, expect lots of issues\n");
     }
  
--   snprintf(bup_path, sizeof(bup_path), "%s%cyabasanshiro%cbackup.bin", g_save_dir, slash, slash);
+-   join_path(bup_path, sizeof(bup_path), g_save_dir, "yabasanshiro/backup.bin");
 +   /* Each game keeps its own backup RAM (the console's 32 KB, 64 KB in the core's layout), named after the content (an
 +    * .m3u's name for every disc of the game), so it moves, syncs and is deleted with the game like other consoles'
 +    * battery saves. The core only reads it; bup_sync writes it. */
@@ -108,11 +108,13 @@ index 691e55e..19aa4f9 100644
 +   bup_failing = false;
 +   char content_name[PATH_MAX];
 +   extract_basename(content_name, info->path, sizeof(content_name));
-+   snprintf(bup_path, sizeof(bup_path), "%s%c%s.bkr", g_save_dir, slash, content_name);
++   char bup_name[PATH_MAX + 4];
++   snprintf(bup_name, sizeof(bup_name), "%s.bkr", content_name);
++   join_path(bup_path, sizeof(bup_path), g_save_dir, bup_name);
  
     struct retro_input_descriptor desc[] = {
        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,  "D-Pad Left" },
-@@ -1547,6 +1604,10 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
+@@ -1573,6 +1632,10 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
  
  void retro_unload_game(void)
  {
@@ -123,7 +125,7 @@ index 691e55e..19aa4f9 100644
     if (!renderer_running)
        VIDCore->Init();
     YabauseDeInit();
-@@ -1640,6 +1701,8 @@ void retro_run(void)
+@@ -1666,6 +1729,8 @@ void retro_run(void)
     if(PERCore)
        PERCore->HandleEvents();
  
@@ -133,7 +135,7 @@ index 691e55e..19aa4f9 100644
     if(!one_frame_rendered)
        video_cb(NULL, current_width, current_height, 0);
 diff --git a/yabause/src/yabause.c b/yabause/src/yabause.c
-index 74a542d..d408bc2 100644
+index 74a542d2..d408bc2d 100644
 --- a/yabause/src/yabause.c
 +++ b/yabause/src/yabause.c
 @@ -461,7 +461,7 @@ void YabFlushBackups(void)

@@ -5,7 +5,7 @@
 # tray, closing it puts the selected disc in, as when swapping on a console. Closing on the empty tray, or on a disc the
 # CD block cannot open, fails and the tray stays open.
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 4c5acbd6..cd81cc7a 100644
+index 99be353c..dc815c63 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
 @@ -11,6 +11,9 @@
@@ -18,7 +18,7 @@ index 4c5acbd6..cd81cc7a 100644
  
  #include <libretro.h>
  
-@@ -671,7 +674,7 @@ void retro_get_system_info(struct retro_system_info *info)
+@@ -678,7 +681,7 @@ void retro_get_system_info(struct retro_system_info *info)
     info->library_version  = "v" VERSION GIT_VERSION;
     info->need_fullpath    = true;
     info->block_extract    = true;
@@ -27,7 +27,7 @@ index 4c5acbd6..cd81cc7a 100644
  }
  
  void check_variables(void)
-@@ -940,6 +943,214 @@ static void extract_basename(char *buf, const char *path, size_t size)
+@@ -960,6 +963,214 @@ static void extract_basename(char *buf, const char *path, size_t size)
        *ext = '\0';
  }
  
@@ -242,7 +242,7 @@ index 4c5acbd6..cd81cc7a 100644
  void retro_init(void)
  {
     struct retro_log_callback log;
-@@ -977,6 +1188,13 @@ void retro_init(void)
+@@ -997,6 +1208,13 @@ void retro_init(void)
     environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
  
     environ_cb(RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS, &serialization_quirks);
@@ -256,7 +256,7 @@ index 4c5acbd6..cd81cc7a 100644
  }
  
  bool retro_load_game_common()
-@@ -1051,7 +1269,12 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1071,7 +1289,12 @@ bool retro_load_game(const struct retro_game_info *info)
           break;
     }
  
@@ -267,10 +267,10 @@ index 4c5acbd6..cd81cc7a 100644
 +      return false;
 +   }
 +   snprintf(full_path, sizeof(full_path), "%s", disk_paths[disk_index]);
-    snprintf(bios_path, sizeof(bios_path), "%s%csaturn_bios.bin", g_system_dir, slash);
+    join_path(bios_path, sizeof(bios_path), g_system_dir, "saturn_bios.bin");
     if (does_file_exist(bios_path) != 1)
     {
-@@ -1333,6 +1556,9 @@ void retro_unload_game(void)
+@@ -1353,6 +1576,9 @@ void retro_unload_game(void)
     if (!renderer_running)
        VIDCore->Init();
     YabauseDeInit();
