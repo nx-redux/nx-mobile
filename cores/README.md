@@ -62,7 +62,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | prboom | libretro/libretro-prboom | 4849268e7342494193f2bbf2d0128a751cf58da7 | ndk-build (+ `prboom.wad`; 3.4 MB stripped) | 0:05 |
 | gpsp | libretro/gpsp | 5819380c2ffb0900219d700a382ee68c464ebb99 | ndk-build (dynarec, patched; link) | 0:12 |
 | pcsx_rearmed | libretro/pcsx_rearmed | e18c57469424764a191275868fa292da5899cb42 | ndk-build (dynarec, `USE_LIBRETRO_VFS=1`, patched: enhanced resolution mid-game) | 0:10 |
-| swanstation | libretro/swanstation | 631f0fb31b809e0f889d7c551fe695788e39c1d3 | cmake (GLES/Vulkan HW renderer, patched) | 0:12 |
+| swanstation | libretro/swanstation | c79458aa0b1ec2b19705e4d1f2a9971db9b2590e | cmake (GLES/Vulkan HW renderer, patched) | 0:12 |
 | picodrive | irixxxx/picodrive | f19ca59df9b8a10540619f28bfb46d26c8aae8e7 | ndk-build (SH2 dynarec, patched; 1.7 MB stripped) | 1:16 |
 | gearcoleco | drhelius/Gearcoleco | cc4bea36410d185f97a706f78caf0a96b2d59095 (1.8.2) | ndk-build (`platforms/libretro`; 0.9 MB stripped) | 0:10 |
 | fbneo | libretro/FBNeo | 7d4e059d77e13316ae69445082176d246c066e8f | ndk-build (`src/burner/libretro`, patched: state size check; + `system/fbneo/`; 77.7 MB stripped) | 0:28 |

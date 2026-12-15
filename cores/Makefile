@@ -321,7 +321,7 @@ pcsx_rearmed_FLAGS = USE_LIBRETRO_VFS=1
 # zero (Tekken 3 SLPS-01300) opens as one data track (PCSX-ReARMed's fallback), sized from its block table; save states
 # are unchanged by it.
 swanstation_REPO = https://github.com/libretro/swanstation
-swanstation_HASH = 631f0fb31b809e0f889d7c551fe695788e39c1d3
+swanstation_HASH = c79458aa0b1ec2b19705e4d1f2a9971db9b2590e
 swanstation_LICENSE = LICENSE
 swanstation_KIND = cmake
 swanstation_ARTIFACT = swanstation_libretro_android.so
