@@ -41,7 +41,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | core | repo | commit | kind | build time (M-series Mac, clean) |
 |---|---|---|---|---|
 | gambatte | libretro/gambatte-libretro | 77f2567d718b8973d02caa2daa8dce4953faf811 | ndk-build (patched: link) | 0:05 |
-| fceumm | libretro/libretro-fceumm | e0f3086a8104f8fbbe49a2615b10401504a9533f | ndk-build (patched: FDS disk flip) | 0:06 |
+| fceumm | libretro/libretro-fceumm | fb919fb6fa881aaa6279b765d480220579e5c606 | ndk-build (patched: FDS disk flip) | 0:06 |
 | snes9x | libretro/snes9x | fae2fea08f74180759ef540ee94259213f503480 | ndk-build (patched: cheat codes, MSU-1 folder) | 0:15 |
 | genesis_plus_gx | libretro/Genesis-Plus-GX | 51348f65738b0c75f4b8b4488fbc67645e3769af | ndk-build (patched: cheat codes) | 0:07 |
 | mgba | libretro/mgba | 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6 | cmake (patched: real link cable, pair mode) | 0:09 |

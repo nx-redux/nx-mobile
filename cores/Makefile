@@ -89,7 +89,7 @@ gambatte_BUILD_PATH = libgambatte/libretro
 # transfer at once from the cached SB byte; without it link-heavy games stutter on both sides). The wire is unchanged.
 
 fceumm_REPO = https://github.com/libretro/libretro-fceumm
-fceumm_HASH = e0f3086a8104f8fbbe49a2615b10401504a9533f
+fceumm_HASH = fb919fb6fa881aaa6279b765d480220579e5c606
 fceumm_LICENSE = Copying src/ntsc/license.txt
 # patches/fceumm.patch: the FDS disk in one L press (eject, then the next side in a second later; L with the drive empty
 # puts the next side in), its pending flip kept in save states.
