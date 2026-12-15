@@ -50,7 +50,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | ppsspp | hrydgard/ppsspp | 30ac244e064748164c2ea4a135a597761aa1ab63 (v2.0) | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
 | race | libretro/race | c7810dd7f172827bfa2004813bc000b13786636b | ndk-build (patched: old states) | 0:04 |
 | mednafen_pce_fast | libretro/beetle-pce-fast-libretro | 2de1ce1c3f237b161c126c54ba407990bb86d1e9 | ndk-build (patched: cheat codes) | 0:05 |
-| mednafen_vb | libretro/beetle-vb-libretro | d5ae54c8e23b573a3b34e888b2d48a588027e92c | ndk-build | 0:03 |
+| mednafen_vb | libretro/beetle-vb-libretro | 3d8052cfee21bf3987545edc684c37f150155d4f | ndk-build | 0:03 |
 | handy | libretro/libretro-handy | bc55d462f0b2d6b073ea93dc552ebd73cec60fd1 | ndk-build | 0:03 |
 | stella2014 | libretro/stella2014-libretro | 7d1361e407e63f29e52892655069e5fb4096e691 | ndk-build (patched: old states) | 0:06 |
 | prosystem | libretro/prosystem-libretro | 8a88014287c7a01cd568067e5a557d0a2b2a051f | ndk-build | 0:03 |
