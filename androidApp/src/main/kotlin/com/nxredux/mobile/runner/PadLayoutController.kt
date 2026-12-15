@@ -9,6 +9,7 @@ import android.view.InputDevice
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.window.layout.WindowMetricsCalculator
@@ -123,7 +124,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     var cutoutTop = 0   // current top display-cutout inset, px (0 in landscape: the cutout is on a side)
 
     // The bare buttons' alpha (Pad Opacity), in landscape and portrait alike ([syncBareAlpha]).
-    val padLandscapeAlpha = mutableStateOf(FrontendSettings().padLandscapeAlpha)
+    val padLandscapeAlpha = mutableFloatStateOf(FrontendSettings().padLandscapeAlpha)
     // The portrait pad's palette (Settings → Appearance → Pad theme), read once per game: it is set from the menu, not in-game.
     private val padTheme by lazy { host.settings.padTheme }
     /** Appearance → Pad skin: Off, no skin, the game full screen under the skin's see-through buttons ([bareView]). */
@@ -580,7 +581,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
 
     /** The bare buttons' opacity, in landscape and portrait: solid while the picture clears them ([overlayClear]), else Pad Opacity. */
     private fun syncBareAlpha() {
-        bareView?.bareAlpha = if (overlayClear.value) 1f else padLandscapeAlpha.value
+        bareView?.bareAlpha = if (overlayClear.value) 1f else padLandscapeAlpha.floatValue
     }
 
     /** The bare view changed size: placed again for it, or laid out again whole if nothing fits now. */
