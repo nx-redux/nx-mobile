@@ -60,7 +60,6 @@ Settings and setup screenshots retaken on the Nova.
 
 - [ ] Regular weight on the Nova: Settings section words, in-game menu option words, the keyboard, the game info
       panel's description, dialog descriptions.
-- [ ] nx-redux-docs: app drawer page (Hide app, X / Y, the icons) + a screenshot.
 
 ## Notifications on the panel colour (feat/notification-panel): checks owed
 
@@ -71,30 +70,13 @@ Checked on the Nova: the layout tip on the panel ground with the larger padding,
 - [ ] The menu pages' notice line (e.g. "Library rescanned") on the panel ground.
 - [ ] Docs screenshots showing an in-game toast or the layout tip, if any: retake on the Fold.
 
-## PPSSPP 2.0 (chore/ppsspp-2.0): matching changes owed
-
-Checked on the Nova (Vulkan): an auto state saved by the old pin loads and plays on, a v2.0 state saves and resumes,
-60 fps, two cheats kept at once (0011), a 3x to 1x Rendering Resolution change redraws at once (0013). Nova + Fold
-(`psp_cable.py`, Tekken 6): the battle lobby meets over the Wi-Fi and over the cable, and after a pull both log in
-again and meet over the Wi-Fi; replug and idle pass. Still failing as on the old pin: `late` (see PSP ad hoc
-over the USB cable).
-
-- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR. Its patch 0005 goes (v2.0's
-      retro_run resumes a paused emu thread itself); the other nine apply. Needs a GCC 8.3 build in its toolchain.
-- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` once merged.
-- [ ] `psp_cable.py`: with only the switch phone's USB data off, the host still sees the cable (it is a USB device on
-      the other phone's power), so `nocable` holds for it on the host and `pull` sees no `cable none` there (it moves
-      to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
-
-## Arcade logo (feat/arcade-logo): checks and matching changes owed
+## Arcade logo (feat/arcade-logo): checks owed
 
 Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
 (nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
 
 - [ ] Nova, still to look at: Consoles Grid / List / Backdrop layouts, the game panel and the top picture (dual-screen
       attachment was off).
-- [ ] Docs screenshots still showing the Final Burn Neo logo, retake on the Fold after this merges:
-      `consoles-carousel-vertical.webp`, `consoles-carousel.webp`, `consoles-grid.webp` (and the main-menu.md caption).
 
 ## FBNeo 7d4e059d (chore/fbneo-7d4e059d): release notes owed
 
@@ -184,7 +166,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
       a stored Backdrop / Carousel style (the Layout panel, its Art type rows and the Backdrop switch pick up the old choice).
 - [ ] Docs (nx-redux-docs): Layouts, Layout panel, Art type, Backdrop, Grid Landscape art.
 - [ ] Layouts onboarding pictures re-captured, including a Landscape Grid one.
-- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; it still lists symbols the Layout panel work renamed or removed.
 - [ ] Change art refresh for SAF (`content://`) homes and extras: a pick over the same name keeps its ref, so the old
       picture stays in the memory cache (the `?v=` stamp covers `file://` only; a stamped content uri would need the
       mapper to strip the query).
@@ -211,16 +192,14 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] Small-screen cut-out Carousel: the caption takes the new selection's width at once while the row still slides.
 - [ ] Games tab with Page title off: nothing shows a game's console now that its rows carry no console tag.
 - [ ] Docs (nx-redux-docs): the main menu Layout panel, small-screen layouts (Carousel, Grid, Layout icon alone).
-- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate after this branch too.
+- [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; unchanged since #291, it still lists symbols the Layout
+      panel and card-size work renamed or removed.
 
-## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks and docs owed
+## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks owed
 
 - [ ] Players tab on the Nova with a second controller: LEFT / RIGHT step a slot's pad, the join note under the rows.
 - [ ] 3DS on the dual screen with Shader Screens Both: the shader preview takes the panel down and its strip sits over
       the touch screen; the Fold's cover / inner split too.
-- [ ] Docs (nx-redux-docs): in-game menu Achievements tab (details, Locked only, Mute; touch buttons) and Players tab
-      (LEFT / RIGHT, join note); the dual-screen panel's Shader row (picker alone, no preview but DS / 3DS Both), its
-      tappable achievements with Back; the Shaders page showing Shader Input and Shader Screens without a shader.
 
 ## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
 
@@ -243,8 +222,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
       the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
       (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
 - [ ] Layouts pictures `onboarding_games_carousel*` re-captured with square cards, only after the user's device review.
-- [x] Docs (nx-redux-docs): Artwork pages (TheGamesDB gone, SteamGridDB key, SteamGridDB art, Reset artwork by kind,
-      Optimize images) in docs #119; Change art tabs, Which game is this? and Delete in docs #118.
 - [ ] Docs pictures: a new Artwork Settings picture (removed in docs #119), the first-setup Fetch artwork picture (still
       shows a TheGamesDB row), and the docs Carousel pictures re-captured after the device review.
 - [ ] Minor follow-ups from review: the Fetch missing count can exceed what a bulk run queues (counts ignore deleted
@@ -341,10 +318,10 @@ off. Passed on the Fold: unfold / rotate / refold with the pad skin, no hitch.
   5 s after the last menu screen stops); the same with the dual-screen attachment while an app holds one screen.
 - Home and straight back, then scroll a Grid: pictures refill, generated art is kept (cache/abstract), pads prefetch.
 - The layout rule, each setting toggled on every layout of every tab, a console's list and the Game Switcher, on a
-  handheld and a phone: Page title, Button hints, Extra info, Home stats; touch only versus a controller on a phone
+  handheld and a phone: Page title, Button hints, the Info groups, Home stats; touch only versus a controller on a phone
   (game lists keep the bar's row); two screens: Consoles vertical Carousel keeps its spacing, Games <-> Consoles in List
   keep their rows.
-- Game list Carousel and horizontal Backdrop: Extra info off and two screens never move the selected card.
+- Game list Carousel and horizontal Backdrop: Info toggles off and two screens never move the selected card.
 - Game Switcher, List view: the header's one line, same as a console's list.
 - Fold: a List background larger than the screen through unfold and rotate (no blink); fold and unfold within the
   first second after launch; Appearance -> Pad skin stepped through every pack (memory settles near one pack).
@@ -371,9 +348,9 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] "Pin to Home" / "Unpin from Home" on a game, a tool and an app; none of them with the Home tab hidden
   (Layouts → Home → Visible off).
 - [ ] Emulator from the Games tab, a search and a collection (a Game Boy Advance game): the list stays on the game,
-  no flicker, the choice holds after a restart; the eleven-row collection menu at a large Text size.
-- [ ] Details panel: a game with a wheel only, with a screenshot only, with no screenshot; a large Text size (the
-  facts wrapping beside the box); scrolling the Details tab; the box and wheel after a rotation or an unfold.
+  no flicker, the choice holds after a restart; the eleven-row collection menu.
+- [ ] Details panel: a game with a wheel only, with a screenshot only, with no screenshot; the facts
+  wrapping beside the box; scrolling the Details tab; the box and wheel after a rotation or an unfold.
 - [ ] Details panel after a real sign-out: no Achievements tab, prompt or error; a game with details shows them
   alone; with the panel open, stepping through games not visited yet keeps it open on those with details and closes
   on one without; no achievement count or "Next:" in the captions.
@@ -391,7 +368,7 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Details panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
 - [ ] Details panel's tab row: L / R badges under a pad skin with no controller; nothing on touch alone; a phone
   upright and the Fold's cover screen, where the panel stays under 360 dp.
-- [ ] Games tab hints at a large Text size, upright and with long tab words (fewer than three); Jump taking a free
+- [ ] Games tab hints upright and with long tab words (fewer than three); Jump taking a free
   slot; Search on Home, Tools and a console's list, and Rename, with Button hints on.
 - [ ] Play time in narrow captions: the vertical Carousel and a Grid tile cut "…, 17m 43s total" short.
 - [ ] Game stats in Backdrop and the vertical layouts with a long next goal; the Game Switcher's row in portrait.
@@ -417,8 +394,6 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] Layout menu by d-pad; Home (four); the vertical glyphs' size on a phone.
 - [ ] No touchscreen (TV build): no top-right icons, the Kids Parent icon kept, Recent and Search hints shown.
 - [ ] Layouts pictures: Collections (five) and Consoles with a background picture (three) still show the older look.
-- [ ] Docs (nx-redux-docs): App Settings → NX Settings, the options menu's labels and group names, the layout menu
-  and switcher screenshots, the Details panel, "Today, 3h 16m total", the Games tab's hints.
 
 ## GameCube / Wii Patches tab: device checks owed
 
@@ -446,6 +421,9 @@ Still owed:
 
 - [ ] Quit crash seen once on the Fold: SIGSEGV in PPSSPP's `DrawEngineGLES` constructor under `retro_unload_game`, a quit before the game finished booting behind a USB dialog.
 - [ ] After a pull, both phones re-enter the lobby and meet over the Wi-Fi (not run: the phones were on different subnets).
+- [ ] `psp_cable.py`: with only the switch phone's USB data off, the host still sees the cable (it is a USB device on
+      the other phone's power), so `nocable` holds for it on the host and `pull` sees no `cable none` there (it moves
+      to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
 - [ ] From review, not seen on a device: the Wi-Fi lost mid-game is never told to the runner (`LaunchPipeline` `onLost` only clears `pspWifi`; `pspWifiUpdate` sends nothing for no address), so with a cable coming the election may serve alone on the old Wi-Fi address after the hold.
 
 ## Skin review pass (DS / 3DS SWAP in the strip, every device's boxes): device checks owed
@@ -686,17 +664,13 @@ Follow-ups, after #147:
 
 - [ ] More badges ([IndexedGame.badge] is general): from bracketed file-name tags ((Hack), [h], (Homebrew), (Translated), (Beta)/(Proto)) via a small table, a per-game choice in Options (wins over detected ones), or a DAT/ScreenScraper match. One badge per game today. Tag table + per-game Badge merged #196 (phone-checked on the AYANEO 2026-11-23); DAT/ScreenScraper source and arcade titles owed.
 
-## PS2: ARMSX2 nightly-20261114 with LTO and upstream's profile (PR #152)
+## PS2 (ARMSX2 3.0.3): device checks owed
 
-Measured 2026-11-15, Budokai Tenkaichi 3 battle state: AYANEO (Mali-G76) 22–28 fps on OpenGL ES with the old pin →
-55–58 fps on Vulkan at native resolution, 38 fps at 2x; Nova (God of War II) unchanged. The official ARMSX2 app on the
-AYANEO holds 60 fps at 1x and 2x on Vulkan with the malisx2 driver, 30–34 fps on OpenGL.
+Device checks still owed (the areas the core patches touch):
 
-Device checks still owed (the areas core patches 0002–0006 touch):
-
-- [ ] Memory cards: save in game, quit, relaunch → the save is there; a card from the old pin still loads. (Nova 2026-11-22: card unchanged across quits and a kill; an in-game save needs play to a save point.)
+- [ ] Memory cards: save in game, quit, relaunch → the save is there; a card from an older pin still loads. (Nova 2026-11-22: card unchanged across quits and a kill; an in-game save needs play to a save point.)
 - [ ] Two players: second controller claims port 2 and plays.
-- [ ] 16 KB pages (nx16k): a PS2 game starts and runs on the new pin.
+- [ ] 16 KB pages (nx16k): a PS2 game starts and runs on 3.0.3.
 - [ ] Custom GPU driver on a build with the slang merge (#144): one launch on the Nova with a Turnip package. (Nova 2026-11-22: no driver installed in the dev app.)
 
 Left on the devices (2026-11-16):
@@ -708,7 +682,7 @@ Left on the devices (2026-11-16):
 Checked on the emulator only (GBA game starts, draws, quits; first setup up to Permissions). On real devices:
 
 - [ ] Custom GPU driver: add a package from a zip on Android 9–12 (needs a device on 9–12). Nova passed with Turnip v26.0.0 R8 (2026-11-23).
-- [ ] First setup end to end on a fresh install (text size → permissions → folders → Device Sync step → artwork and
+- [ ] First setup end to end on a fresh install (permissions → folders → Device Sync step → artwork and
       RetroAchievements sign-in → Done); kill the app mid-setup and reopen. (Needs a fresh install.)
 - [ ] Netplay: host advertises over Wi-Fi and over the cable; a second device finds it. Wi-Fi passed (AYANEO found "Mario Kart 64 (192.168.1.13)", 2026-11-22); cable owed.
 
