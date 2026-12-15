@@ -6,10 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.nxredux.mobile.canPostNotifications
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.LaunchActivity
@@ -155,7 +156,7 @@ class AndroidUpdatePlatform(private val app: Context, private val scope: Corouti
     override fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
 
     override fun askInstallPermission() {
-        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${app.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             app.startActivity(intent)
@@ -305,19 +306,19 @@ class AndroidUpdatePlatform(private val app: Context, private val scope: Corouti
 
     override var lastSuccess: Long
         get() = prefs.getLong("last_success", 0L)
-        set(value) { prefs.edit().putLong("last_success", value).apply() }
+        set(value) { prefs.edit { putLong("last_success", value) } }
 
     override var lastFailure: Long
         get() = prefs.getLong("last_failure", 0L)
-        set(value) { prefs.edit().putLong("last_failure", value).apply() }
+        set(value) { prefs.edit { putLong("last_failure", value) } }
 
     override var silenced: String?
         get() = prefs.getString("silenced", null)
-        set(value) { prefs.edit().putString("silenced", value).apply() }
+        set(value) { prefs.edit { putString("silenced", value) } }
 
     override var pendingUpdate: String?
         get() = pendingUpdate(app)
-        set(value) { prefs.edit().putString(PENDING_KEY, value).apply() }
+        set(value) { prefs.edit { putString(PENDING_KEY, value) } }
 
     /**
      * The APK's GET, following redirects here: HttpURLConnection's own following keeps the scheme but goes to any host,

@@ -1,6 +1,7 @@
 package com.nxredux.mobile.kids
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationChannel
@@ -12,7 +13,6 @@ import android.content.Intent
 import android.content.ComponentName
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +20,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.nxredux.mobile.canPostNotifications
 import com.nxredux.mobile.LaunchActivity
 import com.nxredux.mobile.NotificationIds
@@ -56,7 +57,7 @@ class AndroidKidsPlatform(context: Context) : KidsPlatform {
 
     override fun openExactAlarms() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return   // nothing to grant before Android 12
-        openPage(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${app.packageName}")))
+        openPage(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${app.packageName}".toUri()))
     }
 
     private fun openPage(page: Intent) {
@@ -113,6 +114,7 @@ object AndroidKids {
         get(context)
         platform?.lockNow()
     }
+    @SuppressLint("StaticFieldLeak")   // holds the application context only
     private var platform: AndroidKidsPlatform? = null
 
     /** The menu's notice for the warning while a menu is resumed (set in its onResume, cleared in its onPause); else null. */

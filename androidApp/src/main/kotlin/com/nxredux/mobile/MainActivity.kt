@@ -32,11 +32,13 @@ import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.window.layout.WindowMetricsCalculator
 import com.nxredux.mobile.bios.AndroidBiosIntake
+import com.nxredux.mobile.storage.uri
 import com.nxredux.mobile.test.NxTestApp
 import com.nxredux.mobile.runner.goImmersive
 import com.nxredux.mobile.runner.BiosImport
@@ -258,7 +260,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     /** The home folder's own document, for a picker's starting place; null without a home (or for a file home). */
     private fun homeDocument(): Uri? = settings.treeRef?.takeIf { !FileRefs.isFile(it) }?.let { ref ->
-        runCatching { Uri.parse(ref.value).let { DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it)) } }.getOrNull()
+        runCatching { ref.uri.let { DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it)) } }.getOrNull()
     }
     private var folderOpened: ((Uri?) -> Unit)? = null
     private val openFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> folderOpened?.invoke(uri); folderOpened = null }
@@ -1009,7 +1011,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     override fun pickExtra() = pickExtraTree.launch(initialUri)
     override fun forget(ref: ContentRef) {
         if (FileRefs.isFile(ref)) return   // a path holds no grant to release
-        val uri = Uri.parse(ref.value)
+        val uri = ref.uri
         runCatching { contentResolver.releasePersistableUriPermission(uri, SafTree.RW) }
         runCatching { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
@@ -1031,7 +1033,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * open) the browser's own page; no browser at all: nothing happens.
      */
     private fun openLink(url: String) {
-        val uri = Uri.parse(url)
+        val uri = url.toUri()
         val tab = CustomTabsClient.getPackageName(this, emptyList())?.let {
             val black = CustomTabColorSchemeParams.Builder().setToolbarColor(android.graphics.Color.BLACK)
                 .setNavigationBarColor(android.graphics.Color.BLACK).build()

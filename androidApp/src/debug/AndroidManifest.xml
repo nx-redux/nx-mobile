@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only: the adb test hooks (NxTestReceiver, or NxTestActivity where broadcasts are dropped), exported so adb reaches them; and
      cleartext to localhost, for testing the updater against a local feed (-PnxUpdateFeed). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application android:networkSecurityConfig="@xml/network_security_config">
         <receiver
             android:name="com.nxredux.mobile.test.NxTestReceiver"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedReceiver" />
         <!-- GAME_STOP's second half: the game runs in the game process. -->
         <receiver
             android:name="com.nxredux.mobile.test.NxGameStopReceiver"

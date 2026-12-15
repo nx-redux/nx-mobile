@@ -1,7 +1,6 @@
 package com.nxredux.mobile.storage
 
 import android.content.Context
-import android.net.Uri
 import android.provider.DocumentsContract
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.library.RomsSource
@@ -74,7 +73,7 @@ class AndroidStorageUpgrade(context: Context) : StorageUpgradePlatform {
     override suspend fun adoptPickerHome(old: ContentRef, into: ContentRef?): ExtraFolder? = withContext(Dispatchers.IO) {
         val saf = SafTree(app.contentResolver)
         val source = AndroidRomsSources.of(app)
-        val tree = saf.treeOf(Uri.parse(old.value))
+        val tree = saf.treeOf(old.uri)
         // Gone for good: no grant left, or the folder deleted. Nothing to adopt, so the upgrade goes on without it.
         if (app.contentResolver.persistedUriPermissions.none { it.uri == tree && it.isReadPermission }) return@withContext null
         if (source.isOffline(old)) throw IOException("the old home's storage is not mounted")
@@ -112,7 +111,7 @@ class AndroidStorageUpgrade(context: Context) : StorageUpgradePlatform {
                 try {
                     dest.parentFile?.mkdirs()
                     val part = File(into, "${e.name}.part")
-                    val written = app.contentResolver.openInputStream(Uri.parse(e.ref.value))?.use { input -> part.outputStream().use { input.copyTo(it) } } ?: -1L
+                    val written = app.contentResolver.openInputStream(e.ref.uri)?.use { input -> part.outputStream().use { input.copyTo(it) } } ?: -1L
                     if (!safCopyComplete(written, e.sizeBytes) || !part.renameTo(dest)) { part.delete(); throw IOException("copy of ${e.name} failed") }
                     e.lastModified?.let { dest.setLastModified(it) }
                     copied += dest

@@ -19,6 +19,7 @@ import android.util.DisplayMetrics
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import com.nxredux.mobile.ui.TopScreenAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,7 +61,7 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
         val c = component(id) ?: return@withContext null
         runCatching {
             val drawable = launcherIcon(c)
-            val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, ICON_PX, ICON_PX)
             drawable.draw(Canvas(bitmap))
             bitmap.asImageBitmap()
@@ -86,7 +87,7 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
             val (alpha, frame) = shapes.firstNotNullOfOrNull { a -> IconSilhouette.frame(a, SHAPE_PX)?.let { a to it } } ?: return@runCatching null
             val shape = Bitmap.createBitmap(IntArray(alpha.size) { (alpha[it] shl 24) or 0xFFFFFF }, SHAPE_PX, SHAPE_PX, Bitmap.Config.ARGB_8888)
             // Alpha alone (a quarter of ARGB's memory): the tile tints it, and the drawer's icons stay cached for the session.
-            val out = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ALPHA_8)
+            val out = createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ALPHA_8)
             val k = ICON_PX / frame.side
             val fit = Matrix().apply { setTranslate(-frame.x, -frame.y); postScale(k, k) }
             Canvas(out).drawBitmap(shape, fit, Paint(Paint.FILTER_BITMAP_FLAG))
@@ -102,7 +103,7 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
      * their middle: that square's [SHAPE_PX] pixels.
      */
     private fun layerPixels(vararg layers: Drawable?): IntArray {
-        val bitmap = Bitmap.createBitmap(SHAPE_PX, SHAPE_PX, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(SHAPE_PX, SHAPE_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         for (layer in layers) layer?.run { setBounds(-SHAPE_PX / 4, -SHAPE_PX / 4, SHAPE_PX + SHAPE_PX / 4, SHAPE_PX + SHAPE_PX / 4); draw(canvas) }
         return IntArray(SHAPE_PX * SHAPE_PX).also { bitmap.getPixels(it, 0, SHAPE_PX, 0, 0, SHAPE_PX, SHAPE_PX); bitmap.recycle() }

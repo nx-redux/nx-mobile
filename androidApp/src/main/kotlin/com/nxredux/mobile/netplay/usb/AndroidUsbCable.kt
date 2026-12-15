@@ -1,5 +1,6 @@
 package com.nxredux.mobile.netplay.usb
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -40,6 +41,7 @@ import kotlin.coroutines.resume
 
 /** The process's one cable: the link outlives the Netplay sheet and runs under the game until the game screen stops it. */
 object UsbCables {
+    @SuppressLint("StaticFieldLeak")   // holds the application context only
     @Volatile private var cable: AndroidUsbCable? = null
     fun get(context: Context): AndroidUsbCable = cable ?: synchronized(this) { cable ?: AndroidUsbCable(context).also { cable = it } }
 }

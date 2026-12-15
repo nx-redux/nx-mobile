@@ -196,6 +196,7 @@ abstract class KeepAliveService<P> : Service() {
         // inactive update in between never stops it before startForeground (a crash on API 28+).
         state.starting = false
         try {
+            @SuppressLint("InlinedApi")   // ServiceCompat drops the type below Android 10
             ServiceCompat.startForeground(this, notificationId, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } catch (e: Exception) {
             NxLog.w(state.tag, "could not enter the foreground (${e::class.java.simpleName})")

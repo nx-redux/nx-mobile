@@ -26,9 +26,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- USB Cable netplay: the phone as USB host for a handheld or another phone (optional: the row hides without it). -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    <!-- The on-screen pad and the pad layout editor are touch. Android already assumes a touchscreen; stated so it stays
-         required (a TV or touchless device cannot install). -->
-    <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
+    <!-- Touch is used (the on-screen pad, the pad layout editor) but not required: a controller-only device may install. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -112,6 +111,7 @@
             android:process=":game"
             android:exported="false"
             android:screenOrientation="fullUser"
+            tools:ignore="DiscouragedApi"
             android:launchMode="singleTop"
             android:taskAffinity="${applicationId}.game"
             android:autoRemoveFromRecents="true"

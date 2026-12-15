@@ -1,7 +1,6 @@
 package com.nxredux.mobile.storage
 
 import android.content.ContentResolver
-import android.net.Uri
 import com.nxredux.mobile.runner.ContentRef
 import java.io.File
 import java.io.FileInputStream
@@ -33,9 +32,9 @@ interface ImportTree {
 class SafImportTree(private val saf: SafTree) : ImportTree {
     private fun SafTree.SafEntry.toEntry() = TreeEntry(ContentRef(uri.toString()), name, isDirectory, size, lastModified)
 
-    override fun list(dir: ContentRef): List<TreeEntry> = saf.listChildren(Uri.parse(dir.value)).map { it.toEntry() }
-    override fun child(dir: ContentRef, name: String): TreeEntry? = saf.child(Uri.parse(dir.value), name)?.toEntry()
-    override fun openRead(file: ContentRef): InputStream? = saf.openRead(Uri.parse(file.value))
+    override fun list(dir: ContentRef): List<TreeEntry> = saf.listChildren(dir.uri).map { it.toEntry() }
+    override fun child(dir: ContentRef, name: String): TreeEntry? = saf.child(dir.uri, name)?.toEntry()
+    override fun openRead(file: ContentRef): InputStream? = saf.openRead(file.uri)
 }
 
 /** The file system under All files access; refs are file refs ([FileRefs]). An unreadable folder fails its listing. */

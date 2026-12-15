@@ -5,4 +5,8 @@
     <issue id="RestrictedApi">
         <ignore regexp="ComponentActivity\.dispatchKeyEvent" />
     </issue>
+    <!-- Cores and the runner are built for arm64-v8a only. -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+    <!-- targetSdk follows Google Play's required level, raised with its own device checks. -->
+    <issue id="OldTargetApi" severity="ignore" />
 </lint>

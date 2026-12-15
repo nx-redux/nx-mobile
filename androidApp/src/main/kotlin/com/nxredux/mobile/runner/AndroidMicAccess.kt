@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.core.content.edit
 import com.nxredux.mobile.settings.Prefs
 
 /**
@@ -25,7 +26,7 @@ class AndroidMicAccess(private val activity: Activity, private val askedInGame: 
         val prefs = Prefs.open(activity, PREFS)
         val asked = prefs.getBoolean(ASKED, false) || askedInGame()
         if (!asked || activity.shouldShowRequestPermissionRationale(PERMISSION)) {
-            prefs.edit().putBoolean(ASKED, true).apply()
+            prefs.edit { putBoolean(ASKED, true) }
             prompt()
         } else {
             val page = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))

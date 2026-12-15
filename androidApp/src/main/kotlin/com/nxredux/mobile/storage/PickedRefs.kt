@@ -1,7 +1,6 @@
 package com.nxredux.mobile.storage
 
 import android.content.ContentResolver
-import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import com.nxredux.mobile.runner.ContentRef
@@ -14,11 +13,11 @@ internal object PickedRefs {
     /** Opens a picked single file: a path with All files access, else a SAF document. */
     fun opener(resolver: ContentResolver, ref: ContentRef): () -> InputStream? {
         val file = if (FileRefs.isFile(ref)) File(FileRefs.path(ref)) else null
-        return { if (file != null) FileInputStream(file) else resolver.openInputStream(Uri.parse(ref.value)) }
+        return { if (file != null) FileInputStream(file) else resolver.openInputStream(ref.uri) }
     }
 
     /** A SAF pick is a tree URI: the walk starts at its root document. A file ref (All files access) is the folder itself. */
-    fun treeStart(root: ContentRef): ContentRef = if (FileRefs.isFile(root)) root else Uri.parse(root.value).let {
+    fun treeStart(root: ContentRef): ContentRef = if (FileRefs.isFile(root)) root else root.uri.let {
         ContentRef(DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it)).toString())
     }
 

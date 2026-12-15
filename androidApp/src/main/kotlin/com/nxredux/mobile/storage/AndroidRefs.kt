@@ -5,10 +5,14 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import com.nxredux.mobile.runner.ContentRef
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+
+/** A content ref's document URI; never for a file ref ([FileRefs]): a path is not a URI. */
+internal val ContentRef.uri: Uri get() = value.toUri()
 
 /**
  * The one place a ROM, a companion or a picked file is opened outside RomsSource: a SAF document through [resolver], a
@@ -22,13 +26,13 @@ class AndroidRefs(private val resolver: ContentResolver?) {
     /** Opens [ref] as a file descriptor in [mode] ("r", "w", "rw", "wt"...); null when there is no resolver for a content ref. */
     fun openFd(ref: ContentRef, mode: String = "r"): ParcelFileDescriptor? {
         fileOf(ref)?.let { return ParcelFileDescriptor.open(it, ParcelFileDescriptor.parseMode(mode)) }
-        return resolver?.openFileDescriptor(Uri.parse(ref.value), mode)
+        return resolver?.openFileDescriptor(ref.uri, mode)
     }
 
     /** Opens [ref] for reading; null when there is no resolver for a content ref. */
     fun openInput(ref: ContentRef): InputStream? {
         fileOf(ref)?.let { return FileInputStream(it) }
-        return resolver?.openInputStream(Uri.parse(ref.value))
+        return resolver?.openInputStream(ref.uri)
     }
 
     /** The file's size; for a document the provider's reported size. Null when unknown, missing or a folder. */
@@ -48,7 +52,7 @@ class AndroidRefs(private val resolver: ContentResolver?) {
         fileOf(ref)?.let { return it.name }
         val r = resolver ?: return null
         return runCatching {
-            r.query(Uri.parse(ref.value), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            r.query(ref.uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
             }
         }.getOrNull()
@@ -57,7 +61,7 @@ class AndroidRefs(private val resolver: ContentResolver?) {
     private fun queryLong(ref: ContentRef, column: String): Long? {
         val r = resolver ?: return null
         return runCatching {
-            r.query(Uri.parse(ref.value), arrayOf(column), null, null, null)?.use { c ->
+            r.query(ref.uri, arrayOf(column), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
             }
         }.getOrNull()

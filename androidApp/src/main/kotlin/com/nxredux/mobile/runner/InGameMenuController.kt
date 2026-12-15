@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import android.content.res.Configuration
 import android.view.Gravity
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
@@ -871,9 +872,10 @@ internal data class MenuFrame(val window: DpSize, val portrait: Boolean, val ski
 internal fun menuFrame(padLayout: PadLayoutController, onSecond: Boolean, secondWindow: DpSize?): MenuFrame {
     val config = LocalConfiguration.current
     val density = LocalDensity.current
+    val container = LocalWindowInfo.current.containerSize
     val glass = if (onSecond) null else padLayout.skinMenuRoom()
     val portrait = DualMenu.menuPortrait(glass, onSecond, config.orientation == Configuration.ORIENTATION_PORTRAIT)
     val window = secondWindow.takeIf { onSecond } ?: glass?.let { g -> with(density) { DpSize(g.width.toDp(), g.height.toDp()) } }
-        ?: DpSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+        ?: with(density) { DpSize(container.width.toDp(), container.height.toDp()) }
     return MenuFrame(window, portrait, glass)
 }

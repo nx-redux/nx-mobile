@@ -22,6 +22,7 @@ import com.nxredux.mobile.storage.SafTree
 import com.nxredux.mobile.storage.TreeImportFiles
 import com.nxredux.mobile.storage.ZipImportFiles
 import com.nxredux.mobile.storage.looksLikeZip
+import com.nxredux.mobile.storage.uri
 import com.swordfish.libretrodroid.NxLog
 import java.io.File
 import java.io.FileInputStream
@@ -160,7 +161,7 @@ class AndroidBiosIntake(
     /** Single documents from the multi-file picker, each under its display name with its size (so games picked are never read). */
     private fun pickedFiles(refs: List<ContentRef>): ImportFiles = object : ImportFiles {
         override fun entries(): Sequence<ImportEntry> = refs.asSequence().map { ref ->
-            val uri = Uri.parse(ref.value)
+            val uri = ref.uri
             val local = if (FileRefs.isFile(ref)) File(FileRefs.path(ref)) else null
             val name = local?.name ?: SafTree(resolver).displayName(uri) ?: uri.lastPathSegment.orEmpty()
             val bytes = local?.length() ?: documentSize(uri)

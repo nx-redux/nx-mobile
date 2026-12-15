@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.drawable.ColorDrawable
 import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.os.Build
@@ -45,6 +44,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.core.graphics.drawable.toDrawable
 import com.nxredux.mobile.ui.nx.symmetricCutoutInset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -1428,7 +1428,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 decor.postOnAnimation {
                     decor.postOnAnimation {
                         if (isDestroyed) return@postOnAnimation
-                        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+                        window.setBackgroundDrawable(android.graphics.Color.BLACK.toDrawable())
                         setTranslucent(false)
                     }
                 }

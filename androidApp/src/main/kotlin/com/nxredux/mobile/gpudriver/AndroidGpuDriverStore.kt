@@ -1,10 +1,10 @@
 package com.nxredux.mobile.gpudriver
 
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.FileRefs
+import com.nxredux.mobile.storage.uri
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -43,7 +43,7 @@ class AndroidGpuDriverStore(
     /** The picked file's bytes; a provider that gives no stream is a read failure ([AndroidGpuDrivers.install] reports it). */
     private fun open(ref: ContentRef): InputStream =
         if (FileRefs.isFile(ref)) FileInputStream(File(FileRefs.path(ref)))
-        else app.contentResolver.openInputStream(Uri.parse(ref.value)) ?: throw IOException("no stream for the picked file")
+        else app.contentResolver.openInputStream(ref.uri) ?: throw IOException("no stream for the picked file")
 
     private companion object {
         const val UNREADABLE = "This package can't be read."
