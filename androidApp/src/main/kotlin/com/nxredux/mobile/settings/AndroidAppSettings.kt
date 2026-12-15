@@ -439,8 +439,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
         /** The app's prefs file (SecondScreens reads its debug switch there too). */
         const val PREFS_NAME = "nx-mobile"
-        private const val KEY_TREE = "tree_uri"
-        private const val KEY_EXTRAS = "extra_folders"
+        internal const val KEY_TREE = "tree_uri"
+        internal const val KEY_EXTRAS = "extra_folders"
         private const val KEY_DEFAULT_TAGS = "default_tags"
         private const val KEY_PAD_SKIN = "pad_skin"
         private const val KEY_PAD_THEME = "pad_theme"
@@ -455,8 +455,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_ANDROID_CONSOLE_APPS = "android_console_apps"
         private const val KEY_ANDROID_NAMES = "android_names"
         private const val KEY_ANDROID_GAMES_ASKED = "android_games_asked"
-        private const val KEY_ALL_FILES_ASKED = "all_files_asked"
-        private const val KEY_MIC_ASKED = "mic_asked"
+        internal const val KEY_ALL_FILES_ASKED = "all_files_asked"
+        internal const val KEY_MIC_ASKED = "mic_asked"
         private const val KEY_MIC_BUTTON_SHOWN = "mic_button_shown"
         // New names when the tips gained the multiplayer line: shown once more to players who had hidden them.
         private const val KEY_LAYOUT_TIP_HIDDEN = "layout_tip_hidden_2"
@@ -536,7 +536,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_GAME_RUMBLE = "game_rumble"
         private const val KEY_DEBUG_LOG = "debug_log"
         private const val KEY_PLAYER_NAME = "player_name"
-        private const val KEY_NDS_MAC_SEED = "nds_mac_seed"
+        internal const val KEY_NDS_MAC_SEED = "nds_mac_seed"
         private const val KEY_CABLE_LINK_DELAY = "cable_link_delay"
         private const val KEY_CABLE_LINK_DELAY_OVERLAY = "cable_link_delay_overlay"
         private const val KEY_ANDROID_KEYBOARD = "android_keyboard"
@@ -544,8 +544,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_KIDS_SCHEDULE = "kids_schedule"
         private const val KEY_KIDS_APPS = "kids_apps"
         private const val KEY_HLE_BIOS_NOTICE_SHOWN = "hle_bios_notice_shown"
-        private const val KEY_KIDS_UNLOCK_UNTIL = "kids_unlock_until"
-        private const val KEY_KIDS_FLAG_HOME = "kids_flag_home"
+        internal const val KEY_KIDS_UNLOCK_UNTIL = "kids_unlock_until"
+        internal const val KEY_KIDS_FLAG_HOME = "kids_flag_home"
         private const val KEY_KIDS_ON_WHEN_HOME = "kids_on_when_home"
         private const val KEY_KIDS_PIN = "kids_pin"
         private const val KEY_SECOND_SCREEN = "second_screen"
@@ -559,18 +559,18 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SAVE_FORMAT = "save_format"
         private const val KEY_STATE_FORMAT = "state_format"
         private const val KEY_USE_EXTRACTED_FILE_NAME = "use_extracted_file_name"
-        private const val KEY_VULKAN_FAILURES = "vulkan_failures"
-        private const val KEY_GPU_DRIVER = "gpu_driver"
-        private const val KEY_GPU_DRIVER_MARKER = "gpu_driver_marker"
-        private const val KEY_GPU_DRIVER_CRASHES = "gpu_driver_crashes"
-        private const val KEY_LAST_LAUNCH_MALI_SYSTEM_VULKAN = "last_launch_mali_system_vulkan"
-        private const val KEY_WIIU_RAM_WARNED = "wiiu_ram_warned"
+        internal const val KEY_VULKAN_FAILURES = "vulkan_failures"
+        internal const val KEY_GPU_DRIVER = "gpu_driver"
+        internal const val KEY_GPU_DRIVER_MARKER = "gpu_driver_marker"
+        internal const val KEY_GPU_DRIVER_CRASHES = "gpu_driver_crashes"
+        internal const val KEY_LAST_LAUNCH_MALI_SYSTEM_VULKAN = "last_launch_mali_system_vulkan"
+        internal const val KEY_WIIU_RAM_WARNED = "wiiu_ram_warned"
         /** The build a Vulkan failure is recorded for: a new release, or a new debug build, tries Vulkan again. */
         private const val APP_VERSION = BuildConfig.VERSION_NAME + "-" + BuildConfig.GIT_COMMIT
         private const val KEY_MENU_ACCENT = "menu_accent"
         private const val KEY_MENU_ACCENT2 = "menu_accent2"
         private const val KEY_SGDB_KEY = "sgdb_api_key"
-        private const val KEY_GAME_TIME_DEVICE = "game_time_device_id"
+        internal const val KEY_GAME_TIME_DEVICE = "game_time_device_id"
     }
 }
 
