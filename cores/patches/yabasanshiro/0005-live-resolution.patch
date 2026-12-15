@@ -2,12 +2,13 @@
 # yabasanshiro_resolution_mode applied only at the next load. A new value now applies between frames: retro_run takes it
 # through retro_set_resolution, the path a game's own resolution change takes (the GL renderer rebuilds its frame buffers
 # at the new size when it next draws). The geometry reports room for the largest mode from the start, and the renderer
-# takes the frontend's current framebuffer every frame, since the frontend remakes it when a larger frame arrives.
+# takes the frontend's current framebuffer at the start of every frame, since the frontend remakes it when a larger frame
+# arrives (upstream's own refresh comes later, after the VDP1 passes have bound it).
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 3a7bd73..6f65ede 100644
+index a5a34791..08176c32 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
-@@ -112,7 +112,7 @@ void retro_set_environment(retro_environment_t cb)
+@@ -110,7 +110,7 @@ void retro_set_environment(retro_environment_t cb)
        { "yabasanshiro_sh2coretype", "SH2 Core (restart); dynarec|interpreter" },
  #endif
        { "yabasanshiro_polygon_mode", "Polygon Mode (restart); perspective_correction|gpu_tesselation|cpu_tesselation" },
@@ -16,7 +17,7 @@ index 3a7bd73..6f65ede 100644
        { "yabasanshiro_rbg_resolution_mode", "RGB resolution mode; original|2x|720p|1080p|Fit_to_emulation" },
  #if !defined(__APPLE__)
        { "yabasanshiro_rbg_use_compute_shader", "RGB use compute shader for RGB; disabled|enabled" },
-@@ -1285,33 +1285,9 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1311,33 +1311,9 @@ bool retro_load_game(const struct retro_game_info *info)
  
     check_variables();
     resolution_mode = g_resolution_mode;
@@ -53,7 +54,7 @@ index 3a7bd73..6f65ede 100644
  
     if (!disk_load_list(info->path))
     {
-@@ -1680,6 +1656,14 @@ void retro_run(void)
+@@ -1707,6 +1683,14 @@ void retro_run(void)
     {
        int prev_multitap[2] = {multitap[0],multitap[1]};
        check_variables();
@@ -68,12 +69,12 @@ index 3a7bd73..6f65ede 100644
        // Unlike Kronos, this core dislike changing tesselation on the fly
        //VIDCore->SetSettingValue(VDP_SETTING_POLYGON_MODE, polygon_mode);
        VIDCore->SetSettingValue(VDP_SETTING_RBG_RESOLUTION_MODE, g_rbg_resolution_mode);
-@@ -1696,6 +1680,11 @@ void retro_run(void)
+@@ -1723,6 +1707,11 @@ void retro_run(void)
           DisableAutoFrameSkip();
     }
  
 +   /* The frontend's framebuffer can be remade between frames (it grows for a larger frame, as after a raise of the
-+    * resolution mode); the renderer draws to the current one. */
++    * resolution mode). YglRender takes the current one, but the VDP1 passes bind it earlier in the frame. */
 +   if (renderer_running && _Ygl)
 +      _Ygl->default_fbo = YuiGetFB();
 +

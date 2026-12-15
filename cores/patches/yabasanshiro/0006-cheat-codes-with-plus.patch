@@ -5,10 +5,10 @@
 # typed "1606CE28 0064" codes still work) and each address/value pair added on its own; a malformed pair is skipped
 # and logged. A disabled cheat is no longer added.
 diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
-index 6f65ede..e2d1156 100644
+index 08176c32..e58bd08e 100644
 --- a/yabause/src/libretro/libretro.c
 +++ b/yabause/src/libretro/libretro.c
-@@ -917,14 +917,64 @@ void retro_cheat_reset(void)
+@@ -924,14 +924,64 @@ void retro_cheat_reset(void)
     CheatClearCodes();
  }
  

@@ -3,7 +3,7 @@
 # games that need more refused to save (Daytona USA asks for 39 blocks). It reports the console's 32 KB, 512 blocks of 64
 # bytes, as the real BIOS does; the 8 MB extended layout is unchanged.
 diff --git a/yabause/src/bios.c b/yabause/src/bios.c
-index 4b919cd..e446ffd 100644
+index 4b919cd9..e446ffd5 100644
 --- a/yabause/src/bios.c
 +++ b/yabause/src/bios.c
 @@ -468,7 +468,8 @@ static u32 GetDeviceStats(u32 device, u32 *size, u32 *addr, u32 *blocksize)
