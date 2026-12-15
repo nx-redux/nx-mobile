@@ -630,7 +630,7 @@
      "key": "reicast_vblank_pacing",
      "label": "Vblank Pacing",
      "labelCategorized": "",
-     "info": "Each frame the frontend runs emulates exactly one vblank, whether or not the game drew. For frontends that pace the core by its frame rate rather than by blocking on audio; without it, loading screens that draw nothing run several vblanks per frame and their sound arrives in bursts. Needs Threaded Rendering disabled.",
+     "info": "Each frame the frontend runs emulates exactly one vblank, whether or not the game drew. For frontends that pace the core by its frame rate rather than by blocking on audio; without it, loading screens that draw nothing run several vblanks per frame and their sound arrives in bursts, and with Threaded Rendering a game drawing at 30 fps runs at double speed.",
      "values": [
       "disabled",
       "enabled"
@@ -2286,6 +2286,6 @@
    ]
   }
  ],
- "soSha256": "5a7ef7ce6516bd46bc4229541961cc745f1e580673fa4f4110a5228ed58f4a8d",
- "probedAt": "2026-11-21"
+ "soSha256": "ebd0c379388da4e9668b57f5b5b7eb73aeda1a0b3efa6f4039cceee5541b7694",
+ "probedAt": "2026-12-15"
 }

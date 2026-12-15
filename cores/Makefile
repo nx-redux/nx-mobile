@@ -384,7 +384,7 @@ fbneo_BUILD_PATH = src/burner/libretro
 # netplay into the libretro core behind -DNX_LIBRETRO_GGPO=ON; the session comes in NX_GGPO_* environment variables
 # read at load. Phones and handhelds play each other, so both sides need the same pin and patch.
 flycast_REPO = https://github.com/flyinghead/flycast
-flycast_HASH = 7adbf3caef251b153e348df3f469a0f35878339d
+flycast_HASH = 3ca60892cc2d852cec41a49f9398ec0cf22ed15b
 flycast_KIND = cmake
 flycast_ARTIFACT = flycast_libretro.so
 flycast_SUBMODULES = --recursive core/deps/libchdr core/deps/tinygettext core/deps/asio \
