@@ -67,7 +67,7 @@ android {
     defaultConfig {
         applicationId = "com.nxredux.mobile"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = nxVersionCode
         versionName = nxVersionName
         ndk { abiFilters += listOf("arm64-v8a") }
