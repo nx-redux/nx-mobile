@@ -66,7 +66,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | picodrive | irixxxx/picodrive | f19ca59df9b8a10540619f28bfb46d26c8aae8e7 | ndk-build (SH2 dynarec, patched; 1.7 MB stripped) | 1:16 |
 | gearcoleco | drhelius/Gearcoleco | cc4bea36410d185f97a706f78caf0a96b2d59095 (1.8.2) | ndk-build (`platforms/libretro`; 0.9 MB stripped) | 0:10 |
 | fbneo | libretro/FBNeo | 7d4e059d77e13316ae69445082176d246c066e8f | ndk-build (`src/burner/libretro`, patched: state size check; + `system/fbneo/`; 77.7 MB stripped) | 0:28 |
-| flycast (DC) | flyinghead/flycast | 7adbf3caef251b153e348df3f469a0f35878339d (master, 93 past v2.7) | cmake (dynarec, GLES3, patched; 6 submodules; 17.2 MB stripped) | 1:15 |
+| flycast (DC) | flyinghead/flycast | 3ca60892cc2d852cec41a49f9398ec0cf22ed15b (master, 93 past v2.7) | cmake (dynarec, GLES3, patched; 6 submodules; 17.2 MB stripped) | 1:15 |
 | yabasanshiro (Saturn) | libretro/yabause | c6de72c08dda71b74648e9e055598cec1a974a11 (yabasanshiro branch) | ndk-build (`yabause/src/libretro`, SH-2 dynarec, GLES3, patched: RAM for achievements, disc swap + m3u, per-game 64 KB backup RAM written through atomically, HLE when forced without a BIOS, live resolution, `+`-joined cheat codes split into pairs, the HLE BIOS's 32 KB backup RAM, save states without `tmpfile`; 1.5 MB stripped) | 0:04 |
 | azahar (3DS) | azahar-emu/azahar | 5f885223e336d9059835cc37255a3999f7dcb042 (2127.1.1) | cmake 3.30.3 (GLES 3.2/Vulkan, patched; ~35 submodules) | |
 | dolphin | libretro/dolphin | 255dd775a7b32dd3f92fb6f82a82d2bcf93f8bc0 (2609b + libretro fixes) | cmake 3.30.3 (LTO, GLES, patched; 34 submodules; + system/dolphin-emu/Sys 14 MB; ~15 MB stripped) | 4:09 |
