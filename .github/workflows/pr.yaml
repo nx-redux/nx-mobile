@@ -28,8 +28,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5.0.0
-        with:
-          submodules: recursive
+
+      # Only the submodules libretrodroid's Gradle file checks for: nothing here builds the native code, and soundtouch's
+      # codeberg clone takes minutes.
+      - name: Checkout submodules
+        run: |
+          git submodule update --init --depth 1 \
+            libretrodroid/src/main/cpp/oboe libretrodroid/src/main/cpp/libretro/libretro-common \
+            libretrodroid/src/main/cpp/rcheevos libretrodroid/src/main/cpp/libchdr \
+            libretrodroid/src/main/cpp/glslang libretrodroid/src/main/cpp/SPIRV-Cross
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -63,14 +70,15 @@ jobs:
           path: ~/.gradle/nx-mobile/misans
           key: misans-2080f37e783eb269129c15f7f40028943fe659c1859efc5ba5f0de4e726c0e62-d6afa946f09bf876e58ec2f784988a68647af9edb77709643f00fa25f183135b
 
-      # The cores are built only by the release workflow: skipCoreCheck lets the app compile without them.
+      # The cores are built only by the release workflow: skipCoreCheck lets the app compile without them. The build cache
+      # (saved by setup-gradle from main's runs) lets a pull request reuse main's results for modules it does not touch.
       - name: Test
         run: >-
-          ./gradlew -PskipCoreCheck :shared:testAndroidHostTest :libretrodroid:testDebugUnitTest
+          ./gradlew --build-cache -PskipCoreCheck :shared:testAndroidHostTest :libretrodroid:testDebugUnitTest
           :androidApp:testGithubDebugUnitTest :androidApp:compilePlayReleaseKotlin
 
       - name: Lint
-        run: ./gradlew -PskipCoreCheck :androidApp:lintGithubDebug :androidApp:lintPlayDebug :libretrodroid:lintDebug
+        run: ./gradlew --build-cache -PskipCoreCheck :androidApp:lintGithubDebug :androidApp:lintPlayDebug :libretrodroid:lintDebug
 
       - name: Upload lint reports
         if: failure()
