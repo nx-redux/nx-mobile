@@ -260,6 +260,10 @@ jobs:
       - name: Test
         run: ./gradlew :shared:testAndroidHostTest :libretrodroid:testDebugUnitTest :androidApp:testGithubDebugUnitTest :androidApp:compilePlayReleaseKotlin
 
+      - name: Lint
+        # Errors fail the release (warnings do not); both flavors, since each has its own source set.
+        run: ./gradlew :androidApp:lintGithubDebug :androidApp:lintPlayDebug :libretrodroid:lintDebug
+
       - name: Build
         env:
           SCREENSCRAPER_DEV_ID: ${{ vars.SCREENSCRAPER_DEV_ID || secrets.SCREENSCRAPER_DEV_ID }}

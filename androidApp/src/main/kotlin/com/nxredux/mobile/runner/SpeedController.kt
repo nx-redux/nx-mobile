@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import android.annotation.SuppressLint
 import com.nxredux.mobile.options.SpeedSettings
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.SpeedControl
@@ -136,6 +137,8 @@ internal class SpeedController(
 
     private fun exitState() { stateDepth--; apply() }
 
+    // Lint sees a repeatOnLifecycle reachable from onStart; the running-tick check keeps it to one coroutine.
+    @SuppressLint("RepeatOnLifecycleWrongUsage")
     private fun syncTick(on: Boolean) {
         if (!on) { tick?.cancel(); tick = null; return }
         if (tick?.isActive == true) return

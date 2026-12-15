@@ -51,8 +51,8 @@ internal fun Activity.windowShape(): WindowShape {
         return WindowShape(metrics.bounds.width(), metrics.bounds.height(), cut.top, dm.density, dm.ydpi)
     }
     val size = Point().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) }
-    val cutout = if (Build.VERSION.SDK_INT >= 28) window?.decorView?.rootWindowInsets?.displayCutout else null
-    return WindowShape(size.x, size.y, cutout?.safeInsetTop ?: 0, dm.density, dm.ydpi)
+    val cutoutTop = if (Build.VERSION.SDK_INT >= 28) window?.decorView?.rootWindowInsets?.displayCutout?.safeInsetTop ?: 0 else 0
+    return WindowShape(size.x, size.y, cutoutTop, dm.density, dm.ydpi)
 }
 
 /** This activity's window's [ScreenClass] ([windowShape]; the class does not change on rotation). */

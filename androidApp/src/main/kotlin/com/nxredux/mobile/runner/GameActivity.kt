@@ -644,7 +644,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (BuildConfig.TEST_HOOKS) { debugGame = java.lang.ref.WeakReference(this); debugStartedAt = System.currentTimeMillis() }
         // Test-hook builds only: a GAME test hook's game runs on a locked test device (NxTestResults.markShowWhenLocked).
         if (BuildConfig.TEST_HOOKS && com.nxredux.mobile.test.NxTestResults.takeShowWhenLocked(this)) {
-            setShowWhenLocked(true); setTurnScreenOn(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true) }
             testAwake = true
         }
         // Cross-fade in from the menu instead of the default slide-from-right: the bottom pad is

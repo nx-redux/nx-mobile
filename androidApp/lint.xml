@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- androidx.core's ComponentActivity marks dispatchKeyEvent @RestrictTo, so lint flags every override and call of
+         the public Activity method through it. -->
+    <issue id="RestrictedApi">
+        <ignore regexp="ComponentActivity\.dispatchKeyEvent" />
+    </issue>
+</lint>
