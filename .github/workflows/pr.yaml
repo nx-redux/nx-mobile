@@ -1,0 +1,83 @@
+name: PR checks
+
+# Unit tests, lint and both flavors' compile on every pull request (and main after a merge): no cores, no signing.
+# pull_request, never pull_request_target: a fork's code runs here without the repository's secrets.
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running check.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # As release.yaml: libretrodroid's externalNativeBuild is configured with these pins.
+  NDK_VERSION: 29.0.14206865
+  CMAKE_VERSION: 3.22.1
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5.0.0
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # As release.yaml: the oboe submodule's sample ships an old wrapper that never runs; the root one is checked below.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: false
+
+      - name: Validate Gradle wrapper
+        run: |
+          VERSION=$(sed -n 's/^distributionUrl=.*gradle-\(.*\)-bin\.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)
+          EXPECTED=$(curl -fsSL "https://services.gradle.org/distributions/gradle-$VERSION-wrapper.jar.sha256")
+          echo "$EXPECTED  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" \
+            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache MiSans
+        # The key is the TTFs' SHA-256s pinned in shared/build.gradle.kts, as in release.yaml.
+        uses: actions/cache@v5
+        with:
+          path: ~/.gradle/nx-mobile/misans
+          key: misans-2080f37e783eb269129c15f7f40028943fe659c1859efc5ba5f0de4e726c0e62-d6afa946f09bf876e58ec2f784988a68647af9edb77709643f00fa25f183135b
+
+      # The cores are built only by the release workflow: skipCoreCheck lets the app compile without them.
+      - name: Test
+        run: >-
+          ./gradlew -PskipCoreCheck :shared:testAndroidHostTest :libretrodroid:testDebugUnitTest
+          :androidApp:testGithubDebugUnitTest :androidApp:compilePlayReleaseKotlin
+
+      - name: Lint
+        run: ./gradlew -PskipCoreCheck :androidApp:lintGithubDebug :androidApp:lintPlayDebug :libretrodroid:lintDebug
+
+      - name: Upload lint reports
+        if: failure()
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: lint-reports
+          path: |
+            androidApp/build/reports/lint-results-*.html
+            libretrodroid/build/reports/lint-results-*.html
+          if-no-files-found: ignore
