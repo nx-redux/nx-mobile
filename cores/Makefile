@@ -111,7 +111,7 @@ genesis_plus_gx_LICENSE = LICENSE.txt core/ntsc/license.txt
 genesis_plus_gx_BUILD_PATH = libretro
 
 mgba_REPO = https://github.com/libretro/mgba
-mgba_HASH = 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6
+mgba_HASH = 0756cfb071bf1031b60777cfa02efa360a015c32
 mgba_LICENSE = LICENSE
 # mgba ships no libretro Android.mk (no jni/ anywhere in the tree). Its libretro
 # core is a CMake target defined in the top-level CMakeLists.txt, gated on
@@ -119,13 +119,15 @@ mgba_LICENSE = LICENSE
 # as a SHARED lib with empty PREFIX -> mgba_libretro.so in the build root.
 # USE_SQLITE3=OFF: the host pkg-config finds the build machine's sqlite3 and mgba adds its
 # -L/usr/lib/x86_64-linux-gnu, so -lm picks up glibc's x86 linker script and lld fails. The core doesn't use it.
+# USE_LIBZIP=OFF USE_MINIZIP=OFF: the same host pkg-config finds Homebrew's libzip, whose header and -lzip can't
+# build for Android, so zip support takes mgba's bundled minizip instead.
 mgba_KIND = cmake
 # Link: patches/mgba/001-sio-lockstep.patch is nx-redux's, the real link cable with a
 # CMakeLists.txt hunk that compiles cores/sio_lockstep in (NX_SIOLS_DIR). The core is then GPL-2.0-or-later (NOTICE.txt).
 # patches/mgba/003-wifi-link.patch adds gpSP's Wireless Adapter and cable protocols (cores/gba_wifi_link, NX_GWL_DIR).
 # patches/mgba/004-pair-cable.patch (phone only) adds pair mode: two GBAs on mGBA's own link cable in one core, for Cable
 # Link over Wi-Fi (host checks: gmake test-pair).
-mgba_FLAGS = -DBUILD_LIBRETRO=ON -DUSE_SQLITE3=OFF -DNX_SIOLS_DIR=$(CURDIR)/sio_lockstep -DNX_GWL_DIR=$(CURDIR)/gba_wifi_link
+mgba_FLAGS = -DBUILD_LIBRETRO=ON -DUSE_SQLITE3=OFF -DUSE_LIBZIP=OFF -DUSE_MINIZIP=OFF -DNX_SIOLS_DIR=$(CURDIR)/sio_lockstep -DNX_GWL_DIR=$(CURDIR)/gba_wifi_link
 mgba_LICENSE_EXTRA = sio_lockstep/NOTICE.txt gba_wifi_link/NOTICE.txt
 mgba_ARTIFACT = mgba_libretro.so
 
