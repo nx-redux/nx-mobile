@@ -42,7 +42,11 @@
          games, and the pad layout editor must hold its shape's orientation there. isGame alone does not count. -->
     <application
         android:name=".NxApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupOnly="true"
+        android:backupAgent=".backup.NxBackupAgent"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:isGame="true"
         android:appCategory="game"

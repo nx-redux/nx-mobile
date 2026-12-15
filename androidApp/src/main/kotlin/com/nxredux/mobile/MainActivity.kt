@@ -859,7 +859,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         stoppedSinceShown = false   // before the hand-over return: the menu is shown from here on
         if (handOverToHome()) return
         val app = applicationContext
-        dataMoveStarter.execute { DataRoot.startIfDue(app) }   // a move held off by a game since killed (cheap once done)
+        dataMoveStarter.execute {
+            DataRoot.startIfDue(app)   // a move held off by a game since killed (cheap once done)
+            com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(app)
+        }
         recordStartedLaunches()   // games that started while the menu was gone (or its process was)
         applyKeepScreenOn()
         if (launching) { launching = false; syncMenuScreen() }   // back from the game (or a launch that never left)
