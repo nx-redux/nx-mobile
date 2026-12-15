@@ -17,6 +17,7 @@
 
 package com.swordfish.libretrodroid
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.RectF
@@ -30,10 +31,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.WindowManager
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.OnLifecycleEvent
 import androidx.lifecycle.coroutineScope
 import com.swordfish.libretrodroid.KtUtils.awaitUninterruptibly
 import com.swordfish.libretrodroid.gamepad.GamepadsManager
@@ -53,10 +53,12 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.properties.Delegates
 
+// Built only in code: it needs its game data, so there is no layout constructor.
+@SuppressLint("ViewConstructor")
 class GLRetroView(
     context: Context,
     private val data: GLRetroViewData,
-) : GLSurfaceView(context), LifecycleObserver {
+) : GLSurfaceView(context), DefaultLifecycleObserver {
 
     var audioEnabled: Boolean by Delegates.observable(true) { _, _, value ->
         LibretroDroid.setAudioEnabled(value)
@@ -407,9 +409,8 @@ class GLRetroView(
         // runs, not under its in-game menu). A view's own flag would hold it whatever the window says.
     }
 
-    @OnLifecycleEvent(Lifecycle.Event.ON_CREATE)
-    fun onCreate(lifecycleOwner: LifecycleOwner) = catchExceptions {
-        lifecycle = lifecycleOwner.lifecycle
+    override fun onCreate(owner: LifecycleOwner) = catchExceptions {
+        lifecycle = owner.lifecycle
         LibretroDroid.setGlDebugOutput(data.glDebugOutput)
         LibretroDroid.setPreferVulkan(data.preferVulkan)
         LibretroDroid.setVulkanSwapchainFrames(data.vulkanSwapchainFrames)
@@ -549,8 +550,7 @@ class GLRetroView(
      * native core and its session must still be released, above all for the GLES relaunch in this same process. Each
      * step's failure is logged only: nothing is left to report it to.
      */
-    @OnLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-    fun onDestroy() {
+    override fun onDestroy(owner: LifecycleOwner) {
         runCatching { LibretroNetplay.linkUnblock() }   // a held GBA link cable must not block the GL thread destroy waits on
             .onFailure { NxLog.e(TAG_LOG, "link unblock on destroy failed", it) }
         runCatching { destroyOnEmulationThread() }.onFailure { NxLog.e(TAG_LOG, "native destroy failed", it) }
@@ -666,6 +666,9 @@ class GLRetroView(
     private fun getDeviceLanguage() = Locale.getDefault().toLanguageTag()
 
     private fun getDefaultRefreshRate(): Float {
+        // The activity's own display: on a foldable that is the cover screen while folded, not the default display.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return context.display.refreshRate
+        @Suppress("DEPRECATION")
         return (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate
     }
 
@@ -752,6 +755,8 @@ class GLRetroView(
      */
     var touchCutoffY: Float = Float.POSITIVE_INFINITY
 
+    // Touches are the game's pointer, not clicks.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent?): Boolean {
         event ?: return true
         when (event.actionMasked) {
@@ -1010,29 +1015,26 @@ class GLRetroView(
     }
 
     // These functions are called only after the GLSurfaceView has been created.
-    private inner class RenderLifecycleObserver : LifecycleObserver {
-        @OnLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        private fun resume() = catchExceptions {
+    private inner class RenderLifecycleObserver : DefaultLifecycleObserver {
+        override fun onResume(owner: LifecycleOwner) = catchExceptions {
             if (!lifecyclePause.onResume()) return@catchExceptions
             LibretroDroid.resume()
-            onResume()
+            this@GLRetroView.onResume()
             isEmulationReady = true
         }
 
-        @OnLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        private fun pause() {
+        override fun onPause(owner: LifecycleOwner) {
             if (lifecyclePause.onPause()) stop()
         }
 
-        @OnLifecycleEvent(Lifecycle.Event.ON_STOP)
-        private fun stopped() {
+        override fun onStop(owner: LifecycleOwner) {
             if (lifecyclePause.onStop()) stop()
         }
 
         private fun stop() = catchExceptions {
             isEmulationReady = false
             LibretroNetplay.linkUnblock()   // a held GBA link cable must not block the GL thread this pause waits on
-            onPause()
+            this@GLRetroView.onPause()
             LibretroDroid.pause()
             runCatching { queueEvent { finishFrameReadPaused() } }
         }

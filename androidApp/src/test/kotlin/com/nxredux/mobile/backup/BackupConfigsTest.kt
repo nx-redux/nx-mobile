@@ -28,7 +28,7 @@ class BackupConfigsTest {
     private fun android(path: String) = File(root, ".userdata/android/$path")
 
     private fun write(f: File, text: String = "x"): File {
-        f.parentFile.mkdirs()
+        f.parentFile?.mkdirs()
         f.writeText(text)
         return f
     }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -816,7 +817,7 @@ internal class DualScreenController(
     /** Its word: Panel while the touch screen shows the game, Game while the panel is flipped up over it. */
     private val boardPillGame = mutableStateOf(false)
     /** How far the board's side groups moved in from the window's edge, px ([com.nxredux.mobile.skin.SkinPlacement.sideIn]): the pill follows. */
-    private val boardPillIn = mutableStateOf(0f)
+    private val boardPillIn = mutableFloatStateOf(0f)
 
     /**
      * On the skin's two-screen board ([boardTouchGlass]) the Panel pill, and the Game pill once the panel is up over the
@@ -827,7 +828,7 @@ internal class DualScreenController(
         val root = findViewById<FrameLayout>(R.id.root)
         if (!on) { boardPillHost?.let { root.removeView(it) }; boardPillHost = null; return }
         boardPillGame.value = boardPanelUp
-        boardPillIn.value = padLayout.skinPlacement()?.sideIn ?: 0f
+        boardPillIn.floatValue = padLayout.skinPlacement()?.sideIn ?: 0f
         if (boardPillHost == null) {
             val theme = panelTheme()
             val view = ComposeView(activity).apply {
@@ -837,7 +838,7 @@ internal class DualScreenController(
                             if (boardPillGame.value) "Game" else "Panel",
                             // as far in from the window's bottom as from its right, the side groups' move in included
                             Modifier.padding(start = 10.dp, top = 10.dp).padding(with(LocalDensity.current) {
-                                val m = 10.dp + boardPillIn.value.toDp()
+                                val m = 10.dp + boardPillIn.floatValue.toDp()
                                 PaddingValues(end = m, bottom = m)
                             }),
                         ) { if (boardPillGame.value) flipPanelDown() else flipPanelUp() }

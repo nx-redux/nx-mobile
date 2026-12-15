@@ -34,6 +34,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -573,8 +574,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     /** [padProfile]'s value, built once per game (and again when the resolved Sega pad changes it); null = not built yet. */
     private var padProfileCache: PadProfile? = null
     /** Bumped whenever [padProfileCache] is dropped, so Compose readers of [padProfile] (the menu's hint glyphs) redraw. */
-    override val padProfileRevision = mutableStateOf(0)
-    override fun dropPadProfile() { padProfileCache = null; padProfileRevision.value++; input.gcClearTriggers() }
+    override val padProfileRevision = mutableIntStateOf(0)
+    override fun dropPadProfile() { padProfileCache = null; padProfileRevision.intValue++; input.gcClearTriggers() }
     /** The on-screen pad's profile for this game's system (its kind, face letters, hidden buttons); the intent's tag, for onCreate's layout. */
     override fun padProfile(): PadProfile =
         padProfileCache ?: PadProfile.forTag(layoutTag(), segaPad, n3dsNew, wiiPad, gameCube = wii.gameCube).also { padProfileCache = it }
@@ -1846,7 +1847,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         wiiuMotion.apply(values)
         speed.configure(SpeedSettings.parse(values, canRewind), canRewind)   // applied once the view exists, and on every row change
         val s = FrontendSettings.parse(values)
-        padLayout.padLandscapeAlpha.value = s.padLandscapeAlpha
+        padLayout.padLandscapeAlpha.floatValue = s.padLandscapeAlpha
         val view = retroView ?: return
         view.resamplingQuality = AudioOptions.qualityOf(values)
         view.audioBufferMs = AudioOptions.bufferMsOf(values, gameTag)   // read when the game's audio starts
