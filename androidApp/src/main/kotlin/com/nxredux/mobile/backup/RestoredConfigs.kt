@@ -23,7 +23,10 @@ object RestoredConfigs {
     }
 
     /** Main process only, off the main thread; returns at once with nothing waiting or no place to put it yet. */
+    @Synchronized
     fun putBackIfDue(context: Context) {
+        // Under the lock: the start-up thread, the menu's resume and the folder pick can all arrive together, and a
+        // second copy would race the first's cleanup.
         if (AppProcess.isGame() || !marker(context).exists()) return
         val tree = AndroidAppSettings(context).treeRef?.value
         val treeDirWritable = tree?.let { ContentRef(it) }?.takeIf { FileRefs.isFile(it) }
