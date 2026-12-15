@@ -195,13 +195,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] `androidApp/src/main/baseline-prof.txt`: regenerate; unchanged since #291, it still lists symbols the Layout
       panel and card-size work renamed or removed.
 
-## In-game Options groups in one column (feat/options-single-column): checks owed
-
-Checked on the Nova (landscape), nx_phone in landscape and nxultra (Fold inner, skin glass).
-- [ ] Docs #124: retake on the real Nova the shots still showing the dimmed Options list beside the page:
-      3ds-console-settings, ds-console-settings, ps2-console-settings, wii-console-settings, wii-frame-skip,
-      button-mapping.
-
 ## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks owed
 
 - [ ] Players tab on the Nova with a second controller: LEFT / RIGHT step a slot's pad, the join note under the rows.
