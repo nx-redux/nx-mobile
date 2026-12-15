@@ -22,8 +22,11 @@ class NxBackupAgent : BackupAgent() {
     override fun onRestore(data: BackupDataInput?, appVersionCode: Int, newState: ParcelFileDescriptor?) = Unit
 
     override fun onFullBackup(data: FullBackupDataOutput?) {
-        runCatching { BackupConfigs.stage(DataRoot.of(this), File(filesDir, STAGING)) }
-            .onFailure { NxLog.w("NxBackupAgent", "staging the emulator settings failed: $it") }
+        // Restaging would replace the restored settings still waiting for a folder with the current (empty) set.
+        if (!RestoredConfigs.isWaiting(this)) {
+            runCatching { BackupConfigs.stage(DataRoot.of(this), File(filesDir, STAGING)) }
+                .onFailure { NxLog.w("NxBackupAgent", "staging the emulator settings failed: $it") }
+        }
         super.onFullBackup(data)
     }
 
@@ -36,6 +39,9 @@ class NxBackupAgent : BackupAgent() {
             cleanup.put.forEach { (key, value) -> putString(key, value) }
         }
         if (File(filesDir, STAGING).walkTopDown().any { it.isFile }) RestoredConfigs.markWaiting(this)
+        // The marker is not restored, so without this the first start races the upgrade check with the data-root thread.
+        runCatching { DataRoot.markIfEmpty(this) }
+            .onFailure { NxLog.w("NxBackupAgent", "marking the storage move done failed: $it") }
     }
 
     companion object {

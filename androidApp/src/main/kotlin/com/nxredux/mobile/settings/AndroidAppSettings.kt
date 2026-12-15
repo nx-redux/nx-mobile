@@ -55,7 +55,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         set(value) {
             prefs.edit { if (value == null) remove(KEY_TREE) else putString(KEY_TREE, value.value) }
             // A restore waits for the folder the user picks here; the put-back checks that on its own thread.
-            if (value != null && !AppProcess.isGame()) Thread({ RestoredConfigs.putBackIfDue(app) }, "restored-configs").start()
+            if (!AppProcess.isGame()) Thread({ RestoredConfigs.putBackIfDue(app) }, "restored-configs").start()
         }
 
     override var extraFolders: List<ExtraFolder>

@@ -35,14 +35,26 @@ object BackupConfigs {
             for (cfg in cfgs) {
                 val target = File(File(dataRoot, "$ANDROID_DIR/${dir.name}"), cfg.name)
                 if (target.exists()) continue
-                copyKeepingTime(cfg, target)
-                count++
+                if (copyAtomically(cfg, target)) count++
             }
         }
         return count
     }
 
     private fun isCoreFolder(name: String) = '-' in name && name != "ra" && name != "sidecars"
+
+    /** A kill mid-copy must not leave a cut-off file under the real name: later runs skip a target that exists. */
+    private fun copyAtomically(from: File, to: File): Boolean {
+        to.parentFile?.mkdirs()
+        val temp = File(to.parentFile, ".${to.name}.restoring")
+        return try {
+            from.copyTo(temp, overwrite = true)
+            temp.setLastModified(from.lastModified())
+            temp.renameTo(to)
+        } finally {
+            temp.delete()
+        }
+    }
 
     private fun copyKeepingTime(from: File, to: File) {
         to.parentFile?.mkdirs()

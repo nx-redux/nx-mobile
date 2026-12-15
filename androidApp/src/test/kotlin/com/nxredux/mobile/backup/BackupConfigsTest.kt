@@ -86,4 +86,13 @@ class BackupConfigsTest {
         assertEquals("restored", android("GBA-mgba/b.cfg").readText())
         assertEquals(1_600_000_000_000, android("GBA-mgba/b.cfg").lastModified())
     }
+
+    @Test
+    fun putBack_leaves_no_temp_files_behind() {
+        write(File(staging, "GBA-mgba/minarch.cfg"), "a")
+
+        assertEquals(1, BackupConfigs.putBack(staging, root))
+        assertEquals(setOf("minarch.cfg"), android("GBA-mgba").list()!!.toSet())
+        assertEquals("a", android("GBA-mgba/minarch.cfg").readText())
+    }
 }

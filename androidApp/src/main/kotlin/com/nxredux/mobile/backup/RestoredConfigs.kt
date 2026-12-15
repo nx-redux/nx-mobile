@@ -18,6 +18,9 @@ object RestoredConfigs {
     private fun marker(context: Context) = File(context.noBackupFilesDir, "restored-configs")
     private fun staging(context: Context) = File(context.filesDir, NxBackupAgent.STAGING)
 
+    /** True while restored settings wait for a place to go; a backup then keeps them rather than restaging. */
+    fun isWaiting(context: Context): Boolean = marker(context).exists()
+
     fun markWaiting(context: Context) {
         marker(context).apply { parentFile?.mkdirs() }.writeText("1")
     }
@@ -28,6 +31,8 @@ object RestoredConfigs {
         // Under the lock: the start-up thread, the menu's resume and the folder pick can all arrive together, and a
         // second copy would race the first's cleanup.
         if (AppProcess.isGame() || !marker(context).exists()) return
+        // Until the move runs, the data root answers the private root, which the move would then carry off.
+        if (!DataRoot.isDone(context)) return
         val tree = AndroidAppSettings(context).treeRef?.value
         val treeDirWritable = tree?.let { ContentRef(it) }?.takeIf { FileRefs.isFile(it) }
             ?.let { File(FileRefs.path(it)).let { dir -> dir.exists() && dir.canWrite() } } ?: false
