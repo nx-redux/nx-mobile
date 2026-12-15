@@ -334,7 +334,7 @@ swanstation_ARTIFACT = swanstation_libretro_android.so
 # patches/picodrive/0003: the NDK build sets USE_LIBRETRO_VFS (Makefile.libretro does), so the core opens games through
 # the runner's VFS (/rom/<name> descriptors) like the other cores, and needs no real path or cache copy.
 picodrive_REPO = https://github.com/irixxxx/picodrive
-picodrive_HASH = 9c298c1fe7347a50b07a494cdb8c91d2f9b40c6a
+picodrive_HASH = f19ca59df9b8a10540619f28bfb46d26c8aae8e7
 picodrive_LICENSE = COPYING
 # Non-recursive: dr_libs (from 2026) has its test suite's miniaudio as a nested submodule at an old dr-soft URL, which
 # hangs the clone; the build uses none of the nested ones.
