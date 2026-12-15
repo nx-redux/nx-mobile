@@ -2,6 +2,7 @@ package com.nxredux.mobile.settings
 
 import android.annotation.SuppressLint
 import com.nxredux.mobile.AppProcess
+import com.nxredux.mobile.backup.RestoredConfigs
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.kids.KidsPin
 import android.content.Context
@@ -51,7 +52,11 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var treeRef: ContentRef?
         get() = prefs.getString(KEY_TREE, null)?.let(::ContentRef)
-        set(value) = prefs.edit { if (value == null) remove(KEY_TREE) else putString(KEY_TREE, value.value) }
+        set(value) {
+            prefs.edit { if (value == null) remove(KEY_TREE) else putString(KEY_TREE, value.value) }
+            // A restore waits for the folder the user picks here; the put-back checks that on its own thread.
+            if (value != null && !AppProcess.isGame()) Thread({ RestoredConfigs.putBackIfDue(app) }, "restored-configs").start()
+        }
 
     override var extraFolders: List<ExtraFolder>
         get() = prefs.getString(KEY_EXTRAS, "")!!.lineSequence().filter { it.isNotBlank() }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="sharedpref" path="nx-mobile.xml" requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="netplay.xml" requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="nx-migrations.xml" requireFlags="clientSideEncryption" />
+    <include domain="file" path="backup/" requireFlags="clientSideEncryption" />
+</full-backup-content>

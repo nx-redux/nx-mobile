@@ -72,6 +72,7 @@ class NxApplication : Application() {
             Thread({
                 File(cacheDir, "update").deleteRecursively()
                 DataRoot.startIfDue(this)
+                com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(this)
             }, "data-root").start()
         }
         // Compose resources find their context through a provider, and providers start only in the main process: the game

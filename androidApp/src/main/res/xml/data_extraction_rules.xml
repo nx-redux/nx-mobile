@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="nx-mobile.xml" />
+        <include domain="sharedpref" path="netplay.xml" />
+        <include domain="sharedpref" path="nx-migrations.xml" />
+        <include domain="file" path="backup/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="nx-mobile.xml" />
+        <include domain="sharedpref" path="netplay.xml" />
+        <include domain="sharedpref" path="nx-migrations.xml" />
+        <include domain="file" path="backup/" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,44 @@
+package com.nxredux.mobile.backup
+
+import android.app.backup.BackupAgent
+import android.app.backup.BackupDataInput
+import android.app.backup.BackupDataOutput
+import android.app.backup.FullBackupDataOutput
+import android.content.Context
+import android.os.ParcelFileDescriptor
+import androidx.core.content.edit
+import com.nxredux.mobile.settings.AndroidAppSettings
+import com.nxredux.mobile.storage.DataRoot
+import com.swordfish.libretrodroid.NxLog
+import java.io.File
+
+/**
+ * Full backup only: the manifest rules pick the settings files and [STAGING], which holds the emulator settings copied
+ * from the data root just before the backup runs.
+ */
+class NxBackupAgent : BackupAgent() {
+    override fun onBackup(oldState: ParcelFileDescriptor?, data: BackupDataOutput?, newState: ParcelFileDescriptor?) = Unit
+
+    override fun onRestore(data: BackupDataInput?, appVersionCode: Int, newState: ParcelFileDescriptor?) = Unit
+
+    override fun onFullBackup(data: FullBackupDataOutput?) {
+        runCatching { BackupConfigs.stage(DataRoot.of(this), File(filesDir, STAGING)) }
+            .onFailure { NxLog.w("NxBackupAgent", "staging the emulator settings failed: $it") }
+        super.onFullBackup(data)
+    }
+
+    /** Runs in restricted mode: no Application, so the settings file is opened directly. */
+    override fun onRestoreFinished() {
+        val prefs = getSharedPreferences(AndroidAppSettings.PREFS_NAME, Context.MODE_PRIVATE)
+        val cleanup = RestoreRules.cleanup(prefs.all)
+        prefs.edit(commit = true) {
+            cleanup.remove.forEach { remove(it) }
+            cleanup.put.forEach { (key, value) -> putString(key, value) }
+        }
+        if (File(filesDir, STAGING).walkTopDown().any { it.isFile }) RestoredConfigs.markWaiting(this)
+    }
+
+    companion object {
+        const val STAGING = "backup/cfg"
+    }
+}
