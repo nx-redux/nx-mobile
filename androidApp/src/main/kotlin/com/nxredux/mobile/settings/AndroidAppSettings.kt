@@ -1,5 +1,6 @@
 package com.nxredux.mobile.settings
 
+import android.annotation.SuppressLint
 import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.kids.KidsPin
@@ -367,6 +368,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
      */
     override var gpuDriverMarker: String?
         get() = prefs.getString(KEY_GPU_DRIVER_MARKER, null)
+        @SuppressLint("UseKtx")   // commit's result tells a failed write: the KTX edit returns none
         set(value) {
             if (value == null) prefs.edit { remove(KEY_GPU_DRIVER_MARKER) }
             else if (!prefs.edit().putString(KEY_GPU_DRIVER_MARKER, value).commit()) NxLog.w("NXAPP", "the GPU driver launch marker could not be saved")

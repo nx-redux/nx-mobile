@@ -1,6 +1,7 @@
 package com.nxredux.mobile.runner
 
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.Rzip
 import com.nxredux.mobile.storage.SaveLookup
@@ -124,7 +125,7 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
      */
     private fun pngBytes(bitmap: Bitmap): ByteArray {
         val (w, h) = thumbSize(bitmap.width, bitmap.height)
-        val scaled = if (w == bitmap.width && h == bitmap.height) bitmap else Bitmap.createScaledBitmap(bitmap, w, h, true)
+        val scaled = if (w == bitmap.width && h == bitmap.height) bitmap else bitmap.scale(w, h)
         try {
             val out = ByteArrayOutputStream(scaled.byteCount / 4)
             check(scaled.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG encode failed" }

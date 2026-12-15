@@ -61,7 +61,7 @@ class AndroidSaveTransfer(
                 val exportTag = exportTagMapper()
                 val root = DataRoot.settled(app)   // on the work thread: after a move still running, one whole set
                 if (FileRefs.isFile(ref)) return@work SaveExport.writeFile(root, File(FileRefs.path(ref)), exportTag).text()
-                val uri = Uri.parse(ref.value)
+                val uri = ref.uri
                 val summary = try {
                     val out = resolver.openOutputStream(uri, "wt") ?: error("cannot write the zip")
                     out.use { SaveExport.write(root, it, exportTag) }

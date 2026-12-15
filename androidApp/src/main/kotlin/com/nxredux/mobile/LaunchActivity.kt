@@ -1,5 +1,6 @@
 package com.nxredux.mobile
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
@@ -16,6 +17,7 @@ import android.window.SplashScreen
  * [ActivityManager.getAppTasks] lists it, it is brought forward; if not, MainActivity is started and hands over to the
  * home instance. Either way no second home instance stays. A game's own task (launcher mode) is never picked.
  */
+@SuppressLint("CustomSplashScreen")   // an invisible trampoline, not a splash screen
 class LaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.storage
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.gametime.GameTimeService
@@ -63,6 +64,7 @@ object DataRoot {
     @Volatile private var privateHasData = false
     /** One settings and one home locator for the process: [of] is called per store call. */
     @Volatile private var settings: AndroidAppSettings? = null
+    @SuppressLint("StaticFieldLeak")   // holds the application context only
     @Volatile private var locator: AndroidHomeLocator? = null
 
     /** What [of] does: use [root]; set the marker first when [mark]; [move] is the home a background move would go into. */

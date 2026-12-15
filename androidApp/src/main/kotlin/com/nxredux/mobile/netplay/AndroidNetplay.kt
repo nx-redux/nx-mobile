@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.edit
 import com.nxredux.mobile.settings.AndroidDeviceInfo
 import com.nxredux.mobile.library.NaomiSets
 import com.nxredux.mobile.library.Names
@@ -79,7 +80,7 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
 
     override var lastLink: NetplayLink
         get() = prefs.getString(KEY_LINK, null).let { name -> NetplayLink.entries.firstOrNull { it.name == name } } ?: NetplayLink.WIFI
-        set(value) { prefs.edit().putString(KEY_LINK, value.name).apply() }
+        set(value) { prefs.edit { putString(KEY_LINK, value.name) } }
 
     override val usb: UsbCable get() = UsbCables.get(context)
 

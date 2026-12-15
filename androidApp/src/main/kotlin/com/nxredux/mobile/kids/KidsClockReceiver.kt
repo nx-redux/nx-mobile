@@ -1,5 +1,6 @@
 package com.nxredux.mobile.kids
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,6 +19,7 @@ class KidsClockReceiver : BroadcastReceiver() {
     }
 
     private companion object {
+        @SuppressLint("InlinedApi")   // the exact-alarm action is never sent before Android 12: harmless there
         val ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,

@@ -149,7 +149,7 @@ internal fun GamesGridScreen(
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
-        if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet!!, u) }
+        if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet, u) }
         else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)
     }
 }

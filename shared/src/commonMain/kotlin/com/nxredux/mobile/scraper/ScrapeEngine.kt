@@ -1632,7 +1632,7 @@ class ScrapeEngine(
             }
         }
         try {
-            if (askSs && ss != null) {
+            if (askSs) {
                 if (ss.id in stopped) {
                     // The screenshot waits for it; the other kinds still come from SteamGridDB.
                     if (needShot) return null

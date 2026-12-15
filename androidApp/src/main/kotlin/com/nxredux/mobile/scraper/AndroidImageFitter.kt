@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -97,7 +99,7 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
         }
         val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, opts)?.takeIf { it.width > 0 && it.height > 0 } ?: return null
         try {
-            val scaled = if (decoded.width == fw && decoded.height == fh) decoded else Bitmap.createScaledBitmap(decoded, fw, fh, true)
+            val scaled = if (decoded.width == fw && decoded.height == fh) decoded else decoded.scale(fw, fh)
             try {
                 val encoding = ArtFit.encoding(type, scaled.hasAlpha(), cap)
                 val out = ByteArrayOutputStream()
@@ -106,7 +108,7 @@ class AndroidImageFitter : ImageFitter, PixelCodec {
                     ArtEncoding.WEBP -> scaled.compress(webpLossy(), cap.quality, out)
                     ArtEncoding.WEBP_LOSSLESS -> scaled.compress(webpLossless(), 100, out)
                     ArtEncoding.JPEG -> if (!scaled.hasAlpha()) scaled.compress(Bitmap.CompressFormat.JPEG, cap.quality, out) else {
-                        val opaque = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+                        val opaque = createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
                         try {
                             Canvas(opaque).apply { drawColor(Color.BLACK); drawBitmap(scaled, 0f, 0f, null) }
                             opaque.setHasAlpha(false)

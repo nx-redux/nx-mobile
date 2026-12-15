@@ -5,10 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import androidx.core.net.toUri
 
 /**
  * All files access on Android: [declared] when the manifest lists MANAGE_EXTERNAL_STORAGE and the device runs
@@ -34,7 +34,7 @@ class AndroidAllFilesAccess(private val context: Context) : AllFilesAccess {
     override fun openSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val pages = listOf(
-            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")),
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${context.packageName}".toUri()),
             Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
         )
         for (page in pages) {

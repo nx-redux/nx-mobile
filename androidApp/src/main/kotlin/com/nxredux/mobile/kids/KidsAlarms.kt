@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.content.edit
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.Prefs
 import com.swordfish.libretrodroid.NxLog
@@ -87,7 +88,7 @@ object KidsAlarms {
     /** The end whose warning was given (epoch ms; 0: none), kept across process deaths so it fires once per end. */
     fun warnedFor(context: Context): Long = prefs(context).getLong(KEY_WARNED_FOR, 0L)
 
-    fun setWarnedFor(context: Context, untilMs: Long) { prefs(context).edit().putLong(KEY_WARNED_FOR, untilMs).apply() }
+    fun setWarnedFor(context: Context, untilMs: Long) { prefs(context).edit { putLong(KEY_WARNED_FOR, untilMs) } }
 
     private fun prefs(context: Context) = Prefs.open(context.applicationContext, AndroidAppSettings.PREFS_NAME)
 

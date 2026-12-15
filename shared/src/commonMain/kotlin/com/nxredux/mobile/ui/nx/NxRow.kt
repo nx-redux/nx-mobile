@@ -183,7 +183,7 @@ internal fun RowCaption(
     val fitted = if (keep < allFitted.size) allFitted.take(keep) else allFitted
     // The synopsis where the box keeps room: under the details, the trophies and play time after it, its lines as the
     // text runs (up to the room) and counted in the height the row centres on.
-    val synopsis = caption?.synopsis?.takeIf { synopsisLines > 0 && title != null && caption?.synopsisShown == true }?.invoke()
+    val synopsis = caption?.synopsis?.takeIf { synopsisLines > 0 && title != null && caption.synopsisShown }?.invoke()
     val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)
     // The trophies and the play time go under the synopsis; the rest (Home's reason, the details) stay over it.
     val (played, details) = fitted.partition { row -> row.lines.any { it.isStat || it.kind == InfoKind.TIME } }

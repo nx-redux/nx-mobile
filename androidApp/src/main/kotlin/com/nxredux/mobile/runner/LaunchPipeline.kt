@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import androidx.core.content.edit
 import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
 import android.app.ActivityManager
@@ -1873,7 +1874,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     private fun fceummTurboSince(): Long {
         val prefs = Prefs.open(host.activity, "nx-migrations")
         prefs.getLong(KEY_FCEUMM_TURBO_SINCE, 0L).takeIf { it > 0L }?.let { return it }
-        return System.currentTimeMillis().also { prefs.edit().putLong(KEY_FCEUMM_TURBO_SINCE, it).commit() }
+        return System.currentTimeMillis().also { prefs.edit(commit = true) { putLong(KEY_FCEUMM_TURBO_SINCE, it) } }
     }
 }
 

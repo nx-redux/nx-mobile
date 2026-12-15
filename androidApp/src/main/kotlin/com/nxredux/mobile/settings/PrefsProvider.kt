@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import androidx.core.net.toUri
 import com.nxredux.mobile.netplay.usb.UsbAutoLink
 import com.nxredux.mobile.netplay.usb.UsbAutoStatus
 import com.nxredux.mobile.netplay.usb.UsbCables
@@ -147,7 +148,7 @@ class PrefsProvider : ContentProvider() {
         /** The calls from the game process, over the content resolver. */
         fun channel(context: Context): PrefsChannel {
             val resolver = context.applicationContext.contentResolver
-            val uri = Uri.parse("content://" + authority(context))
+            val uri = ("content://" + authority(context)).toUri()
             return PrefsChannel { method, name, args ->
                 resolver.call(uri, method, name, encode(args))?.let(::decode) ?: error("No answer from the settings provider")
             }

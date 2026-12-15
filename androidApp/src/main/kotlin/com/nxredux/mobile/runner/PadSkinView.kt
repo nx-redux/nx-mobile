@@ -17,6 +17,8 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withScale
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.skin.PlacedControl
@@ -340,25 +342,22 @@ internal class PadSkinView(
             val pic = picture ?: return
             // the screens are holes in the background (it runs under them otherwise), cut to the glasses' rounded corners;
             // the frame and the other pieces are drawn whole over the game: their own holes are cut round, so they round its corners
-            canvas.save()
-            holes.reset()
-            for (g in p.glasses) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
-            canvas.clipOutPath(holes)
-            for (c in p.cells) drawCell(canvas, pic, c, p.k)
-            // not half-folded: the fold board as one slab
-            if (p.slab) for (d in SkinSeam.draws(p, SKIN_STRETCH_MAX)) drawSeam(canvas, pic, d, p.k)
-            canvas.restore()
+            canvas.withSave {
+                holes.reset()
+                for (g in p.glasses) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
+                clipOutPath(holes)
+                for (c in p.cells) drawCell(this, pic, c, p.k)
+                // not half-folded: the fold board as one slab
+                if (p.slab) for (d in SkinSeam.draws(p, SKIN_STRETCH_MAX)) drawSeam(this, pic, d, p.k)
+            }
         }
-        canvas.save()
         parts?.let { pp ->
             for (piece in p.pieces) {
                 if (piece.knob) continue   // the stick's knob moves: drawn over the layer ([dispatchDraw])
                 if (piece.fill >= 0f) {   // black inside a frame where no screen is: the screens cut out of it
                     holes.reset()
                     for (g in p.glasses) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
-                    canvas.save(); canvas.clipOutPath(holes)
-                    canvas.drawRoundRect(piece.dst, piece.fill, frameInk)
-                    canvas.restore()
+                    canvas.withSave { clipOutPath(holes); drawRoundRect(piece.dst, piece.fill, frameInk) }
                     continue
                 }
                 src.set(piece.src)
@@ -410,7 +409,6 @@ internal class PadSkinView(
             } else slotLabel.color = if (on) android.graphics.Color.WHITE else SKIN_LABEL_GREY
             canvas.drawText(text, c.x, wy + cap / 2f, slotLabel)
         }
-        canvas.restore()
     }
 
     /** The held caps' shades over the skin layer (a press redraws only these). */
@@ -465,10 +463,9 @@ internal class PadSkinView(
             if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0 || dst.height() <= 0) continue
             val fy = t.flipY != flipY
             if (!t.flipX && !fy) { canvas.drawBitmap(pic, src, dst, paint); continue }
-            val save = canvas.save()
-            canvas.scale(if (t.flipX) -1f else 1f, if (fy) -1f else 1f, dst.exactCenterX(), dst.exactCenterY())
-            canvas.drawBitmap(pic, src, dst, paint)
-            canvas.restoreToCount(save)
+            canvas.withScale(if (t.flipX) -1f else 1f, if (fy) -1f else 1f, dst.exactCenterX(), dst.exactCenterY()) {
+                drawBitmap(pic, src, dst, paint)
+            }
         }
     }
 

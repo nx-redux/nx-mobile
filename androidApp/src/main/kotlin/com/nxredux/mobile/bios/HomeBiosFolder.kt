@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.SafTree
+import com.nxredux.mobile.storage.uri
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -27,7 +28,7 @@ interface HomeBiosFolder {
 
     companion object {
         fun of(resolver: ContentResolver, home: ContentRef): HomeBiosFolder =
-            if (FileRefs.isFile(home)) FileHomeBios(File(FileRefs.path(home))) else SafHomeBios(SafTree(resolver), Uri.parse(home.value))
+            if (FileRefs.isFile(home)) FileHomeBios(File(FileRefs.path(home))) else SafHomeBios(SafTree(resolver), home.uri)
     }
 }
 

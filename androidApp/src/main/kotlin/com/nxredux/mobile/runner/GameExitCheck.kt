@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import androidx.core.content.edit
 import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.gpudriver.AndroidGpuDrivers
 import com.nxredux.mobile.gpudriver.GameCrashNotice
@@ -64,7 +65,7 @@ object GameExitCheck {
         val prefs = Prefs.open(context, PREFS)
         val seen = if (prefs.contains(KEY_SEEN)) prefs.getLong(KEY_SEEN, 0L) else null
         val (exit, mark) = decide(entries, seen, hangShown, System.currentTimeMillis())
-        if (mark != seen) prefs.edit().putLong(KEY_SEEN, mark).apply()
+        if (mark != seen) prefs.edit { putLong(KEY_SEEN, mark) }
         return exit
     }
 }

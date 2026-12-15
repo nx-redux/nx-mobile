@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.PixelCopy
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.netplay.NetplaySession
@@ -626,7 +627,7 @@ internal class SaveSession(
     /** A frame read's RGBA rows as a bitmap, turned to stand as the picture is shown; null when the size is off. */
     private fun frameBitmap(rgba: ByteArray, read: FrameRead): Bitmap? {
         if (rgba.size != read.width * read.height * 4) return null
-        val bmp = Bitmap.createBitmap(read.width, read.height, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(read.width, read.height, Bitmap.Config.ARGB_8888)
         bmp.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
         if (read.quarterTurns == 0) return bmp
         // Counterclockwise as the core asks; Android turns clockwise for a positive angle.
@@ -651,7 +652,7 @@ internal class SaveSession(
         val crop = thumbnailCrop(source.picture, w, h)
         val src = crop?.let { Rect(it.x, it.y, it.x + it.width, it.y + it.height) } ?: Rect(0, 0, w, h)
         val (bw, bh) = if (fullSize) src.width() to src.height() else SaveStates.thumbSize(src.width(), src.height())
-        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val done = PixelCopy.OnPixelCopyFinishedListener { result ->
             if (result == PixelCopy.SUCCESS) cb(bmp)
             else {

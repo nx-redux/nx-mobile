@@ -1,7 +1,6 @@
 package com.nxredux.mobile.storage
 
 import android.content.ContentResolver
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.nxredux.mobile.library.disc.ChdSectors
 import com.nxredux.mobile.runner.ContentRef
@@ -15,7 +14,7 @@ class LibchdrSectors(private val resolver: ContentResolver) : ChdSectors {
     override suspend fun read(file: ContentRef, sectors: List<Int>): List<ByteArray?>? = withContext(Dispatchers.IO) {
         runCatching {
             val fd = if (FileRefs.isFile(file)) ParcelFileDescriptor.open(File(FileRefs.path(file)), ParcelFileDescriptor.MODE_READ_ONLY).detachFd()
-                else resolver.openFileDescriptor(Uri.parse(file.value), "r")?.detachFd() ?: return@runCatching null
+                else resolver.openFileDescriptor(file.uri, "r")?.detachFd() ?: return@runCatching null
             LibretroDroid.chdReadSectors(fd, sectors.toIntArray())?.map { b -> b?.takeIf { it.size == 2048 } }
         }.getOrNull()
     }

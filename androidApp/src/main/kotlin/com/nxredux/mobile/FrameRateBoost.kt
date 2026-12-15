@@ -110,6 +110,7 @@ internal class FrameRateBoost(private val activity: Activity) {
     }
 
     /** The display's highest refresh rate at its current resolution. */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun topRate(): Float {
         val display = activity.display ?: return View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
         val mode = display.mode

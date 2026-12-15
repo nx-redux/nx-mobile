@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.drawable.ColorDrawable
 import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.os.Build
@@ -45,6 +44,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.core.graphics.drawable.toDrawable
 import com.nxredux.mobile.ui.nx.symmetricCutoutInset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -644,7 +644,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (BuildConfig.TEST_HOOKS) { debugGame = java.lang.ref.WeakReference(this); debugStartedAt = System.currentTimeMillis() }
         // Test-hook builds only: a GAME test hook's game runs on a locked test device (NxTestResults.markShowWhenLocked).
         if (BuildConfig.TEST_HOOKS && com.nxredux.mobile.test.NxTestResults.takeShowWhenLocked(this)) {
-            setShowWhenLocked(true); setTurnScreenOn(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true) }
             testAwake = true
         }
         // Cross-fade in from the menu instead of the default slide-from-right: the bottom pad is
@@ -1428,7 +1428,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 decor.postOnAnimation {
                     decor.postOnAnimation {
                         if (isDestroyed) return@postOnAnimation
-                        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+                        window.setBackgroundDrawable(android.graphics.Color.BLACK.toDrawable())
                         setTranslucent(false)
                     }
                 }
@@ -2655,6 +2655,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun careInput() = care.input()
     override fun careAdopt(layer: CareLayer) = care.adopt(layer)
 
+    @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         kidsInputSeen()
         care.input()
