@@ -197,10 +197,10 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 
 ## In-game Options groups in one column (feat/options-single-column): checks owed
 
-Checked on the Nova (landscape).
-- [ ] Fold unfolded in landscape and a phone in landscape: Display, Controls, Gameplay, Audio, Emulator, Save Changes
-      fill the width; LEFT / RIGHT hold on a setting row, B goes back to Options.
-- [ ] Docs: any landscape screenshot of an Options group still showing the dimmed Options list beside it.
+Checked on the Nova (landscape), nx_phone in landscape and nxultra (Fold inner, skin glass).
+- [ ] Docs #124: retake on the real Nova the shots still showing the dimmed Options list beside the page:
+      3ds-console-settings, ds-console-settings, ps2-console-settings, wii-console-settings, wii-frame-skip,
+      button-mapping.
 
 ## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks owed
 
