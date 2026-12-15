@@ -536,9 +536,9 @@ class InGameMenuModelTest {
         assertEquals("40%", m.optionRow(0).valueLabel)                     // not a visual row: in place
     }
 
-    @Test fun a_changes_a_row_left_right_go_between_pages() {
+    @Test fun a_changes_a_row_left_right_hold_on_a_page_under_options() {
         val m = model().openFrontend()
-        m.split = true   // two panes: LEFT / RIGHT go between them
+        m.split = true   // a page under Options draws whole even so
         // A visual row: A opens its live preview, RIGHT changes it there; LEFT steps back in it.
         assertNull(m.press(NxButton.A))
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.SCALING, "Native"), m.press(NxButton.RIGHT))
@@ -550,8 +550,8 @@ class InGameMenuModelTest {
         assertNull(m.press(NxButton.RIGHT))                                // a setting: RIGHT changes nothing
         assertEquals(MenuEffect.SetFrontend(FrontendOptions.DEBUG_HUD, "On"), m.press(NxButton.A))   // A flips the switch
         assertEquals("On", m.optionRow(6).valueLabel)                      // not a visual row: in place
-        assertNull(m.press(NxButton.LEFT))                                 // LEFT goes back to Options
-        assertEquals(PageKind.Options, m.state.page.kind)
+        assertNull(m.press(NxButton.LEFT))                                 // no pane on the left: LEFT holds
+        assertEquals(PageKind.Settings(OptionGroup.DISPLAY), m.state.page.kind)
     }
 
     @Test fun frontend_page_shows_none_and_auto_by_default_whatever_the_files() {

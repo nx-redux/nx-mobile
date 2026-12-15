@@ -14,17 +14,18 @@ data class MenuPanes(val left: MenuPage, val right: MenuPaneContent, val focusLe
 /**
  * The panes [state] draws as, or null for a page drawn whole (an Adjust strip, a Message). On the root the root is
  * focused on the left and the right is the game panel ([InGameMenuModel.panelState]), but for Save / Load, which show the
- * slot card, and Options, which previews its page ([MenuState.preview]). Deeper (a column browser, as the
- * RetroAchievements levels) the top page is focused on the right and the page under it dimmed on the left, its
- * highlighted row the one that opened the top. When the menu does not [split] (portrait) only the root and the Options
- * page over it draw as two (in the root's columns), while its words fit beside the root's ([optionsBeside]: else the
- * Options page draws whole, and the root keeps the panel beside it instead of the preview); a deeper page draws whole.
+ * slot card, and Options, which previews its page ([MenuState.preview]). On the Options page that page is focused on the
+ * right and the root dimmed on the left, its highlighted row Options. When the menu does not [split] (portrait) this
+ * holds while the Options words fit beside the root's ([optionsBeside]: else the Options page draws whole, and the root
+ * keeps the panel beside it instead of the preview). Every page under Options draws whole ([underOptions]), split or
+ * not: its rows get the full width.
  */
 fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = true): MenuPanes? {
     val top = state.page
     if (top.kind is PageKind.Adjust || top.kind == PageKind.Message) return null
     // A page the panel opened straight, and the levels under it: one column, nothing of the menu beside them.
     state.panelEntry?.let { if (state.stack.size - 1 >= it) return null }
+    if (underOptions(state)) return null
     if (state.stack.size == 1) {
         val right = when (top.rows.getOrNull(top.selected)) {
             null -> MenuPaneContent.Empty
@@ -39,6 +40,9 @@ fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = 
     if (!split && !(state.stack.size == 2 && top.kind == PageKind.Options && optionsBeside)) return null
     return MenuPanes(parent, MenuPaneContent.Page(top), focusLeft = false)
 }
+
+/** The top page sits under the Options page (Display, Controls, Emulator, Save Changes and deeper): drawn whole. */
+fun underOptions(state: MenuState): Boolean = state.stack.size > 2 && state.stack[1].kind == PageKind.Options
 
 /**
  * Whether the in-game menu draws its tab row (Menu, Achievements, Cheats, Players) across the top, under the header: on

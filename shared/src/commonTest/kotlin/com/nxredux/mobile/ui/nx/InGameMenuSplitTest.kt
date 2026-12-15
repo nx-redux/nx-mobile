@@ -64,7 +64,7 @@ class InGameMenuSplitTest {
             assertEquals(m.state.page, assertIs<MenuPaneContent.Page>(panes.right).page)
             m.onRow("Display"); m.press(NxButton.A)
             assertEquals(PageKind.Settings(OptionGroup.DISPLAY), m.state.page.kind)
-            if (split) assertEquals(PageKind.Options, menuPanes(m.state, split)!!.left.kind) else assertNull(menuPanes(m.state, split))
+            assertNull(menuPanes(m.state, split))
         }
     }
 
@@ -81,15 +81,16 @@ class InGameMenuSplitTest {
         assertIs<MenuPaneContent.Page>(menuPanes(m.state, split = true, optionsBeside = false)!!.right)
     }
 
-    @Test fun aDeeperPageSitsBesideItsParentOnTheRowThatOpenedIt() {
+    // Display, Controls, Gameplay, Audio, Emulator, Save Changes and their pages: one column, the full width, split or not.
+    @Test fun aPageUnderOptionsDrawsWholeOnAWideWindowToo() {
         val m = model()
         m.onRow("Options"); m.press(NxButton.A)
-        m.onRow("Display"); m.press(NxButton.A)
-        val panes = menuPanes(m.state)!!
-        assertFalse(panes.focusLeft)
-        assertEquals(PageKind.Options, panes.left.kind)
-        assertEquals("Display", panes.left.rows[panes.left.selected].label)
-        assertEquals(PageKind.Settings(OptionGroup.DISPLAY), assertIs<MenuPaneContent.Page>(panes.right).page.kind)
+        for (group in listOf("Display", "Controls", "Gameplay", "Audio")) {
+            m.onRow(group); m.press(NxButton.A)
+            assertIs<PageKind.Settings>(m.state.page.kind)
+            assertNull(menuPanes(m.state))
+            m.press(NxButton.B)
+        }
     }
 
     @Test fun adjustAndMessagePagesDrawWhole() {
@@ -148,15 +149,18 @@ class InGameMenuSplitTest {
         assertEquals("Display", m.state.page.rows[m.state.page.selected].label)
     }
 
-    // In two panes LEFT on any row of the right one (a setting too: it never changes a value) comes back to the left.
-    @Test fun leftOnASettingRowComesBackToTheLeftPaneWhenSplit() {
+    // A page under Options draws whole when split too: LEFT on a setting holds (no pane to go to); on the Options page
+    // beside the root it comes back to the root.
+    @Test fun leftOnASettingRowUnderOptionsHoldsAndOnOptionsComesBackWhenSplit() {
         val m = model()
         m.onRow("Options"); m.press(NxButton.RIGHT)
         m.onRow("Display"); m.press(NxButton.RIGHT)
         assertEquals(PageKind.Settings(OptionGroup.DISPLAY), m.state.page.kind)
+        m.select(m.state.page.rows.indexOfFirst { it is MenuRow.Option && !it.visual })
         assertNull(m.press(NxButton.RIGHT))                  // a setting: nothing (A changes it)
-        assertEquals(PageKind.Settings(OptionGroup.DISPLAY), m.state.page.kind)
         assertNull(m.press(NxButton.LEFT))
+        assertEquals(PageKind.Settings(OptionGroup.DISPLAY), m.state.page.kind)
+        assertNull(m.press(NxButton.B))
         assertEquals(PageKind.Options, m.state.page.kind)
         assertNull(m.press(NxButton.LEFT))
         assertEquals(PageKind.Root, m.state.page.kind)
