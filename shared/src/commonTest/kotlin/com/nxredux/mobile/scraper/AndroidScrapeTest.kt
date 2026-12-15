@@ -673,7 +673,7 @@ class AndroidScrapeTest {
         assertEquals(ItemStatus.SKIPPED to ScrapeEngine.HAS_ART, again.status to again.reason)
         assertEquals(1, rig.api.size)
         assertEquals(1, sg.asked.size)
-        assertEquals(emptySet(), rig.engine.androidWants(app, none = rig.engine.info!!.sgdbNone(app)))
+        assertEquals(emptySet(), rig.engine.androidWants(app, none = rig.engine.info.sgdbNone(app)))
     }
 
     @Test fun androidWheelIsNotRememberedWhileSteamGridDbIsUnasked() = runTest {
@@ -711,7 +711,7 @@ class AndroidScrapeTest {
         rig.http.set("jeuRecherche", Scrape.json("""{"response":{"jeux":[{}]}}"""))
         rig.run(listOf(app))
         assertEquals(6, rig.api.size)
-        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.engine.info!!.sgdbNone(app))
+        assertEquals(setOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D), rig.engine.info.sgdbNone(app))
         assertEquals(setOf(SourceId.SS), rig.options.last().third.keys)
     }
 

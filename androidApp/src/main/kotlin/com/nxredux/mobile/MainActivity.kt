@@ -1052,6 +1052,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         }
     }
 
+    @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         if (::state.isInitialized && systemButtonKey(raw)) return true
         val event = SystemButtonKeys.translate(this, raw)

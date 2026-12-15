@@ -37,6 +37,7 @@ import androidx.lifecycle.OnLifecycleEvent
 import androidx.lifecycle.coroutineScope
 import com.swordfish.libretrodroid.KtUtils.awaitUninterruptibly
 import com.swordfish.libretrodroid.gamepad.GamepadsManager
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -1131,6 +1132,7 @@ class GLRetroView(
         LibretroDroid.loadGameFromPath(gameFilePath)
     }
 
+    @OptIn(DelicateCoroutinesApi::class)   // a GL-thread failure reaches the collector even after the view is gone
     private fun catchExceptions(block: () -> Unit) {
         try {
             if (isAborted) return

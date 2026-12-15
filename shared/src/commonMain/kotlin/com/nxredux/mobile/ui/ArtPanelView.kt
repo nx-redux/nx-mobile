@@ -191,7 +191,7 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
         if (ready && p.tiles.isNotEmpty()) add(Hint(NxButton.A, "Use"))
         if (ready && !empty) add(Hint(NxButton.X, "Search again"))
         if (ready && !empty && p.canPickGame) add(Hint(NxButton.Y, "Wrong game?"))
-        if (ready && tab?.inUse != null) add(Hint(NxButton.MENU, "Delete"))
+        if (ready && tab.inUse != null) add(Hint(NxButton.MENU, "Delete"))
         add(Hint(NxButton.B, "Back"))
     }
     CompositionLocalProvider(LocalNxHintBarStart provides ART_PANEL_GUTTER, LocalNxHintBarEnd provides ART_PANEL_GUTTER) {

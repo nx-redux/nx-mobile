@@ -568,7 +568,7 @@ private fun ColumnScope.FramedRow(
             )
         }
         CarouselGrounds(u, hasTools = false, vertical && !tv, index, count)
-        if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet!!, u) }
+        if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet, u) }
     }
 }
 

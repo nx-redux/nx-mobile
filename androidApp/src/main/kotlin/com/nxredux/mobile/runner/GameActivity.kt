@@ -2655,6 +2655,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun careInput() = care.input()
     override fun careAdopt(layer: CareLayer) = care.adopt(layer)
 
+    @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         kidsInputSeen()
         care.input()
