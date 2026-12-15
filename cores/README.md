@@ -61,7 +61,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | fake08 | jtothebell/fake-08 | 814991a2571ad3970e386cef48f3b148aa1c27b9 | ndk-build (`platform/libretro`, `libfake08.so`) | 0:09 |
 | prboom | libretro/libretro-prboom | 4849268e7342494193f2bbf2d0128a751cf58da7 | ndk-build (+ `prboom.wad`; 3.4 MB stripped) | 0:05 |
 | gpsp | libretro/gpsp | 5819380c2ffb0900219d700a382ee68c464ebb99 | ndk-build (dynarec, patched; link) | 0:12 |
-| pcsx_rearmed | libretro/pcsx_rearmed | 7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e | ndk-build (dynarec, `USE_LIBRETRO_VFS=1`, patched: enhanced resolution mid-game) | 0:10 |
+| pcsx_rearmed | libretro/pcsx_rearmed | e18c57469424764a191275868fa292da5899cb42 | ndk-build (dynarec, `USE_LIBRETRO_VFS=1`, patched: enhanced resolution mid-game) | 0:10 |
 | swanstation | libretro/swanstation | 631f0fb31b809e0f889d7c551fe695788e39c1d3 | cmake (GLES/Vulkan HW renderer, patched) | 0:12 |
 | picodrive | irixxxx/picodrive | 9c298c1fe7347a50b07a494cdb8c91d2f9b40c6a | ndk-build (SH2 dynarec, patched; 1.7 MB stripped) | 1:16 |
 | gearcoleco | drhelius/Gearcoleco | cc4bea36410d185f97a706f78caf0a96b2d59095 (1.8.2) | ndk-build (`platforms/libretro`; 0.9 MB stripped) | 0:10 |

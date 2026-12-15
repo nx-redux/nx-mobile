@@ -50,7 +50,7 @@
      "key": "pcsx_rearmed_bios",
      "label": "BIOS Selection",
      "labelCategorized": "",
-     "info": "Specify which BIOS to use. 'Auto' will attempt to load a real bios file from the frontend 'system' directory, falling back to high level emulation if unavailable. 'HLE' forces high level BIOS emulation. It is recommended to use an official bios file for better compatibility.",
+     "info": "Specify which BIOS to use. 'Auto' will attempt to load a real bios file from the frontend 'system' directory, falling back to high level emulation if unavailable. 'HLE' forces high level BIOS emulation. BIOS files found in the 'system' directory are also listed and can be selected directly, in which case the file is used regardless of the game's region. It is recommended to use an official bios file for better compatibility.",
      "values": [
       "auto",
       "HLE"
@@ -842,14 +842,18 @@
      "key": "pcsx_rearmed_neon_enhancement_enable",
      "label": "(GPU) Enhanced Resolution",
      "labelCategorized": "Enhanced Resolution",
-     "info": "Render games that do not already run in high resolution video modes (480i, 512i) at twice the native internal resolution. Improves the fidelity of 3D models at the expense of increased performance requirements. 2D elements are generally unaffected by this setting.",
+     "info": "Render games that do not already run in high resolution video modes (480i, 512i) at twice the native internal resolution. Improves the fidelity of 3D models at the expense of increased performance requirements. 2D elements are generally unaffected by this setting. 'Width only' also works for games using 480i mode.",
      "values": [
       "disabled",
-      "enabled"
+      "enabled",
+      "width",
+      "height"
      ],
      "labels": [
       "",
-      ""
+      "",
+      "Width only",
+      "Height only"
      ],
      "default": "disabled"
     },
@@ -867,21 +871,6 @@
       ""
      ],
      "default": "disabled"
-    },
-    {
-     "key": "pcsx_rearmed_neon_enhancement_tex_adj_v2",
-     "label": "(GPU) Enhanced Resolution Texture Adjustment",
-     "labelCategorized": "Enh. Res. Texture Fixup",
-     "info": "('Enhanced Resolution' Hack) Solves some texturing issues in some games in Enhanced Resolution mode. May cause a small performance hit.",
-     "values": [
-      "disabled",
-      "enabled"
-     ],
-     "labels": [
-      "",
-      ""
-     ],
-     "default": "enabled"
     }
    ]
   },
@@ -2305,6 +2294,6 @@
    ]
   }
  ],
- "soSha256": "8c6a21721341430f54b6430001de147e45911480e012e30db8dd9964d8f89ec0",
- "probedAt": "2026-11-07"
+ "soSha256": "ae95e881db8ffb25c6e036f48ecf7c8e22eb54ac5b66b87a85f71448861d7f32",
+ "probedAt": "2026-12-15"
 }
