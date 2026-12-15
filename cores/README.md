@@ -44,7 +44,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | fceumm | libretro/libretro-fceumm | fb919fb6fa881aaa6279b765d480220579e5c606 | ndk-build (patched: FDS disk flip) | 0:06 |
 | snes9x | libretro/snes9x | af870e0e46e02c64818d02db221040cc06d4aafc | ndk-build (patched: cheat codes, MSU-1 folder) | 0:15 |
 | genesis_plus_gx | libretro/Genesis-Plus-GX | 51348f65738b0c75f4b8b4488fbc67645e3769af | ndk-build (patched: cheat codes) | 0:07 |
-| mgba | libretro/mgba | 7a12d6d4b9acb14c0ae62c9166b6a2f3d08007f6 | cmake (patched: real link cable, pair mode) | 0:09 |
+| mgba | libretro/mgba | 0756cfb071bf1031b60777cfa02efa360a015c32 | cmake (patched: real link cable, pair mode) | 0:09 |
 | melondsds | JesseTG/melonds-ds | f394adbacb5722ee97c1b37c8064da9a25818310 (v1.4.0) | cmake (JIT, GLES 3.2 port of the new GL renderer, patched; 11 FetchContent deps pinned offline; 6.6 MB stripped) | 0:50 |
 | mupen64plus_next | libretro/mupen64plus-libretro-nx | 15bada85906593376e8fd697f1b0b3af3a20f512 | ndk-build (GLES3, patched: cheat code parts; hi-res packs read through the VFS; live 3D resolution) | 0:20 |
 | ppsspp | hrydgard/ppsspp | 30ac244e064748164c2ea4a135a597761aa1ab63 (v2.0) | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
