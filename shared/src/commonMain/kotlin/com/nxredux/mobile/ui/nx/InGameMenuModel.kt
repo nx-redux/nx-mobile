@@ -950,10 +950,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * LEFT / RIGHT do nothing on the top page's highlighted row: an option row of a page off the root drawn as one page
-     * (not [split]), where they have no pane to go to and change no value until A ([editsOnA]).
+     * (not [split], or [underOptions]), where they have no pane to go to and change no value until A ([editsOnA]).
      */
     private fun holdsSides(): Boolean =
-        !split && state.page.kind != PageKind.Root && state.page.rows.getOrNull(state.page.selected) is MenuRow.Option
+        (!split || underOptions(state)) && state.page.kind != PageKind.Root && state.page.rows.getOrNull(state.page.selected) is MenuRow.Option
 
     /** The action of the top page's highlighted row, or null for another row. */
     private fun selectedAction(): MenuAction? = (state.page.rows.getOrNull(state.page.selected) as? MenuRow.Action)?.action
