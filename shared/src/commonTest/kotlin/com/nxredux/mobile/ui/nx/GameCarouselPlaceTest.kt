@@ -13,9 +13,9 @@ class GameCarouselPlaceTest {
     private val nameH = 21.1f
     private val rowH = 16.9f
 
-    /** A Games tab screen: its box (the screen less the 44 dp title room and the tab row's 36). */
+    /** A Games tab screen: its box (the screen less the 44 dp title room and the 44 dp tab row). */
     private data class Screen(val name: String, val w: Float, val h: Float) {
-        val box = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
+        val box = h - 2 * MENU_TAB_ROW_HEIGHT.value
     }
 
     private val nova = Screen("Nova", 640f, 480f)

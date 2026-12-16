@@ -64,8 +64,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.TextUnit
 
-/** The tab row's height (the main menu's top band fades from its top edge past it). */
+/** The tab row's height (the main menu's top band fades from its top edge past it): touch-sized. */
 internal val MENU_TAB_ROW_HEIGHT = 44.dp
+
+/** The main menu's and game lists' top and bottom rows with a controller or the pad skin, where they are seldom tapped ([com.nxredux.mobile.ui.menuBarHeight]). */
+internal val MENU_FRAMED_ROW_HEIGHT = 35.dp
 
 /** The room under each tab word, which the selected tab's 3 dp underline sits at the bottom of. */
 private val TAB_WORD_BOTTOM = 7.dp
@@ -99,6 +102,7 @@ fun MenuTabRow(
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
     notes: List<String?> = emptyList(),
+    height: Dp = MENU_TAB_ROW_HEIGHT,
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -137,7 +141,7 @@ fun MenuTabRow(
     Row(
         // The gutter less the pill's side room, which the words' box takes back inside (so the pill is never clipped).
         // The long press before the padding, so the side gutters take it too.
-        modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT)
+        modifier.fillMaxWidth().height(height)
             .then(if (onLongPress == null) Modifier else Modifier.pointerInput(onLongPress) { detectTapGestures(onLongPress = { onLongPress() }) })
             .padding(start = inset.start - TAB_PLATE_X, end = inset.end - TAB_PLATE_X).onSizeChanged { rowPx = it.width },
         horizontalArrangement = Arrangement.Start,
@@ -216,10 +220,11 @@ fun MenuTitleRow(
     place: (@Composable () -> Unit)? = null,   // after the title's text, never cut
     trailing: (@Composable () -> Unit)? = null,
     endInset: Dp = 0.dp,   // the trailing icons this much further in (a List: its names' inset, so both sides match)
+    height: Dp = MENU_TAB_ROW_HEIGHT,
 ) {
     val style = menuTitleStyle(overArt)
     val (lead, body) = splitTitleLead(title)
-    BoxWithConstraints(modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.padding(start = textStart).widthIn(max = maxWidth * NX_TITLE_MAX_SHARE)) {
             Row(Modifier.weight(1f, fill = false).then(textModifier)) {
                 if (lead.isNotEmpty()) Text(lead, style = style, maxLines = 1, softWrap = false)

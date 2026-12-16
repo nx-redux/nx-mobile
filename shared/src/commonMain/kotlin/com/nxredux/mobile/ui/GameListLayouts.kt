@@ -80,6 +80,15 @@ object GameListLayouts {
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical right", VerticalListAlignment.RIGHT),
     )
 
+    /** Every layout one by one for SELECT + Left / Right: the Carousel once per orientation and side ([orientations]). */
+    val steps: List<GameListLayout> = carouselSteps(all)
+
+    /** The step of [steps] the stored [style], [orientation] and [alignment] are (a row has no side; only a Carousel turns). */
+    fun stepIndex(style: MenuStyle, orientation: MenuOrientation, alignment: VerticalListAlignment): Int =
+        steps.indexOfFirst {
+            it.style == style && (style != MenuStyle.CAROUSEL || it.orientation == orientation && (it.alignment == null || it.alignment == alignment))
+        }.coerceAtLeast(0)
+
     val arts: List<CarouselArt> = CarouselArt.entries
 
     val gridArts: List<GridArt> = GridArt.entries
@@ -161,6 +170,20 @@ object GameListLayouts {
     }
 }
 
+/** [across] with its Carousel once per [GameListLayouts.orientations] value: across, then stood on end left and right. */
+private fun carouselSteps(across: List<GameListLayout>): List<GameListLayout> = across.flatMap { c ->
+    if (c.style != MenuStyle.CAROUSEL) listOf(c)
+    else listOf(
+        c,
+        c.copy(orientation = MenuOrientation.VERTICAL, label = "Carousel, vertical left", alignment = VerticalListAlignment.LEFT),
+        c.copy(orientation = MenuOrientation.VERTICAL, label = "Carousel, vertical right", alignment = VerticalListAlignment.RIGHT),
+    )
+}
+
+/** [choices] without the stood-on-end ones where only a row is drawn ([across]: two screens, Home on a tablet). */
+internal fun stepChoices(choices: List<GameListLayout>, across: Boolean): List<GameListLayout> =
+    if (across) choices.filter { it.orientation == MenuOrientation.HORIZONTAL } else choices
+
 /**
  * Where the pad goes in the game list's Layout panel of [sections] from [at]: LEFT and RIGHT along the
  * style cells, stopping at the ends (a value row's LEFT and RIGHT step its value instead); UP and DOWN between the cells' row and the value rows,
@@ -199,7 +222,8 @@ object MenuTabLayouts {
 
     /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
-        MenuCategory.CONSOLES, MenuCategory.HOME -> turning
+        MenuCategory.HOME -> GameListLayouts.steps   // its Carousel stood on end on either side, as the game lists'
+        MenuCategory.CONSOLES -> turning
         MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
         MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
     }
@@ -247,9 +271,9 @@ object MenuTabLayouts {
     /** The style cell of [style] (a Carousel is one whatever its orientation). */
     fun styleIndex(style: MenuStyle): Int = across.indexOfFirst { it.style == style }.coerceAtLeast(0)
 
-    /** The choice of [choices] that [category] in [style] and [orientation] is drawn as. */
-    fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation): Int {
+    /** The choice of [choices] that [category] in [style] and [orientation] (Home's on its [alignment]'s side) is drawn as. */
+    fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT): Int {
         val o = if (!MenuStyles.tabTurns(category)) MenuOrientation.HORIZONTAL else MenuStyles.effectiveOrientation(style, orientation)
-        return choices(category).indexOfFirst { it.style == style && it.orientation == o }.coerceAtLeast(0)
+        return choices(category).indexOfFirst { it.style == style && it.orientation == o && (it.alignment == null || it.alignment == alignment) }.coerceAtLeast(0)
     }
 }

@@ -34,6 +34,7 @@ data class HomeFrame(
     val twoLineName: Boolean = false,   // Home Grid on a small screen: the name over its reason ([homeDetailsHeight])
     val nameLine: Boolean = true,   // the grids' name line: none on two screens, the top screen has the details
     val topRow: Boolean = true,   // the top row at all: dropped with nothing in it ([LocalTopRow]), its room the content's
+    val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
 )
 
 /** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */

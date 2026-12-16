@@ -83,13 +83,13 @@ import com.nxredux.mobile.ui.nx.MinimalSelected
 import androidx.compose.ui.zIndex
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.HOME_TOP_ROW
 import com.nxredux.mobile.ui.nx.LocalBottomHints
 import com.nxredux.mobile.ui.nx.homeFrameHere
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
+import com.nxredux.mobile.ui.nx.MENU_FRAMED_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
 import com.nxredux.mobile.ui.nx.NxPriorityHints
@@ -333,14 +333,14 @@ fun MainMenuScreen(
         if (home) homeSheet?.let { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
-            TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = MENU_TAB_ROW_HEIGHT + 24.dp))
+            TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = menuBarHeight() + 24.dp))
         }
     }
     }
 }
 
 /**
- * The main menu's and the Games tab's tab words on the top line, on the icons' line ([MENU_TOP_WORDS_TOP]), ending
+ * The main menu's and the Games tab's tab words on the top line, on the icons' line ([menuTopWordsTop]), ending
  * short of the page's [iconCount] icons ([menuTopWordsEnd]): the selected word lit, no underline; a long press offers
  * the hidden tabs ([onTabMenu]). One tab or a pushed tab: its [title] stands there instead. Still while the page slides
  * between tabs ([pageFixed]).
@@ -360,11 +360,11 @@ internal fun MenuTopRow(
     val edges = LocalRowEdges.current
     Box(
         // role: the top row's ground, black at rowGroundAlpha
-        Modifier.pageFixed().fillMaxWidth().height(menuEdge() + HOME_TOP_ROW.dp).background(LocalNxColors.current.background.copy(alpha = rowGroundAlpha()))
+        Modifier.pageFixed().fillMaxWidth().height(menuEdge() + menuBarHeight()).background(LocalNxColors.current.background.copy(alpha = rowGroundAlpha()))
             .onGloballyPositioned { edges.topRowFoot = it.boundsInWindow().bottom },
     )
     Box(
-        modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = MENU_TOP_WORDS_TOP).height(MENU_TAB_ROW_HEIGHT)
+        modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = menuTopWordsTop()).height(menuBarHeight())
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
     ) {
         if (title == null) {
@@ -372,9 +372,9 @@ internal fun MenuTopRow(
             // swipes still switch.
             val toggles = LocalLauncherChrome.current.toggles
             val (words, at) = topRowWords(labels, selected, toggles.tabWords, toggles.tabName)
-            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, labelSize = nxHintLabelSize())
+            MenuTabRow(words, at, if (words.size == labels.size) onTab else { _ -> }, onLongPress = onTabMenu, labelSize = nxHintLabelSize(), height = menuBarHeight())
         }
-        else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace)
+        else MenuTitleRow(title, modifier = longPress, textStart = inset.start, textModifier = titleModifier, place = titlePlace, height = menuBarHeight())
     }
 }
 
@@ -399,7 +399,7 @@ internal fun MenuHintsRow(
         }
         val inset = nxPageInset()
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end),
+            Modifier.fillMaxWidth().height(menuBarHeight()).padding(start = inset.start, end = inset.end),
             contentAlignment = if (alone) Alignment.CenterStart else Alignment.CenterEnd,
         ) {
             if (gamesTab || alone) NxPriorityHints(shown, maxWidth, onHint) else NxFittedHints(shown, maxWidth, onHint)
@@ -420,19 +420,24 @@ internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean,
 /** The top row's ground: black, the page faintly through it. */
 internal const val MENU_TOP_ROW_ALPHA = 0.9f
 
-/** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]). */
-internal val MENU_TOP_ROW_ROOM: Dp = MENU_TAB_ROW_HEIGHT
-
-/** [MENU_TOP_ROW_ROOM] while the page has its top row ([LocalTopRow]); dropped, none: the body starts at the top. */
+/**
+ * The main menu's and game lists' top and bottom rows' height: touch-sized ([MENU_TAB_ROW_HEIGHT]) touch-only; with a
+ * controller or the pad skin, as [menuEdge], lower ([MENU_FRAMED_ROW_HEIGHT]), the rows seldom tapped.
+ */
 @Composable
-internal fun menuTopRowRoom(): Dp = if (LocalTopRow.current) MENU_TOP_ROW_ROOM else 0.dp
+internal fun menuBarHeight(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) MENU_FRAMED_ROW_HEIGHT else MENU_TAB_ROW_HEIGHT
+
+/** How far a tabbed page's body starts below the page's top: the tab words' line ([MenuTopRow]); dropped ([LocalTopRow]), none. */
+@Composable
+internal fun menuTopRowRoom(): Dp = if (LocalTopRow.current) menuBarHeight() else 0.dp
 
 /** The tab words' row top: the row centred on the icons' line ([HOME_ICONS_CENTRE]). */
-internal val MENU_TOP_WORDS_TOP: Dp = HOME_ICONS_CENTRE.dp - MENU_TAB_ROW_HEIGHT / 2
-
-/** How far the top line rises from the icons' line: centred in a [HOME_TOP_ROW] row [menuEdge] under the page's top. */
 @Composable
-internal fun menuTopLift(): Dp = (HOME_ICONS_CENTRE - HOME_TOP_ROW / 2).dp - menuEdge()
+internal fun menuTopWordsTop(): Dp = HOME_ICONS_CENTRE.dp - menuBarHeight() / 2
+
+/** How far the top line rises from the icons' line: centred in a [menuBarHeight] row [menuEdge] under the page's top. */
+@Composable
+internal fun menuTopLift(): Dp = HOME_ICONS_CENTRE.dp - menuBarHeight() / 2 - menuEdge()
 
 /**
  * The margin above the main menu's top row and below its bottom row: [SCREEN_EDGE] touch-only; with a controller or

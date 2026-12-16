@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MainRow
 import kotlin.math.max
@@ -21,6 +20,7 @@ data class HomeUnits(
     val twoLineName: Boolean = false,   // the name over its reason, a taller name line ([homeDetailsHeight])
     val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
     val topRow: Boolean = true,   // the top row at all: dropped, the content starts near the screen's top ([homeUntitledTop])
+    val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
 )
 
 internal const val HOME_GAP = 12f
@@ -39,14 +39,11 @@ internal const val HOME_DETAILS_H = 40f
 /** The first grid row's top, a gap under the details' line. */
 internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
 
-/** The top row's height, at the screen's top: the bottom row's ([MENU_TAB_ROW_HEIGHT]), so the two bands match. */
-internal const val HOME_TOP_ROW = 44f
-
 /** The room between the name's line and the grid: the selection ring's reach and more. */
 private const val HOME_NAME_GAP = 10f
 
-/** How far a tabbed page's body starts down the page: the top row's room ([MENU_TOP_ROW_ROOM]), none with the row dropped. */
-internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) MENU_TOP_ROW_ROOM.value else 0f
+/** How far a tabbed page's body starts down the page: the top row's room ([HomeUnits.row]), none with the row dropped. */
+internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) u.row else 0f
 
 /** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = homeUntitledTop(u) - homeTopRowRoom(u)
@@ -76,13 +73,13 @@ internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
 internal fun homeTopFadeTop(u: HomeUnits): Float = if (u.topRow) homeDetailsTop(u) else 0f
 
 /** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
-internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -MENU_TOP_ROW_ROOM.value else 0f
+internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -u.row else 0f
 
 /**
  * List and Minimal Home's first row's top from the page's top: right under the top row, with no name line; with the
  * row dropped, [HOME_EMPTY_ROW_EDGE] under the screen's edge, as the content ends over a dropped bottom row.
  */
-internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + HOME_TOP_ROW else HOME_EMPTY_ROW_EDGE
+internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + u.row else HOME_EMPTY_ROW_EDGE
 
 /** Solid black between the bottom fade and the tools strip. */
 internal const val HOME_STRIP_MARGIN = 8f
@@ -119,7 +116,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine, topRow = f.topRow)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine, topRow = f.topRow, row = f.row)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
     // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
     return when {
@@ -151,10 +148,7 @@ internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
     }
 }
 
-/**
- * A pinned tool's square on the bottom row, dp: small enough that its selection ring ([HOME_RING_OUT] outside it)
- * stays inside the [MENU_TAB_ROW_HEIGHT] row it is centred in, on the screen's edge.
- */
+/** A pinned tool's square on the bottom row at most, dp ([homeBarSquare]). */
 internal const val HOME_BAR_SQUARE = 32f
 internal const val HOME_BAR_GAP = 8f
 
@@ -165,23 +159,25 @@ internal const val HOME_BAR_GAP = 8f
 internal const val HOME_BAR_HINTS_ROOM = 200f
 internal const val HOME_BAR_HINTS_ROOM_UPRIGHT = 110f
 
-/** The tools' square on [u]'s bottom row ([HOME_BAR_SQUARE]). */
-@Suppress("UNUSED_PARAMETER")
-internal fun homeBarSquare(u: HomeUnits): Float = HOME_BAR_SQUARE
+/**
+ * The tools' square on [u]'s bottom row: [HOME_BAR_SQUARE], smaller in a lower row ([HomeUnits.row]), so its selection
+ * ring ([HOME_RING_OUT] outside it) stays inside the row it is centred in, clear of the screen's frame.
+ */
+internal fun homeBarSquare(u: HomeUnits): Float = min(HOME_BAR_SQUARE, u.row - 2 * HOME_RING_OUT - 1f)
 
 /** The left edge of the [k]th tool on [u]'s bottom row, from the page inset. */
 internal fun homeBarX(u: HomeUnits, k: Int): Float = u.insetStart + k * (homeBarSquare(u) + HOME_BAR_GAP)
 
-/** The tools' top: centred in the bottom row, the last [MENU_TAB_ROW_HEIGHT] of Home's page; with no tools, the page's end. */
+/** The tools' top: centred in the bottom row, the last [HomeUnits.row] of Home's page; with no tools, the page's end. */
 internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float =
-    if (hasTools) u.h - u.edge - MENU_TAB_ROW_HEIGHT.value / 2 - homeBarSquare(u) / 2 else u.h
+    if (hasTools) u.h - u.edge - u.row / 2 - homeBarSquare(u) / 2 else u.h
 
 /**
  * The bottom of the content's visible room: the bottom row's top, so its fade ends clear of the tools centred in it.
  * An empty row (no tools, no hints) is dropped: the content ends [HOME_EMPTY_ROW_EDGE] above the screen's bottom.
  */
 internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float =
-    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - MENU_TAB_ROW_HEIGHT.value
+    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - u.row
 
 /** Under the content with the bottom row dropped, dp: past the fade it looks as far off as the top row's words. */
 internal const val HOME_EMPTY_ROW_EDGE = 12f
@@ -224,7 +220,7 @@ internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
  */
 internal fun homeDockTop(u: HomeUnits): Float =
     // With none, the selection ring's reach ([HOME_RING_OUT]) and a little air, so it clears the screen's frame.
-    u.h - (if (u.hints) MENU_TAB_ROW_HEIGHT.value else HOME_EMPTY_ROW_EDGE + HOME_RING_OUT + HOME_DOCK_RING_AIR) - HOME_DOCK_SQUARE
+    u.h - (if (u.hints) u.row else HOME_EMPTY_ROW_EDGE + HOME_RING_OUT + HOME_DOCK_RING_AIR) - HOME_DOCK_SQUARE
 
 /** Between a selected dock item's ring and the screen's frame, dp. */
 private const val HOME_DOCK_RING_AIR = 3f

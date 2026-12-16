@@ -14,7 +14,7 @@ class LeftCarouselPlaceTest {
     private val rowH = 16.9f
     private val inset = PAGE_INSET_TOUCH
 
-    private fun box(h: Float) = h - HOME_TOP_ROW - MENU_TAB_ROW_HEIGHT.value
+    private fun box(h: Float) = h - 2 * MENU_TAB_ROW_HEIGHT.value
     private val smallW = 427f
     private val smallBox = box(320f)
     private val arts = CarouselArt.entries.filter { it == CarouselArt.PORTRAIT || it == CarouselArt.SQUARE || it == CarouselArt.LANDSCAPE }

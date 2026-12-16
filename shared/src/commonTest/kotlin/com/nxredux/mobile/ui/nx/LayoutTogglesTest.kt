@@ -55,14 +55,21 @@ class LayoutTogglesTest {
         assertEquals(true, LayoutToggles.ALL.topRowShown(words = false, touchscreen = true, small = false, kidsLock = false, details = false))
     }
 
-    // A console's or collection's game list: its name in the top row follows Top row → Tab name, as a tab's name does;
-    // its place ("3 / 15") the Games page's Count, as every game list's.
-    @Test fun a_game_lists_top_row_title_follows_tab_name_and_its_place_the_games_count() {
+    // A collection's game list: its name in the top row follows Top row → Tab name; its place ("3 / 15") the Games
+    // page's Count, as every game list's.
+    @Test fun a_collections_top_row_title_follows_tab_name_and_its_place_the_games_count() {
         val games = mapOf(TitlePage.GAMES to TitleShown(name = true, count = false))
-        assertEquals(TitleShown(name = false, count = false), LayoutToggles(titles = games, tabName = false).listTitle())
-        assertEquals(TitleShown(name = true, count = true), LayoutToggles(tabName = true).listTitle())
+        assertEquals(TitleShown(name = false, count = false), LayoutToggles(titles = games, tabName = false).listTitle(console = false))
+        assertEquals(TitleShown(name = true, count = true), LayoutToggles(tabName = true).listTitle(console = false))
         // The Games page's Name is the selected game's, not the list's title.
-        assertEquals(true, LayoutToggles(titles = mapOf(TitlePage.GAMES to TitleShown(name = false, count = true))).listTitle().name)
+        assertEquals(true, LayoutToggles(titles = mapOf(TitlePage.GAMES to TitleShown(name = false, count = true))).listTitle(console = false).name)
+    }
+
+    // A console's game list: its name follows the Games page's Console, whatever Tab name is.
+    @Test fun a_console_lists_top_row_title_follows_the_games_console() {
+        assertEquals(true, LayoutToggles(tabName = false).listTitle(console = true).name)
+        val noConsole = mapOf(TitlePage.GAMES to TitleShown(name = true, count = true, console = false))
+        assertEquals(false, LayoutToggles(titles = noConsole, tabName = true).listTitle(console = true).name)
     }
 
     // The Games page's Console: the Games tab's console over the game, apart from its Name.

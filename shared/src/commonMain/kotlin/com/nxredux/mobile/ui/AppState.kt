@@ -3110,30 +3110,38 @@ class AppState(
 
     /**
      * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
-     * in use, as the Layout dropdown lists them, wrapping ([pickLayout]): a main menu tab's own, a game list's for every
-     * game list; its name in a notice. Nothing with Layouts → Layout options off, or anything over the page that takes the
-     * pad ([layoutStepBlocked]).
+     * in use, wrapping ([pickLayout]): a main menu tab's own, a game list's for every game list, a Carousel once per
+     * orientation and side (none stood on end where only a row is drawn, [stepChoices]); its name in a notice. Works with the Layout icon hidden too; nothing while anything over the page takes
+     * the pad ([layoutStepBlocked]).
      */
     fun stepLayout(delta: Int) {
-        if (!deps.settings.gameListLayoutOptions || layoutStepBlocked()) return
-        val (choices, at) = when (val s = _screen.value) {
+        if (layoutStepBlocked()) return
+        val st = deps.settings
+        val (all, at, across) = when (val s = _screen.value) {
             is Screen.Games -> {
                 if (s.menu != null || s.search != null || s.layoutMenu != null) return
-                GameListLayouts.all to GameListLayouts.styleIndex(deps.settings.gameListStyle)
+                Triple(GameListLayouts.steps, GameListLayouts.stepIndex(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment), gameListsAcross())
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
                 if (s.menu != null || s.search != null || s.layoutMenu != null) return
-                MenuTabLayouts.choices(category) to MenuTabLayouts.indexOf(
-                    category, MenuStyles.styleOf(deps.settings.menuStyles, category), MenuStyles.orientationOf(deps.settings.menuOrientations, category),
+                Triple(
+                    MenuTabLayouts.choices(category),
+                    MenuTabLayouts.indexOf(category, MenuStyles.styleOf(st.menuStyles, category), MenuStyles.orientationOf(st.menuOrientations, category), st.homeCarouselAlignment),
+                    acrossOnly(category),
                 )
             }
             else -> return
         }
+        val choices = stepChoices(all, across)
         if (choices.isEmpty()) return
-        val next = (at + delta).mod(choices.size)
-        if (_screen.value is Screen.Games) applyGameListLayout(style = choices[next].style) else pickLayout(next)
-        showNotice("Layout: ${choices[next].label}")
+        val now = all.getOrNull(at)
+        val from = choices.indexOf(now).takeIf { it >= 0 } ?: choices.indexOfFirst { it.style == now?.style }.coerceAtLeast(0)
+        val next = choices[(from + delta).mod(choices.size)]
+        // Where only a row is drawn the stored orientation and side stay, for when the Carousel can turn again.
+        if (_screen.value is Screen.Games) applyGameListLayout(style = next.style, orientation = next.takeIf { it.style == MenuStyle.CAROUSEL && !across })
+        else pickLayout(all.indexOf(next), keepOrientation = across)
+        showNotice("Layout: ${next.label}")
     }
 
     /**
@@ -3313,15 +3321,19 @@ class AppState(
         if (s.layoutMenu != null && highlight != null) _screen.value = s.copy(layoutMenu = highlight)
     }
 
-    /** [index]'s layout for the current main menu tab (Layouts → that tab's layout and orientation); the dropdown closes. */
-    fun pickLayout(index: Int) {
+    /**
+     * [index]'s layout for the current main menu tab (Layouts → that tab's layout and orientation; [keepOrientation], its
+     * style alone); the dropdown closes.
+     */
+    fun pickLayout(index: Int, keepOrientation: Boolean = false) {
         when (val s = _screen.value) {
             is Screen.Systems -> {
                 val category = s.category ?: return
                 val layout = MenuTabLayouts.choices(category).getOrNull(index) ?: return
                 deps.settings.menuStyles = deps.settings.menuStyles + (category to layout.style)
-                if (MenuStyles.tabTurns(category) && MenuStyles.hasOrientation(layout.style)) {
+                if (!keepOrientation && MenuStyles.tabTurns(category) && MenuStyles.hasOrientation(layout.style)) {
                     deps.settings.menuOrientations = deps.settings.menuOrientations + (category to layout.orientation)
+                    layout.alignment?.let { if (category == MenuCategory.HOME) { deps.settings.homeCarouselAlignment = it; syncArtLayout() } }
                 }
                 gridColumns = 0   // a Grid reports its own columns on its first layout
                 _layoutPicks.value++

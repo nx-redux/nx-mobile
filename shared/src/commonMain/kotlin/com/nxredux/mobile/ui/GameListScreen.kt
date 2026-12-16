@@ -92,7 +92,6 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
-import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.NxBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
@@ -142,6 +141,7 @@ fun GameListScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
     showTag: Boolean = false,
+    consoleList: Boolean = false,   // a console's list ([GameListFrame])
     emptyText: String? = null,            // shown centred when [entries] is empty (a search with no matches)
     info: () -> List<InfoLine> = { emptyList() },   // the selected game's info (gameInfoLines): Carousel's and Backdrop's caption, the header's fallback
     style: MenuStyle = MenuStyle.LIST,    // the game list style
@@ -192,7 +192,7 @@ fun GameListScreen(
     // every style, so a stray tap never plays. Its context menu and dialogs sit outside this and open on one tap.
     CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) {
         GameListFrame(
-            title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, carouselArt), orientation = orientation, alignment = alignment,
+            title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, carouselArt), orientation = orientation, alignment = alignment, consoleList = consoleList,
             gridTiles = { gameGridTiles(entries, carouselArt) }, backdropGames = { backdropGames(entries, carouselArt) },
             cardAspect = carouselCardAspect(carouselArt),
             listRows = { entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) } },
@@ -271,6 +271,7 @@ internal fun GameListFrame(
     captionBadge: () -> String? = { null },   // a pill after the caption's name: the selected game's badge
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
+    consoleList: Boolean = false,   // a console's list: its title follows the Games page's Console ([LayoutToggles.listTitle])
     info: () -> List<InfoLine> = { emptyList() },
     onPageRows: ((Int) -> Unit)? = null,
     layoutKey: Any? = null,
@@ -302,9 +303,9 @@ internal fun GameListFrame(
     val chrome = LocalLauncherChrome.current
     val tabbed = tabRow != null
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
-    // The list's title in the top row ([LayoutToggles.listTitle]: Tab name and the Games page's Count), each part
-    // hidden keeping its room; the selected game's name follows the Games page's Name.
-    val titleShown = chrome.toggles.listTitle()
+    // The list's title in the top row ([LayoutToggles.listTitle]), each part hidden keeping its room; the selected
+    // game's name follows the Games page's Name.
+    val titleShown = chrome.toggles.listTitle(consoleList)
     val gameTitle = chrome.toggles.title(TitlePage.GAMES)
     val gameNameShown = gameTitle.name
     // Read only where drawn, and rebuilt only when the panel's icon or a hint's own icon comes or goes, not on every step.
@@ -348,10 +349,10 @@ internal fun GameListFrame(
         t.topRowShown(
             words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
             touchscreen = touchscreen, small = topIconsLayoutOnly(small, portraitNow), kidsLock = onKidsLock != null,
-            details = onPanel != null,
+            details = onPanel != null && t.detailsIcon,
         )
     }
-    CompositionLocalProvider(LocalTopRow provides topRow, LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides MENU_TAB_ROW_HEIGHT, LocalBottomHints provides bottomHints) {
+    CompositionLocalProvider(LocalTopRow provides topRow, LocalCaptionTap provides captionTap, LocalNxHintBarStart provides inset.start, LocalNxHintBarEnd provides inset.end, LocalNxHintBarHeight provides menuBarHeight(), LocalBottomHints provides bottomHints) {
         Box(modifier.fillMaxSize().onGloballyPositioned { pageBox[0] = it }) {
             Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
                 when (style) {
@@ -426,7 +427,7 @@ internal fun GameListFrame(
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = menuEdge())) {
                 if (tabRow != null) tabRow(hints)
-                else if (bottomHints) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(MENU_TAB_ROW_HEIGHT), onHint = onHint, scrim = Color.Transparent) }
+                else if (bottomHints) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(menuBarHeight()), onHint = onHint, scrim = Color.Transparent) }
             }
             // A console list's title in a top row as the tabs' ([MenuTopRow]). A hidden name or place is left out.
             if (!tabbed) WithTitle(titleOf) { title ->
