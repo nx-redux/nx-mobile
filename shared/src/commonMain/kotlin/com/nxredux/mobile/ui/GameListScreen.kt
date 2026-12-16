@@ -316,12 +316,12 @@ internal fun GameListFrame(
         derivedStateOf(structuralEqualityPolicy()) { if (touch) hints.value.filter { it.touch is HintTouch.Icon } else emptyList() }
     }
     val small = smallScreen()
-    val portraitNow = LocalPortrait.current
-    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, portraitNow, chrome.toggles) {
+    val upright = heldUpright()
+    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, upright, chrome.toggles) {
         derivedStateOf {
             gameListTitleIcons(
                 iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
-                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, portraitNow), toggles = chrome.toggles,
+                panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, upright), toggles = chrome.toggles,
             )
         }
     }
@@ -348,7 +348,7 @@ internal fun GameListFrame(
     val topRow = chrome.toggles.let { t ->
         t.topRowShown(
             words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
-            touchscreen = touchscreen, small = topIconsLayoutOnly(small, portraitNow), kidsLock = onKidsLock != null,
+            touchscreen = touchscreen, small = topIconsLayoutOnly(small, upright), kidsLock = onKidsLock != null,
             details = onPanel != null && t.detailsIcon,
         )
     }

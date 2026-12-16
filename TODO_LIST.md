@@ -1,5 +1,14 @@
 # TODO list
 
+## Skin held upright: Layout icon alone (fix/skin-upright-top-icons): checks owed
+
+Checked on the nx_foldcover emulator: upright with the pad skin, the top row keeps the Layout icon alone and the tab words
+fit; sideways with the skin and both ways without it, unchanged.
+
+- [ ] The Fold cover upright with the pad skin, five tabs (Collections on): every tab word whole.
+- [ ] A tablet upright with the two-screen skin (Tab S10 FE, the unfolded Fold): the Layout icon alone now, as without
+      the skin; Recent and Search through SELECT and START.
+
 ## Top row toggles, lower rows with a pad, layout shortcut sides (fix/top-row-layout-toggles): checks owed
 
 Installed on the Nova, the Fold and nx_333 (debug controller flag) while it was built; the final build is not yet checked
