@@ -190,6 +190,22 @@ class PrefetchedPicturesTest {
     }
 
     @Test
+    fun releasingDropsTheBoardsNoFrameAskedForAndResumingDecodesThemAgain() {
+        pictures.picture("portrait")
+        pictures.prefetch(setOf("portrait", "landscape", "fold"))
+        queue.runAll()
+        pictures.picture("fold")   // drawn once (a fold): a frame may still hold it, so it stays
+        pictures.pause()
+        pictures.release()
+        decoded.clear()
+        pictures.resume()
+        queue.runAll()
+        assertEquals(listOf("landscape"), decoded)
+        pictures.picture("portrait"); pictures.picture("fold")
+        assertEquals(listOf("landscape"), decoded)
+    }
+
+    @Test
     fun aRefusedQueueLeavesTheBoardToItsFirstAsk() {
         val refusing = PrefetchedPictures({ name: String -> decoded += name; name }, Executor { throw java.util.concurrent.RejectedExecutionException() })
         refusing.prefetch(setOf("landscape"))

@@ -187,7 +187,7 @@ internal class TopScreenController(
         val rowInfo = entry?.let { SystemRows.info(it.game.ref.value) }
         if (entry != null && rowInfo != null) {
             val menuPath = entry.game.path
-            if (menuPath !in _gameMeta.value) _gameMeta.value += menuPath to rowInfo
+            if (menuPath !in _gameMeta.value) keepGameMeta(menuPath, rowInfo)
             metaFor = menuPath
             host.infoFetcher()?.follow(null)
             return
@@ -198,7 +198,16 @@ internal class TopScreenController(
         metaFor = path
         host.infoFetcher()?.follow(ref)
         if (ref == null || path == null || path in _gameMeta.value) return
-        scope.launch { host.gameInfoStore()?.read(ref)?.let { _gameMeta.value += path to it } }
+        scope.launch { host.gameInfoStore()?.read(ref)?.let { keepGameMeta(path, it) } }
+    }
+
+    /**
+     * [info] into [gameMeta] as the newest of at most [GAME_META_KEPT]: a game browsed past long ago is dropped (the
+     * oldest first) and read again from the store's cache when it is highlighted again.
+     */
+    private fun keepGameMeta(path: String, info: StoredGameInfo) {
+        val kept = _gameMeta.value - path
+        _gameMeta.value = (if (kept.size >= GAME_META_KEPT) kept.entries.drop(kept.size - GAME_META_KEPT + 1).associate { it.toPair() } else kept) + (path to info)
     }
 
     /** [entry]'s stored ScreenScraper info from the store (read through its own cache); null for none or no store. */
@@ -212,7 +221,7 @@ internal class TopScreenController(
     suspend fun showFetchedInfo(path: String) {
         val entry = (DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) as? TopContent.GameDetails)?.entry?.takeIf { it.game.path == path } ?: return
         val scraped = infoRef(entry)?.let { r -> host.gameInfoStore()?.read(r) } ?: return
-        _gameMeta.value += path to scraped
+        keepGameMeta(path, scraped)
         _topDetails.value = _topDetails.value?.takeIf { sameGame(it.entry, entry) }?.copy(scraped = scraped)
     }
 
@@ -243,3 +252,6 @@ internal class TopScreenController(
     /** Files landed in Bios/: the consoles' "BIOS missing" badges read again. */
     fun forgetBios() { consoleBios.clear(); consoleBiosLibrary = null; statsCache.clear(); statsCacheOf = null }
 }
+
+/** The games whose stored info [TopScreenController.gameMeta] holds at most: the highlighted one and those lately browsed. */
+internal const val GAME_META_KEPT = 64

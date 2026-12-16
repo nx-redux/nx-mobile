@@ -57,7 +57,8 @@ import kotlin.math.roundToInt
 /**
  * A pad skin pack the menu can draw: its [manifest] and its [pictures] by file name (null if unreadable), each decoded
  * once and kept while the pack is: the board drawn now when it is asked for, the others the device can draw
- * ([menuSkinBoards]) through [SkinPictureStore.prefetch], so a rotation or a fold finds its board decoded.
+ * ([menuSkinBoards]) through [SkinPictureStore.prefetch], so a rotation or a fold finds its board decoded. The ones
+ * never drawn go while the menu is hidden ([SkinPictureStore.release]).
  */
 class SkinPackSource(val manifest: SkinPackManifest, val pictures: SkinPictureStore<ImageBitmap>) {
     fun picture(name: String): ImageBitmap? = pictures.picture(name)
@@ -75,6 +76,13 @@ interface SkinPictureStore<P : Any> {
     fun pause()
 
     fun resume()
+
+    /**
+     * Lets go of the pictures decoded ahead that no frame has asked for (the menu hidden behind a game, which needs the
+     * memory): [resume] decodes the wanted ones again. One a frame asked for stays: what drew it may still hold it, and
+     * decoding it again would make a second copy.
+     */
+    fun release()
 }
 
 /**

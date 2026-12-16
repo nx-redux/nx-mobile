@@ -138,6 +138,7 @@ import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.SkinEditRequest
 import com.nxredux.mobile.ui.SkinEditorLauncher
 import com.nxredux.mobile.ui.OnboardingStep
+import com.nxredux.mobile.ui.PictureHolders
 import com.nxredux.mobile.ui.Screen
 import com.nxredux.mobile.ui.isMainMenu
 import com.nxredux.mobile.ui.nx.BottomScreenButton
@@ -214,6 +215,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         PadSkinPack.builtIn(this, id)?.toSource(skinDecoder, skinDecodeUrgency)
     }
     private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
+    // The boards decoded ahead and never drawn go with the other pictures once the menu is hidden; onStart's resume decodes them again.
+    private val releaseSkinBoards: () -> Unit = { menuSkinPacks.kept?.pictures?.release() }
 
     /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
     private val foldInWindow = mutableStateOf<Boolean?>(null)
@@ -441,6 +444,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
+        PictureHolders.register(MENU_SKIN_HOLDER, releaseSkinBoards)
         ContextCompat.registerReceiver(this, launchStarted, IntentFilter(LaunchRecords.action(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
         readWindow()
         if (asHome) { closeOtherInstances(); hideTaskFromRecents() }
@@ -954,6 +958,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onDestroy() {
+        PictureHolders.unregister(MENU_SKIN_HOLDER, releaseSkinBoards)
         if (skinDecoderLazy.isInitialized()) skinDecoder.shutdownNow()
         live.removeAll { it.get().let { a -> a == null || a === this } }
         if (ArtworkService.onNeedNotificationPermission === needNotificationPermission) ArtworkService.onNeedNotificationPermission = null
@@ -983,6 +988,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         recents ?: RecentsRecorder(AndroidUserDataStore(applicationContext), processScope).also { recents = it }
 
     companion object {
+        /** The menu skin's boards' holder name in [PictureHolders]. */
+        private const val MENU_SKIN_HOLDER = "menu-skin"
         /** How often Parent mode's idle time is looked at while the menu is resumed. */
         private const val KIDS_TICK_MS = 5_000L
         /** A session touched this recently may belong to a game still starting up (its live record not written yet): left open. */
