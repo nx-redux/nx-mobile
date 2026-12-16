@@ -3,10 +3,15 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.draw.drawWithContent
@@ -55,7 +60,8 @@ internal fun homeArtTint(mode: UnselectedArt, selected: Boolean, inFocusRow: Boo
 
 /**
  * Draws the content at [tint], easing to a new one over 150 ms, or at once when [instant] (a held key steps faster
- * than the fade). Reads the eased values at draw time, so a fade redraws, never recomposes.
+ * than the fade). Reads the eased values at draw time, so a fade redraws, never recomposes. The content draws through
+ * a layer while it is tinted: for several pictures and their ground together; a single picture takes [rememberArtFade].
  */
 @Composable
 internal fun Modifier.homeArt(tint: ArtTint, instant: Boolean): Modifier {
@@ -68,8 +74,13 @@ internal fun Modifier.homeArt(tint: ArtTint, instant: Boolean): Modifier {
             launch { bright.animateTo(tint.brightness, tween(ROW_FADE_MS)) }
         }
     }
+    return artLayer(sat, bright)
+}
+
+/** The content through a layer filtered to the eased [sat] and [bright], read at draw time; none at full colour. */
+private fun Modifier.artLayer(sat: Animatable<Float, *>, bright: Animatable<Float, *>): Modifier = composed {
     val paint = remember { Paint() }
-    return drawWithContent {
+    drawWithContent {
         val s = sat.value
         val b = bright.value
         if (s >= 0.999f && b >= 0.999f) { drawContent(); return@drawWithContent }
@@ -81,6 +92,40 @@ internal fun Modifier.homeArt(tint: ArtTint, instant: Boolean): Modifier {
         }
     }
 }
+
+/**
+ * One picture's tint: [filter] for the picture's own draw and [layer] for its modifier. At rest the filter tints the
+ * bitmap as it draws, so a greyed tile costs no layer while the grid scrolls; the layer draws only during a fade.
+ */
+@Immutable
+internal class ArtFade(val filter: ColorFilter?, val layer: Modifier)
+
+/**
+ * A single picture's [tint], eased as [homeArt] eases it. The filter and the layer change together, in composition,
+ * so no frame draws the picture tinted twice.
+ */
+@Composable
+internal fun rememberArtFade(tint: ArtTint, instant: Boolean): ArtFade {
+    val sat = remember { Animatable(tint.saturation) }
+    val bright = remember { Animatable(tint.brightness) }
+    var rest by remember { mutableStateOf<ArtTint?>(tint) }
+    LaunchedEffect(tint, instant) {
+        if (rest == tint) return@LaunchedEffect
+        if (instant) { sat.snapTo(tint.saturation); bright.snapTo(tint.brightness); rest = tint; return@LaunchedEffect }
+        rest = null
+        coroutineScope {
+            launch { sat.animateTo(tint.saturation, tween(ROW_FADE_MS)) }
+            launch { bright.animateTo(tint.brightness, tween(ROW_FADE_MS)) }
+        }
+        rest = tint
+    }
+    val at = if (instant) tint else rest
+    return remember(at) { ArtFade(at?.let(::restFilter), if (at == null) Modifier.artLayer(sat, bright) else Modifier) }
+}
+
+/** A resting [tint]'s filter for a bitmap draw; none at full colour. */
+internal fun restFilter(tint: ArtTint): ColorFilter? =
+    if (tint.saturation >= 0.999f && tint.brightness >= 0.999f) null else ColorFilter.colorMatrix(artMatrix(tint.saturation, tint.brightness))
 
 /** A saturation then brightness colour matrix (Rec. 709 luma weights). */
 private fun artMatrix(saturation: Float, brightness: Float): ColorMatrix {

@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -498,11 +500,18 @@ private fun MinimalNames(
                 onSelect = { taps.swipeSelect(it) },
             )
             // The hard stop: the names fade out over [MINIMAL_EDGE_MASK] at the band's top and bottom edges, nothing past them.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(minimalEdgeMask(fadeTop, area.bottom, maskPx, this.size.height), blendMode = BlendMode.DstIn)
-            },
+            // With no fade of its own (Home's overlay fades) the stop is a plain clip, which needs no buffer.
+            .then(
+                if (maskPx <= 0f) Modifier.drawWithContent {
+                    if (area.bottom > fadeTop) clipRect(top = fadeTop, bottom = area.bottom) { this@drawWithContent.drawContent() }
+                } else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+                    val mask = minimalEdgeMask(fadeTop, area.bottom, maskPx, this.size.height)
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(mask, blendMode = BlendMode.DstIn)
+                    }
+                },
+            ),
     ) {
         for (i in window) key(slots.getValue(i)) {
             val lit = i == sel

@@ -23,7 +23,12 @@ val NX_SCROLL_FADE = 20.dp
  * the scrolled content fades, not the surface.
  */
 fun Modifier.nxScrollFade(state: ScrollableState, start: Boolean = true, end: Boolean = true): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    // The masks need the content in a buffer of its own; with neither showing it draws straight, clipped as the buffer clips.
+    graphicsLayer {
+        val masked = start && state.canScrollBackward || end && state.canScrollForward
+        compositingStrategy = if (masked) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        clip = true
+    }
         .drawWithContent {
             drawContent()
             val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
