@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -89,6 +90,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.LocalPortrait
+import com.nxredux.mobile.ui.nx.LocalWindowSize
 import com.nxredux.mobile.ui.nx.MENU_FRAMED_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.nx.inPadOrder
@@ -165,7 +167,7 @@ fun MainMenuScreen(
     // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): one tab's title, the tab words or name, an icon.
     val topRow = shown.toggles.topRowShown(
         words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
-        touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), kidsLock = onKidsLock != null,
+        touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), heldUpright()), kidsLock = onKidsLock != null,
         details = home && shown.toggles.detailsIcon,   // the setting, not the selection: Home's icon comes and goes by game
     )
     // A Minimal tab's selected name as last laid out: where B's morph lands.
@@ -185,7 +187,7 @@ fun MainMenuScreen(
         // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            layoutOnly = topIconsLayoutOnly(smallScreen(), LocalPortrait.current), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
+            layoutOnly = topIconsLayoutOnly(smallScreen(), heldUpright()), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
             toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
@@ -483,6 +485,16 @@ internal fun menuTopWordsEnd(iconCount: Int, insetEnd: Dp): Dp =
 
 /** The top line keeps the Layout icon alone on a [small] screen or an upright ([portrait]) phone: the tab words take the width. */
 internal fun topIconsLayoutOnly(small: Boolean, portrait: Boolean): Boolean = small || portrait
+
+/**
+ * Whether the device is held upright for [topIconsLayoutOnly]: a portrait page ([pagePortrait]), or a [window] taller than
+ * wide. In a pad skin the page is the glass, often wider than tall with the device upright (the Fold's cover, a tablet's
+ * two-screen menu glass), so the glass alone would give the top row four icons and push the tab words out.
+ */
+internal fun heldUpright(pagePortrait: Boolean, window: DpSize): Boolean = pagePortrait || window.height > window.width
+
+@Composable
+internal fun heldUpright(): Boolean = heldUpright(LocalPortrait.current, LocalWindowSize.current)
 
 /**
  * Whether the main menu's bottom row ([MenuHintsRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
