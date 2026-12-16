@@ -732,7 +732,7 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.TAB_NAME, "Tab name", showHide(s.menuTabName)),
             SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", showHide(s.menuRecentIcon)),
             SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", showHide(s.menuSearchIcon)),
-            // Hidden: the layout changes in Layouts only.
+            // Hidden: the layout changes in Layouts or by SELECT + Left / Right.
             SettingsRow(SettingsKind.LAYOUT_OPTIONS, "Layout icon", showHide(s.gameListLayoutOptions)),
             // Hidden: X and the game's menu still open the Details panel.
             SettingsRow(SettingsKind.ACHIEVEMENTS_PANEL, "Details icon", showHide(s.gameListAchievementsPanel)),

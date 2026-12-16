@@ -5044,7 +5044,7 @@ class AppStateTest {
     }
 
     // SELECT + Left / Right: the page's previous or next layout as its Layout dropdown lists them, wrapping, the new one
-    // named in a notice; a main menu tab's for that tab, a game list's for every game list. Layout options off: nothing.
+    // named in a notice; a main menu tab's for that tab, a game list's for every game list, with the Layout icon hidden too.
     @Test fun select_left_right_steps_the_layout() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = searchState(settings)
@@ -5062,8 +5062,8 @@ class AppStateTest {
         repeat(tab.size) { state.stepLayout(1) }
         assertEquals(tab[from].style, MenuStyles.styleOf(settings.menuStyles, cat))   // round to where it started
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
-        val lists = GameListLayouts.all
-        val at = GameListLayouts.styleIndex(settings.gameListStyle)
+        val lists = GameListLayouts.steps
+        val at = GameListLayouts.stepIndex(settings.gameListStyle, settings.gameListOrientation, settings.gameListVerticalAlignment)
         state.stepLayout(-1)
         val prev = lists[(at - 1).mod(lists.size)]
         assertEquals(prev.style, settings.gameListStyle)
@@ -5072,9 +5072,53 @@ class AppStateTest {
         state.stepLayout(1)
         assertEquals(prev.style, settings.gameListStyle)
         state.toggleLayoutMenu()
-        settings.gameListLayoutOptions = false
+        settings.gameListLayoutOptions = false                      // the Layout icon hidden: the shortcut still steps
         state.stepLayout(1)
-        assertEquals(prev.style, settings.gameListStyle)
+        assertEquals(lists[at].style, settings.gameListStyle)
+    }
+
+    // SELECT + Left / Right turns a Carousel on end on either side, Home's and the game lists', before the next style.
+    @Test fun select_right_turns_the_carousel_on_end_on_either_side() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = searchState(settings)
+        settings.menuStyles = settings.menuStyles + (MenuCategory.HOME to MenuStyle.CAROUSEL)
+        settings.menuOrientations = settings.menuOrientations + (MenuCategory.HOME to MenuOrientation.HORIZONTAL)
+        state.stepLayout(1)
+        assertEquals(MenuOrientation.VERTICAL, MenuStyles.orientationOf(settings.menuOrientations, MenuCategory.HOME))
+        assertEquals(VerticalListAlignment.LEFT, settings.homeCarouselAlignment)
+        state.stepLayout(1)
+        assertEquals(VerticalListAlignment.RIGHT, settings.homeCarouselAlignment)
+        assertEquals("Layout: Carousel, vertical right", state.notice.value)
+        state.stepLayout(1)
+        assertEquals(MenuStyle.GRID, MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME))
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        settings.gameListStyle = MenuStyle.CAROUSEL
+        settings.gameListOrientation = MenuOrientation.HORIZONTAL
+        state.stepLayout(1)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.LEFT, settings.gameListVerticalAlignment)
+        state.stepLayout(1)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
+        state.stepLayout(1)
+        assertEquals(MenuStyle.GRID, settings.gameListStyle)
+    }
+
+    // On two screens a Carousel only runs across: SELECT + Left / Right skips the stood-on-end steps and keeps the stored
+    // orientation and side for when it can turn again.
+    @Test fun select_right_on_two_screens_keeps_the_stored_vertical_side() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply {
+            gameListStyle = MenuStyle.MINIMAL; gameListOrientation = MenuOrientation.VERTICAL; gameListVerticalAlignment = VerticalListAlignment.RIGHT
+        }
+        val state = searchState(settings)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
+        state.onDualMenu(true)
+        state.stepLayout(1)
+        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
+        assertEquals("Layout: Carousel", state.notice.value)
+        state.stepLayout(1)
+        assertEquals(MenuStyle.GRID, settings.gameListStyle)
+        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
+        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
     }
 
     @Test fun style_of_follows_the_screen() = runTest {
@@ -15858,8 +15902,8 @@ class AppStateTest {
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
     }
 
-    // SELECT + Left from Grid reaches Carousel with the orientation and art it already had.
-    @Test fun select_left_from_grid_keeps_the_carousels_orientation_and_art() = runTest {
+    // SELECT + Left from Grid reaches the last Carousel step, stood on end on the right, with the art it already had.
+    @Test fun select_left_from_grid_reaches_the_right_vertical_carousel_keeping_its_art() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
             gameListStyle = MenuStyle.GRID; gameListOrientation = MenuOrientation.VERTICAL
             gameListVerticalAlignment = VerticalListAlignment.RIGHT; carouselArt = CarouselArt.MIX
@@ -15871,7 +15915,7 @@ class AppStateTest {
         assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
         assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
         assertEquals(CarouselArt.MIX, settings.carouselArt)
-        assertEquals("Layout: Carousel", state.notice.value)
+        assertEquals("Layout: Carousel, vertical right", state.notice.value)
     }
 
     // A game list Carousel draws its cut-out types as the Backdrop row and its card types as the Carousel row; the Backdrop

@@ -462,7 +462,7 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
     /**
      * Layouts → Layout options: a game list's Layout icon and its dropdown (default on). Hidden, the layout changes in
-     * Layouts only.
+     * Layouts or by SELECT + Left / Right.
      */
     var gameListLayoutOptions: Boolean
     /**

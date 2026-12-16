@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.ui.menuBarHeight
 import com.nxredux.mobile.ui.menuEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,7 +72,7 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
     return HomeFrame(w, h, portrait, menuRatio, fontScale, insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current, edge = menuEdge().value, hints = LocalBottomHints.current,
-        nameLine = !LocalDualMenu.current, topRow = LocalTopRow.current)
+        nameLine = !LocalDualMenu.current, topRow = LocalTopRow.current, row = menuBarHeight().value)
 }
 
 /** Grid Home's hero name over the tiles' names, sp. */

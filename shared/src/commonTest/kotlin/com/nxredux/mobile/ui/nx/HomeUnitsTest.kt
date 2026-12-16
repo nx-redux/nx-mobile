@@ -82,15 +82,32 @@ class PinnedSheetColsTest {
     @Test fun a_dropped_top_row_gives_its_room_to_the_content() {
         val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
         val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
-        assertEquals(12f + HOME_TOP_ROW, homeUntitledTop(shown))
+        assertEquals(12f + MENU_TAB_ROW_HEIGHT.value, homeUntitledTop(shown))
         assertEquals(HOME_EMPTY_ROW_EDGE, homeUntitledTop(dropped))
-        assertEquals(com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeTopRowRoom(shown))
+        assertEquals(MENU_TAB_ROW_HEIGHT.value, homeTopRowRoom(shown))
         assertEquals(0f, homeTopRowRoom(dropped))
-        assertEquals(12f + HOME_TOP_ROW - com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeDetailsTop(shown))
+        assertEquals(12f, homeDetailsTop(shown))
         assertEquals(HOME_EMPTY_ROW_EDGE, homeDetailsTop(dropped))
         assertEquals(0f, homeGridClipTop(dropped))
-        assertEquals(-com.nxredux.mobile.ui.MENU_TOP_ROW_ROOM.value, homeGridClipTop(shown))
+        assertEquals(-MENU_TAB_ROW_HEIGHT.value, homeGridClipTop(shown))
         assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))   // the grid starts higher on the page
+    }
+
+    // A lower bottom row: the pinned squares shrink so their selection ring stays inside it.
+    @Test fun a_lower_rows_squares_keep_their_ring_inside() {
+        val framed = homeUnits(HomeFrame(400f, 800f, true, edge = 5f, row = MENU_FRAMED_ROW_HEIGHT.value))
+        assertEquals(24f, homeBarSquare(framed))
+        assertTrue(homeBarSquare(framed) / 2 + HOME_RING_OUT < framed.row / 2)
+    }
+
+    // With a controller or the pad skin the rows are lower: the body starts that much higher and the bottom row takes less.
+    @Test fun lower_rows_give_the_content_their_room() {
+        val touch = homeUnits(HomeFrame(400f, 800f, true, edge = 5f))
+        val framed = homeUnits(HomeFrame(400f, 800f, true, edge = 5f, row = MENU_FRAMED_ROW_HEIGHT.value))
+        assertEquals(5f + MENU_FRAMED_ROW_HEIGHT.value, homeUntitledTop(framed))
+        assertEquals(MENU_FRAMED_ROW_HEIGHT.value, homeTopRowRoom(framed))
+        assertEquals(homeDetailsTop(touch), homeDetailsTop(framed))   // still right under the row
+        assertTrue(homeGridTop(framed) + homeTopRowRoom(framed) < homeGridTop(touch) + homeTopRowRoom(touch))
     }
 
     // The top fade's ground starts on the top row's foot; with the row dropped, at the body's top, so nothing shows

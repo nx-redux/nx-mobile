@@ -1,5 +1,17 @@
 # TODO list
 
+## Top row toggles, lower rows with a pad, layout shortcut sides (fix/top-row-layout-toggles): checks owed
+
+Installed on the Nova, the Fold and nx_333 (debug controller flag) while it was built; the final build is not yet checked
+on a device.
+
+- [ ] Nova: SELECT + Left / Right with the Layout icon hidden; Home and game lists step through vertical left and right.
+- [ ] Nova: the Games Grid with every top row item hidden starts at the top; a console list keeps its name with Tab name hidden.
+- [ ] Nova and the Fold with a pad or the skin: 35 dp rows, tab words and hints not clipped, pinned tools' ring inside the row.
+- [ ] Nova on two screens: the shortcut skips the vertical steps and the stored side comes back on one screen.
+- [ ] Docs: Layouts → Top row (Layout icon hidden still leaves SELECT + Left / Right), the shortcut's vertical steps.
+- [ ] Docs screenshots taken with a pad show the old 44 dp rows (not recaptured on purpose).
+
 ## Turbo follow-up: release fix, Shortcuts under Controls, TA / TB Turbo (fix/turbo-release-and-hold): checks owed
 
 Checked on the Nova with a key trace: Hold Turbo with B held, both orders; GBA on gpSP with TA / TB Turbo at Emulator

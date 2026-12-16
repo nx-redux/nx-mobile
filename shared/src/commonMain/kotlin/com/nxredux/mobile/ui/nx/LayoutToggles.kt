@@ -46,10 +46,11 @@ data class LayoutToggles(
         words || kidsLock || touchscreen && (layoutIcon || details || !small && (recentIcon || searchIcon))
 
     /**
-     * A game list's top row title: its name (a console's, a collection's) follows [tabName], as a tab's name does; its
-     * place ("3 / 15") the Games page's Count, as every game list's.
+     * A game list's top row title: a [console]'s name follows the Games page's Console, any other list's (a
+     * collection's) [tabName]; its place ("3 / 15") the Games page's Count, as every game list's.
      */
-    fun listTitle(): TitleShown = TitleShown(name = tabName, count = title(TitlePage.GAMES).count)
+    fun listTitle(console: Boolean): TitleShown =
+        TitleShown(name = if (console) title(TitlePage.GAMES).console else tabName, count = title(TitlePage.GAMES).count)
 
     companion object { val ALL = LayoutToggles() }
 }

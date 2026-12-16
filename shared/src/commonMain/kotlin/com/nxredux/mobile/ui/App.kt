@@ -696,7 +696,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     val layoutChoices = remember(category) { category?.let(MenuTabLayouts::choices).orEmpty() }
                     val canLayout = state.settings.gameListLayoutOptions && layoutChoices.isNotEmpty()
                     val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
-                        MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it))
+                        MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it), state.settings.homeCarouselAlignment)
                     }
                     val raPanelHome by state.raPanel.collectAsState()
                     val homeArt = state.artLayout.collectAsState().value
@@ -947,7 +947,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             openLabel = if (s.source == ListSource.Hidden) "Unhide" else "Open",
             onSelect = state::select, onOpen = { state.openSelected() }, onHint = state::onButton,
             onLongPress = { state.openContextMenu(it) }, modifier = swipe,
-            showTag = listShowsConsoleTag(s.source),
+            showTag = listShowsConsoleTag(s.source), consoleList = (s.source.base as? ListSource.Console)?.system?.unassigned == false,
             emptyText = if (s.source is ListSource.Search || s.source is ListSource.Filtered) "No results" else null,
             // The selected game's info as the Games page's Info group lets it: the captions and the header's fallback.
             info = { shownInfo(gameInfoFor(gameInfo, now, current()?.game, full = true, meta()), shown) },
