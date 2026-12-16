@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.backdropPictureDelayMs
 import com.nxredux.mobile.ui.nx.TabletGameFacts
 import com.nxredux.mobile.ui.nx.LocalDualMenu
 import com.nxredux.mobile.ui.nx.breakAfterHyphens
@@ -1162,15 +1163,24 @@ private fun MarkBackground(s: Screen) = NxScreenBackground(
 private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean) {
     when (shown) {
         ListArtShown.None -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
-        is ListArtShown.Full ->
-            if (shown.url == null) NxScreenBackground(url = null, fallback = Res.drawable.background, fade = false, modifier = Modifier.fillMaxSize(), centred = true)
+        is ListArtShown.Full -> {
+            // A picture replacing a picture waits for the selection to rest, as a Backdrop's does ([backdropPictureDelayMs]):
+            // a held step through the list would otherwise decode a full-screen picture for every game it passes.
+            var rested by remember { mutableStateOf(shown) }
+            LaunchedEffect(shown) {
+                delay(backdropPictureDelayMs(rested.url, shown.url))
+                rested = shown
+            }
+            val url = rested.url
+            if (url == null) NxScreenBackground(url = null, fallback = Res.drawable.background, fade = false, modifier = Modifier.fillMaxSize(), centred = true)
             else Box(Modifier.fillMaxSize()) {
                 NxScreenBackground(
-                    url = shown.url, fallback = null, fade = true, modifier = Modifier.fillMaxSize(),
-                    decodeShare = DIMMED_ART_DECODE_SHARE, tallWide = shown.tallWide,
+                    url = url, fallback = null, fade = true, modifier = Modifier.fillMaxSize(),
+                    decodeShare = DIMMED_ART_DECODE_SHARE, tallWide = rested.tallWide,
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LIST_ART_DIM)))   // role: a List's game art dim
             }
+        }
         is ListArtShown.Boxed -> {
             var failed by remember(shown.url) { mutableStateOf(false) }
             if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, portrait); return }
