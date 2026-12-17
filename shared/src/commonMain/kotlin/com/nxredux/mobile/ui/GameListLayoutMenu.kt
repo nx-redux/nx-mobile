@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -59,6 +60,9 @@ import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.overlayPanel
+import com.nxredux.mobile.ui.nx.overlayScrim
+import com.nxredux.mobile.ui.nx.rememberOverlayEnter
 
 /** The least side of the layout menus: a finger's target. */
 private val CELL = 44.dp
@@ -132,6 +136,9 @@ private val ARROW_SIZE = 12.dp
 
 /** The style cells' glyphs at this share of their size, to sit with the rows' text. */
 private const val GLYPH_SCALE = 0.8f
+
+/** The panel's fade and growth as it opens: a step under a dialog's, as it is smaller and opens from a tap beside it. */
+private const val LAYOUT_PANEL_ENTER_MS = 160
 
 /** A value row's plate: the accent faint where the pad is, else none, so the row sits on the panel's grey. */
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
@@ -217,8 +224,9 @@ private fun LayoutPanel(
         scroll.scrollTo(scrollToShow(scroll.value, viewport[0], bounds.top.toInt(), bounds.bottom.toInt()))
     }
     fun Modifier.placed(item: LayoutPanelItem) = onGloballyPositioned { placed[item] = it }
+    val enter = rememberOverlayEnter(LAYOUT_PANEL_ENTER_MS)
     // A tap gesture, not clickable: no full-screen ripple. Taps inside the panel stay there.
-    BoxWithConstraints(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         // Under the icons where it fits beside the page's edge; on a screen too narrow for that, centred with even margins.
         val endPad = nxPageInset().end - TOP_ICON_INSET
         val panelWidth = PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL))
@@ -228,6 +236,7 @@ private fun LayoutPanel(
                 .padding(top = top, end = if (underIcons) endPad else 0.dp)
                 .width(panelWidth)
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
+                .overlayPanel(enter, if (underIcons) TransformOrigin(1f, 0f) else TransformOrigin(0.5f, 0f))   // it grows from the icon that opened it
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
