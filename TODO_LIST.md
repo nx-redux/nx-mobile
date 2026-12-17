@@ -1,5 +1,13 @@
 # TODO list
 
+## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
+
+Checked on the Nova: a held L2 / R2 keeps jumping by letter.
+
+- [ ] Fold and a Bluetooth pad: a held L2 / R2 repeats (a pad whose triggers are axes only may send one press).
+- [ ] Speed: one letter every 90 ms after 400 ms, the directions' timing; slow it down if it overshoots on long lists.
+- [ ] Docs (nx-redux-docs): the letter jump keeps going while L2 / R2 (a console list's L1 / R1 too) is held; release note.
+
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 
 Checked on the Nova (internal + SD card): the page lists both storages and Pick another folder, the card shows "SD card",

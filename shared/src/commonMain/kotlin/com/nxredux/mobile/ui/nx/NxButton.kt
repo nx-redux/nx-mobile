@@ -6,6 +6,7 @@ enum class NxButton { UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, R1, L2, R2, START, 
     /** The PS2 pad's stick clicks, their own small pills (the core's L3 / R3). */
     L3, R3;
     val isDirection: Boolean get() = this == UP || this == DOWN || this == LEFT || this == RIGHT
+    val isShoulder: Boolean get() = this == L1 || this == R1 || this == L2 || this == R2
 }
 
 sealed interface PadEvent {
