@@ -11,6 +11,29 @@ stick" row sits under them. Unit-tested; installed on the Nova, not yet checked 
 - [ ] A game's own mapping with C-Up bound saves and loads (Save for game, relaunch).
 - [ ] Docs (nx-redux-docs): the N64 Button Mapping rows and the right-stick note; release note; reply on #368.
 
+## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
+
+Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's height eases; dialog buttons, top
+icons and button hints shrink under the finger. Each part tried by hand on the Nova (2026-12-18), before two review
+fixes: the Layout panel's ground now takes the travelling height, and the press reads its taps without redrawing the row.
+
+- [ ] Nova: Layout panel, Carousel → List → Minimal → Grid: the grey panel's bottom edge glides both ways with its
+      corners round; a tap just under the shrinking panel does not close it early.
+- [ ] Fold (touch): the press on dialog buttons, top icons and bottom-row hints; a hint does not nudge its neighbours.
+- [ ] A short window where the Layout panel scrolls (nx_333): the highlighted row still comes into view after a pick.
+- [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
+      fade there is fine).
+
+## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
+
+Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
+Kids Mode included (the tab is hidden there, so only one APPS shows).
+
+- [ ] Fold cover held upright: the tab words still fit with APPS.
+- [ ] Docs (nx-redux-docs): every "Tools" in the pages, the screenshots and Layouts pictures that show TOOLS or All
+      Apps, the landing page; release note.
+- [ ] Code comments that still say "Tools tab": swept only where they held a "Tools → …" path.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.

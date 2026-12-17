@@ -32,9 +32,9 @@ class ToolsTest {
         fun row(kind: ToolKind, label: String) = ToolRow(kind, label, null, appId = if (kind == ToolKind.APP) label else null)
         val rows = listOf(
             row(ToolKind.SETTINGS, "NX Settings"), row(ToolKind.CHEAT_DB, "Cheats & Patches"), row(ToolKind.APP, "YouTube"),
-            row(ToolKind.APPS, "All Apps"), row(ToolKind.APP, "Facebook"), row(ToolKind.ARTWORK, "Artwork & Metadata"), row(ToolKind.APP, "Settings"),
+            row(ToolKind.APPS, "App Drawer"), row(ToolKind.APP, "Facebook"), row(ToolKind.ARTWORK, "Artwork & Metadata"), row(ToolKind.APP, "Settings"),
         )
-        assertEquals(listOf("All Apps", "Facebook", "Settings", "YouTube", "Artwork & Metadata", "Cheats & Patches", "NX Settings"), orderToolRows(rows).map { it.label })
+        assertEquals(listOf("App Drawer", "Facebook", "Settings", "YouTube", "Artwork & Metadata", "Cheats & Patches", "NX Settings"), orderToolRows(rows).map { it.label })
         assertEquals(listOf("Artwork & Metadata", "Cheats & Patches", "NX Settings"), orderToolRows(rows.filter { it.kind != ToolKind.APPS && it.kind != ToolKind.APP }).map { it.label })
         assertEquals(ToolKind.KIDS_LOCK, orderToolRows(rows + row(ToolKind.KIDS_LOCK, "Lock Kids Mode")).first().kind)
     }

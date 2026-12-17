@@ -383,9 +383,9 @@ internal class OnboardingScreensController(
             "Fetch artwork",
             listOfNotNull(
                 if (host.artwork()?.available == true) "Box art and screenshots for your ${gamesLabel(onboardingGameCount())}, fetched in the background."
-                else "Sign in or add a key to fetch box art and screenshots for your ${gamesLabel(onboardingGameCount())}; or later in Tools → Artwork.",
+                else "Sign in or add a key to fetch box art and screenshots for your ${gamesLabel(onboardingGameCount())}; or later in Apps → Artwork.",
                 // Not signed in, ScreenScraper's anonymous quota still fetches, more slowly: signing in is optional.
-                "Signing in is optional: without an account art still downloads, just more slowly. You can sign in or add a key later in Tools → Artwork."
+                "Signing in is optional: without an account art still downloads, just more slowly. You can sign in or add a key later in Apps → Artwork."
                     .takeIf { host.artwork()?.let { it.ssOffered && it.ssUser == null } == true },
                 ART_SGDB_RECOMMENDED.takeIf { host.artwork()?.let { it.sgdbOffered && !it.sgdbKeySet } == true },
             ),
@@ -411,7 +411,7 @@ internal class OnboardingScreensController(
             // Landscape shows no menu pad: the choice still applies, seen once the phone is upright. Nor does a controller
             // (one connected on this page, or the step resumed with one): seen once it is disconnected.
             listOfNotNull(
-                "Show the pad below the menu in portrait, and how it looks. Games keep their own pad, and tools always hide it, so their pages keep the whole screen.",
+                "Show the pad below the menu in portrait, and how it looks. Games keep their own pad, and the Apps tab's pages always hide it, so they keep the whole screen.",
                 if (padPortrait) null else "Turn your phone upright to see the pad.",
                 if (padController) "Disconnect your controller to see the pad." else null,
             ),
@@ -426,7 +426,7 @@ internal class OnboardingScreensController(
         OnboardingStep.TAB_HOME, OnboardingStep.TAB_CONSOLES, OnboardingStep.TAB_COLLECTIONS, OnboardingStep.TAB_TOOLS -> Triple(
             "${ONBOARDING_TAB_STEPS.getValue(step).label} layout",
             listOf(
-                if (step == OnboardingStep.TAB_HOME) "Home is where your last played game waits, next to the games and tools you pin, with a few suggestions of what to play next."
+                if (step == OnboardingStep.TAB_HOME) "Home is where your last played game waits, next to the games and apps you pin, with a few suggestions of what to play next."
                 else "How the ${ONBOARDING_TAB_STEPS.getValue(step).label} tab lays out.",
             ),
             onboardingLayoutRows(step),

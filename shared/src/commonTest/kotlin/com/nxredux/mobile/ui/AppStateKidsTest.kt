@@ -334,7 +334,7 @@ class AppStateKidsTest {
         assertIs<Screen.Systems>(st2.screen.value)
     }
 
-    /** Kids Mode on: no menu offers Pin (Home's pins are hidden), Remove from Tools stays. */
+    /** Kids Mode on: no menu offers Pin (Home's pins are hidden), Remove from Apps stays. */
     @Test fun noPinItemsWhileKidsOn() {
         assertEquals(listOf(ContextKind.REMOVE_FROM_TOOLS), ContextMenus.toolItems(pinned = false, app = true, pin = false).map { it.kind })
         assertTrue(ContextMenus.toolItems(pinned = true, pin = false).isEmpty())

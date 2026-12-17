@@ -141,7 +141,7 @@ internal fun toolAppsTileWidth(widthDp: Float, columns: Int, sides: Float): Floa
     (widthDp - sides - (columns - 1) * TOOL_APPS_GAP) / columns
 
 /**
- * Every launchable app as a tile, its own icon over its name. The app drawer (Tools → Apps): A or a tap on the selected
+ * Every launchable app as a tile, its own icon over its name. The app drawer (Apps → App Drawer): A or a tap on the selected
  * tile opens it, MENU or a long press ([onLongPress]) its menu; hidden apps, when in view, are dimmed. The Android games
  * picker: an app in the console carries a check badge, the rest are dimmed, and A shows or hides one. The picker's icons are
  * in their own colours, the drawer's as its [Screen.ToolApps.iconStyle] says; in colour, the selected tile

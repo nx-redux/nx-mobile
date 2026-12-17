@@ -400,7 +400,7 @@ internal class SettingsRows(
                 o.alignment?.let { s.gameListVerticalAlignment = it }
             }
             SettingsKind.CONTROLLER_ART -> cycle(ConsoleArt.entries, s.consoleArt, { it.label }) { s.consoleArt = it }   // Controller, Background, None
-            // Art types: only the fetched ones (Tools → Artwork → Art to fetch), and the one in use.
+            // Art types: only the fetched ones (Apps → Artwork → Art to fetch), and the one in use.
             SettingsKind.LIST_ART -> cycle(s.offeredListArts(s.gameListArt), s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.HOME_LIST_ART -> cycle(s.offeredListArts(s.homeListArt), s.homeListArt, { it.label }) { s.homeListArt = it }
             SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }

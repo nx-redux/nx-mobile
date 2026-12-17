@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -60,7 +59,7 @@ internal fun NxModalAction(label: String, weight: ModalActionWeight, ring: Boole
     }
     val ink = if (weight == ModalActionWeight.MAIN) colors.onAccent else colors.listText
     Box(
-        modifier.nxPadRing(ring).heightIn(min = NxModalControlHeight).clip(shape).then(ground).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        modifier.nxPadRing(ring).heightIn(min = NxModalControlHeight).clip(shape).nxPress(onClick).then(ground).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis)

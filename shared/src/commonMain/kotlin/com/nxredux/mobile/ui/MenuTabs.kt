@@ -159,7 +159,7 @@ internal val MenuCategory.label: String
         MenuCategory.GAMES -> "Games"
         MenuCategory.CONSOLES -> "Consoles"
         MenuCategory.COLLECTIONS -> "Collections"
-        MenuCategory.TOOLS -> "Tools"
+        MenuCategory.TOOLS -> "Apps"
         MenuCategory.APPS -> "Apps"
         MenuCategory.WIDGETS -> "Widgets"
     }

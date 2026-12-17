@@ -65,7 +65,7 @@ import com.nxredux.mobile.ui.nx.NxTextPrompt
 internal const val ARTWORK_TITLE = "Artwork & Metadata"
 
 /**
- * Tools → Artwork and its pages: the Artwork page in the Settings root's look ([SettingsRootScreen]), the pages under it
+ * Apps → Artwork and its pages: the Artwork page in the Settings root's look ([SettingsRootScreen]), the pages under it
  * in the tool-page shape (title, detail lines, whole rows with scroll arrows). The state is in the screen ([ArtworkScreenController] republishes it). One page:
  * the body ([ArtworkPageBody]) with its dialogs ([ArtworkDialogs]) over it; the wide stage draws them apart ([ArtworkStageScreen]).
  */

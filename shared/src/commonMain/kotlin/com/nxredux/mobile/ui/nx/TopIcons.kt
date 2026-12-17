@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -103,7 +102,7 @@ private const val TOP_ICONS_SCRIM_ALPHA = 0.85f
 
 @Composable
 private fun TopIcon(action: TopIconAction) {
-    Box(Modifier.size(TOP_ICON_TARGET).clip(CircleShape).clickable(onClick = action.onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(TOP_ICON_TARGET).clip(CircleShape).nxPress(action.onClick), contentAlignment = Alignment.Center) {
         val ink = LocalNxColors.current.let { if (action.lit) it.main else it.inkDim }
         if (action.glyph != null) {
             // wider than the art icons: the glyph is a landscape drawing, and at their square size it reads too small

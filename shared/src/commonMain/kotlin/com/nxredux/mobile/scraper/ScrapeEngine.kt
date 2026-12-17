@@ -52,7 +52,7 @@ class ScrapeEngine(
     private val logged: LoggedArt = LoggedArt.NONE,
     /** The image downloads' retry waits ([download]); a test's virtual clock. */
     private val sleep: suspend (Long) -> Unit = { delay(it) },
-    /** Tools → Artwork → Settings' optional art, read at each game (a change applies from the next one). */
+    /** Apps → Artwork → Settings' optional art, read at each game (a change applies from the next one). */
     internal val extras: () -> ArtExtras = { ArtExtras() },
     /** Decodes the mix's inputs and encodes it ([MixCompositor]); null = no mix is made. */
     private val pixels: PixelCodec? = null,

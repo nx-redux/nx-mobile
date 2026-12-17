@@ -171,7 +171,7 @@ sealed interface Screen {
     /** Tools -> Settings: one row per section. */
     data class SettingsMenu(val sections: List<SettingsSection>) : Screen
     /**
-     * [pick] TOOLS: the app drawer (Tools → Apps), every launchable app but the Android games console's; A opens one,
+     * [pick] TOOLS: the app drawer (Apps → App Drawer), every launchable app but the Android games console's; A opens one,
      * [menu] adds it to Tools or pins it on Home, [ToolAppRow.shown] is "in Tools". GAMES: Settings -> Library ->
      * Android games, detected games first, then every other app; [ToolAppRow.shown] is "in the Android games console",
      * and A puts one in or takes it out.
@@ -181,12 +181,12 @@ sealed interface Screen {
         val showHidden: Boolean = false,
         /** Some installed app is hidden: an empty drawer offers X rather than saying nothing is installed. */
         val hasHidden: Boolean = false,
-        // The drawer's own copy of Layouts → Tools → App icons, so Y repaints it at once (an equal screen is not republished).
+        // The drawer's own copy of Layouts → Apps → App icons, so Y repaints it at once (an equal screen is not republished).
         val iconStyle: com.nxredux.mobile.settings.AppIconStyle = com.nxredux.mobile.settings.AppIconStyle.DEFAULT,
     ) : Screen
     /** [confirmRemove]: the "remove Cheats & Patches?" dialog is open. */
     data class CheatDb(val confirmRemove: Boolean = false) : Screen
-    /** Tools → Device Sync: no list selection here; its page (and the link choice) live in [AppDeps.deviceSync]. */
+    /** Apps → Device Sync: no list selection here; its page (and the link choice) live in [AppDeps.deviceSync]. */
     data object DeviceSync : Screen
     /** The RetroAchievements tool page. */
     data object RetroAchievements : Screen
