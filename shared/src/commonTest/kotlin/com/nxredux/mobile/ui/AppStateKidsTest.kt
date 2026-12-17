@@ -124,13 +124,28 @@ class AppStateKidsTest {
     private fun TestScope.state(
         settings: AppSettings, kids: KidsController?, launcher: AppLauncher? = null,
         roms: com.nxredux.mobile.library.RomsSource = source, runner: EmulatorRunner = Runner(),
+        phone: com.nxredux.mobile.launcher.PhoneShortcuts? = null, userData: com.nxredux.mobile.storage.UserDataStore = com.nxredux.mobile.storage.NoUserData,
     ) = AppState(
-        AppDeps(settings, roms, runner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher),
+        AppDeps(settings, roms, runner, NoopFolderPicker, userData, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, phoneShortcuts = phone),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         kids,
     )
 
     private fun tabsOf(st: AppState) = assertIs<Screen.Systems>(st.screen.value).tabs.map { it.category }
+
+    @Test fun phoneRecentsEmptyWhileKidsOn() = runTest {
+        val settings = MemorySettings()
+        val kids = KidsController(settings, Platform(SAT, 10 * 60))
+        assertIs<KidsMode.Open>(kids.mode.value)
+        val phone = AppStatePhoneShortcutTest.FakePhone()
+        val data = object : com.nxredux.mobile.storage.UserDataStore by com.nxredux.mobile.storage.NoUserData {
+            override suspend fun readRecents() = listOf(com.nxredux.mobile.storage.Recent("/Roms/Game Boy (GB)/Tetris.gb"))
+        }
+        val st = state(settings, kids, phone = phone, userData = data)
+        st.load()
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList(), phone.recents)
+    }
 
     @Test fun lockedShowsKidsHome() = runTest {
         val settings = MemorySettings()

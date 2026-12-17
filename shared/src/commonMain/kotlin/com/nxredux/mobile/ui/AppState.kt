@@ -1086,6 +1086,7 @@ class AppState(
             recents.written.collect {
                 refreshMainRows()
                 refreshGameInfo()   // a game was just played
+                syncPhoneShortcuts()
             }
         }
         // The Details panel follows the game list's selection, and closes off the game list.
@@ -1839,6 +1840,7 @@ class AppState(
             else -> { showSystemsNow(); libraryShown = true; pendingShortcut?.let(::startShortcut) }
         }
         refreshGameInfo()
+        syncPhoneShortcuts()
     }
 
     /** The library has been shown once: a shortcut's game can be looked up in it. */
@@ -1853,6 +1855,20 @@ class AppState(
      */
     fun launchFromShortcut(path: String) {
         if (libraryShown) startShortcut(path) else pendingShortcut = path
+    }
+
+    /**
+     * The phone's launcher follows the library: the app icon's recent games (none while Kids Mode is on) and pinned
+     * shortcuts greyed out while their game is gone.
+     */
+    private suspend fun syncPhoneShortcuts() {
+        val phone = deps.phoneShortcuts ?: return
+        val recents = if (kidsUi.kidsMode != KidsMode.Off) emptyList()
+            else PhoneShortcutRules.recentsFor(deps.userData.readRecents(), ::resolveOne, PhoneShortcutRules.MAX_RECENTS)
+        phone.setRecents(recents.map { it.toPhoneShortcut() })
+        val pinned = phone.pinnedPaths()
+        val missing = PhoneShortcutRules.missing(pinned, ::resolveOne)
+        phone.setMissing(missing, pinned - missing.toSet())
     }
 
     private fun startShortcut(path: String) {
@@ -5606,7 +5622,7 @@ class AppState(
 
     init {
         // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
-        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted() } } }
+        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) syncPhoneShortcuts() } } }
         // The first-launch tips follow the screen (and a panel closing over it).
         scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { maybeShowTip() } }
     }

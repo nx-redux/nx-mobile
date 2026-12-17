@@ -79,26 +79,29 @@ class AppStatePhoneShortcutTest {
         dirs = mapOf(
             "Home" to listOf("Roms"),
             "Home/Roms" to listOf("Game Boy (GB)"),
-            "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+            "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb", "Alpha.gb"),
         ),
     )
 
-    private class Rig(val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?)
+    private class Rig(val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?, val recorder: com.nxredux.mobile.storage.RecentsRecorder)
 
     private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true): Rig {
         val runner = RecordingRunner()
         val data = FakeUserData(recents = listOf(Recent(tetris)))
-        val deps = AppDeps(MemorySettings(ContentRef("Home"), onboarded), source, runner, NoopFolderPicker, data, phoneShortcuts = phone,
+        val recorder = com.nxredux.mobile.storage.RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val deps = AppDeps(MemorySettings(ContentRef("Home"), onboarded), source, runner, NoopFolderPicker, data, phoneShortcuts = phone, recents = recorder,
             now = { testScheduler.currentTime }, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         if (load) { state.load(); advanceUntilIdle() }
-        return Rig(state, runner, data, phone)
+        return Rig(state, runner, data, phone, recorder)
     }
 
     private fun AppState.openTetrisList() {
         val s = assertIs<Screen.Systems>(screen.value)
         openSystem(s.tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>().first { it.system.tag == "GB" }.system)
     }
+
+    private fun AppState.tetrisRow(): Int = assertIs<Screen.Games>(screen.value).entries.indexOfFirst { it.game.fileName == "Tetris.gb" }
 
     private fun AppState.menuKinds(): List<ContextKind> = screen.value.contextMenu?.items.orEmpty().map { it.kind }
 
@@ -111,21 +114,21 @@ class AppStatePhoneShortcutTest {
     @Test fun menuOffersPhoneItemWhenPlatformCanPin() = runTest {
         val r = rig()
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.openContextMenu(0); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
         assertTrue(ContextKind.ADD_TO_PHONE in r.state.menuKinds())
     }
 
     @Test fun noPhoneItemWhenLauncherCannotPin() = runTest {
         val r = rig(FakePhone(can = false))
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.openContextMenu(0); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
         assertFalse(ContextKind.ADD_TO_PHONE in r.state.menuKinds())
     }
 
     @Test fun noPhoneItemWithoutPlatform() = runTest {
         val r = rig(phone = null)
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.openContextMenu(0); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
         assertFalse(ContextKind.ADD_TO_PHONE in r.state.menuKinds())
     }
 
@@ -141,7 +144,7 @@ class AppStatePhoneShortcutTest {
     @Test fun pickingPhoneItemPinsWithPathNameArt() = runTest {
         val r = rig()
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.openContextMenu(0); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
         pick(r.state, ContextKind.ADD_TO_PHONE)
         val pinned = r.phone!!.pinned.single()
         assertEquals(tetris, pinned.path)
@@ -153,7 +156,7 @@ class AppStatePhoneShortcutTest {
     @Test fun pinFailureShowsNotice() = runTest {
         val r = rig(FakePhone(pinOk = false))
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.openContextMenu(0); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
         pick(r.state, ContextKind.ADD_TO_PHONE)
         assertEquals("Could not add the shortcut", r.state.notice.value)
     }
@@ -207,5 +210,24 @@ class AppStatePhoneShortcutTest {
         r.state.launchFromShortcut(tetris); advanceUntilIdle()
         assertEquals(1, r.runner.launched.size)
         gate.complete(Unit)
+    }
+
+    private val alpha = "/Roms/Game Boy (GB)/Alpha.gb"
+
+    @Test fun recentsPushedAfterLoad() = runTest {
+        val r = rig()
+        assertEquals(listOf(PhoneShortcut(tetris, "Tetris", null)), r.phone!!.recents)
+    }
+
+    @Test fun recentsFollowAPlayedGame() = runTest {
+        val r = rig()
+        r.recorder.record(Recent(alpha)); advanceUntilIdle()
+        assertEquals(listOf(alpha, tetris), r.phone!!.recents!!.map { it.path })
+    }
+
+    @Test fun missingPinsReportedAfterScan() = runTest {
+        val phone = FakePhone().apply { pinnedOnLauncher = listOf(tetris, "/Roms/Game Boy (GB)/Gone.gb") }
+        rig(phone)
+        assertEquals(listOf("/Roms/Game Boy (GB)/Gone.gb") to listOf(tetris), phone.missing)
     }
 }
