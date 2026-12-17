@@ -20,6 +20,16 @@ import com.nxredux.mobile.widgets.shownWidth
 import com.nxredux.mobile.widgets.widgetWidths
 import kotlinx.coroutines.flow.MutableStateFlow
 
+/** The ring's index while no widget is selected. */
+internal const val NO_WIDGET = -1
+
+/**
+ * Whether widget [index] takes touches: outside Edit only the selected one ([ring]), so a first tap on any other
+ * selects it before it acts, as a game tile's first tap does ([com.nxredux.mobile.ui.nx.nxTap]); in Edit none (the
+ * veil takes them).
+ */
+internal fun widgetTakesTouches(edit: WidgetEdit?, ring: Int, index: Int): Boolean = edit == null && ring == index
+
 /** The Edit menu's items in order ([WidgetEdit.Menu.item]). */
 internal val WIDGET_MENU = listOf("Move", "Size", "Remove")
 
@@ -57,8 +67,10 @@ private fun lineBlock(cells: List<WidgetCell>, row: Int, column: Int): Int {
 
 /**
  * The Widgets page's widgets and pad: the stored list ([AppSettings.widgetList], every change saved at once), the ring
- * (the shared selection over [Screen.Widgets.items]) and Edit mode. [onAdd] opens the Add widget screen
- * ([openPicker]), listed through [loader]; [showPage] shows the Widgets tab the menu's own way.
+ * (the shared selection over [Screen.Widgets.items]; [NO_WIDGET] outside Edit while none is selected) and Edit mode.
+ * [onAdd] opens the Add widget screen ([openPicker]), listed through [loader]; [showPage] shows the Widgets tab the
+ * menu's own way. [padRing]: a pad is there to move the ring (a controller or the on-screen pad), so the page opens
+ * with it on a widget; touch alone opens it on none.
  */
 internal class WidgetsController(
     private val settings: AppSettings,
@@ -68,6 +80,7 @@ internal class WidgetsController(
     private val selection: MutableStateFlow<ListSelection>,
     private val loader: ScreenLoader,
     private val showPage: () -> Unit,
+    private val padRing: () -> Boolean = { true },
     private val onAdd: () -> Unit,
 ) {
     /** The page's column count and one column's width in dp, as it last laid out; 2 columns until it does. */
@@ -101,11 +114,32 @@ internal class WidgetsController(
     }
 
     /**
+     * The ring on the page [s] as the menu shows it: [kept] (a rebuild in place, none kept as none outside Edit), else
+     * the first widget with a pad, else none.
+     */
+    fun ringOn(s: Screen.Widgets, kept: Int?): ListSelection {
+        val count = s.items.size
+        val at = when {
+            kept == NO_WIDGET && s.edit == null -> NO_WIDGET
+            kept != null -> kept.coerceIn(0, (count - 1).coerceAtLeast(0))
+            padRing() -> 0
+            else -> NO_WIDGET
+        }
+        return ListSelection(at, count)
+    }
+
+    /**
      * A press on the page [s]; false when the menu's own handling is to have it (L1 / R1, LEFT / RIGHT past the edge, the
-     * global buttons). In Edit every press is the page's, so nothing slides it away.
+     * global buttons). In Edit every press is the page's, so nothing slides it away. Outside Edit with no widget selected,
+     * the d-pad and A select the first one and do nothing more.
      */
     fun onButton(s: Screen.Widgets, button: NxButton, repeat: Boolean): Boolean {
         val at = selection.value.index
+        val dpad = button == NxButton.UP || button == NxButton.DOWN || button == NxButton.LEFT || button == NxButton.RIGHT
+        if (s.edit == null && at == NO_WIDGET && s.items.isNotEmpty() && (dpad || button == NxButton.A)) {
+            selection.value = ListSelection(0, s.items.size)
+            return true
+        }
         when (val edit = s.edit) {
             null -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
@@ -173,11 +207,16 @@ internal class WidgetsController(
         selection.value = selection.value.clampedTo(s.items.size)
     }
 
-    /** A tap on widget [index] in Edit: it is selected with its handles, the ring on it. */
+    /** A tap on widget [index]: the ring on it; in Edit it is selected with its handles. */
     fun select(index: Int) {
         val s = screen.value as? Screen.Widgets ?: return
         if (s.edit != null) select(s, index)
+        else if (index in s.items.indices) selection.value = ListSelection(index, s.items.size)
     }
+
+    /** Whether widget [index] of the page showing takes touches now ([widgetTakesTouches]). */
+    fun takesTouches(index: Int): Boolean =
+        (screen.value as? Screen.Widgets)?.let { widgetTakesTouches(it.edit, selection.value.index, index) } == true
 
     private fun select(s: Screen.Widgets, index: Int) {
         if (index !in s.items.indices) return
@@ -215,11 +254,11 @@ internal class WidgetsController(
         remove(s)
     }
 
-    /** A tap off the widgets in Edit: Handles and Browse leave Edit, a pad step goes back to Browse. */
+    /** A tap off the widgets: no widget selected; in Edit, Handles and Browse leave it, a pad step goes back to Browse. */
     fun done() {
         val s = screen.value as? Screen.Widgets ?: return
         when (s.edit) {
-            null -> Unit
+            null -> selection.value = ListSelection(NO_WIDGET, s.items.size)
             WidgetEdit.Browse, WidgetEdit.Handles -> leaveEdit(s)
             else -> screen.value = s.copy(edit = WidgetEdit.Browse)
         }

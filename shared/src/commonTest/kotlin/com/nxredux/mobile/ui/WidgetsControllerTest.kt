@@ -9,6 +9,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
+import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
@@ -577,5 +578,57 @@ class WidgetsControllerTest {
         assertEquals(listOf(42), st.ids())
         assertNull(st.page().edit)
         assertEquals(0, st.ring())
+    }
+
+    @Test fun the_selected_widget_takes_touches_and_others_need_a_tap() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val launcher = Launcher()
+        val st = state(settingsWith(*items), hostFor(*items), launcher)
+        fun open() = (0..1).filter { st.widgetTakesTouches(it) }
+
+        // With a controller: the ring on the first widget, which takes touches at once.
+        st.openPage()
+        assertEquals(0, st.ring())
+        assertEquals(listOf(0), open())
+        st.tapWidget(1)   // the first tap on another widget selects it, nothing more
+        assertEquals(1, st.ring())
+        assertEquals(listOf(1), open())
+        assertNull(st.page().edit)
+        assertEquals(emptyList(), launcher.launched)
+        st.press(NxButton.LEFT)   // the pad moves the one selection
+        assertEquals(listOf(0), open())
+
+        // Touch only: nothing selected, no ring, every widget covered.
+        st.onFooterMode(FooterMode.BUTTONS)
+        st.press(NxButton.R1, NxButton.L1)
+        assertEquals(NO_WIDGET, st.ring())
+        assertEquals(emptyList(), open())
+        assertTrue(st.widgetHints(st.page()).none { it.button == NxButton.A })
+        st.tapWidget(0)
+        assertEquals(0, st.ring())
+        assertEquals(listOf(0), open())
+        st.widgetEditDone()   // a tap on empty space
+        assertEquals(NO_WIDGET, st.ring())
+        assertEquals(emptyList(), open())
+        st.tapWidget(1)
+        st.onForeground()   // a rebuild in place keeps it
+        assertEquals(listOf(1), open())
+        st.press(NxButton.R1, NxButton.L1)   // left and opened again: none
+        assertEquals(NO_WIDGET, st.ring())
+
+        // A pad press with nothing selected selects the first widget; Y starts Edit there.
+        st.press(NxButton.RIGHT)
+        assertEquals(0, st.ring())
+        st.page()
+        assertEquals(emptyList(), launcher.launched)
+        st.widgetEditDone()
+        st.press(NxButton.A)
+        assertEquals(0, st.ring())
+        assertEquals(emptyList(), launcher.launched)
+        st.widgetEditDone()
+        st.press(NxButton.Y)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(0, 2), st.selection.value)
+        assertEquals(emptyList(), open())   // in Edit no widget takes touches
     }
 }

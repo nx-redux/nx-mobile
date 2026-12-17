@@ -683,7 +683,7 @@ class AppState(
     )
 
     /** The Widgets page's stored widgets, pad and Edit mode; null without a widget host. */
-    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, showPage = { showSystemsNow(MenuCategory.WIDGETS) }, onAdd = ::openWidgetPicker) }
+    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, showPage = { showSystemsNow(MenuCategory.WIDGETS) }, padRing = { footerMode == FooterMode.HINTS }, onAdd = ::openWidgetPicker) }
 
     /** Kids Mode's screens, setup and Settings page; declared early: the menu's tabs read its mode from the first build. */
     private val kidsUi: KidsScreensController = KidsScreensController(
@@ -1606,10 +1606,10 @@ class AppState(
             is Screen.Widgets -> screen.items.size
             else -> (screen as Screen.Systems).rows.size
         }
-        _selection.value = if (at >= 0) ListSelection(at, count).clampedTo(count)
+        _selection.value = if (screen is Screen.Widgets) widgetsUi?.ringOn(screen, kept = at.takeIf { prev is Screen.Widgets }) ?: ListSelection(0, count)
+            else if (at >= 0) ListSelection(at, count).clampedTo(count)
             else when (screen) {
                 is Screen.Games -> rememberedGame(screen.entries)
-                is Screen.Widgets -> ListSelection(0, count)
                 else -> rememberedRow(category ?: menuCategory, (screen as Screen.Systems).rows)
             }.clampedTo(count)
         if (category == MenuCategory.HOME && screen is Screen.Systems) homeTab.noteHomeFocus(_selection.value.index, screen.rows)
@@ -4643,8 +4643,11 @@ class AppState(
     /** A long press on the Widgets page: Edit, widget [index] selected (null: on empty space, the ring as it was). */
     fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }
 
-    /** A tap on the Widgets page's widget [index] in Edit: that widget selected. */
+    /** A tap on the Widgets page's widget [index] that does not take touches: that widget selected. */
     fun tapWidget(index: Int) { widgetsUi?.select(index) }
+
+    /** Whether the Widgets page's widget [index] takes touches now. */
+    internal fun widgetTakesTouches(index: Int): Boolean = widgetsUi?.takesTouches(index) == true
 
     /** A tap on the Widgets page's floating Add widget button (Edit's). */
     fun tapAddWidget() { widgetsUi?.addFromEdit() }
@@ -4658,7 +4661,7 @@ class AppState(
     /** The platform's widget host the Widgets page draws with; null without one. */
     internal val widgetHost: WidgetHost? get() = deps.widgets
 
-    /** A tap off the Widgets page's widgets in Edit, or its menu dismissed: the step it is in ends. */
+    /** A tap off the Widgets page's widgets (no widget selected; in Edit, the step it is in ends), or its menu dismissed. */
     fun widgetEditDone() { widgetsUi?.done() }
 
     /** The Widgets page's widget [index] dragged to [width] and [rows]. */

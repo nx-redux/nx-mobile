@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -144,12 +145,10 @@ private val ADD_BUTTON_GAP = 12.dp
 internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<ListSelection>) {
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
-    // A pad to move the ring with (a controller or the skin's), read before the body's own footer mode below.
-    val pad = LocalFooterMode.current == FooterMode.HINTS
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
         Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
-                state, s, selection, ring = pad || s.edit != null,
+                state, s, selection,
                 Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + menuBarHeight()),
             )
             MenuHintsRow(
@@ -173,18 +172,19 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 /**
  * The widgets where [flowWidgets] flows them (the pad's own blocks), on the page inset, scrolling under the standard
  * fade. Only the page showing draws live widgets; a neighbour draws plain cards in their cells, so each widget has one
- * view. [ring]: the selection's ring shows, its widget kept in view. A long press anywhere enters Edit (locked, nothing:
- * the touch is the widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing.
- * Nothing to show: the Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it, above
- * the others, the rest flowing under it.
+ * view. The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
+ * a tap off the widgets leaves none selected. A long press anywhere enters Edit (locked, nothing: the touch is the
+ * widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the
+ * Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it,
+ * above the others, the rest flowing under it.
  */
 @Composable
-private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, ring: Boolean, modifier: Modifier) {
+private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, modifier: Modifier) {
     val editing = s.edit != null
     val inEdit by rememberUpdatedState(editing)
     val locked = state.widgetsLocked   // read again as the page recomposes on its way back from Layouts
     val page = modifier.pointerInput(state, locked) {
-        detectTapGestures(onTap = { if (inEdit) state.widgetEditDone() }, onLongPress = if (locked) null else { _ -> if (!inEdit) state.longPressWidget(null) })
+        detectTapGestures(onTap = { state.widgetEditDone() }, onLongPress = if (locked) null else { _ -> if (!inEdit) state.longPressWidget(null) })
     }
     BoxWithConstraints(page) {
         val showing = LocalPageView.current == PageView.SHOWING
@@ -198,7 +198,6 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
             return@BoxWithConstraints
         }
         val host = state.widgetHost.takeIf { showing }
-        val lights = ring && showing
         val scroll = rememberScrollState()
         val density = LocalDensity.current.density
         val drags = remember(state) { WidgetDrags(state) }
@@ -210,9 +209,10 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
             content = {
                 cells.forEachIndexed { i, c ->
                     key(ids[i]) {
-                        val lit by remember(c.index, lights) { derivedStateOf { lights && selection.value.index == c.index } }
+                        val lit by remember(c.index, showing) { derivedStateOf { showing && selection.value.index == c.index } }
+                        val open by remember(c.index, showing, s.edit) { derivedStateOf { showing && widgetTakesTouches(s.edit, selection.value.index, c.index) } }
                         val held = dragged?.takeIf { it.id == ids[i] }
-                        WidgetBlock(state, host, s.items[c.index], c.index, widgetBounds(c, cellW), lit, s.edit, showing, drags, held?.part)
+                        WidgetBlock(state, host, s.items[c.index], c.index, widgetBounds(c, cellW), lit, open, s.edit, showing, drags, held?.part)
                     }
                 }
             },
@@ -267,17 +267,19 @@ private fun AutoScroll(drags: WidgetDrags, drag: WidgetDrag, scroll: ScrollState
 }
 
 /**
- * The flow's cell [index] at [bounds]: widget [item] live through [host] (a plain card without one). [lit]: Home Grid's ring on it, scrolled clear of the fades. Out of Edit the widget takes its own taps and drags,
- * a long press selecting it in Edit (the same touch dragging it on); in Edit ([edit]) it is dimmed under a veil that
- * takes its taps (selecting it) and, selected, its drags (moving it). The selected widget wears its resize handles and
+ * The flow's cell [index] at [bounds]: widget [item] live through [host] (a plain card without one). [lit]: Home Grid's
+ * ring on it, scrolled clear of the fades. Out of Edit the selected widget ([open]) takes its own taps and drags, the
+ * others lie under a clear layer whose tap selects them (a drag still scrolls or turns the page); a long press on any
+ * selects it in Edit (the same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps
+ * (selecting it) and, selected, its drags (moving it). The selected widget wears its resize handles and
  * remove button ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it
  * pulls; the frame then takes the size the drag gives while the widget keeps its own. A neighbour page's cell
  * ([showing] false) takes nothing.
  */
 @Composable
 private fun WidgetBlock(
-    state: AppState, host: WidgetHost?, item: PlacedWidget, index: Int, bounds: DpRect, lit: Boolean, edit: WidgetEdit?,
-    showing: Boolean, drags: WidgetDrags, held: DragPart?,
+    state: AppState, host: WidgetHost?, item: PlacedWidget, index: Int, bounds: DpRect, lit: Boolean, open: Boolean,
+    edit: WidgetEdit?, showing: Boolean, drags: WidgetDrags, held: DragPart?,
 ) {
     val colors = LocalNxColors.current
     val inView = remember { BringIntoViewRequester() }
@@ -300,7 +302,8 @@ private fun WidgetBlock(
             .then(
                 if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
                 else Modifier,
-            ),
+            )
+            .then(if (open) Modifier.keepsTaps() else Modifier),
     ) {
         // Against the frame's fixed edge: a left drag keeps the right one.
         val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
@@ -312,6 +315,7 @@ private fun WidgetBlock(
                     .dragsOf(id, DragPart.BODY, drags) { selected }
                     .pointerInput(id) { detectTapGestures { tap() } },
             )
+            else if (showing && !open) Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { tap() } })
         }
         if (!lit || !showing) return@Box
         when (edit) {
@@ -483,6 +487,25 @@ private fun Modifier.longPressOver(id: Int, active: () -> Boolean, onLongPress: 
             } while (event.changes.any { it.pressed })
         } finally {
             drags.end(id)
+        }
+    }
+}
+
+/**
+ * A tap's lift on the selected widget used once its view has seen it, so a tap on a part of the widget that takes none
+ * never reaches the page as a tap off the widgets; a drag's lift is left alone (the page's scroll ends as usual).
+ */
+private fun Modifier.keepsTaps(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var moved = Offset.Zero
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                if (moved.getDistance() <= viewConfiguration.touchSlop) change.consume()
+                break
+            }
+            moved += change.positionChangeIgnoreConsumed()   // the view's or the scroll's own use of a move still counts
         }
     }
 }
