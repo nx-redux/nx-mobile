@@ -52,6 +52,12 @@ object ShortcutReturn {
     /** The return stays armed unless the launch ended before the game ever covered the menu ([stopped] false). */
     fun keeps(leave: Boolean, launching: Boolean, stopped: Boolean): Boolean = leave && (!launching || stopped)
 
+    /**
+     * The menu is started afresh, with this launch's intent: there is no menu task, or a [shortcut]'s game meets an
+     * empty one (Back finished the menu), which brought forward would replay its first intent instead.
+     */
+    fun startsFresh(hasTask: Boolean, taskEmpty: Boolean, shortcut: Boolean): Boolean = !hasTask || (shortcut && taskEmpty)
+
     /** The launch cover comes down when the menu is [back] from its game, once the runner had it ([launched]). */
     fun coverEnds(back: Boolean, launched: Boolean): Boolean = back && launched
 }
@@ -125,7 +131,8 @@ class AndroidPhoneShortcuts(context: Context, private val isHome: () -> Boolean)
         val src = open(ref)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
         val side = minOf(src.width, src.height)
         val crop = Rect((src.width - side) / 2, (src.height - side) / 2, (src.width + side) / 2, (src.height + side) / 2)
-        // Adaptive icons mask to their inner two thirds: the art is drawn there, so no launcher shape cuts it.
+        // A launcher shows an adaptive icon's inner two thirds (72 of 108 dp): the art fills that square, so only a
+        // round mask's corners take any of it.
         val inset = (ICON_PX * (1 - SAFE_ZONE) / 2).toInt()
         return Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888).also { out ->
             Canvas(out).apply {

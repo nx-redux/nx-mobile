@@ -327,7 +327,7 @@ internal class ContextMenuController(
             s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
             canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
         ).let { if (host.homeShown) it else ContextMenus.withoutPins(it) }
-            .let { if (host.phoneShortcutOffered(e)) ContextMenus.withPhoneShortcut(it) else it }
+            .let { phoneItem(e, it) }
         // The Details panel while Layouts hides its icon and hint.
         val own = (if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }

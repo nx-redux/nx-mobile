@@ -170,6 +170,7 @@ import com.nxredux.mobile.kids.KidsController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -614,6 +615,14 @@ class MainActivity : ComponentActivity(), FolderPicker {
         )
         if (BuildConfig.TEST_HOOKS) NxTestApp.state = state
         if (savedInstanceState == null) takeShortcutGame(intent)   // a phone shortcut's cold start
+        scope.launch {
+            state.launchCover.collectLatest { cover ->
+                if (cover?.launched != true) return@collectLatest
+                val then = stops
+                delay(COVER_STALL_MS)
+                if (stops == then) state.endLaunchCover()
+            }
+        }
         // Settings shows the dual-screen rows only with a second screen. Only while started: stop() clears `current`, which is not a removal.
         scope.launch {
             secondScreens.current.collect {
@@ -843,6 +852,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
      */
     private var stoppedSinceShown = false
 
+    /** onStop calls so far: a launch cover whose game never stopped the menu (it opened on another display) ends by itself. */
+    private var stops = 0
+
     /**
      * singleTask: Home (the HOME alias) while running brings the menu back to its first tab; a quitting game's doesn't.
      * The top screen's app is cleared by it only when the menu was not covered (see [homeClearsTop]).
@@ -1031,6 +1043,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     override fun onStop() {
         stoppedSinceShown = true
+        stops++
         careTicker?.cancel(); careTicker = null
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = false)   // Locked with Usage access: the guard starts
         inFront = false
@@ -1083,6 +1096,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         private const val KIDS_TICK_MS = 5_000L
         /** A session touched this recently may belong to a game still starting up (its live record not written yet): left open. */
         private const val DEAD_SESSION_GRACE_MS = 10_000L
+        /** A game takes the screen within a second or two; past this the menu was never covered and shows again. */
+        private const val COVER_STALL_MS = 10_000L
         // Process-lifetime, unlike [scope]: a game reports its start from GameActivity, maybe after this activity was
         // destroyed ("Don't keep activities", OEM reaping during a long unpack), and its recent must still be written.
         private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

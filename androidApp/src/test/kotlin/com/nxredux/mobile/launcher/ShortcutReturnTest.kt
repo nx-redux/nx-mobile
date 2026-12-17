@@ -42,4 +42,13 @@ class ShortcutReturnTest {
         assertFalse(ShortcutReturn.coverEnds(back = true, launched = false))
         assertFalse(ShortcutReturn.coverEnds(back = false, launched = true))
     }
+
+    // Back at the menu's root finishes it and leaves an empty task: bringing that forward replays its first intent,
+    // never the shortcut's, so a shortcut starts the menu afresh with its game.
+    @Test fun aShortcutStartsTheMenuAfreshOverAnEmptyTask() {
+        assertTrue(ShortcutReturn.startsFresh(hasTask = false, taskEmpty = false, shortcut = false))
+        assertTrue(ShortcutReturn.startsFresh(hasTask = true, taskEmpty = true, shortcut = true))
+        assertFalse(ShortcutReturn.startsFresh(hasTask = true, taskEmpty = true, shortcut = false))
+        assertFalse(ShortcutReturn.startsFresh(hasTask = true, taskEmpty = false, shortcut = true))
+    }
 }

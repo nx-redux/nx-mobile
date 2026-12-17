@@ -30,10 +30,11 @@ class LaunchActivity : Activity() {
         // A phone shortcut's game reaches the menu through onNewIntent, only when the menu is on top
         // ([ShortcutReturn.forwards]); otherwise what is in front (a game, the skin editor) stays.
         val game = shortcutGame(intent)
-        val menuOnTop = main != null && runCatching { tasks[main].taskInfo?.topActivity?.className == MainActivity::class.java.name }.getOrDefault(false)
-        val forward = main != null && game != null && ShortcutReturn.forwards(menuOnTop, gameAlive = LiveGameStore.alive(this))
+        val top = main?.let { m -> runCatching { tasks[m].taskInfo?.topActivity?.className }.getOrNull() }
+        val fresh = ShortcutReturn.startsFresh(hasTask = main != null, taskEmpty = top == null, shortcut = game != null)
+        val forward = !fresh && game != null && ShortcutReturn.forwards(top == MainActivity::class.java.name, gameAlive = LiveGameStore.alive(this))
         // Forwarded, starting the menu brings its task forward with the cover up: moving it first would show the menu a moment.
-        val brought = main != null && (forward || runCatching { tasks[main].moveToFront() }.isSuccess)
+        val brought = main != null && !fresh && (forward || runCatching { tasks[main].moveToFront() }.isSuccess)
         if (forward) startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtras(intent))
         if (!brought) {
             // Not this launch's own excludeFromRecents (Android sets the flag on its intent): the menu's task stays in Recents.

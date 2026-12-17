@@ -308,4 +308,49 @@ class AppStatePhoneShortcutTest {
         pick(r.state, ContextKind.ADD_TO_PHONE)
         assertEquals(null, r.phone!!.pinned.single().wheel)   // the fake library has no wheel art
     }
+
+    @Test fun shortcutCoverGoesWhenTheHomeCannotBeRead() = runTest {
+        val r = rig(load = false)
+        source.listingFault = com.nxredux.mobile.library.ListingFault.UNAVAILABLE   // the home cannot be listed, no index yet
+        r.state.launchFromShortcut(tetris, "Tetris", null)
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.state.screen.value !is Screen.Systems)
+        assertNull(r.state.launchCover.value)
+    }
+
+    @Test fun recentsBeforeTheLibraryLeavePinsAlone() = runTest {
+        val phone = FakePhone().apply { pinnedOnLauncher = listOf(tetris) }
+        val r = rig(phone, load = false)
+        r.recorder.record(Recent(alpha)); advanceUntilIdle()   // a game the menu learns of before its library is read
+        assertNull(phone.missing)
+        assertNull(phone.recents)
+    }
+
+    @Test fun backUnderTheCoverCancelsTheShortcut() = runTest {
+        val r = rig(load = false)
+        r.state.launchFromShortcut(tetris, "Tetris", null)
+        assertTrue(r.state.back())
+        assertNull(r.state.launchCover.value)
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
+    }
+
+    @Test fun padPressesDoNotReachTheMenuUnderTheCover() = runTest {
+        val r = rig()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
+        r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
+        val before = r.state.selection.value
+        r.state.onButton(com.nxredux.mobile.ui.nx.NxButton.DOWN); advanceUntilIdle()
+        assertEquals(before, r.state.selection.value)
+        gate.complete(Unit)
+    }
+
+    @Test fun aSecondShortcutWaitsBehindTheFirst() = runTest {
+        val r = rig(load = false)
+        r.state.launchFromShortcut(tetris, "Tetris", null)
+        r.state.launchFromShortcut(alpha, "Alpha", null)
+        assertEquals(LaunchCover("Tetris", null), r.state.launchCover.value)
+        r.state.load(); advanceUntilIdle()
+        assertEquals("Tetris.gb", r.runner.launched.single().fileName)
+    }
 }

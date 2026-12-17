@@ -13,6 +13,10 @@ Unit-tested only (menu rules, shortcut launch, recents, missing games); not run 
       the menu item is gone then.
 - [ ] NX Redux as the home app: the item is hidden. A launcher without pinning (some OEM ones): the item is hidden.
 - [ ] Fold: both screens; a crash or hang notice after a shortcut's game keeps the menu up.
+- [ ] Launch cover (Fold, Nova): black with the game's wheel (its name without one) from the tap until the game, cold
+      and with the menu open in the background; no menu frame on the way in or on quitting home; a refused launch
+      (ROM gone, Kids Mode locked) lifts it to show the message. Nova with the menu on the second display: only this
+      window is covered, the menu there may show a moment (decide whether it needs its own cover).
 - [ ] Docs (nx-redux-docs): the context menu's new item and the app icon's recent games; release note.
 
 ## Widgets page (feat/widgets-page): checks and docs owed

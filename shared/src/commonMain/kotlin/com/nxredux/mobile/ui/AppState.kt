@@ -137,6 +137,7 @@ import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.RecentsRecorder
 import com.nxredux.mobile.launcher.PhoneShortcut
+import com.nxredux.mobile.launcher.PhoneShortcuts
 import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.statsKey
@@ -242,7 +243,7 @@ class AppDeps(
     /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
     val launcher: AppLauncher? = null,
     /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add home screen icon. */
-    val phoneShortcuts: com.nxredux.mobile.launcher.PhoneShortcuts? = null,
+    val phoneShortcuts: PhoneShortcuts? = null,
     /** App-private text files (the artwork job and its written-art log). */
     val privateFiles: PrivateFiles = MemoryPrivateFiles(),
     /** Where CPU-bound UI work runs off the main thread (the collection counts, Emulator Settings' pages); tests pass their own. */
@@ -1084,11 +1085,12 @@ class AppState(
         }
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
         // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
+        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         scope.launch {
             recents.written.collect {
                 refreshMainRows()
                 refreshGameInfo()   // a game was just played
-                scope.launch { syncPhoneShortcuts() }
+                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
             }
         }
         // The Details panel follows the game list's selection, and closes off the game list.
@@ -1267,6 +1269,7 @@ class AppState(
      * and only until it was answered ([AppSettings.allFilesAsked]).
      */
     private fun showPickFolder() {
+        dropShortcut()   // no library to start a waiting shortcut's game from
         val ask = !deps.settings.allFilesAsked && permissionsStep().let { it.allFiles == false || it.notifications == false }
         if (ask) { onboardingUi.allFilesStepShown = true; showPermissions(); return }
         // No All files access: the home is the app's Android/media folder, nothing to pick. Once per run (a failed scan of it picks).
@@ -1861,6 +1864,7 @@ class AppState(
      * the library is shown; during first setup it is dropped. [name] and [wheel] (the shortcut's own) draw the cover.
      */
     fun launchFromShortcut(path: String, name: String? = null, wheel: String? = null) {
+        if (pendingShortcut != null || launches.inFlight) return   // the first tap's game is on its way
         val shown = name ?: GamePath.split(path)?.fileName?.substringBeforeLast('.') ?: path
         if (_launchCover.value?.launched != true) _launchCover.value = LaunchCover(shown, wheel)
         if (libraryShown) startShortcut(path) else pendingShortcut = path
@@ -2180,7 +2184,7 @@ class AppState(
         if (deps.settings.onboardingDone == null) deps.settings.onboardingDone = deps.settings.treeRef != null
         deps.settings.migrateMixWheel()   // Mix users from before Wheel was its own setting keep their wheels, once
         // The one-time storage upgrade (v0.3.0 and earlier) comes before anything else; a load while it is up leaves it.
-        if (upgrade.upgradeOn || upgrade.upgradeDue()) { if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
+        if (upgrade.upgradeOn || upgrade.upgradeDue()) { dropShortcut(); if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
         if (upgrade.upgradeCase() == UpgradeCase.QUIET) deps.storageUpgrade?.startQuietMove()   // Case A: in the background, never mid-game
         // First setup's folder steps come first even with a media home to fall back to; a saved step means they were reached.
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
@@ -4968,6 +4972,8 @@ class AppState(
      * fresh. A held shoulder only jumps by letter ([jumpsByLetter]): anywhere else its repeats are dropped.
      */
     fun onButton(pressed: NxButton, repeat: Boolean = false) {
+        // The menu under the launch cover is not seen: B gives up the shortcut ([back]), nothing else reaches it.
+        if (_launchCover.value != null) { if (pressed == NxButton.B && !repeat) back(); return }
         if (repeat && pressed.isShoulder && !jumpsByLetter(pressed)) return
         // An open confirm dialog takes LEFT and RIGHT for its buttons and turns A on Cancel into B ([DialogFocus]).
         var button = dialogFocus.press(pressed) ?: return
@@ -5216,6 +5222,7 @@ class AppState(
 
     /** Returns true when a screen was popped. */
     fun back(): Boolean {
+        if (_launchCover.value != null) { dropShortcut(); endLaunchCover(); return true }   // a game already handed over still starts
         if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
