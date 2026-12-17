@@ -1744,7 +1744,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         val wiiu = WiiuOptions.appliesTo(gameTag)
         val tipConsole = if (wiiu) DsKind.WIIU else if (isN3ds) DsKind.N3DS else DsKind.DS
         // the tip's buttons are on no pad
-        if (PadBandRule.hiddenAlone(padLayout.layoutControllerNames(), padLayout.padHidden)) return
+        if (padLayout.hiddenAlone()) return
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
         // up until closed: Close, or its button to hide it for good
         input.showNotice(LayoutTip.text(wiiu), NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) {
@@ -1823,6 +1823,16 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     private var hiddenPadSeen = false
 
+    /**
+     * Says once a game that the pad is hidden, the first time nothing is left to press: at the start, or when the last
+     * controller goes. Not with the menu open, where the player has just chosen it.
+     */
+    private fun announceHiddenPad() {
+        if (hiddenPadSeen || !padLayout.hiddenAlone()) return
+        hiddenPadSeen = true
+        if (!menuOpen) toast("Touch controls hidden. Back opens the menu.")
+    }
+
     /** Applies frontend [values] (every frontend key) to the view: scaling, sharpness, overlay, offsets, HUD. */
     override fun applyFrontend(values: Map<String, String>) {
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
@@ -1862,11 +1872,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 if (menuOpen) menu.onPadLayoutChanged()
             }
         }
-        // Said once a game, the first time the pad is found hidden.
-        if (s.touchControlsHidden && !hiddenPadSeen) {
-            hiddenPadSeen = true
-            if (PadBandRule.announceHidden(padLayout.layoutControllerNames(), padHidden = true, menuOpen)) toast("Touch controls hidden. Back opens the menu.")
-        }
+        announceHiddenPad()
         val view = retroView ?: return
         view.resamplingQuality = AudioOptions.qualityOf(values)
         view.audioBufferMs = AudioOptions.bufferMsOf(values, gameTag)   // read when the game's audio starts
@@ -2450,7 +2456,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             com.nxredux.mobile.skin.DcGames.isArcadeSet(tag, name, NaomiSetsAsset.get(this))
     }
     override fun onSkinPlaced() = dual.syncPanel()
-    override fun onLayoutControllersChanged() = dual.recheckPictureOn()
+    override fun onLayoutControllersChanged() {
+        dual.recheckPictureOn()
+        announceHiddenPad()
+    }
 
     // The in-game menu's view, input and layout, owned by [menu].
     override val menuView: ComposeView? get() = menu.menuView

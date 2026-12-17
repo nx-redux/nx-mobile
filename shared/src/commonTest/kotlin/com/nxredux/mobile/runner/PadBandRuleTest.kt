@@ -46,12 +46,12 @@ class PadBandRuleTest {
     // Only a dual-screen console has a controller portrait layout; any other just loses the band.
     @Test fun the_controller_layout_is_used_exactly_when_a_ds_band_drops() {
         val xbox = listOf("Xbox Wireless Controller")
-        assertTrue(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = xbox))
-        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = listOf("GameSir-Pocket 1")))
-        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = emptyList()))
-        assertFalse(PadBandRule.controllerLayout("NDS", portrait = false, controllerNames = xbox))
-        assertFalse(PadBandRule.controllerLayout("GBA", portrait = true, controllerNames = xbox))
-        assertTrue(PadBandRule.controllerLayout("3DS", portrait = true, controllerNames = xbox))   // the 3DS has one too
+        assertTrue(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = xbox, padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = listOf("GameSir-Pocket 1"), padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = emptyList(), padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = false, controllerNames = xbox, padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("GBA", portrait = true, controllerNames = xbox, padHidden = false))
+        assertTrue(PadBandRule.controllerLayout("3DS", portrait = true, controllerNames = xbox, padHidden = false))   // the 3DS has one too
     }
 
     @Test fun no_pad_with_a_controller_or_with_the_pad_hidden() {
@@ -77,12 +77,5 @@ class PadBandRuleTest {
         assertFalse(PadBandRule.hiddenAlone(emptyList(), padHidden = false))
         assertFalse(PadBandRule.hiddenAlone(listOf("Xbox Wireless Controller"), padHidden = true))
         assertFalse(PadBandRule.hiddenAlone(listOf("GameSir-Pocket 1"), padHidden = true))
-    }
-
-    @Test fun the_hidden_pad_is_announced_at_a_start_with_nothing_to_press() {
-        assertTrue(PadBandRule.announceHidden(emptyList(), padHidden = true, menuOpen = false))
-        assertFalse(PadBandRule.announceHidden(emptyList(), padHidden = true, menuOpen = true))   // chosen in the menu just now
-        assertFalse(PadBandRule.announceHidden(listOf("Xbox Wireless Controller"), padHidden = true, menuOpen = false))
-        assertFalse(PadBandRule.announceHidden(emptyList(), padHidden = false, menuOpen = false))
     }
 }

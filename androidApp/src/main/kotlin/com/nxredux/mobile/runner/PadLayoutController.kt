@@ -129,6 +129,8 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     var padHidden = false
     /** The layout draws no pad for [names]: a controller in it, or the pad hidden ([padHidden]). */
     fun noPad(names: List<String> = layoutControllerNames()): Boolean = PadBandRule.noPad(names, padHidden)
+    /** The pad is hidden with no controller in its place ([PadBandRule.hiddenAlone]). */
+    fun hiddenAlone(names: List<String> = layoutControllerNames()): Boolean = PadBandRule.hiddenAlone(names, padHidden)
     // The portrait pad's palette (Settings → Appearance → Pad theme), read once per game: it is set from the menu, not in-game.
     private val padTheme by lazy { host.settings.padTheme }
     /** Appearance → Pad skin: Off, no skin, the game full screen under the skin's see-through buttons ([bareView]). */
@@ -326,7 +328,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         // No touch cut-off under the buttons: they take their own touches and the gaps pass to the game, so a DS touch
         // screen under them still answers.
         if (mode == OverlayMode.BARE) addBareSkin(root, game) else addCornerButtons(root)
-        if (PadBandRule.hiddenAlone(names, padHidden)) {
+        if (hiddenAlone(names)) {
             // no stylus mode: nothing on screen steers a stylus, and a touch is the touch screen
             if (input.ndsStylusOn.value) input.toggleNdsStylus()
             if (input.n3dsStylusOn.value) input.toggleN3dsStylus()

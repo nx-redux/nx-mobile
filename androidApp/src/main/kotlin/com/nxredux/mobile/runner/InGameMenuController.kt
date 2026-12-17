@@ -884,7 +884,8 @@ internal fun menuFrame(padLayout: PadLayoutController, onSecond: Boolean, second
     val config = LocalConfiguration.current
     val density = LocalDensity.current
     val container = LocalWindowInfo.current.containerSize
-    val glass = if (onSecond) null else padLayout.skinMenuRoom()
+    // the skin's state, not the view: the frame follows a skin that goes or comes under the open menu
+    val glass = if (onSecond || !padLayout.skinShownState.value) null else padLayout.skinMenuRoom()
     val portrait = DualMenu.menuPortrait(glass, onSecond, config.orientation == Configuration.ORIENTATION_PORTRAIT)
     val window = secondWindow.takeIf { onSecond } ?: glass?.let { g -> with(density) { DpSize(g.width.toDp(), g.height.toDp()) } }
         ?: with(density) { DpSize(container.width.toDp(), container.height.toDp()) }

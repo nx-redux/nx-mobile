@@ -27,16 +27,11 @@ object PadBandRule {
     /** The pad is hidden ([padHidden]) and no controller stands in for it: the player has the touch screen and Back only. */
     fun hiddenAlone(controllerNames: List<String>, padHidden: Boolean): Boolean = padHidden && controllerNames.isEmpty()
 
-    /** Whether to say the pad is hidden: when it is [hiddenAlone], except with the menu open ([menuOpen]), where the player has just chosen it. */
-    fun announceHidden(controllerNames: List<String>, padHidden: Boolean, menuOpen: Boolean): Boolean =
-        hiddenAlone(controllerNames, padHidden) && !menuOpen
-
     /**
      * True when a dual-screen [tag]'s band drops ([keepPadBand] false while in [portrait], or the pad hidden with no
      * controller, [padHidden]): the DS screens then use the controller portrait layout
      * (`nx_nds_layout_portrait_controller`) instead of the normal one. With a controller attached [padHidden] changes nothing.
      */
-    fun controllerLayout(tag: String, portrait: Boolean, controllerNames: List<String>, padHidden: Boolean = false): Boolean =
-        portrait && DualScreenConsole.appliesTo(tag) &&
-            (if (controllerNames.isEmpty()) padHidden else !keepPadBand(portrait, controllerNames))
+    fun controllerLayout(tag: String, portrait: Boolean, controllerNames: List<String>, padHidden: Boolean): Boolean =
+        portrait && DualScreenConsole.appliesTo(tag) && (hiddenAlone(controllerNames, padHidden) || !keepPadBand(portrait, controllerNames))
 }
