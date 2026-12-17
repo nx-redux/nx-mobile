@@ -180,6 +180,34 @@ class WidgetPickerTest {
         assertEquals("", empty.widgetList)
     }
 
+    @Test fun an_add_that_lands_after_leaving_the_picker_reaches_the_page() = runTest {
+        val settings = settingsWith(stored)
+        val host = hostWith(clock).apply { nextAdd = 42; deferAdd = true }
+        val st = pickerFromAddTile(settings, host)
+        st.press(NxButton.A, NxButton.A)   // Clock's widget: the platform has not answered yet
+        st.press(NxButton.B, NxButton.B)
+        assertEquals(listOf(stored), st.page().items)
+        host.finishAdd()
+        val added = PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)
+        assertEquals(listOf(stored, added), st.page().items)
+        assertEquals(ListSelection(1, 3), st.selection.value)   // the ring kept, the Add tile counted
+        st.select(0)
+        st.press(NxButton.A, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Remove the old widget
+        assertEquals(listOf(added), st.page().items)
+        assertEquals(listOf(added), WidgetList.decode(settings.widgetList))
+    }
+
+    @Test fun a_second_pick_while_an_add_is_under_way_is_ignored() = runTest {
+        val settings = settingsWith(stored)
+        val host = hostWith(clock).apply { nextAdd = 42; deferAdd = true }
+        val st = pickerFromAddTile(settings, host)
+        st.press(NxButton.A, NxButton.A, NxButton.A)
+        assertEquals(listOf(clock.provider), host.adds)
+        host.finishAdd()
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), st.page().items)
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), WidgetList.decode(settings.widgetList))
+    }
+
     @Test fun no_apps_offer_widgets_shows_an_empty_note() = runTest {
         val st = pickerFromAddTile(settingsWith(stored), hostWith())
         assertEquals(emptyList(), st.picker().apps)

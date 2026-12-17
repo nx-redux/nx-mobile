@@ -6,7 +6,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 /**
  * A [WidgetHost] in memory: the system knows the ids in [known], [apps] maps a provider to its launchable app (a
- * provider missing from it has none), and [add] gives [nextAdd]. [removed] and [listeningCalls] record what was asked.
+ * provider missing from it has none), and [add] gives [nextAdd]; with [deferAdd] it answers only when [finishAdd] is
+ * called. [adds], [removed] and [listeningCalls] record what was asked.
  */
 class FakeWidgetHost(
     val known: MutableSet<Int> = mutableSetOf(),
@@ -14,6 +15,9 @@ class FakeWidgetHost(
     var providers: List<WidgetProvider> = emptyList(),
 ) : WidgetHost {
     var nextAdd: Int? = null
+    var deferAdd = false
+    private var pendingAdd: (() -> Unit)? = null
+    val adds = mutableListOf<String>()
     val removed = mutableListOf<Int>()
     val listeningCalls = mutableListOf<Boolean>()
     val listening: Boolean get() = listeningCalls.lastOrNull() == true
@@ -21,9 +25,16 @@ class FakeWidgetHost(
     override suspend fun providers(): List<WidgetProvider> = providers
     override suspend fun preview(provider: String): ImageBitmap? = null
     override fun add(provider: String, onDone: (Int?) -> Unit) {
-        nextAdd?.let { known += it }
-        onDone(nextAdd)
+        adds += provider
+        val answer = {
+            nextAdd?.let { known += it }
+            onDone(nextAdd)
+        }
+        if (deferAdd) pendingAdd = answer else answer()
     }
+
+    /** The deferred add answers now. */
+    fun finishAdd() { pendingAdd?.also { pendingAdd = null }?.invoke() }
     override fun remove(id: Int) { removed += id; known -= id }
     override fun known(id: Int): Boolean = id in known
     override fun appOf(provider: String): String? = apps[provider]

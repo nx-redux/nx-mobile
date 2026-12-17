@@ -261,7 +261,7 @@ internal class WidgetsController(
     /**
      * [provider] added at the end of the flow, saved, the page shown in Edit with the ring on it to size or move at once;
      * a refused or cancelled add leaves the list alone and goes back to the page. Anything else on screen by the time the
-     * platform answers stays.
+     * platform answers stays; a Widgets page showing then takes the new widget in place, so its next edit keeps it.
      */
     private fun add(provider: WidgetProvider) {
         if (adding || pickerFrom == null) return
@@ -274,7 +274,12 @@ internal class WidgetsController(
             val items = items() + PlacedWidget(id, provider.provider, width, rows)
             val page = pickerFrom?.first
             pickerFrom = null
-            if (page == null) save(items) else changed(page.copy(edit = WidgetEdit.Browse), items, items.lastIndex)
+            if (page != null) return@add changed(page.copy(edit = WidgetEdit.Browse), items, items.lastIndex)
+            save(items)
+            (screen.value as? Screen.Widgets)?.let { s ->
+                screen.value = s.copy(items = items)
+                selection.value = ListSelection(selection.value.index, items.size + if (s.edit != null) 1 else 0)
+            }
         }
     }
 
