@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -145,7 +146,8 @@ fun NxScreenBackground(
     val shownFallback = fallback.takeIf { inView }
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
-    BoxWithConstraints(modifier) {
+    // Clipped: a shifted picture reaches past the area, and would show over the next tab's page as this one slides.
+    BoxWithConstraints(modifier.clipToBounds()) {
         val screenW = constraints.maxWidth
         val screenH = constraints.maxHeight
         // Decoded to cover the area, never at a file's full size when that is larger: every fit in [backdropFit] draws
