@@ -205,6 +205,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
+        /** How long a chosen Save & Quit may take before the frozen menu says it is saving: a quick one shows nothing. */
+        private const val QUIT_SAVING_NOTICE_MS = 300L
         /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
         private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
@@ -2120,6 +2122,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
         quitting = true
+        val chosenAt = SystemClock.elapsedRealtime()
         syncDsMenuCap()   // the cap must not leave the room mid-quit
         markClosing()
         GameHeartbeat.start(this)   // the menu may be waiting for this process to end: its saves can take a while
@@ -2141,7 +2144,11 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         lifecycleScope.launch {
             withContext(NonCancellable) {
                 val keep = SaveSession.readFresh(QUIT_SETTINGS_REFRESH_MS, refresh = { CoroutineScope(Dispatchers.IO).async { Prefs.refreshGame() }.await() }) { settings.saveOnQuit }
-                saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = ::finish)
+                // A large state takes seconds to write: past the wait the frozen menu says so. Stopped at the finish, so it
+                // never comes up over a screen already leaving; one already up stays to the end.
+                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
+                val saving = wait?.let { lifecycleScope.launch { delay(it); menu.showQuitSaving() } }
+                saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = { saving?.cancel(); finish() })
             }
         }
     }
@@ -2886,6 +2893,13 @@ internal fun focusPauseStep(focusPaused: Boolean, topResumed: Boolean, pauseWhen
 /** The game held in a room, by the menu or another window's focus: the others wait, so the cap counts ([DsMenuCap]). */
 internal fun dsHeldInRoom(menuOpen: Boolean, focusPaused: Boolean, quitting: Boolean, inRoom: Boolean): Boolean =
     (menuOpen || focusPaused) && !quitting && inRoom
+
+/**
+ * How long from now until a quit's frozen menu says it is saving, [sinceChosenMs] after the quit began; null: never
+ * (not the player's own quit from the open menu, or no save state is written). A wait already over is 0.
+ */
+internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
+    if (chosen && menuOpen && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
 
 /**
  * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the menu is

@@ -61,6 +61,7 @@ import com.nxredux.mobile.ui.nx.LocalWindowSize
 import com.nxredux.mobile.ui.nx.MenuEffect
 import com.nxredux.mobile.ui.nx.MenuState
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxLoadingOverlay
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.PadProfile
 import com.nxredux.mobile.ui.nx.PausedPictureCover
@@ -245,6 +246,8 @@ internal class InGameMenuController(
     var menuModel: InGameMenuModel? = null
         private set
     val menuState = mutableStateOf<MenuState?>(null)
+    // The quit's save is taking long: the frozen menu says so. Never cleared: the screen ends with the quit.
+    private val quitSaving = mutableStateOf(false)
 
     private var menuListingJob: Job? = null   // openMenu's overlay / preset re-list (main thread only)
     lateinit var menuRouter: InputRouter   // set in onCreate
@@ -271,6 +274,9 @@ internal class InGameMenuController(
     fun backPressed() { if (host.menuOpen) onMenuPress(NxButton.B) else toggleMenu() }
 
     fun toggleMenu() { if (host.quitting) return; if (host.menuOpen) closeMenu() else openMenu() }
+
+    /** The frozen menu shows "Saving…" until the screen goes ([GameActivity.quitWithAutoState]); nothing with no menu open. */
+    fun showQuitSaving() { quitSaving.value = true }
 
     private fun openMenu() {
         if (host.menuOpen) return
@@ -426,6 +432,8 @@ internal class InGameMenuController(
                         onOption = { ev -> act { it.optionEvent(ev) } },
                     )
                 }
+                // Over the whole menu, its Quit dialog too; in a skin's glass it is clipped as the menu is.
+                if (quitSaving.value) NxLoadingOverlay("Saving…", Modifier.matchParentSize())
                 }
                 }
             }
