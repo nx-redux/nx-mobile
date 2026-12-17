@@ -1,0 +1,99 @@
+package com.nxredux.mobile.widgets
+
+/** A widget's share of a line; stored by name, so append and never rename. */
+enum class WidgetWidth { FULL, HALF, QUARTER }
+
+/** One widget on the Widgets page: its host [id], its provider component (`package/class`), and its size in the flow. */
+data class PlacedWidget(val id: Int, val provider: String, val width: WidgetWidth, val rows: Int)
+
+/** Where [flowWidgets] puts the widget at [index] in the list: [column] and [row] of its top-left unit, [span] columns by [rows] rows. */
+data class WidgetCell(val index: Int, val column: Int, val row: Int, val span: Int, val rows: Int)
+
+const val WIDGET_MAX_ROWS = 4
+
+/** Columns a page of [pageWidthDp] holds: 2 on a phone, 4 from 600 dp. */
+fun widgetColumns(pageWidthDp: Float): Int = if (pageWidthDp < 600f) 2 else 4
+
+/** Columns the width takes on a [columns]-column page; Quarter is one column, which on 2 columns is a Half. */
+fun WidgetWidth.span(columns: Int): Int = when (this) {
+    WidgetWidth.FULL -> columns
+    WidgetWidth.HALF -> columns / 2
+    WidgetWidth.QUARTER -> maxOf(1, columns / 4)
+}
+
+/** The width a stored [width] is drawn and offered as: a Quarter is a Half on 2 columns. */
+fun shownWidth(width: WidgetWidth, columns: Int): WidgetWidth =
+    if (width == WidgetWidth.QUARTER && columns < 4) WidgetWidth.HALF else width
+
+/** The widths a [columns]-column page offers, narrowest first. */
+fun widgetWidths(columns: Int): List<WidgetWidth> =
+    if (columns < 4) listOf(WidgetWidth.HALF, WidgetWidth.FULL)
+    else listOf(WidgetWidth.QUARTER, WidgetWidth.HALF, WidgetWidth.FULL)
+
+/**
+ * [w] stepped by [widthStep] widths and [rowStep] rows, each clamped to what is offered. The width steps from the shown
+ * one; with no width step the stored width stays, so resizing rows never turns a Quarter into a Half for good.
+ */
+fun resized(w: PlacedWidget, columns: Int, widthStep: Int, rowStep: Int): PlacedWidget {
+    val width = if (widthStep == 0) w.width else {
+        val offered = widgetWidths(columns)
+        offered[(offered.indexOf(shownWidth(w.width, columns)) + widthStep).coerceIn(0, offered.lastIndex)]
+    }
+    return w.copy(width = width, rows = (w.rows + rowStep).coerceIn(1, WIDGET_MAX_ROWS))
+}
+
+/**
+ * Places [items] left to right, wrapping when a widget doesn't fit the rest of the line. A line is as tall as its
+ * tallest widget and the next starts below it; gaps beside a shorter widget are not back-filled, so order is kept.
+ */
+fun flowWidgets(items: List<PlacedWidget>, columns: Int): List<WidgetCell> {
+    var column = 0
+    var lineTop = 0
+    var lineHeight = 0
+    return items.mapIndexed { index, item ->
+        val span = item.width.span(columns)
+        if (column + span > columns) {
+            lineTop += lineHeight
+            column = 0
+            lineHeight = 0
+        }
+        val cell = WidgetCell(index, column, lineTop, span, item.rows)
+        column += span
+        lineHeight = maxOf(lineHeight, item.rows)
+        cell
+    }
+}
+
+/** The smallest offered width and row count that hold a provider's minimum size, [cellWidthDp] a column and [rowHeightDp] a row. */
+fun firstSize(minWidthDp: Float, minHeightDp: Float, cellWidthDp: Float, rowHeightDp: Float, columns: Int): Pair<WidgetWidth, Int> {
+    val needed = kotlin.math.ceil(minWidthDp / cellWidthDp).toInt()
+    val offered = widgetWidths(columns)
+    val width = offered.firstOrNull { it.span(columns) >= needed } ?: offered.last()
+    val rows = kotlin.math.ceil(minHeightDp / rowHeightDp).toInt().coerceIn(1, WIDGET_MAX_ROWS)
+    return width to rows
+}
+
+/** [items] with the one at [from] swapped [step] places on; unchanged when that runs past either end. */
+fun moved(items: List<PlacedWidget>, from: Int, step: Int): List<PlacedWidget> {
+    val to = from + step
+    if (from !in items.indices || to !in items.indices) return items
+    return items.toMutableList().also { it[from] = items[to]; it[to] = items[from] }
+}
+
+/** The widget list as stored: one `id|provider|WIDTH|rows` line per widget, bad and repeated-id lines ignored. */
+object WidgetList {
+    fun encode(items: List<PlacedWidget>): String =
+        items.joinToString("\n") { "${it.id}|${it.provider}|${it.width.name}|${it.rows}" }
+
+    fun decode(text: String): List<PlacedWidget> {
+        val seen = HashSet<Int>()
+        return text.lineSequence().mapNotNull { line ->
+            val parts = line.trim().split('|')
+            if (parts.size != 4) return@mapNotNull null
+            val id = parts[0].toIntOrNull() ?: return@mapNotNull null
+            val width = WidgetWidth.entries.firstOrNull { it.name == parts[2] } ?: return@mapNotNull null
+            val rows = parts[3].toIntOrNull()?.takeIf { it in 1..WIDGET_MAX_ROWS } ?: return@mapNotNull null
+            if (parts[1].isEmpty() || !seen.add(id)) null else PlacedWidget(id, parts[1], width, rows)
+        }.toList()
+    }
+}
