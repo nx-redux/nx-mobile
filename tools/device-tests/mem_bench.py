@@ -138,8 +138,7 @@ def one_run(dev, a, n, rows):
     snap("in_game", main, peaks[main])
 
     dev.key("BACK", 1.5)
-    for _ in range(5):
-        dev.key("DPAD_DOWN", 0.3)
+    dev.key("DPAD_UP", 0.3)   # the in-game menu wraps: up from Continue is Quit, however many rows the game has
     dev.key("BUTTON_A", 0)
     t0 = time.time()
     while dev.pid(game) and time.time() - t0 < 20:

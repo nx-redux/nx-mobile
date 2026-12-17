@@ -129,22 +129,15 @@ def measure(dev, a, rows, phase, pattern, act):
              d["pss_mb"]), flush=True)
 
 
-def run(a):
-    dev = Dev(a.serial)
-    dev.wake()
-    if not dev.pid(a.pkg):
-        sys.exit("%s is not running: open it on its Home tab first" % a.pkg)
-    pad = find_pad(dev) if a.pad else None
-    if a.pad and not pad:
-        sys.exit("--pad: no input device with a hat found")
-    layouts = [axis_of(n.strip()) for n in a.layouts.split(",") if n.strip()]
-    rows = []
+def tour(dev, a, pad, layouts, rows, stepped):
     for _ in range(a.tab):
         dev.key("BUTTON_R1", 1.2)
+        stepped["tabs"] += 1
     time.sleep(2)
     for i, (name, axis) in enumerate(layouts):
         if i:
             dev.sh("input keycombination KEYCODE_BUTTON_SELECT KEYCODE_DPAD_RIGHT")
+            stepped["layouts"] += 1
             time.sleep(3)
         fwd, back = KEYS[axis]
 
@@ -163,9 +156,10 @@ def run(a):
         measure(dev, a, rows, name, "burst", bursts)
         if pad:
             measure(dev, a, rows, name, "hold", holds)
-    for _ in range(len(layouts) - 1):
+    for _ in range(stepped["layouts"]):
         dev.sh("input keycombination KEYCODE_BUTTON_SELECT KEYCODE_DPAD_LEFT")
         time.sleep(2)
+    stepped["layouts"] = 0
 
     def tabs():
         for key in ("BUTTON_R1", "BUTTON_L1") * a.reps:
@@ -174,8 +168,31 @@ def run(a):
 
     if a.tab_switches:
         measure(dev, a, rows, "tab switches", "press", tabs)
-    for _ in range(a.tab):
-        dev.key("BUTTON_L1", 1.2)
+
+
+def run(a):
+    dev = Dev(a.serial)
+    dev.wake()
+    if not dev.pid(a.pkg):
+        sys.exit("%s is not running: open it on its Home tab first" % a.pkg)
+    pad = find_pad(dev) if a.pad else None
+    if a.pad and not pad:
+        sys.exit("--pad: no input device with a hat found")
+    layouts = [axis_of(n.strip()) for n in a.layouts.split(",") if n.strip()]
+    rows = []
+    stepped = {"tabs": 0, "layouts": 0}
+    try:
+        tour(dev, a, pad, layouts, rows, stepped)
+    finally:
+        # Also after an interrupt or a lost adb link mid-run: the pad let go, the layout and the tab as they were.
+        if pad:
+            for code in HAT.values():
+                dev.sh("sendevent %s 3 %d 0; sendevent %s 0 0 0" % (pad, code, pad))
+        for _ in range(stepped["layouts"]):
+            dev.sh("input keycombination KEYCODE_BUTTON_SELECT KEYCODE_DPAD_LEFT")
+            time.sleep(2)
+        for _ in range(stepped["tabs"]):
+            dev.key("BUTTON_L1", 1.2)
 
     os.makedirs(a.out, exist_ok=True)
     base = os.path.join(a.out, "%s-%s" % (re.sub(r"[^\w.-]+", "_", a.label), datetime.datetime.now().strftime("%H%M%S")))

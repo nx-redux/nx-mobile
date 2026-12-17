@@ -217,6 +217,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
     // The boards decoded ahead and never drawn go with the other pictures once the menu is hidden; onStart's resume decodes them again.
     private val releaseSkinBoards: () -> Unit = { menuSkinPacks.kept?.pictures?.release() }
+    // One name per activity: Home and the drawer can both be alive, each with boards of its own.
+    private val menuSkinHolder = "menu-skin-${System.identityHashCode(this)}"
 
     /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
     private val foldInWindow = mutableStateOf<Boolean?>(null)
@@ -444,7 +446,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
-        PictureHolders.register(MENU_SKIN_HOLDER, releaseSkinBoards)
+        PictureHolders.register(menuSkinHolder, releaseSkinBoards)
         ContextCompat.registerReceiver(this, launchStarted, IntentFilter(LaunchRecords.action(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
         readWindow()
         if (asHome) { closeOtherInstances(); hideTaskFromRecents() }
@@ -958,7 +960,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onDestroy() {
-        PictureHolders.unregister(MENU_SKIN_HOLDER, releaseSkinBoards)
+        PictureHolders.unregister(menuSkinHolder, releaseSkinBoards)
         if (skinDecoderLazy.isInitialized()) skinDecoder.shutdownNow()
         live.removeAll { it.get().let { a -> a == null || a === this } }
         if (ArtworkService.onNeedNotificationPermission === needNotificationPermission) ArtworkService.onNeedNotificationPermission = null
@@ -988,8 +990,6 @@ class MainActivity : ComponentActivity(), FolderPicker {
         recents ?: RecentsRecorder(AndroidUserDataStore(applicationContext), processScope).also { recents = it }
 
     companion object {
-        /** The menu skin's boards' holder name in [PictureHolders]. */
-        private const val MENU_SKIN_HOLDER = "menu-skin"
         /** How often Parent mode's idle time is looked at while the menu is resumed. */
         private const val KIDS_TICK_MS = 5_000L
         /** A session touched this recently may belong to a game still starting up (its live record not written yet): left open. */

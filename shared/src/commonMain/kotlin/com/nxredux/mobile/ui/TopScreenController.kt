@@ -203,11 +203,13 @@ internal class TopScreenController(
 
     /**
      * [info] into [gameMeta] as the newest of at most [GAME_META_KEPT]: a game browsed past long ago is dropped (the
-     * oldest first) and read again from the store's cache when it is highlighted again.
+     * oldest first) and read again from the store's cache when it is highlighted again. The highlighted game's stays: a
+     * read landing late for a game passed must not empty the caption on screen.
      */
     private fun keepGameMeta(path: String, info: StoredGameInfo) {
         val kept = _gameMeta.value - path
-        _gameMeta.value = (if (kept.size >= GAME_META_KEPT) kept.entries.drop(kept.size - GAME_META_KEPT + 1).associate { it.toPair() } else kept) + (path to info)
+        val dropped = kept.keys.filter { it != metaFor }.take((kept.size - GAME_META_KEPT + 1).coerceAtLeast(0))
+        _gameMeta.value = kept - dropped.toSet() + (path to info)
     }
 
     /** [entry]'s stored ScreenScraper info from the store (read through its own cache); null for none or no store. */
