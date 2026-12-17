@@ -1,5 +1,17 @@
 # TODO list
 
+## Home on a storage, Bring your saves on Skip (feat/home-location-choice): checks and docs owed
+
+Checked on the Nova (internal + SD card): the pick page lists both storages and Pick another folder, the card shows
+"SD card", each makes or reuses NXReduxDev there; Bring your saves opens on Skip.
+
+- [ ] A phone without a card (the Fold, or Nova 8c3bc57b): first setup takes the phone's NXRedux folder without the pick,
+      the note says so, Back shows the pick, and picking another folder from it works.
+- [ ] A USB drive plugged in during setup also shows "SD card" beside it (the label can't tell them apart).
+- [ ] A home lost after setup now shows the storage rows too; its "Add that folder in the next step" line assumes setup.
+- [ ] Choosing the card after the phone's folder was taken leaves an empty NXRedux folder on the phone.
+- [ ] Docs: the setup page's new home step (storages, Pick another folder, the automatic take); release note.
+
 ## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
 
 Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
