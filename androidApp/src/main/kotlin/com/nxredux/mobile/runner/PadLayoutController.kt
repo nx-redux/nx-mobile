@@ -676,6 +676,11 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     }
 
     /** The skin's view changed size (insets, a resize): laid out again for it, or laid out again whole if none fits now. */
+    /** A touch shortcut was set where none was, or the last one cleared: the skin with or without its strip, laid out whole if none fits now. */
+    fun onStripChanged() {
+        if (skinView != null && skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
+    }
+
     private fun onSkinResized() {
         if (skinView == null) return
         if (skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()

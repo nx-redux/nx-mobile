@@ -291,8 +291,11 @@ internal class ShortcutsMicController(
         }
         padLayout.refreshSkinShortcuts()
         dual.refreshDualPanel()   // its touch buttons' tiles
-        // A button coming or going changes the landscape pad's second row, so its height and reach, and the skin's strip: lay out again.
-        if (touchShortcuts.value.keys != before || stripUsed != stripBefore) host.activity.findViewById<View?>(R.id.root)?.post { renderer.relayoutFrontend() }
+        // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again. The
+        // skin's strip coming or going may leave its layout not fitting: the bare buttons then.
+        val root = host.activity.findViewById<View?>(R.id.root)
+        if (stripUsed != stripBefore) root?.post { padLayout.onStripChanged() }
+        else if (touchShortcuts.value.keys != before) root?.post { renderer.relayoutFrontend() }
     }
 
     /**
