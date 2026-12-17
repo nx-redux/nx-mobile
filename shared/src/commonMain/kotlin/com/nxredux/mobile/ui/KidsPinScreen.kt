@@ -20,9 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,9 +75,16 @@ internal fun kidsPinStatus(s: Screen.KidsPin, nowMs: Long): String? = when {
 }
 
 /**
+ * The filled dots to draw: the [live] count, except that while a wrong entry's shake runs and nothing new is typed
+ * the row keeps the count it [held], so the entry itself is seen being refused. [held] null: no shake running.
+ */
+internal fun pinDotsShown(live: Int, held: Int?): Int = if (held != null && live == 0) held else live
+
+/**
  * Kids Mode's PIN prompt: its title, a dot per digit (filled as typed) and a 3 × 4 pad of 1–9, Back, 0 and Enter,
- * the keys named in words. A wrong PIN shakes the dots; the wait after the fifth counts down in place of the keys' use.
- * Taps press keys; the d-pad's key ([selectedIndex]) is lit as the menu's selection is.
+ * the keys named in words. A wrong PIN shakes the dots still filled as entered, then empties them; the wait after the
+ * fifth counts down in place of the keys' use. Taps press keys; the d-pad's key ([selectedIndex]) is lit as the menu's
+ * selection is.
  */
 @Composable
 internal fun KidsPinScreen(
@@ -87,10 +97,20 @@ internal fun KidsPinScreen(
     val nowMs by produceState(clock(), s.waitUntil) { while (value < s.waitUntil) { delay(250); value = clock() } }
     val status = kidsPinStatus(s, nowMs)
     val shake = remember { Animatable(0f) }
+    // The dots as last drawn, read the moment a wrong try is counted: the controller has emptied the entry by then.
+    val lastDots = remember { intArrayOf(s.typed.length) }
+    val wrongDots = remember(s.wrong) { if (s.wrong == 0) null else lastDots[0] }
+    SideEffect { lastDots[0] = s.typed.length }
+    // The wrong try whose shake is over (or was typed over): until it catches up with s.wrong the row keeps wrongDots.
+    var shaken by remember { mutableIntStateOf(s.wrong) }
+    val dots = pinDotsShown(s.typed.length, wrongDots.takeIf { shaken != s.wrong })
     LaunchedEffect(s.wrong) {
         if (s.wrong == 0) return@LaunchedEffect
         shake.animateTo(0f, keyframes { durationMillis = 360; -14f at 60; 12f at 120; -8f at 180; 6f at 240; -3f at 300 })
+        shaken = s.wrong
     }
+    // A digit typed while the row shakes ends the hold for good: deleting it again must not bring the old dots back.
+    LaunchedEffect(s.typed.length) { if (s.typed.isNotEmpty()) shaken = s.wrong }
     BoxWithConstraints(modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
         val gap = 12.dp
         // Four rows of keys fit the height and three the width: beside the title and dots on a wide screen, or where
@@ -105,7 +125,7 @@ internal fun KidsPinScreen(
                 Spacer(Modifier.height(20.dp))
                 Row(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     repeat(KIDS_PIN_LENGTH) { i ->
-                        val filled = i < s.typed.length
+                        val filled = i < dots
                         Box(Modifier.size(16.dp).clip(CircleShape).then(if (filled) Modifier.background(colors.main) else Modifier.border(2.dp, colors.hint, CircleShape)))
                     }
                 }
