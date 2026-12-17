@@ -202,6 +202,8 @@ class AndroidWidgetHost(
 
     override fun remove(id: Int) { runCatching { host.deleteAppWidgetId(id) } }
 
+    override fun boundIds(): List<Int> = runCatching { host.appWidgetIds.toList() }.getOrDefault(emptyList())
+
     override fun known(id: Int): Boolean = runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(true)
 
     override fun appOf(provider: String): String? {

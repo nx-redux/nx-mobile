@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 /**
  * A [WidgetHost] in memory: the system knows the ids in [known], [apps] maps a provider to its launchable app (a
- * provider missing from it has none), and [add] gives [nextAdd]; with [deferAdd] it answers only when [finishAdd] is
- * called. [adds], [removed] and [listeningCalls] record what was asked.
+ * provider missing from it has none), and [add] gives [nextAdd] (bound at once, as the platform allocates it first);
+ * with [deferAdd] it answers only when [finishAdd] is called. [adds], [removed] and [listeningCalls] record what was asked.
  */
 class FakeWidgetHost(
     val known: MutableSet<Int> = mutableSetOf(),
@@ -26,10 +26,8 @@ class FakeWidgetHost(
     override suspend fun preview(provider: String): ImageBitmap? = null
     override fun add(provider: String, onDone: (Int?) -> Unit) {
         adds += provider
-        val answer = {
-            nextAdd?.let { known += it }
-            onDone(nextAdd)
-        }
+        nextAdd?.let { known += it }
+        val answer = { onDone(nextAdd) }
         if (deferAdd) pendingAdd = answer else answer()
     }
 
@@ -37,6 +35,7 @@ class FakeWidgetHost(
     fun finishAdd() { pendingAdd?.also { pendingAdd = null }?.invoke() }
     override fun remove(id: Int) { removed += id; known -= id }
     override fun known(id: Int): Boolean = id in known
+    override fun boundIds(): List<Int> = known.toList()
     override fun appOf(provider: String): String? = apps[provider]
     override fun setListening(on: Boolean) { listeningCalls += on }
     @Composable override fun Widget(id: Int, widthDp: Float, heightDp: Float, modifier: Modifier) {}

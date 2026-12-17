@@ -122,7 +122,8 @@ class WidgetsControllerTest {
         assertEquals(1, step(3, NxButton.UP))   // the block above whose start lines up with the ring's
         assertEquals(4, step(0, NxButton.DOWN)); assertEquals(0, step(4, NxButton.UP))
         assertEquals(4, step(3, NxButton.DOWN))   // nothing under it: the nearest lower block
-        assertNull(step(4, NxButton.RIGHT))   // nothing level beside it: the page's edge
+        assertEquals(3, step(4, NxButton.RIGHT))   // nothing level beside it: the nearest that way, edge to edge then across
+        assertNull(step(2, NxButton.RIGHT)); assertNull(step(0, NxButton.LEFT)); assertNull(step(4, NxButton.LEFT))   // nothing that way: the page's edge
         assertNull(step(0, NxButton.UP)); assertNull(step(4, NxButton.DOWN))
     }
 
@@ -146,6 +147,45 @@ class WidgetsControllerTest {
             val items = List(1 + random.nextInt(12)) { i -> w(i, 1 + random.nextInt(columns + 2), 1 + random.nextInt(WIDGET_MAX_ROWS)) }
             assertEquals(items.indices.toSet(), reached(flowWidgets(items, columns)), "$columns columns: $items")
         }
+    }
+
+    @Test fun right_from_a_short_widget_reaches_the_ones_beside_its_column_not_the_next_page() = runTest {
+        // 2 columns: 0 1x1 at (0,0), 1 1x3 at (1,0), 2 1x1 at (0,1), 3 1x1 at (0,2), 4 1x1 at (0,3), below the tall one.
+        val items = arrayOf(w(1), w(2, 1, 3), w(3), w(4), w(5))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(2)
+        st.press(NxButton.DOWN, NxButton.DOWN, NxButton.DOWN); assertEquals(4, st.ring())
+        st.press(NxButton.RIGHT)
+        assertEquals(1, st.ring())   // the tall one, the nearest that way: the page stays
+        st.page()
+    }
+
+    @Test fun opening_the_page_frees_bound_ids_the_list_does_not_hold() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val host = hostFor(*items).apply { known += setOf(30, 31) }
+        val settings = settingsWith(*items)
+        val st = state(settings, host)
+        st.openPage()
+        assertEquals(setOf(30, 31), host.removed.toSet())   // listed ids left alone
+        assertEquals(setOf(1, 2), host.known)
+        assertEquals(listOf(1, 2), settings.stored().map { it.id })
+    }
+
+    @Test fun an_id_whose_add_is_under_way_is_not_freed() = runTest {
+        val clock = WidgetProvider("com.clock/.Clock", "com.clock", "Clock", "Clock", 60f, 40f)
+        val items = arrayOf(w(1))
+        val host = hostFor(*items).apply { providers = listOf(clock); nextAdd = 42; deferAdd = true }
+        val st = state(settingsWith(*items), host)
+        st.openPage()
+        st.press(NxButton.Y, NxButton.X, NxButton.A, NxButton.DOWN, NxButton.A)   // Clock's widget: 42 bound, not yet answered
+        st.press(NxButton.B, NxButton.B)   // back on the page while the add waits
+        st.page()
+        assertEquals(emptyList(), host.removed)
+        host.finishAdd()
+        assertEquals(listOf(1, 42), st.ids())
+        st.press(NxButton.L1, NxButton.R1)   // away and back: both listed, nothing freed
+        assertEquals(emptyList(), host.removed)
     }
 
     @Test fun left_and_right_past_the_edge_change_page() = runTest {

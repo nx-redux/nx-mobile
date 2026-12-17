@@ -45,8 +45,8 @@ internal fun widgetSizeText(columns: Int, rows: Int): String = "$columns × $row
 /**
  * The ring's next cell from [from] on the d-pad [button], blocks as [cells] place them. Of the blocks wholly on that
  * side, those level with the ring (overlapping it across the move) come first: the nearest edge to edge, then the one
- * whose start lines up best with the ring's. UP / DOWN with none level take the nearest on that side, so a block in a
- * hole's shadow stays reachable; LEFT / RIGHT with none level give null, the page's edge. Null with nothing on that side.
+ * whose start lines up best with the ring's. With none level, the nearest on that side, so a block in a hole's shadow
+ * stays reachable. Null only with nothing on that side (for LEFT / RIGHT, the page's edge).
  */
 internal fun widgetStep(cells: List<WidgetCell>, from: Int, button: NxButton): Int? {
     val at = cells.getOrNull(from) ?: return null
@@ -66,7 +66,7 @@ internal fun widgetStep(cells: List<WidgetCell>, from: Int, button: NxButton): I
     fun apart(c: WidgetCell) = maxOf(0, start(c) - end(at), start(at) - end(c))
     val onSide = cells.mapNotNull { c -> gap(c)?.let { c to it } }
     val level = onSide.filter { level(it.first) }
-    val pool = level.ifEmpty { if (across) emptyList() else onSide }
+    val pool = level.ifEmpty { onSide }
     return pool.minWithOrNull(compareBy({ it.second }, { apart(it.first) }, { kotlin.math.abs(start(it.first) - start(at)) }, { it.first.index }))?.first?.index
 }
 
@@ -107,12 +107,19 @@ internal class WidgetsController(
 
     fun items(): List<PlacedWidget> = WidgetList.decode(settings.widgetList)
 
-    /** The page opens: widgets the system no longer has (their app uninstalled) leave the list, their ids freed. */
+    /**
+     * The page opens: widgets the system no longer has (their app uninstalled) leave the list, their ids freed; ids the
+     * host holds that the list doesn't (a line the list could not read, an add the process died in) are freed too, so no
+     * unseen widget stays bound and updating. Not while an add is under way: its id is not on the list yet.
+     */
     fun onOpen() {
         val (kept, gone) = items().partition { host.known(it.id) }
-        if (gone.isEmpty()) return
         gone.forEach { host.remove(it.id) }
-        save(kept)
+        if (gone.isNotEmpty()) save(kept)
+        if (!adding) {
+            val listed = kept.mapTo(HashSet()) { it.id }
+            host.boundIds().filter { it !in listed }.forEach { host.remove(it) }
+        }
     }
 
     /**

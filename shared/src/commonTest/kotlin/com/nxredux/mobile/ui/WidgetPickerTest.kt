@@ -166,6 +166,18 @@ class WidgetPickerTest {
         assertEquals(1, move(3, NxButton.LEFT)); assertEquals(3, move(3, NxButton.RIGHT))
     }
 
+    @Test fun left_and_right_in_the_panel_take_the_nearest_block_that_way_and_never_leave_it() {
+        fun w(app: String, n: Int) = WidgetProvider("$app/.W$n", app, app, "W$n", 40f, 40f)
+        val apps = listOf(WidgetApp("b", "b", List(5) { w("b", it) }), WidgetApp("c", "c", listOf(w("c", 0))))
+        val sizes = listOf(1 to 1, 1 to 3, 1 to 1, 1 to 1, 1 to 1)
+        val cells = pickerCells(apps[0].widgets, 2) { sizes[apps[0].widgets.indexOf(it)] }
+        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 0 to 2, 0 to 3), cells.map { it.column to it.row })
+        // Items: b 0, b's widgets 1..5, c 6.
+        fun move(from: Int, button: NxButton) = pickerMove(apps, 0, cells, from, button)
+        assertEquals(2, move(5, NxButton.RIGHT))   // below the tall one, none level: the nearest that way
+        assertEquals(5, move(5, NxButton.LEFT)); assertEquals(2, move(2, NxButton.RIGHT))   // nothing that way: stays in the panel
+    }
+
     @Test fun an_open_apps_widgets_are_placed_at_their_first_size_held_to_four_rows() {
         val tall = WidgetProvider("t/.Tall", "t", "t", "Tall", 40f, 40f)
         val cells = pickerCells(listOf(tall, clock), 4) { if (it == tall) 1 to 8 else 6 to 1 }
