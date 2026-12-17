@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -118,6 +119,11 @@ private const val EDIT_DIM = 0.35f
 private val HANDLE_TOUCH = 44.dp
 private val HANDLE_DOT = 18.dp
 private val HANDLE_RIM = 2.dp
+/**
+ * How far a side handle's touch target reaches past the widget's edge: within the narrowest page inset, so at the page's
+ * edge the whole target is on screen and inside the flow's clip (its dot still centred on the edge).
+ */
+private val HANDLE_SIDE_OUT = 18.dp
 private val REMOVE_TOUCH = 40.dp
 private val REMOVE_DOT = 24.dp
 /** A carried widget's lift: a shadow only, as a scale would scale the finger's moves with it. */
@@ -215,9 +221,11 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                 )
             }
             // At least the page's height: a shorter flow is centred in its minimum, so the cells would move with the Add tile.
-            layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx(), constraints.minHeight)) {
+            // In Edit, room below the last line for its bottom handle's outer half, which the flow's clip would cut.
+            val handleRoom = if (editing) (HANDLE_TOUCH / 2).roundToPx() else 0
+            layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + handleRoom, constraints.minHeight)) {
                 placeables.forEachIndexed { i, p ->
-                    val at = held?.takeIf { it.id == ids[i] }?.let { it.origin + if (it.part == DragPart.BODY) it.shift else Offset.Zero }
+                    val at = held?.takeIf { it.id == ids[i] }?.let { drags.place(it) }
                     if (at != null) p.place(at.x.roundToInt(), at.y.roundToInt(), zIndex = 1f)
                     else p.place(rects[i].left.roundToPx(), rects[i].top.roundToPx())
                 }
@@ -302,21 +310,22 @@ private fun WidgetBlock(
         if (!lit || item == null || !showing) return@Box
         when (edit) {
             WidgetEdit.Handles -> {
-                EditHandle(Alignment.CenterEnd, Modifier.offset(x = HANDLE_TOUCH / 2).dragsOf(id, DragPart.WIDTH, drags) { selected })
-                EditHandle(Alignment.BottomCenter, Modifier.offset(y = HANDLE_TOUCH / 2).dragsOf(id, DragPart.HEIGHT, drags) { selected })
+                HANDLES.forEach { part -> EditHandle(part, Modifier.dragsOf(id, part, drags) { selected }) }
                 RemoveButton { state.removeWidget(at) }
             }
             WidgetEdit.Move, WidgetEdit.Size -> {
-                EditHandle(Alignment.CenterEnd, Modifier.offset(x = HANDLE_TOUCH / 2))
-                EditHandle(Alignment.BottomCenter, Modifier.offset(y = HANDLE_TOUCH / 2))
+                HANDLES.forEach { part -> EditHandle(part, Modifier) }
             }
             else -> Unit
         }
     }
 }
 
-/** What a touch drag in Edit pulls: the widget itself, its right edge (width) or its bottom edge (rows). */
-private enum class DragPart { BODY, WIDTH, HEIGHT }
+/** What a touch drag in Edit pulls: the widget itself, its left or right edge (width) or its bottom edge (rows). */
+private enum class DragPart { BODY, LEFT, RIGHT, BOTTOM }
+
+/** The parts a selected widget's handles pull, in drawing order. */
+private val HANDLES = listOf(DragPart.LEFT, DragPart.RIGHT, DragPart.BOTTOM)
 
 /**
  * A touch drag of widget [id], in the flow's space (px): [origin] and [start] its place and size when it was picked up,
@@ -365,9 +374,21 @@ private class WidgetDrags(private val state: AppState) {
     /** The frame [d] draws, px: the dragged edge where the finger has it, between the narrowest offered width and the page's edge, one and four rows. */
     fun frame(d: WidgetDrag): Size = when (d.part) {
         DragPart.BODY -> d.start
-        DragPart.WIDTH -> d.start.copy(width = (d.start.width + d.shift.x).coerceAtMost(spanPx(columns) - d.origin.x).coerceAtLeast(spanPx(widgetWidths(columns).first().span(columns))))
-        DragPart.HEIGHT -> d.start.copy(height = (d.start.height + d.shift.y).coerceIn(rowsPx(1), rowsPx(WIDGET_MAX_ROWS)))
+        DragPart.LEFT -> d.start.copy(width = sideWidth(d.start.width - d.shift.x, d.origin.x + d.start.width))
+        DragPart.RIGHT -> d.start.copy(width = sideWidth(d.start.width + d.shift.x, spanPx(columns) - d.origin.x))
+        DragPart.BOTTOM -> d.start.copy(height = (d.start.height + d.shift.y).coerceIn(rowsPx(1), rowsPx(WIDGET_MAX_ROWS)))
     }
+
+    /** Where [d]'s widget is drawn, px: carried with the finger, or with its fixed edge where it was (a left drag keeps the right). */
+    fun place(d: WidgetDrag): Offset = when (d.part) {
+        DragPart.BODY -> d.origin + d.shift
+        DragPart.LEFT -> d.origin + Offset(d.start.width - frame(d).width, 0f)
+        else -> d.origin
+    }
+
+    /** A width dragged to [width] from the fixed edge, held between the narrowest offered width and [room] to the page's edge. */
+    private fun sideWidth(width: Float, room: Float) =
+        width.coerceAtMost(room).coerceAtLeast(spanPx(widgetWidths(columns).first().span(columns)))
 
     private fun spanPx(span: Int) = (span * cellW + (span - 1) * WIDGET_GAP) * density
     private fun rowsPx(rows: Int) = (rows * WIDGET_ROW_HEIGHT + (rows - 1) * WIDGET_GAP) * density
@@ -379,8 +400,8 @@ private class WidgetDrags(private val state: AppState) {
         val w = items.getOrNull(at) ?: return run { now = null }
         val frame = frame(d)
         when (d.part) {
-            DragPart.WIDTH -> state.resizeWidget(at, widthForDrag(frame.width / density, columns, cellW, WIDGET_GAP.toFloat()), w.rows)
-            DragPart.HEIGHT -> state.resizeWidget(at, w.width, rowsForDrag(frame.height / density, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat()))
+            DragPart.LEFT, DragPart.RIGHT -> state.resizeWidget(at, widthForDrag(frame.width / density, columns, cellW, WIDGET_GAP.toFloat()), w.rows)
+            DragPart.BOTTOM -> state.resizeWidget(at, w.width, rowsForDrag(frame.height / density, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat()))
             DragPart.BODY -> {
                 val centre = (d.origin + d.shift) / density + Offset(frame.width, frame.height) / (2 * density)
                 val cells = widgetPageCells(items, columns, editing = true).take(items.size)
@@ -458,16 +479,27 @@ private fun Modifier.longPressOver(id: Int, active: () -> Boolean, onLongPress: 
     }
 }
 
-/** A resize handle at [at] on the selected widget's frame: a small dot in a touch target ([HANDLE_TOUCH]) [modifier] places and drags. */
+/**
+ * The resize handle pulling [part] of the selected widget's frame: a small dot centred on that edge, in a touch target
+ * ([HANDLE_TOUCH]) reaching past it, [modifier] dragging it. The block isn't clipped, so the outer half takes touches too.
+ */
 @Composable
-private fun BoxScope.EditHandle(at: Alignment, modifier: Modifier) {
+private fun BoxScope.EditHandle(part: DragPart, modifier: Modifier) {
     val colors = LocalNxColors.current
-    Box(Modifier.align(at).then(modifier).size(HANDLE_TOUCH), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(HANDLE_DOT).clip(CircleShape).background(colors.onAccent).padding(HANDLE_RIM).clip(CircleShape).background(colors.accent))
+    val (at, out, dot) = when (part) {
+        DragPart.LEFT -> Triple(Alignment.CenterStart, DpOffset(-HANDLE_SIDE_OUT, 0.dp), DpOffset(HANDLE_SIDE_OUT - HANDLE_TOUCH / 2, 0.dp))
+        DragPart.RIGHT -> Triple(Alignment.CenterEnd, DpOffset(HANDLE_SIDE_OUT, 0.dp), DpOffset(HANDLE_TOUCH / 2 - HANDLE_SIDE_OUT, 0.dp))
+        else -> Triple(Alignment.BottomCenter, DpOffset(0.dp, HANDLE_TOUCH / 2), DpOffset.Zero)
+    }
+    Box(Modifier.align(at).offset(out.x, out.y).then(modifier).size(HANDLE_TOUCH), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.offset(dot.x, dot.y).size(HANDLE_DOT).clip(CircleShape).background(colors.onAccent).padding(HANDLE_RIM)
+                .clip(CircleShape).background(colors.accent),
+        )
     }
 }
 
-/** The selected widget's remove button: a round ✕ in its top-right corner, clear of the width handle's reach on a one-row widget. */
+/** The selected widget's remove button: a round ✕ in its top-right corner, clear of every handle's reach even on a one-row widget. */
 @Composable
 private fun BoxScope.RemoveButton(onTap: () -> Unit) {
     val colors = LocalNxColors.current
