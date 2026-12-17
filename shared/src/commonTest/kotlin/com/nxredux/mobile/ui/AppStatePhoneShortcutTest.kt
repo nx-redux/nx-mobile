@@ -301,6 +301,27 @@ class AppStatePhoneShortcutTest {
         assertNull(r.state.launchCover.value)
     }
 
+    @Test fun aReturnedCoverKeepsOnlyTheBlack() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut(tetris, "Tetris", wheel); advanceUntilIdle()
+        val back = r.state.launchCoverReturned()
+        assertEquals(LaunchCover("Tetris", wheel, launched = true, returned = true), back)
+        assertTrue(r.state.launchCover.value === back)   // the menu takes down this very cover
+    }
+
+    @Test fun aTapAfterTheReturnPutsUpItsOwnCover() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut(tetris, "Tetris", wheel); advanceUntilIdle()
+        r.state.launchCoverReturned()
+        r.state.launchFromShortcut(tetris, "Tetris", wheel); advanceUntilIdle()
+        assertEquals(LaunchCover("Tetris", wheel, launched = true), r.state.launchCover.value)   // its own, spinner and all
+        assertEquals(2, r.runner.launched.size)
+    }
+
+    @Test fun noCoverNothingReturns() = runTest {
+        assertNull(rig().state.launchCoverReturned())
+    }
+
     @Test fun pinnedShortcutCarriesTheWheel() = runTest {
         val r = rig()
         r.state.openTetrisList(); advanceUntilIdle()

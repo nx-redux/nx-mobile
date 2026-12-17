@@ -914,6 +914,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             val leave = leaveAfterGame.also { leaveAfterGame = false }
             // Read now: a cover a shortcut tap puts up meanwhile (onNewIntent comes after onStart) is for its own game.
             val cover = state.launchCover.value?.takeIf { ShortcutReturn.coverEnds(back = stoppedSinceShown, launched = it.launched) }
+                ?.let { state.launchCoverReturned() }   // its game is back: nothing is starting under it now
             scope.launch {   // the game process ending on its own (a crash); a hang already said it, so it wins
                 val exit = withContext(Dispatchers.IO) { GameExitCheck.check(applicationContext, hangShown = hang != null) }
                 // A game killed mid-play (swiped away, the system) leaves its session open until it reads as stale: with no

@@ -1866,12 +1866,16 @@ class AppState(
     fun launchFromShortcut(path: String, name: String? = null, wheel: String? = null) {
         if (pendingShortcut != null || launches.inFlight) return   // the first tap's game is on its way
         val shown = name ?: GamePath.split(path)?.fileName?.substringBeforeLast('.') ?: path
-        if (_launchCover.value?.launched != true) _launchCover.value = LaunchCover(shown, wheel)
+        // A game on its way keeps its cover; one already back gives way to this tap's.
+        if (_launchCover.value?.let { it.launched && !it.returned } != true) _launchCover.value = LaunchCover(shown, wheel)
         if (libraryShown) startShortcut(path) else pendingShortcut = path
     }
 
     /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
     fun endLaunchCover() { _launchCover.value = null }
+
+    /** The cover's game is back: the cover stays, black alone, until the menu takes it down. The cover as it is now. */
+    fun launchCoverReturned(): LaunchCover? = _launchCover.value?.copy(returned = true)?.also { _launchCover.value = it }
 
     private fun dropShortcut() {
         pendingShortcut = null

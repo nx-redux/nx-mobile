@@ -35,13 +35,15 @@ import com.nxredux.mobile.ui.nx.nxListLabelSize
 
 /**
  * The cover over the menu while a phone shortcut's game starts ([AppState.launchCover]): the shortcut's [name], or its
- * [wheel] logo when it has one; [launched] once the runner has the game, so the cover stays until it is back and gone.
+ * [wheel] logo when it has one; [launched] once the runner has the game, so the cover stays until it is back and gone;
+ * [returned] once that game is back, where the cover only hides the menu on the way to the phone's home.
  */
-data class LaunchCover(val name: String, val wheel: String?, val launched: Boolean = false)
+data class LaunchCover(val name: String, val wheel: String?, val launched: Boolean = false, val returned: Boolean = false)
 
 /**
  * Black over the whole window with the game's wheel (its name while the wheel loads or without one) and a spinner
- * under it. It takes every tap: the menu under it is not shown, so nothing there may open.
+ * under it; black alone once the game is back ([LaunchCover.returned]): nothing is starting then. It takes every
+ * tap: the menu under it is not shown, so nothing there may open.
  */
 @Composable
 fun LaunchCoverLayer(cover: LaunchCover) {
@@ -50,6 +52,7 @@ fun LaunchCoverLayer(cover: LaunchCover) {
         Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
+        if (cover.returned) return@BoxWithConstraints
         val label = nxListLabelSize()
         val wheelRoom = Modifier.sizeIn(maxWidth = maxWidth * 0.6f, maxHeight = maxHeight * 0.3f)
         var wheelShown by remember(cover.wheel) { mutableStateOf(false) }
