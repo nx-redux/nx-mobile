@@ -138,14 +138,15 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
-        val hintsRow = widgetsPageHasHintsRow(state.widgetsLocked, s.items.size)
+        val showHints = widgetsPageHasHintsRow(state.widgetsLocked, s.items.size) && menuRowHintsShown(shown.buttonHints, shown.noBar, s)
+        val barRoom = if (showHints) menuBarHeight() else 0.dp   // none reserved where no hints are drawn
         Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
                 state, s, selection,
-                Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + if (hintsRow) menuBarHeight() else 0.dp),
+                Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + barRoom),
             )
             MenuHintsRow(
-                state::onButton, showHints = hintsRow && menuRowHintsShown(shown.buttonHints, shown.noBar, s),
+                state::onButton, showHints = showHints,
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()), alone = true,
             ) {
                 val at = selection.value.index   // A's hint follows the ring's widget
@@ -153,7 +154,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
             }
             if (s.edit != null) AddWidgetButton(
                 state::tapAddWidget,
-                Modifier.align(Alignment.BottomEnd).padding(end = nxPageInset().end, bottom = menuEdge() + menuBarHeight() + ADD_BUTTON_GAP),
+                Modifier.align(Alignment.BottomEnd).padding(end = nxPageInset().end, bottom = menuEdge() + barRoom + ADD_BUTTON_GAP),
             )
             (s.edit as? WidgetEdit.Menu)?.let { m ->
                 NxSettingPicker("Widget", WIDGET_MENU, current = -1, cursor = m.item, onPick = state::pickWidgetMenuItem, onDismiss = state::widgetEditDone)
