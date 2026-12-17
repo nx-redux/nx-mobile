@@ -101,8 +101,9 @@ fun NxModal(
     // A short screen under a keyboard: less than a prompt's own height is left, so the box is its fields alone, each
     // named inside itself. The keyboard's Done confirms; B, START or a tap outside answer it too.
     val tight = keyboardTop != null && with(density) { keyboardTop.toDp() } < TIGHT_ROOM
+    val enter = rememberOverlayEnter()
     Box(
-        Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).background(LocalNxColors.current.scrimModal)
+        Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
             .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
             .pointerInput(scrimDismisses) { detectTapGestures { if (scrimDismisses) onButton(dismiss) } }
             .padding(bottom = covered),
@@ -111,7 +112,7 @@ fun NxModal(
         Column(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
                 .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
