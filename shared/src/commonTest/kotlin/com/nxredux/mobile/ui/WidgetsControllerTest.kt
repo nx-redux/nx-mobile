@@ -310,6 +310,33 @@ class WidgetsControllerTest {
         assertNull(st.page().menu)   // none in Edit
     }
 
+    @Test fun system_back_closes_the_menu_and_steps_out_of_edit() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val settings = settingsWith(*items).apply { showConsolesTab = false }
+        val st = state(settings, hostFor(*items))
+        st.openPage()
+        assertTrue(!st.back())   // nothing over the page: the platform's Back
+        assertNull(st.page().edit)
+        assertNull(st.page().menu)
+
+        st.openTabMenu()
+        assertTrue(st.page().menu != null)
+        assertTrue(st.back())
+        assertNull(st.page().menu)
+
+        st.press(NxButton.Y, NxButton.A)
+        assertEquals(WidgetEdit.Menu(0), st.page().edit)
+        assertTrue(st.back()); assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.press(NxButton.A, NxButton.A)
+        assertEquals(WidgetEdit.Move, st.page().edit)
+        assertTrue(st.back()); assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.press(NxButton.A, NxButton.DOWN, NxButton.A)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        assertTrue(st.back()); assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertTrue(st.back()); assertNull(st.page().edit)
+        assertEquals(listOf(1, 2), st.ids())
+    }
+
     @Test fun empty_page_a_opens_add() = runTest {
         val settings = MemorySettings().apply { showWidgetsPage = true }
         var adds = 0
