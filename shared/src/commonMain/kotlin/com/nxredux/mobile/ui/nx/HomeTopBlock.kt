@@ -78,7 +78,7 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
     MainRow.MostPlayedCard -> stats.top?.let { homeStripTitle(it.name) } ?: "Most played"
     MainRow.AllGames -> "All games"
     is MainRow.PinnedTool -> row.row.label
-    is MainRow.MoreTools -> "Pinned tools"
+    is MainRow.MoreTools -> "Pinned apps"
     MainRow.PickAGame -> HOME_WELCOME
     is MainRow.System -> row.system.displayName
     is MainRow.Collection -> row.name
@@ -123,7 +123,7 @@ internal fun homeFacts(
     )
     MainRow.AllGames -> HomeFacts(null, null, null, listOf("$games games", "$consoles consoles"))
     MainRow.PickAGame -> HomeFacts(null, null, null, listOf("$games games ready"))
-    is MainRow.PinnedTool -> HomeFacts(null, null, null, listOf(if (row.row.appId != null) "Android app" else "Tool"))
+    is MainRow.PinnedTool -> HomeFacts(null, null, null, listOf(if (row.row.appId != null) "Android app" else "App"))
     is MainRow.MoreTools -> HomeFacts(null, null, null, listOf("${row.count} more"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null, null, null)
 }
@@ -149,7 +149,7 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
     MainRow.MostPlayedCard -> "Most played this month"   // the card shows the month's time
     // The card shows the month's time; its line says how often.
     MainRow.MonthCard -> "Played on ${stats.days.count { it > 0L }} of ${stats.days.size} days"
-    is MainRow.PinnedTool -> "Pinned tool"
+    is MainRow.PinnedTool -> "Pinned app"
     else -> null
 }
 
@@ -368,6 +368,6 @@ internal val HomeKind.word: String get() = when (this) {
     HomeKind.PICK_UP -> "Pick up again"
     HomeKind.THIS_MONTH -> "This month"
     HomeKind.ALL_GAMES -> "All games"
-    HomeKind.TOOL -> "Tool"
+    HomeKind.TOOL -> "App"
     HomeKind.WELCOME -> "Welcome"
 }

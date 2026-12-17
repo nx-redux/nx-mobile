@@ -230,7 +230,7 @@ object CoreRegistry {
         biosSubdir = "pcsx2/bios",
         // BIOS: Auto lets the core pick from <system>/pcsx2/bios; Console Settings' BIOS row forces one file at launch.
         // Patches and cheats off until the player turns them on: the core reads the game's .pnach patches from
-        // Cheats/PS2/Patches/ (Tools → Cheats & Patches downloads PCSX2's patches.zip there), switched per game in the
+        // Cheats/PS2/Patches/ (Apps → Cheats & Patches downloads PCSX2's patches.zip there), switched per game in the
         // in-game Patches tab, and its cheats from Cheats/PS2/ (cores/patches/armsx2/0005), never shipped with the app. Software renderer threads stay hidden: they matter only
         // to a renderer the app never picks. Multitap stays off and hidden: two players until extra players come to every console.
         defaultOptions = mapOf(

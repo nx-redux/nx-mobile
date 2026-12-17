@@ -48,7 +48,7 @@ data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 data class GameListLook(
     val style: MenuStyle, val orientation: MenuOrientation, val alignment: VerticalListAlignment, val art: CarouselArt, val gridArt: GridArt,
     val backdrop: Boolean, val listArt: GameListArt = GameListArt.DEFAULT,
-    // The Art types the panel offers: the fetched ones (Tools → Artwork → Art to fetch) and the one in use.
+    // The Art types the panel offers: the fetched ones (Apps → Artwork → Art to fetch) and the one in use.
     val arts: List<CarouselArt> = CarouselArt.entries, val listArts: List<GameListArt> = GameListArt.entries,
 ) {
     companion object {

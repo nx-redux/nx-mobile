@@ -33,7 +33,7 @@ internal interface ArtworkScreenHost {
 }
 
 /**
- * Tools → Artwork: the page, Fetch by console and Progress; Settings (with the accounts) and Reset are in
+ * Apps → Artwork: the page, Fetch by console and Progress; Settings (with the accounts) and Reset are in
  * [ArtworkAccountSettings]. Long actions run under [loader].
  */
 internal class ArtworkScreenController(

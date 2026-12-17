@@ -565,7 +565,7 @@ internal class ContextMenuController(
         host.setInTools(id, on)
         closeContextMenu()
         host.refreshOpenList()
-        host.showNotice(if (on) "Added to Tools" else "Removed from Tools")
+        host.showNotice(if (on) "Added to Apps" else "Removed from Apps")
     }
 
     /**
