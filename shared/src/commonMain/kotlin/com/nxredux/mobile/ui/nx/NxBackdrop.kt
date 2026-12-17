@@ -530,7 +530,7 @@ val LocalRowEdges = staticCompositionLocalOf { RowEdges() }
 /**
  * The Backdrop style: a frameless row with the selection full size in the centre, the others smaller and fading with
  * distance ([rowItem]), gone from four steps out (a games row's run past the screen's edges instead, [cutOutReach]); a
- * games row on a short box is left-anchored instead ([LeftCutOutRow]). It slides (0.3 s, [NxMenuEasing]) to keep the selection centred.
+ * games row on a short box is left-anchored instead ([LeftCutOutRow]). It slides ([NX_FOLLOW_MS], [NxMenuEasing]) to keep the selection centred.
  * [games] non-null: a games row of box art cut-outs with a soft drop shadow and a placeholder box for a game without
  * box art. Null: the main menu's plain row of [tiles] on black (white console logos,
  * tool icons with their names, collection names). On a games row (only a games row has a caption block), [captionTitle] (the game's

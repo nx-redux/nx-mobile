@@ -55,8 +55,6 @@ import com.nxredux.mobile.ui.homeItemUnits
 import com.nxredux.mobile.ui.homeMonthCells
 import kotlinx.coroutines.launch
 
-private const val GRID_SCROLL_MS = 320
-
 /**
  * Home as the Calm grid: everything to read at the top (the selection's badge, name and facts), the unit grid under it
  * (Continue 4 × 2 units, the cards and games 2 × 2, [homePack]) and the tools strip on the tab row. The first row rests
@@ -103,7 +101,7 @@ internal fun HomeGridScreen(
         LaunchedEffect(focusRow, u, gridRows) {
             val row = focusRow ?: return@LaunchedEffect
             val to = homeGridScroll(row, gridRows, u, hasTools)
-            if (to != scroll.value) scroll.animateTo(to, tween(GRID_SCROLL_MS, easing = NxMenuEasing))
+            if (to != scroll.value) scroll.animateTo(to, tween(NX_FOLLOW_MS, easing = NxMenuEasing))
         }
         val scope = rememberCoroutineScope()
         val decay = rememberSplineBasedDecay<Float>()

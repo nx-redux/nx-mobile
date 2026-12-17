@@ -81,6 +81,8 @@ internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_BOTTOM
 /** The easing every main menu glide uses (CSS cubic-bezier(.2,.8,.2,1)). */
 internal val NxMenuEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 internal const val NX_MENU_GLIDE_MS = 240
+/** How long the content takes to follow the selection, in every layout. */
+internal const val NX_FOLLOW_MS = 300
 
 
 /**

@@ -58,8 +58,6 @@ import com.nxredux.mobile.ui.Listed
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 
-private const val GRID_SCROLL_MS = 320
-
 /** A game's width in units by its [art] type: a square game 2 × 2, a landscape one two squares and their gap, 4 × 2. */
 internal fun gamesGridTileUnits(art: GridArt): Int = if (art == GridArt.LANDSCAPE) 4 else 2
 
@@ -294,7 +292,7 @@ internal fun UnitTileGrid(
     val maxScroll = homeGridScrollEnd(gridRows, u, g)
     LaunchedEffect(focusRow, u, gridRows, scroll) {
         val to = homeGridScroll(focusRow, gridRows, u, g)
-        if (to != scroll.value) scroll.animateTo(to, tween(GRID_SCROLL_MS, easing = NxMenuEasing))
+        if (to != scroll.value) scroll.animateTo(to, tween(NX_FOLLOW_MS, easing = NxMenuEasing))
     }
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
