@@ -1,11 +1,13 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,12 +15,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
+private const val PROGRESS_GLIDE_MS = 200
 
 /** A title, one status line, an optional bar and an optional detail line (the current item), over the hint bar: the shape of a long-running tool page. */
 @Composable
@@ -41,9 +50,14 @@ fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hi
             Text(line, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = status, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
             if (fraction != null) {
                 Spacer(Modifier.height(status.value.dp))
-                Box(Modifier.fillMaxWidth(0.7f).height(6.dp).background(colors.hint.copy(alpha = 0.35f), RoundedCornerShape(3.dp))) {   // role: a progress bar's track
-                    Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(colors.listText, RoundedCornerShape(3.dp)))
-                }
+                // Starts on the value it opens with, then eases to each report: a slow job reads as moving, not stuck then lurching.
+                val shown = remember { Animatable(fraction.coerceIn(0f, 1f)) }
+                LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(PROGRESS_GLIDE_MS, easing = LinearEasing)) }
+                val fill = colors.listText
+                Box(
+                    Modifier.fillMaxWidth(0.7f).height(6.dp).background(colors.hint.copy(alpha = 0.35f), RoundedCornerShape(3.dp))   // role: a progress bar's track
+                        .drawBehind { drawRoundRect(fill, size = Size(size.width * shown.value, size.height), cornerRadius = CornerRadius(3.dp.toPx())) },
+                )
             }
             if (detail != null) {
                 Spacer(Modifier.height((status.value * 0.75f).dp))
