@@ -136,6 +136,8 @@ import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.RecentsRecorder
+import com.nxredux.mobile.launcher.PhoneShortcut
+import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.statsKey
 import com.nxredux.mobile.storage.Shortcut
@@ -3053,6 +3055,9 @@ class AppState(
     /** A recents/pins/collection line resolved against the playable cache; null when hidden, coreless, Unassigned or not indexed. */
     private fun resolveOne(path: String): Listed? = resolveIn(playable(), path)
 
+    /** [this] as the phone's launcher shows it: its library path, shown name and box art. */
+    private fun Listed.toPhoneShortcut() = PhoneShortcut(game.path, shown, panelArt(deps.settings.boxKind, game))
+
     /** [LibraryIndexHolder.playable] of [systems] (the playable cache by default). */
     private fun playable(systems: List<SystemFolder> = systemsCache): Map<GameRef, Listed> = libraryIndex.playable(systems)
 
@@ -4481,6 +4486,12 @@ class AppState(
             override fun openArtPanel(entry: Listed, fetchFirst: Boolean) = this@AppState.openArtPanel(entry, fetchFirst)
             override fun netplayOffered(entry: Listed): Boolean = this@AppState.netplay?.offers(entry) == true
             override fun openNetplay(entry: Listed) = this@AppState.openNetplay(entry)
+            override fun phoneShortcutOffered(entry: Listed): Boolean =
+                deps.phoneShortcuts?.let { PhoneShortcutRules.offered(entry, kidsOn, it.canPin()) } == true
+            override fun pinToPhone(entry: Listed) {
+                val phone = deps.phoneShortcuts ?: return
+                scope.launch { if (!phone.pin(entry.toPhoneShortcut())) showNotice("Could not add the shortcut") }
+            }
             override val netplayInMenu: Boolean get() = !launcherChrome().netplayHint || _screen.value.isMainMenu   // the main menu (the Games tab too) has no hint bar
             override fun achievementsInMenu(entry: Listed): Boolean = !deps.settings.gameListAchievementsPanel && ra.offersPanel(entry)
             override val panelName: String get() = panelLabel(_dualMenu.value)

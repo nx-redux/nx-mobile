@@ -21,7 +21,7 @@ val ContextGroup.label: String
         ContextGroup.SOURCE -> "This list"
     }
 
-enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP }
+enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP, ADD_TO_PHONE }
 
 /** The group [this] row belongs to. */
 val ContextKind.group: ContextGroup
@@ -29,7 +29,7 @@ val ContextKind.group: ContextGroup
         ContextKind.PLAY_FROM_START, ContextKind.RESUME, ContextKind.NETPLAY -> ContextGroup.PLAY
         ContextKind.PIN, ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
         ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
-        ContextKind.HIDE_APP, ContextKind.UNHIDE_APP, ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION -> ContextGroup.ORGANISE
+        ContextKind.HIDE_APP, ContextKind.UNHIDE_APP, ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.ADD_TO_PHONE -> ContextGroup.ORGANISE
         ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION -> ContextGroup.SOURCE
         else -> ContextGroup.SET_UP
     }
@@ -119,6 +119,15 @@ data class ContextMenu(
 object ContextMenus {
     private val pin = ContextItem(ContextKind.PIN, "Pin to Home")
     private val unpin = ContextItem(ContextKind.UNPIN, "Unpin from Home")
+
+    private val phone = ContextItem(ContextKind.ADD_TO_PHONE, "Add to phone home screen")
+
+    /** [items] with Add to phone home screen right after the pin row, or after the lead (play) items when there is none. */
+    fun withPhoneShortcut(items: List<ContextItem>): List<ContextItem> {
+        val pinAt = items.indexOfFirst { it.kind == ContextKind.PIN || it.kind == ContextKind.UNPIN }
+        val at = if (pinAt >= 0) pinAt + 1 else items.indexOfFirst { it.kind.group != ContextGroup.PLAY }.takeIf { it >= 0 } ?: items.size
+        return items.take(at) + phone + items.drop(at)
+    }
 
     /** [items] without the pin rows: with the Home tab hidden there is no Home to pin to, or to see a pin on. */
     fun withoutPins(items: List<ContextItem>): List<ContextItem> = items.filter { it.kind != ContextKind.PIN && it.kind != ContextKind.UNPIN }

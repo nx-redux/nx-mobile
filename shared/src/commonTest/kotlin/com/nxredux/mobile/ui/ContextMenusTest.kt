@@ -45,6 +45,25 @@ class ContextMenusTest {
         assertEquals(emptyList(), ContextMenus.withoutPins(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, true)).filter { it.kind == ContextKind.UNPIN })
     }
 
+    @Test fun phoneItemFollowsPin() {
+        val gb = entry("GB", file = "Tetris.gb")
+        val items = ContextMenus.withPhoneShortcut(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false))
+        val kinds = items.map { it.kind }
+        assertEquals(kinds.indexOf(ContextKind.PIN) + 1, kinds.indexOf(ContextKind.ADD_TO_PHONE))
+        assertEquals("Add to phone home screen", items[kinds.indexOf(ContextKind.ADD_TO_PHONE)].label)
+        // No pin row (Home tab hidden): after the lead items, here the first row.
+        val noPin = ContextMenus.withPhoneShortcut(ContextMenus.withoutPins(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false, canResume = true)))
+        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.ADD_TO_PHONE, ContextKind.ADD_TO_COLLECTION), noPin.map { it.kind }.take(3))
+        // Home's pinned row: after Unpin.
+        assertEquals(ContextKind.ADD_TO_PHONE, ContextMenus.withPhoneShortcut(ContextMenus.pinRowItems()).last().kind)
+    }
+
+    @Test fun phoneItemNotForKids() {
+        val gb = entry("GB", file = "Tetris.gb")
+        val items = ContextMenus.withPhoneShortcut(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false))
+        assertFalse(ContextMenus.kidsPlayItems(items).any { it.kind == ContextKind.ADD_TO_PHONE })
+    }
+
     @Test fun unassigned_lists_offer_hide_rename_and_console_only() {
         val u = entry("", unassigned = true, file = "thing.chd")
         assertEquals(listOf(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE), kinds(ListSource.Console(u.system), u))
