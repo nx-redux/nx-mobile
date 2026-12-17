@@ -256,7 +256,7 @@ object ContextMenus {
     }
 
     /** Game Settings needs the core whose options it edits. */
-    private fun hasCore(entry: Listed) = !entry.system.unassigned && (entry.system.core ?: CoreRegistry.forTag(entry.system.tag)) != null
+    internal fun hasCore(entry: Listed) = !entry.system.unassigned && (entry.system.core ?: CoreRegistry.forTag(entry.system.tag)) != null
 
     /** Netplay (the context menu item, Y on a game list): the game's own tag has netplay cores and the game can launch. */
     fun hasNetplay(entry: Listed): Boolean =

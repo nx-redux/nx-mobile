@@ -237,6 +237,8 @@ class AppDeps(
     val artwork: ((ArtworkHost) -> ArtworkController)? = null,
     /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
     val launcher: AppLauncher? = null,
+    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add to phone home screen. */
+    val phoneShortcuts: com.nxredux.mobile.launcher.PhoneShortcuts? = null,
     /** App-private text files (the artwork job and its written-art log). */
     val privateFiles: PrivateFiles = MemoryPrivateFiles(),
     /** Where CPU-bound UI work runs off the main thread (the collection counts, Emulator Settings' pages); tests pass their own. */
