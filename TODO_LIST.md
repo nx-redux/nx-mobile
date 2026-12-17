@@ -16,6 +16,8 @@ Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the 
       Mac: `tools/device-checks/live-record-oom-check.sh setup`, then `check` with the v0.9.0 APK (expect CRASH) and
       with this branch's githubPerf APK (expect PASS: starts, the 70 MB file is gone).
 - [ ] Ask the reporter on #362 to try v0.9.1; release note.
+- [ ] Capped reads of small files and of text in ROM folders (fix/capped-small-reads): unit-tested only. On a device:
+      one start, one game launch and quit, a collection and a resume still read.
 
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 

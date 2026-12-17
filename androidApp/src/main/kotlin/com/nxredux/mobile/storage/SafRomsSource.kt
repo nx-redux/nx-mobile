@@ -35,7 +35,7 @@ class SafRomsSource(private val resolver: ContentResolver, private val storage: 
     }
 
     override suspend fun readText(file: ContentRef): String? = withContext(Dispatchers.IO) {
-        runCatching { saf.openRead(file.uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+        runCatching { saf.openRead(file.uri)?.use { it.readTextCapped() } }.getOrNull()
     }
 
     override suspend fun child(dir: ContentRef, name: String): Entry? = withContext(Dispatchers.IO) {

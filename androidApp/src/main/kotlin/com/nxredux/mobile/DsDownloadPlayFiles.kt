@@ -2,6 +2,7 @@ package com.nxredux.mobile
 
 import android.content.Context
 import com.nxredux.mobile.runner.DsMenu
+import com.nxredux.mobile.runner.readSmallText
 import com.swordfish.libretrodroid.NxLog
 import java.io.File
 
@@ -17,7 +18,7 @@ internal object DsDownloadPlayFiles {
     /** The folder when this install's copy is already there; null when it needs [copy]. */
     fun current(context: Context): String? = runCatching {
         val dir = File(context.filesDir, DsMenu.ASSET_DIR)
-        dir.absolutePath.takeIf { File(dir, STAMP).takeIf { it.isFile }?.readText() == stamp(context) && File(dir, DsMenu.APP_FILE).isFile }
+        dir.absolutePath.takeIf { File(dir, STAMP).takeIf { it.isFile }?.readSmallText() == stamp(context) && File(dir, DsMenu.APP_FILE).isFile }
     }.getOrNull()
 
     /** Copies every file of the assets folder (off the main thread); the folder, or null when the copy failed. */

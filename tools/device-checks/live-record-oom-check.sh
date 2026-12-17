@@ -14,6 +14,9 @@
 set -eu
 
 AVD=ayaneo_pocket_air_mini
+# Every adb call goes to this emulator only: a phone attached beside it is never installed on or written to.
+PORT=5570
+export ANDROID_SERIAL=emulator-$PORT
 IMAGE="system-images;android-30;google_apis;arm64-v8a"
 BIG_MB=70   # the trace's failed allocation was 69 MB of chars, from a file of about 35 MB
 
@@ -25,7 +28,7 @@ setup)
     sed -E -i.bak '/^(hw\.ramSize|vm\.heapSize|hw\.lcd\.(width|height|density)|hw\.keyboard|skin\.)/d' "$cfg"
     printf '%s\n' hw.ramSize=2048 vm.heapSize=512 hw.lcd.width=1280 hw.lcd.height=960 hw.lcd.density=360 \
         hw.keyboard=yes skin.dynamic=no >> "$cfg"
-    "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-snapshot -no-boot-anim >/tmp/$AVD.log 2>&1 &
+    "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" -no-snapshot -no-boot-anim >/tmp/$AVD.log 2>&1 &
     adb wait-for-device
     until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
     adb root >/dev/null; adb wait-for-device
@@ -40,6 +43,7 @@ setup)
     ;;
 check)
     APK=${2:?apk}; PKG=${3:?package}
+    adb get-state >/dev/null 2>&1 || { echo "$ANDROID_SERIAL is not running: run setup first"; exit 2; }
     adb root >/dev/null; adb wait-for-device
     adb install -r "$APK" >/dev/null
     adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1

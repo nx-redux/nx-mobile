@@ -24,8 +24,14 @@ class ListingUnavailable(val dir: String) : Exception("The storage provider did 
  * Writes default to "unsupported" so read-only sources need nothing; writable ones override them.
  */
 interface RomsSource {
+    companion object {
+        /** Far above any list, sidecar or disc sheet the app reads as text: a larger file is not one, and is never read whole. */
+        const val MAX_TEXT_BYTES = 8 * 1024 * 1024
+    }
+
     /** [dir]'s children. Throws [ListingUnavailable] when the platform's empty answer is provably wrong. */
     suspend fun listChildren(dir: ContentRef): List<Entry>
+    /** [file]'s text; null when it cannot be read, or is over [MAX_TEXT_BYTES] (the platform sources). */
     suspend fun readText(file: ContentRef): String?
 
     /**

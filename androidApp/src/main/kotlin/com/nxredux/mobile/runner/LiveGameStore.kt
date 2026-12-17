@@ -7,8 +7,8 @@ import java.io.File
 /**
  * The [LiveGame] record on disk, written by the game screen and read by the menu (another process). A record whose
  * process is gone (killed, crashed) is stale: [current] deletes it. [write] is atomic, so a reader never sees half a record.
- * A file over [MAX_BYTES] is no record (a damaged file system, a foreign file): it is deleted unread, since reading it whole
- * on the menu's start ran out of memory every launch (issue #362).
+ * A file over [MAX_BYTES] is no record (a damaged file system, a foreign file): it is deleted unread, since the menu reads
+ * it on every start and a huge one read whole would run the heap out each time.
  */
 class LiveGameStore(private val file: File, private val isAlive: (Int) -> Boolean) {
     fun write(game: LiveGame) {

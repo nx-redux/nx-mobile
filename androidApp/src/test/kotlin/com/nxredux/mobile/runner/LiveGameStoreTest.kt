@@ -3,6 +3,7 @@ package com.nxredux.mobile.runner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -50,10 +51,8 @@ class LiveGameStoreTest {
         assertNull(s.current())
     }
 
-    /** Issue #362: a huge damaged record crashed every start with an OutOfMemoryError; now it is deleted unread. */
-    @Test fun oversizedFileIsDeletedNotRead() {
-        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs() }
-        f.outputStream().use { out -> val block = ByteArray(1 shl 20) { 'x'.code.toByte() }; repeat(70) { out.write(block) } }
+    @Test fun aFileOverTheLimitIsDeletedUnread() {
+        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(LiveGameStore.MAX_BYTES + 1) { 'x'.code.toByte() }) }
         val s = store()
         assertNull(s.current())
         assertFalse(f.exists())
@@ -61,16 +60,16 @@ class LiveGameStoreTest {
         assertEquals(game, s.current())
     }
 
-    @Test fun recordAtTheLimitIsStillRead() {
+    @Test fun garbageAtTheLimitIsNoRecordButStays() {
+        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(LiveGameStore.MAX_BYTES) { 'x'.code.toByte() }) }
+        assertNull(store().current())
+        assertTrue(f.exists())
+    }
+
+    @Test fun aLongPathStillRoundTrips() {
         val long = game.copy(gamePath = "/storage/" + "a".repeat(8 * 1024))
         val s = store()
         s.write(long)
         assertEquals(long, s.current())
-    }
-
-    @Test fun smallGarbageIsNoRecordButStays() {
-        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs(); writeText("not a record") }
-        assertNull(store().current())
-        assertEquals("not a record", f.readText())
     }
 }

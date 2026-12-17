@@ -1,5 +1,6 @@
 package com.nxredux.mobile.netplay
 
+import com.nxredux.mobile.runner.readSmallText
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -52,7 +53,7 @@ internal object ProcTree {
 
     /** The pid in a daemon pid file when that process still runs the bundled rsync (a daemon from a killed session). */
     fun staleRsync(procRoot: File, pidFile: File): Int? {
-        val pid = runCatching { pidFile.readText().trim().toInt() }.getOrNull() ?: return null
+        val pid = runCatching { pidFile.readSmallText()!!.trim().toInt() }.getOrNull() ?: return null
         val argv0 = cmdline(procRoot, pid)?.firstOrNull() ?: return null
         return pid.takeIf { argv0.endsWith(Rsync.FILE_NAME) }
     }
