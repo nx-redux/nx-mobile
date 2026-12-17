@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.VerticalListAlignment
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -57,6 +59,7 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxColors
+import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -139,6 +142,9 @@ private const val GLYPH_SCALE = 0.8f
 
 /** The panel's fade and growth as it opens: a step under a dialog's, as it is smaller and opens from a tap beside it. */
 private const val LAYOUT_PANEL_ENTER_MS = 160
+
+/** The panel's bottom edge as it travels to a layout's own number of rows. */
+private const val LAYOUT_PANEL_HEIGHT_MS = 200
 
 /** A value row's plate: the accent faint where the pad is, else none, so the row sits on the panel's grey. */
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
@@ -237,6 +243,7 @@ private fun LayoutPanel(
                 .width(panelWidth)
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .overlayPanel(enter, if (underIcons) TransformOrigin(1f, 0f) else TransformOrigin(0.5f, 0f))   // it grows from the icon that opened it
+                .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)   // its rows come and go by layout: the bottom edge travels, the cells stay
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
