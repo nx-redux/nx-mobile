@@ -91,7 +91,7 @@ import com.nxredux.mobile.widgets.rowsForDrag
 import com.nxredux.mobile.widgets.span
 import com.nxredux.mobile.widgets.widgetColumns
 import com.nxredux.mobile.widgets.widgetWidths
-import com.nxredux.mobile.widgets.widthForDrag
+import com.nxredux.mobile.widgets.widthForSideDrag
 import kotlin.math.roundToInt
 
 /** A flow row's height, dp: two rows show under the top row on the 330 dp-high small handheld. */
@@ -295,7 +295,9 @@ private fun WidgetBlock(
                 else Modifier,
             ),
     ) {
-        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(bounds.width, bounds.height)) {
+        // Against the frame's fixed edge: a left drag keeps the right one.
+        val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
+        Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
             when {
                 item == null -> AddTile(Modifier.fillMaxSize().clickable(enabled = showing, onClick = tap))
                 host != null -> host.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
@@ -374,8 +376,7 @@ private class WidgetDrags(private val state: AppState) {
     /** The frame [d] draws, px: the dragged edge where the finger has it, between the narrowest offered width and the page's edge, one and four rows. */
     fun frame(d: WidgetDrag): Size = when (d.part) {
         DragPart.BODY -> d.start
-        DragPart.LEFT -> d.start.copy(width = sideWidth(d.start.width - d.shift.x, d.origin.x + d.start.width))
-        DragPart.RIGHT -> d.start.copy(width = sideWidth(d.start.width + d.shift.x, spanPx(columns) - d.origin.x))
+        DragPart.LEFT, DragPart.RIGHT -> d.start.copy(width = sideDragged(d).coerceAtMost(sideRoom(d)).coerceAtLeast(spanPx(widgetWidths(columns).first().span(columns))))
         DragPart.BOTTOM -> d.start.copy(height = (d.start.height + d.shift.y).coerceIn(rowsPx(1), rowsPx(WIDGET_MAX_ROWS)))
     }
 
@@ -386,9 +387,9 @@ private class WidgetDrags(private val state: AppState) {
         else -> d.origin
     }
 
-    /** A width dragged to [width] from the fixed edge, held between the narrowest offered width and [room] to the page's edge. */
-    private fun sideWidth(width: Float, room: Float) =
-        width.coerceAtMost(room).coerceAtLeast(spanPx(widgetWidths(columns).first().span(columns)))
+    /** A side drag's width from the fixed edge to the finger, px, and the room from that edge to the page's edge on the dragged side. */
+    private fun sideDragged(d: WidgetDrag) = d.start.width + if (d.part == DragPart.LEFT) -d.shift.x else d.shift.x
+    private fun sideRoom(d: WidgetDrag) = if (d.part == DragPart.LEFT) d.origin.x + d.start.width else spanPx(columns) - d.origin.x
 
     private fun spanPx(span: Int) = (span * cellW + (span - 1) * WIDGET_GAP) * density
     private fun rowsPx(rows: Int) = (rows * WIDGET_ROW_HEIGHT + (rows - 1) * WIDGET_GAP) * density
@@ -400,7 +401,10 @@ private class WidgetDrags(private val state: AppState) {
         val w = items.getOrNull(at) ?: return run { now = null }
         val frame = frame(d)
         when (d.part) {
-            DragPart.LEFT, DragPart.RIGHT -> state.resizeWidget(at, widthForDrag(frame.width / density, columns, cellW, WIDGET_GAP.toFloat()), w.rows)
+            DragPart.LEFT, DragPart.RIGHT -> {
+                val width = widthForSideDrag(sideDragged(d) / density, sideRoom(d) / density, d.start.width / density, columns, cellW, WIDGET_GAP.toFloat())
+                state.resizeWidget(at, width, w.rows)
+            }
             DragPart.BOTTOM -> state.resizeWidget(at, w.width, rowsForDrag(frame.height / density, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat()))
             DragPart.BODY -> {
                 val centre = (d.origin + d.shift) / density + Offset(frame.width, frame.height) / (2 * density)

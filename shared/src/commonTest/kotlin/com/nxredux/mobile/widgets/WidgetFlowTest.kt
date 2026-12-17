@@ -57,6 +57,27 @@ class WidgetFlowTest {
         assertEquals(QUARTER, on(4, 100f)); assertEquals(HALF, on(4, 300f)); assertEquals(HALF, on(4, 500f))
         assertEquals(FULL, on(4, 600f))   // Full 744, Half 368: midpoint 556
         assertEquals(HALF, on(2, 0f)); assertEquals(HALF, on(2, -50f)); assertEquals(QUARTER, on(4, -50f))
+        assertEquals(FULL, on(2, 274f)); assertEquals(FULL, on(4, 556f))   // ties go to the wider
+    }
+
+    @Test fun a_side_drag_reaches_every_width_from_any_column() {
+        // 4 columns of 180 with 8 between: a column starts every 188, the page is 744 wide.
+        fun side(dragged: Float, room: Float, start: Float, columns: Int = 4) = widthForSideDrag(dragged, room, start, columns, cellWidthDp = 180f, gapDp = 8f)
+        // A Half at columns 1-2 (188..556): either handle to its page edge.
+        assertEquals(FULL, side(dragged = 744f - 188f, room = 744f - 188f, start = 368f))   // right handle
+        assertEquals(FULL, side(dragged = 556f, room = 556f, start = 368f))   // left handle
+        assertEquals(HALF, side(dragged = 368f + 90f, room = 556f, start = 368f))   // half a cell out: still nearest
+        // A Quarter at column 1 (188..368) and at column 2 (376..556).
+        assertEquals(FULL, side(dragged = 556f, room = 556f, start = 180f)); assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f))
+        assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f)); assertEquals(FULL, side(dragged = 556f, room = 556f, start = 180f))
+        assertEquals(HALF, side(dragged = 300f, room = 368f, start = 180f)); assertEquals(QUARTER, side(dragged = 200f, room = 556f, start = 180f))
+        // A Half at columns 0-1, right handle to the page edge.
+        assertEquals(FULL, side(dragged = 744f, room = 744f, start = 368f))
+        // 2 columns: a Half in the right column (188..368), left handle to the page's left edge; its right handle has no room.
+        assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f, columns = 2))
+        assertEquals(HALF, side(dragged = 180f, room = 180f, start = 180f, columns = 2))
+        // Pushed past the room (the frame held at the edge) and pulled in.
+        assertEquals(FULL, side(dragged = 900f, room = 556f, start = 368f)); assertEquals(QUARTER, side(dragged = 50f, room = 556f, start = 368f))
     }
 
     @Test fun drag_height_snaps_to_rows() {

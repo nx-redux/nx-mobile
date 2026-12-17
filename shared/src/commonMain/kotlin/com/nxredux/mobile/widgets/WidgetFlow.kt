@@ -73,9 +73,22 @@ fun firstSize(minWidthDp: Float, minHeightDp: Float, cellWidthDp: Float, rowHeig
     return width to rows
 }
 
-/** The offered width nearest a widget dragged to [widthDp] wide on [columns] columns of [cellWidthDp] with [gapDp] between. */
+/** The offered width nearest a widget dragged to [widthDp] wide on [columns] columns of [cellWidthDp] with [gapDp] between; a tie goes to the wider. */
 fun widthForDrag(widthDp: Float, columns: Int, cellWidthDp: Float, gapDp: Float): WidgetWidth =
-    widgetWidths(columns).minBy { val span = it.span(columns); kotlin.math.abs(span * cellWidthDp + (span - 1) * gapDp - widthDp) }
+    widgetWidths(columns).asReversed().minBy { val span = it.span(columns); kotlin.math.abs(span * cellWidthDp + (span - 1) * gapDp - widthDp) }
+
+/**
+ * The offered width a side handle's drag gives: [draggedDp] from the widget's fixed edge to the finger, [roomDp] from that
+ * edge to the page's edge on the dragged side, [startDp] the widget's width when picked up. Pressed against the page's
+ * edge with room it didn't fill, the widest offered: from a middle column the nearest share there can fall short of it.
+ * Otherwise the nearest ([widthForDrag]).
+ */
+fun widthForSideDrag(draggedDp: Float, roomDp: Float, startDp: Float, columns: Int, cellWidthDp: Float, gapDp: Float): WidgetWidth =
+    if (draggedDp >= roomDp - SIDE_EPSILON && roomDp > startDp + SIDE_EPSILON) widgetWidths(columns).last()
+    else widthForDrag(minOf(draggedDp, roomDp), columns, cellWidthDp, gapDp)
+
+/** Slack, dp, for a frame held at the page's edge whose width came through px. */
+private const val SIDE_EPSILON = 0.5f
 
 /** The row count (1..WIDGET_MAX_ROWS) nearest a widget dragged to [heightDp] tall. */
 fun rowsForDrag(heightDp: Float, rowHeightDp: Float, gapDp: Float): Int =
