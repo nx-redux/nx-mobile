@@ -42,10 +42,10 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     private fun watch() {
         while (running) {
             if (want.exists()) {
-                val text = runCatching { want.readSmallText()?.trim() }.getOrNull().orEmpty()
+                val text = runCatching { want.readSmallText() }.getOrDefault("")?.trim()   // null: too large to be a title
                 // Cemu renames it into place written, but a half-written one waits for the next look
-                if (text.isEmpty()) { try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }; continue }
-                val title = text.toULongOrNull(16)?.toLong()
+                if (text != null && text.isEmpty()) { try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }; continue }
+                val title = text?.toULongOrNull(16)?.toLong()
                 want.delete()
                 when {
                     online != null -> {}

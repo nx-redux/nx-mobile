@@ -88,11 +88,13 @@ class SessionDirTest {
         assertTrue(p.pulls.isEmpty())
     }
 
-    @Test fun a_huge_owner_file_reads_as_unclaimed_and_a_claim_replaces_it() {
+    @Test fun a_huge_owner_file_reads_as_unclaimed_and_a_claim_empties_the_copy() {
         val owner = File(NetplaySessionDir.dir(tmp.root), NetplaySessionDir.OWNER_FILE).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(1 shl 20)) }
+        val save = File(NetplaySessionDir.dir(tmp.root), "Game.srm").apply { writeBytes(byteArrayOf(1)) }
         assertNull(NetplaySessionDir.ownerOf(tmp.root))
         NetplaySessionDir.claim(tmp.root, "a")
         assertEquals("a", owner.readText())
+        assertFalse(save.exists())
     }
 
     @Test fun release_deletes_only_its_own_claim() {

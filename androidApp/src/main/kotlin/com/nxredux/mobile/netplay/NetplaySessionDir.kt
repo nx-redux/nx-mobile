@@ -40,8 +40,8 @@ object NetplaySessionDir {
     @Synchronized
     fun claim(files: File, owner: String) {
         val d = dir(files)
-        val current = ownerOf(files)
-        if (current != null && current != owner) d.deleteRecursively()
+        // A marker too large to read ([ownerOf] null) is not this screen's either.
+        if (File(d, OWNER_FILE).isFile && ownerOf(files) != owner) d.deleteRecursively()
         if (!d.isDirectory && !d.mkdirs()) throw IOException("cannot create ${d.name}")
         File(d, OWNER_FILE).writeText(owner)
     }
