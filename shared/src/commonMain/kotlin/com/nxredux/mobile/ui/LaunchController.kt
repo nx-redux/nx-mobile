@@ -96,12 +96,12 @@ internal class LaunchController(
      * Continues [entry] from its last save, read now (never a slot read earlier); without one it plays [entry] when
      * [orPlay] (A on a game), else does nothing. An Unassigned game never launches; an Android game has no save.
      */
-    fun resumeFromSave(entry: Listed, orPlay: Boolean = false): Job? {
+    fun resumeFromSave(entry: Listed, orPlay: Boolean = false, fromShortcut: Boolean = false): Job? {
         val e = entry.takeIf { !it.system.unassigned && !it.system.android } ?: return null
-        if (orPlay && !deps.settings.aResumes) return launch(e, resumeSlot = null, fresh = true)   // A starts fresh; the menu's Resume continues
+        if (orPlay && !deps.settings.aResumes) return launch(e, resumeSlot = null, fresh = true, fromShortcut = fromShortcut)   // A starts fresh; the menu's Resume continues
         return scope.launch {   // ends with the launch's own job
             val info = deps.userData.resumeInfo(e.system.tag, e.game.fileName)
-            (if (info.canResume) launch(e, info.slot, continuing = true) else if (orPlay) launch(e, resumeSlot = null) else null)?.join()
+            (if (info.canResume) launch(e, info.slot, continuing = true, fromShortcut = fromShortcut) else if (orPlay) launch(e, resumeSlot = null, fromShortcut = fromShortcut) else null)?.join()
         }
     }
 
@@ -121,7 +121,7 @@ internal class LaunchController(
     }
 
     /** Starts [entry] (see the steps inside); the start's job, or null when none began (an app, no core, one in flight). */
-    fun launch(entry: Listed, resumeSlot: Int?, coreOverride: CoreDescriptor? = null, netplay: NetplaySession? = null, fromSwitcher: Boolean = false, fresh: Boolean = false, continuing: Boolean = false): Job? {
+    fun launch(entry: Listed, resumeSlot: Int?, coreOverride: CoreDescriptor? = null, netplay: NetplaySession? = null, fromSwitcher: Boolean = false, fresh: Boolean = false, continuing: Boolean = false, fromShortcut: Boolean = false): Job? {
         if (host.kidsLocked()) return null   // Kids Mode: no game (nor Android game) while Locked
         val listed = entry.system
         val game = entry.game
@@ -142,10 +142,10 @@ internal class LaunchController(
                 if (host.kidsLocked()) return@launch
                 host.dropPushedTab()
                 switcher.onRunnerCalled(fromSwitcher)
-                deps.runner.launch(GameSession(listed.tag, game.shownName, core, game.ref, game.folder, game.fileName, null, emptyList(), fromSwitcher = fromSwitcher, fresh = true, gamePath = game.path), Recent(game.path, game.shownName))
+                deps.runner.launch(GameSession(listed.tag, game.shownName, core, game.ref, game.folder, game.fileName, null, emptyList(), fromSwitcher = fromSwitcher, fromShortcut = fromShortcut, fresh = true, gamePath = game.path), Recent(game.path, game.shownName))
                 return@launch
             }
-            val gone = "Could not find ${game.fileName}. If it was moved or deleted, use Rescan in Settings → Library."
+            val gone = goneText(game.fileName)
             if (!stillThere(game)) {   // the index can be older than the tree: no recents entry, no runner call
                 launchError(gone)
                 return@launch
@@ -202,7 +202,7 @@ internal class LaunchController(
             host.dropPushedTab()
             switcher.onRunnerCalled(fromSwitcher)   // a refused launch never gets here (the runner keeps the return on disk)
             deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
-                artPath = panelArt(deps.settings.boxKind, game), netplay = netplay, fromSwitcher = fromSwitcher, fresh = fresh, continuing = continuing), recent)
+                artPath = panelArt(deps.settings.boxKind, game), netplay = netplay, fromSwitcher = fromSwitcher, fromShortcut = fromShortcut, fresh = fresh, continuing = continuing), recent)
         }
         launchJob = job
         job.invokeOnCompletion { if (launchJob === job) launchJob = null }
@@ -344,3 +344,6 @@ internal class LaunchController(
 
 /** A Minimal folder open clears this long after its list opened ([MINIMAL_LEAVE_MS]). */
 private const val MINIMAL_CLEAR_MS = 1_000L
+
+/** The launch error for a game whose file [fileName] is not where the library has it. */
+internal fun goneText(fileName: String): String = "Could not find $fileName. If it was moved or deleted, use Rescan in Settings → Library."

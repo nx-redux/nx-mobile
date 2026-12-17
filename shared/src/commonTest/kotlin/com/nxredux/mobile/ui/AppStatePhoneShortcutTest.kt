@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 /** Add to phone home screen in the game menus. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStatePhoneShortcutTest {
-    private class MemorySettings(treeRef: ContentRef? = null) : FakeAppSettings(
+    private class MemorySettings(treeRef: ContentRef? = null, onboarded: Boolean = true) : FakeAppSettings(
         treeRef, menuStyles = MenuCategory.entries.associateWith { MenuStyle.LIST }, gameListStyle = MenuStyle.LIST,
     ) {
         override var debugLog = false
@@ -43,13 +43,14 @@ class AppStatePhoneShortcutTest {
         override var stateFormat = StateFormat.DEFAULT
         override var useExtractedFileName = false
         override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
+        override var onboardingDone: Boolean? = onboarded
         override var onboardingStep: String? = null
         override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
     }
     private class RecordingRunner : EmulatorRunner {
         val launched = ArrayList<GameSession>()
-        override suspend fun launch(session: GameSession, recent: Recent) { launched += session }
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun launch(session: GameSession, recent: Recent) { launched += session; gate?.await() }
     }
     private class FakeUserData(var recents: List<Recent> = emptyList()) : UserDataStore {
         var resume = ResumeInfo.NONE
@@ -84,10 +85,10 @@ class AppStatePhoneShortcutTest {
 
     private class Rig(val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?)
 
-    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true): Rig {
+    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true): Rig {
         val runner = RecordingRunner()
         val data = FakeUserData(recents = listOf(Recent(tetris)))
-        val deps = AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopFolderPicker, data, phoneShortcuts = phone,
+        val deps = AppDeps(MemorySettings(ContentRef("Home"), onboarded), source, runner, NoopFolderPicker, data, phoneShortcuts = phone,
             now = { testScheduler.currentTime }, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         if (load) { state.load(); advanceUntilIdle() }
@@ -155,5 +156,56 @@ class AppStatePhoneShortcutTest {
         r.state.openContextMenu(0); advanceUntilIdle()
         pick(r.state, ContextKind.ADD_TO_PHONE)
         assertEquals("Could not add the shortcut", r.state.notice.value)
+    }
+
+    @Test fun shortcutLaunchesLikeA() = runTest {
+        val r = rig()
+        r.data.resume = ResumeInfo(slot = 3)
+        r.state.launchFromShortcut(tetris); advanceUntilIdle()
+        val session = r.runner.launched.single()
+        assertEquals("Tetris.gb", session.fileName)
+        assertTrue(session.fromShortcut)
+        assertEquals(3, session.resumeSlot)
+    }
+
+    @Test fun pendingShortcutWaitsForLibrary() = runTest {
+        val r = rig(load = false)
+        r.state.launchFromShortcut(tetris); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
+        assertNull(r.state.error.value)
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.runner.launched.single().fromShortcut)
+    }
+
+    @Test fun shortcutDuringOnboardingIsDropped() = runTest {
+        val r = rig(load = false, onboarded = false)
+        r.state.launchFromShortcut(tetris)
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
+    }
+
+    @Test fun missingGameShowsLaunchError() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut("/Roms/Game Boy (GB)/Nope.gb"); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
+        assertEquals("Could not find Nope.gb. If it was moved or deleted, use Rescan in Settings → Library.", r.state.error.value)
+    }
+
+    @Test fun refusedShortcutLaunchDoesNotMarkLaterLaunch() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut("/Roms/Game Boy (GB)/Nope.gb"); advanceUntilIdle()
+        r.state.dismissError()   // the player reads the problem and goes on
+        r.state.openTetrisList(); advanceUntilIdle()
+        r.state.onButton(com.nxredux.mobile.ui.nx.NxButton.A); advanceUntilIdle()
+        assertFalse(r.runner.launched.single().fromShortcut)
+    }
+
+    @Test fun secondShortcutWhileInFlightIsIgnored() = runTest {
+        val r = rig()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
+        r.state.launchFromShortcut(tetris); advanceUntilIdle()
+        r.state.launchFromShortcut(tetris); advanceUntilIdle()
+        assertEquals(1, r.runner.launched.size)
+        gate.complete(Unit)
     }
 }

@@ -1834,11 +1834,31 @@ class AppState(
         collectionCounter.invalidateCollectionCounts()
         rebuildMainRows()
         when {
-            resumeFolderSteps() -> Unit
-            onboardingUi.onboardingTakesOver() -> onboardingUi.showOnboarding()
-            else -> showSystemsNow()
+            resumeFolderSteps() -> pendingShortcut = null
+            onboardingUi.onboardingTakesOver() -> { pendingShortcut = null; onboardingUi.showOnboarding() }
+            else -> { showSystemsNow(); libraryShown = true; pendingShortcut?.let(::startShortcut) }
         }
         refreshGameInfo()
+    }
+
+    /** The library has been shown once: a shortcut's game can be looked up in it. */
+    private var libraryShown = false
+
+    /** A phone shortcut's game path that came before the library was shown ([launchFromShortcut]). */
+    private var pendingShortcut: String? = null
+
+    /**
+     * A shortcut on the phone's home screen was tapped: its game ([path], a GamePath) starts as A on it would, once
+     * the library is shown; during first setup it is dropped.
+     */
+    fun launchFromShortcut(path: String) {
+        if (libraryShown) startShortcut(path) else pendingShortcut = path
+    }
+
+    private fun startShortcut(path: String) {
+        pendingShortcut = null
+        val entry = resolveOne(path) ?: run { _error.value = goneText(GamePath.split(path)?.fileName ?: path); return }
+        launches.resumeFromSave(entry, orPlay = true, fromShortcut = true)
     }
 
     /**
