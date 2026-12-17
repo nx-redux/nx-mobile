@@ -2884,6 +2884,7 @@ class AppStateTest {
         st.getStarted()
         val s = assertIs<Screen.PickFolder>(st.screen.value)
         assertEquals(listOf("Internal storage", "SD card", "Pick another folder"), pickFolderRows(s))
+        assertEquals(listOf(null, "SD card"), pickFolderValues(s))
         st.select(1); st.onButton(NxButton.A)
         assertEquals(FileRefs.of("/storage/1234-ABCD/NXRedux"), settings.treeRef)
         assertEquals(Screen.AddFirstExtra, st.screen.value)

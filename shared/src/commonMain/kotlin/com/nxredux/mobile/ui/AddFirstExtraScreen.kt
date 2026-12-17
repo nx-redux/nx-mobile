@@ -14,17 +14,17 @@ import com.nxredux.mobile.ui.nx.NxSettingRow
  * crumb, the [headline] and its [lines], the choices as [rows]. A or a tap on the selected row chooses it ([onRow]); B
  * goes back when [canGoBack]. With [button] the last row (a Skip), or both of two (a real choice), are the buttons
  * under them ([setupButtons]); a lone row always is one.
- * [lineBreaks]: a line each.
+ * [lineBreaks]: a line each. [values]: a row's grey text on its right, by index.
  */
 @Composable
 fun SetupStepScreen(
     title: String, headline: String, lines: List<String>, rows: List<String>, canGoBack: Boolean,
     selected: Int, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier,
-    button: Boolean = false, lineBreaks: Boolean = false,
+    button: Boolean = false, lineBreaks: Boolean = false, values: List<String?> = emptyList(),
 ) {
     val hints = listOfNotNull(if (canGoBack) Hint(NxButton.B, "Back") else null, Hint(NxButton.A, "Choose"))
     // A lone row only moves on (Pick folder, OK): the button.
-    val touchRows = rows.map { NxSettingRow(it) }
+    val touchRows = rows.mapIndexed { i, label -> NxSettingRow(label, value = values.getOrNull(i)) }
     SetupBlockPage(title, headline, lines, touchRows, setupButtons(touchRows, button || rows.size == 1), selected, hints, onSelect, onRow, onHint, modifier, lineBreaks = lineBreaks)
 }
 
@@ -69,7 +69,7 @@ fun PickFolderScreen(
             "NX Redux makes an $homeFolder folder there, with Roms and Bios inside. Your saves and save states live in it too, so uninstalling the app keeps them.",
             "Already have ROMs somewhere else? Add that folder in the next step. Nothing in it is moved.",
         ),
-        pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint,
+        pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint, values = pickFolderValues(screen),
     ) else SetupStepScreen(
         title, "Pick a home folder",
         listOf(
@@ -80,6 +80,9 @@ fun PickFolderScreen(
         ),
         pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint,
     )
+
+/** The home pick's grey text by row: "SD card" beside a storage other than the phone's own, which shows by the label its owner gave it. */
+internal fun pickFolderValues(s: Screen.PickFolder): List<String?> = s.volumes.map { if (it.primary) null else "SD card" }
 
 /** The home pick's rows: a storage each, then Pick another folder; without storages, Pick folder alone. */
 internal fun pickFolderRows(s: Screen.PickFolder): List<String> =
