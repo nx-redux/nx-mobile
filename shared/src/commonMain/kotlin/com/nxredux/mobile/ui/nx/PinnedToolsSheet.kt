@@ -47,7 +47,8 @@ internal fun pinnedSheetCols(w: Float): Int =
 internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onClose: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.scrimModal).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.Center) {
+    val enter = rememberOverlayEnter()
+    BoxWithConstraints(Modifier.fillMaxSize().overlayScrim(colors.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.Center) {
         val cols = pinnedSheetCols(maxWidth.value)
         val width = cols * SHEET_SQUARE + (cols - 1) * HOME_GAP + 2 * SHEET_PAD
         val scroll = rememberScrollState()
@@ -60,7 +61,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
             else if (y + rowPx > scroll.value + scroll.viewportSize) scroll.animateScrollTo((y + rowPx - scroll.viewportSize).toInt())
         }
         Column(
-            Modifier.width(width.dp).heightIn(max = maxHeight - 76.dp).background(colors.modalPanel, RoundedCornerShape(16.dp))
+            Modifier.width(width.dp).heightIn(max = maxHeight - 76.dp).overlayPanel(enter).background(colors.modalPanel, RoundedCornerShape(16.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(vertical = SHEET_PAD.dp),
         ) {
             Text("Pinned tools", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
