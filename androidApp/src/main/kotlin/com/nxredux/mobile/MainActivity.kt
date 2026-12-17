@@ -362,7 +362,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private val requestHomeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (isFinishing) return@registerForActivityResult   // already handed over to the home instance, which reads the state itself
         if (launcher.isHome()) { if (!handOverToHome()) state.onLauncherChanged(); return@registerForActivityResult }
-        launcher.setHome(false)   // the HOME alias goes off again (not home, so no settings open)
+        launcher.setHome(false)   // not home, so no settings open
+        launcher.offerHomeAgain()   // still listed in Android's Default home app
         state.onHomeRoleRefused()
     }
 
@@ -829,6 +830,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, rotationObserver)
         // API 26-28: back from Android's home settings without picking this app, the HOME alias goes off again.
         if (::launcher.isInitialized && launcher.dropAliasIfNotHome() && ::state.isInitialized) state.onLauncherChanged()
+        if (::launcher.isInitialized) launcher.offerHomeAgain()
         if (::state.isInitialized) {
             val hang = CoreHangNotice.take(this)   // a game whose core hung was closed with its process
             hang?.let(state::showError)

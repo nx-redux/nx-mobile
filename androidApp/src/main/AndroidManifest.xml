@@ -94,11 +94,12 @@
             android:theme="@style/Theme.NxMobile.Starting"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <!-- Settings -> System -> Use as home screen enables it (AndroidAppLauncher). -->
+        <!-- Listed in Android's Default home app on API 29+; below, Settings -> System -> Use as home screen enables it
+             (AndroidAppLauncher). -->
         <activity-alias
             android:name=".HomeAlias"
             android:targetActivity=".MainActivity"
-            android:enabled="false"
+            android:enabled="@bool/home_alias_enabled"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

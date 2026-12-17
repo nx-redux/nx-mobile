@@ -25,7 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Home through the disabled `.HomeAlias` (manifest) and ROLE_HOME; other apps through their LAUNCHER activity.
+ * Home through `.HomeAlias` (manifest: enabled from the start on API 29+, so Android's own Default home app lists
+ * this app) and ROLE_HOME; other apps through their LAUNCHER activity.
  * [requestRole] starts the role dialog for a result.
  */
 class AndroidAppLauncher(private val activity: ComponentActivity, private val requestRole: (Intent) -> Unit) : AppLauncher {
@@ -205,6 +206,20 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
         if (pm.getComponentEnabledSetting(alias) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED || isHome()) return false
         pm.setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         return true
+    }
+
+    /**
+     * API 29+: [setHome] off disabled the alias so Android hands home to another app; once one has it, the alias goes
+     * back to the manifest's state and Android's Default home app lists this app again. Sooner, this app would tie with
+     * the others and Android would ask which home to use.
+     */
+    fun offerHomeAgain() {
+        if (Build.VERSION.SDK_INT < 29 || pm.getComponentEnabledSetting(alias) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) return
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val current = pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: return
+        // Nobody picked yet: the intent resolves to Android's chooser, which is no home app.
+        if (pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY).none { it.activityInfo.packageName == current }) return
+        pm.setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
     }
 
     private fun openHomeSettings() {

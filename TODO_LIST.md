@@ -8,6 +8,13 @@ Internal storage/NXReduxDev without the page, the note says so, B shows the page
 
 - [ ] Release note at release time: setup makes the NXRedux folder itself; Bring your saves opens on Skip.
 
+## Listed in Android's Default home app (fix/home-app-listed): checks owed
+
+- [ ] Fold (One UI): after a plain install NX Redux is in Settings -> Apps -> Default apps -> Home app, no "which home?"
+      prompt; picked there, Home opens it; Use as home screen Off hands home back and the app is still listed after
+      it is opened again.
+- [ ] Docs: the launcher page can say Android's own Default home app setting works too (Android 10+); release note.
+
 ## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
 
 Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
