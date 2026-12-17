@@ -380,8 +380,8 @@ class WidgetsControllerTest {
         assertEquals(w(1, 2, 3), st.page().items[0]); saved()
         st.resizeWidget(0, 0, 0)
         assertEquals(w(1, 1, 1), st.page().items[0]); saved()
-        st.resizeWidget(0, 1, 9)
-        assertEquals(w(1, 1, 8), st.page().items[0]); saved()
+        st.resizeWidget(0, 1, 11)
+        assertEquals(w(1, 1, 10), st.page().items[0]); saved()
         assertEquals(WidgetEdit.Handles, st.page().edit)
         assertEquals(0, st.ring())
     }
@@ -410,7 +410,7 @@ class WidgetsControllerTest {
         st.press(NxButton.RIGHT); assertEquals(6, st.page().items[0].columns)   // already the grid's width
         st.press(NxButton.DOWN); assertEquals(w(1, 6, 2), st.page().items[0])
         st.press(NxButton.LEFT); assertEquals(3, st.page().items[0].columns)
-        repeat(9) { st.press(NxButton.DOWN) }; assertEquals(8, st.page().items[0].rows)
+        repeat(11) { st.press(NxButton.DOWN) }; assertEquals(10, st.page().items[0].rows)
     }
 
     @Test fun dragging_a_widget_reorders_and_the_ring_follows() = runTest {

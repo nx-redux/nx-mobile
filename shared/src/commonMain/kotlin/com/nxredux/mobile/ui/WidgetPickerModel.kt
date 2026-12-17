@@ -13,7 +13,7 @@ sealed interface PickerItem {
 }
 
 /** The tallest an open app's widget is drawn, in grid rows: one tall widget never fills the screen. */
-internal const val PICKER_MAX_ROWS = 4
+internal const val PICKER_MAX_ROWS = 5
 
 /** The picker's visible items in order: what its selection indexes. Every app's row, the [open] app's widgets right after its own. */
 internal fun pickerItems(apps: List<WidgetApp>, open: Int?): List<PickerItem> = buildList {

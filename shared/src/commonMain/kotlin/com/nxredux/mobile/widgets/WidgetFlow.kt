@@ -7,9 +7,9 @@ data class PlacedWidget(val id: Int, val provider: String, val columns: Int, val
 data class WidgetCell(val index: Int, val column: Int, val row: Int, val span: Int, val rows: Int)
 
 /** A grid cell's side and the gap between cells, dp: the same on every screen, so a widget looks the same everywhere. */
-const val WIDGET_CELL = 80
+const val WIDGET_CELL = 60
 const val WIDGET_GAP = 8
-const val WIDGET_MAX_ROWS = 8
+const val WIDGET_MAX_ROWS = 10
 
 /** Columns a flow [pageWidthDp] wide holds: as many cells as fit, at least 2. */
 fun widgetColumns(pageWidthDp: Float): Int =
@@ -51,13 +51,14 @@ fun flowWidgets(items: List<PlacedWidget>, columns: Int): List<WidgetCell> {
 }
 
 /**
- * The columns and rows a new [provider] starts at: the cells it states, else the fewest that hold its minimum size. The
- * columns are held to a [gridColumns]-column grid; with none laid out yet (0) they are not, the shown span holding them.
+ * The columns and rows a new [provider] starts at: the cells it states, but never fewer than hold its minimum size (an app
+ * states cells for a launcher's larger ones). The columns are held to a [gridColumns]-column grid; with none laid out yet (0)
+ * they are not, the shown span holding them.
  */
 fun firstSize(provider: WidgetProvider, gridColumns: Int): Pair<Int, Int> {
     val stated = provider.cellsWide > 0 && provider.cellsHigh > 0
-    val columns = if (stated) provider.cellsWide else cellsHolding(provider.minWidthDp)
-    val rows = if (stated) provider.cellsHigh else cellsHolding(provider.minHeightDp)
+    val columns = maxOf(if (stated) provider.cellsWide else 0, cellsHolding(provider.minWidthDp), 1)
+    val rows = maxOf(if (stated) provider.cellsHigh else 0, cellsHolding(provider.minHeightDp), 1)
     return columns.coerceIn(1, if (gridColumns > 0) gridColumns else Int.MAX_VALUE) to rows.coerceIn(1, WIDGET_MAX_ROWS)
 }
 

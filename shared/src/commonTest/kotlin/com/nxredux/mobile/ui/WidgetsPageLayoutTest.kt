@@ -20,9 +20,9 @@ class WidgetsPageLayoutTest {
 
     @Test fun a_cell_sits_after_the_columns_and_rows_before_it() {
         val r = widgetBounds(WidgetCell(4, column = 1, row = 3, span = 1, rows = 1))
-        assertEquals(88f, r.left.value)
-        assertEquals(3f * 88, r.top.value)
-        assertEquals(80f, r.width.value)
-        assertEquals(80f, r.height.value)
+        assertEquals(68f, r.left.value)
+        assertEquals(3f * 68, r.top.value)
+        assertEquals(60f, r.width.value)
+        assertEquals(60f, r.height.value)
     }
 }
