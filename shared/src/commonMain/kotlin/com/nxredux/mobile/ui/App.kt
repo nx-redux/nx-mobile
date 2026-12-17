@@ -45,6 +45,7 @@ import com.nxredux.mobile.ui.nx.InView
 import com.nxredux.mobile.ui.nx.LocalTabSwipe
 import com.nxredux.mobile.ui.nx.PageSlide
 import com.nxredux.mobile.ui.nx.TabSwipe
+import com.nxredux.mobile.ui.nx.tabFixedParts
 import com.nxredux.mobile.ui.nx.tabPageView
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
@@ -506,9 +507,9 @@ internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
  * when it commits. The pages shift together by [swipe]'s drag, the next tab's just right of the showing one and the
  * previous one's just left; a page beside is drawn only while it is in view and takes no taps, and loads its pictures
  * only from the moment a drag starts uncovering it ([LocalPageView]), so the tabs out of view hold none. Its fixed parts
- * ([pageFixed]) show only on the tab showing. A swipe settles its incoming page to rest first, then commits
- * ([TabSwipe.pending]) so no neighbour page is built mid-slide and the fixed chrome swaps cleanly at the end; L1 / R1
- * and tab taps cancel any settle and switch at once.
+ * ([pageFixed]) show only on the tab showing, except to and from the Widgets page ([tabFixedParts]). A swipe settles
+ * its incoming page to rest first, then commits ([TabSwipe.pending]) so no neighbour page is built mid-slide and the
+ * fixed chrome swaps cleanly at the end; L1 / R1 and tab taps cancel any settle and switch at once.
  */
 @Composable
 private fun TabPager(
@@ -558,6 +559,8 @@ private fun TabPager(
             val showing = rememberUpdatedState(tab)
             // Hidden until it shows or a drag uncovers it ([tabPageView]); a commit's leftover drag (from [lastTab]) uncovers nothing.
             val view by remember(swipe) { derivedStateOf { tabPageView(count.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
+            val categories = rememberUpdatedState(tabs)
+            val fixed = remember(swipe) { derivedStateOf { tabFixedParts(categories.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
             // Where it sits: the showing page at 0, the next one a page right, the previous a page left (with two tabs,
             // the other is both: on the side the drag uncovers).
             val side = rememberUpdatedState(if (current) 0 else if (i == (tab + 1).mod(n)) 1 else -1)
@@ -565,7 +568,7 @@ private fun TabPager(
             val slide = remember(swipe) {
                 PageSlide(
                     shift = { w -> (if (both.value) (if (swipe.drag > 0f) -1 else 1) else side.value) * w + swipe.drag },
-                    fixedShown = { isCurrent.value },
+                    fixed = { fixed.value },
                     width = { swipe.width },
                 )
             }

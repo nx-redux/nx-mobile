@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import com.nxredux.mobile.settings.MenuCategory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -176,14 +177,14 @@ internal val LocalTabSwipe = staticCompositionLocalOf<TabSwipe?> { null }
 
 /**
  * A page's slide between tabs: [shift], px for a page that wide (the live page's with the finger, then each page's
- * through the settle), and whether its fixed parts show ([fixedShown]). The fixed parts (the tab row, the top title /
- * stats header, the top-right icons: [pageFixed]) counter-shift so they never move, and swap at once when a settled
- * swipe commits: the old page's hide as the new one's show, so nothing fades or blinks there. [width]: the pages', as
- * last laid out.
+ * through the settle), and how its fixed parts draw ([fixed], [tabFixedParts]). The fixed parts (the tab row, the top
+ * title / stats header, the top-right icons: [pageFixed]) counter-shift so they never move, and swap at once when a
+ * settled swipe commits: the old page's hide as the new one's show, so nothing fades or blinks there; travelling, they
+ * slide with the page. [width]: the pages', as last laid out.
  */
-internal class PageSlide(val shift: (width: Float) -> Float, val fixedShown: () -> Boolean, val width: () -> Float = { 0f })
+internal class PageSlide(val shift: (width: Float) -> Float, val fixed: () -> FixedParts, val width: () -> Float = { 0f })
 
-internal val LocalPageSlide = compositionLocalOf { PageSlide({ 0f }, { true }) }
+internal val LocalPageSlide = compositionLocalOf { PageSlide({ 0f }, { FixedParts.STILL }) }
 
 /**
  * How much of a page can be seen. The pager keeps the tabs either side of the one showing laid out, so a swipe uncovers
@@ -207,6 +208,26 @@ internal fun tabPageView(count: Int, tab: Int, page: Int, drag: Float, dragFrom:
     return if (page == uncovered) PageView.PEEKING else PageView.HIDDEN
 }
 
+/** How a page's fixed parts ([pageFixed]) draw: not at all, still while the page slides, or carried with it. */
+internal enum class FixedParts { HIDDEN, STILL, TRAVELS }
+
+/**
+ * Page [page]'s fixed parts among [tabs] with [tab] showing and the pages shifted [drag] px by a swipe made from tab
+ * [dragFrom]: the tab showing's alone, still. A drag between the Widgets page, which has no top row, and its neighbour
+ * carries both pages' parts with their pages instead, so the row leaves with its page and comes in with it, and at the
+ * commit the parts already sit where the new tab's still ones do.
+ */
+internal fun tabFixedParts(tabs: List<MenuCategory>, tab: Int, page: Int, drag: Float, dragFrom: Int): FixedParts {
+    val n = tabs.size
+    val uncovered = if (n < 2 || dragFrom != tab || drag == 0f) -1 else (tab + if (drag < 0f) 1 else -1).mod(n)
+    val travels = uncovered >= 0 && (tabs[tab] == MenuCategory.WIDGETS || tabs[uncovered] == MenuCategory.WIDGETS)
+    return when {
+        travels && (page == tab || page == uncovered) -> FixedParts.TRAVELS
+        page == tab -> FixedParts.STILL
+        else -> FixedParts.HIDDEN
+    }
+}
+
 /** Whether this page can be seen at all ([LocalPageView]): a hidden page draws and loads no picture. */
 @Composable
 internal fun pageInView(): Boolean = LocalPageView.current != PageView.HIDDEN
@@ -217,11 +238,18 @@ internal fun InView(content: @Composable () -> Unit) {
     if (pageInView()) content()
 }
 
-/** A fixed part of a main menu page ([PageSlide]): still while the page slides between tabs, shown only on the page that has the tab. */
+/**
+ * A fixed part of a main menu page ([PageSlide]): still while the page slides between tabs, shown only on the page that
+ * has the tab; to and from the Widgets page, carried with its page ([FixedParts.TRAVELS]).
+ */
 @Composable
 internal fun Modifier.pageFixed(): Modifier {
     val slide = LocalPageSlide.current
-    return graphicsLayer { translationX = -slide.shift(slide.width()); alpha = if (slide.fixedShown()) 1f else 0f }
+    return graphicsLayer {
+        val fixed = slide.fixed()
+        translationX = if (fixed == FixedParts.TRAVELS) 0f else -slide.shift(slide.width())
+        alpha = if (fixed == FixedParts.HIDDEN) 0f else 1f
+    }
 }
 
 /**
