@@ -110,7 +110,7 @@ internal interface FrontendHost : LifecycleOwner {
     /** The scale of the picture the PS1 (SwanStation), PS2 and Saturn hand over now ([Res3dConsole.handedScale]); null elsewhere. */
     val wholePictureScale: Int?
     fun publishMenuFrontend()
-    fun toast(msg: String): android.widget.Toast
+    fun toast(msg: String): android.widget.Toast?
     /** The core is held (the in-game menu, another app focused): it makes no new frame meanwhile. */
     fun corePaused(): Boolean
     /**

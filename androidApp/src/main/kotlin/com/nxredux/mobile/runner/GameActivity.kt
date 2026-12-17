@@ -205,6 +205,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
+        /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
+        private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
         /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself. */
@@ -2422,9 +2424,18 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         findViewById<FrameLayout>(R.id.root).addView(view, menu.menuLayoutParams(resources.configuration.orientation))
     }
 
-    /** Shows [msg] briefly; returns the toast so a caller can take it down early. */
-    override fun toast(msg: String): android.widget.Toast =
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    /**
+     * Shows [msg] briefly: the in-game notice over the game, or Android's toast where that would not be seen
+     * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
+     */
+    override fun toast(msg: String): android.widget.Toast? {
+        if (noticeInGame(overlayUp = notificationsView != null, menuOpen = menuOpen, leaving = quitting || isFinishing)) {
+            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
+            publishNotifications()
+            return null
+        }
+        return android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    }
 
     // ------------------------------------------------------------------ input (GameInputRouter), layout (PadLayoutController), picture (FrontendRenderer), second display (DualScreenController),
     // in-game menu (InGameMenuController)
@@ -2875,3 +2886,9 @@ internal fun focusPauseStep(focusPaused: Boolean, topResumed: Boolean, pauseWhen
 /** The game held in a room, by the menu or another window's focus: the others wait, so the cap counts ([DsMenuCap]). */
 internal fun dsHeldInRoom(menuOpen: Boolean, focusPaused: Boolean, quitting: Boolean, inRoom: Boolean): Boolean =
     (menuOpen || focusPaused) && !quitting && inRoom
+
+/**
+ * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the menu is
+ * not over it ([menuOpen]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
+ */
+internal fun noticeInGame(overlayUp: Boolean, menuOpen: Boolean, leaving: Boolean): Boolean = overlayUp && !menuOpen && !leaving
