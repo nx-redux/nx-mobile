@@ -114,8 +114,8 @@ private val HANDLE_TOUCH = 44.dp
 private val HANDLE_DOT = 18.dp
 private val HANDLE_RIM = 2.dp
 /**
- * How far a side handle's touch target reaches past the widget's edge: within the narrowest page inset, so at the page's
- * edge the whole target is on screen and inside the flow's clip (its dot still centred on the edge).
+ * How far a side handle's touch target reaches past the widget's edge: within the narrowest page inset, so at the
+ * page's edge the whole target is on screen and inside the flow's clip (its dot still centred on the edge).
  */
 private val HANDLE_SIDE_OUT = 18.dp
 private val REMOVE_TOUCH = 40.dp
@@ -166,11 +166,12 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 /**
  * The widgets where [flowWidgets] flows them (the pad's own blocks) on a grid of fixed cells centred inside the page
  * inset, as many columns as fit ([widgetColumns]), scrolling under the standard fade. The page draws live widgets
- * wherever it is composed, a neighbour of the tab showing too, so a swipe uncovers them built ([TabPager] keeps one composition of it, so each widget has one view). The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
- * a tap off the widgets leaves none selected. A long press anywhere enters Edit (locked, nothing: the touch is the
- * widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the
- * Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it,
- * above the others, the rest flowing under it.
+ * wherever it is composed, a neighbour of the tab showing too, so a swipe uncovers them built ([TabPager] keeps one
+ * composition of it, so each widget has one view). The selected widget wears the ring, kept in view; outside Edit only
+ * it takes touches ([widgetTakesTouches]) and a tap off the widgets leaves none selected. A long press anywhere enters
+ * Edit (locked, nothing: the touch is the widget's); in Edit a tap off the widgets ends the step it is in, and a long
+ * press does nothing. Nothing to show: the Add widget button (in Edit, the floating one). A widget being dragged
+ * ([WidgetDrags]) is drawn where the drag has it, above the others, the rest flowing under it.
  */
 @Composable
 private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, modifier: Modifier) {
@@ -263,14 +264,14 @@ private fun AutoScroll(drags: WidgetDrags, drag: WidgetDrag, scroll: ScrollState
 }
 
 /**
- * The flow's cell [index] at [bounds]: widget [item] live through [host]. [lit]: Home Grid's
- * ring on it, scrolled clear of the fades. Out of Edit the selected widget ([open]) takes its own taps and drags, the
- * others lie under a clear layer whose tap selects them (a drag still scrolls or turns the page); a long press on any
- * selects it in Edit (the same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps
- * (selecting it) and, selected, its drags (moving it). The selected widget wears its resize handles and
- * remove button ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it
- * pulls; the frame then takes the size the drag gives while the widget keeps its own. A neighbour page's cell
- * ([showing] false) takes nothing.
+ * The flow's cell [index] at [bounds]: widget [item] live through [host]. [lit]: Home Grid's ring on it, scrolled clear
+ * of the fades. Out of Edit the selected widget ([open]) takes its own taps and drags, the others lie under a clear
+ * layer whose tap selects them (a drag still scrolls or turns the page); a long press on any selects it in Edit (the
+ * same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps (selecting it) and,
+ * selected, its drags (moving it). The selected widget wears its resize handles and remove button
+ * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it pulls; the
+ * frame then takes the size the drag gives while the widget keeps its own. A neighbour page's cell ([showing] false)
+ * takes nothing.
  */
 @Composable
 private fun WidgetBlock(
@@ -394,7 +395,8 @@ private class WidgetDrags(private val state: AppState) {
 
     /**
      * A side drag's width from the fixed edge to the finger, px, and the room from that edge to the page's edge on the
-     * dragged side: past the centred grid's edge, so the widest the grid holds from there is reached ([columnsForDrag]).
+     * dragged side: past the centred grid's edge, so the widest the grid holds from there is reached
+     * ([columnsForDrag]).
      */
     private fun sideDragged(d: WidgetDrag) = d.start.width + if (d.part == DragPart.LEFT) -d.shift.x else d.shift.x
     private fun sideRoom(d: WidgetDrag) =
@@ -444,9 +446,9 @@ private fun Modifier.dragsOf(id: Int, part: DragPart, drags: WidgetDrags, enable
 }
 
 /**
- * A long press over a live widget, seen before the widget's own view takes the touch, while [active]: [onLongPress], and
- * the rest of that touch kept from the view (it gets a cancel, so no click lands), a move past the touch slop carrying
- * the widget through [drags]. A finger lifted or moved first leaves the touch to the widget.
+ * A long press over a live widget, seen before the widget's own view takes the touch, while [active]: [onLongPress],
+ * and the rest of that touch kept from the view (it gets a cancel, so no click lands), a move past the touch slop
+ * carrying the widget through [drags]. A finger lifted or moved first leaves the touch to the widget.
  */
 private fun Modifier.longPressOver(id: Int, active: () -> Boolean, onLongPress: () -> Unit, drags: WidgetDrags): Modifier = pointerInput(id) {
     awaitEachGesture {
@@ -509,7 +511,8 @@ private fun Modifier.keepsTaps(): Modifier = pointerInput(Unit) {
 
 /**
  * The resize handle pulling [part] of the selected widget's frame: a small dot centred on that edge, in a touch target
- * ([HANDLE_TOUCH]) reaching past it, [modifier] dragging it. The block isn't clipped, so the outer half takes touches too.
+ * ([HANDLE_TOUCH]) reaching past it, [modifier] dragging it. The block isn't clipped, so the outer half takes touches
+ * too.
  */
 @Composable
 private fun BoxScope.EditHandle(part: DragPart, modifier: Modifier) {

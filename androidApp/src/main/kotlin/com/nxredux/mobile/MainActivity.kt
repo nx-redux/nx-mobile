@@ -383,7 +383,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         widgetBound = onResult
         try { bindWidget.launch(intent) } catch (e: RuntimeException) { widgetBound = null; throw e }
     }
-    /** A widget's setup screen for its result ([AndroidWidgetHost]); [widgetSetUp] answers it (after a re-creation no one is waiting, as for [bindWidget]). */
+    /**
+     * A widget's setup screen for its result ([AndroidWidgetHost]); [widgetSetUp] answers it (after a re-creation no one
+     * is waiting, as for [bindWidget]).
+     */
     private val setUpWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         widgetSetUp?.also { widgetSetUp = null }?.invoke(r.resultCode == RESULT_OK)
     }

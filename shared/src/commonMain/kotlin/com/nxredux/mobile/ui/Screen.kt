@@ -139,8 +139,9 @@ sealed interface Screen {
      */
     data class Games(val source: ListSource, val entries: List<Listed>, val menu: ContextMenu? = null, val search: String? = null, val layoutMenu: LayoutPanelItem? = null, val tabBar: TabBar? = null) : Screen
     /**
-     * The main menu's Widgets page (Layouts → Widgets page), a tab of its own in the tab loop ([tabBar]), as the Games
-     * tab is, with no top row: [items] its widgets in order; [edit] what the pad is changing, null while browsing.
+     * The main menu's Widgets page (Layouts → Widgets → Visible), a tab of its own in the tab loop ([tabBar]), as the
+     * Games tab is, with no top row: [items] its widgets in order; [edit] what the pad is changing, null while
+     * browsing.
      */
     data class Widgets(val tabBar: TabBar, val items: List<PlacedWidget> = emptyList(), val edit: WidgetEdit? = null) : Screen
     /** The Widgets page's Add widget: a row per app in [apps] that offers widgets, the one at [open] showing its widgets under it. */

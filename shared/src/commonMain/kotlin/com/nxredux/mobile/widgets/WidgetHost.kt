@@ -5,8 +5,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 
 /**
- * A widget an installed app offers: its [provider] component, the [app] package and [appLabel], its own [label], minimum
- * size, and the cells it asks for ([cellsWide] by [cellsHigh]; 0 when it states none).
+ * A widget an installed app offers: its [provider] component, the [app] package and [appLabel], its own [label],
+ * minimum size, and the cells it asks for ([cellsWide] by [cellsHigh]; 0 when it states none).
  */
 data class WidgetProvider(
     val provider: String, val app: String, val appLabel: String, val label: String, val minWidthDp: Float, val minHeightDp: Float,

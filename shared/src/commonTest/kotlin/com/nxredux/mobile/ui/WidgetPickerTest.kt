@@ -133,15 +133,15 @@ class WidgetPickerTest {
         fun move(from: Int, button: NxButton) = pickerMove(apps, 1, cells, from, button)
         assertEquals(2, move(1, NxButton.DOWN))   // the app's row to widget 0
         assertEquals(3, move(2, NxButton.RIGHT))
-        assertEquals(3, move(3, NxButton.RIGHT))   // a line's end
+        assertEquals(3, move(3, NxButton.RIGHT))   // the panel's right edge
         assertEquals(4, move(2, NxButton.DOWN))
         assertEquals(4, move(3, NxButton.DOWN))
         assertEquals(5, move(4, NxButton.DOWN))
-        assertEquals(6, move(5, NxButton.DOWN))   // the last line to the next app's row
-        assertEquals(1, move(2, NxButton.UP))   // the first line back to the app's row
+        assertEquals(6, move(5, NxButton.DOWN))   // the panel's bottom to the next app's row
+        assertEquals(1, move(2, NxButton.UP))   // the panel's top back to the app's row
         assertEquals(1, move(3, NxButton.UP))
         assertEquals(4, move(5, NxButton.UP))
-        assertEquals(5, move(6, NxButton.UP))   // the next app's row up into the panel's last line
+        assertEquals(5, move(6, NxButton.UP))   // the next app's row up into the panel's last widget
         assertEquals(1, move(0, NxButton.DOWN))
         assertEquals(1, move(1, NxButton.LEFT))
         assertEquals(1, move(1, NxButton.RIGHT))

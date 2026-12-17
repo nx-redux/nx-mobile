@@ -97,7 +97,7 @@ internal class WidgetsController(
     /** The Edit step and ring of the Widgets page Add widget opened over: B or a cancelled add go back to them. */
     private var pickerFrom: Pair<WidgetEdit?, Int>? = null
     private var pickerColumns = 0   // the picker's panel columns; 0 until it lays out
-    private var adding = false   // the platform's add is under way: another pick waits for it
+    private var adding = false   // the platform's add is under way: another pick is ignored until it answers
 
     init {
         if (settings.showWidgetsPage) host.setListening(true)   // off, the host is never started
@@ -109,8 +109,8 @@ internal class WidgetsController(
 
     /**
      * The page opens: widgets the system no longer has (their app uninstalled) leave the list, their ids freed; ids the
-     * host holds that the list doesn't (a line the list could not read, an add the process died in) are freed too, so no
-     * unseen widget stays bound and updating. Not while an add is under way: its id is not on the list yet.
+     * host holds that the list doesn't (a line the list could not read, an add the process died in) are freed too, so
+     * no unseen widget stays bound and updating. Not while an add is under way: its id is not on the list yet.
      */
     fun onOpen() {
         val (kept, gone) = items().partition { host.known(it.id) }
@@ -138,9 +138,9 @@ internal class WidgetsController(
     }
 
     /**
-     * A press on the page [s]; false when the menu's own handling is to have it (L1 / R1, LEFT / RIGHT past the edge, the
-     * global buttons). In Edit every press is the page's, so nothing slides it away. Outside Edit with no widget selected,
-     * the d-pad and A select the first one and do nothing more.
+     * A press on the page [s]; false when the menu's own handling is to have it (L1 / R1, LEFT / RIGHT past the edge,
+     * the global buttons). In Edit every press is the page's, so nothing slides it away. Outside Edit with no widget
+     * selected, the d-pad and A select the first one and do nothing more.
      */
     fun onButton(s: Screen.Widgets, button: NxButton, repeat: Boolean): Boolean {
         val at = selection.value.index
@@ -356,10 +356,10 @@ internal class WidgetsController(
     fun firstSizeOf(provider: WidgetProvider): Pair<Int, Int> = firstSize(provider, reported)
 
     /**
-     * [provider] added at the end of the flow, saved, the page shown in Edit (out of it when locked) with the ring on it to size or move at once;
-     * a refused or cancelled add leaves the list alone and goes back to the page ([pageAgain]). Anything else on screen by
-     * the time the platform answers stays; a Widgets page showing then takes the new widget in place, so its next edit
-     * keeps it.
+     * [provider] added at the end of the flow, saved, the page shown in Edit (out of it when locked) with the ring on
+     * it to size or move at once; a refused or cancelled add leaves the list alone and goes back to the page
+     * ([pageAgain]). Anything else on screen by the time the platform answers stays; a Widgets page showing then takes
+     * the new widget in place, so its next edit keeps it.
      */
     private fun add(provider: WidgetProvider) {
         if (adding || pickerFrom == null) return
@@ -446,5 +446,8 @@ internal class WidgetsController(
     private fun save(items: List<PlacedWidget>) { settings.widgetList = WidgetList.encode(items) }
 }
 
-/** Whether the Widgets page keeps its bottom hints row (and the room under the flow): a locked page with widgets has nothing to hint, an empty one still adds its first. */
+/**
+ * Whether the Widgets page keeps its bottom hints row (and the room under the flow): a locked page with widgets has
+ * nothing to hint, an empty one still adds its first.
+ */
 internal fun widgetsPageHasHintsRow(locked: Boolean, widgetCount: Int): Boolean = !locked || widgetCount == 0

@@ -25,8 +25,9 @@ fun widgetGridLeft(pageWidthDp: Float, columns: Int): Float = (pageWidthDp - wid
 fun PlacedWidget.shownSpan(gridColumns: Int): Int = minOf(columns, gridColumns)
 
 /**
- * [w] stepped by [columnStep] columns (1..[gridColumns], from its shown span) and [rowStep] rows (1..[WIDGET_MAX_ROWS]).
- * A width that comes out at the shown span keeps the stored one, so a widget wider than this screen stays so elsewhere.
+ * [w] stepped by [columnStep] columns (1..[gridColumns], from its shown span) and [rowStep] rows
+ * (1..[WIDGET_MAX_ROWS]). A width that comes out at the shown span keeps the stored one, so a widget wider than this
+ * screen stays so elsewhere.
  */
 fun resized(w: PlacedWidget, gridColumns: Int, columnStep: Int, rowStep: Int): PlacedWidget {
     val shown = w.shownSpan(gridColumns)
@@ -36,8 +37,8 @@ fun resized(w: PlacedWidget, gridColumns: Int, columnStep: Int, rowStep: Int): P
 
 /**
  * Places [items] as masonry, in list order: each goes where its top is highest across the columns it spans, the
- * leftmost on a tie, and those columns grow by its rows. A narrower widget tucks in beside a taller one; nothing moves out
- * of order to fill a hole a wider widget left, so the order the pad and Move follow is the stored one.
+ * leftmost on a tie, and those columns grow by its rows. A narrower widget tucks in beside a taller one; nothing moves
+ * out of order to fill a hole a wider widget left, so the order the pad and Move follow is the stored one.
  */
 fun flowWidgets(items: List<PlacedWidget>, columns: Int): List<WidgetCell> {
     val heights = IntArray(columns)
@@ -51,9 +52,9 @@ fun flowWidgets(items: List<PlacedWidget>, columns: Int): List<WidgetCell> {
 }
 
 /**
- * The columns and rows a new [provider] starts at: the cells it states, but never fewer than hold its minimum size (an app
- * states cells for a launcher's larger ones). The columns are held to a [gridColumns]-column grid; with none laid out yet (0)
- * they are not, the shown span holding them.
+ * The columns and rows a new [provider] starts at: the cells it states, but never fewer than hold its minimum size (an
+ * app states cells for a launcher's larger ones). The columns are held to a [gridColumns]-column grid; with none laid
+ * out yet (0) they are not, the shown span holding them.
  */
 fun firstSize(provider: WidgetProvider, gridColumns: Int): Pair<Int, Int> {
     val stated = provider.cellsWide > 0 && provider.cellsHigh > 0
@@ -90,8 +91,8 @@ fun moved(items: List<PlacedWidget>, from: Int, step: Int): List<PlacedWidget> {
 
 /**
  * The widget list as stored: one `id|provider|columns|rows` line per widget. Extra fields are ignored and a size out of
- * range is clamped, so a readable widget is never dropped (the page-open sweep would free it); a line with a non-number,
- * an empty provider or a repeated id is ignored.
+ * range is clamped, so a readable widget is never dropped (the page-open sweep would free it); a line with a
+ * non-number, an empty provider or a repeated id is ignored.
  */
 object WidgetList {
     fun encode(items: List<PlacedWidget>): String =

@@ -106,8 +106,8 @@ class WidgetsControllerTest {
         st.press(NxButton.RIGHT); assertEquals(1, st.ring())
         st.press(NxButton.DOWN); assertEquals(2, st.ring())
         st.press(NxButton.UP); assertEquals(0, st.ring())   // the widget above the ring's left column
-        st.press(NxButton.UP); assertEquals(0, st.ring())   // the first line: nowhere to go
-        st.press(NxButton.DOWN, NxButton.DOWN); assertEquals(2, st.ring())   // the last line: stays
+        st.press(NxButton.UP); assertEquals(0, st.ring())   // the top: nowhere to go
+        st.press(NxButton.DOWN, NxButton.DOWN); assertEquals(2, st.ring())   // the bottom: stays
         st.page()
     }
 
@@ -336,7 +336,7 @@ class WidgetsControllerTest {
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.tapWidget(1)
-        assertNull(st.page().edit)   // outside Edit a tap is the widget's own
+        assertNull(st.page().edit)   // outside Edit a tap only selects
         st.press(NxButton.Y)
         st.tapWidget(1)
         assertEquals(WidgetEdit.Handles, st.page().edit)   // no menu
@@ -500,7 +500,7 @@ class WidgetsControllerTest {
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.press(NxButton.X)
-        assertNull(st.page().edit)   // outside Edit X is the menu's, as before
+        assertNull(st.page().edit)   // outside Edit X is the menu's
         st.press(NxButton.Y, NxButton.X)   // Browse
         assertIs<Screen.WidgetPicker>(st.screen.value)
         st.press(NxButton.B)
@@ -522,7 +522,7 @@ class WidgetsControllerTest {
         assertIs<Screen.WidgetPicker>(st.screen.value)
     }
 
-    @Test fun edit_has_no_add_tile_stop() = runTest {
+    @Test fun edit_stays_on_the_last_widget_past_the_end() = runTest {
         val items = arrayOf(w(1), w(2))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()

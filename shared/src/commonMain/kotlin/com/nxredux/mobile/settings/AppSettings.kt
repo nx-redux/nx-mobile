@@ -66,7 +66,7 @@ enum class GameRumble(val label: String) {
 /**
  * A main menu tab, in the tab row's fixed order. Layouts can hide any; an empty Consoles or Collections tab is left out, and with none left Home shows.
  * APPS is Kids Mode's (the allowed apps, while Kids Mode is on and not locked): drawn before Tools, never in Layouts.
- * WIDGETS is the optional Widgets page (Layouts → Widgets page): first in the row, with no tab word. Stored by name: append, never rename.
+ * WIDGETS is the optional Widgets page (Layouts → Widgets → Visible): first in the row, with no tab word. Stored by name: append, never rename.
  */
 enum class MenuCategory { HOME, GAMES, CONSOLES, COLLECTIONS, TOOLS, APPS, WIDGETS }
 

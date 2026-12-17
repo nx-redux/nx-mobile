@@ -92,8 +92,8 @@ class AndroidWidgetHost(
     }
 
     /**
-     * Allocate, bind (Android's allow prompt when it is not yet allowed), then the widget's setup screen when it has one.
-     * [onDone] is answered once, on the main thread; every way but kept frees the id first.
+     * Allocate, bind (Android's allow prompt when it is not yet allowed), then the widget's setup screen when it has
+     * one. [onDone] is answered once, on the main thread; every way but kept frees the id first.
      */
     override fun add(provider: String, onDone: (Int?) -> Unit) {
         val component = ComponentName.unflattenFromString(provider)
@@ -117,8 +117,8 @@ class AndroidWidgetHost(
     }
 
     /**
-     * Widget [id] is bound: kept now (no setup screen, or one it marks optional), or when its setup screen answers OK;
-     * any other answer frees it.
+     * Widget [id] is bound: kept at once (no setup screen, or one it marks optional), or when its setup screen answers
+     * OK; any other answer frees it.
      */
     private fun bound(id: Int) {
         if (adding.id != id) return
@@ -218,7 +218,7 @@ class AndroidWidgetHost(
 
     /**
      * Never makes the host to stop it; both ways only act on a change. A start the system refuses (its pending updates
-     * too large to send) leaves it not listening, so the next start tries again; a stop it refuses (in onStop) is let go.
+     * too large to send) leaves it not listening, so the next start tries again; a refused stop (in onStop) is let go.
      */
     override fun setListening(on: Boolean) {
         if (on == listening || (!on && !hostLazy.isInitialized())) return

@@ -42,13 +42,14 @@ import kotlin.math.sqrt
 
 /*
  * Swiping between the main menu's tabs on a page that scrolls vertically (List, Minimal, Grid, vertical stack; a
- * horizontal Carousel or Backdrop keeps the swipe for its own row). The page follows the finger, the fixed chrome
- * (tab row, top header / stats, top-right icons: [pageFixed]) staying put; past [TAB_SWIPE_COMMIT] of the width, or on
- * a fling, the next tab (finger right to left) or the previous glides to rest carrying the release velocity
- * ([TabSwipe.launchSettle]), then commits once settled so no neighbour page is composed mid-slide and the fixed chrome
- * swaps cleanly at the end ([TabPager]), wrapping over the shown tabs as L1 / R1 do; short of it the page glides back.
- * The first [TAB_SWIPE_LOCK_DP] decide the axis: within [TAB_SWIPE_ANGLE] degrees of horizontal a tab swipe, otherwise
- * the list's scroll. A swipe starting in the system's back-gesture zone at either edge is left to it.
+ * horizontal Carousel or Backdrop keeps the swipe for its own row). The page follows the finger, the fixed chrome (tab
+ * row, top header / stats, top-right icons: [pageFixed]) staying put, except to and from the Widgets page, where it
+ * travels with its page ([tabFixedParts]); past [TAB_SWIPE_COMMIT] of the width, or on a fling, the next tab (finger
+ * right to left) or the previous glides to rest carrying the release velocity ([TabSwipe.launchSettle]), then commits
+ * once settled so no neighbour page is composed mid-slide and the fixed chrome swaps cleanly at the end ([TabPager]),
+ * wrapping over the shown tabs as L1 / R1 do; short of it the page glides back. The first [TAB_SWIPE_LOCK_DP] decide
+ * the axis: within [TAB_SWIPE_ANGLE] degrees of horizontal a tab swipe, otherwise the list's scroll. A swipe starting
+ * in the system's back-gesture zone at either edge is left to it.
  */
 
 /** Critically damped settle spring stiffness (zero overshoot, velocity-continuous). */

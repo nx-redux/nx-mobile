@@ -421,7 +421,7 @@ internal class SettingsRows(
                         MenuCategory.CONSOLES -> s.showConsolesTab = on
                         MenuCategory.COLLECTIONS -> s.showCollectionsTab = on
                         MenuCategory.TOOLS -> s.showToolsTab = on
-                        MenuCategory.APPS, MenuCategory.WIDGETS -> Unit   // Kids Mode's: no Layouts row; Widgets has its own group ([SettingsKind.WIDGETS_PAGE])
+                        MenuCategory.APPS, MenuCategory.WIDGETS -> Unit   // Kids Mode's: no Layouts row; Widgets has its own group ([SettingsKind.LAYOUT_WIDGETS])
                     }
                 }
             }

@@ -4,8 +4,8 @@ import android.appwidget.AppWidgetManager
 import kotlin.math.roundToInt
 
 /**
- * A widget's size options, in whole dp: one size the page gives it, so its smallest and largest are the same. Built into
- * a Bundle where it is sent.
+ * A widget's size options, in whole dp: one size the page gives it, so its smallest and largest are the same. Built
+ * into a Bundle where it is sent.
  */
 internal fun widgetSizeOptions(widthDp: Float, heightDp: Float): Map<String, Int> {
     val w = widthDp.roundToInt()

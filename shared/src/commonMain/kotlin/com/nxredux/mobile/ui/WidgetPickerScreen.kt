@@ -97,10 +97,11 @@ internal fun widgetPickerHints(item: PickerItem?, open: Int?): List<Hint> = list
 )
 
 /**
- * Add widget ([Screen.WidgetPicker]): a row per app that offers widgets, its icon, name and how many it offers; the open
- * app's widgets in a card under its row, on the Widgets page's fixed cells, as many columns as the card holds
+ * Add widget ([Screen.WidgetPicker]): a row per app that offers widgets, its icon, name and how many it offers; the
+ * open app's widgets in a card under its row, on the Widgets page's fixed cells, as many columns as the card holds
  * ([pickerCells], [sizeOf] each one's first size, the columns told through [onColumns]), each its [host]'s preview (the
- * app's icon until it loads, or with none) over its name and size. A tap acts as A on the item ([nxTap]); the d-pad's moves are the controller's.
+ * app's icon until it loads, or with none) over its name and size. A tap acts as A on the item ([nxTap]); the d-pad's
+ * moves are the controller's.
  */
 @Composable
 internal fun WidgetPickerScreen(
@@ -198,8 +199,9 @@ private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, 
 }
 
 /**
- * The open [app]'s widgets in one card under its row, at the columns [cells] give them on a grid of [columns] centred in
- * the card; [lit] ringed. Each stacks under the tile drawn lowest in its columns: a tile's name makes it taller than its rows.
+ * The open [app]'s widgets in one card under its row, at the columns [cells] give them on a grid of [columns] centred
+ * in the card; [lit] ringed. Each stacks under the tile drawn lowest in its columns: a tile's name makes it taller than
+ * its rows.
  */
 @Composable
 private fun WidgetCard(
