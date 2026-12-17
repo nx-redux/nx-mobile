@@ -1,5 +1,13 @@
 # TODO list
 
+## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
+
+Checked on the Nova: a held L2 / R2 keeps jumping by letter.
+
+- [ ] Fold and a Bluetooth pad: a held L2 / R2 repeats (a pad whose triggers are axes only may send one press).
+- [ ] Speed: one letter every 90 ms after 400 ms, the directions' timing; slow it down if it overshoots on long lists.
+- [ ] Docs (nx-redux-docs): the letter jump keeps going while L2 / R2 (a console list's L1 / R1 too) is held; release note.
+
 ## Startup crash on a huge live-game file, issue #362 (fix/live-record-size-cap): checks owed
 
 Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the cloud session (no KVM, arm64-only APK).

@@ -92,6 +92,25 @@ class InputRouterTest {
         assertEquals(2, presses.size)                 // held state was cleared, a later Down works again
         router.onEvent(PadEvent.Up(NxButton.UP)); runCurrent()
     }
+    @Test fun a_held_shoulder_repeats_only_when_asked() = runTest {
+        for (shoulders in listOf(false, true)) {
+            val presses = ArrayList<Pair<NxButton, Boolean>>()
+            val router = InputRouter(this, { presses += it to false }, initialDelayMs = 400, repeatMs = 90, onRepeat = { presses += it to true }, repeatShoulders = shoulders)
+            for (b in listOf(NxButton.L1, NxButton.R1, NxButton.L2, NxButton.R2)) {
+                presses.clear()
+                router.onEvent(PadEvent.Down(b)); runCurrent()
+                advanceTimeBy(400 + 90); runCurrent()
+                router.onEvent(PadEvent.Up(b)); runCurrent()
+                advanceTimeBy(1000); runCurrent()
+                assertEquals(if (shoulders) listOf(b to false, b to true, b to true) else listOf(b to false), presses, "$b $shoulders")
+            }
+            presses.clear()
+            router.onEvent(PadEvent.Down(NxButton.A)); runCurrent()   // any other button never repeats
+            advanceTimeBy(1000); runCurrent()
+            router.onEvent(PadEvent.Up(NxButton.A)); runCurrent()
+            assertEquals(listOf(NxButton.A to false), presses)
+        }
+    }
     @Test fun repeats_go_to_on_repeat_and_the_first_press_to_on_press() = runTest {
         val presses = ArrayList<Pair<NxButton, Boolean>>()
         val router = InputRouter(this, { presses += it to false }, initialDelayMs = 400, repeatMs = 90, onRepeat = { presses += it to true })
