@@ -1,6 +1,7 @@
 package com.nxredux.mobile.storage
 
 import com.nxredux.mobile.library.Entry
+import com.nxredux.mobile.library.RomsSource
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -126,6 +127,15 @@ class FileRomsSourceTest {
         assertTrue(source.writeText(ref(dir), "map.txt", "Tetris.gb\tTetris\n"))
         assertEquals("Tetris.gb\tTetris\n", source.readText(FileRefs.child(ref(dir), "map.txt")))
         assertNull(source.readText(FileRefs.child(ref(dir), "none.txt")))
+    }
+
+    @Test fun text_over_the_cap_reads_as_unreadable_and_stays() = runBlocking {
+        val dir = tmp.newFolder("Roms")
+        val big = File(dir, "big.txt").apply { writeBytes(ByteArray(RomsSource.MAX_TEXT_BYTES + 1) { 'a'.code.toByte() }) }
+        assertNull(source.readText(FileRefs.child(ref(dir), "big.txt")))
+        assertTrue(big.isFile)
+        assertEquals("abcd", "abcd".byteInputStream().readTextCapped(max = 4))
+        assertNull("abcde".byteInputStream().readTextCapped(max = 4))
     }
 
     @Test fun read_head_returns_the_leading_bytes() = runBlocking {

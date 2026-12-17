@@ -30,6 +30,10 @@ internal fun InputStream.readHead(max: Int): ByteArray {
     return out.toByteArray()
 }
 
+/** The stream's text for [RomsSource.readText]; null when it is over [RomsSource.MAX_TEXT_BYTES]. */
+internal fun InputStream.readTextCapped(max: Int = RomsSource.MAX_TEXT_BYTES): String? =
+    readHead(max + 1).takeIf { it.size <= max }?.decodeToString()
+
 /**
  * RomsSource over file refs ([FileRefs]), for trees read with All files access, with [SafRomsSource]'s return
  * conventions; writes are atomic here (`<name>.part`, then a replacing rename). [granted] says whether All files access
@@ -67,7 +71,7 @@ class FileRomsSource(
     }
 
     override suspend fun readText(file: ContentRef): String? = withContext(Dispatchers.IO) {
-        runCatching { fileOf(file).takeIf { it.isFile }?.readBytes()?.decodeToString() }.getOrNull()
+        runCatching { fileOf(file).takeIf { it.isFile }?.inputStream()?.use { it.readTextCapped() } }.getOrNull()
     }
 
     override suspend fun child(dir: ContentRef, name: String): Entry? = withContext(Dispatchers.IO) {

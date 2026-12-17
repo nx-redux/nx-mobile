@@ -78,7 +78,7 @@ object SystemFiles {
         // The in-process lock does not span the menu and the game process, which both run this: a file lock beside the dir does.
         withFileLock(File(dir.parentFile ?: dir, LOCK_FILE)) {
             val stamp = File(dir, STAMP)
-            if (stamp.isFile && stamp.readText() == current) return false
+            if (stamp.isFile && stamp.readSmallText() == current) return false
             if (source.list("system").isEmpty()) return false   // nothing staged in this build (cores pipeline not run)
             val index = source.index()?.takeIf { it.isNotEmpty() }
             val manifestFile = File(dir, MANIFEST)

@@ -97,7 +97,7 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
      */
     fun unlinkAuto(): Unit = synchronized(slotPointerLock) {
         val file = File(root, paths.lastSlot)
-        val current = runCatching { file.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() }.getOrNull()
+        val current = runCatching { file.takeIf { it.exists() }?.readSmallText()?.trim()?.toIntOrNull() }.getOrNull()
         if (current == NxPaths.AUTO_SLOT) file.delete()
         File(root, paths.thumb(NxPaths.AUTO_SLOT)).delete()
     }
@@ -110,7 +110,7 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     fun markAuto(onlyIfNotManual: Boolean): Unit = synchronized(slotPointerLock) {
         val file = File(root, paths.lastSlot)
         if (onlyIfNotManual && file.exists()) {
-            val current = runCatching { file.readText().trim().toIntOrNull() }.getOrNull()
+            val current = runCatching { file.readSmallText()?.trim()?.toIntOrNull() }.getOrNull()
             if (current != NxPaths.AUTO_SLOT) return
         }
         file.writeAtomically(NxPaths.AUTO_SLOT.toString().encodeToByteArray())
@@ -136,7 +136,7 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     }
 
     /** The last-used UI slot (1..[SLOT_COUNT]); 1 when unknown or when it was the auto-resume slot. */
-    fun lastSlot(): Int = runCatching { File(root, paths.lastSlot).readText().trim().toInt() }
+    fun lastSlot(): Int = runCatching { File(root, paths.lastSlot).readSmallText()!!.trim().toInt() }
         .getOrNull()?.takeIf { it in 0 until SLOT_COUNT }?.plus(1) ?: 1
 
     companion object {

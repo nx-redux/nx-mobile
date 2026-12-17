@@ -6,6 +6,7 @@ import com.nxredux.mobile.storage.Rzip
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -85,6 +86,13 @@ class SessionDirTest {
         sink.begin()
         try { sink.pullNow("nxsave.brm"); fail("pulled a .brm") } catch (_: IllegalArgumentException) {}
         assertTrue(p.pulls.isEmpty())
+    }
+
+    @Test fun a_huge_owner_file_reads_as_unclaimed_and_a_claim_replaces_it() {
+        val owner = File(NetplaySessionDir.dir(tmp.root), NetplaySessionDir.OWNER_FILE).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(1 shl 20)) }
+        assertNull(NetplaySessionDir.ownerOf(tmp.root))
+        NetplaySessionDir.claim(tmp.root, "a")
+        assertEquals("a", owner.readText())
     }
 
     @Test fun release_deletes_only_its_own_claim() {

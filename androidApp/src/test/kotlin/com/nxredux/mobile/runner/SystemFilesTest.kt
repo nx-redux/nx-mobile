@@ -55,6 +55,14 @@ class SystemFilesTest {
         assertEquals(0, again.opens.get())
     }
 
+    @Test fun aHugeStampIsNoStampAndTheCopyRunsAgain() {
+        val dir = tmp.newFolder("system")
+        SystemFiles.sync(dir, "1", Fake(bundle))
+        File(dir, ".stamp").writeBytes(ByteArray(1 shl 20) { '1'.code.toByte() })
+        assertTrue(SystemFiles.sync(dir, "1", Fake(bundle)))
+        assertEquals("1", File(dir, ".stamp").readText())
+    }
+
     @Test fun anUpdateRecopiesOverBundledFilesAndKeepsTheRest() {
         val dir = tmp.newFolder("system")
         SystemFiles.sync(dir, "1", Fake(bundle))

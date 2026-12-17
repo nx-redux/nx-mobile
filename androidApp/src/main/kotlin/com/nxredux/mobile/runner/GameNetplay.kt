@@ -191,7 +191,7 @@ internal class GameNetplay(private val host: GameNetplayHost) {
                     np.keepsOwnResume -> Unit
                     !np.onCopy -> {
                         SaveSession.awaitAutoWrites()   // a Home write of this game's auto state may still be landing
-                        val marker = File(dataRoot, NxPaths(tag, np.folderCoreId, romFileName).lastSlot).takeIf { it.exists() }?.readText()
+                        val marker = File(dataRoot, NxPaths(tag, np.folderCoreId, romFileName).lastSlot).takeIf { it.exists() }?.readSmallText()
                         NetplaySaves.resumeVictims(tag, np.folderCoreId, romFileName, marker, paths.naming, paths.innerFileName) { File(dataRoot, it).exists() }
                             .forEach { File(dataRoot, it).delete() }
                         host.lastSlotCache = null
