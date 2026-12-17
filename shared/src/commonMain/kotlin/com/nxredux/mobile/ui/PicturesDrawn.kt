@@ -88,6 +88,7 @@ internal fun layoutDraws(
         MenuStyle.LIST, MenuStyle.MINIMAL -> emptySet()
     }
     MenuCategory.APPS -> setOf(PictureKind.APP_ICON)
+    MenuCategory.WIDGETS -> emptySet()   // no layout: its widgets draw themselves
 }
 
 /** [layoutDraws] for every tab, each in its own style from [styles], the game lists in [gameListStyle] with Backdrop [backdrop]. */

@@ -183,6 +183,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var showGamesTab: Boolean by bool(KEY_SHOW_GAMES_TAB, MenuStyles.DEFAULT_TAB_SHOWN)
     override var showCollectionsTab: Boolean by bool(KEY_SHOW_COLLECTIONS_TAB, MenuStyles.DEFAULT_TAB_SHOWN)
     override var showToolsTab: Boolean by bool(KEY_SHOW_TOOLS_TAB, MenuStyles.DEFAULT_TAB_SHOWN)
+    override var showWidgetsPage: Boolean by bool(KEY_SHOW_WIDGETS_PAGE, false)
+    override var widgetList: String
+        get() = prefs.getString(KEY_WIDGET_LIST, null).orEmpty()
+        set(value) = prefs.edit { if (value.isEmpty()) remove(KEY_WIDGET_LIST) else putString(KEY_WIDGET_LIST, value) }
     override var showNewShelf: Boolean by bool(KEY_SHOW_NEW_SHELF, true)
     override var showNotStartedShelf: Boolean by bool(KEY_SHOW_NOT_STARTED_SHELF, true)
     override var showMostPlayedShelf: Boolean by bool(KEY_SHOW_MOST_PLAYED_SHELF, true)
@@ -498,6 +502,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_COLLECTIONS_TAB = "show_collections_tab"
         private const val KEY_SHOW_TOOLS_TAB = "show_tools_tab"
         private const val KEY_SHOW_GAMES_TAB = "show_games_tab"
+        private const val KEY_SHOW_WIDGETS_PAGE = "show_widgets_page"
+        private const val KEY_WIDGET_LIST = "widget_list"
         private const val KEY_SHOW_NEW_SHELF = "show_new_shelf"
         private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"

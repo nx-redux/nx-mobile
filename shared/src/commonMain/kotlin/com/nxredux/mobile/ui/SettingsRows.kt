@@ -402,6 +402,8 @@ internal class SettingsRows(
             SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
             SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
             SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
+            // The menu's tabs read it live: back on the menu, the page is in its row or gone (on it, the menu lands on Home).
+            SettingsKind.WIDGETS_PAGE -> flip(s.showWidgetsPage) { s.showWidgetsPage = it }
             SettingsKind.CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.carouselArt), s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
@@ -414,7 +416,7 @@ internal class SettingsRows(
                         MenuCategory.CONSOLES -> s.showConsolesTab = on
                         MenuCategory.COLLECTIONS -> s.showCollectionsTab = on
                         MenuCategory.TOOLS -> s.showToolsTab = on
-                        MenuCategory.APPS -> Unit   // Kids Mode's: no Layouts row
+                        MenuCategory.APPS, MenuCategory.WIDGETS -> Unit   // Kids Mode's: no Layouts row; Widgets has its own ([SettingsKind.WIDGETS_PAGE])
                     }
                 }
             }
@@ -612,12 +614,13 @@ internal class SettingsRows(
     }
 
     /**
-     * Layouts: the tabs' pages under Tabs, then under Every page the top row's, the hints' and the Game Switcher's, each
-     * with what it is now (a shown tab its layout, a hidden one Hidden), then Reset to defaults.
+     * Layouts: the tabs' pages under Tabs and the Widgets page's On / Off, then under Every page the top row's, the hints'
+     * and the Game Switcher's, each with what it is now (a shown tab its layout, a hidden one Hidden), then Reset to defaults.
      */
     private fun layoutsRows(): List<SettingsRow> {
         val s = deps.settings
-        val tabs = MenuCategory.entries.filter { it != MenuCategory.APPS }.map { c ->   // Kids Mode's Apps: no Layouts group
+        // Kids Mode's Apps and the Widgets page: no Layouts group (no layout to pick).
+        val tabs = MenuCategory.entries.filter { it != MenuCategory.APPS && it != MenuCategory.WIDGETS }.map { c ->
             val group = SettingsSection.entries.first { it.tab == c }
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
                 else menuStyleLabel(if (c == MenuCategory.GAMES) host.gameListLayout().first else MenuStyles.styleOf(s.menuStyles, c)))   // Games follows the game lists
@@ -629,6 +632,7 @@ internal class SettingsRows(
             else -> "Custom"
         }
         return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + listOf(
+            SettingsRow(SettingsKind.WIDGETS_PAGE, "Widgets page", onOff(s.showWidgetsPage)),
             SettingsRow(SettingsKind.SECTION, "Every page"),
             SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
             SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),
@@ -769,6 +773,7 @@ internal class SettingsRows(
         MenuCategory.COLLECTIONS -> deps.settings.showCollectionsTab
         MenuCategory.TOOLS -> deps.settings.showToolsTab
         MenuCategory.APPS -> true   // shown whenever Kids Mode puts it in ([KidsScreensController.withKidsApps])
+        MenuCategory.WIDGETS -> true   // in the row whenever its own setting puts it there ([withWidgetsPage])
     }
 
     /** Whether Layouts shows [shelf] on Home, by its setting. */

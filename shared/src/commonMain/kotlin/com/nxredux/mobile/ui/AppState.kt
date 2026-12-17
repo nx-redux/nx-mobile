@@ -509,8 +509,19 @@ class AppState(
         private set
     private val collections = Collections(deps.source, deps.sidecarStore) { home() }
     private var allMenuTabs: List<MenuTab> = emptyList()   // every tab with content as last built, hidden ones too (no I/O to show it again)
-    /** The tabs the main menu shows: [allMenuTabs] less the ones Layouts hides and, while Kids Mode hides it, Tools ([visibleMenuTabs]). */
-    private val menuTabs: List<MenuTab> get() = visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(allMenuTabs)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed)
+    /**
+     * The tabs the main menu shows: [allMenuTabs] less the ones Layouts hides and, while Kids Mode hides it, Tools
+     * ([visibleMenuTabs]), the Widgets page first while it shows ([widgetsPageShown]).
+     */
+    private val menuTabs: List<MenuTab> get() =
+        withWidgetsPage(visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(allMenuTabs)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed), widgetsPageShown)
+    /** The menu is drawn on the second display ([onMenuOnSecondChanged]). */
+    private var menuOnSecond = false
+    /**
+     * The Widgets page is in the menu's row: Layouts turns it on, Kids Mode leaves the menu whole, and the menu is on this
+     * display (a widget's allow prompt and setup screens would open on the other one).
+     */
+    private val widgetsPageShown: Boolean get() = deps.settings.showWidgetsPage && kidsUi.kidsToolsAllowed && !menuOnSecond
     /** [allMenuTabs] less Tools while Kids Mode hides it: never offered as a hidden tab either. */
     private val kidsMenuTabs: List<MenuTab> get() = if (kidsUi.kidsToolsAllowed) kidsUi.withKidsLock(allMenuTabs) else allMenuTabs.filter { it.category != MenuCategory.TOOLS }
     private var pins: List<Shortcut> = emptyList()           // shortcuts.txt as last read
@@ -1487,11 +1498,18 @@ class AppState(
         return tabScreen(tabs, resolveMenuTab(tabs, if (wasPushed) menuCategory else category), hiddenMenuTabs(kidsMenuTabs, tabs))
     }
 
-    /** The main menu on [tabs]' tab [index]: the Games tab as a game list of its games under the tab row, any other as a [Screen.Systems]. */
+    /**
+     * The main menu on [tabs]' tab [index]: the Games tab as a game list of its games under the tab row, the Widgets page
+     * as its own page under it, any other as a [Screen.Systems].
+     */
     private fun tabScreen(tabs: List<MenuTab>, index: Int, hidden: List<MenuCategory>): Screen {
-        val tab = tabs.getOrNull(index)?.takeIf { it.category == MenuCategory.GAMES }
-            ?: return Screen.Systems(tabs, index, hidden = hidden)
-        return Screen.Games(ListSource.AllGames, tab.games, tabBar = TabBar(tabs.map { it.category }, index, hidden = hidden))
+        val tab = tabs.getOrNull(index)
+        val bar = TabBar(tabs.map { it.category }, index, hidden = hidden)
+        return when (tab?.category) {
+            MenuCategory.GAMES -> Screen.Games(ListSource.AllGames, tab.games, tabBar = bar)
+            MenuCategory.WIDGETS -> Screen.Widgets(bar)
+            else -> Screen.Systems(tabs, index, hidden = hidden)
+        }
     }
 
     /**
@@ -1573,10 +1591,15 @@ class AppState(
         _screen.value = screen
         homeTab.publishHomeView(screen)   // the Home rows on screen may be the ones last built now
         if (!screen.menuPushed) category?.let { menuCategory = it }
-        val count = (screen as? Screen.Games)?.entries?.size ?: (screen as Screen.Systems).rows.size
+        val count = when (screen) {
+            is Screen.Games -> screen.entries.size
+            is Screen.Widgets -> screen.items.size
+            else -> (screen as Screen.Systems).rows.size
+        }
         _selection.value = if (at >= 0) ListSelection(at, count).clampedTo(count)
             else when (screen) {
                 is Screen.Games -> rememberedGame(screen.entries)
+                is Screen.Widgets -> ListSelection(0, count)
                 else -> rememberedRow(category ?: menuCategory, (screen as Screen.Systems).rows)
             }.clampedTo(count)
         if (category == MenuCategory.HOME && screen is Screen.Systems) homeTab.noteHomeFocus(_selection.value.index, screen.rows)
@@ -1624,6 +1647,7 @@ class AppState(
     private fun menuFree(s: Screen): Boolean = s.isMainMenu && s.contextMenu == null && when (s) {
         is Screen.Systems -> s.search == null && s.layoutMenu == null
         is Screen.Games -> s.search == null && s.layoutMenu == null && !_panelOpen.value
+        is Screen.Widgets -> s.edit == null
         else -> false
     }
 
@@ -1710,6 +1734,7 @@ class AppState(
         is Screen.Games -> s.tabBar != null && menuTabs.let { tabs ->
             s.tabBar.categories != tabs.map { it.category } || tabs.firstOrNull { it.category == MenuCategory.GAMES }?.games !== s.entries
         }
+        is Screen.Widgets -> s.tabBar.categories != menuTabs.map { it.category }
         else -> false
     }
 
@@ -1717,7 +1742,8 @@ class AppState(
      * The row to show when the main menu [s] is rebuilt as [screen] in place; -1: [screen]'s tab's remembered row. A row
      * gone (an unpinned pin), the same index lands on the one after it; the tab gone (its last collection removed, the last
      * game), the fallback tab lands on its own remembered row, not the gone one's index. The Games tab keeps its game
-     * wherever the list now puts it; that game gone, the same row (the caller clamps it to the nearest).
+     * wherever the list now puts it; that game gone, the same row (the caller clamps it to the nearest). The Widgets page
+     * keeps its index.
      */
     private fun keptRow(s: Screen, screen: Screen): Int {
         if (s is Screen.Games || screen is Screen.Games) {
@@ -1725,6 +1751,7 @@ class AppState(
             val path = s.entries.getOrNull(_selection.value.index)?.game?.path
             return screen.entries.indexOfPath(path) ?: _selection.value.index
         }
+        if (s is Screen.Widgets || screen is Screen.Widgets) return if (s is Screen.Widgets && screen is Screen.Widgets) _selection.value.index else -1
         s as Screen.Systems; screen as Screen.Systems
         val highlighted = s.rows.getOrNull(_selection.value.index)
         val launched = if (screen.category == MenuCategory.HOME) homeLaunchedPin(highlighted, screen.rows) else null
@@ -1971,6 +1998,7 @@ class AppState(
     private fun tabRowOf(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
         is Screen.Systems -> if (s.menu != null || s.search != null || s.layoutMenu != null) null else s.tabs.map { it.category } to s.tab
         is Screen.Games -> s.tabBar?.takeIf { s.menu == null && s.search == null && s.layoutMenu == null }?.let { it.categories to it.index }
+        is Screen.Widgets -> s.tabBar.takeIf { s.edit == null }?.let { it.categories to it.index }
         else -> null
     }
 
@@ -1996,18 +2024,34 @@ class AppState(
         val page = when (val s = _screen.value) {
             is Screen.Systems -> {
                 if (s.tabs.getOrNull(index) == null) return null
-                if (s.tabs[index].category == MenuCategory.GAMES) tabScreen(s.tabs, index, s.hidden)
+                if (s.tabs[index].category.let { it == MenuCategory.GAMES || it == MenuCategory.WIDGETS }) tabScreen(s.tabs, index, s.hidden)
                 else s.copy(tab = index, menu = null, search = null)
             }
-            is Screen.Games -> {   // the Games tab: the tab beside it as the menu would show it now
-                val bar = s.tabBar ?: return null
-                val c = bar.categories.getOrNull(index) ?: return null
-                val tabs = menuTabs
-                tabScreen(tabs, tabs.indexOfFirst { it.category == c }.takeIf { it >= 0 } ?: return null, bar.hidden)
-            }
+            // The Games tab and the Widgets page: the tab beside it as the menu would show it now.
+            is Screen.Games -> s.tabBar?.let { besideTab(it, index) } ?: return null
+            is Screen.Widgets -> besideTab(s.tabBar, index) ?: return null
             else -> return null
         }
         return page to rememberedSelection(page)
+    }
+
+    /** [bar]'s tab [index] as the menu would show it now ([tabPage]); null when it is gone. */
+    private fun besideTab(bar: TabBar, index: Int): Screen? {
+        val c = bar.categories.getOrNull(index) ?: return null
+        val tabs = menuTabs
+        return tabScreen(tabs, tabs.indexOfFirst { it.category == c }.takeIf { it >= 0 } ?: return null, bar.hidden)
+    }
+
+    /**
+     * The menu moved to the second display ([on]) or back: the Widgets page leaves the row there or comes back to it;
+     * on it as it goes, the menu lands on Home.
+     */
+    fun onMenuOnSecondChanged(on: Boolean) {
+        if (menuOnSecond == on) return
+        menuOnSecond = on
+        val s = _screen.value
+        if (s is Screen.Widgets && !widgetsPageShown) showSystemsNow(MenuCategory.HOME)
+        else if (s.isMainMenu) swapMainRows()
     }
 
     /** A tap on a tab, or [switchTab]. Landing on Tools refreshes what its pages show. */
@@ -3551,7 +3595,7 @@ class AppState(
         switcher.cancelLoad()
         loader.cancel()
         if (loader.active) return   // a non-cancellable load (the library rescan) runs on and lands by itself
-        val first = menuTabs.firstOrNull()?.category ?: return
+        val first = menuTabs.firstOrNull { it.category != MenuCategory.WIDGETS }?.category ?: return   // never the Widgets page
         switcher.dropSwitcherReturn()   // Home over a game resumed from the switcher: Home, not the switcher, when it ends
         val s = _screen.value
         if (s is Screen.Switcher) switcher.closeSwitcher()
@@ -3816,6 +3860,7 @@ class AppState(
             is Screen.Games -> if (s.source == ListSource.Hidden) unhideSelected()
                 else if (styleOf(s) == MenuStyle.MINIMAL) launches.openMinimal(s) else launches.openGameRow(s, _selection.value.index)
             is Screen.Switcher -> switcher.onSwitcherButton(s, NxButton.A)
+            is Screen.Widgets -> Unit
             is Screen.Settings -> s.rows.getOrNull(_selection.value.index)?.let { row ->
                 val value = settingsContent.settingValue(row)
                 if (value != null) {

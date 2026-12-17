@@ -191,7 +191,8 @@ fun MainMenuScreen(
             toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
-        val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
+        val words = remember(screen.tabs, screen.tab) { tabBarWords(screen.tabs.map { it.category }, screen.tab) }   // the tab words in capitals
+        val onWord = remember(words, onTab) { { i: Int -> onTab(words.tabOf(i)) } }
         // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
         val title = mainMenuTitle(screen)
         val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
@@ -323,7 +324,7 @@ fun MainMenuScreen(
             }
         }
         hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
-        MenuTopRow(labels, screen.tab, onTab, title, onTabMenu, topIcons.size)
+        MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
         NxTopIcons(
             topIcons,
             Modifier.align(Alignment.TopEnd)

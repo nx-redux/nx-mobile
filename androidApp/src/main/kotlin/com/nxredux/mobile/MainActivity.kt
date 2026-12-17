@@ -701,6 +701,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (onSecond != menuOnSecond.value) {
             // The activity drops its App before the presentation composes one (and back): one App at a time.
             menuOnSecond.value = onSecond
+            state.onMenuOnSecondChanged(onSecond)
             shown.showPanel(if (onSecond) ({ CompositionLocalProvider(LocalSkinPacks provides ::menuSkinPack) { App(state, ::pad, keyboard = true) } }) else ({ MenuTopScreen(state) }))
         }
         // The menu has the focus on every screen, so a prompt is on the second display only when the menu is there.
@@ -760,6 +761,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private fun forgetMenuScreen() {
         menuScreen = null
         menuOnSecond.value = false
+        state.onMenuOnSecondChanged(false)
     }
 
     /** The fold's posture from launch (a pad skin's hinge): the folding feature (and the hinge angle where it hides half-open), in window px. */

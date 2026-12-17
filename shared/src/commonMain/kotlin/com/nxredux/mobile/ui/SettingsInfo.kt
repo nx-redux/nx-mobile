@@ -205,6 +205,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.GRID_ART -> quiet("What each game shows in the Grid", "What each game shows in the Grid. Landscape tiles are two squares wide.")
     SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
+    SettingsKind.WIDGETS_PAGE -> quiet("A page for Android widgets, to the left of Home. Widgets come from the apps installed on this device.")
     SettingsKind.LAYOUT_OPTIONS -> SettingText(
         "The Layout icon on menu tabs and game lists",
         "The Layout icon opens a dropdown of every layout for the current tab or game list; picking one updates Settings → Layouts. Hidden, " +

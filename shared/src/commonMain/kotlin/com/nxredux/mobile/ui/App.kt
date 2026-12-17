@@ -489,12 +489,13 @@ private fun pageTransition(motion: NavMotion): ContentTransform {
 private const val LIST_ART_DIM = 0.68f   // role: a List's game art dim: the picture shows at 32%
 
 /**
- * The tabs [s] pages between ([TabPager]) and the one it shows: a main menu (a [Screen.Systems] tab or the Games tab) of
- * two tabs or more, no tab pushed over it; null otherwise.
+ * The tabs [s] pages between ([TabPager]) and the one it shows: a main menu (a [Screen.Systems] tab, the Games tab or
+ * the Widgets page) of two tabs or more, no tab pushed over it; null otherwise.
  */
 internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
     is Screen.Systems -> if (s.pushed || s.tabs.size < 2) null else s.tabs.map { it.category } to s.tab
     is Screen.Games -> s.tabBar?.takeIf { !it.pushed && it.categories.size > 1 }?.let { it.categories to it.index }
+    is Screen.Widgets -> s.tabBar.takeIf { it.categories.size > 1 }?.let { it.categories to it.index }
     else -> null
 }
 
@@ -777,6 +778,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
+                is Screen.Widgets -> WidgetsPage(state, s, selection)
                 // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
                 // line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
@@ -916,18 +918,18 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     // The Games tab: the main menu's bottom row with the tab's hints from its start (by priority, as many as fit).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
-    val labels = remember(bar?.categories) { bar?.categories.orEmpty().map { it.label.uppercase() } }   // the bottom tabs in capitals, as the menu's
+    val words = remember(bar) { bar?.let { tabBarWords(it.categories, it.index) } }   // the tab words in capitals, as the menu's
     // A long press on the row: the hidden-tab menu, as on any tab ([AppState.openTabMenu]); the bar carries the hidden tabs
     // (none while pushed), so it follows every rebuild. Kept across recompositions so the game list frame can skip.
     val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
-    val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
+    val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, showBarHints, state) {
         if (bar == null) null else { hints ->
             MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true, alone = true, pushed = bar.pushed) { hints.value }
         }
     }
-    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, labels, state) {
-        if (bar == null) null else { icons ->
-            MenuTopRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
+    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, words, state) {
+        if (bar == null || words == null) null else { icons ->
+            MenuTopRow(words.labels, words.selected, { state.selectTab(words.tabOf(it)) }, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
         }
     }
     // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the
@@ -1125,6 +1127,8 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             }
         }
         is Screen.Switcher -> Box(Modifier.fillMaxSize().background(Color.Black))
+        // The widgets bring their own grounds: plain behind them.
+        is Screen.Widgets -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
         // The welcome carries its own large mark: plain black behind it. Every other setup page, the folder steps too, is
         // Settings' rows block ([SetupBlockPage]): the Settings background.
         is Screen.Onboarding -> when {

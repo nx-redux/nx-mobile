@@ -117,9 +117,10 @@ class PicturesDrawnTest {
 
     // The rule agrees with the pages' deciders ([drawn]): every tab and the game lists, in every style, with every art setting.
     @Test fun every_layout_is_said_to_draw_what_its_page_draws() {
-        for (category in MenuCategory.entries) for (style in MenuStyle.entries) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) for (backdrop in listOf(true, false)) {
+        for (category in MenuCategory.entries - MenuCategory.WIDGETS) for (style in MenuStyle.entries) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) for (backdrop in listOf(true, false)) {
             assertEquals(drawn(category, style, consoleArt, listArt, backdrop), layoutDraws(category, style, consoleArt, listArt, backdrop), "$category $style $consoleArt $listArt $backdrop")
         }
+        for (style in MenuStyle.entries) assertEquals(emptySet(), layoutDraws(MenuCategory.WIDGETS, style, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT))   // no layout
     }
 
     // The Backdrop picture goes behind either drawing of a game list Carousel while Backdrop is on; off, the page is plain.

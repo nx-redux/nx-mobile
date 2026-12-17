@@ -6326,7 +6326,7 @@ class AppStateTest {
         state.load()
         fun page(section: SettingsSection) = state.openLayoutsPage(section).map { it.label }
         assertEquals(
-            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Every page", "Top row", "Button hints", "Game Switcher", "Reset to defaults"),
+            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Widgets page", "Every page", "Top row", "Button hints", "Game Switcher", "Reset to defaults"),
             page(SettingsSection.MAIN_MENU),
         )
         assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Shelves", "New", "Not started", "Most played", "Pick up again", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page(SettingsSection.LAYOUT_HOME))   // Home's Carousel: its orientation, its own Art type and Backdrop
@@ -6626,24 +6626,25 @@ class AppStateTest {
         state.openSettings(SettingsSection.MAIN_MENU)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
         assertEquals(
-            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Every page", "Top row", "Button hints", "Game Switcher", RESET_DEFAULTS_LABEL),
+            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Widgets page", "Every page", "Top row", "Button hints", "Game Switcher", RESET_DEFAULTS_LABEL),
             rows.map { it.label },
         )
-        assertEquals(listOf(0, 6), rows.indices.filter { rows[it].kind == SettingsKind.SECTION })
+        assertEquals(listOf(0, 7), rows.indices.filter { rows[it].kind == SettingsKind.SECTION })
         assertEquals("Grid", rows[1].secondary)                              // a shown tab: its layout
         assertEquals(menuStyleLabel(settings.gameListStyle), rows[2].secondary)
-        assertEquals("Show", rows[7].secondary)                              // every top row item shown
-        assertEquals("Show", rows[8].secondary)
-        assertEquals(settings.switcherLayout.label, rows[9].secondary)
+        assertEquals("Off", rows[6].secondary)                               // the Widgets page
+        assertEquals("Show", rows[8].secondary)                              // every top row item shown
+        assertEquals("Show", rows[9].secondary)
+        assertEquals(settings.switcherLayout.label, rows[10].secondary)
         settings.showToolsTab = false; settings.menuButtonHints = false; settings.menuRecentIcon = false
         state.openSettings(SettingsSection.MAIN_MENU)
         val after = assertIs<Screen.Settings>(state.screen.value).rows
         assertEquals("Hidden", after[5].secondary)
-        assertEquals("Custom", after[7].secondary)                           // some top row items hidden
-        assertEquals("Hide", after[8].secondary)
+        assertEquals("Custom", after[8].secondary)                           // some top row items hidden
+        assertEquals("Hide", after[9].secondary)
         settings.menuTabWords = false; settings.menuTabName = false; settings.menuSearchIcon = false; settings.gameListLayoutOptions = false; settings.gameListAchievementsPanel = false
         state.openSettings(SettingsSection.MAIN_MENU)
-        assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[7].secondary)
+        assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[8].secondary)
     }
 
     @Test fun layouts_home_opens_its_page_with_the_picture_following_the_layout() = runTest {
@@ -6803,7 +6804,7 @@ class AppStateTest {
         assertEquals(SettingsSection.MAIN_MENU, page.section)
         assertEquals("Layouts", page.section.label)   // the page's title
         assertEquals(
-            listOf("Tabs" to null, "Home" to "Grid", "Games" to "List", "Consoles" to "List", "Collections" to "List", "Tools" to "List", "Every page" to null,
+            listOf("Tabs" to null, "Home" to "Grid", "Games" to "List", "Consoles" to "List", "Collections" to "List", "Tools" to "List", "Widgets page" to "Off", "Every page" to null,
                 "Top row" to "Show", "Button hints" to "Show", "Game Switcher" to "Full screen", "Reset to defaults" to null),
             page.rows.map { it.label to it.secondary },
         )
@@ -8854,6 +8855,7 @@ class AppStateTest {
             MenuCategory.GAMES -> listOf("games")
             MenuCategory.TOOLS -> listOf("tools")
             MenuCategory.APPS -> listOf("apps")
+            MenuCategory.WIDGETS -> listOf("widgets")
             MenuCategory.CONSOLES -> tab.rows.map { (it as MainRow.System).system.tag }
         }
     }
@@ -11868,7 +11870,7 @@ class AppStateTest {
         state.openSettings(SettingsSection.MAIN_MENU)
         // No Pinned row; Home first. Home, Collections and Tools are unset (their defaults: Minimal, Minimal, and Grid).
         assertEquals(
-            listOf("Tabs" to null, "Home" to "Minimal", "Games" to "List", "Consoles" to "Grid", "Collections" to "Minimal", "Tools" to "Grid", "Every page" to null,
+            listOf("Tabs" to null, "Home" to "Minimal", "Games" to "List", "Consoles" to "Grid", "Collections" to "Minimal", "Tools" to "Grid", "Widgets page" to "Off", "Every page" to null,
                 "Top row" to "Show", "Button hints" to "Show", "Game Switcher" to "Full screen", "Reset to defaults" to null),
             state.layoutsRows().map { it.label to it.secondary },
         )
@@ -12155,6 +12157,7 @@ class AppStateTest {
             MenuCategory.COLLECTIONS -> showCollectionsTab = shown
             MenuCategory.TOOLS -> showToolsTab = shown
             MenuCategory.APPS -> Unit   // Kids Mode's: no Layouts setting
+            MenuCategory.WIDGETS -> showWidgetsPage = shown
         }
     }
 
@@ -12218,7 +12221,7 @@ class AppStateTest {
         fun page(section: SettingsSection) = state.openLayoutsPage(section).map { it.label to it.secondary }
         assertEquals(
             listOf(
-                "Tabs" to null, "Home" to "Minimal", "Games" to "Backdrop", "Consoles" to "Carousel", "Collections" to "Minimal", "Tools" to "Grid", "Every page" to null,
+                "Tabs" to null, "Home" to "Minimal", "Games" to "Backdrop", "Consoles" to "Carousel", "Collections" to "Minimal", "Tools" to "Grid", "Widgets page" to "Off", "Every page" to null,
                 "Top row" to "Show", "Button hints" to "Show", "Game Switcher" to "Full screen", "Reset to defaults" to null,
             ),
             page(SettingsSection.MAIN_MENU),

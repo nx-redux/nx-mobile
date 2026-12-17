@@ -236,7 +236,7 @@ object ContextMenus {
             MenuCategory.CONSOLES -> ContextItem(ContextKind.OPEN_CONSOLES, "Consoles")
             MenuCategory.COLLECTIONS -> ContextItem(ContextKind.OPEN_COLLECTIONS, "Collections")
             MenuCategory.TOOLS -> ContextItem(ContextKind.OPEN_TOOLS, "Tools")
-            MenuCategory.HOME, MenuCategory.APPS -> null
+            MenuCategory.HOME, MenuCategory.APPS, MenuCategory.WIDGETS -> null
         }
     }
 

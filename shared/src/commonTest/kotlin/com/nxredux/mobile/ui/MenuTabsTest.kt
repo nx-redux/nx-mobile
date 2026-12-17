@@ -17,8 +17,32 @@ class MenuTabsTest {
     private val fresh = buildHome(null, emptyList(), emptyList(), stats)
 
     @Test fun gamesSitsBetweenHomeAndConsoles() {
-        assertEquals(listOf("HOME", "GAMES", "CONSOLES", "COLLECTIONS", "TOOLS", "APPS"), MenuCategory.entries.map { it.name })
+        assertEquals(listOf("HOME", "GAMES", "CONSOLES", "COLLECTIONS", "TOOLS", "APPS", "WIDGETS"), MenuCategory.entries.map { it.name })
         assertEquals("Games", MenuCategory.GAMES.label)
+        assertEquals("Widgets", MenuCategory.WIDGETS.label)
+    }
+
+    @Test fun widgets_page_sits_first_only_when_on() {
+        val tabs = listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList()))
+        assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.TOOLS), withWidgetsPage(tabs, true).map { it.category })
+        assertEquals(tabs, withWidgetsPage(tabs, false))
+    }
+
+    @Test fun widgets_has_no_word_in_the_tab_bar() {
+        val c = listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.TOOLS)
+        val onHome = tabBarWords(c, 1)
+        assertEquals(listOf("HOME", "TOOLS"), onHome.labels); assertEquals(0, onHome.selected); assertEquals(2, onHome.tabOf(1))
+        assertEquals(-1, tabBarWords(c, 0).selected)
+        val plain = tabBarWords(listOf(MenuCategory.HOME, MenuCategory.TOOLS), 1)
+        assertEquals(1, plain.selected); assertEquals(1, plain.tabOf(1))
+    }
+
+    @Test fun widgets_is_never_a_hidden_tab_or_a_fallback() {
+        val all = listOf(MenuTab(MenuCategory.WIDGETS, emptyList()), MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList()))
+        assertEquals(emptyList(), hiddenMenuTabs(all, all.drop(1)))
+        assertEquals(0, resolveMenuTab(all.drop(1), MenuCategory.WIDGETS))   // Home
+        // A hidden Home: the menu starts on the next tab after it, never on Widgets first in the row.
+        assertEquals(1, resolveMenuTab(all.filter { it.category != MenuCategory.HOME }, MenuCategory.HOME))
     }
 
     @Test fun tabsComeInTheFixedOrderWithHomeFirst() {
@@ -120,7 +144,7 @@ class MenuTabsTest {
     }
 
     @Test fun labels() {
-        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Tools", "Apps"), MenuCategory.entries.map { it.label })
+        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Tools", "Apps", "Widgets"), MenuCategory.entries.map { it.label })
     }
 
     // The rows skip the Continue game when it is pinned too ([buildHome] leaves it out); the others keep their order, with tools after pinned games.
