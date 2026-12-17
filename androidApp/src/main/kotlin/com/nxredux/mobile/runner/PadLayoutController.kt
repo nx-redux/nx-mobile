@@ -125,6 +125,10 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
 
     // The bare buttons' alpha (Pad Opacity), in landscape and portrait alike ([syncBareAlpha]).
     val padLandscapeAlpha = mutableFloatStateOf(FrontendSettings().padLandscapeAlpha)
+    /** Touch Controls Hide: no pad is drawn, the layout as with a controller attached ([noPad]). */
+    var padHidden = false
+    /** The layout draws no pad for [names]: a controller in it, or the pad hidden ([padHidden]). */
+    fun noPad(names: List<String> = layoutControllerNames()): Boolean = PadBandRule.noPad(names, padHidden)
     // The portrait pad's palette (Settings → Appearance → Pad theme), read once per game: it is set from the menu, not in-game.
     private val padTheme by lazy { host.settings.padTheme }
     /** Appearance → Pad skin: Off, no skin, the game full screen under the skin's see-through buttons ([bareView]). */
@@ -299,7 +303,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
             if (lastLayoutNames != null) root.post { host.onLayoutControllersChanged() }
             lastLayoutNames = names
         }
-        val mode = overlayMode(padSkinOn, placed = skinPlacement(names) != null, controller = names.isNotEmpty())
+        val mode = overlayMode(padSkinOn, placed = skinPlacement(names) != null, controller = noPad(names))
         if (mode == OverlayMode.SKIN) {
             applySkinLayout(root, game, orientation)
             host.syncN3dsCore()
@@ -322,6 +326,11 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         // No touch cut-off under the buttons: they take their own touches and the gaps pass to the game, so a DS touch
         // screen under them still answers.
         if (mode == OverlayMode.BARE) addBareSkin(root, game) else addCornerButtons(root)
+        if (padHidden && names.isEmpty()) {
+            // no stylus mode: nothing on screen steers a stylus, and a touch is the touch screen
+            if (input.ndsStylusOn.value) input.toggleNdsStylus()
+            if (input.n3dsStylusOn.value) input.toggleN3dsStylus()
+        }
         root.removeCallbacks(revealTimeout)
         // Hidden until the renderer places the picture; the timeout shows them for a game that never draws.
         if (bareView != null) startReveal(root)
@@ -406,7 +415,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         val n3ds = N3dsOptions.appliesTo(tag)
         val wiiu = WiiuOptions.appliesTo(tag)
         // with a second display: one-screen games and a two-screen split keep the skin (its screen the touch screen, [SkinDual])
-        if (names.isNotEmpty() || !SkinDual.skinAllowed(host.dualMode, ds, n3ds, wiiu)) return null
+        if (noPad(names) || !SkinDual.skinAllowed(host.dualMode, ds, n3ds, wiiu)) return null
         val twoScreens = DualScreenConsole.appliesTo(tag)
         val key = skinKey(tag, twoScreens) ?: return null
         val placed = skinCache?.takeIf { it.first == key }?.second ?: placeSkin(pack, key, twoScreens, closest = false).also { skinCache = key to it }
@@ -425,7 +434,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
      */
     fun barePlacement(names: List<String> = layoutControllerNames()): SkinPlacement? {
         val pack = skinPack ?: return null
-        if (names.isNotEmpty()) return null
+        if (noPad(names)) return null
         val tag = host.layoutTag()
         val ds = DualScreenConsole.appliesTo(tag)
         val key = skinKey(tag, ds) ?: return null
@@ -676,7 +685,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         val n3ds = N3dsOptions.appliesTo(tag)
         val wiiu = WiiuOptions.appliesTo(tag)
         if (!ds && !n3ds && !wiiu) return false
-        return layoutControllerNames().isEmpty() && SkinDual.skinAllowed(mode, ds, n3ds, wiiu)
+        return !noPad() && SkinDual.skinAllowed(mode, ds, n3ds, wiiu)
     }
 
     /** Whether the pad skin is the layout now. */

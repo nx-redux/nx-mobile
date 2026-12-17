@@ -21,10 +21,15 @@ object PadBandRule {
     fun keepPadBand(portrait: Boolean, controllerNames: List<String>): Boolean =
         !portrait || controllerNames.isEmpty() || controllerNames.any(::isClipOn)
 
+    /** The game draws no on-screen pad: a controller is attached, or the pad is hidden ([padHidden], Touch Controls Hide). */
+    fun noPad(controllerNames: List<String>, padHidden: Boolean): Boolean = controllerNames.isNotEmpty() || padHidden
+
     /**
-     * True when a dual-screen [tag]'s band drops ([keepPadBand] false while in [portrait]): the DS screens then use the
-     * controller portrait layout (`nx_nds_layout_portrait_controller`) instead of the normal one.
+     * True when a dual-screen [tag]'s band drops ([keepPadBand] false while in [portrait], or the pad hidden with no
+     * controller, [padHidden]): the DS screens then use the controller portrait layout
+     * (`nx_nds_layout_portrait_controller`) instead of the normal one. With a controller attached [padHidden] changes nothing.
      */
-    fun controllerLayout(tag: String, portrait: Boolean, controllerNames: List<String>): Boolean =
-        portrait && DualScreenConsole.appliesTo(tag) && !keepPadBand(portrait, controllerNames)
+    fun controllerLayout(tag: String, portrait: Boolean, controllerNames: List<String>, padHidden: Boolean = false): Boolean =
+        portrait && DualScreenConsole.appliesTo(tag) &&
+            (if (controllerNames.isEmpty()) padHidden else !keepPadBand(portrait, controllerNames))
 }

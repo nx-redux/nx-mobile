@@ -53,4 +53,22 @@ class PadBandRuleTest {
         assertFalse(PadBandRule.controllerLayout("GBA", portrait = true, controllerNames = xbox))
         assertTrue(PadBandRule.controllerLayout("3DS", portrait = true, controllerNames = xbox))   // the 3DS has one too
     }
+
+    @Test fun no_pad_with_a_controller_or_with_the_pad_hidden() {
+        assertFalse(PadBandRule.noPad(emptyList(), padHidden = false))
+        assertTrue(PadBandRule.noPad(emptyList(), padHidden = true))
+        assertTrue(PadBandRule.noPad(listOf("Xbox Wireless Controller"), padHidden = false))
+        assertTrue(PadBandRule.noPad(listOf("Xbox Wireless Controller"), padHidden = true))
+    }
+
+    @Test fun a_hidden_pad_takes_the_controller_portrait_layout_on_two_screen_consoles() {
+        assertTrue(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = emptyList(), padHidden = true))
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = emptyList(), padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = false, controllerNames = emptyList(), padHidden = true))
+        assertFalse(PadBandRule.controllerLayout("GBA", portrait = true, controllerNames = emptyList(), padHidden = true))
+    }
+
+    @Test fun a_clip_on_controller_keeps_its_band_with_the_pad_hidden() {
+        assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = listOf("GameSir-Pocket 1"), padHidden = true))
+    }
 }

@@ -1156,12 +1156,12 @@ internal class FrontendRenderer(
 
     /**
      * Portrait with the pad band dropped for a non-clip-on controller ([PadBandRule]): the DS layout and SELECT + Left/Right
-     * use the controller portrait layout then. [applyLayout] relays out on connect/disconnect, so this follows live.
+     * use the controller portrait layout then, as with the pad hidden. [applyLayout] relays out on connect/disconnect, so this follows live.
      */
     fun ndsControllerMode(): Boolean {
         val tag = intent.getStringExtra(EXTRA_TAG) ?: host.gameTag   // set before the launch's gameTag, for onCreate's layout
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        return PadBandRule.controllerLayout(tag, portrait, padLayout.layoutControllerNames())
+        return PadBandRule.controllerLayout(tag, portrait, padLayout.layoutControllerNames(), padLayout.padHidden)
     }
 
     /**
