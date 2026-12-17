@@ -59,10 +59,35 @@ class ButtonMapRowsTest {
     @Test
     fun n64RowsByName() {
         assertEquals(
-            listOf(MapRow(A, "A"), MapRow(B, "B"), MapRow(X, "C-Left"), MapRow(Y, "C-Down"),
-                MapRow(L1, "L"), MapRow(R1, "R"), MapRow(L2, "Z")),
+            listOf(MapRow(A, "A"), MapRow(B, "B"), MapRow(C_UP, "C-Up"), MapRow(Y, "C-Down"), MapRow(X, "C-Left"),
+                MapRow(C_RIGHT, "C-Right"), MapRow(L1, "L"), MapRow(R1, "R"), MapRow(L2, "Z")),
             ButtonMapRows.rowsFor("N64"),
         )
+    }
+
+    @Test
+    fun n64CUpAndCRightStartOnNoKey() {
+        assertEquals("None", ButtonMap.DEFAULT.keyFor(C_UP).label)
+        val bound = ButtonMap.DEFAULT.bind(C_UP, R2)
+        assertEquals(R2, bound.keyFor(C_UP))
+        assertEquals(C_UP.keyCode, bound.keyCodeFor(R2.keyCode))
+        // A key that had a job hands it to no key: its row then shows None.
+        assertEquals("None", ButtonMap.DEFAULT.bind(C_RIGHT, A).keyFor(A).label)
+    }
+
+    @Test
+    fun n64ListsTheRightStick() {
+        val stick = ButtonMapRows.combos("N64").first()
+        assertEquals("C buttons", stick.label)
+        assertEquals("Right stick", stick.keys(ButtonMap.DEFAULT))
+        assertTrue(ButtonMapRows.combos("SFC").none { it.binding == null })
+    }
+
+    @Test
+    fun onlyTheN64ListsCUpAndCRight() {
+        for (tag in listOf("PS", "PS2", "NDS", "3DS", "WII", "WIIU", "GC", "DC", "SFC", "GB")) {
+            assertTrue(ButtonMapRows.rowsFor(tag).none { !it.job.physical }, tag)
+        }
     }
 
     @Test

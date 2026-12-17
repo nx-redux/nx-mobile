@@ -1,5 +1,16 @@
 # TODO list
 
+## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
+
+C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
+stick" row sits under them. Unit-tested; installed on the Nova, not yet checked there.
+
+- [ ] Nova: an N64 game's Button Mapping (in-game menu and Emulator Settings) lists A, B, C-Up, C-Down, C-Left,
+      C-Right, L, R, Z with C-Up and C-Right on None; bind C-Up to R2: R2 is C-Up in game (Mario 64 first-person
+      look), also as a pulled analog trigger; bind C-Right to A: the A row shows None; Reset to default restores.
+- [ ] A game's own mapping with C-Up bound saves and loads (Save for game, relaunch).
+- [ ] Docs (nx-redux-docs): the N64 Button Mapping rows and the right-stick note; release note; reply on #368.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
