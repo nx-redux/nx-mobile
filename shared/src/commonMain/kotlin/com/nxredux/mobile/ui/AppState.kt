@@ -1603,7 +1603,7 @@ class AppState(
         if (!screen.menuPushed) category?.let { menuCategory = it }
         val count = when (screen) {
             is Screen.Games -> screen.entries.size
-            is Screen.Widgets -> screen.items.size + if (screen.edit != null) 1 else 0   // the Add tile
+            is Screen.Widgets -> screen.items.size
             else -> (screen as Screen.Systems).rows.size
         }
         _selection.value = if (at >= 0) ListSelection(at, count).clampedTo(count)
@@ -4643,8 +4643,11 @@ class AppState(
     /** A long press on the Widgets page: Edit, widget [index] selected (null: on empty space, the ring as it was). */
     fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }
 
-    /** A tap on the Widgets page's cell [index] in Edit: that widget selected, or Add widget on the Add tile. */
+    /** A tap on the Widgets page's widget [index] in Edit: that widget selected. */
     fun tapWidget(index: Int) { widgetsUi?.select(index) }
+
+    /** A tap on the Widgets page's floating Add widget button (Edit's). */
+    fun tapAddWidget() { widgetsUi?.addFromEdit() }
 
     /** A tap on the Widgets page's Edit menu item [item] ([WIDGET_MENU]). */
     fun pickWidgetMenuItem(item: Int) { widgetsUi?.pickMenuItem(item) }

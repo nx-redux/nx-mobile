@@ -23,9 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** The Edit menu's items in order ([WidgetEdit.Menu.item]). */
 internal val WIDGET_MENU = listOf("Move", "Size", "Remove")
 
-/** The Add tile's place in the flow while editing: a Half one row tall, after the last widget. */
-private val ADD_TILE = PlacedWidget(-1, "", WidgetWidth.HALF, 1)
-
 /** An app in Add widget: its package [id] and [label], its [widgets] by label, and [icon] the launchable app id its icon is drawn from. */
 data class WidgetApp(val id: String, val label: String, val widgets: List<WidgetProvider>, val icon: String? = null)
 
@@ -36,10 +33,6 @@ internal fun widgetApps(providers: List<WidgetProvider>): List<WidgetApp> =
 
 /** A size as Add widget shows it: the width's label and the rows, `Half × 1`. */
 internal fun widgetSizeText(width: WidgetWidth, rows: Int): String = "${width.label} × $rows"
-
-/** The cells the page lays out on [columns]: [items], then in Edit ([editing]) the Add tile. */
-internal fun widgetPageCells(items: List<PlacedWidget>, columns: Int, editing: Boolean): List<WidgetCell> =
-    flowWidgets(if (editing) items + ADD_TILE else items, columns)
 
 /**
  * The ring's next cell from [from] on the d-pad [button], blocks as [cells] place them: LEFT / RIGHT the neighbour on
@@ -64,8 +57,8 @@ private fun lineBlock(cells: List<WidgetCell>, row: Int, column: Int): Int {
 
 /**
  * The Widgets page's widgets and pad: the stored list ([AppSettings.widgetList], every change saved at once), the ring
- * (the shared selection: [Screen.Widgets.items], one more in Edit for the Add tile) and Edit mode. [onAdd] opens the
- * Add widget screen ([openPicker]), listed through [loader]; [showPage] shows the Widgets tab the menu's own way.
+ * (the shared selection over [Screen.Widgets.items]) and Edit mode. [onAdd] opens the Add widget screen
+ * ([openPicker]), listed through [loader]; [showPage] shows the Widgets tab the menu's own way.
  */
 internal class WidgetsController(
     private val settings: AppSettings,
@@ -116,7 +109,7 @@ internal class WidgetsController(
         when (val edit = s.edit) {
             null -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                    val next = widgetStep(widgetPageCells(s.items, columns, editing = false), at, button)
+                    val next = widgetStep(flowWidgets(s.items, columns), at, button)
                         ?: return button == NxButton.UP || button == NxButton.DOWN
                     selection.value = selection.value.copy(index = next)
                 }
@@ -126,17 +119,19 @@ internal class WidgetsController(
             }
             WidgetEdit.Browse -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                    widgetStep(widgetPageCells(s.items, columns, editing = true), at, button)?.let { selection.value = selection.value.copy(index = it) }
-                NxButton.A -> openCell(s, at)
+                    widgetStep(flowWidgets(s.items, columns), at, button)?.let { selection.value = selection.value.copy(index = it) }
+                NxButton.A -> openMenu(s, at)
+                NxButton.X -> onAdd()
                 NxButton.B -> leaveEdit(s)
                 else -> Unit
             }
             WidgetEdit.Handles -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                    widgetStep(widgetPageCells(s.items, columns, editing = true), at, button)?.let { selection.value = selection.value.copy(index = it) }
+                    widgetStep(flowWidgets(s.items, columns), at, button)?.let { selection.value = selection.value.copy(index = it) }
                     screen.value = s.copy(edit = WidgetEdit.Browse)
                 }
-                NxButton.A -> openCell(s, at)
+                NxButton.A -> openMenu(s, at)
+                NxButton.X -> onAdd()
                 NxButton.B -> screen.value = s.copy(edit = WidgetEdit.Browse)
                 else -> Unit
             }
@@ -174,22 +169,25 @@ internal class WidgetsController(
         if (settings.lockWidgets) return
         if (index != null && index in s.items.indices) return select(s, index)
         if (s.edit != null) return   // the page's own long press under a widget's: the widget selected stays
-        val count = s.items.size + 1
         screen.value = s.copy(edit = WidgetEdit.Browse)
-        selection.value = ListSelection(selection.value.index, count).clampedTo(count)
+        selection.value = selection.value.clampedTo(s.items.size)
     }
 
-    /** A tap on cell [index] in Edit: a widget selected with its handles, the ring on it; the Add tile opens Add widget. */
+    /** A tap on widget [index] in Edit: it is selected with its handles, the ring on it. */
     fun select(index: Int) {
         val s = screen.value as? Screen.Widgets ?: return
         if (s.edit != null) select(s, index)
     }
 
     private fun select(s: Screen.Widgets, index: Int) {
-        val count = s.items.size + 1
-        selection.value = ListSelection(index, count).clampedTo(count)
-        if (index in s.items.indices) screen.value = s.copy(edit = WidgetEdit.Handles)
-        else { screen.value = s.copy(edit = WidgetEdit.Browse); onAdd() }
+        if (index !in s.items.indices) return
+        selection.value = ListSelection(index, s.items.size)
+        screen.value = s.copy(edit = WidgetEdit.Handles)
+    }
+
+    /** The floating Add widget button, shown in every Edit step: Add widget. */
+    fun addFromEdit() {
+        if ((screen.value as? Screen.Widgets)?.edit != null) onAdd()
     }
 
     /** Widget [index] dragged to [width] and [rows], each held to what is offered; its shown width keeps the stored share. */
@@ -240,7 +238,7 @@ internal class WidgetsController(
             else s.items.getOrNull(selection.value.index)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
             Hint(NxButton.Y, "Edit").takeUnless { settings.lockWidgets },
         )
-        WidgetEdit.Browse, WidgetEdit.Handles -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
+        WidgetEdit.Browse, WidgetEdit.Handles -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
         WidgetEdit.Move -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move"))
         WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height"))
@@ -327,7 +325,7 @@ internal class WidgetsController(
             if (fromPicker) return@add pageAgain(WidgetEdit.Browse.takeUnless { settings.lockWidgets }, items.lastIndex)
             (screen.value as? Screen.Widgets)?.let { s ->
                 screen.value = s.copy(items = items)
-                selection.value = ListSelection(selection.value.index, items.size + if (s.edit != null) 1 else 0)
+                selection.value = ListSelection(selection.value.index, items.size)
             }
         }
     }
@@ -345,13 +343,12 @@ internal class WidgetsController(
     private fun pageAgain(edit: WidgetEdit?, ring: Int) {
         showPage()
         val s = screen.value as? Screen.Widgets ?: return
-        val count = s.items.size + if (edit != null) 1 else 0
         screen.value = s.copy(edit = edit)
-        selection.value = ListSelection(ring, count).clampedTo(count)
+        selection.value = ListSelection(ring, s.items.size).clampedTo(s.items.size)
     }
 
-    private fun openCell(s: Screen.Widgets, at: Int) {
-        if (at >= s.items.size) onAdd() else screen.value = s.copy(edit = WidgetEdit.Menu(0))
+    private fun openMenu(s: Screen.Widgets, at: Int) {
+        if (at in s.items.indices) screen.value = s.copy(edit = WidgetEdit.Menu(0))
     }
 
     private fun menuPick(s: Screen.Widgets, item: Int) = when (item) {
@@ -388,11 +385,11 @@ internal class WidgetsController(
         changed(s.copy(edit = WidgetEdit.Browse), items, minOf(at, items.lastIndex).coerceAtLeast(0))
     }
 
-    /** [s] in Edit showing [items], saved, the ring on [at] (the Add tile counted). */
+    /** [s] in Edit showing [items], saved, the ring on [at]. */
     private fun changed(s: Screen.Widgets, items: List<PlacedWidget>, at: Int) {
         save(items)
         screen.value = s.copy(items = items)
-        selection.value = ListSelection(at, items.size + 1)
+        selection.value = ListSelection(at, items.size)
     }
 
     private fun save(items: List<PlacedWidget>) { settings.widgetList = WidgetList.encode(items) }

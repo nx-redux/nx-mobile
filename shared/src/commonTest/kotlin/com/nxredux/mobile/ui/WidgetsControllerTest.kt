@@ -146,9 +146,8 @@ class WidgetsControllerTest {
         st.openPage()
         st.press(NxButton.Y)
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(0, 3), st.selection.value)
-        st.press(NxButton.DOWN)
-        assertEquals(2, st.ring())   // the Add tile, after the last widget
+        assertEquals(ListSelection(0, 2), st.selection.value)
+        st.press(NxButton.RIGHT)
         st.press(NxButton.B)
         assertNull(st.page().edit)
         assertEquals(ListSelection(1, 2), st.selection.value)
@@ -177,12 +176,12 @@ class WidgetsControllerTest {
         st.press(NxButton.Y, NxButton.RIGHT)
         st.onForeground()
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 4), st.selection.value)
+        assertEquals(ListSelection(1, 3), st.selection.value)
         st.press(NxButton.A, NxButton.DOWN, NxButton.A)
         assertEquals(WidgetEdit.Size, st.page().edit)
         st.onForeground()
         assertEquals(WidgetEdit.Size, st.page().edit)
-        assertEquals(ListSelection(1, 4), st.selection.value)
+        assertEquals(ListSelection(1, 3), st.selection.value)
         st.press(NxButton.RIGHT)
         assertEquals(WidgetWidth.FULL, st.page().items[1].width)
     }
@@ -224,12 +223,12 @@ class WidgetsControllerTest {
         assertEquals(listOf(1, 3), st.ids())
         assertEquals(listOf(2), host.removed)
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 3), st.selection.value)   // on widget 3, the one after it
+        assertEquals(ListSelection(1, 2), st.selection.value)   // on widget 3, the one after it
         st.press(NxButton.A, NxButton.UP)   // Menu wraps: UP from Move is Remove
         assertEquals(WidgetEdit.Menu(2), st.page().edit)
         st.press(NxButton.A)
         assertEquals(listOf(1), st.ids())
-        assertEquals(ListSelection(0, 2), st.selection.value)   // the last one gone: the one before it
+        assertEquals(ListSelection(0, 1), st.selection.value)   // the last one gone: the one before it
     }
 
     @Test fun every_change_is_saved() = runTest {
@@ -259,7 +258,7 @@ class WidgetsControllerTest {
         st.press(NxButton.Y)
         st.tapWidget(1)
         assertEquals(WidgetEdit.Handles, st.page().edit)   // no menu
-        assertEquals(ListSelection(1, 4), st.selection.value)
+        assertEquals(ListSelection(1, 3), st.selection.value)
         st.tapWidget(2)
         assertEquals(WidgetEdit.Handles, st.page().edit)
         assertEquals(2, st.ring())
@@ -274,7 +273,7 @@ class WidgetsControllerTest {
         st.press(NxButton.RIGHT)
         st.longPressWidget(0)
         assertEquals(WidgetEdit.Handles, st.page().edit)
-        assertEquals(ListSelection(0, 3), st.selection.value)
+        assertEquals(ListSelection(0, 2), st.selection.value)
         st.longPressWidget(null)   // the page's long press under the widget's: the selection stays
         assertEquals(WidgetEdit.Handles, st.page().edit)
         st.widgetEditDone()
@@ -342,7 +341,7 @@ class WidgetsControllerTest {
         assertEquals(listOf(1, 3), settings.stored().map { it.id })
         assertEquals(listOf(2), host.removed)
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 3), st.selection.value)
+        assertEquals(ListSelection(1, 2), st.selection.value)
     }
 
     @Test fun the_pad_still_edits_through_the_menu() = runTest {
@@ -350,7 +349,7 @@ class WidgetsControllerTest {
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.longPressWidget(0)
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
         st.press(NxButton.A)
         assertEquals(WidgetEdit.Menu(0), st.page().edit)
         assertEquals(0, st.ring())
@@ -370,7 +369,7 @@ class WidgetsControllerTest {
         st.longPressWidget(1)
         st.onForeground()
         assertEquals(WidgetEdit.Handles, st.page().edit)
-        assertEquals(ListSelection(1, 4), st.selection.value)
+        assertEquals(ListSelection(1, 3), st.selection.value)
         assertTrue(st.back()); assertEquals(WidgetEdit.Browse, st.page().edit)
         assertTrue(st.back()); assertNull(st.page().edit)
     }
@@ -395,17 +394,44 @@ class WidgetsControllerTest {
         assertEquals(listOf(1, 3), st.ids())
     }
 
-    @Test fun a_tap_on_the_add_tile_opens_add() = runTest {
-        val settings = MemorySettings().apply { showWidgetsPage = true; widgetList = WidgetList.encode(listOf(w(1))) }
-        var adds = 0
-        val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0), listOf(w(1))))
-        val selection = MutableStateFlow(ListSelection(0, 1))
-        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection, ScreenLoader(this), showPage = {}) { adds++ }
-        c.enterEdit(0)
-        c.select(1)
-        assertEquals(1, adds)
-        assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
-        assertEquals(1, selection.value.index)
+    @Test fun in_edit_x_opens_add_widget() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.press(NxButton.X)
+        assertNull(st.page().edit)   // outside Edit X is the menu's, as before
+        st.press(NxButton.Y, NxButton.X)   // Browse
+        assertIs<Screen.WidgetPicker>(st.screen.value)
+        st.press(NxButton.B)
+        st.tapWidget(1)   // Handles
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        st.press(NxButton.X)
+        assertIs<Screen.WidgetPicker>(st.screen.value)
+        st.press(NxButton.B)
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        for (step in listOf(listOf(NxButton.A), listOf(NxButton.A, NxButton.A), listOf(NxButton.A, NxButton.DOWN, NxButton.A))) {
+            st.widgetEditDone(); st.press(NxButton.Y)
+            st.press(*step.toTypedArray())   // Menu, Move, Size
+            val page = st.page()
+            st.press(NxButton.X)
+            assertEquals(page, st.page())
+        }
+        // The floating button opens it from any step.
+        st.tapAddWidget()
+        assertIs<Screen.WidgetPicker>(st.screen.value)
+    }
+
+    @Test fun edit_has_no_add_tile_stop() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(2, 160f)
+        st.press(NxButton.Y)
+        assertEquals(ListSelection(0, 2), st.selection.value)
+        st.press(NxButton.RIGHT, NxButton.RIGHT, NxButton.DOWN)
+        assertEquals(ListSelection(1, 2), st.selection.value)   // past the last widget: stays on it
+        st.press(NxButton.A)
+        assertEquals(WidgetEdit.Menu(0), st.page().edit)
     }
 
     @Test fun the_page_has_no_hidden_tab_menu() = runTest {
@@ -447,8 +473,10 @@ class WidgetsControllerTest {
         assertTrue(c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false))
         assertEquals(1, adds)
         c.enterEdit(null)
-        assertEquals(ListSelection(0, 1), selection.value)
-        c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false)   // A on the Add tile
+        assertEquals(ListSelection(0, 0), selection.value)
+        c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false)   // in Edit A has no widget to act on
+        assertEquals(1, adds)
+        c.onButton(screen.value as Screen.Widgets, NxButton.X, repeat = false)
         assertEquals(2, adds)
         assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
     }
@@ -459,7 +487,7 @@ class WidgetsControllerTest {
         st.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Edit")), st.widgetHints(st.page()))
         st.press(NxButton.Y)
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
         st.press(NxButton.A)
         assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
         st.press(NxButton.A)
@@ -471,6 +499,18 @@ class WidgetsControllerTest {
         val empty = state(MemorySettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
         empty.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
+    }
+
+    @Test fun hints_in_edit_offer_x_add_widget() = runTest {
+        val items = arrayOf(w(1))
+        val st = state(settingsWith(*items), hostFor(*items), Launcher())
+        st.openPage()
+        st.press(NxButton.Y)   // Browse
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        st.tapWidget(0)   // Handles
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        st.press(NxButton.A)   // Menu: no X
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
     }
 
     @Test fun listening_follows_the_setting() = runTest {

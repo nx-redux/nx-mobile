@@ -69,12 +69,10 @@ class WidgetPickerTest {
     private fun AppState.ring() = selection.value.index
     private fun AppState.press(vararg buttons: NxButton) = buttons.forEach { onButton(it) }
 
-    /** The page with [stored] on it, in Edit, the ring on the Add tile, then A: the picker. */
-    private fun TestScope.pickerFromAddTile(settings: MemorySettings, host: FakeWidgetHost): AppState {
+    /** The page with [stored] on it, in Edit, the ring on its first widget, then X: the picker. */
+    private fun TestScope.pickerFromEdit(settings: MemorySettings, host: FakeWidgetHost): AppState {
         val st = state(settings, host)
-        st.press(NxButton.L1, NxButton.Y)
-        st.select(st.page().items.size)
-        st.press(NxButton.A)
+        st.press(NxButton.L1, NxButton.Y, NxButton.X)
         st.picker()
         return st
     }
@@ -95,7 +93,7 @@ class WidgetPickerTest {
         assertEquals(listOf(PickerItem.App(0), PickerItem.App(1), PickerItem.App(2)), pickerItems(listed, null))
 
         val host = hostWith(notes, clock, weather, alarm).apply { apps = listOf(alarm, clock).associate { it.provider to "com.clock/.Main" } }
-        val st = pickerFromAddTile(settingsWith(stored), host)
+        val st = pickerFromEdit(settingsWith(stored), host)
         val s = st.picker()
         assertEquals(listOf("Alpha Weather", "Clock", "notes"), s.apps.map { it.label })
         assertEquals(listOf(1, 2, 1), s.apps.map { it.widgets.size })   // the count at each row's end
@@ -108,7 +106,7 @@ class WidgetPickerTest {
     }
 
     @Test fun opening_an_app_shows_its_widgets_under_its_row_and_closes_the_other() = runTest {
-        val st = pickerFromAddTile(settingsWith(stored), hostWith(notes, clock, weather, alarm))
+        val st = pickerFromEdit(settingsWith(stored), hostWith(notes, clock, weather, alarm))
         st.press(NxButton.DOWN, NxButton.A)   // Clock
         assertEquals(1, st.picker().open)
         assertEquals(
@@ -163,7 +161,7 @@ class WidgetPickerTest {
     @Test fun a_on_a_tile_adds_it() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(notes, clock, alarm).apply { nextAdd = 42 }
-        val st = pickerFromAddTile(settings, host)
+        val st = pickerFromEdit(settings, host)
         st.press(NxButton.A, NxButton.DOWN, NxButton.RIGHT)   // Clock open, its Clock (after Alarm)
         assertEquals(PickerItem.Widget(0, 1), pickerItems(st.picker().apps, st.picker().open)[st.ring()])
         st.press(NxButton.A)
@@ -173,7 +171,7 @@ class WidgetPickerTest {
 
     @Test fun b_closes_the_open_app_then_leaves() = runTest {
         val settings = settingsWith(stored)
-        val st = pickerFromAddTile(settings, hostWith(notes, clock, alarm))
+        val st = pickerFromEdit(settings, hostWith(notes, clock, alarm))
         st.press(NxButton.A, NxButton.DOWN, NxButton.B)   // from a tile
         assertNull(st.picker().open)
         assertEquals(ListSelection(0, 2), st.selection.value)   // on Clock's row
@@ -183,17 +181,17 @@ class WidgetPickerTest {
         st.press(NxButton.B)
         assertEquals(WidgetEdit.Browse, st.page().edit)
         assertEquals(listOf(stored), st.page().items)
-        assertEquals(ListSelection(1, 2), st.selection.value)   // on the Add tile
+        assertEquals(ListSelection(0, 1), st.selection.value)   // the ring where it was
 
         // System Back, one step at a time.
-        st.press(NxButton.A, NxButton.A, NxButton.DOWN)
+        st.press(NxButton.X, NxButton.A, NxButton.DOWN)
         st.picker()
         assertTrue(st.back())
         assertNull(st.picker().open)
         assertEquals(0, st.ring())
         assertTrue(st.back())
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(1, st.ring())
+        assertEquals(ListSelection(0, 1), st.selection.value)
         assertEquals(listOf(stored), WidgetList.decode(settings.widgetList))
 
         // From the empty page: back to it as it was, not in Edit.
@@ -208,7 +206,7 @@ class WidgetPickerTest {
     @Test fun picking_a_widget_adds_it_at_the_end_with_its_first_size() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(clock, alarm).apply { nextAdd = 42 }
-        val st = pickerFromAddTile(settings, host)
+        val st = pickerFromEdit(settings, host)
         st.onWidgetColumns(2, 150f)
         st.press(NxButton.A)
         assertEquals(listOf(alarm, clock), st.picker().apps[0].widgets)
@@ -219,14 +217,14 @@ class WidgetPickerTest {
         assertEquals(listOf(stored, added), st.page().items)
         assertEquals(listOf(stored, added), WidgetList.decode(settings.widgetList))
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 3), st.selection.value)   // the ring on it, the Add tile after it
+        assertEquals(ListSelection(1, 2), st.selection.value)   // the ring on it: items.lastIndex
         assertEquals("Full × 2", st.widgetFirstSize(clock).let { (w, r) -> widgetSizeText(w, r) })
     }
 
     @Test fun before_the_page_lays_out_a_new_widget_is_a_half_one_row_tall() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(weather).apply { nextAdd = 43 }
-        val st = pickerFromAddTile(settings, host)
+        val st = pickerFromEdit(settings, host)
         assertEquals("Half × 1", st.widgetFirstSize(weather).let { (w, r) -> widgetSizeText(w, r) })
         st.press(NxButton.A, NxButton.DOWN, NxButton.A)
         assertEquals(PlacedWidget(43, weather.provider, WidgetWidth.HALF, 1), st.page().items.last())
@@ -236,12 +234,12 @@ class WidgetPickerTest {
         val settings = settingsWith(stored)
         val host = hostWith(clock)   // nextAdd null: refused or cancelled
         val st = state(settings, host)
-        st.press(NxButton.L1, NxButton.Y, NxButton.RIGHT)
+        st.press(NxButton.L1, NxButton.Y)
         val page = st.page()
         val ring = st.selection.value
-        assertEquals(ListSelection(1, 2), ring)   // the Add tile
+        assertEquals(ListSelection(0, 1), ring)
         val before = settings.widgetList
-        st.press(NxButton.A, NxButton.A, NxButton.DOWN, NxButton.A)
+        st.press(NxButton.X, NxButton.A, NxButton.DOWN, NxButton.A)
         assertTrue(host.known == mutableSetOf(stored.id))
         assertEquals(page, st.page())
         assertEquals(ring, st.selection.value)
@@ -259,14 +257,14 @@ class WidgetPickerTest {
     @Test fun an_add_that_lands_after_leaving_the_picker_reaches_the_page() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(clock).apply { nextAdd = 42; deferAdd = true }
-        val st = pickerFromAddTile(settings, host)
+        val st = pickerFromEdit(settings, host)
         st.press(NxButton.A, NxButton.DOWN, NxButton.A)   // Clock's widget: the platform has not answered yet
         st.press(NxButton.B, NxButton.B)
         assertEquals(listOf(stored), st.page().items)
         host.finishAdd()
         val added = PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)
         assertEquals(listOf(stored, added), st.page().items)
-        assertEquals(ListSelection(1, 3), st.selection.value)   // the ring kept, the Add tile counted
+        assertEquals(ListSelection(0, 2), st.selection.value)   // the ring kept
         st.select(0)
         st.press(NxButton.A, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Remove the old widget
         assertEquals(listOf(added), st.page().items)
@@ -275,16 +273,16 @@ class WidgetPickerTest {
 
     @Test fun back_from_the_picker_shows_the_tabs_as_they_are_now() = runTest {
         val settings = settingsWith(stored)
-        val st = pickerFromAddTile(settings, hostWith(clock))
+        val st = pickerFromEdit(settings, hostWith(clock))
         settings.showGamesTab = false
         st.press(NxButton.B)
         assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.TOOLS), st.page().tabBar.categories)
         assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 2), st.selection.value)   // on the Add tile
+        assertEquals(ListSelection(0, 1), st.selection.value)   // the ring where it was
     }
 
     @Test fun the_page_gone_while_the_picker_is_up_returns_to_home() = runTest {
-        val st = pickerFromAddTile(settingsWith(stored), hostWith(clock))
+        val st = pickerFromEdit(settingsWith(stored), hostWith(clock))
         st.onMenuOnSecondChanged(true)
         st.press(NxButton.B)
         assertIs<Screen.Systems>(st.screen.value)
@@ -293,7 +291,7 @@ class WidgetPickerTest {
         // An add that lands then is kept, the menu on Home.
         val settings = settingsWith(stored)
         val host = hostWith(clock).apply { nextAdd = 42 }
-        val st2 = pickerFromAddTile(settings, host)
+        val st2 = pickerFromEdit(settings, host)
         st2.onMenuOnSecondChanged(true)
         st2.press(NxButton.A, NxButton.DOWN, NxButton.A)
         assertIs<Screen.Systems>(st2.screen.value)
@@ -304,7 +302,7 @@ class WidgetPickerTest {
     @Test fun a_second_pick_while_an_add_is_under_way_is_ignored() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(clock).apply { nextAdd = 42; deferAdd = true }
-        val st = pickerFromAddTile(settings, host)
+        val st = pickerFromEdit(settings, host)
         st.press(NxButton.A, NxButton.DOWN, NxButton.A, NxButton.A)
         assertEquals(listOf(clock.provider), host.adds)
         host.finishAdd()
@@ -313,7 +311,7 @@ class WidgetPickerTest {
     }
 
     @Test fun no_apps_offer_widgets_shows_an_empty_note() = runTest {
-        val st = pickerFromAddTile(settingsWith(stored), hostWith())
+        val st = pickerFromEdit(settingsWith(stored), hostWith())
         assertEquals(emptyList(), st.picker().apps)
         assertEquals("No installed app offers widgets.", WIDGET_PICKER_EMPTY.text)
         st.press(NxButton.A)
@@ -322,16 +320,17 @@ class WidgetPickerTest {
         assertEquals(WidgetEdit.Browse, st.page().edit)
     }
 
-    @Test fun a_on_the_empty_page_and_on_the_add_tile_open_the_picker() = runTest {
+    @Test fun a_on_the_empty_page_and_x_or_the_floating_button_in_edit_open_the_picker() = runTest {
         val st = state(MemorySettings().apply { showWidgetsPage = true }, hostWith(clock))
         st.press(NxButton.L1, NxButton.A)
         assertEquals(listOf("Clock"), st.picker().apps.map { it.label })
         st.press(NxButton.B)
         assertNull(st.page().edit)
-        st.press(NxButton.Y, NxButton.A)   // Edit: the ring on the Add tile
+        st.press(NxButton.Y, NxButton.X)   // Edit with no widgets
         st.picker()
         st.press(NxButton.B)
-        st.tapWidget(0)   // a tap on the Add tile
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.tapAddWidget()   // the floating button
         st.picker()
     }
 

@@ -87,6 +87,7 @@ import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.cellAt
+import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.rowsForDrag
 import com.nxredux.mobile.widgets.span
 import com.nxredux.mobile.widgets.widgetColumns
@@ -131,12 +132,13 @@ private val LIFT = 12.dp
 /** How near the page's top or bottom a carried widget's finger scrolls it, and the most it scrolls a frame. */
 private val AUTO_SCROLL_EDGE = 56.dp
 private val AUTO_SCROLL_STEP = 12.dp
-/** The Add tile's key beside the widgets' ids, which are never negative. */
-private const val ADD_TILE_KEY = -1
+/** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the flow's last line. */
+private val ADD_BUTTON = 56.dp
+private val ADD_BUTTON_GAP = 12.dp
 
 /**
  * The main menu's Widgets page ([Screen.Widgets]): no top row, the widgets ([WidgetFlow]) taking its room, a sideways
- * swipe moving between the tabs on them (not in Edit), Edit's menu, and the bottom row's hints.
+ * swipe moving between the tabs on them (not in Edit), Edit's Add widget button and menu, and the bottom row's hints.
  */
 @Composable
 internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<ListSelection>) {
@@ -157,6 +159,10 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 val at = selection.value.index   // A's hint follows the ring's widget
                 remember(s, at) { state.widgetHints(s) }
             }
+            if (s.edit != null) AddWidgetButton(
+                state::tapAddWidget,
+                Modifier.align(Alignment.BottomEnd).padding(end = nxPageInset().end, bottom = menuEdge() + menuBarHeight() + ADD_BUTTON_GAP),
+            )
             (s.edit as? WidgetEdit.Menu)?.let { m ->
                 NxSettingPicker("Widget", WIDGET_MENU, current = -1, cursor = m.item, onPick = state::pickWidgetMenuItem, onDismiss = state::widgetEditDone)
             }
@@ -165,11 +171,11 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 }
 
 /**
- * The widgets where [widgetPageCells] flows them (the pad's own blocks), on the page inset, scrolling under the standard
+ * The widgets where [flowWidgets] flows them (the pad's own blocks), on the page inset, scrolling under the standard
  * fade. Only the page showing draws live widgets; a neighbour draws plain cards in their cells, so each widget has one
  * view. [ring]: the selection's ring shows, its widget kept in view. A long press anywhere enters Edit (locked, nothing:
  * the touch is the widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing.
- * Nothing to show: the Add widget button. A widget being dragged ([WidgetDrags]) is drawn where the drag has it, above
+ * Nothing to show: the Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it, above
  * the others, the rest flowing under it.
  */
 @Composable
@@ -186,9 +192,9 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
         val columns = widgetColumns(maxWidth.value)
         val cellW = widgetCellWidth((maxWidth - inset.start - inset.end).value, columns)
         LaunchedEffect(columns, cellW, showing) { if (showing) state.onWidgetColumns(columns, cellW) }
-        val cells = remember(s.items, columns, editing) { widgetPageCells(s.items, columns, editing) }
+        val cells = remember(s.items, columns) { flowWidgets(s.items, columns) }
         if (cells.isEmpty()) {
-            WidgetsEmpty(state::onButton)
+            WidgetsEmpty(state::onButton, button = !editing)
             return@BoxWithConstraints
         }
         val host = state.widgetHost.takeIf { showing }
@@ -199,14 +205,14 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
         SideEffect { drags.measure(columns, cellW, density) }
         val dragged = drags.now
         dragged?.let { AutoScroll(drags, it, scroll) }
-        val ids = cells.map { s.items.getOrNull(it.index)?.id ?: ADD_TILE_KEY }
+        val ids = cells.map { s.items[it.index].id }
         Layout(
             content = {
                 cells.forEachIndexed { i, c ->
                     key(ids[i]) {
                         val lit by remember(c.index, lights) { derivedStateOf { lights && selection.value.index == c.index } }
                         val held = dragged?.takeIf { it.id == ids[i] }
-                        WidgetBlock(state, host, s.items.getOrNull(c.index), c.index, widgetBounds(c, cellW), lit, s.edit, showing, drags, held?.part)
+                        WidgetBlock(state, host, s.items[c.index], c.index, widgetBounds(c, cellW), lit, s.edit, showing, drags, held?.part)
                     }
                 }
             },
@@ -222,10 +228,10 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                     else Constraints.fixed(rects[i].width.roundToPx(), rects[i].height.roundToPx()),
                 )
             }
-            // At least the page's height: a shorter flow is centred in its minimum, so the cells would move with the Add tile.
-            // In Edit, room below the last line for its bottom handle's outer half, which the flow's clip would cut.
-            val handleRoom = if (editing) (HANDLE_TOUCH / 2).roundToPx() else 0
-            layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + handleRoom, constraints.minHeight)) {
+            // At least the page's height: a shorter flow would be centred in its minimum. In Edit, room below the last line
+            // for its bottom handle's outer half, which the flow's clip would cut, and to scroll both clear of the Add button.
+            val editRoom = if (editing) (HANDLE_TOUCH / 2 + ADD_BUTTON_GAP + ADD_BUTTON).roundToPx() else 0
+            layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + editRoom, constraints.minHeight)) {
                 placeables.forEachIndexed { i, p ->
                     val at = held?.takeIf { it.id == ids[i] }?.let { drags.place(it) }
                     if (at != null) p.place(at.x.roundToInt(), at.y.roundToInt(), zIndex = 1f)
@@ -261,8 +267,7 @@ private fun AutoScroll(drags: WidgetDrags, drag: WidgetDrag, scroll: ScrollState
 }
 
 /**
- * The flow's cell [index] at [bounds]: widget [item] live through [host] (a plain card without one), or the Add tile
- * (null). [lit]: Home Grid's ring on it, scrolled clear of the fades. Out of Edit the widget takes its own taps and drags,
+ * The flow's cell [index] at [bounds]: widget [item] live through [host] (a plain card without one). [lit]: Home Grid's ring on it, scrolled clear of the fades. Out of Edit the widget takes its own taps and drags,
  * a long press selecting it in Edit (the same touch dragging it on); in Edit ([edit]) it is dimmed under a veil that
  * takes its taps (selecting it) and, selected, its drags (moving it). The selected widget wears its resize handles and
  * remove button ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it
@@ -271,7 +276,7 @@ private fun AutoScroll(drags: WidgetDrags, drag: WidgetDrag, scroll: ScrollState
  */
 @Composable
 private fun WidgetBlock(
-    state: AppState, host: WidgetHost?, item: PlacedWidget?, index: Int, bounds: DpRect, lit: Boolean, edit: WidgetEdit?,
+    state: AppState, host: WidgetHost?, item: PlacedWidget, index: Int, bounds: DpRect, lit: Boolean, edit: WidgetEdit?,
     showing: Boolean, drags: WidgetDrags, held: DragPart?,
 ) {
     val colors = LocalNxColors.current
@@ -288,30 +293,27 @@ private fun WidgetBlock(
     val step by rememberUpdatedState(edit)
     val selected by rememberUpdatedState(lit && edit == WidgetEdit.Handles)
     val tap = { state.tapWidget(at) }
-    val id = item?.id ?: ADD_TILE_KEY
+    val id = item.id
     Box(
         Modifier.zIndex(if (lit && edit != null) 1f else 0f).bringIntoViewRequester(inView).homeFrame(lit, WIDGET_CORNER, bare = edit == null)
             .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, WIDGET_SHAPE, clip = false) else Modifier)
             .then(
-                if (showing && item != null) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
+                if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
                 else Modifier,
             ),
     ) {
         // Against the frame's fixed edge: a left drag keeps the right one.
         val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
         Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
-            when {
-                item == null -> AddTile(Modifier.fillMaxSize().clickable(enabled = showing, onClick = tap))
-                host != null -> host.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
-                else -> Box(Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.pictureGround))
-            }
-            if (edit != null && item != null) Box(
+            if (host != null) host.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
+            else Box(Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.pictureGround))
+            if (edit != null) Box(
                 Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.background.copy(alpha = EDIT_DIM))   // role: Edit's veil
                     .dragsOf(id, DragPart.BODY, drags) { selected }
                     .pointerInput(id) { detectTapGestures { tap() } },
             )
         }
-        if (!lit || item == null || !showing) return@Box
+        if (!lit || !showing) return@Box
         when (edit) {
             WidgetEdit.Handles -> {
                 HANDLES.forEach { part -> EditHandle(part, Modifier.dragsOf(id, part, drags) { selected }) }
@@ -363,7 +365,7 @@ private class WidgetDrags(private val state: AppState) {
         val items = items()
         val at = items.indexOfFirst { it.id == id }
         if (at < 0 || cellW <= 0f) return
-        val r = widgetBounds(widgetPageCells(items, columns, editing = true)[at], cellW)
+        val r = widgetBounds(flowWidgets(items, columns)[at], cellW)
         now = WidgetDrag(id, part, Offset(r.left.value, r.top.value) * density, Size(r.width.value, r.height.value) * density, grab)
     }
 
@@ -410,7 +412,7 @@ private class WidgetDrags(private val state: AppState) {
             DragPart.BOTTOM -> state.resizeWidget(at, w.width, rowsForDrag(frame.height / density, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat()))
             DragPart.BODY -> {
                 val centre = (d.origin + d.shift) / density + Offset(frame.width, frame.height) / (2 * density)
-                val cells = widgetPageCells(items, columns, editing = true).take(items.size)
+                val cells = flowWidgets(items, columns)
                 val under = cellAt(cells, centre.x, centre.y, cellW, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat())?.let { items[it].id }
                 if (under == d.over) return
                 d.over = under
@@ -519,22 +521,27 @@ private fun BoxScope.RemoveButton(onTap: () -> Unit) {
     }
 }
 
-/** Edit's Add tile: a card the size of a one-row Half widget. */
+/** Edit's Add widget button: a round `+` in the accent, floating over the flow. */
 @Composable
-private fun AddTile(modifier: Modifier) {
+private fun AddWidgetButton(onTap: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
-    Box(modifier.clip(WIDGET_SHAPE).background(colors.pictureGround), contentAlignment = Alignment.Center) {
-        Text("+ Add widget", color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1)
+    Box(modifier.size(ADD_BUTTON).clip(CircleShape).background(colors.accent).clickable(onClick = onTap), contentAlignment = Alignment.Center) {
+        Text("+", color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText() * 2, maxLines = 1)
     }
 }
 
-/** No widgets: the Add widget button (A's, so a tap and the pad do the same) over one line saying where widgets come from. */
+/**
+ * No widgets: the Add widget button (A's, so a tap and the pad do the same; [button] false in Edit, which has its
+ * floating one) over one line saying where widgets come from.
+ */
 @Composable
-private fun WidgetsEmpty(onButton: (NxButton) -> Unit) {
+private fun WidgetsEmpty(onButton: (NxButton) -> Unit, button: Boolean) {
     val colors = LocalNxColors.current
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        NxTouchButtons(listOf(FooterAction(NxButton.A, "Add widget", primary = true)), onButton)
-        Spacer(Modifier.height(12.dp))
+        if (button) {
+            NxTouchButtons(listOf(FooterAction(NxButton.A, "Add widget", primary = true)), onButton)
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             "Add widgets from the apps installed on this device.",
             color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalText(), textAlign = TextAlign.Center,
