@@ -46,6 +46,21 @@ Hold Turbo button. Docs: nx-redux-docs #123.
 - [ ] The in-game Turbo page's touch hint names Y by the pad's cap (TB DEFAULT on Game Boy).
 - [ ] Next branch: a Shortcuts page in Emulator Settings.
 
+## PPSSPP 2.0.1 (chore/ppsspp-2.0.1): matching changes owed
+
+Checked on the Nova against a v2.0 build from the same states: Tekken 6, GTA Vice City Stories and Patapon 2 auto
+states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU load and the same frame
+rates as v2.0. The four patches apply unchanged and the option table is the same.
+
+- [ ] Cheats kept at once (0011) and a Rendering Resolution change on Vulkan (0013), by hand in a game.
+- [ ] PSP link over the Wi-Fi and the cable (`psp_cable.py`, Nova + Fold): upstream changed the ad hoc files under
+      0012 and 0014.
+- [ ] Audio by ear: v2.0.1 mixes SAS audio on the emulation thread.
+- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR.
+- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` from the bump worktree once merged.
+- [ ] Mobile release note at the next release: PPSSPP 2.0.1 (phone slowdowns of 2.0 fixed, older cheats and
+      RetroAchievements work again, shader caches kept, game fixes).
+
 ## Core bumps later (from the 2026-12-15 scan)
 
 Each is evaluated again at bump time against the head then current, one PR each plus the matching nx-redux PR.
