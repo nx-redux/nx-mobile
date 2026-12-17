@@ -1,0 +1,313 @@
+package com.nxredux.mobile.ui
+
+import androidx.compose.ui.graphics.ImageBitmap
+import com.nxredux.mobile.launcher.AppLauncher
+import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.storage.SaveFormat
+import com.nxredux.mobile.storage.StateFormat
+import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.widgets.FakeWidgetHost
+import com.nxredux.mobile.widgets.PlacedWidget
+import com.nxredux.mobile.widgets.WidgetList
+import com.nxredux.mobile.widgets.WidgetWidth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The Widgets page's pad: moves between widgets as blocks, A opens a widget's app, Y's Edit mode, the stored list. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class WidgetsControllerTest {
+    private class MemorySettings : FakeAppSettings(ContentRef("Home"), padSkin = false, gameListStyle = MenuStyle.LIST) {
+        override var debugLog = false
+        override var secondScreen = true
+        override var pauseWhenUnfocused = true
+        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
+        override var saveFormat = SaveFormat.DEFAULT
+        override var stateFormat = StateFormat.DEFAULT
+        override var useExtractedFileName = false
+        override var allFilesAsked = false
+        override var onboardingDone: Boolean? = true
+        override var onboardingStep: String? = null
+        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
+        override var showGamesTab = true
+    }
+
+    private class Launcher : AppLauncher {
+        val launched = mutableListOf<String>()
+        override suspend fun installedApps() = emptyList<com.nxredux.mobile.launcher.InstalledApp>()
+        override fun label(id: String): String? = null
+        override suspend fun icon(id: String): ImageBitmap? = null
+        override fun launch(id: String): Boolean { launched += id; return true }
+        override fun isHome() = false
+        override fun setHome(on: Boolean) {}
+    }
+
+    private val source = FakeRomsSource(
+        dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb")),
+    )
+
+    private fun w(id: Int, width: WidgetWidth = WidgetWidth.HALF, rows: Int = 1) = PlacedWidget(id, "app.$id/.W", width, rows)
+
+    /** The page on, [stored] saved, every stored widget known to the host and belonging to its app. */
+    private fun settingsWith(vararg stored: PlacedWidget) = MemorySettings().apply {
+        showWidgetsPage = true
+        widgetList = WidgetList.encode(stored.toList())
+    }
+
+    private fun hostFor(vararg stored: PlacedWidget) =
+        FakeWidgetHost(stored.map { it.id }.toMutableSet(), stored.associate { it.provider to "app.${it.id}" })
+
+    private fun TestScope.state(settings: MemorySettings, host: FakeWidgetHost, launcher: AppLauncher? = null) = AppState(
+        AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, widgets = host),
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+    ).also { it.load() }
+
+    private fun AppState.page() = assertIs<Screen.Widgets>(screen.value)
+    private fun AppState.ring() = selection.value.index
+    private fun AppState.ids() = page().items.map { it.id }
+    private fun AppState.openPage() { onButton(NxButton.L1); page() }
+    private fun AppState.press(vararg buttons: NxButton) = buttons.forEach { onButton(it) }
+    private fun MemorySettings.stored() = WidgetList.decode(widgetList)
+
+    @Test fun open_prunes_widgets_the_host_no_longer_knows() = runTest {
+        val settings = settingsWith(w(1), w(2), w(3))
+        val host = hostFor(w(1), w(2), w(3)).apply { known -= 2 }
+        val st = state(settings, host)
+        st.openPage()
+        assertEquals(listOf(1, 3), st.ids())
+        assertEquals(listOf(2), host.removed)
+        assertEquals(listOf(1, 3), settings.stored().map { it.id })
+    }
+
+    @Test fun dpad_moves_between_widgets_as_blocks() = runTest {
+        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(2, 160f)
+        assertEquals(0, st.ring())
+        st.press(NxButton.RIGHT); assertEquals(1, st.ring())
+        st.press(NxButton.DOWN); assertEquals(2, st.ring())
+        st.press(NxButton.UP); assertEquals(0, st.ring())   // the widget above the ring's left column
+        st.press(NxButton.UP); assertEquals(0, st.ring())   // the first line: nowhere to go
+        st.press(NxButton.DOWN, NxButton.DOWN); assertEquals(2, st.ring())   // the last line: stays
+        st.page()
+    }
+
+    @Test fun left_and_right_past_the_edge_change_page() = runTest {
+        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onButton(NxButton.LEFT, repeat = true)
+        st.page()   // a held key's repeat stays
+        st.press(NxButton.LEFT)
+        assertEquals(MenuCategory.TOOLS, st.screen.value.menuTab)
+        st.press(NxButton.R1)
+        st.press(NxButton.RIGHT)
+        assertEquals(1, st.ring())
+        st.onButton(NxButton.RIGHT, repeat = true)
+        assertEquals(1, st.ring())
+        st.page()
+        st.press(NxButton.RIGHT)
+        assertEquals(MenuCategory.HOME, st.screen.value.menuTab)
+    }
+
+    @Test fun a_opens_the_widgets_app() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val launcher = Launcher()
+        val host = hostFor(*items).apply { apps = mapOf(w(1).provider to "app.1") }   // widget 2's app has no launcher entry
+        val st = state(settingsWith(*items), host, launcher)
+        st.openPage()
+        st.press(NxButton.A)
+        assertEquals(listOf(host.appOf(w(1).provider)), launcher.launched)
+        assertTrue(st.widgetHints(st.page()).any { it.button == NxButton.A })
+        st.press(NxButton.RIGHT, NxButton.A)
+        assertEquals(listOf("app.1"), launcher.launched)
+        assertTrue(st.widgetHints(st.page()).none { it.button == NxButton.A })
+    }
+
+    @Test fun y_enters_edit_and_b_leaves() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.press(NxButton.Y)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(0, 3), st.selection.value)
+        st.press(NxButton.DOWN)
+        assertEquals(2, st.ring())   // the Add tile, after the last widget
+        st.press(NxButton.B)
+        assertNull(st.page().edit)
+        assertEquals(ListSelection(1, 2), st.selection.value)
+    }
+
+    @Test fun page_changes_are_off_in_edit() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        assertEquals(st.page().tabBar.categories to 0, pagedTabs(st.page()))
+        st.press(NxButton.Y)
+        assertNull(pagedTabs(st.page()))   // the pager builds no neighbour pages to slide to
+        st.press(NxButton.L1, NxButton.R1, NxButton.LEFT)
+        st.swipeTab(-1); st.swipeTab(1)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(0, st.ring())
+        st.press(NxButton.RIGHT, NxButton.RIGHT)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(1, st.ring())
+    }
+
+    @Test fun edit_menu_moves_sizes_and_removes() = runTest {
+        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val host = hostFor(*items)
+        val st = state(settingsWith(*items), host)
+        st.openPage()
+        st.onWidgetColumns(2, 160f)
+        st.press(NxButton.Y, NxButton.A)
+        assertEquals(WidgetEdit.Menu(0), st.page().edit)
+        st.press(NxButton.A)
+        assertEquals(WidgetEdit.Move, st.page().edit)
+        st.press(NxButton.RIGHT); assertEquals(listOf(2, 1, 3), st.ids()); assertEquals(1, st.ring())
+        st.press(NxButton.DOWN); assertEquals(listOf(2, 3, 1), st.ids()); assertEquals(2, st.ring())
+        st.press(NxButton.DOWN); assertEquals(listOf(2, 3, 1), st.ids()); assertEquals(2, st.ring())   // the end: stays
+        st.press(NxButton.LEFT); assertEquals(listOf(2, 1, 3), st.ids()); assertEquals(1, st.ring())
+        st.press(NxButton.UP); assertEquals(listOf(1, 2, 3), st.ids()); assertEquals(0, st.ring())
+        st.press(NxButton.B)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+
+        st.press(NxButton.A, NxButton.DOWN)
+        assertEquals(WidgetEdit.Menu(1), st.page().edit)
+        st.press(NxButton.A)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        fun first() = st.page().items[0]
+        st.press(NxButton.RIGHT); assertEquals(WidgetWidth.FULL, first().width)
+        st.press(NxButton.LEFT); assertEquals(WidgetWidth.HALF, first().width)
+        st.press(NxButton.DOWN); assertEquals(2, first().rows)
+        st.press(NxButton.UP); assertEquals(1, first().rows)
+        st.press(NxButton.UP); assertEquals(1, first().rows)
+        st.press(NxButton.A)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+
+        st.press(NxButton.RIGHT, NxButton.A, NxButton.DOWN, NxButton.DOWN)
+        assertEquals(WidgetEdit.Menu(2), st.page().edit)
+        st.press(NxButton.A)
+        assertEquals(listOf(1, 3), st.ids())
+        assertEquals(listOf(2), host.removed)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(1, 3), st.selection.value)   // on widget 3, the one after it
+        st.press(NxButton.A, NxButton.UP)   // Menu wraps: UP from Move is Remove
+        assertEquals(WidgetEdit.Menu(2), st.page().edit)
+        st.press(NxButton.A)
+        assertEquals(listOf(1), st.ids())
+        assertEquals(ListSelection(0, 2), st.selection.value)   // the last one gone: the one before it
+    }
+
+    @Test fun every_change_is_saved() = runTest {
+        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val settings = settingsWith(*items)
+        val st = state(settings, hostFor(*items))
+        st.openPage()
+        fun saved() = assertEquals(st.page().items, settings.stored())
+        st.press(NxButton.Y, NxButton.A, NxButton.A, NxButton.RIGHT); saved()   // Move
+        st.press(NxButton.B, NxButton.A, NxButton.DOWN, NxButton.A, NxButton.RIGHT); saved()   // Size: wider
+        st.press(NxButton.DOWN); saved()   // taller
+        st.press(NxButton.B, NxButton.A, NxButton.UP, NxButton.A); saved()   // Remove
+        assertEquals(2, settings.stored().size)
+        st.editWidget(WidgetAction.MOVE_EARLIER); saved()
+        st.editWidget(WidgetAction.TALLER); saved()
+        st.editWidget(WidgetAction.REMOVE); saved()
+        assertEquals(1, settings.stored().size)
+    }
+
+    @Test fun touch_actions_change_the_selected_widget() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val host = hostFor(*items)
+        val st = state(settingsWith(*items), host)
+        st.openPage()
+        st.longPressWidget(1)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(1, 3), st.selection.value)
+        st.editWidget(WidgetAction.MOVE_EARLIER); assertEquals(listOf(2, 1), st.ids()); assertEquals(0, st.ring())
+        st.editWidget(WidgetAction.MOVE_LATER); assertEquals(listOf(1, 2), st.ids()); assertEquals(1, st.ring())
+        st.editWidget(WidgetAction.WIDER); assertEquals(WidgetWidth.FULL, st.page().items[1].width)
+        st.editWidget(WidgetAction.NARROWER); assertEquals(WidgetWidth.HALF, st.page().items[1].width)
+        st.editWidget(WidgetAction.TALLER); assertEquals(2, st.page().items[1].rows)
+        st.editWidget(WidgetAction.SHORTER); assertEquals(1, st.page().items[1].rows)
+        st.editWidget(WidgetAction.REMOVE); assertEquals(listOf(1), st.ids()); assertEquals(listOf(2), host.removed)
+        st.editWidget(WidgetAction.DONE)
+        assertNull(st.page().edit)
+        st.longPressWidget(null)   // empty space: the ring stays where it was
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(0, st.ring())
+    }
+
+    @Test fun empty_page_a_opens_add() = runTest {
+        val settings = MemorySettings().apply { showWidgetsPage = true }
+        var adds = 0
+        val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0)))
+        val selection = MutableStateFlow(ListSelection(0, 0))
+        val c = WidgetsController(settings, FakeWidgetHost(), null, screen, selection) { adds++ }
+        assertTrue(c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false))
+        assertEquals(1, adds)
+        c.enterEdit(null)
+        assertEquals(ListSelection(0, 1), selection.value)
+        c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false)   // A on the Add tile
+        assertEquals(2, adds)
+        assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
+    }
+
+    @Test fun hints_follow_the_standard_order() = runTest {
+        val items = arrayOf(w(1))
+        val st = state(settingsWith(*items), hostFor(*items), Launcher())
+        st.openPage()
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Edit")), st.widgetHints(st.page()))
+        st.press(NxButton.Y)
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        st.press(NxButton.A)
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
+        st.press(NxButton.A)
+        assertEquals(listOf(Hint(NxButton.A, "Done")), st.widgetHints(st.page()))
+        // The empty page: A adds one.
+        val empty = state(MemorySettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
+        empty.openPage()
+        assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
+    }
+
+    @Test fun listening_follows_the_setting() = runTest {
+        val offHost = FakeWidgetHost()
+        val off = MemorySettings()
+        val st = state(off, offHost)
+        st.press(NxButton.L1, NxButton.R1)
+        assertEquals(emptyList(), offHost.listeningCalls)   // off at start-up: never asked
+
+        st.openSettings(SettingsSection.MAIN_MENU)
+        st.select(assertIs<Screen.Settings>(st.screen.value).rows.indexOfFirst { it.kind == SettingsKind.WIDGETS_PAGE })
+        st.press(NxButton.A)
+        assertTrue(off.showWidgetsPage)
+        assertTrue(offHost.listening)
+        st.press(NxButton.A)
+        assertEquals(listOf(true, false), offHost.listeningCalls)
+
+        val onHost = FakeWidgetHost()
+        val on = MemorySettings().apply { showWidgetsPage = true }
+        val started = state(on, onHost)
+        assertEquals(listOf(true), onHost.listeningCalls)
+        started.openSettings(SettingsSection.MAIN_MENU)
+        started.select(assertIs<Screen.Settings>(started.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
+        started.press(NxButton.A, NxButton.A)   // asks, then Reset
+        assertEquals(listOf(true, false), onHost.listeningCalls)
+        assertTrue(!onHost.listening)
+    }
+}

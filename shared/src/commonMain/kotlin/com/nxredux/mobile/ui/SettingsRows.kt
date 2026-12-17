@@ -403,7 +403,7 @@ internal class SettingsRows(
             SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
             SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
             // The menu's tabs read it live: back on the menu, the page is in its row or gone (on it, the menu lands on Home).
-            SettingsKind.WIDGETS_PAGE -> flip(s.showWidgetsPage) { s.showWidgetsPage = it }
+            SettingsKind.WIDGETS_PAGE -> flip(s.showWidgetsPage) { s.showWidgetsPage = it; deps.widgets?.setListening(it) }
             SettingsKind.CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.carouselArt), s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }

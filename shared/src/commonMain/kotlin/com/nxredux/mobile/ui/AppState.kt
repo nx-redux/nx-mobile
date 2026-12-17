@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.settings.stepIn
 import com.nxredux.mobile.settings.offeredListArts
 import com.nxredux.mobile.settings.offeredCarouselArts
@@ -23,6 +24,7 @@ import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
+import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaMessage
@@ -268,6 +270,8 @@ class AppDeps(
     val biosIntake: com.nxredux.mobile.bios.BiosIntake? = null,
     /** Tools → Device Sync (null: a platform without it, so no Tools row). */
     val deviceSync: DeviceSyncController? = null,
+    /** Android widgets for the Widgets page; null: a platform without them, so no page whatever Layouts says. */
+    val widgets: WidgetHost? = null,
     /** All files access (a sideloaded Android 11+ build); null: none (SAF only, no setup step, no Settings row). */
     val allFilesAccess: AllFilesAccess? = null,
     /** Microphone access for DS / 3DS games' Mic toggle (Settings → Library row); null: none, or no mic to use. */
@@ -521,7 +525,8 @@ class AppState(
      * The Widgets page is in the menu's row: Layouts turns it on, Kids Mode leaves the menu whole, and the menu is on this
      * display (a widget's allow prompt and setup screens would open on the other one).
      */
-    private val widgetsPageShown: Boolean get() = deps.settings.showWidgetsPage && kidsUi.kidsToolsAllowed && !menuOnSecond
+    private val widgetsPageShown: Boolean get() =
+        deps.widgets != null && deps.settings.showWidgetsPage && kidsUi.kidsToolsAllowed && !menuOnSecond
     /** [allMenuTabs] less Tools while Kids Mode hides it: never offered as a hidden tab either. */
     private val kidsMenuTabs: List<MenuTab> get() = if (kidsUi.kidsToolsAllowed) kidsUi.withKidsLock(allMenuTabs) else allMenuTabs.filter { it.category != MenuCategory.TOOLS }
     private var pins: List<Shortcut> = emptyList()           // shortcuts.txt as last read
@@ -674,6 +679,9 @@ class AppState(
             override suspend fun applyAndroidConsole() = this@AppState.applyAndroidConsole()
         },
     )
+
+    /** The Widgets page's stored widgets, pad and Edit mode; null without a widget host. */
+    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, onAdd = {}) }
 
     /** Kids Mode's screens, setup and Settings page; declared early: the menu's tabs read its mode from the first build. */
     private val kidsUi: KidsScreensController = KidsScreensController(
@@ -1507,7 +1515,7 @@ class AppState(
         val bar = TabBar(tabs.map { it.category }, index, hidden = hidden)
         return when (tab?.category) {
             MenuCategory.GAMES -> Screen.Games(ListSource.AllGames, tab.games, tabBar = bar)
-            MenuCategory.WIDGETS -> Screen.Widgets(bar)
+            MenuCategory.WIDGETS -> Screen.Widgets(bar, widgetsUi?.items().orEmpty())
             else -> Screen.Systems(tabs, index, hidden = hidden)
         }
     }
@@ -1580,7 +1588,7 @@ class AppState(
     private fun showMenu(menu: Screen, at: Int = -1) {
         if (kidsUi.kidsLocked) return kidsUi.showKidsHome()   // Kids Mode while Locked: the tiles screen is the main menu
         val prev = _screen.value
-        val screen = keptSearch(prev, menu)
+        val screen = keptSearch(prev, openedWidgets(prev, menu))
         val category = screen.menuTab
         // Another tab (or the menu from another screen): its grid reports its own columns on its first layout (the Games
         // tab's list its rows on a page too). The same tab rebuilt in place keeps them, as its grid stays laid out.
@@ -4604,6 +4612,28 @@ class AppState(
         gridColumns = columns.coerceAtLeast(0)
     }
 
+    /** The Widgets page reports its [columns] and one column's width: the d-pad steps by its blocks, a new widget sizes by it. */
+    fun onWidgetColumns(columns: Int, cellWidthDp: Float) {
+        widgetsUi?.onColumns(columns, cellWidthDp)
+    }
+
+    /** The Widgets page's bottom-row hints. */
+    internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()
+
+    /** A long press on the Widgets page: Edit, the ring on widget [index] (null: on empty space). */
+    fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }
+
+    /** A touch edit of the Widgets page's selected widget in Edit. */
+    fun editWidget(action: WidgetAction) { widgetsUi?.editAction(action) }
+
+    /** [menu] as shown when the Widgets page opens from elsewhere: widgets the system dropped are gone from it first. */
+    private fun openedWidgets(prev: Screen, menu: Screen): Screen {
+        val widgets = widgetsUi
+        if (menu !is Screen.Widgets || prev is Screen.Widgets || widgets == null) return menu
+        widgets.onOpen()
+        return menu.copy(items = widgets.items())
+    }
+
     /** A game list's List, Minimal or vertical stack reports the items one screen shows: LEFT / RIGHT page by them ([pageMove]). */
     fun onPageRows(rows: Int) {
         pageRows = rows.coerceAtLeast(0)
@@ -4867,6 +4897,7 @@ class AppState(
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
+        (_screen.value as? Screen.Widgets)?.let { if (widgetsUi?.onButton(it, button, repeat) == true) return }
         if (filePicker?.onButton(_screen.value, button) == true) return
         (_screen.value as? Screen.EmulatorOptions)?.let { if (onEmulatorTouchButton(it, button)) return }
         if (emulatorSettings.onButton(_screen.value, button)) return

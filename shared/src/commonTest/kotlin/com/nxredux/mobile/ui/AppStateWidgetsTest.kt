@@ -14,6 +14,7 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetList
 import com.nxredux.mobile.widgets.WidgetWidth
@@ -90,7 +91,7 @@ class AppStateWidgetsTest {
     )
 
     private fun TestScope.state(settings: MemorySettings, kids: KidsController? = null) = AppState(
-        AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler)),
+        AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), widgets = FakeWidgetHost()),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         kids,
     ).also { it.load() }

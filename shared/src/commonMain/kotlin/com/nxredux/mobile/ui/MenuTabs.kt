@@ -142,13 +142,15 @@ internal fun resolveMenuTab(tabs: List<MenuTab>, category: MenuCategory): Int {
 internal fun hiddenMenuTabs(all: List<MenuTab>, visible: List<MenuTab>): List<MenuCategory> =
     all.map { it.category }.filter { c -> c != MenuCategory.HOME && c != MenuCategory.WIDGETS && visible.none { it.category == c } }
 
-/** The tab row's words in capitals ([labels]), the lit one ([selected], −1 for none), and [tabOf] a word's tab index. */
-data class TabWords(val labels: List<String>, val selected: Int, val tabOf: (Int) -> Int)
+/** The tab row's words in capitals ([labels]), the lit one ([selected], −1 for none), and each word's tab index ([worded]). */
+data class TabWords(val labels: List<String>, val selected: Int, val worded: List<Int>) {
+    fun tabOf(word: Int): Int = worded[word]
+}
 
 /** The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no word (none lit there). */
 internal fun tabBarWords(categories: List<MenuCategory>, index: Int): TabWords {
     val worded = categories.indices.filter { categories[it] != MenuCategory.WIDGETS }
-    return TabWords(worded.map { categories[it].label.uppercase() }, worded.indexOf(index)) { worded[it] }
+    return TabWords(worded.map { categories[it].label.uppercase() }, worded.indexOf(index), worded)
 }
 
 /**
@@ -156,7 +158,7 @@ internal fun tabBarWords(categories: List<MenuCategory>, index: Int): TabWords {
  * word (the Widgets page) its [name] alone, as the current tab's name stands on any other page ([topRowWords]).
  */
 internal fun pageWords(words: TabWords, name: String, index: Int, tabWords: Boolean): TabWords =
-    if (tabWords || words.selected >= 0) words else TabWords(listOf(name), 0) { index }
+    if (tabWords || words.selected >= 0) words else TabWords(listOf(name), 0, listOf(index))
 
 internal val MenuCategory.label: String
     get() = when (this) {

@@ -33,6 +33,7 @@ class MenuTabsTest {
         val onHome = tabBarWords(c, 1)
         assertEquals(listOf("HOME", "TOOLS"), onHome.labels); assertEquals(0, onHome.selected); assertEquals(2, onHome.tabOf(1))
         assertEquals(-1, tabBarWords(c, 0).selected)
+        assertEquals(onHome, tabBarWords(c, 1))   // equal by value: a remembered row keeps its words
         val plain = tabBarWords(listOf(MenuCategory.HOME, MenuCategory.TOOLS), 1)
         assertEquals(1, plain.selected); assertEquals(1, plain.tabOf(1))
     }

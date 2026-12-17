@@ -282,7 +282,12 @@ val Screen.Games.isTab: Boolean get() = source == ListSource.AllGames
 
 /** What the pad is changing on the Widgets page ([Screen.Widgets.edit]). */
 sealed interface WidgetEdit {
+    /** Edit mode, the ring moving; the Add tile is index `items.size`. */
     data object Browse : WidgetEdit
+    /** The widget's menu open on [item]: Move, Size or Remove ([WIDGET_MENU]). */
+    data class Menu(val item: Int) : WidgetEdit
+    data object Move : WidgetEdit
+    data object Size : WidgetEdit
 }
 
 /**
