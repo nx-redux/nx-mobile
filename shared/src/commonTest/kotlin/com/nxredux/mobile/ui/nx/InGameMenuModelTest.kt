@@ -526,7 +526,7 @@ class InGameMenuModelTest {
         m.press(NxButton.B)                                  // back to Options
         assertNull(m.activate(m.optionsRow("Controls")))
         assertEquals(PageKind.Settings(OptionGroup.CONTROLS), m.state.page.kind)
-        assertEquals(listOf("Pad Opacity (landscape)", "Shortcuts", "Turbo", "Button Mapping"), m.state.page.rows.map { it.label })
+        assertEquals(listOf("Pad Opacity (landscape)", "Touch Controls", "Shortcuts", "Turbo", "Button Mapping"), m.state.page.rows.map { it.label })
         val opacity = m.optionRow(0)
         assertEquals(listOf("100%", "60%", "40%", "25%"), opacity.choices)
         assertEquals(1, opacity.index)                       // 60%, the default
@@ -1855,7 +1855,7 @@ class InGameMenuModelTest {
         assertEquals(
             mapOf(
                 "Display" to PICTURE_ROWS,
-                "Controls" to listOf("Pad Opacity (landscape)", "Shortcuts", "Turbo", "Button Mapping"),
+                "Controls" to listOf("Pad Opacity (landscape)", "Touch Controls", "Shortcuts", "Turbo", "Button Mapping"),
                 "Gameplay" to SPEED_ROWS,
                 "Audio" to listOf("Audio Resampling Quality", "Audio Buffer", "Fill Audio Gaps"),
             ),
