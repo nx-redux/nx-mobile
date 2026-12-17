@@ -12,7 +12,7 @@ class FrontendOptionsTest {
             mapOf(
                 FrontendOptions.SCALING to "Auto", FrontendOptions.SHARPNESS to "NEAREST", FrontendOptions.OVERLAY to "None",
                 FrontendOptions.OFFSET_X to "0", FrontendOptions.OFFSET_Y to "0", FrontendOptions.PAD_LANDSCAPE_OPACITY to "60",
-                FrontendOptions.DEBUG_HUD to "Off", BottomScreenOptions.KEY to "default",
+                FrontendOptions.TOUCH_CONTROLS to "Show", FrontendOptions.DEBUG_HUD to "Off", BottomScreenOptions.KEY to "default",
                 SpeedOptions.MAX_FF to "4", SpeedOptions.FF_AUDIO to "Off", SpeedOptions.REWIND to "Off", SpeedOptions.REWIND_AUDIO to "Off",
                 AudioOptions.RESAMPLING to "High", AudioOptions.BUFFER to "auto", AudioOptions.FILL_GAPS to "auto",
             ),
@@ -64,12 +64,12 @@ class FrontendOptionsTest {
 
     @Test fun table_order_labels_and_visual_flags() {
         assertEquals(
-            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Pad Opacity (landscape)", "Debug HUD"),
+            listOf("Screen Scaling", "Screen Sharpness", "Overlay", "Offset screen X", "Offset screen Y", "Pad Opacity (landscape)", "Touch Controls", "Debug HUD"),
             FrontendOptions.table.map { it.label },
         )
-        assertEquals(listOf(true, true, true, true, true, false, false), FrontendOptions.table.map { it.visual })
+        assertEquals(listOf(true, true, true, true, true, false, false, false), FrontendOptions.table.map { it.visual })
         assertEquals(listOf("nx_screen_scaling_v2", "nx_scale_filter", "nx_overlay",
-            "nx_screen_offsetx", "nx_screen_offsety", "nx_pad_landscape_opacity", "nx_debug_hud"), FrontendOptions.table.map { it.key })
+            "nx_screen_offsetx", "nx_screen_offsety", "nx_pad_landscape_opacity", "nx_touch_controls", "nx_debug_hud"), FrontendOptions.table.map { it.key })
     }
 
     @Test fun offsets_run_from_minus_64_to_64() {
@@ -207,7 +207,7 @@ class FrontendOptionsTest {
     }
 
     @Test fun the_table_has_no_effect_row() {
-        assertEquals(listOf(FrontendOptions.SCALING, FrontendOptions.SHARPNESS, FrontendOptions.OVERLAY, FrontendOptions.OFFSET_X, FrontendOptions.OFFSET_Y, FrontendOptions.PAD_LANDSCAPE_OPACITY, FrontendOptions.DEBUG_HUD), FrontendOptions.table.map { it.key })
+        assertEquals(listOf(FrontendOptions.SCALING, FrontendOptions.SHARPNESS, FrontendOptions.OVERLAY, FrontendOptions.OFFSET_X, FrontendOptions.OFFSET_Y, FrontendOptions.PAD_LANDSCAPE_OPACITY, FrontendOptions.TOUCH_CONTROLS, FrontendOptions.DEBUG_HUD), FrontendOptions.table.map { it.key })
     }
 
     @Test fun nx_cheats_is_neither_a_frontend_row_nor_a_core_value() {
@@ -256,5 +256,27 @@ class FrontendOptionsTest {
         val row = FrontendOptions.option(FrontendOptions.SCALING)!!
         assertEquals("Auto", row.default)
         assertEquals(listOf("Auto", "Native", "Aspect", "Fullscreen"), row.values)
+    }
+
+    @Test fun touch_controls_row_follows_the_spec() {
+        val row = FrontendOptions.option(FrontendOptions.TOUCH_CONTROLS)!!
+        assertEquals("nx_touch_controls", row.key)
+        assertEquals("Touch Controls", row.label)
+        assertEquals(listOf("Show", "Hide"), row.values)
+        assertEquals("Show", row.default)
+        assertEquals("Hide removes the on-screen buttons,\nas with a controller connected.\nOpen the menu with Back.", row.info)
+        assertEquals(false, row.visual)
+        assertEquals("Show", FrontendOptions.defaults("GBA")[FrontendOptions.TOUCH_CONTROLS])
+        assertEquals("Show", FrontendOptions.defaults("NDS")[FrontendOptions.TOUCH_CONTROLS])
+    }
+
+    @Test fun touch_controls_hide_only_on_its_own_value() {
+        fun hidden(v: String?) = FrontendSettings.parse(if (v == null) emptyMap() else mapOf(FrontendOptions.TOUCH_CONTROLS to v)).touchControlsHidden
+        assertEquals(true, hidden("Hide"))
+        assertEquals(false, hidden("Show"))
+        assertEquals(false, hidden(null))
+        assertEquals(false, hidden("Off"))
+        assertEquals(false, hidden(""))
+        assertEquals(false, FrontendSettings().touchControlsHidden)
     }
 }

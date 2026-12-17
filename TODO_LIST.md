@@ -1,5 +1,24 @@
 # TODO list
 
+## Touch Controls: Hide (feat/hide-touch-controls): checks owed
+
+Emulator Settings / Game Settings / in-game Options → Controls → Touch Controls (Show / Hide, per console, per game).
+Hide lays the game out as with a controller connected; Back opens the menu. Tried by hand on the Fold (2026-12-18):
+works; the boxes below are not ticked one by one.
+
+- [ ] DS and 3DS, portrait and landscape, Pad skin On and Off: Hide leaves no buttons, the screens get bigger, a touch
+  anywhere on the bottom screen reaches the game, Back opens the menu, Show brings the pad back at once.
+- [ ] A one-screen console: the picture fills, the corner touch shortcuts still work.
+- [ ] A game's own value beats the console's.
+- [ ] Controller connected: no change either way; a clip-on controller in portrait keeps its room below the game.
+- [ ] Hide set, a controller attached, then the controller goes: no pad comes back, the toast shows once.
+- [ ] Pad skin On on an ordinary phone (nx_phone): open the menu, switch Hide and Show: the menu fills the window
+  without the pad and sits back in the skin's glass with it, no reopening needed.
+- [ ] DS / 3DS stylus mode on, then Hide: a tap is still a direct touch.
+- [ ] Hide set in Game Settings before launch: the pad never flashes at start, the toast shows once (not on rotation,
+  not on leaving the menu).
+- [ ] Dual-screen handheld and the Fold half-folded: the second screen's picture follows Hide and Show.
+- [ ] Docs and a release note.
 ## Widgets page (feat/widgets-page): checks and docs owed
 
 Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
