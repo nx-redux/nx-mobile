@@ -63,16 +63,19 @@ Hold Turbo button. Docs: nx-redux-docs #123.
 
 ## PPSSPP 2.0.1 (chore/ppsspp-2.0.1): matching changes owed
 
-Checked on the Nova against a v2.0 build from the same states: Tekken 6, GTA Vice City Stories and Patapon 2 auto
-states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU load and the same frame
-rates as v2.0. The four patches apply unchanged and the option table is the same.
+Checked on the Nova against a v2.0 build from the same states, on Vulkan and on OpenGL: Tekken 6, GTA Vice City
+Stories and Patapon 2 auto states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU
+load and the same frame rates as v2.0 (GTA Vice City Stories holds 60 fps on OpenGL and dips to the high 40s on
+Vulkan, on both pins). Three cheats turned on are all kept in the core's cheat file (0011); Max Scale 3x to 1x
+during play redraws at once, 1440x810 to 480x270 (0013). Audio sounds fine by ear. Nova + Fold, Tekken 6: the battle
+lobby meets over the Wi-Fi (`psp_cable.py` `nocable`) and over the cable, and after a pull both meet over the Wi-Fi.
+The source mirror is pushed.
 
-- [ ] Cheats kept at once (0011) and a Rendering Resolution change on Vulkan (0013), by hand in a game.
-- [ ] PSP link over the Wi-Fi and the cable (`psp_cable.py`, Nova + Fold): upstream changed the ad hoc files under
-      0012 and 0014.
-- [ ] Audio by ear: v2.0.1 mixes SAS audio on the emulation thread.
-- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR.
-- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` from the bump worktree once merged.
+- [ ] Brick: nx-handheld #384 (the same pin on tg5040 and tg5050; checked on the Brick), to merge.
+- [ ] PSP cable, the rest of `psp_cable.py` with both phones on adb: the lobby meeting again on the cable after a
+      replug (the cable came back up, but Android's USB attach put the main menu over the game), `idle`, `late`.
+- [ ] `psp_cable.py` reads the link's log lines: Debug log must be on in the app on both phones, else every step
+      reads "no answer". It should say so, or turn it on.
 - [ ] Mobile release note at the next release: PPSSPP 2.0.1 (phone slowdowns of 2.0 fixed, older cheats and
       RetroAchievements work again, shader caches kept, game fixes).
 
