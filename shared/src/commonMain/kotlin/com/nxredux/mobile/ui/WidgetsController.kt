@@ -9,19 +9,19 @@ import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetList
+import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.WidgetWidth
 import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.moved
 import com.nxredux.mobile.widgets.resized
+import com.nxredux.mobile.widgets.shownWidth
+import com.nxredux.mobile.widgets.widgetWidths
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The Edit menu's items in order ([WidgetEdit.Menu.item]). */
 internal val WIDGET_MENU = listOf("Move", "Size", "Remove")
-
-/** A touch edit of the selected widget ([WidgetsController.editAction]); DONE ends the step, or Edit from its first. */
-enum class WidgetAction { MOVE_EARLIER, MOVE_LATER, WIDER, NARROWER, TALLER, SHORTER, REMOVE, DONE }
 
 /** The Add tile's place in the flow while editing: a Half one row tall, after the last widget. */
 private val ADD_TILE = PlacedWidget(-1, "", WidgetWidth.HALF, 1)
@@ -131,6 +131,15 @@ internal class WidgetsController(
                 NxButton.B -> leaveEdit(s)
                 else -> Unit
             }
+            WidgetEdit.Handles -> when (button) {
+                NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
+                    widgetStep(widgetPageCells(s.items, columns, editing = true), at, button)?.let { selection.value = selection.value.copy(index = it) }
+                    screen.value = s.copy(edit = WidgetEdit.Browse)
+                }
+                NxButton.A -> openCell(s, at)
+                NxButton.B -> screen.value = s.copy(edit = WidgetEdit.Browse)
+                else -> Unit
+            }
             is WidgetEdit.Menu -> when (button) {
                 NxButton.UP -> screen.value = s.copy(edit = WidgetEdit.Menu((edit.item - 1).mod(WIDGET_MENU.size)))
                 NxButton.DOWN -> screen.value = s.copy(edit = WidgetEdit.Menu((edit.item + 1).mod(WIDGET_MENU.size)))
@@ -156,41 +165,68 @@ internal class WidgetsController(
         return true
     }
 
-    /** A long press: Edit, the ring on widget [index] (null: on empty space, the ring stays). */
+    /** A long press or Y: Edit, widget [index] selected ([select]); null (empty space, Y) Browse with the ring where it was. */
     fun enterEdit(index: Int?) {
         val s = screen.value as? Screen.Widgets ?: return
+        if (index != null && index in s.items.indices) return select(s, index)
+        if (s.edit != null) return   // the page's own long press under a widget's: the widget selected stays
         val count = s.items.size + 1
         screen.value = s.copy(edit = WidgetEdit.Browse)
-        selection.value = ListSelection(index ?: selection.value.index, count).clampedTo(count)
+        selection.value = ListSelection(selection.value.index, count).clampedTo(count)
     }
 
-    /** A tap on cell [index] in Edit's Browse step: the ring on it, then as A there (a widget's menu, or Add widget). */
-    fun editTap(index: Int) {
+    /** A tap on cell [index] in Edit: a widget selected with its handles, the ring on it; the Add tile opens Add widget. */
+    fun select(index: Int) {
         val s = screen.value as? Screen.Widgets ?: return
-        if (s.edit != WidgetEdit.Browse) return
+        if (s.edit != null) select(s, index)
+    }
+
+    private fun select(s: Screen.Widgets, index: Int) {
+        val count = s.items.size + 1
+        selection.value = ListSelection(index, count).clampedTo(count)
+        if (index in s.items.indices) screen.value = s.copy(edit = WidgetEdit.Handles)
+        else { screen.value = s.copy(edit = WidgetEdit.Browse); onAdd() }
+    }
+
+    /** Widget [index] dragged to [width] and [rows], each held to what is offered; its shown width keeps the stored share. */
+    fun resizeTo(index: Int, width: WidgetWidth, rows: Int) {
+        val s = screen.value as? Screen.Widgets ?: return
+        val w = s.items.getOrNull(index) ?: return
+        if (s.edit == null) return
+        val kept = if (width == shownWidth(w.width, columns) || width !in widgetWidths(columns)) w.width else width
+        val sized = w.copy(width = kept, rows = rows.coerceIn(1, WIDGET_MAX_ROWS))
+        if (sized != w) changed(s, s.items.toMutableList().also { it[index] = sized }, index)
+    }
+
+    /** The widget at [from] dragged into [to]'s place, the others shifting, the ring with it. */
+    fun moveTo(from: Int, to: Int) {
+        val s = screen.value as? Screen.Widgets ?: return
+        if (s.edit == null || from == to || from !in s.items.indices || to !in s.items.indices) return
+        changed(s, s.items.toMutableList().also { it.add(to, it.removeAt(from)) }, to)
+    }
+
+    /** The remove button on widget [index]. */
+    fun removeAt(index: Int) {
+        val s = screen.value as? Screen.Widgets ?: return
+        if (s.edit == null || index !in s.items.indices) return
         selection.value = selection.value.copy(index = index)
-        openCell(s, index)
+        remove(s)
+    }
+
+    /** A tap off the widgets in Edit: Handles and Browse leave Edit, a pad step goes back to Browse. */
+    fun done() {
+        val s = screen.value as? Screen.Widgets ?: return
+        when (s.edit) {
+            null -> Unit
+            WidgetEdit.Browse, WidgetEdit.Handles -> leaveEdit(s)
+            else -> screen.value = s.copy(edit = WidgetEdit.Browse)
+        }
     }
 
     /** A tap on the open Edit menu's [item]: as A on it. */
     fun pickMenuItem(item: Int) {
         val s = screen.value as? Screen.Widgets ?: return
         if (s.edit is WidgetEdit.Menu) menuPick(s, item)
-    }
-
-    fun editAction(action: WidgetAction) {
-        val s = screen.value as? Screen.Widgets ?: return
-        if (s.edit == null) return
-        when (action) {
-            WidgetAction.MOVE_EARLIER -> reorder(s, -1)
-            WidgetAction.MOVE_LATER -> reorder(s, 1)
-            WidgetAction.WIDER -> resize(s, 1, 0)
-            WidgetAction.NARROWER -> resize(s, -1, 0)
-            WidgetAction.TALLER -> resize(s, 0, 1)
-            WidgetAction.SHORTER -> resize(s, 0, -1)
-            WidgetAction.REMOVE -> remove(s)
-            WidgetAction.DONE -> if (s.edit == WidgetEdit.Browse) leaveEdit(s) else screen.value = s.copy(edit = WidgetEdit.Browse)
-        }
     }
 
     /** The bottom row's hints for [s]: A only where it does something (a widget whose app has no launcher entry has none). */
@@ -200,7 +236,7 @@ internal class WidgetsController(
             else s.items.getOrNull(selection.value.index)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
             Hint(NxButton.Y, "Edit"),
         )
-        WidgetEdit.Browse -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
+        WidgetEdit.Browse, WidgetEdit.Handles -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
         WidgetEdit.Move -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move"))
         WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height"))

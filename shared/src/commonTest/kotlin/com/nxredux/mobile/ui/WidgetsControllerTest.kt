@@ -242,61 +242,156 @@ class WidgetsControllerTest {
         st.press(NxButton.DOWN); saved()   // taller
         st.press(NxButton.B, NxButton.A, NxButton.UP, NxButton.A); saved()   // Remove
         assertEquals(2, settings.stored().size)
-        st.editWidget(WidgetAction.MOVE_EARLIER); saved()
-        st.editWidget(WidgetAction.TALLER); saved()
-        st.editWidget(WidgetAction.REMOVE); saved()
+        st.tapWidget(1)
+        st.moveWidget(1, 0); saved()
+        st.resizeWidget(0, WidgetWidth.HALF, 3); saved()
+        st.removeWidget(0); saved()
         assertEquals(1, settings.stored().size)
     }
 
-    @Test fun touch_actions_change_the_selected_widget() = runTest {
-        val items = arrayOf(w(1), w(2))
-        val host = hostFor(*items)
-        val st = state(settingsWith(*items), host)
+    @Test fun a_tap_in_edit_selects_the_widget_with_handles() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
-        st.longPressWidget(1)
-        assertEquals(WidgetEdit.Browse, st.page().edit)
-        assertEquals(ListSelection(1, 3), st.selection.value)
-        st.editWidget(WidgetAction.MOVE_EARLIER); assertEquals(listOf(2, 1), st.ids()); assertEquals(0, st.ring())
-        st.editWidget(WidgetAction.MOVE_LATER); assertEquals(listOf(1, 2), st.ids()); assertEquals(1, st.ring())
-        st.editWidget(WidgetAction.WIDER); assertEquals(WidgetWidth.FULL, st.page().items[1].width)
-        st.editWidget(WidgetAction.NARROWER); assertEquals(WidgetWidth.HALF, st.page().items[1].width)
-        st.editWidget(WidgetAction.TALLER); assertEquals(2, st.page().items[1].rows)
-        st.editWidget(WidgetAction.SHORTER); assertEquals(1, st.page().items[1].rows)
-        st.editWidget(WidgetAction.REMOVE); assertEquals(listOf(1), st.ids()); assertEquals(listOf(2), host.removed)
-        st.editWidget(WidgetAction.DONE)
+        st.tapWidget(1)
+        assertNull(st.page().edit)   // outside Edit a tap is the widget's own
+        st.press(NxButton.Y)
+        st.tapWidget(1)
+        assertEquals(WidgetEdit.Handles, st.page().edit)   // no menu
+        assertEquals(ListSelection(1, 4), st.selection.value)
+        st.tapWidget(2)
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        assertEquals(2, st.ring())
+        st.widgetEditDone()   // a tap on empty space
         assertNull(st.page().edit)
-        st.longPressWidget(null)   // empty space: the ring stays where it was
+    }
+
+    @Test fun a_long_press_enters_edit_with_the_widget_selected() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.press(NxButton.RIGHT)
+        st.longPressWidget(0)
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        assertEquals(ListSelection(0, 3), st.selection.value)
+        st.longPressWidget(null)   // the page's long press under the widget's: the selection stays
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        st.widgetEditDone()
+        st.longPressWidget(null)   // empty space: Browse, the ring where it was
         assertEquals(WidgetEdit.Browse, st.page().edit)
         assertEquals(0, st.ring())
     }
 
-    @Test fun taps_in_edit_open_a_widgets_menu_and_pick_from_it() = runTest {
+    @Test fun dragging_a_handle_resizes_to_the_given_size() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val settings = settingsWith(*items)
+        val st = state(settings, hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(2, 160f)
+        fun saved() = assertEquals(st.page().items, settings.stored())
+        st.longPressWidget(0)
+        st.resizeWidget(0, WidgetWidth.FULL, 3)
+        assertEquals(w(1, WidgetWidth.FULL, 3), st.page().items[0]); saved()
+        st.resizeWidget(0, WidgetWidth.QUARTER, 3)   // not offered on 2 columns
+        assertEquals(w(1, WidgetWidth.FULL, 3), st.page().items[0]); saved()
+        st.resizeWidget(0, WidgetWidth.HALF, 0)
+        assertEquals(w(1, WidgetWidth.HALF, 1), st.page().items[0]); saved()
+        st.resizeWidget(0, WidgetWidth.HALF, 9)
+        assertEquals(w(1, WidgetWidth.HALF, 4), st.page().items[0]); saved()
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        assertEquals(0, st.ring())
+    }
+
+    @Test fun a_quarter_keeps_its_share_when_dragged_to_its_shown_width() = runTest {
+        val items = arrayOf(w(1, WidgetWidth.QUARTER))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(2, 160f)
+        st.longPressWidget(0)
+        st.resizeWidget(0, WidgetWidth.HALF, 2)   // shown as a Half on 2 columns: only the rows change
+        assertEquals(w(1, WidgetWidth.QUARTER, 2), st.page().items[0])
+    }
+
+    @Test fun dragging_a_widget_reorders_and_the_ring_follows() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val settings = settingsWith(*items)
+        val st = state(settings, hostFor(*items))
+        st.openPage()
+        st.longPressWidget(0)
+        st.moveWidget(0, 2)
+        assertEquals(listOf(2, 3, 1), st.ids())
+        assertEquals(listOf(2, 3, 1), settings.stored().map { it.id })
+        assertEquals(2, st.ring())
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        val before = st.page()
+        st.moveWidget(1, 1); st.moveWidget(0, 3); st.moveWidget(-1, 0)
+        assertEquals(before, st.page())
+        assertEquals(2, st.ring())
+    }
+
+    @Test fun the_remove_button_removes_and_returns_to_browse() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val host = hostFor(*items)
+        val settings = settingsWith(*items)
+        val st = state(settings, host)
+        st.openPage()
+        st.longPressWidget(1)
+        st.removeWidget(1)
+        assertEquals(listOf(1, 3), st.ids())
+        assertEquals(listOf(1, 3), settings.stored().map { it.id })
+        assertEquals(listOf(2), host.removed)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(1, 3), st.selection.value)
+    }
+
+    @Test fun the_pad_still_edits_through_the_menu() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.longPressWidget(0)
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        st.press(NxButton.A)
+        assertEquals(WidgetEdit.Menu(0), st.page().edit)
+        assertEquals(0, st.ring())
+        st.tapWidget(0)
+        st.press(NxButton.B)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.tapWidget(0)
+        st.press(NxButton.RIGHT)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(1, st.ring())
+    }
+
+    @Test fun handles_survive_a_menu_refresh_and_system_back_steps_out() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.longPressWidget(1)
+        st.onForeground()
+        assertEquals(WidgetEdit.Handles, st.page().edit)
+        assertEquals(ListSelection(1, 4), st.selection.value)
+        assertTrue(st.back()); assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertTrue(st.back()); assertNull(st.page().edit)
+    }
+
+    @Test fun the_menu_picks_by_tap() = runTest {
         val items = arrayOf(w(1), w(2), w(3))
         val host = hostFor(*items)
         val st = state(settingsWith(*items), host)
         st.openPage()
-        st.tapWidget(1)
-        assertNull(st.page().edit)   // outside Edit a tap is the widget's own
-        st.longPressWidget(null)
-        st.tapWidget(1)
+        st.press(NxButton.Y, NxButton.RIGHT, NxButton.A)
         assertEquals(WidgetEdit.Menu(0), st.page().edit)
-        assertEquals(1, st.ring())
         st.pickWidgetMenuItem(1)
         assertEquals(WidgetEdit.Size, st.page().edit)
-        st.editWidget(WidgetAction.DONE)
-        st.tapWidget(2)
-        st.pickWidgetMenuItem(0)
-        assertEquals(WidgetEdit.Move, st.page().edit)
-        st.editWidget(WidgetAction.MOVE_EARLIER)
-        assertEquals(listOf(1, 3, 2), st.ids())
-        st.editWidget(WidgetAction.DONE)
-        st.tapWidget(0)
+        st.widgetEditDone()
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.press(NxButton.A)
         st.pickWidgetMenuItem(2)
-        assertEquals(listOf(3, 2), st.ids())
-        assertEquals(listOf(1), host.removed)
+        assertEquals(listOf(1, 3), st.ids())
+        assertEquals(listOf(2), host.removed)
         assertEquals(WidgetEdit.Browse, st.page().edit)
         st.pickWidgetMenuItem(2)   // no menu open: nothing
-        assertEquals(listOf(3, 2), st.ids())
+        assertEquals(listOf(1, 3), st.ids())
     }
 
     @Test fun a_tap_on_the_add_tile_opens_add() = runTest {
@@ -306,9 +401,10 @@ class WidgetsControllerTest {
         val selection = MutableStateFlow(ListSelection(0, 1))
         val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection, ScreenLoader(this), showPage = {}) { adds++ }
         c.enterEdit(0)
-        c.editTap(1)
+        c.select(1)
         assertEquals(1, adds)
         assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
+        assertEquals(1, selection.value.index)
     }
 
     @Test fun the_page_has_no_hidden_tab_menu() = runTest {

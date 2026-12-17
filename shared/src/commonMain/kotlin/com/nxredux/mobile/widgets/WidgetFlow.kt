@@ -73,6 +73,23 @@ fun firstSize(minWidthDp: Float, minHeightDp: Float, cellWidthDp: Float, rowHeig
     return width to rows
 }
 
+/** The offered width nearest a widget dragged to [widthDp] wide on [columns] columns of [cellWidthDp] with [gapDp] between. */
+fun widthForDrag(widthDp: Float, columns: Int, cellWidthDp: Float, gapDp: Float): WidgetWidth =
+    widgetWidths(columns).minBy { val span = it.span(columns); kotlin.math.abs(span * cellWidthDp + (span - 1) * gapDp - widthDp) }
+
+/** The row count (1..WIDGET_MAX_ROWS) nearest a widget dragged to [heightDp] tall. */
+fun rowsForDrag(heightDp: Float, rowHeightDp: Float, gapDp: Float): Int =
+    (1..WIDGET_MAX_ROWS).minBy { kotlin.math.abs(it * rowHeightDp + (it - 1) * gapDp - heightDp) }
+
+/** The index in [cells] whose cell holds the point ([xDp], [yDp]) in the flow's space, or null over no cell. */
+fun cellAt(cells: List<WidgetCell>, xDp: Float, yDp: Float, cellWidthDp: Float, rowHeightDp: Float, gapDp: Float): Int? =
+    cells.firstOrNull { c ->
+        val left = c.column * (cellWidthDp + gapDp)
+        val top = c.row * (rowHeightDp + gapDp)
+        xDp >= left && xDp < left + c.span * cellWidthDp + (c.span - 1) * gapDp &&
+            yDp >= top && yDp < top + c.rows * rowHeightDp + (c.rows - 1) * gapDp
+    }?.index
+
 /** [items] with the one at [from] swapped [step] places on; unchanged when that runs past either end. */
 fun moved(items: List<PlacedWidget>, from: Int, step: Int): List<PlacedWidget> {
     val to = from + step

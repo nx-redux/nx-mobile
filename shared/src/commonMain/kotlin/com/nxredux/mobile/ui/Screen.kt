@@ -286,6 +286,8 @@ val Screen.Games.isTab: Boolean get() = source == ListSource.AllGames
 sealed interface WidgetEdit {
     /** Edit mode, the ring moving; the Add tile is index `items.size`. */
     data object Browse : WidgetEdit
+    /** A touch selection: the ring's widget framed with its resize handles and remove button, its body dragged to move. */
+    data object Handles : WidgetEdit
     /** The widget's menu open on [item]: Move, Size or Remove ([WIDGET_MENU]). */
     data class Menu(val item: Int) : WidgetEdit
     data object Move : WidgetEdit

@@ -50,6 +50,30 @@ class WidgetFlowTest {
         assertEquals(listOf(2, 1, 3), moved(l, 0, 1).map { it.id }); assertEquals(l, moved(l, 0, -1)); assertEquals(l, moved(l, 2, 1))
     }
 
+    @Test fun drag_width_snaps_to_the_nearest_offered_share() {
+        fun on(columns: Int, width: Float) = widthForDrag(width, columns, cellWidthDp = 180f, gapDp = 8f)
+        assertEquals(HALF, on(2, 100f)); assertEquals(HALF, on(2, 180f)); assertEquals(FULL, on(2, 280f))   // midpoint 274
+        assertEquals(HALF, on(2, 270f)); assertEquals(FULL, on(2, 400f))
+        assertEquals(QUARTER, on(4, 100f)); assertEquals(HALF, on(4, 300f)); assertEquals(HALF, on(4, 500f))
+        assertEquals(FULL, on(4, 600f))   // Full 744, Half 368: midpoint 556
+        assertEquals(HALF, on(2, 0f)); assertEquals(HALF, on(2, -50f)); assertEquals(QUARTER, on(4, -50f))
+    }
+
+    @Test fun drag_height_snaps_to_rows() {
+        fun rows(height: Float) = rowsForDrag(height, rowHeightDp = 110f, gapDp = 8f)
+        assertEquals(1, rows(60f)); assertEquals(1, rows(110f)); assertEquals(2, rows(170f)); assertEquals(1, rows(160f))   // midpoint 169
+        assertEquals(3, rows(400f))   // 3 rows 346, 4 rows 464
+        assertEquals(4, rows(1000f)); assertEquals(1, rows(0f))
+    }
+
+    @Test fun cell_at_finds_the_cell_under_a_point() {
+        val cells = flowWidgets(listOf(w(1, HALF), w(2, HALF), w(3, FULL, 2)), 2)
+        fun at(x: Float, y: Float) = cellAt(cells, x, y, cellWidthDp = 180f, rowHeightDp = 110f, gapDp = 8f)
+        assertEquals(0, at(10f, 10f)); assertEquals(1, at(200f, 50f)); assertEquals(2, at(100f, 200f))
+        assertEquals(null, at(184f, 50f))   // the gap between the columns
+        assertEquals(null, at(100f, 400f))   // below the last row
+    }
+
     @Test fun list_round_trips() {
         val l = listOf(PlacedWidget(7, "com.a/com.a.Clock", FULL, 2), PlacedWidget(9, "com.b/.W", QUARTER, 1))
         assertEquals(l, WidgetList.decode(WidgetList.encode(l)))
