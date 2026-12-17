@@ -5,7 +5,6 @@ import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridStep
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
@@ -86,7 +85,7 @@ internal class WidgetsController(
 
     /** The Edit step and ring of the Widgets page Add widget opened over: B or a cancelled add go back to them. */
     private var pickerFrom: Pair<WidgetEdit?, Int>? = null
-    private var pickerColumns = 0   // the picker's tiles per row; 0 until it lays out (it steps as one column)
+    private var pickerColumns = 0   // the picker's panel columns; 0 until it lays out
     private var adding = false   // the platform's add is under way: another pick waits for it
 
     init {
@@ -207,7 +206,7 @@ internal class WidgetsController(
         WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height"))
     }
 
-    /** Add widget: the apps that offer widgets, the selection on the first; the page's Edit step and ring kept for the way back. */
+    /** Add widget: a row per app that offers widgets, none open, the selection on the first; the page's Edit step and ring kept for the way back. */
     fun openPicker() {
         val from = screen.value as? Screen.Widgets ?: return
         val ring = selection.value.index
@@ -219,14 +218,20 @@ internal class WidgetsController(
         }
     }
 
+    /** Add widget laid out its open app's panel [columns] wide; until it does, the page's columns. */
     fun onPickerColumns(columns: Int) { pickerColumns = columns.coerceAtLeast(0) }
 
-    /** The picker's pad: the d-pad by tiles as the app drawer's ([gridStep]), A picks, B goes back a level. */
+    /** Where [s]'s open app places its widgets, each at the size it would be added at ([pickerCells]). */
+    fun openCells(s: Screen.WidgetPicker): List<WidgetCell> =
+        s.open?.let { s.apps.getOrNull(it) }?.let { pickerCells(it.widgets, pickerColumns.takeIf { c -> c > 0 } ?: columns, ::firstSizeOf) }.orEmpty()
+
+    /** The picker's pad: the d-pad through the rows and the open app's widgets ([pickerMove]), A opens, closes or picks, B backs out a step. */
     fun onPickerButton(button: NxButton) {
+        val s = screen.value as? Screen.WidgetPicker ?: return
         when (button) {
             NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
                 val sel = selection.value
-                gridStep(sel.index, sel.count, pickerColumns.coerceAtLeast(1), button, rowEnds = false)?.let { selection.value = sel.copy(index = it) }
+                selection.value = sel.copy(index = pickerMove(s.apps, s.open, openCells(s), sel.index, button))
             }
             NxButton.A -> pick(selection.value.index)
             NxButton.B -> pickerBack()
@@ -234,25 +239,26 @@ internal class WidgetsController(
         }
     }
 
-    /** The picker's tile [index]: an app opens its widgets (one alone still as a list), a widget is added. */
+    /** The picker's item [index]: an app's row opens it (closing any other) or, open, closes it; a widget is added. */
     fun pick(index: Int) {
         val s = screen.value as? Screen.WidgetPicker ?: return
-        val app = s.app
-        if (app == null) {
-            val opened = s.apps.getOrNull(index) ?: return
-            screen.value = s.copy(app = opened)
-            selection.value = ListSelection(0, opened.widgets.size)
-        } else add(app.widgets.getOrNull(index) ?: return)
+        when (val item = pickerItems(s.apps, s.open).getOrNull(index) ?: return) {
+            is PickerItem.App -> showOpen(s, item.app.takeIf { it != s.open }, item.app)
+            is PickerItem.Widget -> add(s.apps[item.app].widgets[item.widget])
+        }
     }
 
-    /** An app's widgets back to the apps, on that app; the apps back to the Widgets page as it was. */
+    /** An open app closes, the ring on its row; with none open, back to the Widgets page as it was. */
     fun pickerBack() {
         val s = screen.value as? Screen.WidgetPicker ?: return
-        val app = s.app
-        if (app != null) {
-            screen.value = s.copy(app = null)
-            selection.value = ListSelection(s.apps.indexOf(app).coerceAtLeast(0), s.apps.size)
-        } else backToPage()
+        val open = s.open
+        if (open != null) showOpen(s, null, open) else backToPage()
+    }
+
+    private fun showOpen(s: Screen.WidgetPicker, open: Int?, ring: Int) {
+        val items = pickerItems(s.apps, open)
+        screen.value = s.copy(open = open)
+        selection.value = ListSelection(items.indexOf(PickerItem.App(ring)), items.size)
     }
 
     /** The size a new [provider] starts at; a Half one row tall until the page has laid out its columns. */

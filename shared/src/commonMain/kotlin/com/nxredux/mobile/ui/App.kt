@@ -783,10 +783,10 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     WidgetsPage(state, s, selection)
                     s.menu?.let { MenuOverlay(state, it) }
                 }
-                // The app drawer's grid and hint bar; only the level showing reports its columns.
+                // Only the picker showing reports its columns.
                 is Screen.WidgetPicker -> SettingsHintBar {
                     val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onWidgetPickerColumns(columns) } }
-                    WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetSizeText, state::select, { state.openSelected() }, onColumns, state::onButton) }
+                    WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetFirstSize, state::select, { state.openSelected() }, onColumns, state::onButton) }
                 }
                 // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
                 // line. List: a row tap selects, a second tap resumes.

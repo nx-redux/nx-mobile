@@ -26,6 +26,7 @@ import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetProvider
+import com.nxredux.mobile.widgets.WidgetWidth
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaMessage
@@ -4627,12 +4628,11 @@ class AppState(
 
     private fun openWidgetPicker() { widgetsUi?.openPicker() }
 
-    /** Add widget laid out [columns] tiles wide: the d-pad then steps by tiles. */
+    /** Add widget's open app laid out [columns] wide: the d-pad then steps by its widgets as placed there. */
     fun onWidgetPickerColumns(columns: Int) { widgetsUi?.onPickerColumns(columns) }
 
-    /** [provider]'s size when added now, as Add widget shows it (`Half × 1`). */
-    internal fun widgetSizeText(provider: WidgetProvider): String =
-        widgetsUi?.firstSizeOf(provider)?.let { (width, rows) -> widgetSizeText(width, rows) }.orEmpty()
+    /** [provider]'s width and rows when added now: Add widget places and labels it by them. */
+    internal fun widgetFirstSize(provider: WidgetProvider): Pair<WidgetWidth, Int> = widgetsUi?.firstSizeOf(provider) ?: (WidgetWidth.HALF to 1)
 
     /** The Widgets page's bottom-row hints. */
     internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()

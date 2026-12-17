@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,28 +176,21 @@ fun ToolAppsScreen(
                 TopIconAction(Res.drawable.nav_icon_app_style, "App icons") { onHint(NxButton.Y) },
                 TopIconAction(Res.drawable.nav_icon_hidden, "Hidden apps", lit = screen.showHidden) { onHint(NxButton.X) },
             ) else emptyList()
-            val tapOpens = LocalNxTapOpens.current
-            val longPress = onLongPress.takeIf { drawer }
-            ToolAppsGrid(screen.apps.size, { screen.apps[it].id }, selectedIndex, onColumns, if (titled || drawer) toolAppsTitle(screen.pick) else null, icons, m) { i, tileW ->
-                val app = screen.apps[i]
-                // A tap selects a tile; a tap on the selected one acts as A does; a long press opens the drawer's menu.
-                ToolAppTile(app, lit = i == selectedIndex, tileW, dim = toolAppAlpha(drawer, app), badge = toolAppBadged(drawer, app), original, onLongPress = longPress?.let { f -> { f(i) } }) {
-                    nxTap(i, i == selectedIndex, tapOpens(i), onSelect, onOpen)
-                }
-            }
+            ToolAppsGrid(
+                screen.apps, selectedIndex, onSelect, onOpen, onColumns, onLongPress.takeIf { drawer },
+                if (titled || drawer) toolAppsTitle(screen.pick) else null, drawer, original, icons, m,
+            )
         },
     )
 }
 
-/**
- * The picker's body: [title] in the band a titled list page has, then [count] tiles ([tile] draws tile i, given the
- * tile width), scrolled to keep the selection whole.
- */
+/** The picker's body: [title] in the band a titled list page has, then the tiles, scrolled to keep the selection whole. */
 @Composable
-internal fun ToolAppsGrid(
-    count: Int, key: (Int) -> Any, selectedIndex: Int, onColumns: (Int) -> Unit, title: String?, icons: List<TopIconAction>, modifier: Modifier,
-    tile: @Composable (index: Int, tileW: Float) -> Unit,
+private fun ToolAppsGrid(
+    apps: List<ToolAppRow>, selectedIndex: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onColumns: (Int) -> Unit,
+    onLongPress: ((Int) -> Unit)?, title: String?, drawer: Boolean, original: Boolean, icons: List<TopIconAction>, modifier: Modifier,
 ) {
+    val tapOpens = LocalNxTapOpens.current
     val inset = nxPageInset()   // the title and the first column on it, the last column's end too
     BoxWithConstraints(modifier) {
         val sides = (inset.start + inset.end).value
@@ -212,7 +206,7 @@ internal fun ToolAppsGrid(
         LaunchedEffect(selectedIndex, columns) {
             val info = grid.layoutInfo
             val first = info.visibleItemsInfo.firstOrNull() ?: return@LaunchedEffect
-            if (selectedIndex !in 0 until count) return@LaunchedEffect
+            if (selectedIndex !in apps.indices) return@LaunchedEffect
             val end = (info.viewportEndOffset - info.afterContentPadding).toFloat()
             val delta = toolAppsScrollDelta(selectedIndex / columns, first.index / columns, first.offset.y.toFloat(), first.size.height.toFloat(), gapPx, end)
             if (abs(delta) > end) grid.scrollBy(delta) else if (delta != 0f) grid.animateScrollBy(delta)
@@ -229,7 +223,12 @@ internal fun ToolAppsGrid(
                 contentPadding = PaddingValues(start = inset.start, end = inset.end, top = TOOL_APPS_GAP.dp, bottom = TOOL_APPS_GAP.dp),
                 horizontalArrangement = Arrangement.spacedBy(TOOL_APPS_GAP.dp), verticalArrangement = Arrangement.spacedBy(TOOL_APPS_GAP.dp),
             ) {
-                items(count, key = key) { i -> tile(i, tileW) }
+                itemsIndexed(apps, key = { _, app -> app.id }) { i, app ->
+                    // A tap selects a tile; a tap on the selected one acts as A does; a long press opens the drawer's menu.
+                    ToolAppTile(app, lit = i == selectedIndex, tileW, dim = toolAppAlpha(drawer, app), badge = toolAppBadged(drawer, app), original, onLongPress = onLongPress?.let { f -> { f(i) } }) {
+                        nxTap(i, i == selectedIndex, tapOpens(i), onSelect, onOpen)
+                    }
+                }
             }
         }
     }
@@ -238,14 +237,10 @@ internal fun ToolAppsGrid(
 /**
  * One app: its icon (the generic app glyph until it loads, or when it has none) over its name on two lines; [dim]: faded.
  * Lit, the tile is filled with the accent and the white icon takes its text colour; an [original] icon keeps its colours,
- * so the lit tile keeps its plate, ringed in the accent, its name in the accent. [picture] draws in the icon's place
- * (given its box and the text colour), [detail] a line under the name.
+ * so the lit tile keeps its plate, ringed in the accent, its name in the accent.
  */
 @Composable
-internal fun ToolAppTile(
-    app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float, badge: Boolean, original: Boolean, onLongPress: (() -> Unit)?,
-    detail: String? = null, picture: (@Composable (Modifier, Color) -> Unit)? = null, onTap: () -> Unit,
-) {
+private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float, badge: Boolean, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val filled = lit && !original
     val content = when { filled -> colors.onAccent; lit -> colors.accent; else -> colors.listText }
@@ -260,19 +255,12 @@ internal fun ToolAppTile(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = TOOL_TILE_PAD_V.dp).alpha(dim),   // role: a hidden or unpicked app, dimmed
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            when {
-                picture != null -> picture(Modifier.size(iconDp.dp), content)
-                original -> ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
-                else -> ToolIcon(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
-            }
+            if (original) ToolIconOriginal(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
+            else ToolIcon(toolIcon(ToolKind.APP), app.id, content, Modifier.size(iconDp.dp))
             Spacer(Modifier.height(TOOL_TILE_NAME_GAP.dp))
             Text(
                 app.label, color = content, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp, lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center),
-            )
-            if (detail != null) Text(
-                detail, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = LocalNxFont.current, fontSize = TOOL_TILE_NAME_SP.sp, lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center),
             )
         }
         if (badge) toolAppBadgeColors(colors, filled).let { (disc, tick) -> CheckBadge(disc, tick, Modifier.align(Alignment.TopEnd).padding(5.dp)) }
