@@ -326,7 +326,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         // No touch cut-off under the buttons: they take their own touches and the gaps pass to the game, so a DS touch
         // screen under them still answers.
         if (mode == OverlayMode.BARE) addBareSkin(root, game) else addCornerButtons(root)
-        if (padHidden && names.isEmpty()) {
+        if (PadBandRule.hiddenAlone(names, padHidden)) {
             // no stylus mode: nothing on screen steers a stylus, and a touch is the touch screen
             if (input.ndsStylusOn.value) input.toggleNdsStylus()
             if (input.n3dsStylusOn.value) input.toggleN3dsStylus()

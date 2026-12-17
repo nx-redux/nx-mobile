@@ -24,6 +24,13 @@ object PadBandRule {
     /** The game draws no on-screen pad: a controller is attached, or the pad is hidden ([padHidden], Touch Controls Hide). */
     fun noPad(controllerNames: List<String>, padHidden: Boolean): Boolean = controllerNames.isNotEmpty() || padHidden
 
+    /** The pad is hidden ([padHidden]) and no controller stands in for it: the player has the touch screen and Back only. */
+    fun hiddenAlone(controllerNames: List<String>, padHidden: Boolean): Boolean = padHidden && controllerNames.isEmpty()
+
+    /** Whether to say the pad is hidden: when it is [hiddenAlone], except with the menu open ([menuOpen]), where the player has just chosen it. */
+    fun announceHidden(controllerNames: List<String>, padHidden: Boolean, menuOpen: Boolean): Boolean =
+        hiddenAlone(controllerNames, padHidden) && !menuOpen
+
     /**
      * True when a dual-screen [tag]'s band drops ([keepPadBand] false while in [portrait], or the pad hidden with no
      * controller, [padHidden]): the DS screens then use the controller portrait layout

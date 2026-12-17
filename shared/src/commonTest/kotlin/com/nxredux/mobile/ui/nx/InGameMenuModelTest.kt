@@ -520,6 +520,22 @@ class InGameMenuModelTest {
         assertEquals(PageKind.Shaders, (m.state.page.rows[5] as MenuRow.Submenu).target)
     }
 
+    // Hiding the pad drops a pad skin, which frees Pad Opacity above the row; showing it locks the row again.
+    @Test fun the_highlight_stays_on_touch_controls_when_pad_opacity_comes_and_goes_above_it() {
+        val m = model().openFrontend()
+        m.press(NxButton.B)
+        assertNull(m.activate(m.optionsRow("Controls")))
+        fun labels() = m.state.page.rows.map { it.label }
+        m.setFrontend(FrontendOptions.defaults(), emptyList(), setOf(FrontendOptions.PAD_LANDSCAPE_OPACITY))
+        assertEquals("Touch Controls", labels()[0])
+        m.select(0)
+        m.setFrontend(FrontendOptions.defaults() + (FrontendOptions.TOUCH_CONTROLS to "Hide"), emptyList(), emptySet())
+        assertEquals("Pad Opacity (landscape)", labels()[0])
+        assertEquals("Touch Controls", labels()[m.state.page.selected])
+        m.setFrontend(FrontendOptions.defaults(), emptyList(), setOf(FrontendOptions.PAD_LANDSCAPE_OPACITY))
+        assertEquals("Touch Controls", labels()[m.state.page.selected])
+    }
+
     // Controls: the console's pad rows, then the landscape pad opacity every console has, then Turbo and Button Mapping.
     @Test fun controls_page_holds_the_landscape_pad_opacity() {
         val m = model().openFrontend()

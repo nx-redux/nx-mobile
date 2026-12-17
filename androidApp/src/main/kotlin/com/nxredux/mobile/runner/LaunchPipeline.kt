@@ -763,6 +763,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // single-player path then picks the pad; else Auto here and the handheld pak's fixed pad (NetplayPads).
             val sessionPad = np?.segaPad?.takeIf { PadMap.isSegaPadTag(tag) }
             if (np != null && PadMap.isSegaPadTag(tag)) frontendValues = frontendValues + (PadOptions.SEGA_PAD to (sessionPad ?: SegaPadType.AUTO))
+            // onCreate laid out before the game's settings were read: a pad the game hides goes now, not after the load.
+            if (FrontendSettings.parse(frontendValues).touchControlsHidden != padLayout.padHidden) {
+                padLayout.padHidden = !padLayout.padHidden
+                relayoutPad()
+            }
             canRewind = descriptor?.rewind == true
             // The DS menu has none either: a state would hold the game it downloaded, which a relaunch cannot fetch again.
             canSaveStates = descriptor?.saveStates != false && !SystemRows.isRow(content.value)

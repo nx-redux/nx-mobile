@@ -71,4 +71,18 @@ class PadBandRuleTest {
     @Test fun a_clip_on_controller_keeps_its_band_with_the_pad_hidden() {
         assertFalse(PadBandRule.controllerLayout("NDS", portrait = true, controllerNames = listOf("GameSir-Pocket 1"), padHidden = true))
     }
+
+    @Test fun the_pad_is_hidden_alone_only_with_no_controller() {
+        assertTrue(PadBandRule.hiddenAlone(emptyList(), padHidden = true))
+        assertFalse(PadBandRule.hiddenAlone(emptyList(), padHidden = false))
+        assertFalse(PadBandRule.hiddenAlone(listOf("Xbox Wireless Controller"), padHidden = true))
+        assertFalse(PadBandRule.hiddenAlone(listOf("GameSir-Pocket 1"), padHidden = true))
+    }
+
+    @Test fun the_hidden_pad_is_announced_at_a_start_with_nothing_to_press() {
+        assertTrue(PadBandRule.announceHidden(emptyList(), padHidden = true, menuOpen = false))
+        assertFalse(PadBandRule.announceHidden(emptyList(), padHidden = true, menuOpen = true))   // chosen in the menu just now
+        assertFalse(PadBandRule.announceHidden(listOf("Xbox Wireless Controller"), padHidden = true, menuOpen = false))
+        assertFalse(PadBandRule.announceHidden(emptyList(), padHidden = false, menuOpen = false))
+    }
 }

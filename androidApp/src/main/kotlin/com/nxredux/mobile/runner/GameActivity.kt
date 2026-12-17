@@ -1743,6 +1743,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (PspOptions.appliesTo(gameTag)) return offerPspTip()
         val wiiu = WiiuOptions.appliesTo(gameTag)
         val tipConsole = if (wiiu) DsKind.WIIU else if (isN3ds) DsKind.N3DS else DsKind.DS
+        // the tip's buttons are on no pad
+        if (PadBandRule.hiddenAlone(padLayout.layoutControllerNames(), padLayout.padHidden)) return
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
         // up until closed: Close, or its button to hide it for good
         input.showNotice(LayoutTip.text(wiiu), NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) {
@@ -1819,7 +1821,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     // ------------------------------------------------------------------ frontend (display) settings
 
-    private var hiddenPadToastShown = false
+    private var hiddenPadSeen = false
 
     /** Applies frontend [values] (every frontend key) to the view: scaling, sharpness, overlay, offsets, HUD. */
     override fun applyFrontend(values: Map<String, String>) {
@@ -1854,12 +1856,16 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (s.touchControlsHidden != padLayout.padHidden) {
             padLayout.padHidden = s.touchControlsHidden
             relayoutPadAfterPress()
-            findViewById<View?>(R.id.root)?.post { dual.recheckPictureOn() }
-            // Said once, at a start with no pad at all: from the menu the player has just chosen it.
-            if (s.touchControlsHidden && !hiddenPadToastShown && !menuOpen && padLayout.layoutControllerNames().isEmpty()) {
-                hiddenPadToastShown = true
-                toast("Touch controls hidden. Back opens the menu.")
+            // After the relayout: an open menu lists its rows for the pad that is drawn now.
+            findViewById<View?>(R.id.root)?.post {
+                dual.recheckPictureOn()
+                if (menuOpen) menu.onPadLayoutChanged()
             }
+        }
+        // Said once a game, the first time the pad is found hidden.
+        if (s.touchControlsHidden && !hiddenPadSeen) {
+            hiddenPadSeen = true
+            if (PadBandRule.announceHidden(padLayout.layoutControllerNames(), padHidden = true, menuOpen)) toast("Touch controls hidden. Back opens the menu.")
         }
         val view = retroView ?: return
         view.resamplingQuality = AudioOptions.qualityOf(values)
