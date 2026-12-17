@@ -39,7 +39,8 @@ fun NxDialog(
 ) {
     val colors = LocalNxColors.current
     // The dialog registers with the host's pad focus ([LocalDialogFocus]) while it shows, unless the caller lights its own.
-    val host = LocalDialogFocus.current?.takeIf { buttonFocus == null }
+    // One fading out after its host closed it has let go of the pad.
+    val host = LocalDialogFocus.current?.takeIf { buttonFocus == null && !LocalOverlayLeaving.current }
     val scrolls = scrollSteps != null
     val count = if (onCancel != null) 2 else 1
     val checks = check != null

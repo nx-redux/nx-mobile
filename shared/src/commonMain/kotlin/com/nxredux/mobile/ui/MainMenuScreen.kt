@@ -61,6 +61,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.NxTopIcons
+import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
@@ -333,7 +334,7 @@ fun MainMenuScreen(
         )
         // Over everything, the tab row too: a tap outside it closes it.
         // Its tools take two taps, as the same tools in the strip do: the first selects.
-        if (home) homeSheet?.let { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
+        if (home) NxOverlayExit(homeSheet) { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
         // Touch only: without a touchscreen the context menu's top-screen actions do it.
         onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
             TopScreenButton(it, Modifier.align(Alignment.BottomEnd).pageFixed().padding(end = nxPageInset().end, bottom = menuBarHeight() + 24.dp))

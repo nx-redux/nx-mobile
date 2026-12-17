@@ -162,6 +162,7 @@ import com.nxredux.mobile.ui.nx.NxSettingInfoPopup
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxLoadingOverlay
+import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.NxScreenBackground
 import com.nxredux.mobile.ui.nx.NxTheme
@@ -612,18 +613,18 @@ private fun updateText(r: AppRelease): String = "NX Redux ${r.version}" + if (r.
 @Composable
 internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, error: String?, notice: String?) {
     // A touch value row's picker (the in-game menu's).
-    chooser?.let { c -> NxSettingPicker(c.title, c.labels, c.current, c.selected, onPick = state::chooseValue, onDismiss = state::closeChooser) }
+    NxOverlayExit(chooser) { c -> NxSettingPicker(c.title, c.labels, c.current, c.selected, onPick = state::chooseValue, onDismiss = state::closeChooser) }
     val settingInfo by state.settingInfo.collectAsState()   // a Settings row's full description
     NxSettingInfoPopup(settingInfo?.let { p -> NxHelpText(p.title, p.text, p.scrollSeq, p.scrollDir) }, onClose = state::closeSettingInfo)
     // About's Update to: here, so it shows on whichever screen Settings is on.
     val updateConfirm by state.updateConfirm.collectAsState()
-    updateConfirm?.let { r ->
+    NxOverlayExit(updateConfirm) { r ->
         NxDialog("Update to ${r.version}", updateText(r), onConfirm = { state.answerUpdateConfirm(true) }, confirmLabel = "Update",
             onCancel = { state.answerUpdateConfirm(false) }, cancelLabel = "Cancel", scrimDismisses = false, scrollSteps = state.updateScroll)
     }
-    error?.let { NxDialog("Problem", it, onConfirm = state::dismissError) }
+    NxOverlayExit(error) { NxDialog("Problem", it, onConfirm = state::dismissError) }
     val pageMessage by state.message.collectAsState()
-    pageMessage?.let { (title, text) -> NxDialog(title, text, onConfirm = state::dismissMessage) }
+    NxOverlayExit(pageMessage) { (title, text) -> NxDialog(title, text, onConfirm = state::dismissMessage) }
     // The source is null by the time it fades out: the words it last showed are kept for that.
     val noticeKept = remember { arrayOfNulls<String>(1) }
     if (notice != null) noticeKept[0] = notice
@@ -773,7 +774,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         layoutOpen = s.layoutMenu != null,
                         layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
                     )
-                    s.layoutMenu?.let { at ->
+                    NxOverlayExit(s.layoutMenu) { at ->
                         if (category != null && layoutInUse != null) {
                             MenuTabLayoutPanel(
                                 category, MenuStyles.styleOf(state.settings.menuStyles, category),
@@ -1012,7 +1013,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     artNameDraft?.takeIf { artPanel != null }?.let {
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
-    s.layoutMenu?.let { at ->
+    NxOverlayExit(s.layoutMenu) { at ->
         GameListLayoutPanel(
             look = GameListLook.of(state.settings), dual = dual || state.gameListsAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
