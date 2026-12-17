@@ -2879,13 +2879,15 @@ class AppStateTest {
 
     @Test fun with_a_card_the_home_pick_offers_each_storage_and_makes_nxredux_on_the_chosen_one() = runTest {
         val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null }
-        val files = FakeLocalFiles(volumes = listOf(phone, card))
+        val labelled = LocalVolume("Games", "/storage/1234-ABCD")                  // a card its owner named
+        val files = FakeLocalFiles(volumes = listOf(phone, labelled))
         val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
         st.load()
         st.getStarted()
         val s = assertIs<Screen.PickFolder>(st.screen.value)
-        assertEquals(listOf("Internal storage", "SD card", "Pick another folder"), pickFolderRows(s))
+        assertEquals(listOf("Internal storage", "Games", "Pick another folder"), pickFolderRows(s))
         assertEquals(listOf(null, "SD card"), pickFolderValues(s))
+        assertEquals(listOf(null, null), pickFolderValues(Screen.PickFolder(listOf(phone, card))))   // its name says it already
         st.select(1); st.onButton(NxButton.A)
         assertEquals(FileRefs.of("/storage/1234-ABCD/NXRedux"), settings.treeRef)
         assertEquals(Screen.AddFirstExtra, st.screen.value)

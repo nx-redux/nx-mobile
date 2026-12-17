@@ -81,8 +81,12 @@ fun PickFolderScreen(
         pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint,
     )
 
-/** The home pick's grey text by row: "SD card" beside a storage other than the phone's own, which shows by the label its owner gave it. */
-internal fun pickFolderValues(s: Screen.PickFolder): List<String?> = s.volumes.map { if (it.primary) null else "SD card" }
+/**
+ * The home pick's grey text by row: "SD card" beside a storage other than the phone's own, which may show by a label its
+ * owner gave it; none when its name already says so.
+ */
+internal fun pickFolderValues(s: Screen.PickFolder): List<String?> =
+    s.volumes.map { if (it.primary || it.name.contains("SD card", ignoreCase = true)) null else "SD card" }
 
 /** The home pick's rows: a storage each, then Pick another folder; without storages, Pick folder alone. */
 internal fun pickFolderRows(s: Screen.PickFolder): List<String> =

@@ -1254,15 +1254,19 @@ class AppState(
      * loading meanwhile). [takeOnly]: one storage, the phone's own, is taken as the home without the page.
      */
     private fun showPickFolderScreen(takeOnly: Boolean = false) {
-        val files = deps.localFiles?.takeIf { filePickerOn() } ?: return showPickFolderPage(emptyList())
         onboardingUi.storageHome = null
+        val files = deps.localFiles?.takeIf { filePickerOn() } ?: return showPickFolderPage(emptyList())
         _screen.value = Screen.Loading
         scope.launch {
             val volumes = files.volumes()
             val only = volumes.singleOrNull()?.takeIf { it.primary }
             if (takeOnly && only != null) {
                 onboardingUi.storageHomeTried = true
-                if (takeStorageHome(only)) { onboardingUi.storageHome = "${only.name}/${deps.homeFolderName}"; return@launch }
+                when (takeStorageHome(only, Screen.Loading)) {
+                    true -> { onboardingUi.storageHome = "${only.name}/${deps.homeFolderName}"; return@launch }
+                    null -> return@launch
+                    false -> Unit
+                }
             }
             showPickFolderPage(volumes)
         }
@@ -1276,25 +1280,33 @@ class AppState(
 
     /**
      * [volume]'s NXRedux folder, made when missing, becomes the home ([setHome]). False, with the error said, when it
-     * cannot be made or written: the pick stays.
+     * cannot be made or written, or the home refuses it: the pick stays. Null when [on] was left during the folder checks
+     * (B, or another pick): nothing is set.
      */
-    private suspend fun takeStorageHome(volume: LocalVolume): Boolean {
+    private suspend fun takeStorageHome(volume: LocalVolume, on: Screen): Boolean? {
         val files = deps.localFiles ?: return false
         val root = volume.path.trimEnd('/')
         val dir = "$root/${deps.homeFolderName}"
         if (!files.isDirectory(dir)) files.mkdir(root, deps.homeFolderName)
-        if (!files.canWrite(dir)) {
+        val writable = files.canWrite(dir)
+        if (_screen.value != on) return null
+        if (!writable) {
             _error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}. Pick another folder."
             return false
         }
-        setHome(FileRefs.of(dir))
-        return true
+        val ref = FileRefs.of(dir)
+        setHome(ref)
+        return deps.settings.treeRef == ref
     }
+
+    private var storageTake: Job? = null
 
     /** A row on the home pick: a storage takes its NXRedux folder, the last row (or the only one) opens the picker. */
     private fun pickFolderRow(s: Screen.PickFolder, index: Int) {
         val volume = s.volumes.getOrNull(index) ?: return pickHome()
-        scope.launch { if (_screen.value == s) takeStorageHome(volume) }
+        // One at a time: a second A while the folder checks run would set the home twice, with two scans.
+        if (storageTake?.isActive == true) return
+        storageTake = scope.launch { if (_screen.value == s) takeStorageHome(volume, s) }
     }
 
     /** First setup's folder steps on [media] as after a pick ([setHome]), the saved home left unset: its scan, then the home page. */
@@ -2374,10 +2386,9 @@ class AppState(
     /** The list-style picker; null without [AppDeps.localFiles]. */
     private val filePicker = deps.localFiles?.let { FilePickerController(scope, _screen, _selection, _error, it) }
 
-    /** All files access is on and the list-style picker is there: every folder pick goes through it, not Android's. */
-    /** The folder the home pick makes on a storage ([AppDeps.homeFolderName]). */
     val homeFolderName: String get() = deps.homeFolderName
 
+    /** All files access is on and the list-style picker is there: every folder pick goes through it, not Android's. */
     fun filePickerOn(): Boolean = filePicker != null && deps.allFilesAccess?.granted() == true
 
     /**
