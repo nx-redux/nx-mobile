@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.SETTINGS_SECTION_SIZE
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
@@ -1088,12 +1089,19 @@ private fun SlotPreview(
             ) {
                 if (thumb != null) {
                     val context = coil3.compose.LocalPlatformContext.current
-                    AsyncImage(
-                        model = remember(thumb, context) { coil3.request.ImageRequest.Builder(context).data(thumb).memoryCacheKey(thumb).build() },
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    // By slot: a save over this slot keeps its last picture under the new one until that has loaded;
+                    // another slot's picture never stands in for this one.
+                    key(slotIndex) {
+                        KeepUntilLoaded(thumb) { shown, done ->
+                            AsyncImage(
+                                model = remember(shown, context) { coil3.request.ImageRequest.Builder(context).data(shown).memoryCacheKey(shown).build() },
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                                onState = { if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done() },
+                            )
+                        }
+                    }
                 } else {
                     Text(
                         text = "Empty Slot",

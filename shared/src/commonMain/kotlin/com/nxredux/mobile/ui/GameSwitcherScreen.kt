@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +53,7 @@ import com.nxredux.mobile.ui.nx.homeCoverTrim
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.BoxCover
 import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.KeepUntilLoaded
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
@@ -208,22 +208,6 @@ private fun GameSwitcherListScreen(
             )
         }
         if (screen.confirmRemove && entry != null) RemoveDialog(entry, onButton)
-    }
-}
-
-/**
- * [content] for [model], with the picture last drawn kept under it until [model] has loaded (or failed): back from a
- * game the switcher's resume frame is read again under a new version (the same scene), and a game's picture after
- * another's, with no blank frame between. [content] gets the model to draw and the callback for its load's end.
- */
-@Composable
-private fun KeepUntilLoaded(model: String, content: @Composable (shown: String, done: () -> Unit) -> Unit) {
-    var drawn by remember { mutableStateOf(model) }
-    Box(Modifier.fillMaxSize()) {
-        // One keyed loop: the picture drawn keeps its own composition (and its loaded image) as it moves under the new one.
-        for (m in if (drawn != model) listOf(drawn, model) else listOf(model)) key(m) {
-            content(m) { if (m == model) drawn = model }
-        }
     }
 }
 
