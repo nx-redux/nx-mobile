@@ -7,6 +7,8 @@ import java.io.File
 /**
  * The [LiveGame] record on disk, written by the game screen and read by the menu (another process). A record whose
  * process is gone (killed, crashed) is stale: [current] deletes it. [write] is atomic, so a reader never sees half a record.
+ * A file over [MAX_BYTES] is no record (a damaged file system, a foreign file): it is deleted unread, since reading it whole
+ * on the menu's start ran out of memory every launch (issue #362).
  */
 class LiveGameStore(private val file: File, private val isAlive: (Int) -> Boolean) {
     fun write(game: LiveGame) {
@@ -40,11 +42,15 @@ class LiveGameStore(private val file: File, private val isAlive: (Int) -> Boolea
     }
 
     private fun read(): LiveGame? {
-        val text = try { file.readText() } catch (e: java.io.IOException) { return null }
-        return LiveGame.decode(text)
+        val bytes = try { file.inputStream().use { it.readUpTo(MAX_BYTES + 1) } } catch (e: java.io.IOException) { return null }
+        if (bytes.size > MAX_BYTES) { file.delete(); return null }
+        return LiveGame.decode(bytes.decodeToString())
     }
 
     companion object {
+        /** Far above any record [LiveGame.encode] writes (a few hundred bytes; a long escaped path stays well under this). */
+        const val MAX_BYTES = 64 * 1024
+
         fun of(context: Context): LiveGameStore {
             val app = context.applicationContext
             val gameName = app.packageName + AppProcess.GAME_SUFFIX

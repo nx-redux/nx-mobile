@@ -31,9 +31,15 @@ object GameHeartbeat {
         }, "game-heartbeat").apply { isDaemon = true }.start()
     }
 
-    /** The latest beat as the menu reads it; null when there is none. */
+    /** A beat is "pid n": anything longer is not one (a damaged file) and is never read whole. */
+    private const val MAX_BYTES = 256
+
+    /** The latest beat as the menu reads it; null when there is none (or the file is no beat). */
     fun reader(context: Context): () -> String? {
         val file = file(context.applicationContext)
-        return { runCatching { file.readText() }.getOrNull() }
+        return {
+            runCatching { file.inputStream().use { it.readUpTo(MAX_BYTES + 1) } }.getOrNull()
+                ?.takeIf { it.size <= MAX_BYTES }?.decodeToString()
+        }
     }
 }

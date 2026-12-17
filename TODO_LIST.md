@@ -1,5 +1,13 @@
 # TODO list
 
+## Startup crash on a huge live-game file, issue #362 (claude/project-thread-ubh67t): checks owed
+
+Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the cloud session (no KVM, arm64-only APK).
+
+- [ ] Arm64 emulator matching the AYANEO Pocket Air Mini (Android 11, 2 GB, 256 MB heap growth limit, 1280x960): a
+      70 MB `files/game-process/live` crashes v0.9.0 on launch; this build starts and deletes it.
+- [ ] Ask the reporter on #362 to try v0.9.1; release note.
+
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 
 Checked on the Nova (internal + SD card): the page lists both storages and Pick another folder, the card shows "SD card",
