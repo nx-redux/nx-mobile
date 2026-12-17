@@ -668,7 +668,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             when (s) {
                 is Screen.PermissionsStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PermissionsStepScreen(s, t, b, it, state::select, state::setupStepRow, state::onButton) }
                 is Screen.FilePicker -> WithIndex(selection) { FilePickerScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onDraft = state::filePickerDraft) }
-                Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(t, b, it, state::select, state::setupStepRow, state::onButton, systemPicker = !state.filePickerOn()) }
+                is Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(s, state.homeFolderName, t, b, it, state::select, state::setupStepRow, state::onButton, systemPicker = !state.filePickerOn()) }
                 is Screen.Onboarding -> WithIndex(selection) { val edit by state.rowEdit.collectAsState(); OnboardingScreen(s, it, state::select, state::onboardingRow, editing = rowEditIndex(s, edit, it), onHint = state::onButton, onSetting = state::onboardingSettingEvent, onDraftKey = state::onboardingDraftKey, onDraftUser = state::onboardingDraftUser, onDraftPassword = state::onboardingDraftPassword, pictureScroll = state.onboardingPictureScroll, onPictureView = state::onOnboardingPictureView) }
                 is Screen.StorageUpgrade -> WithIndex(selection) { StorageUpgradeScreen(s, it, state::select, state::storageUpgradeRow, state::onButton) }
                 is Screen.CopySaves -> WithIndex(selection) { CopySavesScreen(s, it, state::select, state::copySavesRow, state::onButton) }
@@ -1131,7 +1131,7 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             s.step == OnboardingStep.WELCOME -> Box(Modifier.fillMaxSize().background(Color.Black))
             else -> SettingsBackground()
         }
-        is Screen.PermissionsStep, Screen.PickFolder, Screen.AddFirstExtra, is Screen.FolderSummary, is Screen.AndroidGamesStep,
+        is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.FolderSummary, is Screen.AndroidGamesStep,
         is Screen.StorageUpgrade, is Screen.CopySaves, is Screen.BiosImportResult -> SettingsBackground()
         // The folder picker: the small mark only, so the large one never sits behind its names.
         is Screen.FilePicker -> SettingsBackground()

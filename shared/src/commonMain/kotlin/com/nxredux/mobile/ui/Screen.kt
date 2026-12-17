@@ -15,6 +15,7 @@ import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.ExtraFolder
+import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxSettingRow
 
@@ -34,7 +35,11 @@ sealed interface Screen {
         /** The home pick: what the folder it is in would be as a home ([homeFolderStatus]); null elsewhere. */
         val status: String? = null,
     ) : Screen
-    data object PickFolder : Screen
+    /**
+     * The home pick. [volumes]: with All files access, the storages a new NXRedux folder can go on, a row each above
+     * Pick another folder ([pickFolderRows]); empty: Pick folder alone.
+     */
+    data class PickFolder(val volumes: List<LocalVolume> = emptyList()) : Screen
     /**
      * An onboarding step ([OnboardingStep]): its page [title] (the step count), [details] (the step's headline, then its
      * lines) and [rows], drawn as a tool page. [prompt]: the RetroAchievements sign-in prompt is up over it, with its drafts.

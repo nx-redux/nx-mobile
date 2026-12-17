@@ -84,6 +84,7 @@ import com.nxredux.mobile.storage.SkipReason
 import com.nxredux.mobile.storage.SkippedFile
 import com.nxredux.mobile.storage.NotificationAccess
 import com.nxredux.mobile.storage.FakeLocalFiles
+import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.SaveFormat
@@ -596,7 +597,7 @@ class AppStateTest {
         state.load(); state.getStarted()
         state.setHome(ContentRef("M")); advanceUntilIdle()
         state.onButton(NxButton.B)
-        assertEquals(Screen.PickFolder, state.screen.value)
+        assertEquals(Screen.PickFolder(), state.screen.value)
         state.setHome(ContentRef("M")); advanceUntilIdle()
         state.select(0); state.onButton(NxButton.A)                         // Move off
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
@@ -798,7 +799,8 @@ class AppStateTest {
         val (state, _) = atOnboardingStep(OnboardingStep.HANDHELD)
         state.select(1); state.onButton(NxButton.A)
         assertEquals(OnboardingStep.IMPORT_SAVES, assertIs<Screen.Onboarding>(state.screen.value).step)
-        state.select(3); state.onButton(NxButton.A)                        // Skip
+        assertEquals("Skip", assertIs<Screen.Onboarding>(state.screen.value).rows[state.selection.value.index].label)   // opens on Skip
+        state.onButton(NxButton.A)
         assertEquals(OnboardingStep.ARTWORK, assertIs<Screen.Onboarding>(state.screen.value).step)
     }
 
@@ -2786,8 +2788,7 @@ class AppStateTest {
         val picker = NoopPicker()
         val st = state(settings, fileSource(), picker = picker, allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
-        assertIs<Screen.PickFolder>(st.screen.value)
-        st.onButton(NxButton.A)                                   // Pick folder
+        pickAnotherFolder(st)
         assertEquals(0, picker.picks)                             // not Android's picker
         pickRow(st, "NXRedux"); pickRow(st, "Use NXRedux")          // one storage: the picker opens in it
         assertEquals(fileHome, settings.treeRef)
@@ -2819,7 +2820,8 @@ class AppStateTest {
         val st = state(settings, fileSource(), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
         st.getStarted()                                   // Get started
-        st.onButton(NxButton.A)                                   // Pick folder
+        assertEquals(false, st.menuPadShown())
+        pickAnotherFolder(st)
         assertIs<Screen.FilePicker>(st.screen.value)
         assertEquals(false, st.menuPadShown())
         pickRow(st, "NXRedux")                                    // one storage: the picker opens in it
@@ -2830,9 +2832,76 @@ class AppStateTest {
         val settings = MemorySettings().apply { allFilesAsked = true }
         val st = state(settings, fileSource(), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
-        st.onButton(NxButton.A)
+        pickAnotherFolder(st)
         assertTrue(st.back())                                     // the volume list: cancel
         assertIs<Screen.PickFolder>(st.screen.value)
+        assertNull(settings.treeRef)
+    }
+
+    /** The home pick's last row, Pick another folder: the list picker. */
+    private fun pickAnotherFolder(st: AppState) {
+        val s = assertIs<Screen.PickFolder>(st.screen.value)
+        assertEquals("Pick another folder", pickFolderRows(s).last())
+        st.select(pickFolderRows(s).lastIndex); st.onButton(NxButton.A)
+    }
+
+    private val phone = LocalVolume("Internal storage", "/storage/emulated/0", primary = true)
+    private val card = LocalVolume("SD card", "/storage/1234-ABCD")
+
+    @Test fun first_setup_with_only_the_phones_storage_takes_its_nxredux_folder_without_a_pick() = runTest {
+        val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null }
+        val files = FakeLocalFiles(volumes = listOf(phone))
+        val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
+        st.load()
+        st.getStarted()
+        assertTrue("/storage/emulated/0/NXRedux" in files.dirs)                      // made
+        assertEquals(FileRefs.of("/storage/emulated/0/NXRedux"), settings.treeRef)
+        assertEquals(Screen.AddFirstExtra, st.screen.value)                         // an empty home: straight to the ROMs folder offer
+        assertEquals("Your home folder is Internal storage/NXRedux. Go back to pick another, or change it later in Settings.", st.setupNote())
+        val (title, _) = st.setupChrome()
+        assertTrue(title.startsWith("Setup · Step 1/"), title)                      // the skipped pick is not a step
+        // B: the pick, with the storage and Pick another folder; going on from it again never skips it.
+        assertTrue(st.back())
+        assertEquals(listOf("Internal storage", "Pick another folder"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
+        assertTrue(st.back())
+        st.getStarted()
+        assertIs<Screen.PickFolder>(st.screen.value)
+    }
+
+    @Test fun first_setup_reuses_an_nxredux_folder_already_on_the_phone() = runTest {
+        val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null }
+        val files = FakeLocalFiles(volumes = listOf(phone), dirs = listOf("/storage/emulated/0/NXRedux"))
+        val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
+        st.load()
+        st.getStarted()
+        assertEquals(FileRefs.of("/storage/emulated/0/NXRedux"), settings.treeRef)
+    }
+
+    @Test fun with_a_card_the_home_pick_offers_each_storage_and_makes_nxredux_on_the_chosen_one() = runTest {
+        val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null }
+        val labelled = LocalVolume("Games", "/storage/1234-ABCD")                  // a card its owner named
+        val files = FakeLocalFiles(volumes = listOf(phone, labelled))
+        val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
+        st.load()
+        st.getStarted()
+        val s = assertIs<Screen.PickFolder>(st.screen.value)
+        assertEquals(listOf("Internal storage", "Games", "Pick another folder"), pickFolderRows(s))
+        assertEquals(listOf(null, "SD card"), pickFolderValues(s))
+        assertEquals(listOf(null, null), pickFolderValues(Screen.PickFolder(listOf(phone, card))))   // its name says it already
+        st.select(1); st.onButton(NxButton.A)
+        assertEquals(FileRefs.of("/storage/1234-ABCD/NXRedux"), settings.treeRef)
+        assertEquals(Screen.AddFirstExtra, st.screen.value)
+        assertNull(st.setupNote())                                                  // picked, not taken for the user
+    }
+
+    @Test fun a_storage_whose_nxredux_folder_cannot_be_made_keeps_the_pick_and_says_so() = runTest {
+        val settings = MemorySettings().apply { allFilesAsked = true; onboardingDone = null }
+        val files = FakeLocalFiles(volumes = listOf(phone)).apply { mkdirFails = true }
+        val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
+        st.load()
+        st.getStarted()
+        assertEquals(listOf("Internal storage", "Pick another folder"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
+        assertEquals("Could not make an NXRedux folder on Internal storage. Pick another folder.", st.error.value)
         assertNull(settings.treeRef)
     }
 

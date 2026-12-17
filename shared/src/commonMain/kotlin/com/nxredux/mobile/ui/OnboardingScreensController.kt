@@ -113,6 +113,8 @@ internal class OnboardingScreensController(
     var addedExtraId: String? = null   // the ROMs folder first setup added: its summary step counts in the step numbers
     var welcomeDone = false   // the welcome was answered this run: a load without a home goes to the folder steps
     var mediaHomeTaken = false   // first setup went on with the media home (no All files access): no pick to wait for
+    var storageHomeTried = false   // first setup's only storage was offered as the home once: B back shows the pick instead
+    var storageHome: String? = null   // first setup took that storage's NXRedux folder without a pick (its path to show); null once the pick shows
     var onboardingSync = false   // Device Sync was opened from the sync offer: leaving it returns there
     private var onboardingSigningIn = false   // onboarding's RetroAchievements sign-in is running: its end moves the step on
     var onboardingSynced: String? = null   // the sync offer's last result ("done", "failed", "stopped"; "" left before one ended)
@@ -165,7 +167,7 @@ internal class OnboardingScreensController(
     fun menuPadShown(): Boolean {
         if (!deps.settings.padSkin) return false
         when (screen.value) {
-            is Screen.PermissionsStep, Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary, is Screen.StorageUpgrade -> return false
+            is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary, is Screen.StorageUpgrade -> return false
             else -> Unit
         }
         // First setup between the welcome and HANDHELD (the folder steps and their pickers): not asked yet.
@@ -202,9 +204,13 @@ internal class OnboardingScreensController(
     }
 
     /** The row a step opens on: the first (a layout page's layout row, a value page's first value). */
-    private fun onboardingCurrentRow(): Int =
+    private fun onboardingCurrentRow(): Int = when (onboarding.step) {
         // The artwork step opens on Fetch now (else Skip), past its accounts' rows.
-        if (onboarding.step == OnboardingStep.ARTWORK) onboardingArtRows().size else 0
+        OnboardingStep.ARTWORK -> onboardingArtRows().size
+        // Most players have no saves to bring: the import step opens on Skip, or its summary's Continue.
+        OnboardingStep.IMPORT_SAVES -> (onboardingImported as? ImportResult.Done)?.summary?.skipped?.size ?: 3
+        else -> 0
+    }
 
     /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB key, those this build offers. */
     private fun onboardingArtRows(): List<NxRow> {
@@ -678,8 +684,8 @@ internal class OnboardingScreensController(
         return if (counts) 1 else 0
     }
 
-    /** The home pick in the count: none on the media home. */
-    private fun homePickSteps(): Int = if (mediaHomeTaken || !host.homePickShown()) 0 else 1
+    /** The home pick in the count: none on the media home or a home taken without a pick. */
+    private fun homePickSteps(): Int = if (mediaHomeTaken || storageHome != null || !host.homePickShown()) 0 else 1
 
     /**
      * A folder step's page title and whether B goes back from it: "Setup · Step n/m" (and back) in first setup; after
@@ -692,7 +698,7 @@ internal class OnboardingScreensController(
         val pick = homePickSteps()
         val at = setupPreSteps() + allFilesSteps() + when (screen) {
             is Screen.PermissionsStep -> 0
-            Screen.PickFolder -> 1
+            is Screen.PickFolder -> 1
             Screen.AddFirstExtra -> 1 + pick + home
             is Screen.FolderSummary -> if (screen.extraId == Recents.HOME) 1 + pick else 2 + pick + home
             else -> 2 + pick + home + (if (addedExtraId != null) 1 else 0)
