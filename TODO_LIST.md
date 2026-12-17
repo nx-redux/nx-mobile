@@ -18,6 +18,25 @@ Unit-tested only; not yet installed on a device.
 - [ ] Docs: nx-redux-docs page for the Widgets page (Layouts setting, the loop, Edit, Add widget) with screenshots.
 - [ ] Release note at release time: the Widgets page, off by default (Layouts).
 
+## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
+
+Checked on the Nova: a held L2 / R2 keeps jumping by letter.
+
+- [ ] Fold and a Bluetooth pad: a held L2 / R2 repeats (a pad whose triggers are axes only may send one press).
+- [ ] Speed: one letter every 90 ms after 400 ms, the directions' timing; slow it down if it overshoots on long lists.
+- [ ] Docs (nx-redux-docs): the letter jump keeps going while L2 / R2 (a console list's L1 / R1 too) is held; release note.
+
+## Startup crash on a huge live-game file, issue #362 (fix/live-record-size-cap): checks owed
+
+Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the cloud session (no KVM, arm64-only APK).
+
+- [ ] Arm64 emulator matching the AYANEO Pocket Air Mini (Android 11, 2 GB, 256 MB heap growth limit, 1280x960), on the
+      Mac: `tools/device-checks/live-record-oom-check.sh setup`, then `check` with the v0.9.0 APK (expect CRASH) and
+      with this branch's githubPerf APK (expect PASS: starts, the 70 MB file is gone).
+- [ ] Ask the reporter on #362 to try v0.9.1; release note.
+- [ ] Capped reads of small files and of text in ROM folders (fix/capped-small-reads): unit-tested only. On a device:
+      one start, one game launch and quit, a collection and a resume still read.
+
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 
 Checked on the Nova (internal + SD card): the page lists both storages and Pick another folder, the card shows "SD card",
@@ -81,16 +100,19 @@ Hold Turbo button. Docs: nx-redux-docs #123.
 
 ## PPSSPP 2.0.1 (chore/ppsspp-2.0.1): matching changes owed
 
-Checked on the Nova against a v2.0 build from the same states: Tekken 6, GTA Vice City Stories and Patapon 2 auto
-states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU load and the same frame
-rates as v2.0. The four patches apply unchanged and the option table is the same.
+Checked on the Nova against a v2.0 build from the same states, on Vulkan and on OpenGL: Tekken 6, GTA Vice City
+Stories and Patapon 2 auto states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU
+load and the same frame rates as v2.0 (GTA Vice City Stories holds 60 fps on OpenGL and dips to the high 40s on
+Vulkan, on both pins). Three cheats turned on are all kept in the core's cheat file (0011); Max Scale 3x to 1x
+during play redraws at once, 1440x810 to 480x270 (0013). Audio sounds fine by ear. Nova + Fold, Tekken 6: the battle
+lobby meets over the Wi-Fi (`psp_cable.py` `nocable`) and over the cable, and after a pull both meet over the Wi-Fi.
+The source mirror is pushed.
 
-- [ ] Cheats kept at once (0011) and a Rendering Resolution change on Vulkan (0013), by hand in a game.
-- [ ] PSP link over the Wi-Fi and the cable (`psp_cable.py`, Nova + Fold): upstream changed the ad hoc files under
-      0012 and 0014.
-- [ ] Audio by ear: v2.0.1 mixes SAS audio on the emulation thread.
-- [ ] Brick: the same pin in nx-redux's tg5040 cores Makefile, as its own nx-redux PR.
-- [ ] Source mirror: `cores/scripts/mirror-sources.py --only ppsspp --push` from the bump worktree once merged.
+- [ ] Brick: nx-handheld #384 (the same pin on tg5040 and tg5050; checked on the Brick), to merge.
+- [ ] PSP cable, the rest of `psp_cable.py` with both phones on adb: the lobby meeting again on the cable after a
+      replug (the cable came back up, but Android's USB attach put the main menu over the game), `idle`, `late`.
+- [ ] `psp_cable.py` reads the link's log lines: Debug log must be on in the app on both phones, else every step
+      reads "no answer". It should say so, or turn it on.
 - [ ] Mobile release note at the next release: PPSSPP 2.0.1 (phone slowdowns of 2.0 fixed, older cheats and
       RetroAchievements work again, shader caches kept, game fixes).
 

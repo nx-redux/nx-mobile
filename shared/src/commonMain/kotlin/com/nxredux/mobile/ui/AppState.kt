@@ -4710,11 +4710,26 @@ class AppState(
 
     /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
     private fun tabLetterJump(s: Screen.Systems, step: Int) {
-        if (s.category != MenuCategory.CONSOLES && s.category != MenuCategory.COLLECTIONS && s.category != MenuCategory.TOOLS) return
-        if (s.menu != null || s.search != null || s.layoutMenu != null) return
+        if (!tabJumpsByLetter(s)) return
         val sel = _selection.value
         val next = ListJumps.letter(s.rows.map(::mainRowName), sel.index, step)
         if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
+    }
+
+    private fun tabJumpsByLetter(s: Screen.Systems): Boolean =
+        (s.category == MenuCategory.CONSOLES || s.category == MenuCategory.COLLECTIONS || s.category == MenuCategory.TOOLS) &&
+            s.menu == null && s.search == null && s.layoutMenu == null
+
+    /**
+     * Whether shoulder [button] is a jump by letter on the list showing now, nothing open over it: L2 / R2 on a game
+     * list or a main menu tab's rows, L1 / R1 on a console's list (on the main menu they are the tabs').
+     */
+    private fun jumpsByLetter(button: NxButton): Boolean = when (val s = _screen.value) {
+        is Screen.Games -> (!s.isTab || button == NxButton.L2 || button == NxButton.R2) &&
+            s.contextMenu == null && s.search == null && s.layoutMenu == null && _artNameDraft.value == null &&
+            artPanel.value == null && ra.raPanel.value == null && netplay?.page?.value == null
+        is Screen.Systems -> (button == NxButton.L2 || button == NxButton.R2) && tabJumpsByLetter(s)
+        else -> false
     }
 
     /** Home's layout (Layouts → Home): Grid (the dashboard), List or Carousel. */
@@ -4866,8 +4881,12 @@ class AppState(
         }
     }
 
-    /** A pad press. [repeat]: an auto-repeat of a held direction (the router's), not a fresh press; taps are fresh. */
+    /**
+     * A pad press. [repeat]: an auto-repeat of a held direction or shoulder (the router's), not a fresh press; taps are
+     * fresh. A held shoulder only jumps by letter ([jumpsByLetter]): anywhere else its repeats are dropped.
+     */
     fun onButton(pressed: NxButton, repeat: Boolean = false) {
+        if (repeat && pressed.isShoulder && !jumpsByLetter(pressed)) return
         // An open confirm dialog takes LEFT and RIGHT for its buttons and turns A on Cancel into B ([DialogFocus]).
         var button = dialogFocus.press(pressed) ?: return
         kids?.parentInput()   // Parent mode's idle time starts again
@@ -4999,9 +5018,9 @@ class AppState(
             NxButton.START -> if (_screen.value.let { it is Screen.Games && !it.isTab }) openListSearch() else openSearch()
             NxButton.X -> ra.openRaPanel()   // a game list's or Home's highlighted game: its details and achievements
             NxButton.MENU -> openContextMenu()
-            // L1 / R1: the main menu's tabs (on the Games tab a fresh press only, as LEFT / RIGHT); a console's list jumps by letter.
+            // L1 / R1: the main menu's tabs (a held one's repeats never get here); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {
-                is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else if (!repeat) switchTab(if (button == NxButton.R1) 1 else -1)
+                is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
             // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a

@@ -7,6 +7,7 @@ import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.LiveGameStore
 import com.nxredux.mobile.runner.NxStorage
+import com.nxredux.mobile.runner.readSmallText
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.PrefsProvider
 import com.nxredux.mobile.tools.CheatDbService
@@ -161,7 +162,7 @@ object DataRoot {
     fun moveStuck(context: Context): Boolean = !isDone(context) && failures(context) >= STUCK_AFTER
 
     private fun failures(context: Context): Int =
-        runCatching { File(context.noBackupFilesDir, FAILURES).readText().trim().toInt() }.getOrDefault(0)
+        runCatching { File(context.noBackupFilesDir, FAILURES).readSmallText()!!.trim().toInt() }.getOrDefault(0)
 
     private fun countFailure(context: Context) {
         runCatching { File(context.noBackupFilesDir, FAILURES).writeText((failures(context) + 1).toString()) }

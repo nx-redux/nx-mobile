@@ -3,6 +3,7 @@ package com.nxredux.mobile.runner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -48,5 +49,27 @@ class LiveGameStoreTest {
         assertEquals(game, s.current())
         s.clear(42)
         assertNull(s.current())
+    }
+
+    @Test fun aFileOverTheLimitIsDeletedUnread() {
+        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(LiveGameStore.MAX_BYTES + 1) { 'x'.code.toByte() }) }
+        val s = store()
+        assertNull(s.current())
+        assertFalse(f.exists())
+        s.write(game)
+        assertEquals(game, s.current())
+    }
+
+    @Test fun garbageAtTheLimitIsNoRecordButStays() {
+        val f = File(tmp.root, "game-process/live").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(LiveGameStore.MAX_BYTES) { 'x'.code.toByte() }) }
+        assertNull(store().current())
+        assertTrue(f.exists())
+    }
+
+    @Test fun aLongPathStillRoundTrips() {
+        val long = game.copy(gamePath = "/storage/" + "a".repeat(8 * 1024))
+        val s = store()
+        s.write(long)
+        assertEquals(long, s.current())
     }
 }

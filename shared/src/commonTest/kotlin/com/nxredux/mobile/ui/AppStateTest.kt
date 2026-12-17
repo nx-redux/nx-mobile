@@ -10968,6 +10968,34 @@ class AppStateTest {
         }
     }
 
+    @Test fun a_held_shoulder_jumps_on_by_letter_and_does_nothing_else() = runTest {
+        val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
+        val at = { state.selection.value.index }
+        for ((next, prev) in listOf(NxButton.R1 to NxButton.L1, NxButton.R2 to NxButton.L2)) {
+            state.onButton(next); assertEquals(1, at(), "$next")                              // # -> A
+            state.onButton(next, repeat = true); assertEquals(3, at(), "$next")               // held: B, C, Z, then it stays
+            state.onButton(next, repeat = true); assertEquals(4, at(), "$next")
+            state.onButton(next, repeat = true); assertEquals(6, at(), "$next")
+            state.onButton(next, repeat = true); assertEquals(6, at(), "$next")
+            state.onButton(prev)
+            repeat(4) { state.onButton(prev, repeat = true) }
+            assertEquals(0, at(), "$prev")
+        }
+        state.onButton(NxButton.MENU)                                                         // the context menu over the list
+        val menu = state.screen.value
+        assertNotNull(assertIs<Screen.Games>(menu).menu)
+        for (b in listOf(NxButton.L1, NxButton.R1, NxButton.L2, NxButton.R2)) state.onButton(b, repeat = true)
+        assertEquals(menu, state.screen.value)
+        assertEquals(0, at())
+
+        val tabs = letteredTab()
+        tabs.onButton(NxButton.R1)                                                            // Consoles
+        for (b in listOf(NxButton.R1, NxButton.L1)) {
+            tabs.onButton(b, repeat = true)
+            assertEquals(MenuCategory.CONSOLES, tabs.category(), "$b")                        // a held L1 / R1 never switches tab
+        }
+    }
+
     @Test fun l2_and_r2_jump_by_letter_in_a_console_list() = runTest {
         val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
         val at = { state.selection.value.index }

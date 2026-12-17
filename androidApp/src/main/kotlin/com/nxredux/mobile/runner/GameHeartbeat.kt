@@ -31,9 +31,9 @@ object GameHeartbeat {
         }, "game-heartbeat").apply { isDaemon = true }.start()
     }
 
-    /** The latest beat as the menu reads it; null when there is none. */
+    /** The latest beat as the menu reads it; null when there is none (or the file is no beat). */
     fun reader(context: Context): () -> String? {
         val file = file(context.applicationContext)
-        return { runCatching { file.readText() }.getOrNull() }
+        return { runCatching { file.readSmallText() }.getOrNull() }
     }
 }

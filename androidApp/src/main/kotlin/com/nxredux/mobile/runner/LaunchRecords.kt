@@ -43,7 +43,7 @@ class LaunchRecords(private val dir: File, private val now: () -> Long = System:
         for (f in files.sortedBy { it.name }) {
             when (f.extension) {
                 "started" -> {
-                    val text = runCatching { f.readText() }.getOrNull()
+                    val text = runCatching { f.readSmallText(LiveGameStore.MAX_BYTES) }.getOrNull()
                     if (f.delete() && text != null) parse(text)?.let { out += it }
                 }
                 "pending" -> if (now() - f.lastModified() > DAY_MS) f.delete()
@@ -62,11 +62,11 @@ class LaunchRecords(private val dir: File, private val now: () -> Long = System:
 
     /** A game screen of launch [id] starts: a mark naming any other launch is void. */
     @Synchronized fun keepSwitcherReturnFor(id: Long) {
-        val marked = runCatching { switcherFile.readText().trim().toLong() }.getOrNull() ?: return
+        val marked = runCatching { switcherFile.readSmallText()?.trim()?.toLong() }.getOrNull() ?: return
         if (marked != id) switcherFile.delete()
     }
 
-    @Synchronized override fun switcherReturn(): Boolean = runCatching { switcherFile.readText().trim().toLong() }.isSuccess
+    @Synchronized override fun switcherReturn(): Boolean = runCatching { switcherFile.readSmallText()!!.trim().toLong() }.isSuccess
 
     @Synchronized override fun clearSwitcherReturn() { switcherFile.delete() }
 
