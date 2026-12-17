@@ -67,11 +67,13 @@ class AppStatePhoneShortcutTest {
         var recents: List<PhoneShortcut>? = null
         var pinnedOnLauncher: List<String> = emptyList()
         var missing: Pair<List<String>, List<String>>? = null
+        /** Set: [setRecents] suspends until it completes (icons being read). */
+        var recentsGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override fun canPin() = can
         override suspend fun pin(game: PhoneShortcut): Boolean { pinned += game; return pinOk }
-        override suspend fun setRecents(games: List<PhoneShortcut>) { recents = games }
-        override fun pinnedPaths() = pinnedOnLauncher
-        override fun setMissing(missing: List<String>, present: List<String>) { this.missing = missing to present }
+        override suspend fun setRecents(games: List<PhoneShortcut>) { recentsGate?.await(); recents = games }
+        override suspend fun pinnedPaths() = pinnedOnLauncher
+        override suspend fun setMissing(missing: List<String>, present: List<String>) { this.missing = missing to present }
     }
 
     private val tetris = "/Roms/Game Boy (GB)/Tetris.gb"
@@ -83,17 +85,18 @@ class AppStatePhoneShortcutTest {
         ),
     )
 
-    private class Rig(val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?, val recorder: com.nxredux.mobile.storage.RecentsRecorder)
+    private class Rig(val settings: MemorySettings, val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?, val recorder: com.nxredux.mobile.storage.RecentsRecorder)
 
-    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true): Rig {
+    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true, tree: ContentRef? = ContentRef("Home")): Rig {
         val runner = RecordingRunner()
         val data = FakeUserData(recents = listOf(Recent(tetris)))
+        val settings = MemorySettings(tree, onboarded)
         val recorder = com.nxredux.mobile.storage.RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
-        val deps = AppDeps(MemorySettings(ContentRef("Home"), onboarded), source, runner, NoopFolderPicker, data, phoneShortcuts = phone, recents = recorder,
+        val deps = AppDeps(settings, source, runner, NoopFolderPicker, data, phoneShortcuts = phone, recents = recorder,
             now = { testScheduler.currentTime }, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         if (load) { state.load(); advanceUntilIdle() }
-        return Rig(state, runner, data, phone, recorder)
+        return Rig(settings, state, runner, data, phone, recorder)
     }
 
     private fun AppState.openTetrisList() {
@@ -229,5 +232,25 @@ class AppStatePhoneShortcutTest {
         val phone = FakePhone().apply { pinnedOnLauncher = listOf(tetris, "/Roms/Game Boy (GB)/Gone.gb") }
         rig(phone)
         assertEquals(listOf("/Roms/Game Boy (GB)/Gone.gb") to listOf(tetris), phone.missing)
+    }
+
+    @Test fun phoneSyncDoesNotHoldUpLoading() = runTest {
+        val phone = FakePhone().apply { recentsGate = kotlinx.coroutines.CompletableDeferred() }
+        val r = rig(phone, load = false)
+        var loaded = false
+        r.state.load { loaded = true }; advanceUntilIdle()
+        assertTrue(loaded)   // the menu's follow-up steps ran while the icons are still being read
+        phone.recentsGate!!.complete(Unit); advanceUntilIdle()
+        assertEquals(listOf(tetris), phone.recents!!.map { it.path })
+    }
+
+    @Test fun shortcutWhileTheHomeIsMissingIsDroppedForGood() = runTest {
+        val r = rig(load = false, tree = null)
+        r.state.launchFromShortcut(tetris)
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.state.screen.value !is Screen.Systems)   // the folder to pick, no library yet
+        r.settings.treeRef = ContentRef("Home")   // picked minutes later
+        r.state.load(); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
     }
 }

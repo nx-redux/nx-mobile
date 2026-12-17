@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreen
 import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_GAME
+import com.nxredux.mobile.launcher.ShortcutReturn
 import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.LiveGameStore
 
@@ -28,10 +29,11 @@ class LaunchActivity : Activity() {
         val bases = tasks.map { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() }
         val main = mainTaskIndex(bases, MainActivity::class.java.name)
         val brought = main != null && runCatching { tasks[main].moveToFront() }.isSuccess
-        // A phone shortcut's game reaches the menu brought forward through onNewIntent. Not over a running game: it
-        // shares the menu's task here, and the singleTask start would close it; that game stays in front instead.
+        // A phone shortcut's game reaches the menu brought forward through onNewIntent, only when the menu is on top
+        // ([ShortcutReturn.forwards]); otherwise what is in front (a game, the skin editor) stays.
         val game = shortcutGame(intent)
-        if (brought && game != null && !LiveGameStore.alive(this)) {
+        val menuOnTop = main != null && runCatching { tasks[main].taskInfo?.topActivity?.className == MainActivity::class.java.name }.getOrDefault(false)
+        if (brought && game != null && ShortcutReturn.forwards(menuOnTop, gameAlive = LiveGameStore.alive(this))) {
             startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_SHORTCUT_GAME, game))
         }
         if (!brought) {

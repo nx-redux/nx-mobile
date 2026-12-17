@@ -1086,7 +1086,7 @@ class AppState(
             recents.written.collect {
                 refreshMainRows()
                 refreshGameInfo()   // a game was just played
-                syncPhoneShortcuts()
+                scope.launch { syncPhoneShortcuts() }
             }
         }
         // The Details panel follows the game list's selection, and closes off the game list.
@@ -1840,7 +1840,7 @@ class AppState(
             else -> { showSystemsNow(); libraryShown = true; pendingShortcut?.let(::startShortcut) }
         }
         refreshGameInfo()
-        syncPhoneShortcuts()
+        scope.launch { syncPhoneShortcuts() }   // icons are read meanwhile: the menu's next steps don't wait on them
     }
 
     /** The library has been shown once: a shortcut's game can be looked up in it. */
@@ -2155,6 +2155,8 @@ class AppState(
         // First setup's folder steps come first even with a media home to fall back to; a saved step means they were reached.
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
         if (home() == null || setupFirst) {
+            // No library to start a shortcut's game from: a tap now is not kept for when setup ends.
+            pendingShortcut = null; libraryShown = false
             if (deps.settings.onboardingDone == false && !onboardingUi.welcomeDone && onboarding.step == null) { onboarding.startWelcome(); onboardingUi.showOnboarding(); return }
             showPickFolder(); return
         }
@@ -5622,7 +5624,7 @@ class AppState(
 
     init {
         // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
-        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) syncPhoneShortcuts() } } }
+        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) scope.launch { syncPhoneShortcuts() } } } }
         // The first-launch tips follow the screen (and a panel closing over it).
         scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { maybeShowTip() } }
     }

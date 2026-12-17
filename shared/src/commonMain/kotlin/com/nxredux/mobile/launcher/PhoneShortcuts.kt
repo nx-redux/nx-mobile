@@ -21,10 +21,10 @@ interface PhoneShortcuts {
     suspend fun setRecents(games: List<PhoneShortcut>)
 
     /** The library paths of the shortcuts the user has pinned. */
-    fun pinnedPaths(): List<String>
+    suspend fun pinnedPaths(): List<String>
 
     /** Greys out the pinned shortcuts of [missing] games and turns those of [present] ones back on. */
-    fun setMissing(missing: List<String>, present: List<String>)
+    suspend fun setMissing(missing: List<String>, present: List<String>)
 }
 
 object PhoneShortcutRules {

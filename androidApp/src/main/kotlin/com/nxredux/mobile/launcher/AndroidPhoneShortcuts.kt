@@ -22,10 +22,32 @@ import java.io.InputStream
 /** The game path a phone shortcut carries to [LaunchActivity]. */
 const val EXTRA_SHORTCUT_GAME = "com.nxredux.mobile.SHORTCUT_GAME"
 
-/** The game path of a shortcut's launch ([action] VIEW with [extra]); null for every other launch. */
-fun shortcutGame(action: String?, extra: String?): String? = extra?.takeIf { action == Intent.ACTION_VIEW && it.isNotEmpty() }
+/**
+ * The game path of a shortcut's launch ([action] VIEW with [extra]); null for every other launch, and for a relaunch
+ * [fromHistory] (Recents, or the app icon bringing back an emptied task), which replays the task's first intent.
+ */
+fun shortcutGame(action: String?, extra: String?, fromHistory: Boolean = false): String? =
+    extra?.takeIf { action == Intent.ACTION_VIEW && it.isNotEmpty() && !fromHistory }
 
-fun shortcutGame(intent: Intent?): String? = shortcutGame(intent?.action, intent?.getStringExtra(EXTRA_SHORTCUT_GAME))
+fun shortcutGame(intent: Intent?): String? = shortcutGame(
+    intent?.action, intent?.getStringExtra(EXTRA_SHORTCUT_GAME),
+    fromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+)
+
+/** When a shortcut's game goes to the menu, and when its end takes the player back to the phone's home screen. */
+object ShortcutReturn {
+    /**
+     * The game is passed on to a menu brought forward only when the menu itself is on top: starting the singleTask
+     * menu closes whatever is above it (the skin editor, a picker, a game still starting).
+     */
+    fun forwards(menuOnTop: Boolean, gameAlive: Boolean): Boolean = menuOnTop && !gameAlive
+
+    /** Back from the game: home only while the menu is still in front (no newer game covers it) and nothing needs reading. */
+    fun leaves(leave: Boolean, inFront: Boolean, noticeShown: Boolean): Boolean = leave && inFront && !noticeShown
+
+    /** The return stays armed unless the launch ended before the game ever covered the menu ([stopped] false). */
+    fun keeps(leave: Boolean, launching: Boolean, stopped: Boolean): Boolean = leave && (!launching || stopped)
+}
 
 /** [PhoneShortcuts] on Android's launcher. Every manager call is guarded: launchers throw under their rate limits. */
 class AndroidPhoneShortcuts(context: Context, private val isHome: () -> Boolean) : PhoneShortcuts {
@@ -35,23 +57,24 @@ class AndroidPhoneShortcuts(context: Context, private val isHome: () -> Boolean)
 
     override suspend fun pin(game: PhoneShortcut): Boolean {
         val info = info(game)
-        return runCatching {
+        return withContext(Dispatchers.IO) { runCatching {
             ShortcutManagerCompat.updateShortcuts(ctx, listOf(info))   // one pinned already: its name and art follow
             ShortcutManagerCompat.requestPinShortcut(ctx, info, null)
-        }.getOrDefault(false)
+        }.getOrDefault(false) }
     }
 
     override suspend fun setRecents(games: List<PhoneShortcut>) {
-        val max = runCatching { ShortcutManagerCompat.getMaxShortcutCountPerActivity(ctx) }.getOrDefault(PhoneShortcutRules.MAX_RECENTS)
+        val max = withContext(Dispatchers.IO) { runCatching { ShortcutManagerCompat.getMaxShortcutCountPerActivity(ctx) }.getOrDefault(PhoneShortcutRules.MAX_RECENTS) }
         val infos = games.take(max).mapIndexed { i, g -> info(g, rank = i) }
-        runCatching { ShortcutManagerCompat.setDynamicShortcuts(ctx, infos) }
+        withContext(Dispatchers.IO) { runCatching { ShortcutManagerCompat.setDynamicShortcuts(ctx, infos) } }
     }
 
-    override fun pinnedPaths(): List<String> =
+    override suspend fun pinnedPaths(): List<String> = withContext(Dispatchers.IO) {
         runCatching { ShortcutManagerCompat.getShortcuts(ctx, ShortcutManagerCompat.FLAG_MATCH_PINNED) }.getOrDefault(emptyList())
             .mapNotNull { PhoneShortcutRules.pathOf(it.id) }
+    }
 
-    override fun setMissing(missing: List<String>, present: List<String>) {
+    override suspend fun setMissing(missing: List<String>, present: List<String>) = withContext(Dispatchers.IO) {
         if (missing.isNotEmpty()) runCatching { ShortcutManagerCompat.disableShortcuts(ctx, missing.map(PhoneShortcutRules::idFor), "Game not found") }
         // Enabling needs the full shortcut again; the pinned ones still hold theirs.
         if (present.isNotEmpty()) runCatching {

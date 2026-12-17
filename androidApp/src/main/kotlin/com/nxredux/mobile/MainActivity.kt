@@ -95,6 +95,7 @@ import com.nxredux.mobile.gpudriver.GpuDriverCrashSettle
 import com.nxredux.mobile.runner.GameExitCheck
 import com.nxredux.mobile.launcher.AndroidPhoneShortcuts
 import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_GAME
+import com.nxredux.mobile.launcher.ShortcutReturn
 import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.AndroidUserDataStore
 import com.nxredux.mobile.runner.ArcadeSetsAsset
@@ -886,6 +887,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
             val hang = CoreHangNotice.take(this)   // a game whose core hung was closed with its process
             hang?.let(state::showError)
             gpuDriverNoticeShown = false
+            // Taken now, not when the checks below end: a game launched meanwhile arms its own return.
+            val leave = leaveAfterGame.also { leaveAfterGame = false }
             scope.launch {   // the game process ending on its own (a crash); a hang already said it, so it wins
                 val exit = withContext(Dispatchers.IO) { GameExitCheck.check(applicationContext, hangShown = hang != null) }
                 // A game killed mid-play (swiped away, the system) leaves its session open until it reads as stale: with no
@@ -899,10 +902,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 val notice = GameExitCheck.notice(exit, settings)?.takeIf { !gpuDriverNoticeShown }
                 notice?.let(state::showError)
                 // Back from a game a phone shortcut started: the phone's home again, unless something here needs reading.
-                if (leaveAfterGame && !launching) {
-                    leaveAfterGame = false
-                    if (hang == null && notice == null && !gpuDriverNoticeShown) moveTaskToBack(true)
-                }
+                if (ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown)) moveTaskToBack(true)
             }
             state.refreshResume()
             state.onForeground()   // a card inserted while in the background: its games come back
@@ -923,6 +923,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** Back in front: the screen-on rule ([applyKeepScreenOn]) is set again, the netplay pages or a sync may have changed meanwhile. */
     override fun onResume() {
         super.onResume()
+        leaveAfterGame = ShortcutReturn.keeps(leaveAfterGame, launching, stopped = stoppedSinceShown)
         stoppedSinceShown = false   // before the hand-over return: the menu is shown from here on
         if (handOverToHome()) return
         val app = applicationContext
