@@ -1,5 +1,8 @@
 package com.nxredux.mobile.widgets
 
+import kotlin.math.ceil
+import kotlin.math.floor
+
 /** One widget on the Widgets page: its host [id], its provider component (`package/class`), and its size in grid cells. */
 data class PlacedWidget(val id: Int, val provider: String, val columns: Int, val rows: Int)
 
@@ -13,10 +16,13 @@ const val WIDGET_MAX_ROWS = 10
 
 /** Columns a flow [pageWidthDp] wide holds: as many cells as fit, at least 2. */
 fun widgetColumns(pageWidthDp: Float): Int =
-    maxOf(2, kotlin.math.floor((pageWidthDp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP)).toInt())
+    maxOf(2, floor((pageWidthDp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP)).toInt())
 
 /** The dp [cells] cells take side by side (or stacked), counting the gaps between them. */
 fun widgetSpanDp(cells: Int): Float = (cells * WIDGET_CELL + (cells - 1) * WIDGET_GAP).toFloat()
+
+/** The dp from the grid's edge to the start of the cell [cells] in (0 the first), counting the gaps before it. */
+fun widgetOffsetDp(cells: Int): Float = (cells * (WIDGET_CELL + WIDGET_GAP)).toFloat()
 
 /** The grid's left edge in a flow [pageWidthDp] wide, its [columns] centred there. */
 fun widgetGridLeft(pageWidthDp: Float, columns: Int): Float = (pageWidthDp - widgetSpanDp(columns)) / 2
@@ -63,10 +69,10 @@ fun firstSize(provider: WidgetProvider, gridColumns: Int): Pair<Int, Int> {
     return columns.coerceIn(1, if (gridColumns > 0) gridColumns else Int.MAX_VALUE) to rows.coerceIn(1, WIDGET_MAX_ROWS)
 }
 
-private fun cellsHolding(dp: Float): Int = kotlin.math.ceil((dp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP)).toInt()
+private fun cellsHolding(dp: Float): Int = ceil((dp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP)).toInt()
 
 /** The whole cells nearest [dp], a half rounding up. */
-private fun cellsNearest(dp: Float): Int = kotlin.math.floor((dp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP) + 0.5f).toInt()
+private fun cellsNearest(dp: Float): Int = floor((dp + WIDGET_GAP) / (WIDGET_CELL + WIDGET_GAP) + 0.5f).toInt()
 
 /** The columns (1..[gridColumns]) a widget dragged to [widthDp] wide snaps to. */
 fun columnsForDrag(widthDp: Float, gridColumns: Int): Int = cellsNearest(widthDp).coerceIn(1, gridColumns)
@@ -77,8 +83,8 @@ fun rowsForDrag(heightDp: Float): Int = cellsNearest(heightDp).coerceIn(1, WIDGE
 /** The index in [cells] whose cell holds the point ([xDp], [yDp]) in the grid's space, or null over no cell. */
 fun cellAt(cells: List<WidgetCell>, xDp: Float, yDp: Float): Int? =
     cells.firstOrNull { c ->
-        val left = c.column * (WIDGET_CELL + WIDGET_GAP)
-        val top = c.row * (WIDGET_CELL + WIDGET_GAP)
+        val left = widgetOffsetDp(c.column)
+        val top = widgetOffsetDp(c.row)
         xDp >= left && xDp < left + widgetSpanDp(c.span) && yDp >= top && yDp < top + widgetSpanDp(c.rows)
     }?.index
 

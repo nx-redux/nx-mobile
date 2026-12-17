@@ -17,6 +17,7 @@ import com.nxredux.mobile.widgets.moved
 import com.nxredux.mobile.widgets.resized
 import com.nxredux.mobile.widgets.shownSpan
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.math.abs
 
 /** The ring's index while no widget is selected. */
 internal const val NO_WIDGET = -1
@@ -67,8 +68,14 @@ internal fun widgetStep(cells: List<WidgetCell>, from: Int, button: NxButton): I
     val onSide = cells.mapNotNull { c -> gap(c)?.let { c to it } }
     val level = onSide.filter { level(it.first) }
     val pool = level.ifEmpty { onSide }
-    return pool.minWithOrNull(compareBy({ it.second }, { apart(it.first) }, { kotlin.math.abs(start(it.first) - start(at)) }, { it.first.index }))?.first?.index
+    return pool.minWithOrNull(compareBy({ it.second }, { apart(it.first) }, { abs(start(it.first) - start(at)) }, { it.first.index }))?.first?.index
 }
+
+/**
+ * Whether the Widgets page keeps its bottom hints row (and the room under the flow): a locked page with widgets has
+ * nothing to hint, an empty one still adds its first.
+ */
+internal fun widgetsPageHasHintsRow(locked: Boolean, widgetCount: Int): Boolean = !locked || widgetCount == 0
 
 /**
  * The Widgets page's widgets and pad: the stored list ([AppSettings.widgetList], every change saved at once), the ring
@@ -152,7 +159,7 @@ internal class WidgetsController(
         when (val edit = s.edit) {
             null -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                    val next = widgetStep(flowWidgets(s.items, columns), at, button)
+                    val next = step(s, button)
                         ?: return button == NxButton.UP || button == NxButton.DOWN
                     selection.value = selection.value.copy(index = next)
                 }
@@ -162,7 +169,7 @@ internal class WidgetsController(
             }
             WidgetEdit.Browse -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                    widgetStep(flowWidgets(s.items, columns), at, button)?.let { selection.value = selection.value.copy(index = it) }
+                    step(s, button)?.let { selection.value = selection.value.copy(index = it) }
                 NxButton.A -> openMenu(s, at)
                 NxButton.X -> onAdd()
                 NxButton.B -> leaveEdit(s)
@@ -170,7 +177,7 @@ internal class WidgetsController(
             }
             WidgetEdit.Handles -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                    widgetStep(flowWidgets(s.items, columns), at, button)?.let { selection.value = selection.value.copy(index = it) }
+                    step(s, button)?.let { selection.value = selection.value.copy(index = it) }
                     screen.value = s.copy(edit = WidgetEdit.Browse)
                 }
                 NxButton.A -> openMenu(s, at)
@@ -398,6 +405,9 @@ internal class WidgetsController(
         selection.value = ListSelection(ring, s.items.size).clampedTo(s.items.size)
     }
 
+    /** Where the ring goes from its widget on [s] on the d-pad [button] ([widgetStep]); null where it stays. */
+    private fun step(s: Screen.Widgets, button: NxButton): Int? = widgetStep(flowWidgets(s.items, columns), selection.value.index, button)
+
     private fun openMenu(s: Screen.Widgets, at: Int) {
         if (at in s.items.indices) screen.value = s.copy(edit = WidgetEdit.Menu(0))
     }
@@ -445,9 +455,3 @@ internal class WidgetsController(
 
     private fun save(items: List<PlacedWidget>) { settings.widgetList = WidgetList.encode(items) }
 }
-
-/**
- * Whether the Widgets page keeps its bottom hints row (and the room under the flow): a locked page with widgets has
- * nothing to hint, an empty one still adds its first.
- */
-internal fun widgetsPageHasHintsRow(locked: Boolean, widgetCount: Int): Boolean = !locked || widgetCount == 0

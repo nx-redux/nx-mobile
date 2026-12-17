@@ -72,13 +72,13 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTap
 import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
-import com.nxredux.mobile.widgets.WIDGET_CELL
 import com.nxredux.mobile.widgets.WIDGET_GAP
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.widgetColumns
 import com.nxredux.mobile.widgets.widgetGridLeft
+import com.nxredux.mobile.widgets.widgetOffsetDp
 import com.nxredux.mobile.widgets.widgetSpanDp
 
 internal const val WIDGET_PICKER_TITLE = "Add widget"
@@ -221,7 +221,7 @@ private fun WidgetCard(
                 top
             }
             layout(constraints.maxWidth, ((bottoms.maxOrNull() ?: 0) - gap).coerceAtLeast(0)) {
-                cells.forEachIndexed { i, c -> tiles[i].place((gridLeft + c.column * (WIDGET_CELL + WIDGET_GAP)).dp.roundToPx(), tops[i]) }
+                cells.forEachIndexed { i, c -> tiles[i].place((gridLeft + widgetOffsetDp(c.column)).dp.roundToPx(), tops[i]) }
             }
         }
     }

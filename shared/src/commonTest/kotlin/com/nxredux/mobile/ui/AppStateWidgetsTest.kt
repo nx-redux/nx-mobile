@@ -7,12 +7,8 @@ import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.kids.KidsPlatform
 import com.nxredux.mobile.kids.LocalNow
 import com.nxredux.mobile.library.FakeRomsSource
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
@@ -32,20 +28,7 @@ import kotlin.test.assertTrue
 /** The Widgets page in the main menu's loop: off by default, first in the row when on, never the start page. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateWidgetsTest {
-    private class MemorySettings : FakeAppSettings(ContentRef("Home"), padSkin = false, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var showGamesTab = true
-
+    private class MemorySettings : WidgetsTestSettings() {
         override var kidsEnabled = false
         override var kidsSchedule: String? = null   // the default: Mon–Thu locked, Fri–Sun 9:00–20:00
         override var kidsAllowedApps: Set<String> = emptySet()

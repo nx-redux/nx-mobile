@@ -3,12 +3,7 @@ package com.nxredux.mobile.ui
 import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.library.FakeRomsSource
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
@@ -35,21 +30,6 @@ import kotlin.test.assertTrue
 /** The Widgets page's pad: moves between widgets as blocks, A opens a widget's app, Y's Edit mode, the stored list. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetsControllerTest {
-    private class MemorySettings : FakeAppSettings(ContentRef("Home"), padSkin = false, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var showGamesTab = true
-    }
-
     private class Launcher : AppLauncher {
         val launched = mutableListOf<String>()
         override suspend fun installedApps() = emptyList<com.nxredux.mobile.launcher.InstalledApp>()
@@ -67,7 +47,7 @@ class WidgetsControllerTest {
     private fun w(id: Int, columns: Int = 1, rows: Int = 1) = PlacedWidget(id, "app.$id/.W", columns, rows)
 
     /** The page on, [stored] saved, every stored widget known to the host and belonging to its app. */
-    private fun settingsWith(vararg stored: PlacedWidget) = MemorySettings().apply {
+    private fun settingsWith(vararg stored: PlacedWidget) = WidgetsTestSettings().apply {
         showWidgetsPage = true
         widgetList = WidgetList.encode(stored.toList())
     }
@@ -75,7 +55,7 @@ class WidgetsControllerTest {
     private fun hostFor(vararg stored: PlacedWidget) =
         FakeWidgetHost(stored.map { it.id }.toMutableSet(), stored.associate { it.provider to "app.${it.id}" })
 
-    private fun TestScope.state(settings: MemorySettings, host: FakeWidgetHost, launcher: AppLauncher? = null) = AppState(
+    private fun TestScope.state(settings: WidgetsTestSettings, host: FakeWidgetHost, launcher: AppLauncher? = null) = AppState(
         AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, widgets = host),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     ).also { it.load() }
@@ -85,7 +65,7 @@ class WidgetsControllerTest {
     private fun AppState.ids() = page().items.map { it.id }
     private fun AppState.openPage() { onButton(NxButton.L1); page() }
     private fun AppState.press(vararg buttons: NxButton) = buttons.forEach { onButton(it) }
-    private fun MemorySettings.stored() = WidgetList.decode(widgetList)
+    private fun WidgetsTestSettings.stored() = WidgetList.decode(widgetList)
 
     @Test fun open_prunes_widgets_the_host_no_longer_knows() = runTest {
         val settings = settingsWith(w(1), w(2), w(3))
@@ -566,7 +546,7 @@ class WidgetsControllerTest {
     }
 
     @Test fun empty_page_a_opens_add() = runTest {
-        val settings = MemorySettings().apply { showWidgetsPage = true }
+        val settings = WidgetsTestSettings().apply { showWidgetsPage = true }
         var adds = 0
         val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0)))
         val selection = MutableStateFlow(ListSelection(0, 0))
@@ -597,7 +577,7 @@ class WidgetsControllerTest {
         assertEquals(WidgetEdit.Size, st.page().edit)
         assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height")), st.widgetHints(st.page()))
         // The empty page: A adds one.
-        val empty = state(MemorySettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
+        val empty = state(WidgetsTestSettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
         empty.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
         empty.press(NxButton.Y)   // Edit with nothing to select: no A
@@ -625,7 +605,7 @@ class WidgetsControllerTest {
 
     @Test fun listening_follows_the_setting() = runTest {
         val offHost = FakeWidgetHost()
-        val off = MemorySettings()
+        val off = WidgetsTestSettings()
         val st = state(off, offHost)
         st.press(NxButton.L1, NxButton.R1)
         assertEquals(emptyList(), offHost.listeningCalls)   // off at start-up: never asked
@@ -639,7 +619,7 @@ class WidgetsControllerTest {
         assertEquals(listOf(true, false), offHost.listeningCalls)
 
         val onHost = FakeWidgetHost()
-        val on = MemorySettings().apply { showWidgetsPage = true }
+        val on = WidgetsTestSettings().apply { showWidgetsPage = true }
         val started = state(on, onHost)
         assertEquals(listOf(true), onHost.listeningCalls)
         started.openSettings(SettingsSection.MAIN_MENU)
@@ -677,7 +657,7 @@ class WidgetsControllerTest {
 
     @Test fun an_empty_locked_page_can_still_add() = runTest {
         val clock = WidgetProvider("com.clock/.Clock", "com.clock", "Clock", "Clock", 60f, 40f)
-        val settings = MemorySettings().apply { showWidgetsPage = true; lockWidgets = true }
+        val settings = WidgetsTestSettings().apply { showWidgetsPage = true; lockWidgets = true }
         val st = state(settings, FakeWidgetHost(providers = listOf(clock)).apply { nextAdd = 42 })
         st.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Add widget")), st.widgetHints(st.page()))

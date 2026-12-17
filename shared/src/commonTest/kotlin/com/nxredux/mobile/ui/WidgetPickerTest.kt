@@ -1,12 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.FakeRomsSource
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
@@ -28,21 +23,6 @@ import kotlin.test.assertTrue
 /** Add widget: a row per app that offers widgets, an open app's widgets under its row, and the add that lands on the Widgets page. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetPickerTest {
-    private class MemorySettings : FakeAppSettings(ContentRef("Home"), padSkin = false, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-        override var showGamesTab = true
-    }
-
     private val source = FakeRomsSource(
         dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb")),
     )
@@ -52,12 +32,12 @@ class WidgetPickerTest {
     private val notes = WidgetProvider("org.notes/.Note", "org.notes", "notes", "Note", 100f, 100f)
     private val weather = WidgetProvider("net.sky/.Weather", "net.sky", "Alpha Weather", "Today", 300f, 300f)
 
-    private fun settingsWith(vararg stored: PlacedWidget) = MemorySettings().apply {
+    private fun settingsWith(vararg stored: PlacedWidget) = WidgetsTestSettings().apply {
         showWidgetsPage = true
         widgetList = WidgetList.encode(stored.toList())
     }
 
-    private fun TestScope.state(settings: MemorySettings, host: FakeWidgetHost) = AppState(
+    private fun TestScope.state(settings: WidgetsTestSettings, host: FakeWidgetHost) = AppState(
         AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), widgets = host),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     ).also { it.load() }
@@ -68,7 +48,7 @@ class WidgetPickerTest {
     private fun AppState.press(vararg buttons: NxButton) = buttons.forEach { onButton(it) }
 
     /** The page with [stored] on it, in Edit, the ring on its first widget, then X: the picker. */
-    private fun TestScope.pickerFromEdit(settings: MemorySettings, host: FakeWidgetHost): AppState {
+    private fun TestScope.pickerFromEdit(settings: WidgetsTestSettings, host: FakeWidgetHost): AppState {
         val st = state(settings, host)
         st.press(NxButton.L1, NxButton.Y, NxButton.X)
         st.picker()
@@ -221,7 +201,7 @@ class WidgetPickerTest {
         assertEquals(listOf(stored), WidgetList.decode(settings.widgetList))
 
         // From the empty page: back to it as it was, not in Edit.
-        val st2 = state(MemorySettings().apply { showWidgetsPage = true }, hostWith(clock))
+        val st2 = state(WidgetsTestSettings().apply { showWidgetsPage = true }, hostWith(clock))
         st2.press(NxButton.L1, NxButton.A)
         st2.picker()
         st2.press(NxButton.B)
@@ -282,7 +262,7 @@ class WidgetPickerTest {
         assertEquals(before, settings.widgetList)
 
         // From the empty page, not in Edit: back as it was too.
-        val empty = MemorySettings().apply { showWidgetsPage = true }
+        val empty = WidgetsTestSettings().apply { showWidgetsPage = true }
         val st2 = state(empty, hostWith(clock))
         st2.press(NxButton.L1, NxButton.A, NxButton.A, NxButton.DOWN, NxButton.A)
         assertNull(st2.page().edit)
@@ -360,7 +340,7 @@ class WidgetPickerTest {
     }
 
     @Test fun a_on_the_empty_page_and_x_or_the_floating_button_in_edit_open_the_picker() = runTest {
-        val st = state(MemorySettings().apply { showWidgetsPage = true }, hostWith(clock))
+        val st = state(WidgetsTestSettings().apply { showWidgetsPage = true }, hostWith(clock))
         st.press(NxButton.L1, NxButton.A)
         assertEquals(listOf("Clock"), st.picker().apps.map { it.label })
         st.press(NxButton.B)
