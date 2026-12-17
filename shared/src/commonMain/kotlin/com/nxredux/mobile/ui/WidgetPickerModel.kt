@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetProvider
-import com.nxredux.mobile.widgets.WidgetWidth
 import com.nxredux.mobile.widgets.flowWidgets
 
 /** One of Add widget's items: an app's row, or a widget of the open app. */
@@ -13,8 +12,8 @@ sealed interface PickerItem {
     data class Widget(val app: Int, val widget: Int) : PickerItem
 }
 
-/** The tallest an open app's widget is drawn, in page rows: one tall widget never fills the screen. */
-internal const val PICKER_MAX_ROWS = 2
+/** The tallest an open app's widget is drawn, in grid rows: one tall widget never fills the screen. */
+internal const val PICKER_MAX_ROWS = 4
 
 /** The picker's visible items in order: what its selection indexes. Every app's row, the [open] app's widgets right after its own. */
 internal fun pickerItems(apps: List<WidgetApp>, open: Int?): List<PickerItem> = buildList {
@@ -28,8 +27,8 @@ internal fun pickerItems(apps: List<WidgetApp>, open: Int?): List<PickerItem> = 
  * The open app's [widgets] placed in its panel as the Widgets page would place them on [columns] columns, each at the
  * size it would be added at ([sizeOf]), held to [PICKER_MAX_ROWS] rows.
  */
-internal fun pickerCells(widgets: List<WidgetProvider>, columns: Int, sizeOf: (WidgetProvider) -> Pair<WidgetWidth, Int>): List<WidgetCell> =
-    flowWidgets(widgets.map { w -> sizeOf(w).let { (width, rows) -> PlacedWidget(-1, w.provider, width, rows.coerceAtMost(PICKER_MAX_ROWS)) } }, columns)
+internal fun pickerCells(widgets: List<WidgetProvider>, columns: Int, sizeOf: (WidgetProvider) -> Pair<Int, Int>): List<WidgetCell> =
+    flowWidgets(widgets.map { w -> sizeOf(w).let { (wide, rows) -> PlacedWidget(-1, w.provider, wide, rows.coerceAtMost(PICKER_MAX_ROWS)) } }, columns)
 
 /**
  * Where the pad lands from [from] going [button], the open app's widgets placed as [cells] ([pickerCells]); [from] when

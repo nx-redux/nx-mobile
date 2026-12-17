@@ -14,8 +14,6 @@ import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetList
 import com.nxredux.mobile.widgets.WidgetProvider
-import com.nxredux.mobile.widgets.WidgetWidth
-import com.nxredux.mobile.widgets.firstSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -77,7 +75,7 @@ class WidgetPickerTest {
         return st
     }
 
-    private val stored = PlacedWidget(7, "com.old/.W", WidgetWidth.HALF, 1)
+    private val stored = PlacedWidget(7, "com.old/.W", 1, 1)
     private fun hostWith(vararg providers: WidgetProvider) = FakeWidgetHost(mutableSetOf(stored.id), providers = providers.toList())
 
     @Test fun picker_lists_one_row_per_app_with_its_widget_count() = runTest {
@@ -129,7 +127,7 @@ class WidgetPickerTest {
             WidgetApp("b", "b", List(4) { w("b", it) }),
             WidgetApp("c", "c", listOf(w("c", 0))),
         )
-        val sizes = listOf(WidgetWidth.HALF to 1, WidgetWidth.HALF to 1, WidgetWidth.FULL to 2, WidgetWidth.HALF to 1)
+        val sizes = listOf(1 to 1, 1 to 1, 2 to 2, 1 to 1)
         val cells = pickerCells(apps[1].widgets, 2) { sizes[apps[1].widgets.indexOf(it)] }
         // Items: a 0, b 1, b's widgets 2..5, c 6.
         fun move(from: Int, button: NxButton) = pickerMove(apps, 1, cells, from, button)
@@ -155,7 +153,7 @@ class WidgetPickerTest {
     @Test fun the_panels_edges_follow_the_masonry_blocks() {
         fun w(app: String, n: Int) = WidgetProvider("$app/.W$n", app, app, "W$n", 40f, 40f)
         val apps = listOf(WidgetApp("b", "b", List(3) { w("b", it) }), WidgetApp("c", "c", listOf(w("c", 0))))
-        val sizes = listOf(WidgetWidth.HALF to 2, WidgetWidth.HALF to 1, WidgetWidth.HALF to 1)
+        val sizes = listOf(1 to 2, 1 to 1, 1 to 1)
         val cells = pickerCells(apps[0].widgets, 2) { sizes[apps[0].widgets.indexOf(it)] }
         assertEquals(listOf(0 to 0, 1 to 0, 1 to 1), cells.map { it.column to it.row })   // the third tucks in under the second
         // Items: b 0, b's widgets 1..3, c 4.
@@ -168,21 +166,21 @@ class WidgetPickerTest {
         assertEquals(1, move(3, NxButton.LEFT)); assertEquals(3, move(3, NxButton.RIGHT))
     }
 
-    @Test fun an_open_apps_widgets_are_placed_at_their_first_size_held_to_two_rows() {
+    @Test fun an_open_apps_widgets_are_placed_at_their_first_size_held_to_four_rows() {
         val tall = WidgetProvider("t/.Tall", "t", "t", "Tall", 40f, 40f)
-        val cells = pickerCells(listOf(tall, clock), 4) { if (it == tall) WidgetWidth.QUARTER to 4 else WidgetWidth.FULL to 1 }
-        assertEquals(listOf(WidgetCell(0, 0, 0, 1, 2), WidgetCell(1, 0, 2, 4, 1)), cells)
+        val cells = pickerCells(listOf(tall, clock), 4) { if (it == tall) 1 to 8 else 6 to 1 }
+        assertEquals(listOf(WidgetCell(0, 0, 0, 1, 4), WidgetCell(1, 0, 4, 4, 1)), cells)
     }
 
     @Test fun a_on_a_tile_adds_it() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(notes, clock, alarm).apply { nextAdd = 42 }
         val st = pickerFromEdit(settings, host)
-        st.press(NxButton.A, NxButton.DOWN, NxButton.RIGHT)   // Clock open, its Clock (after Alarm)
+        st.press(NxButton.A, NxButton.DOWN, NxButton.DOWN)   // Clock open, its Clock (under Alarm)
         assertEquals(PickerItem.Widget(0, 1), pickerItems(st.picker().apps, st.picker().open)[st.ring()])
         st.press(NxButton.A)
         assertEquals(listOf(clock.provider), host.adds)
-        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), st.page().items)
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, 3, 2)), st.page().items)
     }
 
     @Test fun b_closes_the_open_app_then_leaves() = runTest {
@@ -223,27 +221,37 @@ class WidgetPickerTest {
         val settings = settingsWith(stored)
         val host = hostWith(clock, alarm).apply { nextAdd = 42 }
         val st = pickerFromEdit(settings, host)
-        st.onWidgetColumns(2, 150f)
+        st.onWidgetColumns(2)
         st.press(NxButton.A)
         assertEquals(listOf(alarm, clock), st.picker().apps[0].widgets)
-        st.press(NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Clock, a Full on the line under Alarm
-        val (width, rows) = firstSize(clock.minWidthDp, clock.minHeightDp, 150f, WIDGET_ROW_HEIGHT.toFloat(), 2)
-        assertEquals(WidgetWidth.FULL to 2, width to rows)
-        val added = PlacedWidget(42, clock.provider, width, rows)
+        st.press(NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Clock, the grid's width under Alarm
+        assertEquals(2 to 2, st.widgetFirstSize(clock))   // 200 x 120 dp: 3 x 2 cells, held to the 2 columns
+        val added = PlacedWidget(42, clock.provider, 2, 2)
         assertEquals(listOf(stored, added), st.page().items)
         assertEquals(listOf(stored, added), WidgetList.decode(settings.widgetList))
         assertEquals(WidgetEdit.Browse, st.page().edit)
         assertEquals(ListSelection(1, 2), st.selection.value)   // the ring on it: items.lastIndex
-        assertEquals("Full × 2", st.widgetFirstSize(clock).let { (w, r) -> widgetSizeText(w, r) })
+        assertEquals("2 × 2", st.widgetFirstSize(clock).let { (c, r) -> widgetSizeText(c, r) })
     }
 
-    @Test fun before_the_page_lays_out_a_new_widget_is_a_half_one_row_tall() = runTest {
+    @Test fun a_widget_that_states_its_cells_is_added_at_them() = runTest {
+        val stated = WidgetProvider("net.sky/.Big", "net.sky", "Alpha Weather", "Big", 40f, 40f, cellsWide = 4, cellsHigh = 2)
+        val settings = settingsWith(stored)
+        val host = hostWith(stated).apply { nextAdd = 44 }
+        val st = pickerFromEdit(settings, host)
+        st.onWidgetColumns(5)
+        assertEquals("4 × 2", st.widgetFirstSize(stated).let { (c, r) -> widgetSizeText(c, r) })
+        st.press(NxButton.A, NxButton.DOWN, NxButton.A)
+        assertEquals(PlacedWidget(44, stated.provider, 4, 2), st.page().items.last())
+    }
+
+    @Test fun before_the_page_lays_out_a_new_widget_is_not_held_to_a_grid() = runTest {
         val settings = settingsWith(stored)
         val host = hostWith(weather).apply { nextAdd = 43 }
         val st = pickerFromEdit(settings, host)
-        assertEquals("Half × 1", st.widgetFirstSize(weather).let { (w, r) -> widgetSizeText(w, r) })
+        assertEquals("4 × 4", st.widgetFirstSize(weather).let { (c, r) -> widgetSizeText(c, r) })   // 300 x 300 dp
         st.press(NxButton.A, NxButton.DOWN, NxButton.A)
-        assertEquals(PlacedWidget(43, weather.provider, WidgetWidth.HALF, 1), st.page().items.last())
+        assertEquals(PlacedWidget(43, weather.provider, 4, 4), st.page().items.last())
     }
 
     @Test fun a_cancelled_add_adds_nothing() = runTest {
@@ -278,7 +286,7 @@ class WidgetPickerTest {
         st.press(NxButton.B, NxButton.B)
         assertEquals(listOf(stored), st.page().items)
         host.finishAdd()
-        val added = PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)
+        val added = PlacedWidget(42, clock.provider, 3, 2)
         assertEquals(listOf(stored, added), st.page().items)
         assertEquals(ListSelection(0, 2), st.selection.value)   // the ring kept
         st.select(0)
@@ -312,7 +320,7 @@ class WidgetPickerTest {
         st2.press(NxButton.A, NxButton.DOWN, NxButton.A)
         assertIs<Screen.Systems>(st2.screen.value)
         assertEquals(MenuCategory.HOME, st2.screen.value.menuTab)
-        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), WidgetList.decode(settings.widgetList))
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, 3, 2)), WidgetList.decode(settings.widgetList))
     }
 
     @Test fun a_second_pick_while_an_add_is_under_way_is_ignored() = runTest {
@@ -322,8 +330,8 @@ class WidgetPickerTest {
         st.press(NxButton.A, NxButton.DOWN, NxButton.A, NxButton.A)
         assertEquals(listOf(clock.provider), host.adds)
         host.finishAdd()
-        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), st.page().items)
-        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), WidgetList.decode(settings.widgetList))
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, 3, 2)), st.page().items)
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, 3, 2)), WidgetList.decode(settings.widgetList))
     }
 
     @Test fun no_apps_offer_widgets_shows_an_empty_note() = runTest {
@@ -350,9 +358,9 @@ class WidgetPickerTest {
         st.picker()
     }
 
-    @Test fun size_text_names_the_width_and_rows() {
-        assertEquals("Half × 1", widgetSizeText(WidgetWidth.HALF, 1))
-        assertEquals("Quarter × 3", widgetSizeText(WidgetWidth.QUARTER, 3))
-        assertEquals("Full × 4", widgetSizeText(WidgetWidth.FULL, 4))
+    @Test fun size_text_names_the_columns_and_rows() {
+        assertEquals("2 × 1", widgetSizeText(2, 1))
+        assertEquals("1 × 3", widgetSizeText(1, 3))
+        assertEquals("4 × 8", widgetSizeText(4, 8))
     }
 }

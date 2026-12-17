@@ -4,8 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 
-/** A widget an installed app offers: its [provider] component, the [app] package and [appLabel], its own [label] and minimum size. */
-data class WidgetProvider(val provider: String, val app: String, val appLabel: String, val label: String, val minWidthDp: Float, val minHeightDp: Float)
+/**
+ * A widget an installed app offers: its [provider] component, the [app] package and [appLabel], its own [label], minimum
+ * size, and the cells it asks for ([cellsWide] by [cellsHigh]; 0 when it states none).
+ */
+data class WidgetProvider(
+    val provider: String, val app: String, val appLabel: String, val label: String, val minWidthDp: Float, val minHeightDp: Float,
+    val cellsWide: Int = 0, val cellsHigh: Int = 0,
+)
 
 /** The platform's widget host, for the Widgets page; null in [com.nxredux.mobile.ui.AppDeps] on a platform without widgets. */
 interface WidgetHost {

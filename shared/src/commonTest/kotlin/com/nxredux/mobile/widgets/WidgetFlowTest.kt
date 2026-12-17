@@ -1,119 +1,123 @@
 package com.nxredux.mobile.widgets
 
-import com.nxredux.mobile.widgets.WidgetWidth.FULL
-import com.nxredux.mobile.widgets.WidgetWidth.HALF
-import com.nxredux.mobile.widgets.WidgetWidth.QUARTER
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WidgetFlowTest {
-    private fun w(id: Int, width: WidgetWidth, rows: Int = 1) = PlacedWidget(id, "p/$id", width, rows)
+    private fun w(id: Int, columns: Int, rows: Int = 1) = PlacedWidget(id, "p/$id", columns, rows)
 
     @Test fun columns_follow_the_page_width() {
-        assertEquals(2, widgetColumns(403f)); assertEquals(2, widgetColumns(599f)); assertEquals(4, widgetColumns(600f)); assertEquals(4, widgetColumns(848f))
+        val widths = listOf(160f, 168f, 256f, 343f, 344f, 403f, 640f, 880f)
+        assertEquals(listOf(2, 2, 3, 3, 4, 4, 7, 10), widths.map { widgetColumns(it) })
+    }
+
+    @Test fun the_grid_is_centred_in_the_page() {
+        assertEquals(344f, widgetSpanDp(4)); assertEquals(80f, widgetSpanDp(1))
+        assertEquals((403f - 344f) / 2, widgetGridLeft(403f, 4))
+        assertEquals(0f, widgetGridLeft(344f, 4))
     }
 
     private fun at(cells: List<WidgetCell>) = cells.map { it.column to it.row }
 
     @Test fun widgets_tuck_in_beside_a_taller_one() {
-        assertEquals(listOf(0 to 0, 1 to 0, 1 to 1), at(flowWidgets(listOf(w(1, HALF, 2), w(2, HALF), w(3, HALF)), columns = 2)))
+        assertEquals(listOf(0 to 0, 1 to 0, 1 to 1), at(flowWidgets(listOf(w(1, 1, 2), w(2, 1), w(3, 1)), columns = 2)))
     }
 
     @Test fun each_widget_takes_the_highest_spot_leftmost_on_a_tie() {
         // Heights [1, 2] after two: the third goes up to column 0; then [2, 2] ties and the fourth takes column 0.
-        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 0 to 2), at(flowWidgets(listOf(w(1, HALF), w(2, HALF, 2), w(3, HALF), w(4, HALF)), columns = 2)))
+        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 0 to 2), at(flowWidgets(listOf(w(1, 1), w(2, 1, 2), w(3, 1), w(4, 1)), columns = 2)))
     }
 
-    @Test fun a_full_widget_starts_below_everything_above_it() {
-        val cells = flowWidgets(listOf(w(1, HALF, 2), w(2, HALF), w(3, FULL), w(4, HALF)), columns = 2)
+    @Test fun a_full_width_widget_starts_below_everything_above_it() {
+        val cells = flowWidgets(listOf(w(1, 1, 2), w(2, 1), w(3, 2), w(4, 1)), columns = 2)
         assertEquals(listOf(WidgetCell(0, 0, 0, 1, 2), WidgetCell(1, 1, 0, 1, 1), WidgetCell(2, 0, 2, 2, 1), WidgetCell(3, 0, 3, 1, 1)), cells)
     }
 
     @Test fun four_columns_place_by_the_lowest_run_of_columns() {
-        val cells = flowWidgets(listOf(w(1, HALF, 2), w(2, QUARTER), w(3, QUARTER), w(4, HALF), w(5, QUARTER)), columns = 4)
-        // The Half x1: starts 0, 1, 2 give tops 2, 2, 1, so columns 2-3 at row 1; then every column is 2 tall.
+        val cells = flowWidgets(listOf(w(1, 2, 2), w(2, 1), w(3, 1), w(4, 2), w(5, 1)), columns = 4)
+        // The 2x1: starts 0, 1, 2 give tops 2, 2, 1, so columns 2-3 at row 1; then every column is 2 tall.
         assertEquals(listOf(0 to 0, 2 to 0, 3 to 0, 2 to 1, 0 to 2), at(cells))
         assertEquals(listOf(2, 1, 1, 2, 1), cells.map { it.span })
     }
 
-    @Test fun quarter_shows_as_half_on_two_columns() {
-        assertEquals(HALF, shownWidth(QUARTER, 2)); assertEquals(QUARTER, shownWidth(QUARTER, 4))
-        assertEquals(1, flowWidgets(listOf(w(1, QUARTER)), 2).single().span)
+    @Test fun a_widget_wider_than_the_grid_is_shown_at_the_grids_width() {
+        val wide = w(1, 6, 2)
+        assertEquals(4, wide.shownSpan(4)); assertEquals(6, wide.shownSpan(7))
+        assertEquals(WidgetCell(0, 0, 0, 4, 2), flowWidgets(listOf(wide), 4).single())
+        assertEquals(6, wide.columns)
     }
 
-    @Test fun resize_starts_from_the_shown_width() {
-        assertEquals(FULL, resized(w(1, QUARTER), columns = 2, widthStep = 1, rowStep = 0).width)   // shown Half -> Full
-        assertEquals(QUARTER, resized(w(1, QUARTER), columns = 2, widthStep = 0, rowStep = 1).width) // rows only: share untouched
-        assertEquals(HALF, resized(w(1, HALF), columns = 2, widthStep = -1, rowStep = 0).width)      // clamps at the narrowest offered
+    @Test fun resize_steps_from_the_shown_span() {
+        assertEquals(3, resized(w(1, 6), gridColumns = 4, columnStep = -1, rowStep = 0).columns)   // shown 4 -> 3
+        assertEquals(6, resized(w(1, 6), gridColumns = 4, columnStep = 1, rowStep = 0).columns)    // already the grid's: stored kept
+        assertEquals(6, resized(w(1, 6), gridColumns = 4, columnStep = 0, rowStep = 1).columns)    // rows only: columns untouched
+        assertEquals(1, resized(w(1, 1), gridColumns = 4, columnStep = -1, rowStep = 0).columns)
+        assertEquals(3, resized(w(1, 2), gridColumns = 4, columnStep = 1, rowStep = 0).columns)
     }
 
-    @Test fun rows_clamp_to_one_and_four() {
-        assertEquals(1, resized(w(1, FULL, 1), 2, 0, -1).rows); assertEquals(4, resized(w(1, FULL, 4), 2, 0, 1).rows)
+    @Test fun rows_clamp_to_one_and_eight() {
+        assertEquals(1, resized(w(1, 2, 1), 4, 0, -1).rows); assertEquals(8, resized(w(1, 2, 8), 4, 0, 1).rows)
+        assertEquals(5, resized(w(1, 2, 4), 4, 0, 1).rows)
     }
 
-    @Test fun first_size_rounds_the_minimum_up() {
-        assertEquals(HALF to 1, firstSize(110f, 40f, cellWidthDp = 180f, rowHeightDp = 110f, columns = 2))
-        assertEquals(FULL to 2, firstSize(250f, 120f, 180f, 110f, 2))
-        assertEquals(QUARTER to 1, firstSize(110f, 40f, 180f, 110f, 4))
+    @Test fun first_size_prefers_the_providers_cells_then_its_minimum() {
+        fun p(minW: Float, minH: Float, wide: Int = 0, high: Int = 0) = WidgetProvider("a/.W", "a", "A", "W", minW, minH, wide, high)
+        assertEquals(4 to 2, firstSize(p(40f, 40f, 4, 2), gridColumns = 5))
+        assertEquals(2 to 1, firstSize(p(110f, 40f), 5))   // ceil(118 / 88) = 2, ceil(48 / 88) = 1
+        assertEquals(3 to 2, firstSize(p(250f, 120f), 5))
+        assertEquals(2 to 2, firstSize(p(40f, 40f, 4, 2), 2))
+        assertEquals(2 to 8, firstSize(p(40f, 40f, 2, 12), 5)); assertEquals(1 to 8, firstSize(p(40f, 2000f), 5))
+        assertEquals(3 to 1, firstSize(p(250f, 40f, 5, 0), 5))   // one side stated alone: the minimum
+        // The grid not laid out yet: no column clamp.
+        assertEquals(6 to 2, firstSize(p(40f, 40f, 6, 2), 0)); assertEquals(5 to 1, firstSize(p(430f, 40f), 0))
     }
 
     @Test fun move_shifts_by_one_and_stops_at_the_ends() {
-        val l = listOf(w(1, HALF), w(2, HALF), w(3, HALF))
+        val l = listOf(w(1, 1), w(2, 1), w(3, 1))
         assertEquals(listOf(2, 1, 3), moved(l, 0, 1).map { it.id }); assertEquals(l, moved(l, 0, -1)); assertEquals(l, moved(l, 2, 1))
     }
 
-    @Test fun drag_width_snaps_to_the_nearest_offered_share() {
-        fun on(columns: Int, width: Float) = widthForDrag(width, columns, cellWidthDp = 180f, gapDp = 8f)
-        assertEquals(HALF, on(2, 100f)); assertEquals(HALF, on(2, 180f)); assertEquals(FULL, on(2, 280f))   // midpoint 274
-        assertEquals(HALF, on(2, 270f)); assertEquals(FULL, on(2, 400f))
-        assertEquals(QUARTER, on(4, 100f)); assertEquals(HALF, on(4, 300f)); assertEquals(HALF, on(4, 500f))
-        assertEquals(FULL, on(4, 600f))   // Full 744, Half 368: midpoint 556
-        assertEquals(HALF, on(2, 0f)); assertEquals(HALF, on(2, -50f)); assertEquals(QUARTER, on(4, -50f))
-        assertEquals(FULL, on(2, 274f)); assertEquals(FULL, on(4, 556f))   // ties go to the wider
+    @Test fun drag_snaps_to_whole_cells() {
+        fun on8(width: Float) = columnsForDrag(width, 8)
+        assertEquals(listOf(1, 1, 2, 2, 4), listOf(80f, 123f, 124f, 168f, 300f).map { on8(it) })   // 132 / 88 = 1.5 and 308 / 88 = 3.5 round up
+        assertEquals(1, on8(0f)); assertEquals(1, on8(-50f))
+        assertEquals(4, columnsForDrag(900f, 4))
+        assertEquals(listOf(1, 1, 2, 2, 4), listOf(80f, 123f, 124f, 168f, 300f).map { rowsForDrag(it) })
+        assertEquals(1, rowsForDrag(0f)); assertEquals(1, rowsForDrag(-50f)); assertEquals(8, rowsForDrag(2000f))
     }
 
-    @Test fun a_side_drag_reaches_every_width_from_any_column() {
-        // 4 columns of 180 with 8 between: a column starts every 188, the page is 744 wide.
-        fun side(dragged: Float, room: Float, start: Float, columns: Int = 4) = widthForSideDrag(dragged, room, start, columns, cellWidthDp = 180f, gapDp = 8f)
-        // A Half at columns 1-2 (188..556): either handle to its page edge.
-        assertEquals(FULL, side(dragged = 744f - 188f, room = 744f - 188f, start = 368f))   // right handle
-        assertEquals(FULL, side(dragged = 556f, room = 556f, start = 368f))   // left handle
-        assertEquals(HALF, side(dragged = 368f + 90f, room = 556f, start = 368f))   // half a cell out: still nearest
-        // A Quarter at column 1 (188..368) and at column 2 (376..556).
-        assertEquals(FULL, side(dragged = 556f, room = 556f, start = 180f)); assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f))
-        assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f)); assertEquals(FULL, side(dragged = 556f, room = 556f, start = 180f))
-        assertEquals(HALF, side(dragged = 300f, room = 368f, start = 180f)); assertEquals(QUARTER, side(dragged = 200f, room = 556f, start = 180f))
-        // A Half at columns 0-1, right handle to the page edge.
-        assertEquals(FULL, side(dragged = 744f, room = 744f, start = 368f))
-        // 2 columns: a Half in the right column (188..368), left handle to the page's left edge; its right handle has no room.
-        assertEquals(FULL, side(dragged = 368f, room = 368f, start = 180f, columns = 2))
-        assertEquals(HALF, side(dragged = 180f, room = 180f, start = 180f, columns = 2))
-        // Pushed past the room (the frame held at the edge) and pulled in.
-        assertEquals(FULL, side(dragged = 900f, room = 556f, start = 368f)); assertEquals(QUARTER, side(dragged = 50f, room = 556f, start = 368f))
-    }
-
-    @Test fun drag_height_snaps_to_rows() {
-        fun rows(height: Float) = rowsForDrag(height, rowHeightDp = 110f, gapDp = 8f)
-        assertEquals(1, rows(60f)); assertEquals(1, rows(110f)); assertEquals(2, rows(170f)); assertEquals(1, rows(160f))   // midpoint 169
-        assertEquals(3, rows(400f))   // 3 rows 346, 4 rows 464
-        assertEquals(4, rows(1000f)); assertEquals(1, rows(0f))
+    @Test fun a_side_handle_reaches_every_width_up_to_the_page_edge() {
+        // Every page width: from each column, the handle pressed to the page's edge gives every column up to that edge.
+        for (page in 168..1400) {
+            val grid = widgetColumns(page.toFloat())
+            val left = widgetGridLeft(page.toFloat(), grid)
+            for (c in 0 until grid) {
+                val rightRoom = page - (left + c * (WIDGET_CELL + WIDGET_GAP))   // the right handle, left edge fixed at column c
+                assertEquals(grid - c, columnsForDrag(rightRoom, grid), "page $page, right handle from column $c")
+                val leftRoom = left + c * (WIDGET_CELL + WIDGET_GAP) + WIDGET_CELL   // the left handle, right edge fixed at column c's
+                assertEquals(c + 1, columnsForDrag(leftRoom, grid), "page $page, left handle to column $c")
+            }
+            for (k in 1..grid) assertEquals(k, columnsForDrag(widgetSpanDp(k), grid))
+        }
     }
 
     @Test fun cell_at_finds_the_cell_under_a_point() {
-        val cells = flowWidgets(listOf(w(1, HALF), w(2, HALF), w(3, FULL, 2)), 2)
-        fun at(x: Float, y: Float) = cellAt(cells, x, y, cellWidthDp = 180f, rowHeightDp = 110f, gapDp = 8f)
-        assertEquals(0, at(10f, 10f)); assertEquals(1, at(200f, 50f)); assertEquals(2, at(100f, 200f))
-        assertEquals(null, at(184f, 50f))   // the gap between the columns
-        assertEquals(null, at(100f, 400f))   // below the last row
+        val cells = flowWidgets(listOf(w(1, 1), w(2, 1), w(3, 2, 2)), 2)
+        assertEquals(0, cellAt(cells, 10f, 10f)); assertEquals(1, cellAt(cells, 100f, 50f)); assertEquals(2, cellAt(cells, 100f, 150f))
+        assertEquals(null, cellAt(cells, 84f, 50f))   // the gap between the columns
+        assertEquals(null, cellAt(cells, 100f, 260f))   // below the last row
     }
 
     @Test fun list_round_trips() {
-        val l = listOf(PlacedWidget(7, "com.a/com.a.Clock", FULL, 2), PlacedWidget(9, "com.b/.W", QUARTER, 1))
+        val l = listOf(PlacedWidget(7, "com.a/com.a.Clock", 4, 2), PlacedWidget(9, "com.b/.W", 1, 8), PlacedWidget(11, "c/.Wide", 12, 1))
         assertEquals(l, WidgetList.decode(WidgetList.encode(l)))
     }
 
     @Test fun decode_skips_bad_lines() {
-        assertEquals(listOf(PlacedWidget(7, "a/b", HALF, 1)), WidgetList.decode("junk\n7|a/b|HALF|1\n8|c/d|WIDE|1\nx|e/f|HALF|1\n9|g/h|HALF|9\n7|dup/dup|FULL|1"))
+        assertEquals(
+            listOf(PlacedWidget(7, "a/b", 2, 1)),
+            WidgetList.decode("junk\n7|a/b|2|1\n8|c/d|FULL|2\nx|e/f|2|1\n9|g/h|2|9\n10|i/j|2|0\n11|k/l|0|1\n7|dup/dup|4|1\n12||2|1"),
+        )
         assertEquals(emptyList(), WidgetList.decode(""))
     }
 }

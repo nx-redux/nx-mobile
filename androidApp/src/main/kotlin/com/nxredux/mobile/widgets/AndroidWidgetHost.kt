@@ -77,6 +77,8 @@ class AndroidWidgetHost(
                 appLabel = appLabels.getOrPut(app) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(app, 0)).toString() }.getOrDefault(app) },
                 label = runCatching { info.loadLabel(pm) }.getOrNull() ?: info.provider.className,
                 minWidthDp = info.minWidth / density, minHeightDp = info.minHeight / density,
+                cellsWide = if (Build.VERSION.SDK_INT >= 31) info.targetCellWidth else 0,
+                cellsHigh = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0,
             )
         }.sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
     }

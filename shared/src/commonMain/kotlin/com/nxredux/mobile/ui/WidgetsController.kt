@@ -11,13 +11,11 @@ import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetList
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetProvider
-import com.nxredux.mobile.widgets.WidgetWidth
 import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.moved
 import com.nxredux.mobile.widgets.resized
-import com.nxredux.mobile.widgets.shownWidth
-import com.nxredux.mobile.widgets.widgetWidths
+import com.nxredux.mobile.widgets.shownSpan
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The ring's index while no widget is selected. */
@@ -41,8 +39,8 @@ internal fun widgetApps(providers: List<WidgetProvider>): List<WidgetApp> =
     providers.groupBy { it.app }.map { (id, widgets) -> WidgetApp(id, widgets.first().appLabel, widgets.sortedBy { it.label.lowercase() }) }
         .sortedBy { it.label.lowercase() }
 
-/** A size as Add widget shows it: the width's label and the rows, `Half × 1`. */
-internal fun widgetSizeText(width: WidgetWidth, rows: Int): String = "${width.label} × $rows"
+/** A size as Add widget shows it: columns by rows, `2 × 1`. */
+internal fun widgetSizeText(columns: Int, rows: Int): String = "$columns × $rows"
 
 /**
  * The ring's next cell from [from] on the d-pad [button], blocks as [cells] place them. Of the blocks wholly on that
@@ -90,11 +88,11 @@ internal class WidgetsController(
     private val padRing: () -> Boolean = { true },
     private val onAdd: () -> Unit,
 ) {
-    /** The page's column count and one column's width in dp, as it last laid out; 2 columns until it does. */
-    var columns = 2
-        private set
-    var cellWidthDp = 0f
-        private set
+    /** The page's grid columns as it last laid out; 0 until it does. */
+    private var reported = 0
+
+    /** The columns the pad and sizes step on: the page's, 2 until it lays out. */
+    val columns: Int get() = if (reported > 0) reported else 2
 
     /** The Edit step and ring of the Widgets page Add widget opened over: B or a cancelled add go back to them. */
     private var pickerFrom: Pair<WidgetEdit?, Int>? = null
@@ -105,10 +103,7 @@ internal class WidgetsController(
         if (settings.showWidgetsPage) host.setListening(true)   // off, the host is never started
     }
 
-    fun onColumns(columns: Int, cellWidthDp: Float) {
-        this.columns = columns.coerceAtLeast(1)
-        this.cellWidthDp = cellWidthDp
-    }
+    fun onColumns(columns: Int) { reported = columns.coerceAtLeast(0) }
 
     fun items(): List<PlacedWidget> = WidgetList.decode(settings.widgetList)
 
@@ -236,13 +231,16 @@ internal class WidgetsController(
         if ((screen.value as? Screen.Widgets)?.edit != null) onAdd()
     }
 
-    /** Widget [index] dragged to [width] and [rows], each held to what is offered; its shown width keeps the stored share. */
-    fun resizeTo(index: Int, width: WidgetWidth, rows: Int) {
+    /**
+     * Widget [index] dragged to [columns] (1..the grid's) and [rows] (1..[WIDGET_MAX_ROWS]); at its shown span it keeps
+     * the stored columns, so one wider than this screen stays so elsewhere.
+     */
+    fun resizeTo(index: Int, columns: Int, rows: Int) {
         val s = screen.value as? Screen.Widgets ?: return
         val w = s.items.getOrNull(index) ?: return
         if (s.edit == null) return
-        val kept = if (width == shownWidth(w.width, columns) || width !in widgetWidths(columns)) w.width else width
-        val sized = w.copy(width = kept, rows = rows.coerceIn(1, WIDGET_MAX_ROWS))
+        val wide = columns.coerceIn(1, this.columns).let { if (it == w.shownSpan(this.columns)) w.columns else it }
+        val sized = w.copy(columns = wide, rows = rows.coerceIn(1, WIDGET_MAX_ROWS))
         if (sized != w) changed(s, s.items.toMutableList().also { it[index] = sized }, index)
     }
 
@@ -345,10 +343,8 @@ internal class WidgetsController(
         selection.value = ListSelection(items.indexOf(PickerItem.App(ring)), items.size)
     }
 
-    /** The size a new [provider] starts at; a Half one row tall until the page has laid out its columns. */
-    fun firstSizeOf(provider: WidgetProvider): Pair<WidgetWidth, Int> =
-        if (cellWidthDp <= 0f) WidgetWidth.HALF to 1
-        else firstSize(provider.minWidthDp, provider.minHeightDp, cellWidthDp, WIDGET_ROW_HEIGHT.toFloat(), columns)
+    /** The columns and rows a new [provider] starts at ([firstSize]) on the page's grid. */
+    fun firstSizeOf(provider: WidgetProvider): Pair<Int, Int> = firstSize(provider, reported)
 
     /**
      * [provider] added at the end of the flow, saved, the page shown in Edit (out of it when locked) with the ring on it to size or move at once;
@@ -363,8 +359,8 @@ internal class WidgetsController(
             adding = false
             if (screen.value !is Screen.WidgetPicker) pickerFrom = null
             if (id == null) { backToPage(); return@add }
-            val (width, rows) = firstSizeOf(provider)
-            val items = items() + PlacedWidget(id, provider.provider, width, rows)
+            val (columns, rows) = firstSizeOf(provider)
+            val items = items() + PlacedWidget(id, provider.provider, columns, rows)
             val fromPicker = pickerFrom != null
             pickerFrom = null
             save(items)
@@ -416,10 +412,10 @@ internal class WidgetsController(
         changed(s, items, at + step)
     }
 
-    private fun resize(s: Screen.Widgets, widthStep: Int, rowStep: Int) {
+    private fun resize(s: Screen.Widgets, columnStep: Int, rowStep: Int) {
         val at = selection.value.index
         val w = s.items.getOrNull(at) ?: return
-        changed(s, s.items.toMutableList().also { it[at] = resized(w, columns, widthStep, rowStep) }, at)
+        changed(s, s.items.toMutableList().also { it[at] = resized(w, columns, columnStep, rowStep) }, at)
     }
 
     /** The selected widget gone at once (one step to add again), the ring on its neighbour, back to the ring. */

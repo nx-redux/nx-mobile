@@ -15,10 +15,10 @@ import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
+import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetList
 import com.nxredux.mobile.widgets.WidgetProvider
-import com.nxredux.mobile.widgets.WidgetWidth
 import com.nxredux.mobile.widgets.flowWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,7 +64,7 @@ class WidgetsControllerTest {
         dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb")),
     )
 
-    private fun w(id: Int, width: WidgetWidth = WidgetWidth.HALF, rows: Int = 1) = PlacedWidget(id, "app.$id/.W", width, rows)
+    private fun w(id: Int, columns: Int = 1, rows: Int = 1) = PlacedWidget(id, "app.$id/.W", columns, rows)
 
     /** The page on, [stored] saved, every stored widget known to the host and belonging to its app. */
     private fun settingsWith(vararg stored: PlacedWidget) = MemorySettings().apply {
@@ -98,10 +98,10 @@ class WidgetsControllerTest {
     }
 
     @Test fun dpad_moves_between_widgets_as_blocks() = runTest {
-        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val items = arrayOf(w(1), w(2), w(3, 2))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
-        st.onWidgetColumns(2, 160f)
+        st.onWidgetColumns(2)
         assertEquals(0, st.ring())
         st.press(NxButton.RIGHT); assertEquals(1, st.ring())
         st.press(NxButton.DOWN); assertEquals(2, st.ring())
@@ -112,8 +112,8 @@ class WidgetsControllerTest {
     }
 
     @Test fun the_pad_moves_by_geometry_in_a_masonry_arrangement() {
-        // 4 columns: 0 Half x2 at (0,0), 1 at (2,0), 2 at (3,0), 3 Half at (2,1), 4 at (0,2).
-        val cells = flowWidgets(listOf(w(1, rows = 2), w(2, WidgetWidth.QUARTER), w(3, WidgetWidth.QUARTER), w(4), w(5, WidgetWidth.QUARTER)), 4)
+        // 4 columns: 0 2x2 at (0,0), 1 at (2,0), 2 at (3,0), 3 2x1 at (2,1), 4 at (0,2).
+        val cells = flowWidgets(listOf(w(1, 2, 2), w(2), w(3), w(4, 2), w(5)), 4)
         fun step(from: Int, button: NxButton) = widgetStep(cells, from, button)
         assertEquals(1, step(0, NxButton.RIGHT))   // level with both 1 and 3: the one starting on the ring's row
         assertEquals(2, step(1, NxButton.RIGHT)); assertNull(step(2, NxButton.RIGHT))   // the page's edge
@@ -137,20 +137,19 @@ class WidgetsControllerTest {
             }
             return seen
         }
-        val q = WidgetWidth.QUARTER
-        val mix = listOf(w(1, rows = 2), w(2, q), w(3, q), w(4), w(5, q), w(6, WidgetWidth.FULL), w(7, q, 3), w(8, q), w(9, rows = 2), w(10, q))
+        val mix = listOf(w(1, 2, 2), w(2), w(3), w(4, 2), w(5), w(6, 4), w(7, 1, 3), w(8), w(9, 2, 2), w(10))
         assertEquals(mix.indices.toSet(), reached(flowWidgets(mix, 4)))
-        // Every arrangement of a seeded sweep, on both column counts.
+        // Every arrangement of a seeded sweep, on narrow to wide grids, some widgets wider than the grid.
         val random = kotlin.random.Random(17)
         repeat(500) { n ->
-            val items = List(1 + random.nextInt(12)) { i -> w(i, WidgetWidth.entries.random(random), 1 + random.nextInt(4)) }
-            val columns = if (n % 2 == 0) 2 else 4
+            val columns = listOf(2, 3, 4, 7)[n % 4]
+            val items = List(1 + random.nextInt(12)) { i -> w(i, 1 + random.nextInt(columns + 2), 1 + random.nextInt(WIDGET_MAX_ROWS)) }
             assertEquals(items.indices.toSet(), reached(flowWidgets(items, columns)), "$columns columns: $items")
         }
     }
 
     @Test fun left_and_right_past_the_edge_change_page() = runTest {
-        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val items = arrayOf(w(1), w(2), w(3, 2))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.onButton(NxButton.LEFT, repeat = true)
@@ -224,15 +223,15 @@ class WidgetsControllerTest {
         assertEquals(WidgetEdit.Size, st.page().edit)
         assertEquals(ListSelection(1, 3), st.selection.value)
         st.press(NxButton.RIGHT)
-        assertEquals(WidgetWidth.FULL, st.page().items[1].width)
+        assertEquals(2, st.page().items[1].columns)
     }
 
     @Test fun edit_menu_moves_sizes_and_removes() = runTest {
-        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val items = arrayOf(w(1), w(2), w(3, 2))
         val host = hostFor(*items)
         val st = state(settingsWith(*items), host)
         st.openPage()
-        st.onWidgetColumns(2, 160f)
+        st.onWidgetColumns(2)
         st.press(NxButton.Y, NxButton.A)
         assertEquals(WidgetEdit.Menu(0), st.page().edit)
         st.press(NxButton.A)
@@ -250,8 +249,10 @@ class WidgetsControllerTest {
         st.press(NxButton.A)
         assertEquals(WidgetEdit.Size, st.page().edit)
         fun first() = st.page().items[0]
-        st.press(NxButton.RIGHT); assertEquals(WidgetWidth.FULL, first().width)
-        st.press(NxButton.LEFT); assertEquals(WidgetWidth.HALF, first().width)
+        st.press(NxButton.RIGHT); assertEquals(2, first().columns)
+        st.press(NxButton.RIGHT); assertEquals(2, first().columns)   // the grid's width: stays
+        st.press(NxButton.LEFT); assertEquals(1, first().columns)
+        st.press(NxButton.LEFT); assertEquals(1, first().columns)
         st.press(NxButton.DOWN); assertEquals(2, first().rows)
         st.press(NxButton.UP); assertEquals(1, first().rows)
         st.press(NxButton.UP); assertEquals(1, first().rows)
@@ -273,7 +274,7 @@ class WidgetsControllerTest {
     }
 
     @Test fun every_change_is_saved() = runTest {
-        val items = arrayOf(w(1), w(2), w(3, WidgetWidth.FULL))
+        val items = arrayOf(w(1), w(2), w(3, 2))
         val settings = settingsWith(*items)
         val st = state(settings, hostFor(*items))
         st.openPage()
@@ -285,7 +286,7 @@ class WidgetsControllerTest {
         assertEquals(2, settings.stored().size)
         st.tapWidget(1)
         st.moveWidget(1, 0); saved()
-        st.resizeWidget(0, WidgetWidth.HALF, 3); saved()
+        st.resizeWidget(0, 1, 3); saved()
         st.removeWidget(0); saved()
         assertEquals(1, settings.stored().size)
     }
@@ -328,29 +329,48 @@ class WidgetsControllerTest {
         val settings = settingsWith(*items)
         val st = state(settings, hostFor(*items))
         st.openPage()
-        st.onWidgetColumns(2, 160f)
+        st.onWidgetColumns(2)
         fun saved() = assertEquals(st.page().items, settings.stored())
         st.longPressWidget(0)
-        st.resizeWidget(0, WidgetWidth.FULL, 3)
-        assertEquals(w(1, WidgetWidth.FULL, 3), st.page().items[0]); saved()
-        st.resizeWidget(0, WidgetWidth.QUARTER, 3)   // not offered on 2 columns
-        assertEquals(w(1, WidgetWidth.FULL, 3), st.page().items[0]); saved()
-        st.resizeWidget(0, WidgetWidth.HALF, 0)
-        assertEquals(w(1, WidgetWidth.HALF, 1), st.page().items[0]); saved()
-        st.resizeWidget(0, WidgetWidth.HALF, 9)
-        assertEquals(w(1, WidgetWidth.HALF, 4), st.page().items[0]); saved()
+        st.resizeWidget(0, 2, 3)
+        assertEquals(w(1, 2, 3), st.page().items[0]); saved()
+        st.resizeWidget(0, 1, 4)
+        assertEquals(w(1, 1, 4), st.page().items[0]); saved()
+        st.resizeWidget(0, 5, 3)   // wider than the grid: held to it
+        assertEquals(w(1, 2, 3), st.page().items[0]); saved()
+        st.resizeWidget(0, 0, 0)
+        assertEquals(w(1, 1, 1), st.page().items[0]); saved()
+        st.resizeWidget(0, 1, 9)
+        assertEquals(w(1, 1, 8), st.page().items[0]); saved()
         assertEquals(WidgetEdit.Handles, st.page().edit)
         assertEquals(0, st.ring())
     }
 
-    @Test fun a_quarter_keeps_its_share_when_dragged_to_its_shown_width() = runTest {
-        val items = arrayOf(w(1, WidgetWidth.QUARTER))
+    @Test fun a_wide_widget_keeps_its_columns_when_dragged_to_its_shown_span() = runTest {
+        val items = arrayOf(w(1, 6))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
-        st.onWidgetColumns(2, 160f)
+        st.onWidgetColumns(4)
         st.longPressWidget(0)
-        st.resizeWidget(0, WidgetWidth.HALF, 2)   // shown as a Half on 2 columns: only the rows change
-        assertEquals(w(1, WidgetWidth.QUARTER, 2), st.page().items[0])
+        st.resizeWidget(0, 4, 2)   // drawn 4 wide on this grid: only the rows change
+        assertEquals(w(1, 6, 2), st.page().items[0])
+        st.resizeWidget(0, 6, 3)   // a bottom handle passes the stored columns
+        assertEquals(w(1, 6, 3), st.page().items[0])
+        st.resizeWidget(0, 3, 3)
+        assertEquals(w(1, 3, 3), st.page().items[0])
+    }
+
+    @Test fun pad_size_steps_a_wide_widget_from_its_shown_span() = runTest {
+        val items = arrayOf(w(1, 6))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.onWidgetColumns(4)
+        st.press(NxButton.Y, NxButton.A, NxButton.DOWN, NxButton.A)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        st.press(NxButton.RIGHT); assertEquals(6, st.page().items[0].columns)   // already the grid's width
+        st.press(NxButton.DOWN); assertEquals(w(1, 6, 2), st.page().items[0])
+        st.press(NxButton.LEFT); assertEquals(3, st.page().items[0].columns)
+        repeat(9) { st.press(NxButton.DOWN) }; assertEquals(8, st.page().items[0].rows)
     }
 
     @Test fun dragging_a_widget_reorders_and_the_ring_follows() = runTest {
@@ -466,7 +486,7 @@ class WidgetsControllerTest {
         val items = arrayOf(w(1), w(2))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
-        st.onWidgetColumns(2, 160f)
+        st.onWidgetColumns(2)
         st.press(NxButton.Y)
         assertEquals(ListSelection(0, 2), st.selection.value)
         st.press(NxButton.RIGHT, NxButton.RIGHT, NxButton.DOWN)

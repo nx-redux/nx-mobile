@@ -26,7 +26,7 @@ import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetProvider
-import com.nxredux.mobile.widgets.WidgetWidth
+import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaMessage
@@ -4624,9 +4624,9 @@ class AppState(
         gridColumns = columns.coerceAtLeast(0)
     }
 
-    /** The Widgets page reports its [columns] and one column's width: the d-pad steps by its blocks, a new widget sizes by it. */
-    fun onWidgetColumns(columns: Int, cellWidthDp: Float) {
-        widgetsUi?.onColumns(columns, cellWidthDp)
+    /** The Widgets page reports its grid's [columns]: the d-pad steps by its blocks, a new widget sizes by it. */
+    fun onWidgetColumns(columns: Int) {
+        widgetsUi?.onColumns(columns)
     }
 
     private fun openWidgetPicker() { widgetsUi?.openPicker() }
@@ -4634,8 +4634,8 @@ class AppState(
     /** Add widget's open app laid out [columns] wide: the d-pad then steps by its widgets as placed there. */
     fun onWidgetPickerColumns(columns: Int) { widgetsUi?.onPickerColumns(columns) }
 
-    /** [provider]'s width and rows when added now: Add widget places and labels it by them. */
-    internal fun widgetFirstSize(provider: WidgetProvider): Pair<WidgetWidth, Int> = widgetsUi?.firstSizeOf(provider) ?: (WidgetWidth.HALF to 1)
+    /** [provider]'s columns and rows when added now: Add widget places and labels it by them. */
+    internal fun widgetFirstSize(provider: WidgetProvider): Pair<Int, Int> = widgetsUi?.firstSizeOf(provider) ?: firstSize(provider, 0)
 
     /** The Widgets page's bottom-row hints. */
     internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()
@@ -4664,8 +4664,8 @@ class AppState(
     /** A tap off the Widgets page's widgets (no widget selected; in Edit, the step it is in ends), or its menu dismissed. */
     fun widgetEditDone() { widgetsUi?.done() }
 
-    /** The Widgets page's widget [index] dragged to [width] and [rows]. */
-    fun resizeWidget(index: Int, width: WidgetWidth, rows: Int) { widgetsUi?.resizeTo(index, width, rows) }
+    /** The Widgets page's widget [index] dragged to [columns] and [rows]. */
+    fun resizeWidget(index: Int, columns: Int, rows: Int) { widgetsUi?.resizeTo(index, columns, rows) }
 
     /** The Widgets page's widget at [from] dragged into [to]'s place. */
     fun moveWidget(from: Int, to: Int) { widgetsUi?.moveTo(from, to) }

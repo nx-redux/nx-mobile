@@ -17,7 +17,6 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetList
-import com.nxredux.mobile.widgets.WidgetWidth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -270,7 +269,7 @@ class AppStateWidgetsTest {
     }
 
     @Test fun reset_to_defaults_turns_the_page_off_and_keeps_the_widgets() = runTest {
-        val stored = WidgetList.encode(listOf(PlacedWidget(12, "com.example/.Clock", WidgetWidth.FULL, 2)))
+        val stored = WidgetList.encode(listOf(PlacedWidget(12, "com.example/.Clock", 4, 2)))
         val settings = on().apply { widgetList = stored }
         val st = state(settings)
         st.openSettings(SettingsSection.MAIN_MENU)

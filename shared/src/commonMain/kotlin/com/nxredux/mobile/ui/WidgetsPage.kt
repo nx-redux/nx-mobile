@@ -84,33 +84,25 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.widgets.PlacedWidget
+import com.nxredux.mobile.widgets.WIDGET_CELL
+import com.nxredux.mobile.widgets.WIDGET_GAP
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.cellAt
+import com.nxredux.mobile.widgets.columnsForDrag
 import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.rowsForDrag
-import com.nxredux.mobile.widgets.span
 import com.nxredux.mobile.widgets.widgetColumns
-import com.nxredux.mobile.widgets.widgetWidths
-import com.nxredux.mobile.widgets.widthForSideDrag
+import com.nxredux.mobile.widgets.widgetGridLeft
+import com.nxredux.mobile.widgets.widgetSpanDp
 import kotlin.math.roundToInt
 
-/** A flow row's height, dp: two rows show under the top row on the 330 dp-high small handheld. */
-internal const val WIDGET_ROW_HEIGHT = 110
-internal const val WIDGET_GAP = 8
-
-/** One column's width on a page [pageWidthDp] wide (inside its insets): the page less the gaps between [columns], shared. */
-internal fun widgetCellWidth(pageWidthDp: Float, columns: Int): Float =
-    (pageWidthDp - (columns - 1) * WIDGET_GAP) / columns
-
-/** Where [cell] is drawn on columns [cellWidthDp] wide: its top-left unit's place, its size counting the gaps it spans. */
-internal fun widgetBounds(cell: WidgetCell, cellWidthDp: Float): DpRect {
-    val left = cell.column * (cellWidthDp + WIDGET_GAP)
-    val top = cell.row * (WIDGET_ROW_HEIGHT + WIDGET_GAP).toFloat()
-    val width = cell.span * cellWidthDp + (cell.span - 1) * WIDGET_GAP
-    val height = (cell.rows * WIDGET_ROW_HEIGHT + (cell.rows - 1) * WIDGET_GAP).toFloat()
-    return DpRect(left.dp, top.dp, (left + width).dp, (top + height).dp)
+/** Where [cell] is drawn in the grid's own space (its left edge at 0): its top-left cell's place, its size counting the gaps it spans. */
+internal fun widgetBounds(cell: WidgetCell): DpRect {
+    val left = (cell.column * (WIDGET_CELL + WIDGET_GAP)).toFloat()
+    val top = (cell.row * (WIDGET_CELL + WIDGET_GAP)).toFloat()
+    return DpRect(left.dp, top.dp, (left + widgetSpanDp(cell.span)).dp, (top + widgetSpanDp(cell.rows)).dp)
 }
 
 /** Home's card corner: a widget is clipped to it and the ring follows it. */
@@ -171,9 +163,9 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 }
 
 /**
- * The widgets where [flowWidgets] flows them (the pad's own blocks), on the page inset, scrolling under the standard
- * fade. The page draws live widgets wherever it is composed, a neighbour of the tab showing too, so a swipe uncovers them
- * built ([TabPager] keeps one composition of it, so each widget has one view). The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
+ * The widgets where [flowWidgets] flows them (the pad's own blocks) on a grid of fixed cells centred inside the page
+ * inset, as many columns as fit ([widgetColumns]), scrolling under the standard fade. The page draws live widgets
+ * wherever it is composed, a neighbour of the tab showing too, so a swipe uncovers them built ([TabPager] keeps one composition of it, so each widget has one view). The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
  * a tap off the widgets leaves none selected. A long press anywhere enters Edit (locked, nothing: the touch is the
  * widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the
  * Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it,
@@ -190,9 +182,10 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
     BoxWithConstraints(page) {
         val showing = LocalPageView.current == PageView.SHOWING
         val inset = nxPageInset()
-        val columns = widgetColumns(maxWidth.value)
-        val cellW = widgetCellWidth((maxWidth - inset.start - inset.end).value, columns)
-        LaunchedEffect(columns, cellW, showing) { if (showing) state.onWidgetColumns(columns, cellW) }
+        val flowW = (maxWidth - inset.start - inset.end).value
+        val columns = widgetColumns(flowW)
+        val gridLeft = widgetGridLeft(flowW, columns)
+        LaunchedEffect(columns, showing) { if (showing) state.onWidgetColumns(columns) }
         val cells = remember(s.items, columns) { flowWidgets(s.items, columns) }
         if (cells.isEmpty()) {
             WidgetsEmpty(state::onButton, button = !editing)
@@ -202,7 +195,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
         val scroll = rememberScrollState()
         val density = LocalDensity.current.density
         val drags = remember(state) { WidgetDrags(state) }
-        SideEffect { drags.measure(columns, cellW, density) }
+        SideEffect { drags.measure(columns, flowW, gridLeft, density) }
         val dragged = drags.now
         dragged?.let { AutoScroll(drags, it, scroll) }
         val ids = cells.map { s.items[it.index].id }
@@ -213,14 +206,15 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                         val lit by remember(c.index, showing) { derivedStateOf { showing && selection.value.index == c.index } }
                         val open by remember(c.index, showing, s.edit) { derivedStateOf { showing && widgetTakesTouches(s.edit, selection.value.index, c.index) } }
                         val held = dragged?.takeIf { it.id == ids[i] }
-                        WidgetBlock(state, host, s.items[c.index], c.index, widgetBounds(c, cellW), lit, open, s.edit, showing, drags, held?.part)
+                        WidgetBlock(state, host, s.items[c.index], c.index, widgetBounds(c), lit, open, s.edit, showing, drags, held?.part)
                     }
                 }
             },
             modifier = Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
                 .padding(start = inset.start, end = inset.end, top = HOME_RING_OUT.dp, bottom = HOME_RING_OUT.dp),   // the ring's room
         ) { measurables, constraints ->
-            val rects = cells.map { widgetBounds(it, cellW) }
+            val rects = cells.map { widgetBounds(it) }
+            val left = gridLeft.dp.roundToPx()
             val held = drags.now
             val placeables = measurables.mapIndexed { i, m ->
                 val frame = held?.takeIf { it.id == ids[i] }?.let { drags.frame(it) }
@@ -235,8 +229,8 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
             layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + editRoom, constraints.minHeight)) {
                 placeables.forEachIndexed { i, p ->
                     val at = held?.takeIf { it.id == ids[i] }?.let { drags.place(it) }
-                    if (at != null) p.place(at.x.roundToInt(), at.y.roundToInt(), zIndex = 1f)
-                    else p.place(rects[i].left.roundToPx(), rects[i].top.roundToPx())
+                    if (at != null) p.place(left + at.x.roundToInt(), at.y.roundToInt(), zIndex = 1f)
+                    else p.place(left + rects[i].left.roundToPx(), rects[i].top.roundToPx())
                 }
             }
         }
@@ -338,7 +332,7 @@ private enum class DragPart { BODY, LEFT, RIGHT, BOTTOM }
 private val HANDLES = listOf(DragPart.LEFT, DragPart.RIGHT, DragPart.BOTTOM)
 
 /**
- * A touch drag of widget [id], in the flow's space (px): [origin] and [start] its place and size when it was picked up,
+ * A touch drag of widget [id], in the grid's space (px): [origin] and [start] its place and size when it was picked up,
  * [grab] the finger's place in it then, [shift] how far the finger has gone since (the page's own scrolling counted).
  * Kept apart from the widget's cell, so a reflow under the finger never moves what it holds. [over]: the widget the
  * carried one's centre was last over, so it takes a place once on entering a cell, not again while it stays.
@@ -353,12 +347,14 @@ private class WidgetDrags(private val state: AppState) {
     var now by mutableStateOf<WidgetDrag?>(null)
         private set
     private var columns = 2
-    private var cellW = 0f
+    private var pageW = 0f   // the flow's width inside the page inset, dp
+    private var gridLeft = 0f   // the centred grid's left edge in it, dp
     private var density = 1f
 
-    fun measure(columns: Int, cellW: Float, density: Float) {
+    fun measure(columns: Int, pageW: Float, gridLeft: Float, density: Float) {
         this.columns = columns
-        this.cellW = cellW
+        this.pageW = pageW
+        this.gridLeft = gridLeft
         this.density = density
     }
 
@@ -368,8 +364,8 @@ private class WidgetDrags(private val state: AppState) {
     fun start(id: Int, part: DragPart, grab: Offset) {
         val items = items()
         val at = items.indexOfFirst { it.id == id }
-        if (at < 0 || cellW <= 0f) return
-        val r = widgetBounds(flowWidgets(items, columns)[at], cellW)
+        if (at < 0 || pageW <= 0f) return
+        val r = widgetBounds(flowWidgets(items, columns)[at])
         now = WidgetDrag(id, part, Offset(r.left.value, r.top.value) * density, Size(r.width.value, r.height.value) * density, grab)
     }
 
@@ -381,11 +377,11 @@ private class WidgetDrags(private val state: AppState) {
 
     fun end(id: Int) { if (now?.id == id) now = null }
 
-    /** The frame [d] draws, px: the dragged edge where the finger has it, between the narrowest offered width and the page's edge, one and four rows. */
+    /** The frame [d] draws, px: the dragged edge where the finger has it, between one cell and the page's edge, one and [WIDGET_MAX_ROWS] rows. */
     fun frame(d: WidgetDrag): Size = when (d.part) {
         DragPart.BODY -> d.start
-        DragPart.LEFT, DragPart.RIGHT -> d.start.copy(width = sideDragged(d).coerceAtMost(sideRoom(d)).coerceAtLeast(spanPx(widgetWidths(columns).first().span(columns))))
-        DragPart.BOTTOM -> d.start.copy(height = (d.start.height + d.shift.y).coerceIn(rowsPx(1), rowsPx(WIDGET_MAX_ROWS)))
+        DragPart.LEFT, DragPart.RIGHT -> d.start.copy(width = sideDragged(d).coerceAtMost(sideRoom(d)).coerceAtLeast(cellsPx(1)))
+        DragPart.BOTTOM -> d.start.copy(height = (d.start.height + d.shift.y).coerceIn(cellsPx(1), cellsPx(WIDGET_MAX_ROWS)))
     }
 
     /** Where [d]'s widget is drawn, px: carried with the finger, or with its fixed edge where it was (a left drag keeps the right). */
@@ -395,12 +391,15 @@ private class WidgetDrags(private val state: AppState) {
         else -> d.origin
     }
 
-    /** A side drag's width from the fixed edge to the finger, px, and the room from that edge to the page's edge on the dragged side. */
+    /**
+     * A side drag's width from the fixed edge to the finger, px, and the room from that edge to the page's edge on the
+     * dragged side: past the centred grid's edge, so the widest the grid holds from there is reached ([columnsForDrag]).
+     */
     private fun sideDragged(d: WidgetDrag) = d.start.width + if (d.part == DragPart.LEFT) -d.shift.x else d.shift.x
-    private fun sideRoom(d: WidgetDrag) = if (d.part == DragPart.LEFT) d.origin.x + d.start.width else spanPx(columns) - d.origin.x
+    private fun sideRoom(d: WidgetDrag) =
+        if (d.part == DragPart.LEFT) d.origin.x + d.start.width + gridLeft * density else (pageW - gridLeft) * density - d.origin.x
 
-    private fun spanPx(span: Int) = (span * cellW + (span - 1) * WIDGET_GAP) * density
-    private fun rowsPx(rows: Int) = (rows * WIDGET_ROW_HEIGHT + (rows - 1) * WIDGET_GAP) * density
+    private fun cellsPx(cells: Int) = widgetSpanDp(cells) * density
 
     /** [d]'s widget at the size its frame is nearest, or carried into the place of the widget its centre enters. */
     private fun follow(d: WidgetDrag) {
@@ -409,15 +408,12 @@ private class WidgetDrags(private val state: AppState) {
         val w = items.getOrNull(at) ?: return run { now = null }
         val frame = frame(d)
         when (d.part) {
-            DragPart.LEFT, DragPart.RIGHT -> {
-                val width = widthForSideDrag(sideDragged(d) / density, sideRoom(d) / density, d.start.width / density, columns, cellW, WIDGET_GAP.toFloat())
-                state.resizeWidget(at, width, w.rows)
-            }
-            DragPart.BOTTOM -> state.resizeWidget(at, w.width, rowsForDrag(frame.height / density, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat()))
+            DragPart.LEFT, DragPart.RIGHT -> state.resizeWidget(at, columnsForDrag(frame.width / density, columns), w.rows)
+            DragPart.BOTTOM -> state.resizeWidget(at, w.columns, rowsForDrag(frame.height / density))
             DragPart.BODY -> {
                 val centre = (d.origin + d.shift) / density + Offset(frame.width, frame.height) / (2 * density)
                 val cells = flowWidgets(items, columns)
-                val under = cellAt(cells, centre.x, centre.y, cellW, WIDGET_ROW_HEIGHT.toFloat(), WIDGET_GAP.toFloat())?.let { items[it].id }
+                val under = cellAt(cells, centre.x, centre.y)?.let { items[it].id }
                 if (under == d.over) return
                 d.over = under
                 if (under != null && under != d.id) state.moveWidget(at, items.indexOfFirst { it.id == under })
