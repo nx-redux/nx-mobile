@@ -47,6 +47,12 @@ internal interface ContextMenuHost {
     /** Kids Mode is on: nothing is pinned on Home (its pinned tools are hidden), so no menu offers Pin. */
     val kidsOn: Boolean get() = false
 
+    /** The menu offers Add home screen icon for [entry] (the launcher can pin, Kids Mode is off, the game can launch). */
+    fun phoneShortcutOffered(entry: Listed): Boolean = false
+
+    /** Asks the phone's launcher to pin [entry]. */
+    fun pinToPhone(entry: Listed) {}
+
     /** Layouts shows the Home tab: with it hidden a pin has nowhere to show, so no menu offers Pin to Home or Unpin from Home. */
     val homeShown: Boolean get() = true
 
@@ -321,6 +327,7 @@ internal class ContextMenuController(
             s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
             canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
         ).let { if (host.homeShown) it else ContextMenus.withoutPins(it) }
+            .let { phoneItem(e, it) }
         // The Details panel while Layouts hides its icon and hint.
         val own = (if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
@@ -329,6 +336,10 @@ internal class ContextMenuController(
         if (all.isEmpty()) return
         _screen.value = s.copy(menu = ContextMenu(e, all))
     }
+
+    /** [items] with Add home screen icon when it is offered for [e]. */
+    private fun phoneItem(e: Listed, items: List<ContextItem>): List<ContextItem> =
+        if (host.phoneShortcutOffered(e)) ContextMenus.withPhoneShortcut(items) else items
 
     /** [e] is pinned: an Android game in [AppSettings.androidPins], any other in shortcuts.txt. */
     private fun pinned(e: Listed): Boolean =
@@ -344,9 +355,9 @@ internal class ContextMenuController(
     /** A main-menu row's menu on [category]'s tab; null for a row without one (a console, Pick a game, Kids Mode's Apps). */
     private fun rowMenu(row: MainRow?, fromStart: Boolean, category: MenuCategory?): ContextMenu? = when (row) {
         is MainRow.Collection -> ContextMenu(null, ContextMenus.collectionItems(), collection = row.name)
-        is MainRow.Pin -> ContextMenu(row.entry, ContextMenus.pinRowItems(netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))
-        is MainRow.Shelf -> ContextMenu(row.entry, ContextMenus.homeGameItems(pinned = false, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))   // never a pinned game
-        is MainRow.Continue -> ContextMenu(row.entry, ContextMenus.homeGameItems(pinned = host.pins.any { it.path in row.entry.game.lines }, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes))
+        is MainRow.Pin -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.pinRowItems(netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))
+        is MainRow.Shelf -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.homeGameItems(pinned = false, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))   // never a pinned game
+        is MainRow.Continue -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.homeGameItems(pinned = host.pins.any { it.path in row.entry.game.lines }, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))
         is MainRow.Tool -> if (row.row.kind == ToolKind.KIDS_LOCK || category == MenuCategory.APPS) null   // Kids Mode's Lock and Apps: no menu
             else ContextMenus.toolItems(pinned = row.row.pinKey in host.toolPins, app = row.row.kind == ToolKind.APP, pin = !host.kidsOn && host.homeShown)
                 .takeIf { it.isNotEmpty() }?.let { ContextMenu(null, it, tool = row.row) }
@@ -478,6 +489,7 @@ internal class ContextMenuController(
             ContextKind.FETCH_ART -> { closeContextMenu(); host.openArtPanel(m.game, fetchFirst = true) }
             ContextKind.CHANGE_ART -> { closeContextMenu(); host.openArtPanel(m.game, fetchFirst = false) }
             ContextKind.NETPLAY -> { closeContextMenu(); host.openNetplay(m.game) }
+            ContextKind.ADD_TO_PHONE -> { closeContextMenu(); host.pinToPhone(m.game) }
             ContextKind.PLAY_FROM_START -> { closeContextMenu(); host.playFromStart(m.game) }
             ContextKind.RESUME -> { closeContextMenu(); host.resumeGame(m.game) }
         }
@@ -643,7 +655,7 @@ internal class ContextMenuController(
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.NETPLAY, ContextKind.PLAY_FROM_START, ContextKind.RESUME,
             ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
-            ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> closeContextMenu()
+            ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP, ContextKind.ADD_TO_PHONE -> closeContextMenu()
         }
     }
 

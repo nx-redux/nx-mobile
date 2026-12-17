@@ -8,6 +8,9 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreen
+import com.nxredux.mobile.launcher.ShortcutReturn
+import com.nxredux.mobile.launcher.shortcutGame
+import com.nxredux.mobile.runner.LiveGameStore
 
 /**
  * The app icon's (and the artwork notification's) entry, invisible and in a throwaway task of its own. MainActivity
@@ -24,7 +27,15 @@ class LaunchActivity : Activity() {
         val tasks = runCatching { getSystemService(ActivityManager::class.java).appTasks }.getOrDefault(emptyList())
         val bases = tasks.map { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() }
         val main = mainTaskIndex(bases, MainActivity::class.java.name)
-        val brought = main != null && runCatching { tasks[main].moveToFront() }.isSuccess
+        // A phone shortcut's game reaches the menu through onNewIntent, only when the menu is on top
+        // ([ShortcutReturn.forwards]); otherwise what is in front (a game, the skin editor) stays.
+        val game = shortcutGame(intent)
+        val top = main?.let { m -> runCatching { tasks[m].taskInfo?.topActivity?.className }.getOrNull() }
+        val fresh = ShortcutReturn.startsFresh(hasTask = main != null, taskEmpty = top == null, shortcut = game != null)
+        val forward = !fresh && game != null && ShortcutReturn.forwards(top == MainActivity::class.java.name, gameAlive = LiveGameStore.alive(this))
+        // Forwarded, starting the menu brings its task forward with the cover up: moving it first would show the menu a moment.
+        val brought = main != null && !fresh && (forward || runCatching { tasks[main].moveToFront() }.isSuccess)
+        if (forward) startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtras(intent))
         if (!brought) {
             // Not this launch's own excludeFromRecents (Android sets the flag on its intent): the menu's task stays in Recents.
             val start = Intent(intent).setClass(this, MainActivity::class.java)
