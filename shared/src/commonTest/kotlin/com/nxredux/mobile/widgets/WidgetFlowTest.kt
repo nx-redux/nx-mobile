@@ -117,8 +117,20 @@ class WidgetFlowTest {
     @Test fun decode_skips_bad_lines() {
         assertEquals(
             listOf(PlacedWidget(7, "a/b", 2, 1)),
-            WidgetList.decode("junk\n7|a/b|2|1\n8|c/d|FULL|2\nx|e/f|2|1\n11|g/h|2|11\n10|i/j|2|0\n11|k/l|0|1\n7|dup/dup|4|1\n12||2|1"),
+            WidgetList.decode("junk\n7|a/b|2|1\n8|c/d|2|x\nx|e/f|2|1\n9|g/h|two|1\n13|m/n|2\n7|dup/dup|4|1\n12||2|1"),
         )
         assertEquals(emptyList(), WidgetList.decode(""))
+    }
+
+    @Test fun decode_keeps_a_line_with_extra_fields_and_clamps_its_size() {
+        assertEquals(
+            listOf(
+                PlacedWidget(7, "a/b", 2, 1),
+                PlacedWidget(8, "c/d", 2, WIDGET_MAX_ROWS),
+                PlacedWidget(9, "e/f", 2, 1),
+                PlacedWidget(10, "g/h", 1, 1),
+            ),
+            WidgetList.decode("7|a/b|2|1|extra|more\n8|c/d|2|11\n9|e/f|2|0\n10|g/h|-3|-2"),
+        )
     }
 }

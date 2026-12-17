@@ -88,7 +88,11 @@ fun moved(items: List<PlacedWidget>, from: Int, step: Int): List<PlacedWidget> {
     return items.toMutableList().also { it[from] = items[to]; it[to] = items[from] }
 }
 
-/** The widget list as stored: one `id|provider|columns|rows` line per widget, bad and repeated-id lines ignored. */
+/**
+ * The widget list as stored: one `id|provider|columns|rows` line per widget. Extra fields are ignored and a size out of
+ * range is clamped, so a readable widget is never dropped (the page-open sweep would free it); a line with a non-number,
+ * an empty provider or a repeated id is ignored.
+ */
 object WidgetList {
     fun encode(items: List<PlacedWidget>): String =
         items.joinToString("\n") { "${it.id}|${it.provider}|${it.columns}|${it.rows}" }
@@ -97,10 +101,10 @@ object WidgetList {
         val seen = HashSet<Int>()
         return text.lineSequence().mapNotNull { line ->
             val parts = line.trim().split('|')
-            if (parts.size != 4) return@mapNotNull null
+            if (parts.size < 4) return@mapNotNull null
             val id = parts[0].toIntOrNull() ?: return@mapNotNull null
-            val columns = parts[2].toIntOrNull()?.takeIf { it >= 1 } ?: return@mapNotNull null
-            val rows = parts[3].toIntOrNull()?.takeIf { it in 1..WIDGET_MAX_ROWS } ?: return@mapNotNull null
+            val columns = parts[2].toIntOrNull()?.coerceAtLeast(1) ?: return@mapNotNull null
+            val rows = parts[3].toIntOrNull()?.coerceIn(1, WIDGET_MAX_ROWS) ?: return@mapNotNull null
             if (parts[1].isEmpty() || !seen.add(id)) null else PlacedWidget(id, parts[1], columns, rows)
         }.toList()
     }

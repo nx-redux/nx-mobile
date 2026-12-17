@@ -264,6 +264,7 @@ class AppStateWidgetsTest {
         val st = state(on().apply { showHomeTab = false; showGamesTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false })
         assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), st.tabs())
         assertEquals(MenuCategory.HOME, st.tab())
+        assertEquals(APP_NAME, mainMenuTitle(assertIs<Screen.Systems>(st.screen.value)))
         st.onButton(NxButton.R1)
         assertIs<Screen.Widgets>(st.screen.value)
     }

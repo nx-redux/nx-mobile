@@ -600,6 +600,8 @@ class WidgetsControllerTest {
         val empty = state(MemorySettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
         empty.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
+        empty.press(NxButton.Y)   // Edit with nothing to select: no A
+        assertEquals(listOf(Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), empty.widgetHints(empty.page()))
     }
 
     @Test fun a_locked_page_with_widgets_has_no_hints_row() {

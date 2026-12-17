@@ -218,7 +218,7 @@ class AndroidWidgetHost(
 
     /**
      * Never makes the host to stop it; both ways only act on a change. A start the system refuses (its pending updates
-     * too large to send) leaves it not listening, so the next start tries again.
+     * too large to send) leaves it not listening, so the next start tries again; a stop it refuses (in onStop) is let go.
      */
     override fun setListening(on: Boolean) {
         if (on == listening || (!on && !hostLazy.isInitialized())) return
@@ -227,7 +227,7 @@ class AndroidWidgetHost(
             listening = runCatching { host.startListening() }.isSuccess
         } else {
             listening = false
-            host.stopListening()
+            runCatching { host.stopListening() }
         }
     }
 

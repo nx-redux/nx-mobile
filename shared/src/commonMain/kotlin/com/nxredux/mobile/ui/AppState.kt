@@ -2061,7 +2061,8 @@ class AppState(
 
     /**
      * The menu moved to the second display ([on]) or back: the Widgets page leaves the row there or comes back to it;
-     * on it as it goes, the menu lands on Home.
+     * on it or its Add widget as it goes (a pick there would open the allow prompt on the other display), the menu lands
+     * on Home.
      */
     fun onMenuOnSecondChanged(on: Boolean) {
         if (menuOnSecond == on) return
@@ -2069,7 +2070,7 @@ class AppState(
         menuOnSecond = on
         if (widgetsPageShown == shown) return
         val s = _screen.value
-        if (s is Screen.Widgets && !widgetsPageShown) showSystemsNow(MenuCategory.HOME)
+        if ((s is Screen.Widgets || s is Screen.WidgetPicker) && !widgetsPageShown) showSystemsNow(MenuCategory.HOME)
         else if (s.isMainMenu) swapMainRows()
     }
 

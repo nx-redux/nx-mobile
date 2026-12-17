@@ -320,19 +320,22 @@ class WidgetPickerTest {
     @Test fun the_page_gone_while_the_picker_is_up_returns_to_home() = runTest {
         val st = pickerFromEdit(settingsWith(stored), hostWith(clock))
         st.onMenuOnSecondChanged(true)
-        st.press(NxButton.B)
-        assertIs<Screen.Systems>(st.screen.value)
+        assertIs<Screen.Systems>(st.screen.value)   // at once: a pick can't reach the other display's prompt
         assertEquals(MenuCategory.HOME, st.screen.value.menuTab)
 
-        // An add that lands then is kept, the menu on Home.
+        // An add already under way is kept when it answers, the menu on Home, no id left unlisted.
         val settings = settingsWith(stored)
-        val host = hostWith(clock).apply { nextAdd = 42 }
+        val host = hostWith(clock).apply { nextAdd = 42; deferAdd = true }
         val st2 = pickerFromEdit(settings, host)
-        st2.onMenuOnSecondChanged(true)
         st2.press(NxButton.A, NxButton.DOWN, NxButton.A)
+        st2.onMenuOnSecondChanged(true)
+        assertIs<Screen.Systems>(st2.screen.value)
+        host.finishAdd()
         assertIs<Screen.Systems>(st2.screen.value)
         assertEquals(MenuCategory.HOME, st2.screen.value.menuTab)
-        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, 4, 2)), WidgetList.decode(settings.widgetList))
+        val added = listOf(stored, PlacedWidget(42, clock.provider, 4, 2))
+        assertEquals(added, WidgetList.decode(settings.widgetList))
+        assertEquals(added.map { it.id }.toSet(), host.boundIds().toSet())
     }
 
     @Test fun a_second_pick_while_an_add_is_under_way_is_ignored() = runTest {

@@ -289,7 +289,9 @@ internal class WidgetsController(
             else s.items.getOrNull(selection.value.index)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
             Hint(NxButton.Y, "Edit").takeUnless { settings.lockWidgets },
         )
-        WidgetEdit.Browse, WidgetEdit.Handles -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done"))
+        WidgetEdit.Browse, WidgetEdit.Handles -> listOfNotNull(
+            Hint(NxButton.A, "Select").takeIf { s.items.isNotEmpty() }, Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done"),
+        )
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
         WidgetEdit.Move -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move"))
         WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height"))
