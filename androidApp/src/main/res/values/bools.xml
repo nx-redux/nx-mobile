@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Below API 29 a new home app makes Android ask "which home?" on the next Home press: offered only once asked for. -->
+    <bool name="home_alias_enabled">false</bool>
+</resources>
