@@ -381,6 +381,16 @@ class MainActivity : ComponentActivity(), FolderPicker {
         widgetBound = onResult
         try { bindWidget.launch(intent) } catch (e: ActivityNotFoundException) { widgetBound = null; onResult(false) }
     }
+    /** A widget's setup screen for its result ([AndroidWidgetHost]); [widgetSetUp] answers it (after a re-creation no one is waiting, as for [bindWidget]). */
+    private val setUpWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        widgetSetUp?.also { widgetSetUp = null }?.invoke(r.resultCode == RESULT_OK)
+    }
+    private var widgetSetUp: ((Boolean) -> Unit)? = null
+    /** Throws as the launch does: the host then starts the screen its own way. */
+    private fun askWidgetSetup(intent: Intent, onResult: (Boolean) -> Unit) {
+        widgetSetUp = onResult
+        try { setUpWidget.launch(intent) } catch (e: RuntimeException) { widgetSetUp = null; throw e }
+    }
     /** Null on a device without app widgets: no Widgets page there. */
     private var widgets: AndroidWidgetHost? = null
 
@@ -505,7 +515,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         val biosIntake = AndroidBiosIntake(this, savePickers, syncing = { DeviceSyncs.current()?.running == true })
         DeviceSyncs.screenOn = syncScreenOn
         DeviceSyncs.onNeedNotificationPermission = syncNotifications
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) widgets = AndroidWidgetHost(this, ::askWidgetBind)
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) widgets = AndroidWidgetHost(this, ::askWidgetBind, ::askWidgetSetup)
         state = AppState(
             AppDeps(
                 settings,

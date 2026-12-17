@@ -4,9 +4,11 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
@@ -31,9 +33,14 @@ internal const val WIDGET_HOST_ID = 0x4E58
 /**
  * The Widgets page's widgets through Android's widget service. The host and the manager are made on first use, so a
  * Widgets page left off makes neither. [bind] shows Android's allow prompt for an intent and answers whether it was
- * allowed; launchable apps are found as [com.nxredux.mobile.launcher.AndroidAppLauncher] lists them (`package/activity`).
+ * allowed; [setup] starts a widget's setup screen for its result and answers whether it was OK (it throws when the screen
+ * cannot be started that way); launchable apps are found as [com.nxredux.mobile.launcher.AndroidAppLauncher] lists them (`package/activity`).
  */
-class AndroidWidgetHost(private val activity: ComponentActivity, private val bind: (Intent, (Boolean) -> Unit) -> Unit) : WidgetHost {
+class AndroidWidgetHost(
+    private val activity: ComponentActivity,
+    private val bind: (Intent, (Boolean) -> Unit) -> Unit,
+    private val setup: (Intent, (Boolean) -> Unit) -> Unit,
+) : WidgetHost {
     private val hostLazy = lazy { AppWidgetHost(activity.applicationContext, WIDGET_HOST_ID) }
     private val host by hostLazy
     private val manager by lazy { AppWidgetManager.getInstance(activity.applicationContext) }
@@ -96,15 +103,38 @@ class AndroidWidgetHost(private val activity: ComponentActivity, private val bin
     }
 
     /**
-     * Widget [id] is bound: kept now, or after its setup screen. The setup screen's answer comes only to a deprecated
-     * activity callback, so its end is the activity's first resume after it left the front (paused or stopped): the
-     * widget is kept if the system still has it bound, and freed if setup took it away.
+     * Widget [id] is bound: kept now (no setup screen, or one it marks optional), or when its setup screen answers OK;
+     * any other answer frees it.
      */
     private fun bound(id: Int) {
         if (adding.id != id) return
         try {
             val info = manager.getAppWidgetInfo(id) ?: return end(id) { adding.failed(id) }
-            if (info.configure == null) return end(id) { adding.kept(id) }
+            val configure = info.configure
+            if (configure == null || setupOptional(info)) return end(id) { adding.kept(id) }
+            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            try {
+                setup(intent) { ok -> end(id) { if (ok) adding.kept(id) else adding.failed(id) } }
+            } catch (e: SecurityException) {
+                setupThroughHost(id)
+            } catch (e: ActivityNotFoundException) {
+                setupThroughHost(id)
+            }
+        } catch (e: RuntimeException) {
+            end(id) { adding.failed(id) }
+        }
+    }
+
+    private fun setupOptional(info: AppWidgetProviderInfo): Boolean =
+        Build.VERSION.SDK_INT >= 31 && (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
+
+    /**
+     * A setup screen only the system may start (not exported): through the host, whose answer comes only to a
+     * deprecated activity callback, so its end is the activity's first resume after it left the front (paused or
+     * stopped). A cancel cannot be seen there: the widget is kept if the system still has it bound, freed if not.
+     */
+    private fun setupThroughHost(id: Int) {
+        try {
             var away = false
             val back = LifecycleEventObserver { _, event ->
                 when (event) {
@@ -191,7 +221,7 @@ class AndroidWidgetHost(private val activity: ComponentActivity, private val bin
 
     private companion object {
         const val PENDING_KEY = "nx_widget_add"
-        const val SETUP_REQUEST = 0x4E58   // its answer is not read (see [bound])
+        const val SETUP_REQUEST = 0x4E58   // its answer is not read (see [setupThroughHost])
         const val PREVIEW_PX = 512
     }
 }
