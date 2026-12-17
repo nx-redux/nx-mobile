@@ -39,6 +39,9 @@ import com.nxredux.mobile.ui.nx.fileRefMapper
 import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.nxredux.mobile.ui.nx.abstractArtKeyer
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.nxredux.mobile.ui.nx.LocalPageSlide
 import com.nxredux.mobile.ui.nx.LocalPageView
 import com.nxredux.mobile.ui.nx.InView
@@ -95,6 +98,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -158,6 +162,7 @@ import com.nxredux.mobile.ui.nx.NxSettingInfoPopup
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxLoadingOverlay
+import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.NxScreenBackground
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.NxColors
@@ -473,6 +478,9 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
  * pushes left on A and right on B; the game switcher pushes up on open and down on exit.
  */
 private const val NX_PAGE_SLIDE_MS = 250
+private const val NOTICE_IN_MS = 160
+private const val NOTICE_OUT_MS = 120
+private val NOTICE_RISE = 8.dp
 
 private fun pageTransition(motion: NavMotion): ContentTransform {
     val spec = tween<IntOffset>(NX_PAGE_SLIDE_MS, easing = EaseOutCubic)
@@ -616,10 +624,19 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
     error?.let { NxDialog("Problem", it, onConfirm = state::dismissError) }
     val pageMessage by state.message.collectAsState()
     pageMessage?.let { (title, text) -> NxDialog(title, text, onConfirm = state::dismissMessage) }
-    notice?.let {
+    // The source is null by the time it fades out: the words it last showed are kept for that.
+    val noticeKept = remember { arrayOfNulls<String>(1) }
+    if (notice != null) noticeKept[0] = notice
+    val risePx = with(LocalDensity.current) { NOTICE_RISE.roundToPx() }
+    AnimatedVisibility(
+        notice != null, modifier = Modifier.align(Alignment.TopCenter),
+        enter = fadeIn(tween(NOTICE_IN_MS, easing = NxMenuEasing)) +
+            slideInVertically(tween(NOTICE_IN_MS, easing = NxMenuEasing)) { -risePx },
+        exit = fadeOut(tween(NOTICE_OUT_MS, easing = NxMenuEasing)),
+    ) {
         Text(
-            it, color = LocalNxColors.current.main, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.TopCenter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontSize = 12.sp,
+            modifier = Modifier.background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }
