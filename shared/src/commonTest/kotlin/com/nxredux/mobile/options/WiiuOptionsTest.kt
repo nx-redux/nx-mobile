@@ -152,8 +152,8 @@ class WiiuOptionsTest {
     }
 
     @Test fun a_controller_drops_the_band_and_uses_the_controller_row() {
-        assertTrue(PadBandRule.controllerLayout("WIIU", portrait = true, controllerNames = listOf("Xbox Wireless Controller")))
-        assertFalse(PadBandRule.controllerLayout("WIIU", portrait = false, controllerNames = listOf("Xbox Wireless Controller")))
+        assertTrue(PadBandRule.controllerLayout("WIIU", portrait = true, controllerNames = listOf("Xbox Wireless Controller"), padHidden = false))
+        assertFalse(PadBandRule.controllerLayout("WIIU", portrait = false, controllerNames = listOf("Xbox Wireless Controller"), padHidden = false))
     }
     @Test fun under_a_skin_only_a_regular_phones_landscape_takes_the_players_layout() {
         val picked = mapOf(LAYOUT_LANDSCAPE to NdsLayoutChoice.SIDE_BY_SIDE.value)
