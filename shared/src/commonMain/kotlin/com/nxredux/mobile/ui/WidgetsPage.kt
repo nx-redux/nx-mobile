@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,33 +48,25 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import com.nxredux.mobile.kids.KidsMode
-import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.ui.nx.FooterAction
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.HOME_RING_OUT
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.LocalFooterMode
-import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalPageView
-import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingPicker
-import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.PageView
-import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.homeFrame
-import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.pageFixed
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetHost
@@ -109,9 +99,8 @@ private val EDIT_ARROW = 36.dp
 private const val ADD_TILE_KEY = -1
 
 /**
- * The main menu's Widgets page ([Screen.Widgets]): the tab row (no word of its own, none lit; with the tab words off
- * its name alone, [pageWords]) and the touch icons, the widgets ([WidgetFlow]) a sideways swipe moves between the tabs
- * on (not in Edit, nor under the hidden-tab menu), Edit's menu, and the bottom row's hints.
+ * The main menu's Widgets page ([Screen.Widgets]): no top row, the widgets ([WidgetFlow]) taking its room, a sideways
+ * swipe moving between the tabs on them (not in Edit), Edit's menu, and the bottom row's hints.
  */
 @Composable
 internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<ListSelection>) {
@@ -119,25 +108,11 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
     // A pad to move the ring with (a controller or the skin's), read before the body's own footer mode below.
     val pad = LocalFooterMode.current == FooterMode.HINTS
-    val touchscreen = LocalHasTouchscreen.current
-    val layoutOnly = topIconsLayoutOnly(smallScreen(), heldUpright())
-    val onKidsLock = state::kidsParentPressed.takeIf { state.kidsModeState.collectAsState().value is KidsMode.Open }
-    // No Search icon: START searches from the game tabs only. Without a touchscreen only the Kids Parent icon, as every tab's.
-    val topIcons = if (touchscreen) launcherTopActions(state::onButton, canSearch = false, onKidsLock = onKidsLock, layoutOnly = layoutOnly, toggles = shown.toggles)
-        else launcherTopActions(state::onButton, canSearch = false, recent = false, onKidsLock = onKidsLock)
-    val bar = s.tabBar
-    val tabWords = shown.toggles.tabWords
-    val words = remember(bar, tabWords) { pageWords(tabBarWords(bar.categories, bar.index), MenuCategory.WIDGETS.label.uppercase(), bar.index, tabWords) }
-    val title = tabBarTitle(bar)
-    val topRow = shown.toggles.topRowShown(
-        words = title != null || tabWords || shown.toggles.tabName,
-        touchscreen = touchscreen, small = layoutOnly, kidsLock = onKidsLock != null, details = false,
-    )
-    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
-        Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null && s.menu == null, state::swipeTab)) {
+    CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
+        Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
                 state, s, selection, ring = pad || s.edit != null,
-                Modifier.fillMaxSize().padding(top = menuEdge() + menuTopRowRoom(), bottom = menuEdge() + menuBarHeight()),
+                Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + menuBarHeight()),
             )
             MenuHintsRow(
                 state::onButton, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, s),
@@ -146,12 +121,6 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 val at = selection.value.index   // A's hint follows the ring's widget
                 remember(s, at) { state.widgetHints(s) }
             }
-            MenuTopRow(words.labels, words.selected, { state.selectTab(words.tabOf(it)) }, title, state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, topIcons.size)
-            NxTopIcons(
-                topIcons,
-                Modifier.align(Alignment.TopEnd).pageFixed()
-                    .offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
-            )
             (s.edit as? WidgetEdit.Menu)?.let { m ->
                 NxSettingPicker("Widget", WIDGET_MENU, current = -1, cursor = m.item, onPick = state::pickWidgetMenuItem, onDismiss = { state.editWidget(WidgetAction.DONE) })
             }

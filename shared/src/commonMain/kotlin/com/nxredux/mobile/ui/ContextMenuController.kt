@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** The context menu a screen hosts: a game list's, the main menu's over a game or tool row, or the app drawer's; null elsewhere. */
 internal val Screen.contextMenu: ContextMenu?
-    get() = when (this) { is Screen.Games -> menu; is Screen.Systems -> menu; is Screen.ToolApps -> menu; is Screen.Widgets -> menu; else -> null }
+    get() = when (this) { is Screen.Games -> menu; is Screen.Systems -> menu; is Screen.ToolApps -> menu; else -> null }
 
 /**
  * What [ContextMenuController] needs from [AppState] that is AppState's own state or behaviour. Nothing here is a
@@ -189,7 +189,6 @@ internal class ContextMenuController(
             is Screen.Games -> s.copy(menu = m)
             is Screen.Systems -> s.copy(menu = m)
             is Screen.ToolApps -> s.copy(menu = m)
-            is Screen.Widgets -> s.copy(menu = m)
             else -> s
         }
         if (m == null && s.isMainMenu && s.contextMenu != null) host.menuClosed()   // the Games tab too
@@ -264,8 +263,8 @@ internal class ContextMenuController(
     }
 
     /**
-     * A long press on the tab row or the single-tab title (a [Screen.Systems] tab, the Games tab or the Widgets page out
-     * of Edit): the hidden-tab items alone (nothing when none is hidden, or over a pushed tab). True when the menu opened.
+     * A long press on the tab row or the single-tab title (a [Screen.Systems] tab or the Games tab): the hidden-tab items
+     * alone (nothing when none is hidden, or over a pushed tab). True when the menu opened.
      */
     fun openTabMenu(): Boolean {
         val s = _screen.value
@@ -273,7 +272,6 @@ internal class ContextMenuController(
         when (s) {
             is Screen.Systems -> if (s.search != null || s.layoutMenu != null) return false
             is Screen.Games -> if (!s.isTab || s.search != null || s.layoutMenu != null) return false
-            is Screen.Widgets -> if (s.edit != null) return false
             else -> return false
         }
         val items = hiddenTabItems()

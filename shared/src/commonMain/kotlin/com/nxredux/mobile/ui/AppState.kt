@@ -5144,8 +5144,7 @@ class AppState(
                 else if (s.pushed) { popHiddenTab(); true }
                 else false
             // Edit's steps go back as the pad's B does: Menu, Move and Size to Browse, Browse out of Edit.
-            is Screen.Widgets -> if (s.menu != null) { if (!s.menu.busy) closeContextMenu(); true }
-                else if (s.edit != null) { widgetsUi?.onButton(s, NxButton.B, repeat = false); true }
+            is Screen.Widgets -> if (s.edit != null) { widgetsUi?.onButton(s, NxButton.B, repeat = false); true }
                 else false
             is Screen.WidgetPicker -> { widgetsUi?.pickerBack(); true }
             is Screen.Settings -> if (s.nameDraft != null) { _screen.value = s.copy(nameDraft = null); true } else if (s.confirmReset) { _screen.value = s.copy(confirmReset = false); true }

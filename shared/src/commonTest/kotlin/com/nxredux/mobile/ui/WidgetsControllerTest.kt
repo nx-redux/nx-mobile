@@ -311,35 +311,22 @@ class WidgetsControllerTest {
         assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
     }
 
-    @Test fun a_long_press_on_the_tab_row_offers_the_hidden_tabs() = runTest {
+    @Test fun the_page_has_no_hidden_tab_menu() = runTest {
         val items = arrayOf(w(1))
         val settings = settingsWith(*items).apply { showConsolesTab = false }
         val st = state(settings, hostFor(*items))
         st.openPage()
-        st.openTabMenu()
-        assertEquals(listOf(ContextKind.OPEN_CONSOLES), st.page().menu?.items?.map { it.kind })
-        st.press(NxButton.L1)
-        st.page()   // the menu takes the press: no page change under it
-        st.press(NxButton.B)
-        assertNull(st.page().menu)
-        st.press(NxButton.Y)
-        st.openTabMenu()
-        assertNull(st.page().menu)   // none in Edit
+        val page = st.page()
+        st.openTabMenu()   // no top row on the page to long-press: nothing opens
+        assertEquals(page, st.page())
     }
 
-    @Test fun system_back_closes_the_menu_and_steps_out_of_edit() = runTest {
+    @Test fun system_back_steps_out_of_edit() = runTest {
         val items = arrayOf(w(1), w(2))
-        val settings = settingsWith(*items).apply { showConsolesTab = false }
-        val st = state(settings, hostFor(*items))
+        val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         assertTrue(!st.back())   // nothing over the page: the platform's Back
         assertNull(st.page().edit)
-        assertNull(st.page().menu)
-
-        st.openTabMenu()
-        assertTrue(st.page().menu != null)
-        assertTrue(st.back())
-        assertNull(st.page().menu)
 
         st.press(NxButton.Y, NxButton.A)
         assertEquals(WidgetEdit.Menu(0), st.page().edit)

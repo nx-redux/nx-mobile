@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import androidx.compose.ui.unit.DpSize
-import com.nxredux.mobile.settings.MenuCategory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,16 +26,5 @@ class MainMenuTopRowTest {
         assertTrue(heldUpright(pagePortrait = true, window = DpSize(475.dp, 751.dp)))
         assertFalse(heldUpright(pagePortrait = false, window = DpSize(914.dp, 411.dp)))
         assertFalse(heldUpright(pagePortrait = false, window = DpSize.Zero))
-    }
-
-    @Test fun theWidgetsPageNamesItselfWithTheTabWordsOff() {
-        val onWidgets = tabBarWords(listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.TOOLS), 0)
-        val alone = pageWords(onWidgets, "WIDGETS", 0, tabWords = false)
-        assertEquals(listOf("WIDGETS") to 0, topRowWords(alone.labels, alone.selected, tabWords = false, tabName = true))
-        assertEquals(emptyList<String>() to 0, topRowWords(alone.labels, alone.selected, tabWords = false, tabName = false))
-        assertEquals(0, alone.tabOf(0))   // its word is its own tab
-        // The tab words on: the other pages' words, none lit.
-        val all = pageWords(onWidgets, "WIDGETS", 0, tabWords = true)
-        assertEquals(listOf("HOME", "TOOLS") to -1, topRowWords(all.labels, all.selected, tabWords = true, tabName = true))
     }
 }

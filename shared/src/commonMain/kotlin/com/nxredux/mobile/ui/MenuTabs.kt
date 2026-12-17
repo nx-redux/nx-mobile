@@ -147,18 +147,11 @@ data class TabWords(val labels: List<String>, val selected: Int, val worded: Lis
     fun tabOf(word: Int): Int = worded[word]
 }
 
-/** The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no word (none lit there). */
+/** The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no top row to name it in. */
 internal fun tabBarWords(categories: List<MenuCategory>, index: Int): TabWords {
     val worded = categories.indices.filter { categories[it] != MenuCategory.WIDGETS }
     return TabWords(worded.map { categories[it].label.uppercase() }, worded.indexOf(index), worded)
 }
-
-/**
- * [words] for the top row of tab [index], named [name]: as they are, or with Layouts' tab words off on a page with no
- * word (the Widgets page) its [name] alone, as the current tab's name stands on any other page ([topRowWords]).
- */
-internal fun pageWords(words: TabWords, name: String, index: Int, tabWords: Boolean): TabWords =
-    if (tabWords || words.selected >= 0) words else TabWords(listOf(name), 0, listOf(index))
 
 internal val MenuCategory.label: String
     get() = when (this) {

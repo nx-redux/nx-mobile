@@ -779,10 +779,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-                is Screen.Widgets -> {
-                    WidgetsPage(state, s, selection)
-                    s.menu?.let { MenuOverlay(state, it) }
-                }
+                is Screen.Widgets -> WidgetsPage(state, s, selection)
                 // Only the picker showing reports its columns.
                 is Screen.WidgetPicker -> SettingsHintBar {
                     val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onWidgetPickerColumns(columns) } }
