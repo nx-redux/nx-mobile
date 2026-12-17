@@ -1,13 +1,11 @@
 # TODO list
 
-## Home on a storage, Bring your saves on Skip (feat/home-location-choice): follow-ups owed
+## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 
 Checked on the Nova (internal + SD card): the page lists both storages and Pick another folder, the card shows "SD card",
 each makes or reuses NXReduxDev there; Bring your saves opens on Skip. Checked on the Fold (no card): setup takes
 Internal storage/NXReduxDev without the page, the note says so, B shows the page. Docs: nx-redux-docs #126.
 
-- [ ] A USB drive plugged in during setup also shows "SD card" beside it (Android's public API can't tell them apart).
-- [ ] Choosing the card after the phone's folder was taken leaves an empty NXRedux folder on the phone.
 - [ ] Release note at release time: setup makes the NXRedux folder itself; Bring your saves opens on Skip.
 
 ## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
