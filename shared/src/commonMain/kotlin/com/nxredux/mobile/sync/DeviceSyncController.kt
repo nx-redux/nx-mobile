@@ -43,7 +43,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * Tools → Device Sync: pairs with a handheld or a phone on the cable or Wi-Fi with the handheld's protocol
+ * Apps → Device Sync: pairs with a handheld or a phone on the cable or Wi-Fi with the handheld's protocol
  * ([SyncWire]), then runs the rsync steps as the client ([SyncStep]: saves and states 1-4, plus BIOS 5-6 and
  * collections 7 when both sides can, ROMs 8-9 with ROMs on), or the daemon as the server ([SyncRoles]). A peer on old
  * firmware (no `v2`, no `c`) is refused at pairing. Lives in a process-level [scope] so leaving the screen does not

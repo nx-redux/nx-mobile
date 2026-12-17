@@ -25,7 +25,7 @@ val ToolKind.toolName: String?
         ToolKind.CHEAT_DB -> "Cheats & Patches"
         ToolKind.DEVICE_SYNC -> "Device Sync"
         ToolKind.SETTINGS -> "NX Settings"
-        ToolKind.APPS -> "All Apps"
+        ToolKind.APPS -> "App Drawer"
         ToolKind.APP -> null
         ToolKind.KIDS_LOCK -> "Lock Kids Mode"
     }

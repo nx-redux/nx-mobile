@@ -29,7 +29,7 @@ import com.nxredux.mobile.ui.nx.NxRowKind
 import com.nxredux.mobile.sync.SyncLink
 
 /**
- * Tools → Device Sync, in the Settings root's look ([SettingsRootScreen]), in the tool and setup's sync step alike:
+ * Apps → Device Sync, in the Settings root's look ([SettingsRootScreen]), in the tool and setup's sync step alike:
  * bottom-left the small [SyncSetup.title] (the tool's name, or setup's step count), its head ("Sync with your handheld"
  * bold, what it syncs and the link's hint, [SettingsWordHead]), then the choices as large words: Sync ROMs with its
  * state (where available), the links, and in setup Skip (Continue after a sync) last ([onSetupTap] for their taps, with

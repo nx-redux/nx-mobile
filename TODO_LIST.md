@@ -1,5 +1,15 @@
 # TODO list
 
+## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
+
+Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
+Kids Mode included (the tab is hidden there, so only one APPS shows).
+
+- [ ] Fold cover held upright: the tab words still fit with APPS.
+- [ ] Docs (nx-redux-docs): every "Tools" in the pages, the screenshots and Layouts pictures that show TOOLS or All
+      Apps, the landing page; release note.
+- [ ] Code comments that still say "Tools tab": swept only where they held a "Tools → …" path.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.

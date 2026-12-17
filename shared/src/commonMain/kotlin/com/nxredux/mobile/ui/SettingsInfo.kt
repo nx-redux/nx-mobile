@@ -134,13 +134,13 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "How the games you are not on look",
         "How Home's Grid and Carousel, and every game list's Grid, draw the game pictures that are not selected. Row " +
             "focus: the row you are on in colour, the others in grey. Full colour: every picture in colour. Greyscale: " +
-            "every picture but the selected one in grey. Tools, stats and text always stay in colour.",
+            "every picture but the selected one in grey. Apps, stats and text always stay in colour.",
     )
     SettingsKind.APP_ICONS -> quiet(
-        "How Android apps' icons look in Tools",
-        "How the Android apps you added to Tools look in the Tools tab's Grid, and every app in Tools → Apps. Minimal: " +
-            "their white outline, as the other tools. Original: their own colours, the selected one ringed in the accent. " +
-            "Y in Tools → Apps switches it too.",
+        "How Android apps' icons look in the Apps tab",
+        "How the Android apps you added to the Apps tab look in its Grid, and every app in Apps → App Drawer. Minimal: " +
+            "their white outline, as the built-in apps. Original: their own colours, the selected one ringed in the accent. " +
+            "Y in Apps → App Drawer switches it too.",
     )
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
@@ -227,7 +227,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
                 TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
                 TitlePage.CONSOLES -> "The selected console's name on the tab."
                 TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
-                TitlePage.TOOLS -> "The selected tool's name on the tab."
+                TitlePage.TOOLS -> "The selected app's name on the tab."
             } + kept)
             TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
                 TitlePage.HOME -> ""
@@ -403,8 +403,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     // Settings -> Kids Mode.
     SettingsKind.KIDS_ENABLE -> quiet(
         "Big tiles of allowed apps outside play times",
-        "On, games open only in the play times; outside them your kid sees big tiles of the allowed apps, and Tools, " +
-            "Settings and the Apps drawer need your PIN. The first time you turn it on, a short setup asks for a PIN, the " +
+        "On, games open only in the play times; outside them your kid sees big tiles of the allowed apps, and the Apps tab, " +
+            "Settings and the App Drawer need your PIN. The first time you turn it on, a short setup asks for a PIN, the " +
             "apps, the play times and two permissions. It needs NX Redux as the home app.",
     )
     SettingsKind.KIDS_PIN -> quiet("Choose a new 6-digit PIN")

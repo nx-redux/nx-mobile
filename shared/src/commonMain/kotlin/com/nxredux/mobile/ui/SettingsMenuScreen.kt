@@ -39,7 +39,7 @@ fun SettingsMenuScreen(
 )
 
 /**
- * A root page in the Settings style (Settings, Tools → Artwork): its word block ([SettingsWordBlock] with [title] and
+ * A root page in the Settings style (Settings, Apps → Artwork): its word block ([SettingsWordBlock] with [title] and
  * [words]) anchored bottom-left at the gutter, [settingsContentBottom] up, while it leaves room to spare ([settingsRootBlockY]); the status [lines] ([SettingsStatusLines])
  * at the top left, [SETTINGS_MARK_TOP] down; [headline] and [description]: a tool's head in the block ([SettingsWordHead]). On a short screen the lines push the block down, never draw over it. The rest
  * of the screen is empty ([SettingsBackground]). A tap on a word calls [onTap];

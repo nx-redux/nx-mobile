@@ -68,7 +68,7 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     // row's, the bottom row's hints, the Game Switcher's.
     LAYOUT_HOME("Home", MAIN_MENU, SettingsKind.LAYOUT_HOME), LAYOUT_GAMES_TAB("Games", MAIN_MENU, SettingsKind.LAYOUT_GAMES_TAB),
     LAYOUT_CONSOLES("Consoles", MAIN_MENU, SettingsKind.LAYOUT_CONSOLES),
-    LAYOUT_COLLECTIONS("Collections", MAIN_MENU, SettingsKind.LAYOUT_COLLECTIONS), LAYOUT_TOOLS("Tools", MAIN_MENU, SettingsKind.LAYOUT_TOOLS),
+    LAYOUT_COLLECTIONS("Collections", MAIN_MENU, SettingsKind.LAYOUT_COLLECTIONS), LAYOUT_TOOLS("Apps", MAIN_MENU, SettingsKind.LAYOUT_TOOLS),
     LAYOUT_WIDGETS("Widgets", MAIN_MENU, SettingsKind.LAYOUT_WIDGETS),
     LAYOUT_TOP_ROW("Top row", MAIN_MENU, SettingsKind.LAYOUT_TOP_ROW), LAYOUT_BUTTON_HINTS("Button hints", MAIN_MENU, SettingsKind.LAYOUT_BUTTON_HINTS),
     LAYOUT_SWITCHER("Game Switcher", MAIN_MENU, SettingsKind.LAYOUT_SWITCHER);

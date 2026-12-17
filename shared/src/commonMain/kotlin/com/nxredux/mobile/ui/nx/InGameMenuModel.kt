@@ -2491,7 +2491,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
         /** The Emulator page's line (the core's options): only live options are here, and where the ones read at start are. */
         internal const val CORE_OPTIONS_INTRO = "Only options that change while you play are listed. For the rest, which apply when a " +
-            "game starts, use Game Settings in the game's context menu, or Tools → Settings → Emulation → Default settings."
+            "game starts, use Game Settings in the game's context menu, or Apps → Settings → Emulation → Default settings."
         private const val NO_CATEGORY_OPTIONS = "This category has no options."
     }
 }

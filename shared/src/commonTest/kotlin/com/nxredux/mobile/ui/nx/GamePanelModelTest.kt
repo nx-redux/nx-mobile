@@ -86,7 +86,7 @@ class GamePanelModelTest {
     @Test fun patches_text_loading_then_none() {
         assertEquals("Loading the game's patches…", GamePanelModel.patchesText(Ps2PatchSet.EMPTY, emptyList(), dolphin = false))
         assertEquals(
-            "No patches for this game.\nDownload them with Tools → Cheats & Patches.",
+            "No patches for this game.\nDownload them with Apps → Cheats & Patches.",
             GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(emptyList()), emptyList(), dolphin = false),
         )
         assertNull(GamePanelModel.patchesText(Ps2PatchSet.EMPTY.withGroups(listOf(Ps2PatchGroup("60 FPS", false))), emptyList(), dolphin = false))
@@ -201,11 +201,11 @@ class GamePanelModelTest {
 
     @Test fun no_cheats_text_says_where_to_get_them() {
         assertEquals(
-            "No cheats for this game.\nDownload them with Tools → Cheats & Patches, or add a RetroArch .cht file as Cheats/PS/Crash.cht.",
+            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file as Cheats/PS/Crash.cht.",
             GamePanelModel.noCheatsText("Cheats/PS", "Crash.cht"),
         )
         assertEquals(
-            "No cheats for this game.\nDownload them with Tools → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
+            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
             GamePanelModel.noCheatsText("Cheats/PS", ""),
         )
     }

@@ -450,13 +450,13 @@ object GamePanelModel {
     fun patchEvent(index: Int, rows: List<PatchRow>): GamePanelEvent.SetPatch? =
         rows.getOrNull(index)?.let { GamePanelEvent.SetPatch(index, on = !it.on) }
 
-    const val NO_PATCHES = "No patches for this game.\nDownload them with Tools → Cheats & Patches."
+    const val NO_PATCHES = "No patches for this game.\nDownload them with Apps → Cheats & Patches."
     const val NO_PATCHES_DOLPHIN = "No patches for this game."
     const val LOADING_PATCHES = "Loading the game's patches…"
     const val RESET_GAME = "Reset game"
 
     const val NO_CHEATS = "No cheats for this game."
-    private const val ADD_CHEATS = "Download them with Tools → Cheats & Patches, or add"
+    private const val ADD_CHEATS = "Download them with Apps → Cheats & Patches, or add"
 
     /** The disc after [index] (0-based) of [count], wrapping, as each Swap disc tap steps it. */
     fun nextDisc(index: Int, count: Int): Int = if (count <= 0) 0 else (index + 1).mod(count)

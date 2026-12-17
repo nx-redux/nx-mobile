@@ -31,7 +31,7 @@ class MenuTabsTest {
     @Test fun widgets_has_no_word_in_the_tab_bar() {
         val c = listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.TOOLS)
         val onHome = tabBarWords(c, 1)
-        assertEquals(listOf("HOME", "TOOLS"), onHome.labels); assertEquals(0, onHome.selected); assertEquals(2, onHome.tabOf(1))
+        assertEquals(listOf("HOME", "APPS"), onHome.labels); assertEquals(0, onHome.selected); assertEquals(2, onHome.tabOf(1))
         assertEquals(-1, tabBarWords(c, 0).selected)
         assertEquals(onHome, tabBarWords(c, 1))   // equal by value: a remembered row keeps its words
         val plain = tabBarWords(listOf(MenuCategory.HOME, MenuCategory.TOOLS), 1)
@@ -145,7 +145,7 @@ class MenuTabsTest {
     }
 
     @Test fun labels() {
-        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Tools", "Apps", "Widgets"), MenuCategory.entries.map { it.label })
+        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Apps", "Apps", "Widgets"), MenuCategory.entries.map { it.label })
     }
 
     // The rows skip the Continue game when it is pinned too ([buildHome] leaves it out); the others keep their order, with tools after pinned games.

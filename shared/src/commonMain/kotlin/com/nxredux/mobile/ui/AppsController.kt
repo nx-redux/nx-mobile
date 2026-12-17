@@ -144,7 +144,7 @@ internal class AppsController(
         relist(s.copy(showHidden = !s.showHidden))
     }
 
-    /** The drawer's Y: Layouts → Tools → App icons flipped between Minimal and Original. */
+    /** The drawer's Y: Layouts → Apps → App icons flipped between Minimal and Original. */
     fun toggleIconStyle() {
         val s = drawerScreen() ?: return
         val next = if (settings.appIconStyle == AppIconStyle.ORIGINAL) AppIconStyle.MINIMAL else AppIconStyle.ORIGINAL

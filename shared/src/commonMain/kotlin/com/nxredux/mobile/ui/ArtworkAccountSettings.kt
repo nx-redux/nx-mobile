@@ -52,7 +52,7 @@ internal suspend fun guardArtwork(error: MutableStateFlow<String?>, block: suspe
 }
 
 /**
- * Tools → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix, SteamGridDB's kinds), the art
+ * Apps → Artwork → Settings: Replace existing art, the optional art (2D box art, Wheel, Mix, SteamGridDB's kinds), the art
  * sources' accounts (ScreenScraper sign-in modal and the SteamGridDB key prompt, drafts in the screen, as
  * RetroAchievements), Clear unused images, Optimize images and Reset artwork. [showPage] goes back to the Artwork page on
  * a row; [pageChanged] redraws the Artwork page when it is open (what Optimize images would convert is in it).

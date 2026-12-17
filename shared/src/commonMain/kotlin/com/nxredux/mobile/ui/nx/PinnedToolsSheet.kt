@@ -64,7 +64,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
             Modifier.width(width.dp).heightIn(max = maxHeight - 76.dp).overlayPanel(enter).background(colors.modalPanel, RoundedCornerShape(16.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(vertical = SHEET_PAD.dp),
         ) {
-            Text("Pinned tools", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
+            Text("Pinned apps", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
             Column(
                 Modifier.padding(top = 14.dp).weight(1f, fill = false).nxScrollFade(scroll).verticalScroll(scroll).padding(horizontal = SHEET_PAD.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(HOME_GAP.dp),
@@ -81,7 +81,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
                     }
                 }
             }
-            Text("Pin more from Tools", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(start = SHEET_PAD.dp, top = 10.dp))
+            Text("Pin more from Apps", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(start = SHEET_PAD.dp, top = 10.dp))
         }
     }
 }

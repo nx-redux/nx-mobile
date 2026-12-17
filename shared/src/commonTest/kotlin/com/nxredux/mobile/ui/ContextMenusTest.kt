@@ -309,7 +309,7 @@ class ContextMenusTest {
 
     @Test fun aHiddenGamesTabIsOfferedFirst() {
         assertEquals(
-            listOf(ContextItem(ContextKind.OPEN_GAMES, "Games"), ContextItem(ContextKind.OPEN_TOOLS, "Tools")),
+            listOf(ContextItem(ContextKind.OPEN_GAMES, "Games"), ContextItem(ContextKind.OPEN_TOOLS, "Apps")),
             ContextMenus.hiddenTabItems(listOf(MenuCategory.TOOLS, MenuCategory.GAMES)),
         )
         assertEquals(MenuCategory.GAMES, ContextMenus.tabOf(ContextKind.OPEN_GAMES))
@@ -317,7 +317,7 @@ class ContextMenusTest {
 
     @Test fun hiddenTabItemsComeInTheTabsOrder() {
         assertEquals(
-            listOf(ContextItem(ContextKind.OPEN_CONSOLES, "Consoles"), ContextItem(ContextKind.OPEN_COLLECTIONS, "Collections"), ContextItem(ContextKind.OPEN_TOOLS, "Tools")),
+            listOf(ContextItem(ContextKind.OPEN_CONSOLES, "Consoles"), ContextItem(ContextKind.OPEN_COLLECTIONS, "Collections"), ContextItem(ContextKind.OPEN_TOOLS, "Apps")),
             ContextMenus.hiddenTabItems(listOf(MenuCategory.TOOLS, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS)),
         )
         assertEquals(emptyList<ContextItem>(), ContextMenus.hiddenTabItems(listOf(MenuCategory.HOME)))
@@ -348,7 +348,7 @@ class ContextMenusTest {
         val picker = ContextMenus.collectionMenu(listOf("RPG"))
         assertEquals("Add to collection", picker.title)
         assertEquals("New collection…", picker.labels.last())
-        assertEquals(listOf("Add to Tools", "Remove from Tools"), listOf(false, true).map { ContextMenus.drawerItems(it, pinned = false)[0].label })
+        assertEquals(listOf("Add to Apps", "Remove from Apps"), listOf(false, true).map { ContextMenus.drawerItems(it, pinned = false)[0].label })
         assertEquals(listOf("Unpin from Home", "Pin to Home"), listOf(true, false).map { ContextMenus.drawerItems(false, pinned = it)[1].label })
     }
 
@@ -441,7 +441,7 @@ class ContextMenusTest {
     }
 
     @Test fun drawer_menu_hides_and_unhides() {
-        assertEquals(listOf("Add to Tools", "Pin to Home", "Hide app"), ContextMenus.drawerItems(inTools = false, pinned = false).map { it.label })
+        assertEquals(listOf("Add to Apps", "Pin to Home", "Hide app"), ContextMenus.drawerItems(inTools = false, pinned = false).map { it.label })
         assertEquals(listOf("Unhide app"), ContextMenus.drawerItems(inTools = false, pinned = false, hidden = true).map { it.label })
         assertEquals(listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { ContextGroup.ORGANISE }, listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { it.group })
         assertFalse(ContextMenus.kidsMayPick(ContextKind.HIDE_APP))
@@ -450,15 +450,15 @@ class ContextMenusTest {
 
     @Test fun hide_app_text_names_only_where_it_is() {
         val x = "\nPress X in the drawer to see hidden apps."
-        assertEquals("It also leaves the Tools tab and Home.$x", hideAppText(inTools = true, pinned = true))
-        assertEquals("It also leaves the Tools tab.$x", hideAppText(inTools = true, pinned = false))
+        assertEquals("It also leaves the Apps tab and Home.$x", hideAppText(inTools = true, pinned = true))
+        assertEquals("It also leaves the Apps tab.$x", hideAppText(inTools = true, pinned = false))
         assertEquals("It also leaves Home.$x", hideAppText(inTools = false, pinned = true))
     }
 
     @Test fun hidden_notice_says_what_left() {
         assertEquals("Hidden", hiddenNotice(inTools = false, pinned = false))
-        assertEquals("Hidden, and taken out of Tools", hiddenNotice(inTools = true, pinned = false))
+        assertEquals("Hidden, and taken out of Apps", hiddenNotice(inTools = true, pinned = false))
         assertEquals("Hidden, and taken out of Home", hiddenNotice(inTools = false, pinned = true))
-        assertEquals("Hidden, and taken out of Tools and Home", hiddenNotice(inTools = true, pinned = true))
+        assertEquals("Hidden, and taken out of Apps and Home", hiddenNotice(inTools = true, pinned = true))
     }
 }
