@@ -79,6 +79,10 @@ internal class LaunchController(
     private var resumeJob: Job? = null     // highlighted game's resume-marker read
     private var launchJob: Job? = null     // pre-launch checks + runner launch in flight
 
+    /** Launches handed to the runner so far: a launch job that ends without adding one was refused. */
+    private val _runnerCalls = MutableStateFlow(0)
+    val runnerCalls: StateFlow<Int> = _runnerCalls.asStateFlow()
+
     /** A launch's checks or its runner call are under way. */
     val inFlight: Boolean get() = launchJob?.isActive == true
 
@@ -142,6 +146,7 @@ internal class LaunchController(
                 if (host.kidsLocked()) return@launch
                 host.dropPushedTab()
                 switcher.onRunnerCalled(fromSwitcher)
+                _runnerCalls.value++
                 deps.runner.launch(GameSession(listed.tag, game.shownName, core, game.ref, game.folder, game.fileName, null, emptyList(), fromSwitcher = fromSwitcher, fromShortcut = fromShortcut, fresh = true, gamePath = game.path), Recent(game.path, game.shownName))
                 return@launch
             }
@@ -201,6 +206,7 @@ internal class LaunchController(
             if (host.kidsLocked()) return@launch   // Kids Mode locked while this launch was on its way (the file checks above)
             host.dropPushedTab()
             switcher.onRunnerCalled(fromSwitcher)   // a refused launch never gets here (the runner keeps the return on disk)
+            _runnerCalls.value++
             deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
                 artPath = panelArt(deps.settings.boxKind, game), netplay = netplay, fromSwitcher = fromSwitcher, fromShortcut = fromShortcut, fresh = fresh, continuing = continuing), recent)
         }

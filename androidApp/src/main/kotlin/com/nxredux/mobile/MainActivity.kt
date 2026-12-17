@@ -34,7 +34,9 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.window.layout.WindowMetricsCalculator
 import com.nxredux.mobile.bios.AndroidBiosIntake
@@ -95,6 +97,8 @@ import com.nxredux.mobile.gpudriver.GpuDriverCrashSettle
 import com.nxredux.mobile.runner.GameExitCheck
 import com.nxredux.mobile.launcher.AndroidPhoneShortcuts
 import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_GAME
+import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_NAME
+import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_WHEEL
 import com.nxredux.mobile.launcher.ShortcutReturn
 import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.AndroidUserDataStore
@@ -135,6 +139,7 @@ import com.nxredux.mobile.sync.DeviceSyncs
 import com.nxredux.mobile.tools.CheatDbService
 import com.nxredux.mobile.update.AppUpdates
 import com.nxredux.mobile.ui.App
+import com.nxredux.mobile.ui.LaunchCoverLayer
 import com.nxredux.mobile.ui.MenuTopScreen
 import com.nxredux.mobile.ui.promptOnSecondWindow
 import com.nxredux.mobile.ui.AppDeps
@@ -524,7 +529,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             if (leave != null || !TopScreenHost.reclaim(this)) syncMenuScreen()
             leave
         }
-        runner.launchFailed = { launching = false; leaveAfterGame = false; syncMenuScreen() }   // no game after all: the menu's second screen comes back
+        runner.launchFailed = { launching = false; leaveAfterGame = false; state.endLaunchCover(); syncMenuScreen() }   // no game after all: the menu's second screen comes back
         val indexStore = AndroidLibraryIndexStore(this)
         val glesVersion = getSystemService(ActivityManager::class.java).deviceConfigurationInfo.reqGlEsVersion
         // An import refuses while a sync runs; a sync refuses while an import runs (both write saves).
@@ -642,7 +647,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
             BackHandler(enabled = true) { if (!state.back() && !(asHome && launcher.isHome())) finish() }
             // One App at a time: with the menu on the second display ([syncMenuScreen]) this window has the top screen.
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
-            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) { if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true) }
+            CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) {
+                Box {
+                    if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true)
+                    // A phone shortcut's game on its way: the menu stays hidden behind it ([AppState.launchCover]).
+                    state.launchCover.collectAsState().value?.let { NxTheme { LaunchCoverLayer(it) } }
+                }
+            }
         }
         keepKeyFocus()
         mainCare = CareLayer(findViewById(android.R.id.content))
@@ -889,6 +900,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
             gpuDriverNoticeShown = false
             // Taken now, not when the checks below end: a game launched meanwhile arms its own return.
             val leave = leaveAfterGame.also { leaveAfterGame = false }
+            // Read now: a cover a shortcut tap puts up meanwhile (onNewIntent comes after onStart) is for its own game.
+            val cover = state.launchCover.value?.takeIf { ShortcutReturn.coverEnds(back = stoppedSinceShown, launched = it.launched) }
             scope.launch {   // the game process ending on its own (a crash); a hang already said it, so it wins
                 val exit = withContext(Dispatchers.IO) { GameExitCheck.check(applicationContext, hangShown = hang != null) }
                 // A game killed mid-play (swiped away, the system) leaves its session open until it reads as stale: with no
@@ -903,6 +916,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 notice?.let(state::showError)
                 // Back from a game a phone shortcut started: the phone's home again, unless something here needs reading.
                 if (ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown)) moveTaskToBack(true)
+                if (cover != null && state.launchCover.value === cover) state.endLaunchCover()   // after the move: the menu never shows on the way home
             }
             state.refreshResume()
             state.onForeground()   // a card inserted while in the background: its games come back
@@ -958,8 +972,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** A phone shortcut's game in [intent] is handed to the menu (once: a recreated activity must not start it again). */
     private fun takeShortcutGame(intent: Intent) {
         val game = shortcutGame(intent) ?: return
-        intent.removeExtra(EXTRA_SHORTCUT_GAME)
-        if (::state.isInitialized) state.launchFromShortcut(game)
+        val name = intent.getStringExtra(EXTRA_SHORTCUT_NAME)
+        val wheel = intent.getStringExtra(EXTRA_SHORTCUT_WHEEL)
+        listOf(EXTRA_SHORTCUT_GAME, EXTRA_SHORTCUT_NAME, EXTRA_SHORTCUT_WHEEL).forEach(intent::removeExtra)
+        if (::state.isInitialized) state.launchFromShortcut(game, name, wheel)
     }
 
     /** Set once a custom GPU driver's crash notice is up, until the next onStart: GameExitCheck's notice then stays out. */

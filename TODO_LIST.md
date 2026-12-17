@@ -4,7 +4,7 @@
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
 
-- [ ] Nova: Add to phone home screen shows the launcher's dialog and the icon carries the box art (the app icon without
+- [ ] Nova: Add home screen icon shows the launcher's dialog and the icon carries the box art (the app icon without
       art); a tap with the app closed starts the game; with the menu open, the same; quitting lands on the phone's
       home screen; a tap while a game runs brings that game back.
 - [ ] Nova: a ROM moved away, rescan: the shortcut greys out ("Game not found") where the launcher supports it; a tap

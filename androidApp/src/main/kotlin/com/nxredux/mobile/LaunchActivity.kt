@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreen
-import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_GAME
 import com.nxredux.mobile.launcher.ShortcutReturn
 import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.LiveGameStore
@@ -28,14 +27,14 @@ class LaunchActivity : Activity() {
         val tasks = runCatching { getSystemService(ActivityManager::class.java).appTasks }.getOrDefault(emptyList())
         val bases = tasks.map { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() }
         val main = mainTaskIndex(bases, MainActivity::class.java.name)
-        val brought = main != null && runCatching { tasks[main].moveToFront() }.isSuccess
-        // A phone shortcut's game reaches the menu brought forward through onNewIntent, only when the menu is on top
+        // A phone shortcut's game reaches the menu through onNewIntent, only when the menu is on top
         // ([ShortcutReturn.forwards]); otherwise what is in front (a game, the skin editor) stays.
         val game = shortcutGame(intent)
         val menuOnTop = main != null && runCatching { tasks[main].taskInfo?.topActivity?.className == MainActivity::class.java.name }.getOrDefault(false)
-        if (brought && game != null && ShortcutReturn.forwards(menuOnTop, gameAlive = LiveGameStore.alive(this))) {
-            startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_SHORTCUT_GAME, game))
-        }
+        val forward = main != null && game != null && ShortcutReturn.forwards(menuOnTop, gameAlive = LiveGameStore.alive(this))
+        // Forwarded, starting the menu brings its task forward with the cover up: moving it first would show the menu a moment.
+        val brought = main != null && (forward || runCatching { tasks[main].moveToFront() }.isSuccess)
+        if (forward) startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtras(intent))
         if (!brought) {
             // Not this launch's own excludeFromRecents (Android sets the flag on its intent): the menu's task stays in Recents.
             val start = Intent(intent).setClass(this, MainActivity::class.java)

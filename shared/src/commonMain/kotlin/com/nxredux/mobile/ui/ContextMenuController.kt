@@ -47,7 +47,7 @@ internal interface ContextMenuHost {
     /** Kids Mode is on: nothing is pinned on Home (its pinned tools are hidden), so no menu offers Pin. */
     val kidsOn: Boolean get() = false
 
-    /** The menu offers Add to phone home screen for [entry] (the launcher can pin, Kids Mode is off, the game can launch). */
+    /** The menu offers Add home screen icon for [entry] (the launcher can pin, Kids Mode is off, the game can launch). */
     fun phoneShortcutOffered(entry: Listed): Boolean = false
 
     /** Asks the phone's launcher to pin [entry]. */
@@ -337,7 +337,7 @@ internal class ContextMenuController(
         _screen.value = s.copy(menu = ContextMenu(e, all))
     }
 
-    /** [items] with Add to phone home screen when it is offered for [e]. */
+    /** [items] with Add home screen icon when it is offered for [e]. */
     private fun phoneItem(e: Listed, items: List<ContextItem>): List<ContextItem> =
         if (host.phoneShortcutOffered(e)) ContextMenus.withPhoneShortcut(items) else items
 

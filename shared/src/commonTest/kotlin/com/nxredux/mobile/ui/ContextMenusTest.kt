@@ -50,7 +50,7 @@ class ContextMenusTest {
         val items = ContextMenus.withPhoneShortcut(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false))
         val kinds = items.map { it.kind }
         assertEquals(kinds.indexOf(ContextKind.PIN) + 1, kinds.indexOf(ContextKind.ADD_TO_PHONE))
-        assertEquals("Add to phone home screen", items[kinds.indexOf(ContextKind.ADD_TO_PHONE)].label)
+        assertEquals("Add home screen icon", items[kinds.indexOf(ContextKind.ADD_TO_PHONE)].label)
         // No pin row (Home tab hidden): after the lead items, here the first row.
         val noPin = ContextMenus.withPhoneShortcut(ContextMenus.withoutPins(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false, canResume = true)))
         assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.ADD_TO_PHONE, ContextKind.ADD_TO_COLLECTION), noPin.map { it.kind }.take(3))

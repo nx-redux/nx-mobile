@@ -120,9 +120,9 @@ object ContextMenus {
     private val pin = ContextItem(ContextKind.PIN, "Pin to Home")
     private val unpin = ContextItem(ContextKind.UNPIN, "Unpin from Home")
 
-    private val phone = ContextItem(ContextKind.ADD_TO_PHONE, "Add to phone home screen")
+    private val phone = ContextItem(ContextKind.ADD_TO_PHONE, "Add home screen icon")
 
-    /** [items] with Add to phone home screen right after the pin row, or after the lead (play) items when there is none. */
+    /** [items] with Add home screen icon right after the pin row, or after the lead (play) items when there is none. */
     fun withPhoneShortcut(items: List<ContextItem>): List<ContextItem> {
         val pinAt = items.indexOfFirst { it.kind == ContextKind.PIN || it.kind == ContextKind.UNPIN }
         val at = if (pinAt >= 0) pinAt + 1 else items.indexOfFirst { it.kind.group != ContextGroup.PLAY }.takeIf { it >= 0 } ?: items.size

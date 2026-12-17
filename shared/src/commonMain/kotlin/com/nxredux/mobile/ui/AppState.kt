@@ -180,7 +180,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -239,7 +241,7 @@ class AppDeps(
     val artwork: ((ArtworkHost) -> ArtworkController)? = null,
     /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
     val launcher: AppLauncher? = null,
-    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add to phone home screen. */
+    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add home screen icon. */
     val phoneShortcuts: com.nxredux.mobile.launcher.PhoneShortcuts? = null,
     /** App-private text files (the artwork job and its written-art log). */
     val privateFiles: PrivateFiles = MemoryPrivateFiles(),
@@ -1835,8 +1837,8 @@ class AppState(
         collectionCounter.invalidateCollectionCounts()
         rebuildMainRows()
         when {
-            resumeFolderSteps() -> pendingShortcut = null
-            onboardingUi.onboardingTakesOver() -> { pendingShortcut = null; onboardingUi.showOnboarding() }
+            resumeFolderSteps() -> dropShortcut()
+            onboardingUi.onboardingTakesOver() -> { dropShortcut(); onboardingUi.showOnboarding() }
             else -> { showSystemsNow(); libraryShown = true; pendingShortcut?.let(::startShortcut) }
         }
         refreshGameInfo()
@@ -1849,12 +1851,27 @@ class AppState(
     /** A phone shortcut's game path that came before the library was shown ([launchFromShortcut]). */
     private var pendingShortcut: String? = null
 
+    private val _launchCover = MutableStateFlow<LaunchCover?>(null)
+
+    /** Drawn over the menu while a phone shortcut's game starts, so the menu never shows between the tap and the game. */
+    val launchCover: StateFlow<LaunchCover?> = _launchCover.asStateFlow()
+
     /**
      * A shortcut on the phone's home screen was tapped: its game ([path], a GamePath) starts as A on it would, once
-     * the library is shown; during first setup it is dropped.
+     * the library is shown; during first setup it is dropped. [name] and [wheel] (the shortcut's own) draw the cover.
      */
-    fun launchFromShortcut(path: String) {
+    fun launchFromShortcut(path: String, name: String? = null, wheel: String? = null) {
+        val shown = name ?: GamePath.split(path)?.fileName?.substringBeforeLast('.') ?: path
+        if (_launchCover.value?.launched != true) _launchCover.value = LaunchCover(shown, wheel)
         if (libraryShown) startShortcut(path) else pendingShortcut = path
+    }
+
+    /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
+    fun endLaunchCover() { _launchCover.value = null }
+
+    private fun dropShortcut() {
+        pendingShortcut = null
+        if (_launchCover.value?.launched == false) _launchCover.value = null
     }
 
     /**
@@ -1873,8 +1890,21 @@ class AppState(
 
     private fun startShortcut(path: String) {
         pendingShortcut = null
-        val entry = resolveOne(path) ?: run { _error.value = goneText(GamePath.split(path)?.fileName ?: path); return }
-        launches.resumeFromSave(entry, orPlay = true, fromShortcut = true)
+        val entry = resolveOne(path) ?: run { dropShortcut(); _error.value = goneText(GamePath.split(path)?.fileName ?: path); return }
+        val before = launches.runnerCalls.value
+        val job = launches.resumeFromSave(entry, orPlay = true, fromShortcut = true)
+        // The runner taking it marks the cover launched; a refusal (a check failed, a launch already in flight) lifts it.
+        fun settle() {
+            if (launches.runnerCalls.value != before) _launchCover.value = _launchCover.value?.copy(launched = true) else dropShortcut()
+        }
+        if (job == null) settle()
+        else scope.launch {
+            // The runner may hold its call until the game is up: the call itself is the sign, or the job ending without one.
+            val called = async { launches.runnerCalls.first { it != before } }
+            select { called.onAwait {}; job.onJoin {} }
+            called.cancel()
+            settle()
+        }
     }
 
     /**
@@ -2156,7 +2186,7 @@ class AppState(
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
         if (home() == null || setupFirst) {
             // No library to start a shortcut's game from: a tap now is not kept for when setup ends.
-            pendingShortcut = null; libraryShown = false
+            dropShortcut(); libraryShown = false
             if (deps.settings.onboardingDone == false && !onboardingUi.welcomeDone && onboarding.step == null) { onboarding.startWelcome(); onboardingUi.showOnboarding(); return }
             showPickFolder(); return
         }
@@ -3094,7 +3124,7 @@ class AppState(
     private fun resolveOne(path: String): Listed? = resolveIn(playable(), path)
 
     /** [this] as the phone's launcher shows it: its library path, shown name and box art. */
-    private fun Listed.toPhoneShortcut() = PhoneShortcut(game.path, shown, panelArt(deps.settings.boxKind, game))
+    private fun Listed.toPhoneShortcut() = PhoneShortcut(game.path, shown, panelArt(deps.settings.boxKind, game), game.wheelRef?.value)
 
     /** [LibraryIndexHolder.playable] of [systems] (the playable cache by default). */
     private fun playable(systems: List<SystemFolder> = systemsCache): Map<GameRef, Listed> = libraryIndex.playable(systems)

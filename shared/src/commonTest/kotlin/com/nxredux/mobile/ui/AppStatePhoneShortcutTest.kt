@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Add to phone home screen in the game menus. */
+/** Add home screen icon in the game menus. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStatePhoneShortcutTest {
     private class MemorySettings(treeRef: ContentRef? = null, onboarded: Boolean = true) : FakeAppSettings(
@@ -252,5 +252,60 @@ class AppStatePhoneShortcutTest {
         r.settings.treeRef = ContentRef("Home")   // picked minutes later
         r.state.load(); advanceUntilIdle()
         assertTrue(r.runner.launched.isEmpty())
+    }
+
+    private val wheel = "file:///Home/Roms/Game Boy (GB)/.media/wheel/Tetris.png"
+
+    @Test fun shortcutCoverShowsUntilTheGameStarts() = runTest {
+        val r = rig(load = false)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
+        r.state.launchFromShortcut(tetris, "Tetris", wheel)
+        assertEquals(LaunchCover("Tetris", wheel), r.state.launchCover.value)   // up before the library has loaded
+        r.state.load(); advanceUntilIdle()
+        assertEquals(LaunchCover("Tetris", wheel, launched = true), r.state.launchCover.value)
+        gate.complete(Unit)
+    }
+
+    @Test fun shortcutCoverNamesTheFileWithoutAName() = runTest {
+        val r = rig(load = false)
+        r.state.launchFromShortcut(tetris)
+        assertEquals(LaunchCover("Tetris", null), r.state.launchCover.value)
+    }
+
+    @Test fun shortcutCoverGoesWhenTheGameIsGone() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut("/Roms/Game Boy (GB)/Nope.gb", "Nope", null); advanceUntilIdle()
+        assertNull(r.state.launchCover.value)
+    }
+
+    @Test fun shortcutCoverGoesWhenTheLaunchFails() = runTest {
+        val r = rig()
+        source.delete("Home/Roms/Game Boy (GB)/Tetris.gb")   // still listed, no longer on the card
+        r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
+        assertTrue(r.runner.launched.isEmpty())
+        assertNull(r.state.launchCover.value)
+        assertTrue(r.state.error.value != null)
+    }
+
+    @Test fun shortcutCoverGoesWhenTheShortcutIsDropped() = runTest {
+        val r = rig(load = false, onboarded = false)
+        r.state.launchFromShortcut(tetris, "Tetris", null)
+        r.state.load(); advanceUntilIdle()
+        assertNull(r.state.launchCover.value)
+    }
+
+    @Test fun endLaunchCoverTakesItDown() = runTest {
+        val r = rig()
+        r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
+        r.state.endLaunchCover()
+        assertNull(r.state.launchCover.value)
+    }
+
+    @Test fun pinnedShortcutCarriesTheWheel() = runTest {
+        val r = rig()
+        r.state.openTetrisList(); advanceUntilIdle()
+        r.state.openContextMenu(r.state.tetrisRow()); advanceUntilIdle()
+        pick(r.state, ContextKind.ADD_TO_PHONE)
+        assertEquals(null, r.phone!!.pinned.single().wheel)   // the fake library has no wheel art
     }
 }

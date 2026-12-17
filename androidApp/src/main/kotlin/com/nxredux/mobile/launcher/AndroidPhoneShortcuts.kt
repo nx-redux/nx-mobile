@@ -22,6 +22,10 @@ import java.io.InputStream
 /** The game path a phone shortcut carries to [LaunchActivity]. */
 const val EXTRA_SHORTCUT_GAME = "com.nxredux.mobile.SHORTCUT_GAME"
 
+/** The shortcut's game name and wheel logo, for the cover the menu draws while the game starts. */
+const val EXTRA_SHORTCUT_NAME = "com.nxredux.mobile.SHORTCUT_NAME"
+const val EXTRA_SHORTCUT_WHEEL = "com.nxredux.mobile.SHORTCUT_WHEEL"
+
 /**
  * The game path of a shortcut's launch ([action] VIEW with [extra]); null for every other launch, and for a relaunch
  * [fromHistory] (Recents, or the app icon bringing back an emptied task), which replays the task's first intent.
@@ -47,6 +51,9 @@ object ShortcutReturn {
 
     /** The return stays armed unless the launch ended before the game ever covered the menu ([stopped] false). */
     fun keeps(leave: Boolean, launching: Boolean, stopped: Boolean): Boolean = leave && (!launching || stopped)
+
+    /** The launch cover comes down when the menu is [back] from its game, once the runner had it ([launched]). */
+    fun coverEnds(back: Boolean, launched: Boolean): Boolean = back && launched
 }
 
 /** [PhoneShortcuts] on Android's launcher. Every manager call is guarded: launchers throw under their rate limits. */
@@ -86,6 +93,7 @@ class AndroidPhoneShortcuts(context: Context, private val isHome: () -> Boolean)
 
     private suspend fun info(game: PhoneShortcut, rank: Int = 0): ShortcutInfoCompat {
         val intent = Intent(ctx, LaunchActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_SHORTCUT_GAME, game.path)
+            .putExtra(EXTRA_SHORTCUT_NAME, game.name).apply { game.wheel?.let { putExtra(EXTRA_SHORTCUT_WHEEL, it) } }
         return ShortcutInfoCompat.Builder(ctx, PhoneShortcutRules.idFor(game.path))
             .setShortLabel(game.name).setLongLabel(game.name).setIntent(intent).setRank(rank).setIcon(icon(game.art))
             .build()

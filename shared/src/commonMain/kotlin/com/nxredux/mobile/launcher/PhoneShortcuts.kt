@@ -6,8 +6,11 @@ import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.ui.ContextMenus
 import com.nxredux.mobile.ui.Listed
 
-/** A game as the phone's launcher shows it: [path] is its library path (GamePath), [art] its box art's file, if any. */
-data class PhoneShortcut(val path: String, val name: String, val art: String?)
+/**
+ * A game as the phone's launcher shows it: [path] is its library path (GamePath), [art] its box art's file, if any,
+ * [wheel] its logo for the cover the menu draws while the game starts ([com.nxredux.mobile.ui.LaunchCover]).
+ */
+data class PhoneShortcut(val path: String, val name: String, val art: String?, val wheel: String? = null)
 
 /** The phone's own launcher: pinned game shortcuts and the app icon's recent games. */
 interface PhoneShortcuts {
@@ -39,7 +42,7 @@ object PhoneShortcutRules {
     fun launchable(entry: Listed): Boolean =
         !entry.system.android && !SystemRows.isRow(entry.game.ref.value) && ContextMenus.hasCore(entry)
 
-    /** The menu offers Add to phone home screen for [entry]. */
+    /** The menu offers Add home screen icon for [entry]. */
     fun offered(entry: Listed, kidsOn: Boolean, canPin: Boolean): Boolean = canPin && !kidsOn && launchable(entry)
 
     /** The app icon's games: [recents] in order that still resolve and can launch, each once, at most [max]. */

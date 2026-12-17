@@ -35,4 +35,11 @@ class ShortcutReturnTest {
         assertTrue(ShortcutReturn.keeps(leave = true, launching = true, stopped = true))
         assertFalse(ShortcutReturn.keeps(leave = false, launching = false, stopped = true))
     }
+
+    // The cover comes down back from its game; a cover still waiting for its game (a tap brought the menu forward) stays.
+    @Test fun theCoverEndsOnlyBackFromItsGame() {
+        assertTrue(ShortcutReturn.coverEnds(back = true, launched = true))
+        assertFalse(ShortcutReturn.coverEnds(back = true, launched = false))
+        assertFalse(ShortcutReturn.coverEnds(back = false, launched = true))
+    }
 }
