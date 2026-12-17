@@ -201,7 +201,8 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
         ) { measurables, constraints ->
             val rects = cells.map { widgetBounds(it, cellW) }
             val placeables = measurables.mapIndexed { i, m -> m.measure(Constraints.fixed(rects[i].width.roundToPx(), rects[i].height.roundToPx())) }
-            layout(constraints.maxWidth, rects.maxOf { it.bottom }.roundToPx()) {
+            // At least the page's height: a shorter flow is centred in its minimum, so the cells would move with the Add tile.
+            layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx(), constraints.minHeight)) {
                 placeables.forEachIndexed { i, p -> p.place(rects[i].left.roundToPx(), rects[i].top.roundToPx()) }
             }
         }
