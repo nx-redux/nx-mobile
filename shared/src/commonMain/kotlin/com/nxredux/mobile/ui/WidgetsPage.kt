@@ -172,8 +172,8 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 
 /**
  * The widgets where [flowWidgets] flows them (the pad's own blocks), on the page inset, scrolling under the standard
- * fade. Only the page showing draws live widgets; a neighbour draws plain cards in their cells, so each widget has one
- * view. The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
+ * fade. The page draws live widgets wherever it is composed, a neighbour of the tab showing too, so a swipe uncovers them
+ * built ([TabPager] keeps one composition of it, so each widget has one view). The selected widget wears the ring, kept in view; outside Edit only it takes touches ([widgetTakesTouches]) and
  * a tap off the widgets leaves none selected. A long press anywhere enters Edit (locked, nothing: the touch is the
  * widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the
  * Add widget button (in Edit, the floating one). A widget being dragged ([WidgetDrags]) is drawn where the drag has it,
@@ -198,7 +198,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
             WidgetsEmpty(state::onButton, button = !editing)
             return@BoxWithConstraints
         }
-        val host = state.widgetHost.takeIf { showing }
+        val host = state.widgetHost
         val scroll = rememberScrollState()
         val density = LocalDensity.current.density
         val drags = remember(state) { WidgetDrags(state) }
@@ -268,7 +268,7 @@ private fun AutoScroll(drags: WidgetDrags, drag: WidgetDrag, scroll: ScrollState
 }
 
 /**
- * The flow's cell [index] at [bounds]: widget [item] live through [host] (a plain card without one). [lit]: Home Grid's
+ * The flow's cell [index] at [bounds]: widget [item] live through [host]. [lit]: Home Grid's
  * ring on it, scrolled clear of the fades. Out of Edit the selected widget ([open]) takes its own taps and drags, the
  * others lie under a clear layer whose tap selects them (a drag still scrolls or turns the page); a long press on any
  * selects it in Edit (the same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps
@@ -309,8 +309,7 @@ private fun WidgetBlock(
         // Against the frame's fixed edge: a left drag keeps the right one.
         val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
         Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
-            if (host != null) host.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
-            else Box(Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.pictureGround))
+            host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
             if (edit != null) Box(
                 Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.background.copy(alpha = EDIT_DIM))   // role: Edit's veil
                     .dragsOf(id, DragPart.BODY, drags) { selected }
