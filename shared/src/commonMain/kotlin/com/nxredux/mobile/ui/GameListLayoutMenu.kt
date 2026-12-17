@@ -243,9 +243,10 @@ private fun LayoutPanel(
                 .width(panelWidth)
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .overlayPanel(enter, if (underIcons) TransformOrigin(1f, 0f) else TransformOrigin(0.5f, 0f))   // it grows from the icon that opened it
-                .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)   // its rows come and go by layout: the bottom edge travels, the cells stay
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .pointerInput(Unit) { detectTapGestures { } }
+                // After the ground and the taps: they take the height as it travels, not the one it is heading for.
+                .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)   // its rows come and go by layout: the bottom edge travels, the cells stay
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(PANEL_GAP),
         ) {
