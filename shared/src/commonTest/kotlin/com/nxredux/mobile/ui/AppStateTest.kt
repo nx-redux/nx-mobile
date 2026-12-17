@@ -799,7 +799,8 @@ class AppStateTest {
         val (state, _) = atOnboardingStep(OnboardingStep.HANDHELD)
         state.select(1); state.onButton(NxButton.A)
         assertEquals(OnboardingStep.IMPORT_SAVES, assertIs<Screen.Onboarding>(state.screen.value).step)
-        state.select(3); state.onButton(NxButton.A)                        // Skip
+        assertEquals("Skip", assertIs<Screen.Onboarding>(state.screen.value).rows[state.selection.value.index].label)   // opens on Skip
+        state.onButton(NxButton.A)
         assertEquals(OnboardingStep.ARTWORK, assertIs<Screen.Onboarding>(state.screen.value).step)
     }
 

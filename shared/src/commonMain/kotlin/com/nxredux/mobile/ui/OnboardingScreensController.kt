@@ -204,9 +204,13 @@ internal class OnboardingScreensController(
     }
 
     /** The row a step opens on: the first (a layout page's layout row, a value page's first value). */
-    private fun onboardingCurrentRow(): Int =
+    private fun onboardingCurrentRow(): Int = when (onboarding.step) {
         // The artwork step opens on Fetch now (else Skip), past its accounts' rows.
-        if (onboarding.step == OnboardingStep.ARTWORK) onboardingArtRows().size else 0
+        OnboardingStep.ARTWORK -> onboardingArtRows().size
+        // Most players have no saves to bring: the import step opens on Skip, or its summary's Continue.
+        OnboardingStep.IMPORT_SAVES -> (onboardingImported as? ImportResult.Done)?.summary?.skipped?.size ?: 3
+        else -> 0
+    }
 
     /** The artwork step's account rows: ScreenScraper's sign-in, the SteamGridDB key, those this build offers. */
     private fun onboardingArtRows(): List<NxRow> {
