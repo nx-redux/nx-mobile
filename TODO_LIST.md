@@ -1,5 +1,14 @@
 # TODO list
 
+## Listed in Android's Default home app (fix/home-app-listed): checks owed
+
+- [ ] Fold (One UI): after a plain install NX Redux is in Settings -> Apps -> Default apps -> Home app, no "which home?"
+      prompt; picked there, Home opens it; Use as home screen Off hands home back and the app is still listed after
+      it is opened again.
+- [ ] Role dialog declined (Use as home screen On, then Cancel): the app is still in Android's list.
+- [ ] Android 8 or 9 device or emulator: nothing changed (listed only after Use as home screen On).
+- [ ] Docs: the launcher page can say Android's own Default home app setting works too (Android 10+); release note.
+
 ## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
 
 Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
