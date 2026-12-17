@@ -194,7 +194,7 @@ class AndroidWidgetHost(
 
     override fun remove(id: Int) { runCatching { host.deleteAppWidgetId(id) } }
 
-    override fun known(id: Int): Boolean = runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(false)
+    override fun known(id: Int): Boolean = runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(true)
 
     override fun appOf(provider: String): String? {
         val pkg = ComponentName.unflattenFromString(provider)?.packageName ?: return null

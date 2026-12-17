@@ -15,7 +15,7 @@ interface WidgetHost {
     /** Allocates, binds (asking the system if needed) and runs the widget's setup; the new id, or null with nothing left allocated. */
     fun add(provider: String, onDone: (Int?) -> Unit)
     fun remove(id: Int)
-    /** The system still has widget [id] and its app. */
+    /** False only when the system answers that widget [id] or its app is gone; a lookup that fails answers true, so it never prunes. */
     fun known(id: Int): Boolean
     /** The launchable app id (AppLauncher's) [provider] belongs to; null when it has no launcher entry. */
     fun appOf(provider: String): String?
