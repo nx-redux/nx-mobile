@@ -502,6 +502,13 @@ class WidgetsControllerTest {
         assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
     }
 
+    @Test fun a_locked_page_with_widgets_has_no_hints_row() {
+        assertEquals(false, widgetsPageHasHintsRow(locked = true, widgetCount = 2))
+        assertEquals(true, widgetsPageHasHintsRow(locked = true, widgetCount = 0))
+        assertEquals(true, widgetsPageHasHintsRow(locked = false, widgetCount = 2))
+        assertEquals(true, widgetsPageHasHintsRow(locked = false, widgetCount = 0))
+    }
+
     @Test fun hints_in_edit_offer_x_add_widget() = runTest {
         val items = arrayOf(w(1))
         val st = state(settingsWith(*items), hostFor(*items), Launcher())

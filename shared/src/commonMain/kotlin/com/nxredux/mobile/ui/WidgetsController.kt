@@ -433,3 +433,6 @@ internal class WidgetsController(
 
     private fun save(items: List<PlacedWidget>) { settings.widgetList = WidgetList.encode(items) }
 }
+
+/** Whether the Widgets page keeps its bottom hints row (and the room under the flow): a locked page with widgets has nothing to hint, an empty one still adds its first. */
+internal fun widgetsPageHasHintsRow(locked: Boolean, widgetCount: Int): Boolean = !locked || widgetCount == 0

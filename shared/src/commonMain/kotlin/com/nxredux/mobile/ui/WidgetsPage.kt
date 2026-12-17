@@ -146,13 +146,14 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
+        val hintsRow = widgetsPageHasHintsRow(state.widgetsLocked, s.items.size)
         Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
                 state, s, selection,
-                Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + menuBarHeight()),
+                Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + if (hintsRow) menuBarHeight() else 0.dp),
             )
             MenuHintsRow(
-                state::onButton, showHints = menuRowHintsShown(shown.buttonHints, shown.noBar, s),
+                state::onButton, showHints = hintsRow && menuRowHintsShown(shown.buttonHints, shown.noBar, s),
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()), alone = true,
             ) {
                 val at = selection.value.index   // A's hint follows the ring's widget
