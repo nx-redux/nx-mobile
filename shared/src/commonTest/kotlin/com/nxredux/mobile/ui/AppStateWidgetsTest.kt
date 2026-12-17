@@ -234,6 +234,21 @@ class AppStateWidgetsTest {
         assertFalse(MenuCategory.WIDGETS in st.tabs())
     }
 
+    @Test fun kids_mode_closes_add_widget_left_open_in_parent_mode() = runTest {
+        val settings = on().apply { kidsEnabled = true }
+        val platform = Platform()
+        val kids = KidsController(settings, platform)
+        val st = state(settings, kids)
+        settings.kidsUnlockUntil = platform.epochMs + 3_600_000L
+        kids.enterParent(platform.epochMs)
+        st.onButton(NxButton.L1)
+        st.onButton(NxButton.A)   // the empty page: Add widget
+        assertIs<Screen.WidgetPicker>(st.screen.value)
+        st.kidsEndParent()
+        assertIs<KidsMode.Open>(kids.mode.value)
+        assertEquals(MenuCategory.HOME, st.tab())
+    }
+
     @Test fun with_every_other_tab_hidden_widgets_sits_beside_home() = runTest {
         val st = state(on().apply { showHomeTab = false; showGamesTab = false; showConsolesTab = false; showCollectionsTab = false; showToolsTab = false })
         assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), st.tabs())

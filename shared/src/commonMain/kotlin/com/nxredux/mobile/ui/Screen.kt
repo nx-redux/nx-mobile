@@ -144,6 +144,8 @@ sealed interface Screen {
      * menu a long press on the tab row opens.
      */
     data class Widgets(val tabBar: TabBar, val items: List<PlacedWidget> = emptyList(), val edit: WidgetEdit? = null, val menu: ContextMenu? = null) : Screen
+    /** The Widgets page's Add widget: [app] null, the [apps] that offer widgets; else that app's widgets. */
+    data class WidgetPicker(val apps: List<WidgetApp>, val app: WidgetApp? = null) : Screen
     /**
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
      * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT.

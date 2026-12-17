@@ -287,7 +287,7 @@ class WidgetsControllerTest {
         var adds = 0
         val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0), listOf(w(1))))
         val selection = MutableStateFlow(ListSelection(0, 1))
-        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection) { adds++ }
+        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection, ScreenLoader(this)) { adds++ }
         c.enterEdit(0)
         c.editTap(1)
         assertEquals(1, adds)
@@ -342,7 +342,7 @@ class WidgetsControllerTest {
         var adds = 0
         val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0)))
         val selection = MutableStateFlow(ListSelection(0, 0))
-        val c = WidgetsController(settings, FakeWidgetHost(), null, screen, selection) { adds++ }
+        val c = WidgetsController(settings, FakeWidgetHost(), null, screen, selection, ScreenLoader(this)) { adds++ }
         assertTrue(c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false))
         assertEquals(1, adds)
         c.enterEdit(null)

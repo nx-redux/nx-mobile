@@ -5,11 +5,14 @@ import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.gridStep
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetList
+import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.WidgetWidth
+import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.moved
 import com.nxredux.mobile.widgets.resized
@@ -23,6 +26,17 @@ enum class WidgetAction { MOVE_EARLIER, MOVE_LATER, WIDER, NARROWER, TALLER, SHO
 
 /** The Add tile's place in the flow while editing: a Half one row tall, after the last widget. */
 private val ADD_TILE = PlacedWidget(-1, "", WidgetWidth.HALF, 1)
+
+/** An app in Add widget: its package [id] and [label], its [widgets] by label, and [icon] the launchable app id its icon is drawn from. */
+data class WidgetApp(val id: String, val label: String, val widgets: List<WidgetProvider>, val icon: String? = null)
+
+/** [providers] as Add widget lists them: one entry per app, the apps by label and each app's widgets by label, case aside. */
+internal fun widgetApps(providers: List<WidgetProvider>): List<WidgetApp> =
+    providers.groupBy { it.app }.map { (id, widgets) -> WidgetApp(id, widgets.first().appLabel, widgets.sortedBy { it.label.lowercase() }) }
+        .sortedBy { it.label.lowercase() }
+
+/** A size as Add widget shows it: the width's label and the rows, `Half × 1`. */
+internal fun widgetSizeText(width: WidgetWidth, rows: Int): String = "${width.label} × $rows"
 
 /** The cells the page lays out on [columns]: [items], then in Edit ([editing]) the Add tile. */
 internal fun widgetPageCells(items: List<PlacedWidget>, columns: Int, editing: Boolean): List<WidgetCell> =
@@ -52,7 +66,7 @@ private fun lineBlock(cells: List<WidgetCell>, row: Int, column: Int): Int {
 /**
  * The Widgets page's widgets and pad: the stored list ([AppSettings.widgetList], every change saved at once), the ring
  * (the shared selection: [Screen.Widgets.items], one more in Edit for the Add tile) and Edit mode. [onAdd] opens the
- * Add widget screen.
+ * Add widget screen ([openPicker]), listed through [loader].
  */
 internal class WidgetsController(
     private val settings: AppSettings,
@@ -60,6 +74,7 @@ internal class WidgetsController(
     private val launcher: AppLauncher?,
     private val screen: MutableStateFlow<Screen>,
     private val selection: MutableStateFlow<ListSelection>,
+    private val loader: ScreenLoader,
     private val onAdd: () -> Unit,
 ) {
     /** The page's column count and one column's width in dp, as it last laid out; 2 columns until it does. */
@@ -67,6 +82,11 @@ internal class WidgetsController(
         private set
     var cellWidthDp = 0f
         private set
+
+    /** The Widgets page Add widget opened over and its ring: B or a cancelled add go back to it as it was. */
+    private var pickerFrom: Pair<Screen.Widgets, ListSelection>? = null
+    private var pickerColumns = 0   // the picker's tiles per row; 0 until it lays out (it steps as one column)
+    private var adding = false   // the platform's add is under way: another pick waits for it
 
     init {
         if (settings.showWidgetsPage) host.setListening(true)   // off, the host is never started
@@ -183,6 +203,86 @@ internal class WidgetsController(
         WidgetEdit.Browse -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
         WidgetEdit.Move, WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"))
+    }
+
+    /** Add widget: the apps that offer widgets, the selection on the first; the page and its ring kept for the way back. */
+    fun openPicker() {
+        val from = screen.value as? Screen.Widgets ?: return
+        val ring = selection.value
+        loader.start {
+            val apps = widgetApps(host.providers()).map { it.copy(icon = host.appOf(it.widgets.first().provider)) }
+            pickerFrom = from to ring
+            screen.value = Screen.WidgetPicker(apps)
+            selection.value = ListSelection(0, apps.size)
+        }
+    }
+
+    fun onPickerColumns(columns: Int) { pickerColumns = columns.coerceAtLeast(0) }
+
+    /** The picker's pad: the d-pad by tiles as the app drawer's ([gridStep]), A picks, B goes back a level. */
+    fun onPickerButton(button: NxButton) {
+        when (button) {
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
+                val sel = selection.value
+                gridStep(sel.index, sel.count, pickerColumns.coerceAtLeast(1), button, rowEnds = false)?.let { selection.value = sel.copy(index = it) }
+            }
+            NxButton.A -> pick(selection.value.index)
+            NxButton.B -> pickerBack()
+            else -> Unit
+        }
+    }
+
+    /** The picker's tile [index]: an app opens its widgets (one alone still as a list), a widget is added. */
+    fun pick(index: Int) {
+        val s = screen.value as? Screen.WidgetPicker ?: return
+        val app = s.app
+        if (app == null) {
+            val opened = s.apps.getOrNull(index) ?: return
+            screen.value = s.copy(app = opened)
+            selection.value = ListSelection(0, opened.widgets.size)
+        } else add(app.widgets.getOrNull(index) ?: return)
+    }
+
+    /** An app's widgets back to the apps, on that app; the apps back to the Widgets page as it was. */
+    fun pickerBack() {
+        val s = screen.value as? Screen.WidgetPicker ?: return
+        val app = s.app
+        if (app != null) {
+            screen.value = s.copy(app = null)
+            selection.value = ListSelection(s.apps.indexOf(app).coerceAtLeast(0), s.apps.size)
+        } else backToPage()
+    }
+
+    /** The size a new [provider] starts at; a Half one row tall until the page has laid out its columns. */
+    fun firstSizeOf(provider: WidgetProvider): Pair<WidgetWidth, Int> =
+        if (cellWidthDp <= 0f) WidgetWidth.HALF to 1
+        else firstSize(provider.minWidthDp, provider.minHeightDp, cellWidthDp, WIDGET_ROW_HEIGHT.toFloat(), columns)
+
+    /**
+     * [provider] added at the end of the flow, saved, the page shown in Edit with the ring on it to size or move at once;
+     * a refused or cancelled add leaves the list alone and goes back to the page. Anything else on screen by the time the
+     * platform answers stays.
+     */
+    private fun add(provider: WidgetProvider) {
+        if (adding || pickerFrom == null) return
+        adding = true
+        host.add(provider.provider) { id ->
+            adding = false
+            if (screen.value !is Screen.WidgetPicker) pickerFrom = null
+            if (id == null) { backToPage(); return@add }
+            val (width, rows) = firstSizeOf(provider)
+            val items = items() + PlacedWidget(id, provider.provider, width, rows)
+            val page = pickerFrom?.first
+            pickerFrom = null
+            if (page == null) save(items) else changed(page.copy(edit = WidgetEdit.Browse), items, items.lastIndex)
+        }
+    }
+
+    private fun backToPage() {
+        val (page, ring) = pickerFrom ?: return
+        pickerFrom = null
+        screen.value = page
+        selection.value = ring
     }
 
     private fun openCell(s: Screen.Widgets, at: Int) {

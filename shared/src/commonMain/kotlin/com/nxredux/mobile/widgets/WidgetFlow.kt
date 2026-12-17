@@ -1,7 +1,7 @@
 package com.nxredux.mobile.widgets
 
-/** A widget's share of a line; stored by name, so append and never rename. */
-enum class WidgetWidth { FULL, HALF, QUARTER }
+/** A widget's share of a line, as [label] names it; stored by name, so append and never rename. */
+enum class WidgetWidth(val label: String) { FULL("Full"), HALF("Half"), QUARTER("Quarter") }
 
 /** One widget on the Widgets page: its host [id], its provider component (`package/class`), and its size in the flow. */
 data class PlacedWidget(val id: Int, val provider: String, val width: WidgetWidth, val rows: Int)

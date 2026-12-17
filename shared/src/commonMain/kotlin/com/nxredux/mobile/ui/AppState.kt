@@ -25,6 +25,7 @@ import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
 import com.nxredux.mobile.widgets.WidgetHost
+import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaMessage
@@ -681,7 +682,7 @@ class AppState(
     )
 
     /** The Widgets page's stored widgets, pad and Edit mode; null without a widget host. */
-    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, onAdd = {}) }
+    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, onAdd = ::openWidgetPicker) }
 
     /** Kids Mode's screens, setup and Settings page; declared early: the menu's tabs read its mode from the first build. */
     private val kidsUi: KidsScreensController = KidsScreensController(
@@ -3869,6 +3870,7 @@ class AppState(
                 else if (styleOf(s) == MenuStyle.MINIMAL) launches.openMinimal(s) else launches.openGameRow(s, _selection.value.index)
             is Screen.Switcher -> switcher.onSwitcherButton(s, NxButton.A)
             is Screen.Widgets -> Unit
+            is Screen.WidgetPicker -> widgetsUi?.pick(_selection.value.index)
             is Screen.Settings -> s.rows.getOrNull(_selection.value.index)?.let { row ->
                 val value = settingsContent.settingValue(row)
                 if (value != null) {
@@ -4617,6 +4619,15 @@ class AppState(
         widgetsUi?.onColumns(columns, cellWidthDp)
     }
 
+    private fun openWidgetPicker() { widgetsUi?.openPicker() }
+
+    /** Add widget laid out [columns] tiles wide: the d-pad then steps by tiles. */
+    fun onWidgetPickerColumns(columns: Int) { widgetsUi?.onPickerColumns(columns) }
+
+    /** [provider]'s size when added now, as Add widget shows it (`Half × 1`). */
+    internal fun widgetSizeText(provider: WidgetProvider): String =
+        widgetsUi?.firstSizeOf(provider)?.let { (width, rows) -> widgetSizeText(width, rows) }.orEmpty()
+
     /** The Widgets page's bottom-row hints. */
     internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()
 
@@ -4907,6 +4918,7 @@ class AppState(
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
         (_screen.value as? Screen.Widgets)?.let { if (widgetsUi?.onButton(it, button, repeat) == true) return }
+        if (_screen.value is Screen.WidgetPicker) { widgetsUi?.onPickerButton(button); return }
         if (filePicker?.onButton(_screen.value, button) == true) return
         (_screen.value as? Screen.EmulatorOptions)?.let { if (onEmulatorTouchButton(it, button)) return }
         if (emulatorSettings.onButton(_screen.value, button)) return
@@ -5129,6 +5141,7 @@ class AppState(
             is Screen.Widgets -> if (s.menu != null) { if (!s.menu.busy) closeContextMenu(); true }
                 else if (s.edit != null) { widgetsUi?.onButton(s, NxButton.B, repeat = false); true }
                 else false
+            is Screen.WidgetPicker -> { widgetsUi?.pickerBack(); true }
             is Screen.Settings -> if (s.nameDraft != null) { _screen.value = s.copy(nameDraft = null); true } else if (s.confirmReset) { _screen.value = s.copy(confirmReset = false); true }
                 else if (s.confirmDriver != null) { _screen.value = s.copy(confirmDriver = null); true } else {   // Back keeps the settings
                 settingsUi.rememberSection(s.section, _selection.value)
