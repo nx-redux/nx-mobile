@@ -652,14 +652,14 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true) }
             testAwake = true
         }
-        // Cross-fade in from the menu instead of the default slide-from-right: the bottom pad is
-        // identical and in the same position in both screens, so a fade keeps it visually steady while
-        // only the top (game) area changes (LibretroRunner gives the same with the start: the :game process starts too
-        // late for this alone). Back to the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
+        // The game fades in over the menu instead of the default slide-from-right, the menu holding still under it:
+        // the bottom pad is identical and in the same position in both screens, so only the top (game) area changes
+        // (LibretroRunner gives the same with the start: the :game process starts too late for this alone). Back to
+        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
         // Only while the game shares the menu's task (launcher mode off); in launcher mode it has its own task, where
         // Android ignores these overrides, and opens with no animation at all (LibretroRunner's gameLaunchFlags).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, android.R.anim.fade_in, android.R.anim.fade_out)
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.game_open_in, R.anim.game_open_out)
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, R.anim.launch_return_out)
         }
         // The game's own Recents entry (launcher mode) carries its title; sharing the menu's task, the entry stays the app's.

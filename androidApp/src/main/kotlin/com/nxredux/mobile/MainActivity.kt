@@ -729,7 +729,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
      * presentation shows [MenuTopScreen]; with the menu on the second display the two swap ([menuOnSecond]). Gone while an
      * app opened on the top screen runs there ([TopScreenHost.active]: the presentation would cover it) or the app stops
      * (a game starting keeps it until then). Dual mode follows the window: on only once it is shown (a failed show leaves the menu
-     * whole on this screen), kept through [launching] so the cross-fade stays, and through an app on top so the main menu
+     * whole on this screen), kept through [launching] so the game's fade in stays, and through an app on top so the main menu
      * keeps its shape; any other screen then has dual mode off, so a game list keeps its achievements panel here (the
      * top screen's details would sit behind the app).
      * That display gone or Second screen off lets go of the app on top and of the remembered bottom app
