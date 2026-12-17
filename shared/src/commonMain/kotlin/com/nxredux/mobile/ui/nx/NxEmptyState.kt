@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,9 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -24,6 +30,19 @@ import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
 import org.jetbrains.compose.resources.painterResource
+
+private const val EMPTY_ENTER_MS = 220
+private const val EMPTY_STAGGER_MS = 40
+private val EMPTY_RISE = 6.dp
+
+/** Part [index] of an empty state as it arrives: fading in and rising into place, each part a beat after the last ([progress] runs 0 to 1 over the whole entrance). */
+private fun Modifier.emptyPart(index: Int, parts: Int, progress: Animatable<Float, *>): Modifier = graphicsLayer {
+    val total = EMPTY_ENTER_MS + EMPTY_STAGGER_MS * (parts - 1)
+    val t = ((progress.value * total - EMPTY_STAGGER_MS * index) / EMPTY_ENTER_MS).coerceIn(0f, 1f)
+    val eased = NxMenuEasing.transform(t)
+    alpha = eased
+    translationY = (1f - eased) * EMPTY_RISE.toPx()
+}
 
 /** A centred empty state (mark, title, explanation, pills), like the handheld's UI_renderEmptyState. */
 @Composable
@@ -36,30 +55,37 @@ fun NxEmptyState(
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
+    // One clock for the four parts, linear: each part eases over its own stretch of it.
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(enter) { enter.animateTo(1f, tween(EMPTY_ENTER_MS + EMPTY_STAGGER_MS * 3, easing = LinearEasing)) }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Sized like a detail page: the headline and its secondary text, from the list label of this space.
         val label = nxListLabelSize()
         val body = NxTextSizes.secondary(label)
         Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(Res.drawable.nx_mark), contentDescription = null, modifier = Modifier.size(64.dp), colorFilter = ColorFilter.tint(colors.main))
+            Image(painterResource(Res.drawable.nx_mark), contentDescription = null, modifier = Modifier.size(64.dp).emptyPart(0, 4, enter), colorFilter = ColorFilter.tint(colors.main))
             Spacer(Modifier.height(16.dp))
             Text(
                 title,
                 color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
                 fontSize = NxTextSizes.headline(label), textAlign = TextAlign.Center,
+                modifier = Modifier.emptyPart(1, 4, enter),
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 description,
                 color = colors.hint, fontFamily = font, fontSize = body,
                 textAlign = TextAlign.Center, lineHeight = body * 1.35f,
+                modifier = Modifier.emptyPart(2, 4, enter),
             )
             Spacer(Modifier.height(24.dp))
             // Touch only has no hint bar: the actions are buttons ([emptyStateButtons]).
             // NxHintBar fills its width after our modifier; IntrinsicSize.Max pins that width to the pills themselves.
-            if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
-            else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
-                NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint)
+            Box(Modifier.emptyPart(3, 4, enter)) {
+                if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
+                else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
+                    NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint)
+                }
             }
         }
     }
