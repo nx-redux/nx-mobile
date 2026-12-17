@@ -1,5 +1,20 @@
 # TODO list
 
+## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
+
+Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
+
+- [ ] Nova: Add to phone home screen shows the launcher's dialog and the icon carries the box art (the app icon without
+      art); a tap with the app closed starts the game; with the menu open, the same; quitting lands on the phone's
+      home screen; a tap while a game runs brings that game back.
+- [ ] Nova: a ROM moved away, rescan: the shortcut greys out ("Game not found") where the launcher supports it; a tap
+      on one still enabled shows the menu's Could not find message and stays in the menu.
+- [ ] Long-press the app icon: the last games played (up to 4), each starting its game; none while Kids Mode is on, and
+      the menu item is gone then.
+- [ ] NX Redux as the home app: the item is hidden. A launcher without pinning (some OEM ones): the item is hidden.
+- [ ] Fold: both screens; a crash or hang notice after a shortcut's game keeps the menu up.
+- [ ] Docs (nx-redux-docs): the context menu's new item and the app icon's recent games; release note.
+
 ## Widgets page (feat/widgets-page): checks and docs owed
 
 Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
