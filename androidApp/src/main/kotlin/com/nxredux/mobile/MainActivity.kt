@@ -152,6 +152,9 @@ import com.nxredux.mobile.runner.SecondScreens
 import com.nxredux.mobile.ui.nx.AxisDirections
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.PadEvent
+import com.nxredux.mobile.widgets.AndroidWidgetHost
+import com.nxredux.mobile.widgets.WIDGET_SETUP_REQUEST
+import com.nxredux.mobile.widgets.WidgetList
 import com.swordfish.libretrodroid.NxLog
 import com.nxredux.mobile.kids.AndroidKids
 import com.nxredux.mobile.kids.KidsController
@@ -367,6 +370,42 @@ class MainActivity : ComponentActivity(), FolderPicker {
         state.onHomeRoleRefused()
     }
 
+    /**
+     * The Widgets page's allow prompt for binding a widget ([AndroidWidgetHost]); [widgetBound] answers it. A prompt
+     * answered after this instance was re-created finds no one waiting: the host freed its widget when the old one went.
+     */
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        widgetBound?.also { widgetBound = null }?.invoke(r.resultCode == RESULT_OK)
+    }
+    private var widgetBound: ((Boolean) -> Unit)? = null
+    /** Throws as the launch does: the host then frees the widget. */
+    private fun askWidgetBind(intent: Intent, onResult: (Boolean) -> Unit) {
+        widgetBound = onResult
+        try { bindWidget.launch(intent) } catch (e: RuntimeException) { widgetBound = null; throw e }
+    }
+    /**
+     * A widget's setup screen for its result ([AndroidWidgetHost]); [widgetSetUp] answers it (after a re-creation no one
+     * is waiting, as for [bindWidget]).
+     */
+    private val setUpWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        widgetSetUp?.also { widgetSetUp = null }?.invoke(r.resultCode == RESULT_OK)
+    }
+    private var widgetSetUp: ((Boolean) -> Unit)? = null
+    /** Throws as the launch does: the host then starts the screen its own way. */
+    private fun askWidgetSetup(intent: Intent, onResult: (Boolean) -> Unit) {
+        widgetSetUp = onResult
+        try { setUpWidget.launch(intent) } catch (e: RuntimeException) { widgetSetUp = null; throw e }
+    }
+    /** Null on a device without app widgets: no Widgets page there. */
+    private var widgets: AndroidWidgetHost? = null
+
+    /** A widget setup screen started through the widget host answers only here: the platform has no other way to report it. */
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WIDGET_SETUP_REQUEST) widgets?.onSetupResult(resultCode == RESULT_OK)
+    }
+
     /** This instance was started or re-delivered as the home screen (a HOME intent); a drawer launch can make a second instance that is not. */
     private var asHome = false
 
@@ -488,6 +527,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         val biosIntake = AndroidBiosIntake(this, savePickers, syncing = { DeviceSyncs.current()?.running == true })
         DeviceSyncs.screenOn = syncScreenOn
         DeviceSyncs.onNeedNotificationPermission = syncNotifications
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) widgets = AndroidWidgetHost(this, ::askWidgetBind, ::askWidgetSetup, stored = { id -> WidgetList.decode(settings.widgetList).any { it.id == id } })
         state = AppState(
             AppDeps(
                 settings,
@@ -556,6 +596,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 log = { NxLog.i("NXAPP", it) },
                 // Settings → Emulation → GPU driver: its zip comes through Save import's picker.
                 gpuDrivers = AndroidGpuDriverStore(this) { onRef -> savePickers.openZip(onRef) },
+                widgets = widgets,
             ),
             scope,
             kids,
@@ -702,6 +743,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (onSecond != menuOnSecond.value) {
             // The activity drops its App before the presentation composes one (and back): one App at a time.
             menuOnSecond.value = onSecond
+            state.onMenuOnSecondChanged(onSecond)
             shown.showPanel(if (onSecond) ({ CompositionLocalProvider(LocalSkinPacks provides ::menuSkinPack) { App(state, ::pad, keyboard = true) } }) else ({ MenuTopScreen(state) }))
         }
         // The menu has the focus on every screen, so a prompt is on the second display only when the menu is there.
@@ -761,6 +803,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private fun forgetMenuScreen() {
         menuScreen = null
         menuOnSecond.value = false
+        state.onMenuOnSecondChanged(false)
     }
 
     /** The fold's posture from launch (a pad skin's hinge): the folding feature (and the hinge angle where it hides half-open), in window px. */
@@ -852,6 +895,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             state.onForeground()   // a card inserted while in the background: its games come back
         }
         inFront = true
+        widgets?.takeIf { settings.showWidgetsPage }?.setListening(true)
         syncBottomScreenPrompt()
         secondScreens.start()
         if (::state.isInitialized) state.onSecondScreenChanged(secondScreens.current.value != null)   // what is there now, once, after the pause
@@ -950,6 +994,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         careTicker?.cancel(); careTicker = null
         if (::kids.isInitialized) AndroidKids.menuShown(this, this, shown = false)   // Locked with Usage access: the guard starts
         inFront = false
+        widgets?.setListening(false)
         cancelMenuRetry()
         launching = false   // the game has the screen, or never came: onStart shows the menu's second screen again
         syncSecondScreen()   // takes the second screen's button and the menu's screen away

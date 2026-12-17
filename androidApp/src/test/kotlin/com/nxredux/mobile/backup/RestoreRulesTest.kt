@@ -25,6 +25,13 @@ class RestoreRulesTest {
     }
 
     @Test
+    fun widget_ids_stay_on_their_phone_the_page_setting_does_not() {
+        assertTrue("widget_list" in RestoreRules.PER_PHONE_KEYS)
+        assertFalse("show_widgets_page" in RestoreRules.PER_PHONE_KEYS)
+        assertFalse("lock_widgets" in RestoreRules.PER_PHONE_KEYS)
+    }
+
+    @Test
     fun cleanup_drops_saf_home_keeps_file_home() {
         assertTrue("tree_uri" in RestoreRules.cleanup(mapOf("tree_uri" to saf)).remove)
         val file = FileRefs.of("/storage/emulated/0/NXRedux").value

@@ -8854,6 +8854,7 @@ class AppStateTest {
             MenuCategory.GAMES -> listOf("games")
             MenuCategory.TOOLS -> listOf("tools")
             MenuCategory.APPS -> listOf("apps")
+            MenuCategory.WIDGETS -> listOf("widgets")
             MenuCategory.CONSOLES -> tab.rows.map { (it as MainRow.System).system.tag }
         }
     }
@@ -12183,6 +12184,7 @@ class AppStateTest {
             MenuCategory.COLLECTIONS -> showCollectionsTab = shown
             MenuCategory.TOOLS -> showToolsTab = shown
             MenuCategory.APPS -> Unit   // Kids Mode's: no Layouts setting
+            MenuCategory.WIDGETS -> showWidgetsPage = shown
         }
     }
 

@@ -45,6 +45,7 @@ import com.nxredux.mobile.ui.nx.InView
 import com.nxredux.mobile.ui.nx.LocalTabSwipe
 import com.nxredux.mobile.ui.nx.PageSlide
 import com.nxredux.mobile.ui.nx.TabSwipe
+import com.nxredux.mobile.ui.nx.tabFixedParts
 import com.nxredux.mobile.ui.nx.tabPageView
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
@@ -489,12 +490,14 @@ private fun pageTransition(motion: NavMotion): ContentTransform {
 private const val LIST_ART_DIM = 0.68f   // role: a List's game art dim: the picture shows at 32%
 
 /**
- * The tabs [s] pages between ([TabPager]) and the one it shows: a main menu (a [Screen.Systems] tab or the Games tab) of
- * two tabs or more, no tab pushed over it; null otherwise.
+ * The tabs [s] pages between ([TabPager]) and the one it shows: a main menu (a [Screen.Systems] tab, the Games tab or
+ * the Widgets page) of two tabs or more, no tab pushed over it; null otherwise. The Widgets page stays paged in Edit,
+ * so its widget views are not rebuilt; Edit turns its swipe off.
  */
 internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
     is Screen.Systems -> if (s.pushed || s.tabs.size < 2) null else s.tabs.map { it.category } to s.tab
     is Screen.Games -> s.tabBar?.takeIf { !it.pushed && it.categories.size > 1 }?.let { it.categories to it.index }
+    is Screen.Widgets -> s.tabBar.takeIf { it.categories.size > 1 }?.let { it.categories to it.index }
     else -> null
 }
 
@@ -504,9 +507,9 @@ internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
  * when it commits. The pages shift together by [swipe]'s drag, the next tab's just right of the showing one and the
  * previous one's just left; a page beside is drawn only while it is in view and takes no taps, and loads its pictures
  * only from the moment a drag starts uncovering it ([LocalPageView]), so the tabs out of view hold none. Its fixed parts
- * ([pageFixed]) show only on the tab showing. A swipe settles its incoming page to rest first, then commits
- * ([TabSwipe.pending]) so no neighbour page is built mid-slide and the fixed chrome swaps cleanly at the end; L1 / R1
- * and tab taps cancel any settle and switch at once.
+ * ([pageFixed]) show only on the tab showing, except to and from the Widgets page ([tabFixedParts]). A swipe settles
+ * its incoming page to rest first, then commits ([TabSwipe.pending]) so no neighbour page is built mid-slide and the
+ * fixed chrome swaps cleanly at the end; L1 / R1 and tab taps cancel any settle and switch at once.
  */
 @Composable
 private fun TabPager(
@@ -556,6 +559,8 @@ private fun TabPager(
             val showing = rememberUpdatedState(tab)
             // Hidden until it shows or a drag uncovers it ([tabPageView]); a commit's leftover drag (from [lastTab]) uncovers nothing.
             val view by remember(swipe) { derivedStateOf { tabPageView(count.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
+            val categories = rememberUpdatedState(tabs)
+            val fixed = remember(swipe) { derivedStateOf { tabFixedParts(categories.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
             // Where it sits: the showing page at 0, the next one a page right, the previous a page left (with two tabs,
             // the other is both: on the side the drag uncovers).
             val side = rememberUpdatedState(if (current) 0 else if (i == (tab + 1).mod(n)) 1 else -1)
@@ -563,7 +568,7 @@ private fun TabPager(
             val slide = remember(swipe) {
                 PageSlide(
                     shift = { w -> (if (both.value) (if (swipe.drag > 0f) -1 else 1) else side.value) * w + swipe.drag },
-                    fixedShown = { isCurrent.value },
+                    fixed = { fixed.value },
                     width = { swipe.width },
                 )
             }
@@ -777,6 +782,12 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
+                is Screen.Widgets -> WidgetsPage(state, s, selection)
+                // Only the picker showing reports its columns.
+                is Screen.WidgetPicker -> SettingsHintBar {
+                    val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onWidgetPickerColumns(columns) } }
+                    WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetFirstSize, state::select, { state.openSelected() }, onColumns, state::onButton) }
+                }
                 // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
                 // line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
@@ -916,18 +927,18 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     // The Games tab: the main menu's bottom row with the tab's hints from its start (by priority, as many as fit).
     val bar = s.tabBar
     val kidsOpen = state.kidsModeState.collectAsState().value is KidsMode.Open   // a Kids play window: the lock icon, as the menu's
-    val labels = remember(bar?.categories) { bar?.categories.orEmpty().map { it.label.uppercase() } }   // the bottom tabs in capitals, as the menu's
+    val words = remember(bar) { bar?.let { tabBarWords(it.categories, it.index) } }   // the tab words in capitals, as the menu's
     // A long press on the row: the hidden-tab menu, as on any tab ([AppState.openTabMenu]); the bar carries the hidden tabs
     // (none while pushed), so it follows every rebuild. Kept across recompositions so the game list frame can skip.
     val showBarHints = menuRowHintsShown(chrome.buttonHints, chrome.noBar, s)
-    val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, labels, showBarHints, state) {
+    val tabRow: (@Composable (State<List<Hint>>) -> Unit)? = remember(bar, showBarHints, state) {
         if (bar == null) null else { hints ->
             MenuHintsRow(state::onButton, showHints = showBarHints, gamesTab = true, alone = true, pushed = bar.pushed) { hints.value }
         }
     }
-    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, labels, state) {
-        if (bar == null) null else { icons ->
-            MenuTopRow(labels, bar.index, state::selectTab, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
+    val topTabs: (@Composable (Int) -> Unit)? = remember(bar, words, state) {
+        if (bar == null || words == null) null else { icons ->
+            MenuTopRow(words.labels, words.selected, { state.selectTab(words.tabOf(it)) }, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
         }
     }
     // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the
@@ -1125,6 +1136,8 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             }
         }
         is Screen.Switcher -> Box(Modifier.fillMaxSize().background(Color.Black))
+        // The widgets bring their own grounds: plain behind them.
+        is Screen.Widgets -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
         // The welcome carries its own large mark: plain black behind it. Every other setup page, the folder steps too, is
         // Settings' rows block ([SetupBlockPage]): the Settings background.
         is Screen.Onboarding -> when {

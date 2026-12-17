@@ -120,18 +120,38 @@ internal fun visibleMenuTabs(tabs: List<MenuTab>, shown: Set<MenuCategory>, hide
 }
 
 /**
+ * [tabs] with the Widgets page first when it shows ([on]), after [visibleMenuTabs]: it never counts as a tab left, so
+ * with every other tab hidden it sits beside Home.
+ */
+internal fun withWidgetsPage(tabs: List<MenuTab>, on: Boolean): List<MenuTab> =
+    if (on) listOf(MenuTab(MenuCategory.WIDGETS, emptyList())) + tabs else tabs
+
+/**
  * [category]'s index in [tabs]; when it is not there (hidden in Settings, its last collection removed) the first tab
  * after it in the fixed order, else the last tab. The start tab is Home's resolve: Home, else the first visible tab.
+ * The Widgets page is never a fallback (never the start page); gone itself, it resolves as Home does.
  */
 internal fun resolveMenuTab(tabs: List<MenuTab>, category: MenuCategory): Int {
     tabs.indexOfFirst { it.category == category }.takeIf { it >= 0 }?.let { return it }
-    tabs.indexOfFirst { it.category.ordinal > category.ordinal }.takeIf { it >= 0 }?.let { return it }
-    return tabs.lastIndex.coerceAtLeast(0)
+    if (category == MenuCategory.WIDGETS) return resolveMenuTab(tabs, MenuCategory.HOME)
+    tabs.indexOfFirst { it.category != MenuCategory.WIDGETS && it.category.ordinal > category.ordinal }.takeIf { it >= 0 }?.let { return it }
+    return tabs.indexOfLast { it.category != MenuCategory.WIDGETS }.takeIf { it >= 0 } ?: tabs.lastIndex.coerceAtLeast(0)
 }
 
-/** The tabs with content ([all]) that Layouts hides ([visible] left them out), Home never: MENU's hidden-tab items. */
+/** The tabs with content ([all]) that Layouts hides ([visible] left them out), Home and Widgets never: MENU's hidden-tab items. */
 internal fun hiddenMenuTabs(all: List<MenuTab>, visible: List<MenuTab>): List<MenuCategory> =
-    all.map { it.category }.filter { c -> c != MenuCategory.HOME && visible.none { it.category == c } }
+    all.map { it.category }.filter { c -> c != MenuCategory.HOME && c != MenuCategory.WIDGETS && visible.none { it.category == c } }
+
+/** The tab row's words in capitals ([labels]), the lit one ([selected], −1 for none), and each word's tab index ([worded]). */
+data class TabWords(val labels: List<String>, val selected: Int, val worded: List<Int>) {
+    fun tabOf(word: Int): Int = worded[word]
+}
+
+/** The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no top row to name it in. */
+internal fun tabBarWords(categories: List<MenuCategory>, index: Int): TabWords {
+    val worded = categories.indices.filter { categories[it] != MenuCategory.WIDGETS }
+    return TabWords(worded.map { categories[it].label.uppercase() }, worded.indexOf(index), worded)
+}
 
 internal val MenuCategory.label: String
     get() = when (this) {
@@ -141,4 +161,5 @@ internal val MenuCategory.label: String
         MenuCategory.COLLECTIONS -> "Collections"
         MenuCategory.TOOLS -> "Tools"
         MenuCategory.APPS -> "Apps"
+        MenuCategory.WIDGETS -> "Widgets"
     }

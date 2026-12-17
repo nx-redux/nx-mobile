@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.settings.stepIn
 import com.nxredux.mobile.settings.offeredListArts
 import com.nxredux.mobile.settings.offeredCarouselArts
@@ -23,6 +24,9 @@ import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
+import com.nxredux.mobile.widgets.WidgetHost
+import com.nxredux.mobile.widgets.WidgetProvider
+import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaMessage
@@ -268,6 +272,8 @@ class AppDeps(
     val biosIntake: com.nxredux.mobile.bios.BiosIntake? = null,
     /** Tools → Device Sync (null: a platform without it, so no Tools row). */
     val deviceSync: DeviceSyncController? = null,
+    /** Android widgets for the Widgets page; null: a platform without them, so no page whatever Layouts says. */
+    val widgets: WidgetHost? = null,
     /** All files access (a sideloaded Android 11+ build); null: none (SAF only, no setup step, no Settings row). */
     val allFilesAccess: AllFilesAccess? = null,
     /** Microphone access for DS / 3DS games' Mic toggle (Settings → Library row); null: none, or no mic to use. */
@@ -509,8 +515,20 @@ class AppState(
         private set
     private val collections = Collections(deps.source, deps.sidecarStore) { home() }
     private var allMenuTabs: List<MenuTab> = emptyList()   // every tab with content as last built, hidden ones too (no I/O to show it again)
-    /** The tabs the main menu shows: [allMenuTabs] less the ones Layouts hides and, while Kids Mode hides it, Tools ([visibleMenuTabs]). */
-    private val menuTabs: List<MenuTab> get() = visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(allMenuTabs)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed)
+    /**
+     * The tabs the main menu shows: [allMenuTabs] less the ones Layouts hides and, while Kids Mode hides it, Tools
+     * ([visibleMenuTabs]), the Widgets page first while it shows ([widgetsPageShown]).
+     */
+    private val menuTabs: List<MenuTab> get() =
+        withWidgetsPage(visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(allMenuTabs)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed), widgetsPageShown)
+    /** The menu is drawn on the second display ([onMenuOnSecondChanged]). */
+    private var menuOnSecond = false
+    /**
+     * The Widgets page is in the menu's row: Layouts turns it on, Kids Mode leaves the menu whole, and the menu is on this
+     * display (a widget's allow prompt and setup screens would open on the other one).
+     */
+    private val widgetsPageShown: Boolean get() =
+        deps.widgets != null && deps.settings.showWidgetsPage && kidsUi.kidsToolsAllowed && !menuOnSecond
     /** [allMenuTabs] less Tools while Kids Mode hides it: never offered as a hidden tab either. */
     private val kidsMenuTabs: List<MenuTab> get() = if (kidsUi.kidsToolsAllowed) kidsUi.withKidsLock(allMenuTabs) else allMenuTabs.filter { it.category != MenuCategory.TOOLS }
     private var pins: List<Shortcut> = emptyList()           // shortcuts.txt as last read
@@ -663,6 +681,9 @@ class AppState(
             override suspend fun applyAndroidConsole() = this@AppState.applyAndroidConsole()
         },
     )
+
+    /** The Widgets page's stored widgets, pad and Edit mode; null without a widget host. */
+    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, showPage = { showSystemsNow(MenuCategory.WIDGETS) }, padRing = { footerMode == FooterMode.HINTS }, onAdd = ::openWidgetPicker) }
 
     /** Kids Mode's screens, setup and Settings page; declared early: the menu's tabs read its mode from the first build. */
     private val kidsUi: KidsScreensController = KidsScreensController(
@@ -1487,11 +1508,18 @@ class AppState(
         return tabScreen(tabs, resolveMenuTab(tabs, if (wasPushed) menuCategory else category), hiddenMenuTabs(kidsMenuTabs, tabs))
     }
 
-    /** The main menu on [tabs]' tab [index]: the Games tab as a game list of its games under the tab row, any other as a [Screen.Systems]. */
+    /**
+     * The main menu on [tabs]' tab [index]: the Games tab as a game list of its games under the tab row, the Widgets page
+     * as its own page under it, any other as a [Screen.Systems].
+     */
     private fun tabScreen(tabs: List<MenuTab>, index: Int, hidden: List<MenuCategory>): Screen {
-        val tab = tabs.getOrNull(index)?.takeIf { it.category == MenuCategory.GAMES }
-            ?: return Screen.Systems(tabs, index, hidden = hidden)
-        return Screen.Games(ListSource.AllGames, tab.games, tabBar = TabBar(tabs.map { it.category }, index, hidden = hidden))
+        val tab = tabs.getOrNull(index)
+        val bar = TabBar(tabs.map { it.category }, index, hidden = hidden)
+        return when (tab?.category) {
+            MenuCategory.GAMES -> Screen.Games(ListSource.AllGames, tab.games, tabBar = bar)
+            MenuCategory.WIDGETS -> Screen.Widgets(bar, widgetsUi?.items().orEmpty())
+            else -> Screen.Systems(tabs, index, hidden = hidden)
+        }
     }
 
     /**
@@ -1562,7 +1590,7 @@ class AppState(
     private fun showMenu(menu: Screen, at: Int = -1) {
         if (kidsUi.kidsLocked) return kidsUi.showKidsHome()   // Kids Mode while Locked: the tiles screen is the main menu
         val prev = _screen.value
-        val screen = keptSearch(prev, menu)
+        val screen = keptEdit(prev, keptSearch(prev, openedWidgets(prev, menu)))
         val category = screen.menuTab
         // Another tab (or the menu from another screen): its grid reports its own columns on its first layout (the Games
         // tab's list its rows on a page too). The same tab rebuilt in place keeps them, as its grid stays laid out.
@@ -1573,8 +1601,13 @@ class AppState(
         _screen.value = screen
         homeTab.publishHomeView(screen)   // the Home rows on screen may be the ones last built now
         if (!screen.menuPushed) category?.let { menuCategory = it }
-        val count = (screen as? Screen.Games)?.entries?.size ?: (screen as Screen.Systems).rows.size
-        _selection.value = if (at >= 0) ListSelection(at, count).clampedTo(count)
+        val count = when (screen) {
+            is Screen.Games -> screen.entries.size
+            is Screen.Widgets -> screen.items.size
+            else -> (screen as Screen.Systems).rows.size
+        }
+        _selection.value = if (screen is Screen.Widgets) widgetsUi?.ringOn(screen, kept = at.takeIf { prev is Screen.Widgets }) ?: ListSelection(0, count)
+            else if (at >= 0) ListSelection(at, count).clampedTo(count)
             else when (screen) {
                 is Screen.Games -> rememberedGame(screen.entries)
                 else -> rememberedRow(category ?: menuCategory, (screen as Screen.Systems).rows)
@@ -1587,6 +1620,13 @@ class AppState(
         // the daily check, or a held install's retry. A foreground over it does the same ([onForeground]).
         if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updaterOnMainMenu()
     }
+
+    /**
+     * [menu] with the Edit step of [prev] when both are the Widgets page (a rebuild in place), so a refresh never ends it;
+     * locked meanwhile ([AppSettings.lockWidgets]), it ends.
+     */
+    private fun keptEdit(prev: Screen, menu: Screen): Screen =
+        if (prev is Screen.Widgets && menu is Screen.Widgets && prev.edit != null && !deps.settings.lockWidgets) menu.copy(edit = prev.edit) else menu
 
     /**
      * [menu] with START's open prompt and draft of [prev] (the main menu rebuilt in place), on either kind of tab. The
@@ -1624,6 +1664,7 @@ class AppState(
     private fun menuFree(s: Screen): Boolean = s.isMainMenu && s.contextMenu == null && when (s) {
         is Screen.Systems -> s.search == null && s.layoutMenu == null
         is Screen.Games -> s.search == null && s.layoutMenu == null && !_panelOpen.value
+        is Screen.Widgets -> s.edit == null
         else -> false
     }
 
@@ -1710,6 +1751,7 @@ class AppState(
         is Screen.Games -> s.tabBar != null && menuTabs.let { tabs ->
             s.tabBar.categories != tabs.map { it.category } || tabs.firstOrNull { it.category == MenuCategory.GAMES }?.games !== s.entries
         }
+        is Screen.Widgets -> s.tabBar.categories != menuTabs.map { it.category }
         else -> false
     }
 
@@ -1717,7 +1759,8 @@ class AppState(
      * The row to show when the main menu [s] is rebuilt as [screen] in place; -1: [screen]'s tab's remembered row. A row
      * gone (an unpinned pin), the same index lands on the one after it; the tab gone (its last collection removed, the last
      * game), the fallback tab lands on its own remembered row, not the gone one's index. The Games tab keeps its game
-     * wherever the list now puts it; that game gone, the same row (the caller clamps it to the nearest).
+     * wherever the list now puts it; that game gone, the same row (the caller clamps it to the nearest). The Widgets page
+     * keeps its index.
      */
     private fun keptRow(s: Screen, screen: Screen): Int {
         if (s is Screen.Games || screen is Screen.Games) {
@@ -1725,6 +1768,7 @@ class AppState(
             val path = s.entries.getOrNull(_selection.value.index)?.game?.path
             return screen.entries.indexOfPath(path) ?: _selection.value.index
         }
+        if (s is Screen.Widgets || screen is Screen.Widgets) return if (s is Screen.Widgets && screen is Screen.Widgets) _selection.value.index else -1
         s as Screen.Systems; screen as Screen.Systems
         val highlighted = s.rows.getOrNull(_selection.value.index)
         val launched = if (screen.category == MenuCategory.HOME) homeLaunchedPin(highlighted, screen.rows) else null
@@ -1971,6 +2015,7 @@ class AppState(
     private fun tabRowOf(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
         is Screen.Systems -> if (s.menu != null || s.search != null || s.layoutMenu != null) null else s.tabs.map { it.category } to s.tab
         is Screen.Games -> s.tabBar?.takeIf { s.menu == null && s.search == null && s.layoutMenu == null }?.let { it.categories to it.index }
+        is Screen.Widgets -> s.tabBar.takeIf { s.edit == null }?.let { it.categories to it.index }
         else -> null
     }
 
@@ -1996,18 +2041,37 @@ class AppState(
         val page = when (val s = _screen.value) {
             is Screen.Systems -> {
                 if (s.tabs.getOrNull(index) == null) return null
-                if (s.tabs[index].category == MenuCategory.GAMES) tabScreen(s.tabs, index, s.hidden)
+                if (s.tabs[index].category.let { it == MenuCategory.GAMES || it == MenuCategory.WIDGETS }) tabScreen(s.tabs, index, s.hidden)
                 else s.copy(tab = index, menu = null, search = null)
             }
-            is Screen.Games -> {   // the Games tab: the tab beside it as the menu would show it now
-                val bar = s.tabBar ?: return null
-                val c = bar.categories.getOrNull(index) ?: return null
-                val tabs = menuTabs
-                tabScreen(tabs, tabs.indexOfFirst { it.category == c }.takeIf { it >= 0 } ?: return null, bar.hidden)
-            }
+            // The Games tab and the Widgets page: the tab beside it as the menu would show it now.
+            is Screen.Games -> s.tabBar?.let { besideTab(it, index) } ?: return null
+            is Screen.Widgets -> besideTab(s.tabBar, index) ?: return null
             else -> return null
         }
         return page to rememberedSelection(page)
+    }
+
+    /** [bar]'s tab [index] as the menu would show it now ([tabPage]); null when it is gone. */
+    private fun besideTab(bar: TabBar, index: Int): Screen? {
+        val c = bar.categories.getOrNull(index) ?: return null
+        val tabs = menuTabs
+        return tabScreen(tabs, tabs.indexOfFirst { it.category == c }.takeIf { it >= 0 } ?: return null, bar.hidden)
+    }
+
+    /**
+     * The menu moved to the second display ([on]) or back: the Widgets page leaves the row there or comes back to it;
+     * on it or its Add widget as it goes (a pick there would open the allow prompt on the other display), the menu lands
+     * on Home.
+     */
+    fun onMenuOnSecondChanged(on: Boolean) {
+        if (menuOnSecond == on) return
+        val shown = widgetsPageShown
+        menuOnSecond = on
+        if (widgetsPageShown == shown) return
+        val s = _screen.value
+        if ((s is Screen.Widgets || s is Screen.WidgetPicker) && !widgetsPageShown) showSystemsNow(MenuCategory.HOME)
+        else if (s.isMainMenu) swapMainRows()
     }
 
     /** A tap on a tab, or [switchTab]. Landing on Tools refreshes what its pages show. */
@@ -3551,7 +3615,7 @@ class AppState(
         switcher.cancelLoad()
         loader.cancel()
         if (loader.active) return   // a non-cancellable load (the library rescan) runs on and lands by itself
-        val first = menuTabs.firstOrNull()?.category ?: return
+        val first = menuTabs.firstOrNull { it.category != MenuCategory.WIDGETS }?.category ?: return   // never the Widgets page
         switcher.dropSwitcherReturn()   // Home over a game resumed from the switcher: Home, not the switcher, when it ends
         val s = _screen.value
         if (s is Screen.Switcher) switcher.closeSwitcher()
@@ -3816,6 +3880,8 @@ class AppState(
             is Screen.Games -> if (s.source == ListSource.Hidden) unhideSelected()
                 else if (styleOf(s) == MenuStyle.MINIMAL) launches.openMinimal(s) else launches.openGameRow(s, _selection.value.index)
             is Screen.Switcher -> switcher.onSwitcherButton(s, NxButton.A)
+            is Screen.Widgets -> Unit
+            is Screen.WidgetPicker -> widgetsUi?.pick(_selection.value.index)
             is Screen.Settings -> s.rows.getOrNull(_selection.value.index)?.let { row ->
                 val value = settingsContent.settingValue(row)
                 if (value != null) {
@@ -3829,7 +3895,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -4559,6 +4625,63 @@ class AppState(
         gridColumns = columns.coerceAtLeast(0)
     }
 
+    /** The Widgets page reports its grid's [columns]: the d-pad steps by its blocks, a new widget sizes by it. */
+    fun onWidgetColumns(columns: Int) {
+        widgetsUi?.onColumns(columns)
+    }
+
+    private fun openWidgetPicker() { widgetsUi?.openPicker() }
+
+    /** Add widget's open app laid out [columns] wide: the d-pad then steps by its widgets as placed there. */
+    fun onWidgetPickerColumns(columns: Int) { widgetsUi?.onPickerColumns(columns) }
+
+    /** [provider]'s columns and rows when added now: Add widget places and labels it by them. */
+    internal fun widgetFirstSize(provider: WidgetProvider): Pair<Int, Int> = widgetsUi?.firstSizeOf(provider) ?: firstSize(provider, 0)
+
+    /** The Widgets page's bottom-row hints. */
+    internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()
+
+    /** A long press on the Widgets page: Edit, widget [index] selected (null: on empty space, the ring as it was). */
+    fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }
+
+    /** A tap on the Widgets page's widget [index] that does not take touches: that widget selected. */
+    fun tapWidget(index: Int) { widgetsUi?.select(index) }
+
+    /** Whether the Widgets page's widget [index] takes touches now. */
+    internal fun widgetTakesTouches(index: Int): Boolean = widgetsUi?.takesTouches(index) == true
+
+    /** A tap on the Widgets page's floating Add widget button (Edit's). */
+    fun tapAddWidget() { widgetsUi?.addFromEdit() }
+
+    /** A tap on the Widgets page's Edit menu item [item] ([WIDGET_MENU]). */
+    fun pickWidgetMenuItem(item: Int) { widgetsUi?.pickMenuItem(item) }
+
+    /** Layouts → Widgets → Lock: the Widgets page's long press is left to the widgets, none of its own. */
+    internal val widgetsLocked: Boolean get() = deps.settings.lockWidgets
+
+    /** The platform's widget host the Widgets page draws with; null without one. */
+    internal val widgetHost: WidgetHost? get() = deps.widgets
+
+    /** A tap off the Widgets page's widgets (no widget selected; in Edit, the step it is in ends), or its menu dismissed. */
+    fun widgetEditDone() { widgetsUi?.done() }
+
+    /** The Widgets page's widget [index] dragged to [columns] and [rows]. */
+    fun resizeWidget(index: Int, columns: Int, rows: Int) { widgetsUi?.resizeTo(index, columns, rows) }
+
+    /** The Widgets page's widget at [from] dragged into [to]'s place. */
+    fun moveWidget(from: Int, to: Int) { widgetsUi?.moveTo(from, to) }
+
+    /** The remove button on the Widgets page's widget [index]. */
+    fun removeWidget(index: Int) { widgetsUi?.removeAt(index) }
+
+    /** [menu] as shown when the Widgets page opens from elsewhere: widgets the system dropped are gone from it first. */
+    private fun openedWidgets(prev: Screen, menu: Screen): Screen {
+        val widgets = widgetsUi
+        if (menu !is Screen.Widgets || prev is Screen.Widgets || widgets == null) return menu
+        widgets.onOpen()
+        return menu.copy(items = widgets.items())
+    }
+
     /** A game list's List, Minimal or vertical stack reports the items one screen shows: LEFT / RIGHT page by them ([pageMove]). */
     fun onPageRows(rows: Int) {
         pageRows = rows.coerceAtLeast(0)
@@ -4841,6 +4964,8 @@ class AppState(
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
         }
+        (_screen.value as? Screen.Widgets)?.let { if (widgetsUi?.onButton(it, button, repeat) == true) return }
+        if (_screen.value is Screen.WidgetPicker) { widgetsUi?.onPickerButton(button); return }
         if (filePicker?.onButton(_screen.value, button) == true) return
         (_screen.value as? Screen.EmulatorOptions)?.let { if (onEmulatorTouchButton(it, button)) return }
         if (emulatorSettings.onButton(_screen.value, button)) return
@@ -5059,6 +5184,10 @@ class AppState(
                 else if (s.menu != null) { if (!s.menu.busy) closeContextMenu(); true }
                 else if (s.pushed) { popHiddenTab(); true }
                 else false
+            // Edit's steps go back as the pad's B does: Menu, Move, Size and Handles to Browse, Browse out of Edit.
+            is Screen.Widgets -> if (s.edit != null) { widgetsUi?.onButton(s, NxButton.B, repeat = false); true }
+                else false
+            is Screen.WidgetPicker -> { widgetsUi?.pickerBack(); true }
             is Screen.Settings -> if (s.nameDraft != null) { _screen.value = s.copy(nameDraft = null); true } else if (s.confirmReset) { _screen.value = s.copy(confirmReset = false); true }
                 else if (s.confirmDriver != null) { _screen.value = s.copy(confirmDriver = null); true } else {   // Back keeps the settings
                 settingsUi.rememberSection(s.section, _selection.value)

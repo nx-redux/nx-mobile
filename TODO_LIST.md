@@ -1,5 +1,53 @@
 # TODO list
 
+## Widgets page (feat/widgets-page): checks and docs owed
+
+Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
+cancel, sizes, the loop, rotation. Not yet checked:
+
+- [ ] Fold (cover, inner, both ways round) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
+      grid centred; a widget wider than the grid is drawn at the grid's width and is its stored width again on the wider
+      screen; a rotation keeps the widgets and Edit's step.
+- [ ] Masonry: a narrow widget tucks in beside a taller one; the pad reaches every widget across a hole.
+- [ ] Touch-only device: nothing selected on opening; the first tap selects, the next goes to the widget (its buttons,
+      its own scrolling); a tap off the widgets selects none. With a pad: the ring starts on the first widget.
+- [ ] Touch Edit: a long press selects (the widget's own long-click takes nothing); the body drags to reorder, the page
+      scrolling near its top and bottom; left, right and bottom handles snap to cells, a left drag keeping the right
+      edge; ✕ removes; the floating + adds; a tap off ends the step. Known limit: a bottom-handle drag does not scroll
+      the page (the last widget on a short screen: use the pad's Size).
+- [ ] Pad Edit: Y enters, A opens Move / Size / Remove, X adds, B steps out; system Back the same.
+- [ ] Lock: long press and Y do nothing; a locked page with widgets has no hints row and no empty band; an empty locked
+      page still adds its first widget.
+- [ ] Button hints hidden (Layouts): no band under the widgets, the + sits at the bottom edge.
+- [ ] A pad skin on: the page between the skin's boxes, the pad's moves, Y's Edit.
+- [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to the last tab); back on
+      one screen, it returns; Add widget open at that moment closes.
+- [ ] Kids Mode: no page in a play window; Add widget left open in Parent mode closes.
+- [ ] Cancel at Android's allow prompt (Deny, Back) and at a setup screen: exported, and one only the system may start
+      (the host's route, on Android 14/15 and 16); an optional setup is skipped (Android 12+). Nothing added, the page as
+      it was, no stray ids (dumpsys appwidget, host 0x4E58).
+- [ ] A widget's app uninstalled: it leaves the page on the next open, nothing else lost; ids the list does not hold are
+      freed on opening.
+- [ ] A list widget (a calendar, an inbox): its own scrolling against the page's. A sideways swipe that starts on a
+      widget, selected or not: the tabs change, the widget takes no click.
+- [ ] The pager: live widgets while the page slides in from Home and from the last page; the neighbour's top row and
+      hints travel with it to and from the Widgets page and stay still between other tabs; Widgets and Home alone
+      (every other tab hidden), the top row there; Settings and back from the Widgets page: a clock still ticks.
+- [ ] Listening: stops in a game and in the background, returns; Visible → Hide stops it.
+- [ ] Add widget: a row per app (icon, name, count); a row opens in place, previews at their own proportions (five rows
+      at most); an app with widgets but no launcher entry (its name and icon); the pad's moves in an open panel against
+      where the tiles are drawn; the selected tile kept clear of the fades.
+- [ ] A responsive widget (Android 12+) told one size: its layout.
+- [ ] Reset to defaults in Layouts: the page off and unlocked, the widgets back when it is turned on. Auto Backup onto
+      another phone: the setting kept, the page empty.
+- [ ] Later: MENU / START on the page (hidden tabs, search); one widget host for the process; a size list for responsive
+      widgets; previewLayout previews; a bottom-handle drag that scrolls; stored widgets stay bound while the page is
+      hidden (their apps still get update broadcasts).
+- [ ] Docs: nx-redux-docs page for the Widgets page: Layouts → Widgets (Visible, Lock), where it sits (left of Home, right
+      past the last page), selecting and using a widget, Edit by pad and by touch, Add widget, its limits (not in Kids
+      Mode, not with the menu on the second display, per phone and not in Auto Backup), with screenshots.
+- [ ] Release note at release time: the Widgets page, off by default (Layouts → Widgets).
+
 ## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
 
 Checked on the Nova: a held L2 / R2 keeps jumping by letter.
