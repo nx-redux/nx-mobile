@@ -268,6 +268,8 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
         modifier.fillMaxSize().background(Color.Black)
             .pointerInput(screen.entries.size) {
                 var dx = 0f
+                // This finger's own travel: the release is judged on it, not on where a settling picture was caught.
+                var travel = 0f
                 val swipe = SWIPE_THRESHOLD.toPx()   // the same finger travel on every screen density
                 val fling = TAB_SWIPE_FLING_DP.dp.toPx()
                 val give = SWIPE_EDGE_GIVE.toPx()
@@ -287,13 +289,14 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                     detectHorizontalDragGestures(
                         onDragStart = {
                             tracker.resetTracking()
+                            travel = 0f
                             // A picture still settling is taken from where it is on screen.
                             dx = switcherSwipeDragFor(offset.value, hasPrevious(), hasNext(), give)
                             scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.stop() }
                         },
                         onDragEnd = {
                             val velocity = tracker.calculateVelocity().x
-                            val step = switcherSwipeStep(dx, velocity, swipe, fling, hasPrevious(), hasNext())
+                            val step = switcherSwipeStep(travel, velocity, swipe, fling, hasPrevious(), hasNext())
                             if (step == 0) {
                                 // The picture's own speed: the finger's, slowed as the resistance slows it past an end.
                                 val slope = swipeRubberSlope(dx, if (hasNext()) Float.NEGATIVE_INFINITY else 0f, if (hasPrevious()) Float.POSITIVE_INFINITY else 0f, give)
@@ -310,6 +313,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                     ) { change, amount ->
                         tracker.addPointerInputChange(change)
                         dx += amount
+                        travel += amount
                         val shift = switcherSwipeShift(dx, hasPrevious(), hasNext(), give)
                         scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(shift) }
                     }

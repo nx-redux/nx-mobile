@@ -40,7 +40,7 @@ internal class NxOverlayEnter(val scrim: Animatable<Float, *>, val panel: Animat
 
 /**
  * The enter of a scrim and its panel: the scrim fades in (linear), the panel fades and grows from
- * [NX_OVERLAY_SCALE_FROM] over [panelMs] ([NxMenuEasing]). There is no exit: the callers stop composing the overlay.
+ * [NX_OVERLAY_SCALE_FROM] over [panelMs] ([NxMenuEasing]). The exit is its host's ([NxOverlayExit]).
  */
 @Composable
 internal fun rememberOverlayEnter(panelMs: Int = NX_OVERLAY_PANEL_MS): NxOverlayEnter {

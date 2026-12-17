@@ -5,14 +5,17 @@ import org.junit.Test
 
 class NoticeInGameTest {
     @Test fun overTheRunningGameItIsTheInGameNotice() =
-        assertEquals(true, noticeInGame(overlayUp = true, menuOpen = false, leaving = false))
+        assertEquals(true, noticeInGame(overlayUp = true, shown = true, menuOpen = false, leaving = false))
 
     @Test fun underTheOpenMenuItWouldBeHidden() =
-        assertEquals(false, noticeInGame(overlayUp = true, menuOpen = true, leaving = false))
+        assertEquals(false, noticeInGame(overlayUp = true, shown = true, menuOpen = true, leaving = false))
 
     @Test fun beforeTheGameViewThereIsNoOverlay() =
-        assertEquals(false, noticeInGame(overlayUp = false, menuOpen = false, leaving = false))
+        assertEquals(false, noticeInGame(overlayUp = false, shown = true, menuOpen = false, leaving = false))
 
     @Test fun aScreenAboutToGoWouldTakeItAlong() =
-        assertEquals(false, noticeInGame(overlayUp = true, menuOpen = false, leaving = true))
+        assertEquals(false, noticeInGame(overlayUp = true, shown = true, menuOpen = false, leaving = true))
+
+    @Test fun behindAnotherAppItWouldNotBeSeen() =
+        assertEquals(false, noticeInGame(overlayUp = true, shown = false, menuOpen = false, leaving = false))
 }

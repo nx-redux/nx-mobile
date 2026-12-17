@@ -2146,7 +2146,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 val keep = SaveSession.readFresh(QUIT_SETTINGS_REFRESH_MS, refresh = { CoroutineScope(Dispatchers.IO).async { Prefs.refreshGame() }.await() }) { settings.saveOnQuit }
                 // A large state takes seconds to write: past the wait the frozen menu says so. Stopped at the finish, so it
                 // never comes up over a screen already leaving; one already up stays to the end.
-                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
+                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
                 val saving = wait?.let { lifecycleScope.launch { delay(it); menu.showQuitSaving() } }
                 saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = { saving?.cancel(); finish() })
             }
@@ -2436,7 +2436,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
      */
     override fun toast(msg: String): android.widget.Toast? {
-        if (noticeInGame(overlayUp = notificationsView != null, menuOpen = menuOpen, leaving = quitting || isFinishing)) {
+        if (noticeInGame(overlayUp = notificationsView != null, shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), menuOpen = menuOpen, leaving = quitting || isFinishing)) {
             notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
             publishNotifications()
             return null
@@ -2902,7 +2902,7 @@ internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: 
     if (chosen && menuOpen && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
 
 /**
- * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the menu is
- * not over it ([menuOpen]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
+ * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the screen is
+ * in view ([shown]), the menu is not over it ([menuOpen]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
  */
-internal fun noticeInGame(overlayUp: Boolean, menuOpen: Boolean, leaving: Boolean): Boolean = overlayUp && !menuOpen && !leaving
+internal fun noticeInGame(overlayUp: Boolean, shown: Boolean, menuOpen: Boolean, leaving: Boolean): Boolean = overlayUp && shown && !menuOpen && !leaving
