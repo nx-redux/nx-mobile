@@ -206,11 +206,19 @@ class AndroidWidgetHost(
         return app
     }
 
-    /** Never makes the host to stop it; both ways only act on a change. */
+    /**
+     * Never makes the host to stop it; both ways only act on a change. A start the system refuses (its pending updates
+     * too large to send) leaves it not listening, so the next start tries again.
+     */
     override fun setListening(on: Boolean) {
         if (on == listening || (!on && !hostLazy.isInitialized())) return
-        listening = on
-        if (on) { apps.clear(); host.startListening() } else host.stopListening()
+        if (on) {
+            apps.clear()
+            listening = runCatching { host.startListening() }.isSuccess
+        } else {
+            listening = false
+            host.stopListening()
+        }
     }
 
     /** The widget's own view (its loading or error view while its app has none to give), told its size when that changes. */
