@@ -4623,6 +4623,15 @@ class AppState(
     /** A long press on the Widgets page: Edit, the ring on widget [index] (null: on empty space). */
     fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }
 
+    /** A tap on the Widgets page's cell [index] in Edit: its menu, or Add widget on the Add tile. */
+    fun tapWidget(index: Int) { widgetsUi?.editTap(index) }
+
+    /** A tap on the Widgets page's Edit menu item [item] ([WIDGET_MENU]). */
+    fun pickWidgetMenuItem(item: Int) { widgetsUi?.pickMenuItem(item) }
+
+    /** The platform's widget host the Widgets page draws with; null without one. */
+    internal val widgetHost: WidgetHost? get() = deps.widgets
+
     /** A touch edit of the Widgets page's selected widget in Edit. */
     fun editWidget(action: WidgetAction) { widgetsUi?.editAction(action) }
 

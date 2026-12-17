@@ -778,7 +778,10 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
-                is Screen.Widgets -> WidgetsPage(state, s, selection)
+                is Screen.Widgets -> {
+                    WidgetsPage(state, s, selection)
+                    s.menu?.let { MenuOverlay(state, it) }
+                }
                 // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
                 // line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(

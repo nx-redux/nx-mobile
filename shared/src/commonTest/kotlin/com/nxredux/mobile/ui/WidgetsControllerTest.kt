@@ -253,6 +253,63 @@ class WidgetsControllerTest {
         assertEquals(0, st.ring())
     }
 
+    @Test fun taps_in_edit_open_a_widgets_menu_and_pick_from_it() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val host = hostFor(*items)
+        val st = state(settingsWith(*items), host)
+        st.openPage()
+        st.tapWidget(1)
+        assertNull(st.page().edit)   // outside Edit a tap is the widget's own
+        st.longPressWidget(null)
+        st.tapWidget(1)
+        assertEquals(WidgetEdit.Menu(0), st.page().edit)
+        assertEquals(1, st.ring())
+        st.pickWidgetMenuItem(1)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        st.editWidget(WidgetAction.DONE)
+        st.tapWidget(2)
+        st.pickWidgetMenuItem(0)
+        assertEquals(WidgetEdit.Move, st.page().edit)
+        st.editWidget(WidgetAction.MOVE_EARLIER)
+        assertEquals(listOf(1, 3, 2), st.ids())
+        st.editWidget(WidgetAction.DONE)
+        st.tapWidget(0)
+        st.pickWidgetMenuItem(2)
+        assertEquals(listOf(3, 2), st.ids())
+        assertEquals(listOf(1), host.removed)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        st.pickWidgetMenuItem(2)   // no menu open: nothing
+        assertEquals(listOf(3, 2), st.ids())
+    }
+
+    @Test fun a_tap_on_the_add_tile_opens_add() = runTest {
+        val settings = MemorySettings().apply { showWidgetsPage = true; widgetList = WidgetList.encode(listOf(w(1))) }
+        var adds = 0
+        val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0), listOf(w(1))))
+        val selection = MutableStateFlow(ListSelection(0, 1))
+        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection) { adds++ }
+        c.enterEdit(0)
+        c.editTap(1)
+        assertEquals(1, adds)
+        assertEquals(WidgetEdit.Browse, (screen.value as Screen.Widgets).edit)
+    }
+
+    @Test fun a_long_press_on_the_tab_row_offers_the_hidden_tabs() = runTest {
+        val items = arrayOf(w(1))
+        val settings = settingsWith(*items).apply { showConsolesTab = false }
+        val st = state(settings, hostFor(*items))
+        st.openPage()
+        st.openTabMenu()
+        assertEquals(listOf(ContextKind.OPEN_CONSOLES), st.page().menu?.items?.map { it.kind })
+        st.press(NxButton.L1)
+        st.page()   // the menu takes the press: no page change under it
+        st.press(NxButton.B)
+        assertNull(st.page().menu)
+        st.press(NxButton.Y)
+        st.openTabMenu()
+        assertNull(st.page().menu)   // none in Edit
+    }
+
     @Test fun empty_page_a_opens_add() = runTest {
         val settings = MemorySettings().apply { showWidgetsPage = true }
         var adds = 0

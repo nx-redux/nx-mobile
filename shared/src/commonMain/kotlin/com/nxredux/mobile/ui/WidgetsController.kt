@@ -107,18 +107,14 @@ internal class WidgetsController(
             WidgetEdit.Browse -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
                     widgetStep(widgetPageCells(s.items, columns, editing = true), at, button)?.let { selection.value = selection.value.copy(index = it) }
-                NxButton.A -> if (at >= s.items.size) onAdd() else screen.value = s.copy(edit = WidgetEdit.Menu(0))
+                NxButton.A -> openCell(s, at)
                 NxButton.B -> leaveEdit(s)
                 else -> Unit
             }
             is WidgetEdit.Menu -> when (button) {
                 NxButton.UP -> screen.value = s.copy(edit = WidgetEdit.Menu((edit.item - 1).mod(WIDGET_MENU.size)))
                 NxButton.DOWN -> screen.value = s.copy(edit = WidgetEdit.Menu((edit.item + 1).mod(WIDGET_MENU.size)))
-                NxButton.A -> when (edit.item) {
-                    0 -> screen.value = s.copy(edit = WidgetEdit.Move)
-                    1 -> screen.value = s.copy(edit = WidgetEdit.Size)
-                    else -> remove(s)
-                }
+                NxButton.A -> menuPick(s, edit.item)
                 NxButton.B -> screen.value = s.copy(edit = WidgetEdit.Browse)
                 else -> Unit
             }
@@ -148,6 +144,20 @@ internal class WidgetsController(
         selection.value = ListSelection(index ?: selection.value.index, count).clampedTo(count)
     }
 
+    /** A tap on cell [index] in Edit's Browse step: the ring on it, then as A there (a widget's menu, or Add widget). */
+    fun editTap(index: Int) {
+        val s = screen.value as? Screen.Widgets ?: return
+        if (s.edit != WidgetEdit.Browse) return
+        selection.value = selection.value.copy(index = index)
+        openCell(s, index)
+    }
+
+    /** A tap on the open Edit menu's [item]: as A on it. */
+    fun pickMenuItem(item: Int) {
+        val s = screen.value as? Screen.Widgets ?: return
+        if (s.edit is WidgetEdit.Menu) menuPick(s, item)
+    }
+
     fun editAction(action: WidgetAction) {
         val s = screen.value as? Screen.Widgets ?: return
         if (s.edit == null) return
@@ -173,6 +183,16 @@ internal class WidgetsController(
         WidgetEdit.Browse -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
         WidgetEdit.Move, WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"))
+    }
+
+    private fun openCell(s: Screen.Widgets, at: Int) {
+        if (at >= s.items.size) onAdd() else screen.value = s.copy(edit = WidgetEdit.Menu(0))
+    }
+
+    private fun menuPick(s: Screen.Widgets, item: Int) = when (item) {
+        0 -> screen.value = s.copy(edit = WidgetEdit.Move)
+        1 -> screen.value = s.copy(edit = WidgetEdit.Size)
+        else -> remove(s)
     }
 
     private fun leaveEdit(s: Screen.Widgets) {

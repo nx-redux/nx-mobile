@@ -140,9 +140,10 @@ sealed interface Screen {
     data class Games(val source: ListSource, val entries: List<Listed>, val menu: ContextMenu? = null, val search: String? = null, val layoutMenu: LayoutPanelItem? = null, val tabBar: TabBar? = null) : Screen
     /**
      * The main menu's Widgets page (Layouts → Widgets page), a tab of its own under the tab row ([tabBar]), as the Games
-     * tab is: [items] its widgets in order; [edit] what the pad is changing, null while browsing.
+     * tab is: [items] its widgets in order; [edit] what the pad is changing, null while browsing; [menu] the hidden-tab
+     * menu a long press on the tab row opens.
      */
-    data class Widgets(val tabBar: TabBar, val items: List<PlacedWidget> = emptyList(), val edit: WidgetEdit? = null) : Screen
+    data class Widgets(val tabBar: TabBar, val items: List<PlacedWidget> = emptyList(), val edit: WidgetEdit? = null, val menu: ContextMenu? = null) : Screen
     /**
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
      * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT.
