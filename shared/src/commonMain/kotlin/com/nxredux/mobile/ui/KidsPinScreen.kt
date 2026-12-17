@@ -4,8 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +36,7 @@ import com.nxredux.mobile.kids.PinPurpose
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.nxHighlight
+import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.min
@@ -147,9 +146,8 @@ private fun PinKeyButton(k: PinKey, lit: Boolean, size: Dp, onTap: () -> Unit) {
         PinKey.Enter -> "Enter"
     }
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size / 4))
-            .then(if (lit) Modifier.background(nxHighlight()) else Modifier.background(colors.inkEdge))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap),
+        Modifier.size(size).clip(RoundedCornerShape(size / 4)).nxPress(onTap)
+            .then(if (lit) Modifier.background(nxHighlight()) else Modifier.background(colors.inkEdge)),
         contentAlignment = Alignment.Center,
     ) {
         val digit = k is PinKey.Digit

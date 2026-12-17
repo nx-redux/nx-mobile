@@ -57,6 +57,7 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.rememberAppIcon
 import com.nxredux.mobile.ui.nx.tilePlate
+import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.floor
@@ -206,8 +207,7 @@ private fun KidsLockButton(lit: Boolean, onTap: () -> Unit, modifier: Modifier) 
     val colors = LocalNxColors.current
     val content = if (lit) colors.onAccent else colors.hint
     Row(
-        modifier.clip(RoundedCornerShape(50)).then(if (lit) Modifier.background(nxHighlight()) else Modifier)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
+        modifier.clip(RoundedCornerShape(50)).nxPress(onTap).then(if (lit) Modifier.background(nxHighlight()) else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nxredux.mobile.ui.nx.nxHighlight
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -64,6 +63,7 @@ import com.nxredux.mobile.ui.nx.NxSettingEvent
 import com.nxredux.mobile.ui.nx.NxSettingsList
 import com.nxredux.mobile.ui.nx.NxSignInPrompt
 import com.nxredux.mobile.ui.nx.NxTextPrompt
+import com.nxredux.mobile.ui.nx.nxPress
 
 /**
  * An onboarding step ([Screen.Onboarding]) as Settings' rows block: the step count its crumb, its headline and lines, its
@@ -257,7 +257,7 @@ internal fun SetupButtons(
             // the others keep their whole words.
             Box(
                 (if (main) Modifier.weight(1f, fill = false) else Modifier)
-                    .heightIn(min = SETUP_BUTTON_TAP).clickable { onSelect(index); onOpen(index) },
+                    .heightIn(min = SETUP_BUTTON_TAP).nxPress { onSelect(index); onOpen(index) },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val ink = if (main) colors.onAccent else colors.listText

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +69,7 @@ import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.tabSwipe
+import com.nxredux.mobile.ui.nx.nxPress
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetCell
@@ -311,7 +311,7 @@ private fun BoxScope.EditHandle(part: DragPart, modifier: Modifier) {
 private fun BoxScope.RemoveButton(onTap: () -> Unit) {
     val colors = LocalNxColors.current
     Box(
-        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).size(REMOVE_TOUCH).clickable(onClick = onTap),
+        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).size(REMOVE_TOUCH).nxPress(onTap),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(REMOVE_DOT).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
@@ -324,7 +324,7 @@ private fun BoxScope.RemoveButton(onTap: () -> Unit) {
 @Composable
 private fun AddWidgetButton(onTap: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
-    Box(modifier.size(ADD_BUTTON).clip(CircleShape).background(colors.accent).clickable(onClick = onTap), contentAlignment = Alignment.Center) {
+    Box(modifier.size(ADD_BUTTON).clip(CircleShape).nxPress(onTap).background(colors.accent), contentAlignment = Alignment.Center) {
         Text("+", color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText() * 2, maxLines = 1)
     }
 }

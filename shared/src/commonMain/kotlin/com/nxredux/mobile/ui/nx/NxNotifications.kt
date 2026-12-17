@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -200,7 +199,7 @@ private fun NoticeButton(word: String, size: androidx.compose.ui.unit.TextUnit, 
     Text(
         word, color = if (primary) colors.onAccent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
         fontSize = size, maxLines = 1,
-        modifier = ground.clip(NotificationShape).clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 5.dp),
+        modifier = Modifier.clip(NotificationShape).nxPress(onTap).then(ground).padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }
 
