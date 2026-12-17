@@ -28,6 +28,7 @@ class RestoreRulesTest {
     fun widget_ids_stay_on_their_phone_the_page_setting_does_not() {
         assertTrue("widget_list" in RestoreRules.PER_PHONE_KEYS)
         assertFalse("show_widgets_page" in RestoreRules.PER_PHONE_KEYS)
+        assertFalse("lock_widgets" in RestoreRules.PER_PHONE_KEYS)
     }
 
     @Test

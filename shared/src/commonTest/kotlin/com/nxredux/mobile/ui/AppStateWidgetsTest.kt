@@ -194,7 +194,7 @@ class AppStateWidgetsTest {
         val laid = on()
         val viaTools = state(laid)
         viaTools.onButton(NxButton.L1); viaTools.onButton(NxButton.L1)
-        viaTools.openSettings(SettingsSection.MAIN_MENU)
+        viaTools.openSettings(SettingsSection.LAYOUT_WIDGETS)
         viaTools.select(assertIs<Screen.Settings>(viaTools.screen.value).rows.indexOfFirst { it.kind == SettingsKind.WIDGETS_PAGE })
         viaTools.onButton(NxButton.A)
         assertFalse(laid.showWidgetsPage)
@@ -280,33 +280,71 @@ class AppStateWidgetsTest {
         assertEquals(stored, settings.widgetList)
     }
 
-    @Test fun layouts_lists_widgets_page_as_a_row_not_a_tab_group() = runTest {
-        val settings = MemorySettings()
+    @Test fun reset_to_defaults_unlocks() = runTest {
+        val settings = on().apply { lockWidgets = true }
         val st = state(settings)
         st.openSettings(SettingsSection.MAIN_MENU)
+        st.select(assertIs<Screen.Settings>(st.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESET_DEFAULTS })
+        st.onButton(NxButton.A); st.onButton(NxButton.A)   // asks, then Reset
+        assertFalse(settings.lockWidgets)
+    }
+
+    @Test fun layouts_has_a_widgets_group_with_visible_and_lock() = runTest {
+        val settings = MemorySettings()
+        val st = state(settings)
         fun rows() = assertIs<Screen.Settings>(st.screen.value).rows
+        fun group(): SettingsRow {
+            st.openSettings(SettingsSection.MAIN_MENU)
+            return rows().first { it.kind == SettingsKind.LAYOUT_WIDGETS }
+        }
+        st.openSettings(SettingsSection.MAIN_MENU)
         assertEquals(
-            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Widgets page", "Every page"),
+            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Widgets", "Every page"),
             rows().map { it.label }.take(8),
         )
-        val at = rows().indexOfFirst { it.kind == SettingsKind.WIDGETS_PAGE }
-        assertEquals(SettingsRow(SettingsKind.WIDGETS_PAGE, "Widgets page", "Off"), rows()[at])
-        assertTrue(settingsNxRow(rows()[at]).cycleable)
+        assertEquals(SettingsRow(SettingsKind.LAYOUT_WIDGETS, "Widgets", "Hidden"), group())
+        assertTrue(rows().none { it.kind == SettingsKind.WIDGETS_PAGE })   // its Visible row is on the group's page
         assertTrue(SettingsSection.entries.none { it.tab == MenuCategory.WIDGETS })
-        st.select(at); st.onButton(NxButton.A)
+        assertEquals(SettingsSection.MAIN_MENU, SettingsSection.LAYOUT_WIDGETS.parent)
+        settings.showWidgetsPage = true
+        assertEquals("Shown", group().secondary)
+        settings.lockWidgets = true
+        assertEquals("Locked", group().secondary)
+        settings.showWidgetsPage = false
+        assertEquals("Hidden", group().secondary)   // hidden says so, locked or not
+
+        st.select(rows().indexOfFirst { it.kind == SettingsKind.LAYOUT_WIDGETS }); st.onButton(NxButton.A)
+        val page = assertIs<Screen.Settings>(st.screen.value)
+        assertEquals(SettingsSection.LAYOUT_WIDGETS, page.section)
+        assertEquals(listOf(SettingsRow(SettingsKind.WIDGETS_PAGE, "Visible", "Hide"), SettingsRow(SettingsKind.LOCK_WIDGETS, "Lock", "On")), page.rows)
+        assertTrue(page.rows.all { settingsNxRow(it).cycleable })
+        assertEquals(listOf(SettingChoices(listOf("Hide", "Show"), 0), SettingChoices(listOf("Off", "On"), 1)), page.choices)
+        st.select(1); st.onButton(NxButton.A)
+        assertFalse(settings.lockWidgets)
+        assertEquals("Off", rows()[1].secondary)
+
+        val noHost = state(MemorySettings(), widgets = null)
+        noHost.openSettings(SettingsSection.MAIN_MENU)
+        assertTrue(assertIs<Screen.Settings>(noHost.screen.value).rows.none { it.kind == SettingsKind.LAYOUT_WIDGETS })
+    }
+
+    @Test fun visible_shows_and_hides_the_page() = runTest {
+        val settings = MemorySettings()
+        val st = state(settings)
+        st.openSettings(SettingsSection.LAYOUT_WIDGETS)
+        fun rows() = assertIs<Screen.Settings>(st.screen.value).rows
+        st.select(rows().indexOfFirst { it.kind == SettingsKind.WIDGETS_PAGE }); st.onButton(NxButton.A)
         assertTrue(settings.showWidgetsPage)
-        assertEquals("On", rows()[at].secondary)
+        assertEquals("Show", rows()[0].secondary)
         st.backToMenu()
         assertEquals(MenuCategory.WIDGETS, st.tabs().first())
         assertEquals(MenuCategory.HOME, st.tab())
-    }
 
-    @Test fun without_a_widget_host_layouts_has_no_widgets_page_row() = runTest {
-        val st = state(MemorySettings(), widgets = null)
-        st.openSettings(SettingsSection.MAIN_MENU)
-        assertTrue(assertIs<Screen.Settings>(st.screen.value).rows.none { it.kind == SettingsKind.WIDGETS_PAGE })
-        val withHost = state(MemorySettings())
-        withHost.openSettings(SettingsSection.MAIN_MENU)
-        assertTrue(assertIs<Screen.Settings>(withHost.screen.value).rows.any { it.kind == SettingsKind.WIDGETS_PAGE })
+        st.openSettings(SettingsSection.LAYOUT_WIDGETS)
+        st.select(0); st.onButton(NxButton.A)
+        assertFalse(settings.showWidgetsPage)
+        assertEquals("Hide", rows()[0].secondary)
+        st.backToMenu()
+        assertFalse(MenuCategory.WIDGETS in st.tabs())
     }
 }

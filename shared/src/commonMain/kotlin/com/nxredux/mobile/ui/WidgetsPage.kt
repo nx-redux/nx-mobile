@@ -167,16 +167,18 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
 /**
  * The widgets where [widgetPageCells] flows them (the pad's own blocks), on the page inset, scrolling under the standard
  * fade. Only the page showing draws live widgets; a neighbour draws plain cards in their cells, so each widget has one
- * view. [ring]: the selection's ring shows, its widget kept in view. A long press anywhere enters Edit; in Edit a tap
- * off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the Add widget button. A
- * widget being dragged ([WidgetDrags]) is drawn where the drag has it, above the others, the rest flowing under it.
+ * view. [ring]: the selection's ring shows, its widget kept in view. A long press anywhere enters Edit (locked, nothing:
+ * the touch is the widget's); in Edit a tap off the widgets ends the step it is in, and a long press does nothing.
+ * Nothing to show: the Add widget button. A widget being dragged ([WidgetDrags]) is drawn where the drag has it, above
+ * the others, the rest flowing under it.
  */
 @Composable
 private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, ring: Boolean, modifier: Modifier) {
     val editing = s.edit != null
     val inEdit by rememberUpdatedState(editing)
-    val page = modifier.pointerInput(state) {
-        detectTapGestures(onTap = { if (inEdit) state.widgetEditDone() }, onLongPress = { if (!inEdit) state.longPressWidget(null) })
+    val locked = state.widgetsLocked   // read again as the page recomposes on its way back from Layouts
+    val page = modifier.pointerInput(state, locked) {
+        detectTapGestures(onTap = { if (inEdit) state.widgetEditDone() }, onLongPress = if (locked) null else { _ -> if (!inEdit) state.longPressWidget(null) })
     }
     BoxWithConstraints(page) {
         val showing = LocalPageView.current == PageView.SHOWING
@@ -291,7 +293,7 @@ private fun WidgetBlock(
         Modifier.zIndex(if (lit && edit != null) 1f else 0f).bringIntoViewRequester(inView).homeFrame(lit, WIDGET_CORNER, bare = edit == null)
             .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, WIDGET_SHAPE, clip = false) else Modifier)
             .then(
-                if (showing && item != null) Modifier.longPressOver(id, active = { step == null }, onLongPress = { state.longPressWidget(at) }, drags)
+                if (showing && item != null) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
                 else Modifier,
             ),
     ) {

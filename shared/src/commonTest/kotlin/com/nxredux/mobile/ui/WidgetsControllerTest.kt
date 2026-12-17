@@ -15,6 +15,7 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetList
+import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.WidgetWidth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -479,7 +480,7 @@ class WidgetsControllerTest {
         st.press(NxButton.L1, NxButton.R1)
         assertEquals(emptyList(), offHost.listeningCalls)   // off at start-up: never asked
 
-        st.openSettings(SettingsSection.MAIN_MENU)
+        st.openSettings(SettingsSection.LAYOUT_WIDGETS)
         st.select(assertIs<Screen.Settings>(st.screen.value).rows.indexOfFirst { it.kind == SettingsKind.WIDGETS_PAGE })
         st.press(NxButton.A)
         assertTrue(off.showWidgetsPage)
@@ -496,5 +497,45 @@ class WidgetsControllerTest {
         started.press(NxButton.A, NxButton.A)   // asks, then Reset
         assertEquals(listOf(true, false), onHost.listeningCalls)
         assertTrue(!onHost.listening)
+    }
+
+    @Test fun a_locked_page_cannot_enter_edit() = runTest {
+        val items = arrayOf(w(1), w(2))
+        val launcher = Launcher()
+        val settings = settingsWith(*items).apply { lockWidgets = true }
+        val st = state(settings, hostFor(*items), launcher)
+        st.openPage()
+        st.press(NxButton.Y)
+        assertNull(st.page().edit)
+        st.longPressWidget(1)
+        assertNull(st.page().edit)
+        st.longPressWidget(null)
+        assertNull(st.page().edit)
+        assertEquals(listOf(Hint(NxButton.A, "Open")), st.widgetHints(st.page()))
+        st.press(NxButton.A)
+        assertEquals(listOf("app.1"), launcher.launched)
+        st.press(NxButton.RIGHT); assertEquals(1, st.ring())
+
+        // Locked while in Edit: the page leaves it.
+        settings.lockWidgets = false
+        st.press(NxButton.Y)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        settings.lockWidgets = true
+        st.onForeground()
+        assertNull(st.page().edit)
+    }
+
+    @Test fun an_empty_locked_page_can_still_add() = runTest {
+        val clock = WidgetProvider("com.clock/.Clock", "com.clock", "Clock", "Clock", 60f, 40f)
+        val settings = MemorySettings().apply { showWidgetsPage = true; lockWidgets = true }
+        val st = state(settings, FakeWidgetHost(providers = listOf(clock)).apply { nextAdd = 42 })
+        st.openPage()
+        assertEquals(listOf(Hint(NxButton.A, "Add widget")), st.widgetHints(st.page()))
+        st.press(NxButton.A)
+        assertIs<Screen.WidgetPicker>(st.screen.value)
+        st.press(NxButton.A, NxButton.DOWN, NxButton.A)   // Clock's row, then its widget
+        assertEquals(listOf(42), st.ids())
+        assertNull(st.page().edit)
+        assertEquals(0, st.ring())
     }
 }

@@ -1621,9 +1621,12 @@ class AppState(
         if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updaterOnMainMenu()
     }
 
-    /** [menu] with the Edit step of [prev] when both are the Widgets page (a rebuild in place), so a refresh never ends it. */
+    /**
+     * [menu] with the Edit step of [prev] when both are the Widgets page (a rebuild in place), so a refresh never ends it;
+     * locked meanwhile ([AppSettings.lockWidgets]), it ends.
+     */
     private fun keptEdit(prev: Screen, menu: Screen): Screen =
-        if (prev is Screen.Widgets && menu is Screen.Widgets && prev.edit != null) menu.copy(edit = prev.edit) else menu
+        if (prev is Screen.Widgets && menu is Screen.Widgets && prev.edit != null && !deps.settings.lockWidgets) menu.copy(edit = prev.edit) else menu
 
     /**
      * [menu] with START's open prompt and draft of [prev] (the main menu rebuilt in place), on either kind of tab. The
@@ -3891,7 +3894,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -4645,6 +4648,9 @@ class AppState(
 
     /** A tap on the Widgets page's Edit menu item [item] ([WIDGET_MENU]). */
     fun pickWidgetMenuItem(item: Int) { widgetsUi?.pickMenuItem(item) }
+
+    /** Layouts → Widgets → Lock: the Widgets page's long press is left to the widgets, none of its own. */
+    internal val widgetsLocked: Boolean get() = deps.settings.lockWidgets
 
     /** The platform's widget host the Widgets page draws with; null without one. */
     internal val widgetHost: WidgetHost? get() = deps.widgets

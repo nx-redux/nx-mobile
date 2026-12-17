@@ -145,7 +145,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-    SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
+    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
     SettingsKind.TAB_SHOWN -> quiet(
         "The ${row.category?.label ?: "tab"} tab in the tab row",
         "Hide takes the tab out of the tab row. A hidden tab is still one press away: MENU on any main menu item offers " +
@@ -206,6 +206,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.GRID_ART -> quiet("What each game shows in the Grid", "What each game shows in the Grid. Landscape tiles are two squares wide.")
     SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
     SettingsKind.WIDGETS_PAGE -> quiet("A page for Android widgets, to the left of Home. Widgets come from the apps installed on this device.")
+    SettingsKind.LOCK_WIDGETS -> quiet("Long-press and Y no longer open Edit, so widgets can't be moved, resized or removed by accident.")
     SettingsKind.LAYOUT_OPTIONS -> SettingText(
         "The Layout icon on menu tabs and game lists",
         "The Layout icon opens a dropdown of every layout for the current tab or game list; picking one updates Settings → Layouts. Hidden, " +

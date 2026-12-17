@@ -16,8 +16,8 @@ import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.NxButton
 
 enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, UNASSIGNED, EMULATORS, DEFAULTS, DEFAULT_TAG, PAD_SKIN, PAD_THEME, MENU_STYLE, GAME_LIST_STYLE, MENU_ORIENTATION, GAME_LIST_ORIENTATION, CONTROLLER_ART, TAB_SHOWN, SHELF_SHOWN, HINT_SHOWN, LIST_ART, HOME_LIST_ART, HOME_GRID_ART, HOME_CAROUSEL_ART, HOME_CAROUSEL_BACKDROP, CAROUSEL_ART, GRID_ART, GAME_LIST_BACKDROP, LAYOUT_OPTIONS, ACHIEVEMENTS_PANEL, PAGE_TITLE, BUTTON_HINTS, HOME_STATS, SWITCHER_LAYOUT, PAD_VIBRATION, GAME_RUMBLE, ACCENT, SECONDARY_ACCENT, INFO, HOME_SCREEN, ANDROID_GAMES, COPY_INFO, BUTTON_LAYOUT, BUTTON_LAYOUT_CONSOLE, BUTTON_LAYOUT_ORIENTATION, BUTTON_LAYOUT_WII_PAD, BUTTON_LAYOUT_N3DS_PAD, BUTTON_LAYOUT_SEGA_PAD, BUTTON_LAYOUT_RESET, DEBUG_LOG, CLEAR_LINK_ROMS, CLEAR_DOWNLOAD_PLAY, CABLE_LINK_DELAY, CABLE_LINK_DELAY_OVERLAY, SECOND_SCREEN_ENABLE, BOTTOM_SCREEN, PAUSE_UNFOCUSED, SCREEN_CARE, SAVE_ON_QUIT, A_RESUMES, DOWNLOAD_PLAY, GPU_DRIVER, SAVES, SAVE_FORMAT, STATE_FORMAT, EXTRACTED_NAME, EXPORT_SAVES, IMPORT_SAVES, IMPORT_FOLDER, IMPORT_ZIP, IMPORT_RETROARCH, IMPORT_DONE, IMPORT_BIOS, IMPORT_BIOS_FOLDER, IMPORT_BIOS_FILES, IMPORT_BIOS_ZIP, IMPORT_BIOS_RETROARCH, RESET_DEFAULTS, ALL_FILES, MIC_ACCESS, APP_UPDATE, KEYBOARD,
-    // Layouts → Widgets page: On / Off.
-    WIDGETS_PAGE,
+    // Layouts → Widgets: the group's row, its Visible (Show / Hide) and its Lock (On / Off).
+    LAYOUT_WIDGETS, WIDGETS_PAGE, LOCK_WIDGETS,
     // Game Settings: the game's own badge ([GameBadgeEditor]).
     GAME_BADGE,
     // Controls -> Shortcuts: its opener, an action's press-to-bind row, a touch button's action.
@@ -64,17 +64,19 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     // An import's results; Done and B go back to Saves ([AppState.leaveSubPage]), past Import saves.
     IMPORT_RESULT("Import results", IMPORT_SAVES),
     IMPORT_BIOS("Import BIOS", LIBRARY, SettingsKind.IMPORT_BIOS),
-    // Layouts' groups: a tab's options (Games' are every game list's), the top row's, the bottom row's hints, the Game Switcher's.
+    // Layouts' groups: a tab's options (Games' are every game list's), the Widgets page's (with a widget host), the top
+    // row's, the bottom row's hints, the Game Switcher's.
     LAYOUT_HOME("Home", MAIN_MENU, SettingsKind.LAYOUT_HOME), LAYOUT_GAMES_TAB("Games", MAIN_MENU, SettingsKind.LAYOUT_GAMES_TAB),
     LAYOUT_CONSOLES("Consoles", MAIN_MENU, SettingsKind.LAYOUT_CONSOLES),
     LAYOUT_COLLECTIONS("Collections", MAIN_MENU, SettingsKind.LAYOUT_COLLECTIONS), LAYOUT_TOOLS("Tools", MAIN_MENU, SettingsKind.LAYOUT_TOOLS),
+    LAYOUT_WIDGETS("Widgets", MAIN_MENU, SettingsKind.LAYOUT_WIDGETS),
     LAYOUT_TOP_ROW("Top row", MAIN_MENU, SettingsKind.LAYOUT_TOP_ROW), LAYOUT_BUTTON_HINTS("Button hints", MAIN_MENU, SettingsKind.LAYOUT_BUTTON_HINTS),
     LAYOUT_SWITCHER("Game Switcher", MAIN_MENU, SettingsKind.LAYOUT_SWITCHER);
 
     /** A Layouts group: its value rows above a picture of them ([Screen.Settings.shot]); B goes back. */
     val layoutGroup: Boolean get() = parent == MAIN_MENU
 
-    /** A Layouts group's tab (Home, Consoles, Collections, Tools); null for the others. */
+    /** A Layouts group's tab (Home, Consoles, Collections, Tools); null for the others (Widgets' too). */
     val tab: MenuCategory? get() = when (this) {
         LAYOUT_HOME -> MenuCategory.HOME
         LAYOUT_GAMES_TAB -> MenuCategory.GAMES

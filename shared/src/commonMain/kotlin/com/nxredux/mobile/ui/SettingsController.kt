@@ -391,6 +391,7 @@ internal class SettingsController(
             s.showCollectionsTab = MenuStyles.DEFAULT_TAB_SHOWN; s.showToolsTab = MenuStyles.DEFAULT_TAB_SHOWN
             if (s.showWidgetsPage) deps.widgets?.setListening(false)
             s.showWidgetsPage = false   // the widgets stay stored: turned on again, the page comes back as it was
+            s.lockWidgets = false
             s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true; s.showPickUpShelf = true
             s.showNetplayHint = true
             s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true

@@ -202,6 +202,10 @@ internal class SettingsRows(
         SettingsSection.MAIN_MENU -> layoutsRows()
         SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS ->
             layoutTabRows(section.tab!!)
+        SettingsSection.LAYOUT_WIDGETS -> listOf(
+            SettingsRow(SettingsKind.WIDGETS_PAGE, "Visible", showHide(deps.settings.showWidgetsPage)),
+            SettingsRow(SettingsKind.LOCK_WIDGETS, "Lock", onOff(deps.settings.lockWidgets)),
+        )
         SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
         SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
         SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label)) + group("Info", infoRows(InfoPage.SWITCHER))
@@ -403,7 +407,8 @@ internal class SettingsRows(
             SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
             SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
             // The menu's tabs read it live: back on the menu, the page is in its row or gone (on it, the menu lands on Home).
-            SettingsKind.WIDGETS_PAGE -> flip(s.showWidgetsPage) { s.showWidgetsPage = it; deps.widgets?.setListening(it) }
+            SettingsKind.WIDGETS_PAGE -> flip(s.showWidgetsPage, show = true) { s.showWidgetsPage = it; deps.widgets?.setListening(it) }
+            SettingsKind.LOCK_WIDGETS -> flip(s.lockWidgets) { s.lockWidgets = it }
             SettingsKind.CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.carouselArt), s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
@@ -416,7 +421,7 @@ internal class SettingsRows(
                         MenuCategory.CONSOLES -> s.showConsolesTab = on
                         MenuCategory.COLLECTIONS -> s.showCollectionsTab = on
                         MenuCategory.TOOLS -> s.showToolsTab = on
-                        MenuCategory.APPS, MenuCategory.WIDGETS -> Unit   // Kids Mode's: no Layouts row; Widgets has its own ([SettingsKind.WIDGETS_PAGE])
+                        MenuCategory.APPS, MenuCategory.WIDGETS -> Unit   // Kids Mode's: no Layouts row; Widgets has its own group ([SettingsKind.WIDGETS_PAGE])
                     }
                 }
             }
@@ -614,12 +619,13 @@ internal class SettingsRows(
     }
 
     /**
-     * Layouts: the tabs' pages under Tabs and the Widgets page's On / Off, then under Every page the top row's, the hints'
-     * and the Game Switcher's, each with what it is now (a shown tab its layout, a hidden one Hidden), then Reset to defaults.
+     * Layouts: the tabs' pages and the Widgets page's under Tabs, then under Every page the top row's, the hints' and the
+     * Game Switcher's, each with what it is now (a shown tab its layout, a hidden one Hidden; Widgets Hidden, Locked or
+     * Shown), then Reset to defaults.
      */
     private fun layoutsRows(): List<SettingsRow> {
         val s = deps.settings
-        // Kids Mode's Apps and the Widgets page: no Layouts group (no layout to pick).
+        // Kids Mode's Apps and the Widgets page: no tab group (no layout to pick).
         val tabs = MenuCategory.entries.filter { it != MenuCategory.APPS && it != MenuCategory.WIDGETS }.map { c ->
             val group = SettingsSection.entries.first { it.tab == c }
             SettingsRow(group.opener!!, group.label, if (!tabSetting(c)) "Hidden"
@@ -631,9 +637,15 @@ internal class SettingsRows(
             topRow.none { it } -> "Hide"
             else -> "Custom"
         }
-        // Without a widget host (a device without app widgets) the page cannot show: no row to turn it on.
-        val widgetsPage = listOfNotNull(deps.widgets?.let { SettingsRow(SettingsKind.WIDGETS_PAGE, "Widgets page", onOff(s.showWidgetsPage)) })
-        return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + widgetsPage + listOf(
+        // Without a widget host (a device without app widgets) the page cannot show: no group to turn it on.
+        val widgets = listOfNotNull(deps.widgets?.let {
+            SettingsRow(SettingsKind.LAYOUT_WIDGETS, SettingsSection.LAYOUT_WIDGETS.label, when {
+                !s.showWidgetsPage -> "Hidden"
+                s.lockWidgets -> "Locked"
+                else -> "Shown"
+            })
+        })
+        return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + widgets + listOf(
             SettingsRow(SettingsKind.SECTION, "Every page"),
             SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
             SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),

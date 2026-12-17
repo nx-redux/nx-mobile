@@ -121,7 +121,7 @@ internal class WidgetsController(
                     selection.value = selection.value.copy(index = next)
                 }
                 NxButton.A -> s.items.getOrNull(at).let { w -> if (w == null) onAdd() else host.appOf(w.provider)?.let { launcher?.launch(it) } }
-                NxButton.Y -> enterEdit(null)
+                NxButton.Y -> enterEdit(null)   // locked: nothing, not the menu's Y either
                 else -> return false
             }
             WidgetEdit.Browse -> when (button) {
@@ -165,9 +165,13 @@ internal class WidgetsController(
         return true
     }
 
-    /** A long press or Y: Edit, widget [index] selected ([select]); null (empty space, Y) Browse with the ring where it was. */
+    /**
+     * A long press or Y: Edit, widget [index] selected ([select]); null (empty space, Y) Browse with the ring where it
+     * was. Locked ([AppSettings.lockWidgets]): nothing.
+     */
     fun enterEdit(index: Int?) {
         val s = screen.value as? Screen.Widgets ?: return
+        if (settings.lockWidgets) return
         if (index != null && index in s.items.indices) return select(s, index)
         if (s.edit != null) return   // the page's own long press under a widget's: the widget selected stays
         val count = s.items.size + 1
@@ -229,12 +233,12 @@ internal class WidgetsController(
         if (s.edit is WidgetEdit.Menu) menuPick(s, item)
     }
 
-    /** The bottom row's hints for [s]: A only where it does something (a widget whose app has no launcher entry has none). */
+    /** The bottom row's hints for [s]: A only where it does something (a widget whose app has no launcher entry has none), Y unless locked. */
     fun hints(s: Screen.Widgets): List<Hint> = when (s.edit) {
         null -> listOfNotNull(
             if (s.items.isEmpty()) Hint(NxButton.A, "Add widget")
             else s.items.getOrNull(selection.value.index)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
-            Hint(NxButton.Y, "Edit"),
+            Hint(NxButton.Y, "Edit").takeUnless { settings.lockWidgets },
         )
         WidgetEdit.Browse, WidgetEdit.Handles -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
@@ -303,7 +307,7 @@ internal class WidgetsController(
         else firstSize(provider.minWidthDp, provider.minHeightDp, cellWidthDp, WIDGET_ROW_HEIGHT.toFloat(), columns)
 
     /**
-     * [provider] added at the end of the flow, saved, the page shown in Edit with the ring on it to size or move at once;
+     * [provider] added at the end of the flow, saved, the page shown in Edit (out of it when locked) with the ring on it to size or move at once;
      * a refused or cancelled add leaves the list alone and goes back to the page ([pageAgain]). Anything else on screen by
      * the time the platform answers stays; a Widgets page showing then takes the new widget in place, so its next edit
      * keeps it.
@@ -320,7 +324,7 @@ internal class WidgetsController(
             val fromPicker = pickerFrom != null
             pickerFrom = null
             save(items)
-            if (fromPicker) return@add pageAgain(WidgetEdit.Browse, items.lastIndex)
+            if (fromPicker) return@add pageAgain(WidgetEdit.Browse.takeUnless { settings.lockWidgets }, items.lastIndex)
             (screen.value as? Screen.Widgets)?.let { s ->
                 screen.value = s.copy(items = items)
                 selection.value = ListSelection(selection.value.index, items.size + if (s.edit != null) 1 else 0)

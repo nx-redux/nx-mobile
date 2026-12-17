@@ -382,8 +382,10 @@ interface AppSettings {
         set(value) {}
     var showCollectionsTab: Boolean
     var showToolsTab: Boolean
-    /** Layouts → Widgets page: the Android widgets page left of Home shows (default off). */
+    /** Layouts → Widgets → Visible: the Android widgets page left of Home shows (default off). */
     var showWidgetsPage: Boolean
+    /** Layouts → Widgets → Lock: nothing opens the Widgets page's Edit, so no widget changes by accident (default off). */
+    var lockWidgets: Boolean
     /** The Widgets page's widgets ([com.nxredux.mobile.widgets.WidgetList]'s form); kept while the page is off. Empty: none. */
     var widgetList: String
     /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. */
