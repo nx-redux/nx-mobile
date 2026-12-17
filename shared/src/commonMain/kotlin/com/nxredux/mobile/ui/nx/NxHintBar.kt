@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -301,7 +300,7 @@ fun NxHintBar(
     Layout(
         content = {
             ordered.map { it to glyphs.glyphFor(it.button) }.forEachIndexed { i, (hint, glyph) ->
-                val clickable = if (tap != null) Modifier.clickable { tap(hint.button) } else Modifier
+                val clickable = if (tap != null) Modifier.nxPress { tap(hint.button) } else Modifier
                 // When left-aligned, the first glyph is pulled back by the art's transparent margin so its disc sits on the text edge.
                 val item = if (!alignEnd && i == 0 && glyph != HintGlyph.TextOnly) Modifier.offset(x = -(glyphSize * NAV_ART_MARGIN)).then(clickable) else clickable
                 NxHintItem(hint, glyph, glyphSize, labelSize, item)
@@ -371,7 +370,7 @@ internal fun NxFittedHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) -> U
     Layout(
         content = {
             hints.forEach { hint ->
-                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier)
+                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.nxPress { onHint(hint.button) } else Modifier)
             }
         },
         modifier = modifier,
@@ -422,7 +421,7 @@ internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) ->
     Layout(
         content = {
             hints.forEach { hint ->
-                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.clickable { onHint(hint.button) } else Modifier)
+                NxHintItem(hint, glyphs.glyphFor(hint.button), glyphSize, labelSize, if (onHint != null) Modifier.nxPress { onHint(hint.button) } else Modifier)
             }
         },
         modifier = modifier,

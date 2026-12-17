@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,8 +100,9 @@ fun NxModal(
     // A short screen under a keyboard: less than a prompt's own height is left, so the box is its fields alone, each
     // named inside itself. The keyboard's Done confirms; B, START or a tap outside answer it too.
     val tight = keyboardTop != null && with(density) { keyboardTop.toDp() } < TIGHT_ROOM
+    val enter = rememberOverlayEnter()
     Box(
-        Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).background(LocalNxColors.current.scrimModal)
+        Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
             .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
             .pointerInput(scrimDismisses) { detectTapGestures { if (scrimDismisses) onButton(dismiss) } }
             .padding(bottom = covered),
@@ -111,7 +111,7 @@ fun NxModal(
         Column(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
                 .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
@@ -184,7 +184,7 @@ private fun NxModalFooter(footer: ModalFooter, onButton: (NxButton) -> Unit, foc
 internal fun NxModalButton(action: FooterAction, onClick: () -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
-    val base = Modifier.height(36.dp).clip(shape).clickable(onClick = onClick)
+    val base = Modifier.height(36.dp).clip(shape).nxPress(onClick)
     val styled = if (action.primary) base.background(colors.main, shape) else base.border(1.dp, colors.inkRing, shape)
     Box(styled.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         Text(action.label, color = if (action.primary) colors.listTextSelected else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalButton(), maxLines = 1)

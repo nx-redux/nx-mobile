@@ -1,5 +1,18 @@
 # TODO list
 
+## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
+
+Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's height eases; dialog buttons, top
+icons and button hints shrink under the finger. Each part tried by hand on the Nova (2026-12-18), before two review
+fixes: the Layout panel's ground now takes the travelling height, and the press reads its taps without redrawing the row.
+
+- [ ] Nova: Layout panel, Carousel → List → Minimal → Grid: the grey panel's bottom edge glides both ways with its
+      corners round; a tap just under the shrinking panel does not close it early.
+- [ ] Fold (touch): the press on dialog buttons, top icons and bottom-row hints; a hint does not nudge its neighbours.
+- [ ] A short window where the Layout panel scrolls (nx_333): the highlighted row still comes into view after a pick.
+- [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
+      fade there is fine).
+
 ## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
 
 Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
