@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui.nx
 
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuCategory.CONSOLES
+import com.nxredux.mobile.settings.MenuCategory.GAMES
+import com.nxredux.mobile.settings.MenuCategory.HOME
+import com.nxredux.mobile.settings.MenuCategory.TOOLS
+import com.nxredux.mobile.settings.MenuCategory.WIDGETS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -141,5 +147,82 @@ class TabSwipeTest {
         assertEquals(false to false, carouselEnds(selection = 4, count = 5, msSinceMove = CAROUSEL_SETTLE_MS - 1))
         assertEquals(false to false, carouselEnds(selection = 2, count = 5, msSinceMove = 10_000))
         assertEquals(true to true, carouselEnds(selection = 0, count = 0, msSinceMove = 0))   // nothing to swipe through
+    }
+
+    private val loop = listOf(WIDGETS, HOME, GAMES, CONSOLES, TOOLS)
+
+    private fun fixed(tabs: List<MenuCategory>, tab: Int, drag: Float, dragFrom: Int = tab) =
+        tabs.indices.map { tabFixedParts(tabs, tab, it, drag, dragFrom) }
+
+    // Home showing, the drag uncovering the Widgets page on its left: Home's row leaves with it, the Widgets page's parts come with it.
+    @Test fun toward_the_widgets_page_the_fixed_parts_travel() {
+        assertEquals(
+            listOf(FixedParts.TRAVELS, FixedParts.TRAVELS, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 1, 40f),
+        )
+    }
+
+    // Home showing, the drag uncovering Games: two top rows alike, so Home's stays still and alone.
+    @Test fun between_two_ordinary_tabs_the_fixed_parts_stay_still() {
+        assertEquals(
+            listOf(FixedParts.HIDDEN, FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 1, -40f),
+        )
+        assertEquals(
+            listOf(FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 2, 40f),
+        )
+    }
+
+    // The Widgets page showing: toward Home or (wrapping) toward the last page, that page's parts come in with it.
+    @Test fun from_the_widgets_page_the_incoming_page_brings_its_fixed_parts() {
+        assertEquals(
+            listOf(FixedParts.TRAVELS, FixedParts.TRAVELS, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 0, -40f),
+        )
+        assertEquals(
+            listOf(FixedParts.TRAVELS, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.TRAVELS),
+            fixed(loop, 0, 40f),
+        )
+        // The last page showing, toward the Widgets page past the loop's end.
+        assertEquals(
+            listOf(FixedParts.TRAVELS, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.TRAVELS),
+            fixed(loop, 4, -40f),
+        )
+    }
+
+    // At rest, and for a drag a commit has just ended (made from another tab), only the tab showing's, still.
+    @Test fun without_a_drag_the_fixed_parts_stay_still() {
+        assertEquals(
+            listOf(FixedParts.HIDDEN, FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 1, 0f),
+        )
+        assertEquals(
+            listOf(FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 0, 0f),
+        )
+        assertEquals(
+            listOf(FixedParts.HIDDEN, FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN),
+            fixed(loop, 1, 40f, dragFrom = 2),
+        )
+    }
+
+    // Widgets and Home alone: each is the other's neighbour on both sides, so either way travels.
+    @Test fun with_two_pages_both_ways_travel() {
+        val two = listOf(WIDGETS, HOME)
+        assertEquals(listOf(FixedParts.TRAVELS, FixedParts.TRAVELS), fixed(two, 1, 40f))
+        assertEquals(listOf(FixedParts.TRAVELS, FixedParts.TRAVELS), fixed(two, 1, -40f))
+        assertEquals(listOf(FixedParts.TRAVELS, FixedParts.TRAVELS), fixed(two, 0, 40f))
+        assertEquals(listOf(FixedParts.TRAVELS, FixedParts.TRAVELS), fixed(two, 0, -40f))
+        assertEquals(listOf(FixedParts.HIDDEN, FixedParts.STILL), fixed(two, 1, 0f))
+    }
+
+    // The Widgets page off: every swipe keeps the row still, wrapping too.
+    @Test fun without_the_widgets_page_nothing_travels() {
+        val tabs = listOf(HOME, GAMES, CONSOLES, TOOLS)
+        assertEquals(listOf(FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN), fixed(tabs, 0, 40f))
+        assertEquals(listOf(FixedParts.STILL, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN), fixed(tabs, 0, -40f))
+        assertEquals(listOf(FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.HIDDEN, FixedParts.STILL), fixed(tabs, 3, -40f))
+        assertEquals(listOf(FixedParts.STILL, FixedParts.HIDDEN), fixed(listOf(HOME, GAMES), 0, 40f))
     }
 }

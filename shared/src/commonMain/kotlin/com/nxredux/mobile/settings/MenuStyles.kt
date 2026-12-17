@@ -39,7 +39,7 @@ object MenuStyles {
      * Collections, Carousel for Consoles.
      */
     fun defaultStyleOf(category: MenuCategory): MenuStyle = when (category) {
-        MenuCategory.TOOLS, MenuCategory.APPS -> MenuStyle.GRID
+        MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> MenuStyle.GRID
         MenuCategory.HOME, MenuCategory.COLLECTIONS -> MenuStyle.MINIMAL
         MenuCategory.CONSOLES -> MenuStyle.CAROUSEL
         MenuCategory.GAMES -> DEFAULT_GAME_LIST_STYLE   // never the tab's real style: it follows the game lists

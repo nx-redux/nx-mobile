@@ -24,6 +24,7 @@ object RestoreRules {
         AndroidAppSettings.KEY_KIDS_FLAG_HOME,
         AndroidAppSettings.KEY_ALL_FILES_ASKED,
         AndroidAppSettings.KEY_MIC_ASKED,
+        AndroidAppSettings.KEY_WIDGET_LIST,
     )
 
     /** Picked-folder (SAF) links need a grant the new phone lacks; file paths survive. */

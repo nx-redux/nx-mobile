@@ -66,8 +66,9 @@ enum class GameRumble(val label: String) {
 /**
  * A main menu tab, in the tab row's fixed order. Layouts can hide any; an empty Consoles or Collections tab is left out, and with none left Home shows.
  * APPS is Kids Mode's (the allowed apps, while Kids Mode is on and not locked): drawn before Tools, never in Layouts.
+ * WIDGETS is the optional Widgets page (Layouts → Widgets → Visible): first in the row, with no tab word. Stored by name: append, never rename.
  */
-enum class MenuCategory { HOME, GAMES, CONSOLES, COLLECTIONS, TOOLS, APPS }
+enum class MenuCategory { HOME, GAMES, CONSOLES, COLLECTIONS, TOOLS, APPS, WIDGETS }
 
 /**
  * How a main menu tab, or a game list, lays out its items (Appearance -> Layouts). BACKDROP is only ever drawn, never
@@ -381,6 +382,12 @@ interface AppSettings {
         set(value) {}
     var showCollectionsTab: Boolean
     var showToolsTab: Boolean
+    /** Layouts → Widgets → Visible: the Android widgets page left of Home shows (default off). */
+    var showWidgetsPage: Boolean
+    /** Layouts → Widgets → Lock: nothing opens the Widgets page's Edit, so no widget changes by accident (default off). */
+    var lockWidgets: Boolean
+    /** The Widgets page's widgets ([com.nxredux.mobile.widgets.WidgetList]'s form); kept while the page is off. Empty: none. */
+    var widgetList: String
     /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. */
     var showNewShelf: Boolean
     var showNotStartedShelf: Boolean

@@ -123,7 +123,7 @@ internal fun tabPicture(
             Res.drawable.onboarding_tab_consoles_carousel_vertical_none,
         )
         // Only Consoles' Carousel stands on end ([com.nxredux.mobile.settings.MenuStyles.tabTurns]).
-        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.APPS -> horizontalTabPicture(category, style, stats, art)
+        MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> horizontalTabPicture(category, style, stats, art)
     }
 
 /** A Minimal tab: its names alone (no art, so no orientation or Consoles background); Home with its stats strip or not. */
@@ -131,7 +131,7 @@ private fun minimalTabPicture(category: MenuCategory, stats: Boolean): DrawableR
     MenuCategory.HOME -> if (stats) Res.drawable.onboarding_tab_home_minimal else Res.drawable.onboarding_tab_home_minimal_nostats
     MenuCategory.CONSOLES, MenuCategory.GAMES -> Res.drawable.onboarding_tab_consoles_minimal
     MenuCategory.COLLECTIONS -> Res.drawable.onboarding_tab_collections_minimal
-    MenuCategory.TOOLS, MenuCategory.APPS -> Res.drawable.onboarding_tab_tools_minimal
+    MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> Res.drawable.onboarding_tab_tools_minimal
 }
 
 private fun horizontalTabPicture(category: MenuCategory, style: MenuStyle, stats: Boolean, art: ConsoleArt): DrawableResource = when (category) {
@@ -144,7 +144,7 @@ private fun horizontalTabPicture(category: MenuCategory, style: MenuStyle, stats
         byArt(art, Res.drawable.onboarding_tab_consoles_carousel, Res.drawable.onboarding_tab_consoles_carousel_background, Res.drawable.onboarding_tab_consoles_carousel_none),
     )
     MenuCategory.COLLECTIONS -> pick(style, Res.drawable.onboarding_tab_collections_list, Res.drawable.onboarding_tab_collections_grid, Res.drawable.onboarding_tab_collections_carousel)
-    MenuCategory.TOOLS, MenuCategory.APPS -> pick(style, Res.drawable.onboarding_tab_tools_list, Res.drawable.onboarding_tab_tools_grid, Res.drawable.onboarding_tab_tools_carousel)
+    MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> pick(style, Res.drawable.onboarding_tab_tools_list, Res.drawable.onboarding_tab_tools_grid, Res.drawable.onboarding_tab_tools_carousel)
 }
 
 /** The Consoles picture for Layouts → Consoles background [art]: with the controllers, a console's bg.png, or neither. */
@@ -191,7 +191,7 @@ internal fun referencePictureName(shot: LayoutShot): String? = when (shot) {
             MenuCategory.HOME -> "home"
             MenuCategory.CONSOLES, MenuCategory.GAMES -> "consoles"
             MenuCategory.COLLECTIONS -> "collections"
-            MenuCategory.TOOLS, MenuCategory.APPS -> "tools"
+            MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> "tools"
         }
         tab + "_" + when (shot.style) {
             MenuStyle.LIST -> "list"

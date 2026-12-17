@@ -1821,7 +1821,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (dir == root) { RomCache.hold(host.activity, stampFile.name); keepCacheHold(stampFile.name) }   // a swept stamp would only cost a recopy, but keep it
             val size = refs.size(ref) ?: -1L
             val stamp = realPathCopyStamp(size, refs.lastModified(ref))
-            val stored = runCatching { stampFile.takeIf { it.isFile }?.readText() }.getOrNull()
+            val stored = runCatching { stampFile.takeIf { it.isFile }?.readSmallText() }.getOrNull()
             if (reuseRealPathCopy(target.isFile, target.length(), size, stored, stamp)) {
                 RomCache.touch(stampFile)
                 return target.also { RomCache.touch(File(root, entry), it) }

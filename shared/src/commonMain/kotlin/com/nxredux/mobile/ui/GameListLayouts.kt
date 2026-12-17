@@ -220,12 +220,12 @@ object MenuTabLayouts {
         GameListLayout(MenuStyle.MINIMAL, MenuOrientation.HORIZONTAL, "Minimal"),
     )
 
-    /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, and Games, which uses [GameListLayouts]). */
+    /** Every layout of [category] one by one (empty for Apps, which has a fixed grid, the Widgets page, which has none, and Games, which uses [GameListLayouts]). */
     fun choices(category: MenuCategory): List<GameListLayout> = when (category) {
         MenuCategory.HOME -> GameListLayouts.steps   // its Carousel stood on end on either side, as the game lists'
         MenuCategory.CONSOLES -> turning
         MenuCategory.COLLECTIONS, MenuCategory.TOOLS -> across
-        MenuCategory.GAMES, MenuCategory.APPS -> emptyList()
+        MenuCategory.GAMES, MenuCategory.APPS, MenuCategory.WIDGETS -> emptyList()
     }
 
     /** The Orientation row's values on the tab that turns ([MenuStyles.tabTurns]): a row, or the items stood on end. */

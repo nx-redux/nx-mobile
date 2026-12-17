@@ -18,6 +18,7 @@ import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.widgets.PlacedWidget
 
 sealed interface Screen {
     /**
@@ -137,6 +138,14 @@ sealed interface Screen {
      * the tab row; null for every other list.
      */
     data class Games(val source: ListSource, val entries: List<Listed>, val menu: ContextMenu? = null, val search: String? = null, val layoutMenu: LayoutPanelItem? = null, val tabBar: TabBar? = null) : Screen
+    /**
+     * The main menu's Widgets page (Layouts → Widgets → Visible), a tab of its own in the tab loop ([tabBar]), as the
+     * Games tab is, with no top row: [items] its widgets in order; [edit] what the pad is changing, null while
+     * browsing.
+     */
+    data class Widgets(val tabBar: TabBar, val items: List<PlacedWidget> = emptyList(), val edit: WidgetEdit? = null) : Screen
+    /** The Widgets page's Add widget: a row per app in [apps] that offers widgets, the one at [open] showing its widgets under it. */
+    data class WidgetPicker(val apps: List<WidgetApp>, val open: Int? = null) : Screen
     /**
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
      * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT.
@@ -274,14 +283,30 @@ sealed interface Screen {
 /** This game list is the main menu's Games tab: every game, under the tab row ([Screen.Games.tabBar]). */
 val Screen.Games.isTab: Boolean get() = source == ListSource.AllGames
 
-/** The main menu: a [Screen.Systems], or the Games tab ([isTab]) while it is the tab shown (the app's dual-screen rule too). */
-val Screen.isMainMenu: Boolean get() = this is Screen.Systems || (this is Screen.Games && isTab)
+/** What the pad is changing on the Widgets page ([Screen.Widgets.edit]). */
+sealed interface WidgetEdit {
+    /** Edit mode, the ring moving between the widgets. */
+    data object Browse : WidgetEdit
+    /** A touch selection: the ring's widget framed with its resize handles and remove button, its body dragged to move. */
+    data object Handles : WidgetEdit
+    /** The widget's menu open on [item]: Move, Size or Remove ([WIDGET_MENU]). */
+    data class Menu(val item: Int) : WidgetEdit
+    data object Move : WidgetEdit
+    data object Size : WidgetEdit
+}
+
+/**
+ * The main menu: a [Screen.Systems], the Games tab ([isTab]) while it is the tab shown, or the Widgets page (the app's
+ * dual-screen rule too).
+ */
+val Screen.isMainMenu: Boolean get() = this is Screen.Systems || (this is Screen.Games && isTab) || this is Screen.Widgets
 
 /** The tab the main menu shows ([isMainMenu]); null on any other screen (or a menu with no tab). */
 internal val Screen.menuTab: MenuCategory?
     get() = when (this) {
         is Screen.Systems -> category
         is Screen.Games -> tabBar?.let { it.categories.getOrNull(it.index) }
+        is Screen.Widgets -> tabBar.categories.getOrNull(tabBar.index)
         else -> null
     }
 

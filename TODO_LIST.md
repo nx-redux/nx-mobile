@@ -19,6 +19,72 @@ works; the boxes below are not ticked one by one.
   not on leaving the menu).
 - [ ] Dual-screen handheld and the Fold half-folded: the second screen's picture follows Hide and Show.
 - [ ] Docs and a release note.
+## Widgets page (feat/widgets-page): checks and docs owed
+
+Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
+cancel, sizes, the loop, rotation. Not yet checked:
+
+- [ ] Fold (cover, inner, both ways round) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
+      grid centred; a widget wider than the grid is drawn at the grid's width and is its stored width again on the wider
+      screen; a rotation keeps the widgets and Edit's step.
+- [ ] Masonry: a narrow widget tucks in beside a taller one; the pad reaches every widget across a hole.
+- [ ] Touch-only device: nothing selected on opening; the first tap selects, the next goes to the widget (its buttons,
+      its own scrolling); a tap off the widgets selects none. With a pad: the ring starts on the first widget.
+- [ ] Touch Edit: a long press selects (the widget's own long-click takes nothing); the body drags to reorder, the page
+      scrolling near its top and bottom; left, right and bottom handles snap to cells, a left drag keeping the right
+      edge; ✕ removes; the floating + adds; a tap off ends the step. Known limit: a bottom-handle drag does not scroll
+      the page (the last widget on a short screen: use the pad's Size).
+- [ ] Pad Edit: Y enters, A opens Move / Size / Remove, X adds, B steps out; system Back the same.
+- [ ] Lock: long press and Y do nothing; a locked page with widgets has no hints row and no empty band; an empty locked
+      page still adds its first widget.
+- [ ] Button hints hidden (Layouts): no band under the widgets, the + sits at the bottom edge.
+- [ ] A pad skin on: the page between the skin's boxes, the pad's moves, Y's Edit.
+- [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to the last tab); back on
+      one screen, it returns; Add widget open at that moment closes.
+- [ ] Kids Mode: no page in a play window; Add widget left open in Parent mode closes.
+- [ ] Cancel at Android's allow prompt (Deny, Back) and at a setup screen: exported, and one only the system may start
+      (the host's route, on Android 14/15 and 16); an optional setup is skipped (Android 12+). Nothing added, the page as
+      it was, no stray ids (dumpsys appwidget, host 0x4E58).
+- [ ] A widget's app uninstalled: it leaves the page on the next open, nothing else lost; ids the list does not hold are
+      freed on opening.
+- [ ] A list widget (a calendar, an inbox): its own scrolling against the page's. A sideways swipe that starts on a
+      widget, selected or not: the tabs change, the widget takes no click.
+- [ ] The pager: live widgets while the page slides in from Home and from the last page; the neighbour's top row and
+      hints travel with it to and from the Widgets page and stay still between other tabs; Widgets and Home alone
+      (every other tab hidden), the top row there; Settings and back from the Widgets page: a clock still ticks.
+- [ ] Listening: stops in a game and in the background, returns; Visible → Hide stops it.
+- [ ] Add widget: a row per app (icon, name, count); a row opens in place, previews at their own proportions (five rows
+      at most); an app with widgets but no launcher entry (its name and icon); the pad's moves in an open panel against
+      where the tiles are drawn; the selected tile kept clear of the fades.
+- [ ] A responsive widget (Android 12+) told one size: its layout.
+- [ ] Reset to defaults in Layouts: the page off and unlocked, the widgets back when it is turned on. Auto Backup onto
+      another phone: the setting kept, the page empty.
+- [ ] Later: MENU / START on the page (hidden tabs, search); one widget host for the process; a size list for responsive
+      widgets; previewLayout previews; a bottom-handle drag that scrolls; stored widgets stay bound while the page is
+      hidden (their apps still get update broadcasts).
+- [ ] Docs: nx-redux-docs page for the Widgets page: Layouts → Widgets (Visible, Lock), where it sits (left of Home, right
+      past the last page), selecting and using a widget, Edit by pad and by touch, Add widget, its limits (not in Kids
+      Mode, not with the menu on the second display, per phone and not in Auto Backup), with screenshots.
+- [ ] Release note at release time: the Widgets page, off by default (Layouts → Widgets).
+
+## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
+
+Checked on the Nova: a held L2 / R2 keeps jumping by letter.
+
+- [ ] Fold and a Bluetooth pad: a held L2 / R2 repeats (a pad whose triggers are axes only may send one press).
+- [ ] Speed: one letter every 90 ms after 400 ms, the directions' timing; slow it down if it overshoots on long lists.
+- [ ] Docs (nx-redux-docs): the letter jump keeps going while L2 / R2 (a console list's L1 / R1 too) is held; release note.
+
+## Startup crash on a huge live-game file, issue #362 (fix/live-record-size-cap): checks owed
+
+Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the cloud session (no KVM, arm64-only APK).
+
+- [ ] Arm64 emulator matching the AYANEO Pocket Air Mini (Android 11, 2 GB, 256 MB heap growth limit, 1280x960), on the
+      Mac: `tools/device-checks/live-record-oom-check.sh setup`, then `check` with the v0.9.0 APK (expect CRASH) and
+      with this branch's githubPerf APK (expect PASS: starts, the 70 MB file is gone).
+- [ ] Ask the reporter on #362 to try v0.9.1; release note.
+- [ ] Capped reads of small files and of text in ROM folders (fix/capped-small-reads): unit-tested only. On a device:
+      one start, one game launch and quit, a collection and a resume still read.
 
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 

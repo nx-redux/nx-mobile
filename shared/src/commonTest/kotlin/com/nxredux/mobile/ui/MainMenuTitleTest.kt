@@ -17,6 +17,11 @@ class MainMenuTitleTest {
         assertEquals("NX Redux", mainMenuTitle(Screen.Systems(listOf(tab(MenuCategory.HOME)))))
     }
 
+    @Test fun theWidgetsPageBesideASingleTabKeepsTheAppsName() {
+        assertEquals("NX Redux", mainMenuTitle(Screen.Systems(listOf(tab(MenuCategory.WIDGETS), tab(MenuCategory.HOME)))))
+        assertEquals("NX Redux", tabBarTitle(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 1)))
+    }
+
     @Test fun aPushedTabIsTitledWithItsLabel() {
         assertEquals("Consoles", mainMenuTitle(Screen.Systems(listOf(tab(MenuCategory.CONSOLES)), pushed = true)))
     }

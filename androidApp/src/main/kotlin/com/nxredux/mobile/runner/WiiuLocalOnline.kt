@@ -42,10 +42,10 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
     private fun watch() {
         while (running) {
             if (want.exists()) {
-                val text = runCatching { want.readText().trim() }.getOrDefault("")
+                val text = runCatching { want.readSmallText() }.getOrDefault("")?.trim()   // null: too large to be a title
                 // Cemu renames it into place written, but a half-written one waits for the next look
-                if (text.isEmpty()) { try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }; continue }
-                val title = text.toULongOrNull(16)?.toLong()
+                if (text != null && text.isEmpty()) { try { Thread.sleep(POLL_MS) } catch (_: InterruptedException) { return }; continue }
+                val title = text?.toULongOrNull(16)?.toLong()
                 want.delete()
                 when {
                     online != null -> {}
@@ -148,7 +148,7 @@ internal class WiiuLocalOnline private constructor(private val context: Context,
         /** This install's player id: the principal id the server knows it by, and its id in the election. */
         private fun playerId(context: Context): Int {
             val file = File(context.filesDir, ID_FILE)
-            file.takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()?.let { return it }
+            file.takeIf { it.isFile }?.readSmallText()?.trim()?.toIntOrNull()?.let { return it }
             val id = Random.nextInt(1000, Int.MAX_VALUE)
             runCatching { file.writeText(id.toString()) }
             return id

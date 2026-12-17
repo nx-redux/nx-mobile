@@ -42,6 +42,9 @@ open class FakeAppSettings(
     override var showConsolesTab = true
     override var showCollectionsTab = true
     override var showToolsTab = true
+    override var showWidgetsPage = false
+    override var lockWidgets = false
+    override var widgetList = ""
     override var showNewShelf = true
     override var showPickUpShelf = true
     override var showNotStartedShelf = true

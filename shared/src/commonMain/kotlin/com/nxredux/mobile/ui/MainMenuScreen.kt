@@ -191,7 +191,8 @@ fun MainMenuScreen(
             toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
-        val labels = remember(screen.tabs) { screen.tabs.map { it.category.label.uppercase() } }   // the tab words in capitals
+        val words = remember(screen.tabs, screen.tab) { tabBarWords(screen.tabs.map { it.category }, screen.tab) }   // the tab words in capitals
+        val onWord = remember(words, onTab) { { i: Int -> onTab(words.tabOf(i)) } }
         // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
         val title = mainMenuTitle(screen)
         val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
@@ -323,7 +324,7 @@ fun MainMenuScreen(
             }
         }
         hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
-        MenuTopRow(labels, screen.tab, onTab, title, onTabMenu, topIcons.size)
+        MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
         NxTopIcons(
             topIcons,
             Modifier.align(Alignment.TopEnd)
@@ -525,17 +526,20 @@ internal val MENU_ICONS_ROW = 56.dp
  */
 internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 
-/** What stands where the tab row is: null for the tab row (two tabs or more); a pushed tab's label; else (one tab) the app's name. */
+/**
+ * What stands where the tab row is: null for the tab row (two worded tabs or more: the Widgets page has no word); a
+ * pushed tab's label; else (one tab) the app's name.
+ */
 internal fun mainMenuTitle(screen: Screen.Systems): String? = when {
     screen.pushed -> screen.category?.label
-    screen.tabs.size < 2 -> APP_NAME
+    screen.tabs.count { it.category != MenuCategory.WIDGETS } < 2 -> APP_NAME
     else -> null
 }
 
 /** [mainMenuTitle] for the Games tab's bar ([TabBar]): a pushed tab's label, one tab's app name, else null (the tab row). */
 internal fun tabBarTitle(bar: TabBar): String? = when {
     bar.pushed -> bar.categories.getOrNull(bar.index)?.label
-    bar.categories.size < 2 -> APP_NAME
+    bar.categories.count { it != MenuCategory.WIDGETS } < 2 -> APP_NAME
     else -> null
 }
 

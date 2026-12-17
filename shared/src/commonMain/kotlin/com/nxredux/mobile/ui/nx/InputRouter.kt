@@ -6,7 +6,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Turns pad/keyboard events into presses; held directions auto-repeat through [onRepeat] (default: [onPress]).
+ * Turns pad/keyboard events into presses; held directions auto-repeat through [onRepeat] (default: [onPress]), and
+ * with [repeatShoulders] (the main menu, for its jumps by letter) a held L1 / R1 / L2 / R2 too.
  * [menuChord] (the main menu): SELECT and START press on their release, and both held together are MENU, pressed
  * once when the second goes down, neither release pressing anything (a pad with no MENU button opens the context
  * menu so; alone, SELECT and START keep their jobs). With SELECT held, Left / Right step the page's layout through
@@ -20,6 +21,7 @@ class InputRouter(
     private val onRepeat: (NxButton) -> Unit = onPress,
     private val menuChord: Boolean = false,
     private val onLayoutStep: ((Int) -> Unit)? = null,
+    private val repeatShoulders: Boolean = false,
 ) {
     private val held = HashMap<NxButton, Job?>()
 
@@ -42,7 +44,7 @@ class InputRouter(
                 // re-arms as a fresh press: drop the stale repeat job, then press again.
                 held.remove(event.button)?.cancel()
                 onPress(event.button)
-                held[event.button] = if (event.button.isDirection) scope.launch {
+                held[event.button] = if (event.button.isDirection || (repeatShoulders && event.button.isShoulder)) scope.launch {
                     delay(initialDelayMs)
                     while (true) { onRepeat(event.button); delay(repeatMs) }
                 } else null

@@ -36,7 +36,7 @@ object BundledAssets {
             // lastUpdateTime changes on every install, dev builds included, unlike versionCode.
             val current = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
             val stamp = File(target, STAMP)
-            if (stamp.isFile && stamp.readText() == current) {
+            if (stamp.isFile && stamp.readSmallText() == current) {
                 // Strays from a run killed mid-sync or mid-swap.
                 if (fresh.exists()) fresh.deleteRecursively()
                 if (old.exists()) old.deleteRecursively()

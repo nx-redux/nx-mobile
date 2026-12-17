@@ -2,6 +2,7 @@ package com.nxredux.mobile
 
 import android.content.Context
 import com.nxredux.mobile.runner.N3dsDownloadPlay
+import com.nxredux.mobile.runner.readSmallText
 import com.swordfish.libretrodroid.NxLog
 import java.io.File
 
@@ -16,7 +17,7 @@ internal object N3dsDownloadPlayFiles {
     fun current(context: Context): String? = runCatching {
         val dir = File(context.filesDir, N3dsDownloadPlay.ASSET_DIR)
         dir.absolutePath.takeIf {
-            File(dir, STAMP).takeIf { it.isFile }?.readText() == stamp(context) && File(dir, N3dsDownloadPlay.APP_FILE).isFile
+            File(dir, STAMP).takeIf { it.isFile }?.readSmallText() == stamp(context) && File(dir, N3dsDownloadPlay.APP_FILE).isFile
         }
     }.getOrNull()
 

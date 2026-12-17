@@ -1,6 +1,7 @@
 package com.nxredux.mobile.netplay
 
 import com.nxredux.mobile.netplay.wizard.SaveSink
+import com.nxredux.mobile.runner.readSmallText
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.findSave
 import com.nxredux.mobile.storage.readSaveDecoded
@@ -33,14 +34,14 @@ object NetplaySessionDir {
     private fun staging(files: File) = File(files, "netplay/.staging")
 
     /** The id of the game screen that claimed the copy; null when unclaimed or absent. */
-    fun ownerOf(files: File): String? = File(dir(files), OWNER_FILE).takeIf { it.isFile }?.readText()
+    fun ownerOf(files: File): String? = File(dir(files), OWNER_FILE).takeIf { it.isFile }?.readSmallText()
 
     /** Game screen [owner] takes the copy (creating it empty when there is none); one another screen claimed is emptied. */
     @Synchronized
     fun claim(files: File, owner: String) {
         val d = dir(files)
-        val current = ownerOf(files)
-        if (current != null && current != owner) d.deleteRecursively()
+        // A marker too large to read ([ownerOf] null) is not this screen's either.
+        if (File(d, OWNER_FILE).isFile && ownerOf(files) != owner) d.deleteRecursively()
         if (!d.isDirectory && !d.mkdirs()) throw IOException("cannot create ${d.name}")
         File(d, OWNER_FILE).writeText(owner)
     }

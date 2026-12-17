@@ -384,9 +384,13 @@ internal class KidsScreensController(
         }
     }
 
-    /** What may stay up while Open: the menu, its game lists (not Hidden or Unassigned, which belong to Settings) and the switcher. */
+    /**
+     * What may stay up while Open: the menu, its game lists (not Hidden or Unassigned, which belong to Settings) and the
+     * switcher. Not the Widgets page, which leaves the menu's row while Open, nor its Add widget.
+     */
     private fun kidsOpenScreen(s: Screen): Boolean = when (s) {
         is Screen.Systems, is Screen.Switcher -> true
+        is Screen.Widgets, is Screen.WidgetPicker -> false
         is Screen.Games -> s.source != ListSource.Hidden && (s.source as? ListSource.Console)?.system?.unassigned != true
         else -> false
     }
