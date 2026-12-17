@@ -154,6 +154,7 @@ import com.nxredux.mobile.ui.nx.AxisDirections
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.widgets.AndroidWidgetHost
+import com.nxredux.mobile.widgets.WIDGET_SETUP_REQUEST
 import com.swordfish.libretrodroid.NxLog
 import com.nxredux.mobile.kids.AndroidKids
 import com.nxredux.mobile.kids.KidsController
@@ -393,6 +394,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
     /** Null on a device without app widgets: no Widgets page there. */
     private var widgets: AndroidWidgetHost? = null
+
+    /** A widget setup screen started through the widget host answers only here: the platform has no other way to report it. */
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WIDGET_SETUP_REQUEST) widgets?.onSetupResult(resultCode == RESULT_OK)
+    }
 
     /** This instance was started or re-delivered as the home screen (a HOME intent); a drawer launch can make a second instance that is not. */
     private var asHome = false

@@ -47,3 +47,27 @@ internal class PendingWidgetAdd(private val free: (Int) -> Unit) {
         return onDone.also { this.id = null; onDone = null }
     }
 }
+
+/**
+ * A setup screen started through the host: it ends once, on its [result] (true for OK), or with null by [noResult] when
+ * the menu came back without one. A result is delivered before the resume, so [resumed] asks for the fallback only when
+ * the menu [left] and no result has come.
+ */
+internal class HostSetupWait(private val end: (Boolean?) -> Unit) {
+    private var away = false
+    private var over = false
+
+    fun left() { away = true }
+
+    fun resumed(): Boolean = away && !over
+
+    fun result(ok: Boolean) = finish(ok)
+
+    fun noResult() = finish(null)
+
+    private fun finish(ok: Boolean?) {
+        if (over) return
+        over = true
+        end(ok)
+    }
+}

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.widgets
 
+import android.app.ActivityOptions
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -29,6 +30,9 @@ import kotlinx.coroutines.withContext
 
 /** Fixed: the system keys this app's widgets on it. */
 internal const val WIDGET_HOST_ID = 0x4E58
+
+/** The request code of a setup screen started through the host; below the result registry's own codes. */
+const val WIDGET_SETUP_REQUEST = 0x4E58
 
 /**
  * The Widgets page's widgets through Android's widget service. The host and the manager are made on first use, so a
@@ -129,27 +133,43 @@ class AndroidWidgetHost(
         Build.VERSION.SDK_INT >= 31 && (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
 
     /**
-     * A setup screen only the system may start (not exported): through the host, whose answer comes only to a
-     * deprecated activity callback, so its end is the activity's first resume after it left the front (paused or
-     * stopped). A cancel cannot be seen there: the widget is kept if the system still has it bound, freed if not.
+     * A setup screen only the system may start (not exported): through the host, its answer reaching [onSetupResult].
+     * When the menu comes back with none (the screen never answered), the widget is kept if the system still has it
+     * bound, freed if not.
      */
     private fun setupThroughHost(id: Int) {
         try {
-            var away = false
+            val wait = HostSetupWait { ok ->
+                end(id) { if (ok ?: runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(false)) adding.kept(id) else adding.failed(id) }
+            }
             val back = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> away = true
-                    Lifecycle.Event.ON_RESUME -> if (away) end(id) { if (manager.getAppWidgetInfo(id) != null) adding.kept(id) else adding.failed(id) }
+                    Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> wait.left()
+                    Lifecycle.Event.ON_RESUME -> if (wait.resumed()) activity.window.decorView.post { wait.noResult() }
                     else -> Unit
                 }
             }
+            hostSetup = wait
             setupWatch = back
             activity.lifecycle.addObserver(back)
-            host.startAppWidgetConfigureActivityForResult(activity, id, 0, SETUP_REQUEST, null)
+            host.startAppWidgetConfigureActivityForResult(activity, id, 0, WIDGET_SETUP_REQUEST, setupStartOptions())
         } catch (e: RuntimeException) {
             end(id) { adding.failed(id) }
         }
     }
+
+    /** From Android 14 the system starts the setup screen for this app only when it opts in. */
+    private fun setupStartOptions(): Bundle? = when {
+        Build.VERSION.SDK_INT >= 36 -> ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE).toBundle()
+        // The only opt-in Android 14 and 15 know.
+        Build.VERSION.SDK_INT >= 34 -> ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(@Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        else -> null
+    }
+
+    /** The answer of a setup screen started through the host ([WIDGET_SETUP_REQUEST]); one no add waits for does nothing. */
+    fun onSetupResult(ok: Boolean) { hostSetup?.result(ok) }
 
     /** While an add is under way: its id is kept in the activity's saved state, and freed if the activity goes. */
     private fun watchAdd(id: Int) {
@@ -159,12 +179,14 @@ class AndroidWidgetHost(
 
     private val gone = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) adding.id?.let { id -> end(id) { adding.abandon() } } }
     private var setupWatch: LifecycleEventObserver? = null
+    private var hostSetup: HostSetupWait? = null
 
     /** The add of [id] has its watchers let go of, then [finish] ends it (answering may start the next); a late word for an add already over does nothing. */
     private inline fun end(id: Int, finish: () -> Unit) {
         if (adding.id != id) return
         setupWatch?.let { activity.lifecycle.removeObserver(it) }
         setupWatch = null
+        hostSetup = null
         activity.lifecycle.removeObserver(gone)
         activity.savedStateRegistry.unregisterSavedStateProvider(PENDING_KEY)
         finish()
@@ -221,7 +243,6 @@ class AndroidWidgetHost(
 
     private companion object {
         const val PENDING_KEY = "nx_widget_add"
-        const val SETUP_REQUEST = 0x4E58   // its answer is not read (see [setupThroughHost])
         const val PREVIEW_PX = 512
     }
 }

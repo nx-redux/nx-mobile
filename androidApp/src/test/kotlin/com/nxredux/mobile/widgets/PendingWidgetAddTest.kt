@@ -68,4 +68,35 @@ class PendingWidgetAddTest {
         assertEquals(listOf<Int?>(7, null), answers)
         assertEquals(listOf(8), freed)
     }
+
+    private val setupEnds = mutableListOf<Boolean?>()
+    private val setup = HostSetupWait { setupEnds += it }
+
+    @Test
+    fun a_setup_result_ends_the_wait_once() {
+        setup.left()
+        setup.result(false)
+        setup.result(true)
+        assertEquals(listOf<Boolean?>(false), setupEnds)
+    }
+
+    @Test
+    fun a_resume_after_the_result_does_nothing() {
+        setup.left()
+        setup.result(true)
+        assertFalse(setup.resumed())
+        setup.noResult()
+        assertEquals(listOf<Boolean?>(true), setupEnds)
+    }
+
+    @Test
+    fun a_resume_with_no_result_ends_by_the_fallback() {
+        assertFalse(setup.resumed())
+        setup.left()
+        assertTrue(setup.resumed())
+        assertTrue(setupEnds.isEmpty())
+        setup.noResult()
+        setup.result(true)
+        assertEquals(listOf<Boolean?>(null), setupEnds)
+    }
 }
