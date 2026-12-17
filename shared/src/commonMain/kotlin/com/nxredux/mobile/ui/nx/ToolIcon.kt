@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -21,6 +22,7 @@ import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.settings.AppIconStyle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import kotlin.math.roundToInt
 
 /** The session's Android app icons ([AppIcons]); null on a platform without a launcher (every app tile draws the glyph). */
 val LocalAppIcons = staticCompositionLocalOf<AppIcons?> { null }
@@ -66,22 +68,37 @@ internal fun ToolIcon(icon: DrawableResource, appId: String?, tint: Color, modif
     else Image(painterResource(icon), contentDescription = null, modifier = modifier, contentScale = contentScale, colorFilter = ColorFilter.tint(tint))
 }
 
-/** [ToolIcon] tinted [tint] read while drawing, so a changing colour redraws the icon, never recomposes it. */
+/** [ToolIcon] tinted [tint] read while drawing, so a changing colour redraws the icon, never recomposes it. [whole]: as [drawFitTinted]'s. */
 @Composable
-internal fun ToolIcon(icon: DrawableResource, appId: String?, tint: () -> Color, modifier: Modifier = Modifier) {
+internal fun ToolIcon(icon: DrawableResource, appId: String?, tint: () -> Color, modifier: Modifier = Modifier, whole: Boolean = false) {
     val app = rememberAppIcon(appId, mono = true)
     val glyph = painterResource(icon)
     val painter = remember(app, glyph) { app?.let { BitmapPainter(it) } ?: glyph }
-    Box(modifier.drawFitTinted(painter, tint))
+    Box(modifier.drawFitTinted(painter, tint, whole))
 }
 
-/** [painter] Fit in this box, centred, tinted [tint] (read while drawing). */
-internal fun Modifier.drawFitTinted(painter: Painter, tint: () -> Color): Modifier = drawBehind {
+/** [ToolIconOriginal] with its glyph's [tint] read while drawing, on whole pixels as the app's icon is. */
+@Composable
+internal fun ToolIconOriginal(icon: DrawableResource, appId: String?, tint: () -> Color, modifier: Modifier = Modifier) {
+    val app = rememberAppIcon(appId)
+    if (app != null) Image(app, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
+    else Box(modifier.drawFitTinted(painterResource(icon), tint, whole = true))
+}
+
+/**
+ * [painter] Fit in this box, centred, tinted [tint] (read while drawing). [whole]: centred on whole pixels and cut at
+ * the box's edges, which is where an Image puts it, so a mark drawn either way lands on the same pixels.
+ */
+internal fun Modifier.drawFitTinted(painter: Painter, tint: () -> Color, whole: Boolean = false): Modifier = drawBehind {
     val src = painter.intrinsicSize
     if (src.width <= 0f || src.height <= 0f) return@drawBehind
     val fit = minOf(size.width / src.width, size.height / src.height)
     val drawn = Size(src.width * fit, src.height * fit)
-    translate((size.width - drawn.width) / 2, (size.height - drawn.height) / 2) {
+    if (whole) {
+        val dx = ((size.width.roundToInt() - drawn.width.roundToInt()) / 2f).roundToInt().toFloat()
+        val dy = ((size.height.roundToInt() - drawn.height.roundToInt()) / 2f).roundToInt().toFloat()
+        clipRect { translate(dx, dy) { with(painter) { draw(drawn, colorFilter = ColorFilter.tint(tint())) } } }
+    } else translate((size.width - drawn.width) / 2, (size.height - drawn.height) / 2) {
         with(painter) { draw(drawn, colorFilter = ColorFilter.tint(tint())) }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -156,7 +158,7 @@ fun MenuTabRow(
                 val shadow = if (overArt) overArtShadow(colors.background) else null
                 labels.forEachIndexed { i, label ->
                     val lit = focused && i == selected
-                    val tabColor by animateColorAsState(
+                    val tabColor = animateColorAsState(
                         when {
                             lit -> colors.onAccent
                             i == selected -> if (underline) colors.main else colors.accent
@@ -166,16 +168,19 @@ fun MenuTabRow(
                         tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing),
                         label = "tabColor",
                     )
+                    // Read while drawing, so the ease redraws the word without recomposing the row.
+                    val tabInk = remember(tabColor) { ColorProducer { tabColor.value } }
                     val note = notes.getOrNull(i)
-                    Text(
+                    val wordStyle = if (shadow == null || lit) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = shadow)
+                    BasicText(
                         if (note == null) AnnotatedString(label) else buildAnnotatedString {
                             append(label)
                             append("\u2002")
                             if (i == selected && !lit) withStyle(SpanStyle(color = colors.hint)) { append(note) } else append(note)
                         },
-                        color = tabColor,
-                        fontFamily = LocalNxFont.current, fontSize = labelSize, maxLines = 1,
-                        style = if (shadow == null || lit) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = shadow),
+                        color = tabInk,
+                        maxLines = 1,
+                        style = wordStyle.merge(TextStyle(fontFamily = LocalNxFont.current, fontSize = labelSize)),
                         // role: an unselected word over art, brighter than inkDim; the alpha fades its shadow with it
                         modifier = Modifier.alpha(if (i != selected && overArt) 0.62f else 1f)
                             .onGloballyPositioned { val v = it.positionInParent().x.toInt() to it.size.width; if (bounds[i] != v) bounds[i] = v }
