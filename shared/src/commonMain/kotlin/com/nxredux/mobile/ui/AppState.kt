@@ -501,6 +501,8 @@ class AppState(
     val loading: StateFlow<Boolean> = loader.visible
     /** The overlay's line while [loading]. */
     val loadingMessage: StateFlow<String> = loader.message
+    /** A game launch has run past its grace period ([LaunchController.waiting]): the loading overlay shows and input waits; it cannot be cancelled. */
+    val launchWaiting: StateFlow<Boolean> get() = launches.waiting
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()   // one line, dismissed by the next button or by itself after three seconds
     private var noticeJob: Job? = null   // the pending auto-clear of the notice
@@ -3362,7 +3364,7 @@ class AppState(
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
             _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The game list's Layout panel closes, an edit in it with it (a tap outside it, its B hint). */
@@ -5019,6 +5021,7 @@ class AppState(
             return
         }
         if (loader.active) { if (button == NxButton.B) loader.cancel(); return }   // a screen is loading: B abandons it, the rest waits
+        if (launches.waiting.value) return   // a launch on its way, said on screen: every press waits, B too (it cannot be abandoned)
         dismissNoticeOnPress()
         (_screen.value as? Screen.Onboarding)?.let { onboardingUi.onOnboardingButton(it, button); return }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(button); return }   // the Netplay sheet over a game list
@@ -5242,6 +5245,7 @@ class AppState(
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
         if (loader.cancel()) return true   // likewise a screen load (the overlay): the screen underneath stays
+        if (launches.waiting.value) return true   // a launch on its way: Back waits with the pad
         return when (val s = _screen.value) {
             // Kids Mode: Back never leaves the tiles screen (the app never closes under a kid); the PIN and the sheet go back to it.
             Screen.KidsHome -> true

@@ -266,6 +266,15 @@ class AppStatePhoneShortcutTest {
         gate.complete(Unit)
     }
 
+    @Test fun aShortcutsSlowLaunchKeepsToItsCover() = runTest {
+        val r = rig()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
+        r.state.launchFromShortcut(tetris, "Tetris", wheel); advanceUntilIdle()
+        assertEquals(1, r.runner.launched.size)
+        assertFalse(r.state.launchWaiting.value)   // the cover has its own spinner
+        gate.complete(Unit)
+    }
+
     @Test fun shortcutCoverNamesTheFileWithoutAName() = runTest {
         val r = rig(load = false)
         r.state.launchFromShortcut(tetris)

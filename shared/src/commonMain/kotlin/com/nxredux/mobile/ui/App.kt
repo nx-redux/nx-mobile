@@ -223,6 +223,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val notice by state.notice.collectAsState()
     val loading by state.loading.collectAsState()
     val loadingMessage by state.loadingMessage.collectAsState()
+    val launchWaiting by state.launchWaiting.collectAsState()
     val nav by state.nav.collectAsState()
     val gameInfo = state.gameInfo.collectAsState()   // read in each page ([PageContent]): a refresh recomposes the pages, not the shell
     val netplayPage = state.netplay?.page?.collectAsState()   // the Netplay sheet's page (null: closed); no controller, no sheet
@@ -309,7 +310,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             ScreenEdges()
                             // The Netplay sheet over the game list it was opened on; it takes every press while it shows.
                             netplayPage?.value?.let { p -> NetplayOverlay(state, p) }
-                            if (loading) NxLoadingOverlay(loadingMessage)
+                            if (loading) NxLoadingOverlay(loadingMessage) else if (launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
                             // An installed library's Android games question over the menu (first setup asks it as a step). A one-time
                             // answer: a scrim tap does not give it, and AppState ignores answers in its first moments.
                             androidGamesAsk?.let { ask ->
