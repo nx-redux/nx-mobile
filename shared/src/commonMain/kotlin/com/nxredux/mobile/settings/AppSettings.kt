@@ -128,7 +128,7 @@ enum class UnselectedArt(val label: String) {
 }
 
 /**
- * Layouts → Tools → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
+ * Layouts → Apps → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
  * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
  * ([fromStored]).
  */
@@ -304,7 +304,7 @@ interface AppSettings {
     /** Android games pinned on Home ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order pinned (never shortcuts.txt). */
     var androidPins: List<String>
 
-    // RetroAchievements (Tools → RetroAchievements → Settings). The token is the only credential kept.
+    // RetroAchievements (Apps → RetroAchievements → Settings). The token is the only credential kept.
     var raEnabled: Boolean
     var raUsername: String
     var raToken: String?
@@ -405,7 +405,7 @@ interface AppSettings {
     var consoleArt: ConsoleArt
     /** Appearance → Unselected art ([UnselectedArt.DEFAULT] Row focus). */
     var unselectedArt: UnselectedArt
-    /** Layouts → Tools → App icons ([AppIconStyle.DEFAULT] Original). */
+    /** Layouts → Apps → App icons ([AppIconStyle.DEFAULT] Original). */
     var appIconStyle: AppIconStyle
     /** Layouts → List art ([GameListArt.DEFAULT] Screenshot). */
     var gameListArt: GameListArt
@@ -778,7 +778,7 @@ interface FolderPicker {
 }
 
 /**
- * Whether [art]'s pictures are fetched (Tools → Artwork → Art to fetch): 3D box art always, the rest by their switch.
+ * Whether [art]'s pictures are fetched (Apps → Artwork → Art to fetch): 3D box art always, the rest by their switch.
  * A type whose art is not fetched is not offered where art is picked ([offeredCarouselArts]).
  */
 fun AppSettings.fetches(art: CarouselArt): Boolean = when (art) {

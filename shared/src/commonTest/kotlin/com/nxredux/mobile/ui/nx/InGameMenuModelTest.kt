@@ -292,7 +292,7 @@ class InGameMenuModelTest {
         assertEquals("Emulator", page.title)
         // Only the live options: the line says where the ones read at start are.
         assertEquals(InGameMenuModel.CORE_OPTIONS_INTRO, page.intro)
-        assertTrue("Game Settings" in page.intro && "Tools → Settings → Emulation → Default settings" in page.intro)
+        assertTrue("Game Settings" in page.intro && "Apps → Settings → Emulation → Default settings" in page.intro)
         assertEquals(
             listOf(
                 MenuRow.Submenu("Video", PageKind.Category("video"), detail = "Display settings."),   // the core's text: info icon only
@@ -1260,7 +1260,7 @@ class InGameMenuModelTest {
     @Test fun empty_cheats_tab_says_how_to_add_them() {
         val m = cheatsModel()
         assertEquals(
-            "No cheats for this game.\nDownload them with Tools → Cheats & Patches, or add a RetroArch .cht file as Cheats/GB/Tetris.gb.cht.",
+            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file as Cheats/GB/Tetris.gb.cht.",
             m.panelState().noCheatsText,
         )
         m.press(NxButton.DOWN)                                       // nothing to focus
@@ -1272,7 +1272,7 @@ class InGameMenuModelTest {
     @Test fun before_resolution_the_empty_tab_names_no_file() {
         val m = cheatsModel(expected = "")
         assertEquals(
-            "No cheats for this game.\nDownload them with Tools → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
+            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
             m.panelState().noCheatsText,
         )
     }

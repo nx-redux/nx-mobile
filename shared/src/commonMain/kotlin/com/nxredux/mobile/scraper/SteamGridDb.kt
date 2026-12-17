@@ -144,7 +144,7 @@ object Sgdb {
 }
 
 /**
- * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Tools → Artwork → Account; none = off), sent only
+ * SteamGridDB as an [ArtSource]: the user's own API key ([key], from Apps → Artwork → Account; none = off), sent only
  * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
  * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then a `grids/game` by size for each of
  * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), `heroes/game` when

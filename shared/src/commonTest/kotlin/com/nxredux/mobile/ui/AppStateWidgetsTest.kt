@@ -282,7 +282,7 @@ class AppStateWidgetsTest {
         }
         st.openSettings(SettingsSection.MAIN_MENU)
         assertEquals(
-            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Tools", "Widgets", "Every page"),
+            listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Apps", "Widgets", "Every page"),
             rows().map { it.label }.take(8),
         )
         assertEquals(SettingsRow(SettingsKind.LAYOUT_WIDGETS, "Widgets", "Hidden"), group())

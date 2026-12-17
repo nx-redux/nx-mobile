@@ -127,7 +127,7 @@ class SettingsSplitTest {
         assertEquals(SettingsSection.LIBRARY, settingsCategoryOf(picker))
     }
 
-    // The app drawer is a tool (Tools → Apps), never a Settings pane.
+    // The app drawer is a tool (Apps → App Drawer), never a Settings pane.
     @Test fun theAppDrawerIsNoSettingsPage() {
         val drawer = Screen.ToolApps(emptyList(), AppPick.TOOLS)
         assertNull(settingsPane(drawer))

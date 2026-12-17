@@ -40,7 +40,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tools → Device Sync in a real [AppState]: the row, the screen's buttons, the launch guard and the home refresh. */
+/** Apps → Device Sync in a real [AppState]: the row, the screen's buttons, the launch guard and the home refresh. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSyncToolTest {
     private class Settings : FakeAppSettings(ContentRef("Home"), androidGamesAsked = true) {

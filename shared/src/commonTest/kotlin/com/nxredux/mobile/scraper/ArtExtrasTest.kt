@@ -10,7 +10,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tools → Artwork → Settings' optional art (NX Redux `scraper_core.c`): the 2D box beside the 3D one, the wheel, the mix. */
+/** Apps → Artwork → Settings' optional art (NX Redux `scraper_core.c`): the 2D box beside the 3D one, the wheel, the mix. */
 class ArtExtrasTest {
     private class Rig(
         vararg val sources: FakeSource, var extras: ArtExtras = ArtExtras(), val fs: FakeRomsSource = Scrape.homeTree(),

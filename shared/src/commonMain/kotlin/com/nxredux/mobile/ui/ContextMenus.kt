@@ -61,8 +61,8 @@ sealed interface MenuPrompt {
 /** The Hide confirm's text: where else the app leaves, and how to see it again. */
 fun hideAppText(inTools: Boolean, pinned: Boolean): String {
     val where = when {
-        inTools && pinned -> "the Tools tab and Home"
-        inTools -> "the Tools tab"
+        inTools && pinned -> "the Apps tab and Home"
+        inTools -> "the Apps tab"
         else -> "Home"
     }
     return "It also leaves $where.\nPress X in the drawer to see hidden apps."
@@ -70,8 +70,8 @@ fun hideAppText(inTools: Boolean, pinned: Boolean): String {
 
 /** The notice after a hide: what else the app left. */
 fun hiddenNotice(inTools: Boolean, pinned: Boolean): String = when {
-    inTools && pinned -> "Hidden, and taken out of Tools and Home"
-    inTools -> "Hidden, and taken out of Tools"
+    inTools && pinned -> "Hidden, and taken out of Apps and Home"
+    inTools -> "Hidden, and taken out of Apps"
     pinned -> "Hidden, and taken out of Home"
     else -> "Hidden"
 }
@@ -244,7 +244,7 @@ object ContextMenus {
             MenuCategory.GAMES -> ContextItem(ContextKind.OPEN_GAMES, "Games")
             MenuCategory.CONSOLES -> ContextItem(ContextKind.OPEN_CONSOLES, "Consoles")
             MenuCategory.COLLECTIONS -> ContextItem(ContextKind.OPEN_COLLECTIONS, "Collections")
-            MenuCategory.TOOLS -> ContextItem(ContextKind.OPEN_TOOLS, "Tools")
+            MenuCategory.TOOLS -> ContextItem(ContextKind.OPEN_TOOLS, "Apps")
             MenuCategory.HOME, MenuCategory.APPS, MenuCategory.WIDGETS -> null
         }
     }
@@ -290,11 +290,11 @@ object ContextMenus {
     /**
      * MENU on a tool row: Pin to Home, or Unpin from Home when [pinned] (tool pins live in the app-private
      * `tool-pins.txt`), neither when [pin] is false; an app's
-     * ([app]) also Remove from Tools (it stays in the app drawer).
+     * ([app]) also Remove from Apps (it stays in the app drawer).
      */
     fun toolItems(pinned: Boolean, app: Boolean = false, pin: Boolean = true): List<ContextItem> =
         listOfNotNull((if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin }) +
-            listOfNotNull(ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools").takeIf { app })
+            listOfNotNull(ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Apps").takeIf { app })
 
     /**
      * MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is
@@ -303,7 +303,7 @@ object ContextMenus {
     fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true, hidden: Boolean = false): List<ContextItem> =
         if (hidden) listOf(ContextItem(ContextKind.UNHIDE_APP, "Unhide app"))
         else listOfNotNull(
-            if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Tools") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Tools"),
+            if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Apps") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Apps"),
             (if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin },
             ContextItem(ContextKind.HIDE_APP, "Hide app"),
         )

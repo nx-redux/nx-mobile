@@ -191,7 +191,7 @@ class ArtworkScreensTest {
         select(rows.indexOfFirst { it.kind == ToolKind.ARTWORK }); openSelected()
     }
 
-    /** Tools → Artwork → Settings. */
+    /** Apps → Artwork → Settings. */
     private fun AppState.openArtSettings() {
         openArtwork()
         pick(ArtworkAction.SETTINGS)

@@ -26,7 +26,7 @@ sealed interface GameTimeModal {
 data class GameTimeParent(val screen: Screen.GameTime, val row: Int)
 
 /**
- * Tools → Game Time: the tracker list and its merge / unmerge / delete modals, and a game's sessions
+ * Apps → Game Time: the tracker list and its merge / unmerge / delete modals, and a game's sessions
  * ([Screen.GameTimeSessions]; X / SELECT / Y open its Merge / Unmerge / Delete), opened from its row with A or a tap.
  */
 internal class GameTimeScreenController(

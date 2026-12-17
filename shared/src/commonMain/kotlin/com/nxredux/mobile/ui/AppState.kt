@@ -277,7 +277,7 @@ class AppDeps(
     val saveTransfer: SaveTransfer? = null,
     /** Settings → Library → Import BIOS (null: no row). */
     val biosIntake: com.nxredux.mobile.bios.BiosIntake? = null,
-    /** Tools → Device Sync (null: a platform without it, so no Tools row). */
+    /** Apps → Device Sync (null: a platform without it, so no Tools row). */
     val deviceSync: DeviceSyncController? = null,
     /** Android widgets for the Widgets page; null: a platform without them, so no page whatever Layouts says. */
     val widgets: WidgetHost? = null,
@@ -2275,7 +2275,7 @@ class AppState(
             if (dropped.isNotEmpty()) {
                 deps.settings.extraFolders = deps.settings.extraFolders - dropped.toSet()
                 dropped.forEach { deps.folderPicker.forget(it.ref) }
-                val lost = "Lost access to ${deps.source.displayName(dropped.first().ref)}; add it again in Tools → Settings → Library"
+                val lost = "Lost access to ${deps.source.displayName(dropped.first().ref)}; add it again in Apps → Settings → Library"
                 showNotice(if (away == null) lost else "$lost. $away is not ${if (late) "ready yet" else "available"}.")
             } else if (away != null && accessOff) {
                 // No notice: Library's All files access row says it, in the warning colour ([allFilesRow]).
@@ -4662,7 +4662,7 @@ class AppState(
         rebuildMainRows()
         if (closeMenu) closeContextMenu()
         refreshOpenList()
-        showNotice(if (hidden) "Hidden. Unhide in Tools › Settings › Library" else "Unhidden")
+        showNotice(if (hidden) "Hidden. Unhide in Apps › Settings › Library" else "Unhidden")
     }
 
     /** Rename's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
