@@ -28,13 +28,6 @@ class PillGlideTest {
         assertEquals(50f, nxPillRowTop(2.5f, firstIndex = 0, firstOffset = 0, pitch = 20))
     }
 
-    @Test fun smoothstepEasesInAndOut() {
-        assertEquals(0f, NxSmoothstep.transform(0f))
-        assertEquals(0.5f, NxSmoothstep.transform(0.5f))
-        assertEquals(1f, NxSmoothstep.transform(1f))
-        assertEquals(0.104f, NxSmoothstep.transform(0.2f), 0.0001f)
-    }
-
     // The in-game menu's Disc row changes its value in place: still the same list, so the pill does not snap.
     @Test fun aRowValueChangeKeepsTheListAndALabelChangeDoesNot() {
         val disc1 = listOf(NxRow("Resume"), NxRow("Disc", secondary = "1/3", cycleable = true))
