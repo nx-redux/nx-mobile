@@ -1,0 +1,197 @@
+package com.nxredux.mobile.widgets
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.drawable.Drawable
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.os.bundleOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import java.util.Collections
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Fixed: the system keys this app's widgets on it. */
+internal const val WIDGET_HOST_ID = 0x4E58
+
+/**
+ * The Widgets page's widgets through Android's widget service. The host and the manager are made on first use, so a
+ * Widgets page left off makes neither. [bind] shows Android's allow prompt for an intent and answers whether it was
+ * allowed; launchable apps are found as [com.nxredux.mobile.launcher.AndroidAppLauncher] lists them (`package/activity`).
+ */
+class AndroidWidgetHost(private val activity: ComponentActivity, private val bind: (Intent, (Boolean) -> Unit) -> Unit) : WidgetHost {
+    private val hostLazy = lazy { AppWidgetHost(activity.applicationContext, WIDGET_HOST_ID) }
+    private val host by hostLazy
+    private val manager by lazy { AppWidgetManager.getInstance(activity.applicationContext) }
+    private var listening = false
+    private val adding = PendingWidgetAdd { id -> runCatching { host.deleteAppWidgetId(id) } }
+    /** The providers [providers] last listed, by [WidgetProvider.provider], for [preview]. */
+    @Volatile private var listed: Map<String, AppWidgetProviderInfo> = emptyMap()
+    private val apps = Collections.synchronizedMap(HashMap<String, String?>())   // package to its launchable app, [appOf]
+
+    init {
+        // The process died during an add (the allow prompt or setup up): its id is freed, nobody waits for it any more.
+        activity.savedStateRegistry.consumeRestoredStateForKey(PENDING_KEY)?.getInt(PENDING_KEY, 0)?.takeIf { it != 0 }
+            ?.let { id -> runCatching { host.deleteAppWidgetId(id) } }
+    }
+
+    override suspend fun providers(): List<WidgetProvider> = withContext(Dispatchers.IO) {
+        apps.clear()
+        val pm = activity.packageManager
+        val density = activity.resources.displayMetrics.density
+        val infos = manager.installedProviders.associateBy { it.provider.flattenToString() }
+        listed = infos
+        val appLabels = HashMap<String, String>()
+        infos.map { (provider, info) ->
+            val app = info.provider.packageName
+            WidgetProvider(
+                provider, app,
+                appLabel = appLabels.getOrPut(app) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(app, 0)).toString() }.getOrDefault(app) },
+                label = runCatching { info.loadLabel(pm) }.getOrNull() ?: info.provider.className,
+                minWidthDp = info.minWidth / density, minHeightDp = info.minHeight / density,
+            )
+        }.sortedWith(compareBy({ it.appLabel.lowercase() }, { it.label.lowercase() }))
+    }
+
+    /** The widget's preview picture, or its icon (its app's when it has none) for a widget with none. */
+    override suspend fun preview(provider: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val info = listed[provider] ?: manager.installedProviders.firstOrNull { it.provider.flattenToString() == provider } ?: return@runCatching null
+            (info.loadPreviewImage(activity, 0) ?: info.loadIcon(activity, 0))?.toImage()
+        }.getOrNull()
+    }
+
+    /**
+     * Allocate, bind (Android's allow prompt when it is not yet allowed), then the widget's setup screen when it has one.
+     * [onDone] is answered once, on the main thread; every way but kept frees the id first.
+     */
+    override fun add(provider: String, onDone: (Int?) -> Unit) {
+        val component = ComponentName.unflattenFromString(provider)
+        if (adding.busy || component == null) { onDone(null); return }
+        val id = runCatching { host.allocateAppWidgetId() }.getOrElse { onDone(null); return }
+        adding.begin(id, onDone)
+        try {
+            watchAdd(id)
+            if (manager.bindAppWidgetIdIfAllowed(id, component)) bound(id)
+            else bind(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, component)) { allowed ->
+                if (allowed) bound(id) else end(id) { adding.failed(id) }
+            }
+        } catch (e: RuntimeException) {
+            end(id) { adding.failed(id) }
+        }
+    }
+
+    /**
+     * Widget [id] is bound: kept now, or after its setup screen. The setup screen's answer comes only to a deprecated
+     * activity callback, so its end is the activity's first resume after it left the front (paused or stopped): the
+     * widget is kept if the system still has it bound, and freed if setup took it away.
+     */
+    private fun bound(id: Int) {
+        if (adding.id != id) return
+        try {
+            val info = manager.getAppWidgetInfo(id) ?: return end(id) { adding.failed(id) }
+            if (info.configure == null) return end(id) { adding.kept(id) }
+            var away = false
+            val back = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> away = true
+                    Lifecycle.Event.ON_RESUME -> if (away) end(id) { if (manager.getAppWidgetInfo(id) != null) adding.kept(id) else adding.failed(id) }
+                    else -> Unit
+                }
+            }
+            setupWatch = back
+            activity.lifecycle.addObserver(back)
+            host.startAppWidgetConfigureActivityForResult(activity, id, 0, SETUP_REQUEST, null)
+        } catch (e: RuntimeException) {
+            end(id) { adding.failed(id) }
+        }
+    }
+
+    /** While an add is under way: its id is kept in the activity's saved state, and freed if the activity goes. */
+    private fun watchAdd(id: Int) {
+        activity.savedStateRegistry.registerSavedStateProvider(PENDING_KEY) { bundleOf(PENDING_KEY to id) }
+        activity.lifecycle.addObserver(gone)
+    }
+
+    private val gone = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) adding.id?.let { id -> end(id) { adding.abandon() } } }
+    private var setupWatch: LifecycleEventObserver? = null
+
+    /** The add of [id] has its watchers let go of, then [finish] ends it (answering may start the next); a late word for an add already over does nothing. */
+    private inline fun end(id: Int, finish: () -> Unit) {
+        if (adding.id != id) return
+        setupWatch?.let { activity.lifecycle.removeObserver(it) }
+        setupWatch = null
+        activity.lifecycle.removeObserver(gone)
+        activity.savedStateRegistry.unregisterSavedStateProvider(PENDING_KEY)
+        finish()
+    }
+
+    override fun remove(id: Int) { runCatching { host.deleteAppWidgetId(id) } }
+
+    override fun known(id: Int): Boolean = runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(false)
+
+    override fun appOf(provider: String): String? {
+        val pkg = ComponentName.unflattenFromString(provider)?.packageName ?: return null
+        if (apps.containsKey(pkg)) return apps[pkg]
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+        val app = runCatching { activity.packageManager.queryIntentActivities(launch, 0).firstOrNull() }.getOrNull()
+            ?.activityInfo?.takeIf { it.packageName != activity.packageName }?.let { "${it.packageName}/${it.name}" }
+        apps[pkg] = app
+        return app
+    }
+
+    /** Never makes the host to stop it; both ways only act on a change. */
+    override fun setListening(on: Boolean) {
+        if (on == listening || (!on && !hostLazy.isInitialized())) return
+        listening = on
+        if (on) { apps.clear(); host.startListening() } else host.stopListening()
+    }
+
+    /** The widget's own view (its loading or error view while its app has none to give), told its size when that changes. */
+    @Composable
+    override fun Widget(id: Int, widthDp: Float, heightDp: Float, modifier: Modifier) {
+        key(id) {
+            val info = remember { runCatching { manager.getAppWidgetInfo(id) }.getOrNull() }
+            val sent = remember { floatArrayOf(-1f, -1f) }
+            AndroidView(
+                factory = { host.createView(activity, id, info) },
+                modifier = modifier,
+                update = { view -> if (sent[0] != widthDp || sent[1] != heightDp) { sent[0] = widthDp; sent[1] = heightDp; view.sendSize(widthDp, heightDp) } },
+            )
+        }
+    }
+
+    private fun AppWidgetHostView.sendSize(widthDp: Float, heightDp: Float) {
+        val options = Bundle()
+        widgetSizeOptions(widthDp, heightDp).forEach { (key, value) -> options.putInt(key, value) }
+        runCatching { updateAppWidgetOptions(options) }
+    }
+
+    /** Drawn no larger than [PREVIEW_PX] on its long side: the picker shows dozens. */
+    private fun Drawable.toImage(): ImageBitmap {
+        val w = intrinsicWidth.coerceAtLeast(1)
+        val h = intrinsicHeight.coerceAtLeast(1)
+        val k = minOf(1f, PREVIEW_PX.toFloat() / maxOf(w, h))
+        return toBitmap((w * k).roundToInt().coerceAtLeast(1), (h * k).roundToInt().coerceAtLeast(1)).asImageBitmap()
+    }
+
+    private companion object {
+        const val PENDING_KEY = "nx_widget_add"
+        const val SETUP_REQUEST = 0x4E58   // its answer is not read (see [bound])
+        const val PREVIEW_PX = 512
+    }
+}

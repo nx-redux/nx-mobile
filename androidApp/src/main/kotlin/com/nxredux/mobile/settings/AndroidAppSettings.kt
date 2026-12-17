@@ -503,7 +503,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_TOOLS_TAB = "show_tools_tab"
         private const val KEY_SHOW_GAMES_TAB = "show_games_tab"
         private const val KEY_SHOW_WIDGETS_PAGE = "show_widgets_page"
-        private const val KEY_WIDGET_LIST = "widget_list"
+        internal const val KEY_WIDGET_LIST = "widget_list"
         private const val KEY_SHOW_NEW_SHELF = "show_new_shelf"
         private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
