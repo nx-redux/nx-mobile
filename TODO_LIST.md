@@ -1,5 +1,23 @@
 # TODO list
 
+## Widgets page (feat/widgets-page): checks and docs owed
+
+Unit-tested only; not yet installed on a device.
+
+- [ ] Fold, cover and inner screens, both ways round: 2 columns under 600 dp, 4 above; a rotation keeps the widgets and
+      Edit's step.
+- [ ] A tablet (Tab S10 FE): 4 columns, the widgets told their sizes, Add widget's previews.
+- [ ] A pad skin on: the page between the skin's boxes, the pad's moves, Y's Edit, Move and Size by the d-pad.
+- [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to Tools); back on one
+      screen, it returns.
+- [ ] Cancel at Android's allow prompt, and at a widget's setup screen, one exported and one only the system may start
+      (the host's way): nothing added, the page as it was.
+- [ ] A widget's app uninstalled while the page is open: it leaves the page on the next open, nothing else lost.
+- [ ] A list widget (a calendar, a mail inbox): its own scrolling against the page's.
+- [ ] A sideways swipe that starts on a widget: the tabs change, the widget takes no click.
+- [ ] Docs: nx-redux-docs page for the Widgets page (Layouts setting, the loop, Edit, Add widget) with screenshots.
+- [ ] Release note at release time: the Widgets page, off by default (Layouts).
+
 ## Home on a storage, Bring your saves on Skip (feat/home-location-choice): release note owed
 
 Checked on the Nova (internal + SD card): the page lists both storages and Pick another folder, the card shows "SD card",
