@@ -2057,7 +2057,9 @@ class AppState(
      */
     fun onMenuOnSecondChanged(on: Boolean) {
         if (menuOnSecond == on) return
+        val shown = widgetsPageShown
         menuOnSecond = on
+        if (widgetsPageShown == shown) return
         val s = _screen.value
         if (s is Screen.Widgets && !widgetsPageShown) showSystemsNow(MenuCategory.HOME)
         else if (s.isMainMenu) swapMainRows()

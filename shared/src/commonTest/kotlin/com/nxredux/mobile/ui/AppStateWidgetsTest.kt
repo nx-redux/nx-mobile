@@ -27,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** The Widgets page in the main menu's loop: off by default, first in the row when on, never the start page. */
@@ -215,6 +216,17 @@ class AppStateWidgetsTest {
         assertEquals(MenuCategory.WIDGETS, dual.tabs().first())
         dual.onButton(NxButton.R1)
         assertIs<Screen.Widgets>(dual.screen.value)
+    }
+
+    @Test fun a_display_move_with_the_page_off_leaves_the_menu_alone() = runTest {
+        val settings = MemorySettings()
+        val st = state(settings)
+        val home = st.screen.value
+        settings.showGamesTab = false   // unseen until a rebuild: one would drop the tab
+        st.onMenuOnSecondChanged(true)
+        assertSame(home, st.screen.value)
+        st.onMenuOnSecondChanged(false)
+        assertSame(home, st.screen.value)
     }
 
     @Test fun kids_mode_takes_the_page_away_but_parent_mode_keeps_it() = runTest {
