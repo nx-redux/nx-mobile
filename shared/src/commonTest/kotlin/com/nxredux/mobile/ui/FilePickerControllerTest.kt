@@ -38,7 +38,7 @@ class FilePickerControllerTest {
     )
 
     private class Harness(scope: CoroutineScope, val files: FakeLocalFiles) {
-        val origin: Screen = Screen.PickFolder
+        val origin: Screen = Screen.PickFolder()
         val screen = MutableStateFlow(origin)
         val selection = MutableStateFlow(ListSelection(0, 1))
         val error = MutableStateFlow<String?>(null)
@@ -64,7 +64,7 @@ class FilePickerControllerTest {
     @Test fun a_picker_replaced_by_another_screen_is_dropped_and_the_next_pick_opens() = runTest {
         val h = harness()
         h.open(FilePickMode.Home)
-        h.screen.value = Screen.PickFolder   // something replaced the picker without finish()
+        h.screen.value = Screen.PickFolder()   // something replaced the picker without finish()
         h.open(FilePickMode.Home)
         assertEquals(listOf<ContentRef?>(null), h.results)   // the first callback got null
         assertIs<Screen.FilePicker>(h.screen.value)

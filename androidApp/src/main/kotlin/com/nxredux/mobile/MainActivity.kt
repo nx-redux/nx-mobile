@@ -542,6 +542,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 linkRomCache = LinkRomCaches.get(this),
                 downloadPlayData = com.nxredux.mobile.storage.AndroidDownloadPlayData(this),
                 localFiles = AndroidLocalFiles(AndroidLocalFiles.deviceVolumes(applicationContext)),
+                homeFolderName = if (packageName.endsWith(".dev")) "NXReduxDev" else "NXRedux",
                 archiveHead = { ref, name, exts, max -> withContext(Dispatchers.IO) { Archives.head(applicationContext, ref, name, exts, max) } },
                 builtInSecondScreen = { secondScreens.builtInNow() != null },
                 connectedPads = { SystemButtonKeys.connected(this) },
