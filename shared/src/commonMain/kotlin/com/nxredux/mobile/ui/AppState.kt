@@ -682,7 +682,7 @@ class AppState(
     )
 
     /** The Widgets page's stored widgets, pad and Edit mode; null without a widget host. */
-    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, onAdd = ::openWidgetPicker) }
+    private val widgetsUi: WidgetsController? = deps.widgets?.let { WidgetsController(deps.settings, it, deps.launcher, _screen, _selection, loader, showPage = { showSystemsNow(MenuCategory.WIDGETS) }, onAdd = ::openWidgetPicker) }
 
     /** Kids Mode's screens, setup and Settings page; declared early: the menu's tabs read its mode from the first build. */
     private val kidsUi: KidsScreensController = KidsScreensController(

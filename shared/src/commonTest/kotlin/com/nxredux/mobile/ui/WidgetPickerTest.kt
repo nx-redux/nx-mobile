@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
@@ -195,6 +196,34 @@ class WidgetPickerTest {
         st.press(NxButton.A, NxButton.DOWN, NxButton.DOWN, NxButton.A)   // Remove the old widget
         assertEquals(listOf(added), st.page().items)
         assertEquals(listOf(added), WidgetList.decode(settings.widgetList))
+    }
+
+    @Test fun back_from_the_picker_shows_the_tabs_as_they_are_now() = runTest {
+        val settings = settingsWith(stored)
+        val st = pickerFromAddTile(settings, hostWith(clock))
+        settings.showGamesTab = false
+        st.press(NxButton.B)
+        assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.TOOLS), st.page().tabBar.categories)
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(1, 2), st.selection.value)   // on the Add tile
+    }
+
+    @Test fun the_page_gone_while_the_picker_is_up_returns_to_home() = runTest {
+        val st = pickerFromAddTile(settingsWith(stored), hostWith(clock))
+        st.onMenuOnSecondChanged(true)
+        st.press(NxButton.B)
+        assertIs<Screen.Systems>(st.screen.value)
+        assertEquals(MenuCategory.HOME, st.screen.value.menuTab)
+
+        // An add that lands then is kept, the menu on Home.
+        val settings = settingsWith(stored)
+        val host = hostWith(clock).apply { nextAdd = 42 }
+        val st2 = pickerFromAddTile(settings, host)
+        st2.onMenuOnSecondChanged(true)
+        st2.press(NxButton.A, NxButton.A)
+        assertIs<Screen.Systems>(st2.screen.value)
+        assertEquals(MenuCategory.HOME, st2.screen.value.menuTab)
+        assertEquals(listOf(stored, PlacedWidget(42, clock.provider, WidgetWidth.HALF, 1)), WidgetList.decode(settings.widgetList))
     }
 
     @Test fun a_second_pick_while_an_add_is_under_way_is_ignored() = runTest {

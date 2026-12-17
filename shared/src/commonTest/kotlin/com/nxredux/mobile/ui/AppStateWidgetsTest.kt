@@ -91,8 +91,8 @@ class AppStateWidgetsTest {
         texts = mapOf("Home/Collections/Mix.txt" to "/Roms/Game Boy (GB)/Tetris.gb\n"),
     )
 
-    private fun TestScope.state(settings: MemorySettings, kids: KidsController? = null) = AppState(
-        AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), widgets = FakeWidgetHost()),
+    private fun TestScope.state(settings: MemorySettings, kids: KidsController? = null, widgets: FakeWidgetHost? = FakeWidgetHost()) = AppState(
+        AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), widgets = widgets),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         kids,
     ).also { it.load() }
@@ -299,5 +299,14 @@ class AppStateWidgetsTest {
         st.backToMenu()
         assertEquals(MenuCategory.WIDGETS, st.tabs().first())
         assertEquals(MenuCategory.HOME, st.tab())
+    }
+
+    @Test fun without_a_widget_host_layouts_has_no_widgets_page_row() = runTest {
+        val st = state(MemorySettings(), widgets = null)
+        st.openSettings(SettingsSection.MAIN_MENU)
+        assertTrue(assertIs<Screen.Settings>(st.screen.value).rows.none { it.kind == SettingsKind.WIDGETS_PAGE })
+        val withHost = state(MemorySettings())
+        withHost.openSettings(SettingsSection.MAIN_MENU)
+        assertTrue(assertIs<Screen.Settings>(withHost.screen.value).rows.any { it.kind == SettingsKind.WIDGETS_PAGE })
     }
 }

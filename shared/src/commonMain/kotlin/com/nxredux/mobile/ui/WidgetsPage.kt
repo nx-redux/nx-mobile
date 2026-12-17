@@ -163,14 +163,14 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
  * The widgets where [widgetPageCells] flows them (the pad's own blocks), on the page inset, scrolling under the standard
  * fade. Only the page showing draws live widgets; a neighbour draws plain cards in their cells, so each widget has one
  * view. [ring]: the selection's ring shows, its widget kept in view. A long press anywhere enters Edit; in Edit a tap
- * off the widgets ends the step it is in. Nothing to show: the Add widget button.
+ * off the widgets ends the step it is in, and a long press does nothing. Nothing to show: the Add widget button.
  */
 @Composable
 private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, ring: Boolean, modifier: Modifier) {
     val editing = s.edit != null
     val inEdit by rememberUpdatedState(editing)
     val page = modifier.pointerInput(state) {
-        detectTapGestures(onTap = { if (inEdit) state.editWidget(WidgetAction.DONE) }, onLongPress = { state.longPressWidget(null) })
+        detectTapGestures(onTap = { if (inEdit) state.editWidget(WidgetAction.DONE) }, onLongPress = { if (!inEdit) state.longPressWidget(null) })
     }
     BoxWithConstraints(page) {
         val showing = LocalPageView.current == PageView.SHOWING
@@ -230,7 +230,7 @@ private fun WidgetBlock(state: AppState, host: WidgetHost?, item: PlacedWidget?,
     val tap = { if (step == WidgetEdit.Browse) state.tapWidget(index) else state.editWidget(WidgetAction.DONE) }
     Box(
         Modifier.bringIntoViewRequester(inView).homeFrame(lit, WIDGET_CORNER, bare = edit == null)
-            .then(if (showing && item != null) Modifier.longPressOver(index, state::longPressWidget) else Modifier),
+            .then(if (showing && item != null && edit == null) Modifier.longPressOver(index, state::longPressWidget) else Modifier),
     ) {
         when {
             item == null -> AddTile(Modifier.fillMaxSize().clickable(enabled = showing, onClick = tap))

@@ -1,7 +1,6 @@
 package com.nxredux.mobile
 
 import android.app.ActivityManager
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -155,6 +154,7 @@ import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.widgets.AndroidWidgetHost
 import com.nxredux.mobile.widgets.WIDGET_SETUP_REQUEST
+import com.nxredux.mobile.widgets.WidgetList
 import com.swordfish.libretrodroid.NxLog
 import com.nxredux.mobile.kids.AndroidKids
 import com.nxredux.mobile.kids.KidsController
@@ -378,9 +378,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         widgetBound?.also { widgetBound = null }?.invoke(r.resultCode == RESULT_OK)
     }
     private var widgetBound: ((Boolean) -> Unit)? = null
+    /** Throws as the launch does: the host then frees the widget. */
     private fun askWidgetBind(intent: Intent, onResult: (Boolean) -> Unit) {
         widgetBound = onResult
-        try { bindWidget.launch(intent) } catch (e: ActivityNotFoundException) { widgetBound = null; onResult(false) }
+        try { bindWidget.launch(intent) } catch (e: RuntimeException) { widgetBound = null; throw e }
     }
     /** A widget's setup screen for its result ([AndroidWidgetHost]); [widgetSetUp] answers it (after a re-creation no one is waiting, as for [bindWidget]). */
     private val setUpWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -523,7 +524,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         val biosIntake = AndroidBiosIntake(this, savePickers, syncing = { DeviceSyncs.current()?.running == true })
         DeviceSyncs.screenOn = syncScreenOn
         DeviceSyncs.onNeedNotificationPermission = syncNotifications
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) widgets = AndroidWidgetHost(this, ::askWidgetBind, ::askWidgetSetup)
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) widgets = AndroidWidgetHost(this, ::askWidgetBind, ::askWidgetSetup, stored = { id -> WidgetList.decode(settings.widgetList).any { it.id == id } })
         state = AppState(
             AppDeps(
                 settings,

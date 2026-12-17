@@ -37,13 +37,15 @@ const val WIDGET_SETUP_REQUEST = 0x4E58
 /**
  * The Widgets page's widgets through Android's widget service. The host and the manager are made on first use, so a
  * Widgets page left off makes neither. [bind] shows Android's allow prompt for an intent and answers whether it was
- * allowed; [setup] starts a widget's setup screen for its result and answers whether it was OK (it throws when the screen
- * cannot be started that way); launchable apps are found as [com.nxredux.mobile.launcher.AndroidAppLauncher] lists them (`package/activity`).
+ * allowed; [setup] starts a widget's setup screen for its result and answers whether it was OK (each throws when its
+ * screen cannot be started that way); [stored] tells whether an id is on the page's stored list; launchable apps are
+ * found as [com.nxredux.mobile.launcher.AndroidAppLauncher] lists them (`package/activity`).
  */
 class AndroidWidgetHost(
     private val activity: ComponentActivity,
     private val bind: (Intent, (Boolean) -> Unit) -> Unit,
     private val setup: (Intent, (Boolean) -> Unit) -> Unit,
+    private val stored: (Int) -> Boolean,
 ) : WidgetHost {
     private val hostLazy = lazy { AppWidgetHost(activity.applicationContext, WIDGET_HOST_ID) }
     private val host by hostLazy
@@ -56,7 +58,8 @@ class AndroidWidgetHost(
 
     init {
         // The process died during an add (the allow prompt or setup up): its id is freed, nobody waits for it any more.
-        activity.savedStateRegistry.consumeRestoredStateForKey(PENDING_KEY)?.getInt(PENDING_KEY, 0)?.takeIf { it != 0 }
+        // One the page holds was kept after all (a stale saved state): never freed.
+        activity.savedStateRegistry.consumeRestoredStateForKey(PENDING_KEY)?.getInt(PENDING_KEY, 0)?.takeIf { it != 0 && !stored(it) }
             ?.let { id -> runCatching { host.deleteAppWidgetId(id) } }
     }
 
@@ -95,12 +98,17 @@ class AndroidWidgetHost(
         if (adding.busy || component == null) { onDone(null); return }
         val id = runCatching { host.allocateAppWidgetId() }.getOrElse { onDone(null); return }
         adding.begin(id, onDone)
-        try {
+        // Each try holds only platform calls: a throw from [onDone] is never taken for a failed add.
+        val allowed = try {
             watchAdd(id)
-            if (manager.bindAppWidgetIdIfAllowed(id, component)) bound(id)
-            else bind(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, component)) { allowed ->
-                if (allowed) bound(id) else end(id) { adding.failed(id) }
-            }
+            manager.bindAppWidgetIdIfAllowed(id, component)
+        } catch (e: RuntimeException) {
+            return end(id) { adding.failed(id) }
+        }
+        if (allowed) return bound(id)
+        val ask = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, component)
+        try {
+            bind(ask) { ok -> if (ok) bound(id) else end(id) { adding.failed(id) } }
         } catch (e: RuntimeException) {
             end(id) { adding.failed(id) }
         }
@@ -112,18 +120,16 @@ class AndroidWidgetHost(
      */
     private fun bound(id: Int) {
         if (adding.id != id) return
+        val info = try { manager.getAppWidgetInfo(id) } catch (e: RuntimeException) { null } ?: return end(id) { adding.failed(id) }
+        val configure = info.configure
+        if (configure == null || setupOptional(info)) return end(id) { adding.kept(id) }
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         try {
-            val info = manager.getAppWidgetInfo(id) ?: return end(id) { adding.failed(id) }
-            val configure = info.configure
-            if (configure == null || setupOptional(info)) return end(id) { adding.kept(id) }
-            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            try {
-                setup(intent) { ok -> end(id) { if (ok) adding.kept(id) else adding.failed(id) } }
-            } catch (e: SecurityException) {
-                setupThroughHost(id)
-            } catch (e: ActivityNotFoundException) {
-                setupThroughHost(id)
-            }
+            setup(intent) { ok -> end(id) { if (ok) adding.kept(id) else adding.failed(id) } }
+        } catch (e: SecurityException) {
+            setupThroughHost(id)
+        } catch (e: ActivityNotFoundException) {
+            setupThroughHost(id)
         } catch (e: RuntimeException) {
             end(id) { adding.failed(id) }
         }

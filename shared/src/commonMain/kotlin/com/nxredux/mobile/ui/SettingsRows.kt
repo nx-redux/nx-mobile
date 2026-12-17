@@ -631,8 +631,9 @@ internal class SettingsRows(
             topRow.none { it } -> "Hide"
             else -> "Custom"
         }
-        return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + listOf(
-            SettingsRow(SettingsKind.WIDGETS_PAGE, "Widgets page", onOff(s.showWidgetsPage)),
+        // Without a widget host (a device without app widgets) the page cannot show: no row to turn it on.
+        val widgetsPage = listOfNotNull(deps.widgets?.let { SettingsRow(SettingsKind.WIDGETS_PAGE, "Widgets page", onOff(s.showWidgetsPage)) })
+        return listOf(SettingsRow(SettingsKind.SECTION, "Tabs")) + tabs + widgetsPage + listOf(
             SettingsRow(SettingsKind.SECTION, "Every page"),
             SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
             SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),

@@ -66,7 +66,7 @@ private fun lineBlock(cells: List<WidgetCell>, row: Int, column: Int): Int {
 /**
  * The Widgets page's widgets and pad: the stored list ([AppSettings.widgetList], every change saved at once), the ring
  * (the shared selection: [Screen.Widgets.items], one more in Edit for the Add tile) and Edit mode. [onAdd] opens the
- * Add widget screen ([openPicker]), listed through [loader].
+ * Add widget screen ([openPicker]), listed through [loader]; [showPage] shows the Widgets tab the menu's own way.
  */
 internal class WidgetsController(
     private val settings: AppSettings,
@@ -75,6 +75,7 @@ internal class WidgetsController(
     private val screen: MutableStateFlow<Screen>,
     private val selection: MutableStateFlow<ListSelection>,
     private val loader: ScreenLoader,
+    private val showPage: () -> Unit,
     private val onAdd: () -> Unit,
 ) {
     /** The page's column count and one column's width in dp, as it last laid out; 2 columns until it does. */
@@ -83,8 +84,8 @@ internal class WidgetsController(
     var cellWidthDp = 0f
         private set
 
-    /** The Widgets page Add widget opened over and its ring: B or a cancelled add go back to it as it was. */
-    private var pickerFrom: Pair<Screen.Widgets, ListSelection>? = null
+    /** The Edit step and ring of the Widgets page Add widget opened over: B or a cancelled add go back to them. */
+    private var pickerFrom: Pair<WidgetEdit?, Int>? = null
     private var pickerColumns = 0   // the picker's tiles per row; 0 until it lays out (it steps as one column)
     private var adding = false   // the platform's add is under way: another pick waits for it
 
@@ -202,16 +203,17 @@ internal class WidgetsController(
         )
         WidgetEdit.Browse -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Done"))
         is WidgetEdit.Menu -> listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"))
-        WidgetEdit.Move, WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"))
+        WidgetEdit.Move -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move"))
+        WidgetEdit.Size -> listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height"))
     }
 
-    /** Add widget: the apps that offer widgets, the selection on the first; the page and its ring kept for the way back. */
+    /** Add widget: the apps that offer widgets, the selection on the first; the page's Edit step and ring kept for the way back. */
     fun openPicker() {
         val from = screen.value as? Screen.Widgets ?: return
-        val ring = selection.value
+        val ring = selection.value.index
         loader.start {
             val apps = widgetApps(host.providers()).map { it.copy(icon = host.appOf(it.widgets.first().provider)) }
-            pickerFrom = from to ring
+            pickerFrom = from.edit to ring
             screen.value = Screen.WidgetPicker(apps)
             selection.value = ListSelection(0, apps.size)
         }
@@ -260,8 +262,9 @@ internal class WidgetsController(
 
     /**
      * [provider] added at the end of the flow, saved, the page shown in Edit with the ring on it to size or move at once;
-     * a refused or cancelled add leaves the list alone and goes back to the page. Anything else on screen by the time the
-     * platform answers stays; a Widgets page showing then takes the new widget in place, so its next edit keeps it.
+     * a refused or cancelled add leaves the list alone and goes back to the page ([pageAgain]). Anything else on screen by
+     * the time the platform answers stays; a Widgets page showing then takes the new widget in place, so its next edit
+     * keeps it.
      */
     private fun add(provider: WidgetProvider) {
         if (adding || pickerFrom == null) return
@@ -272,10 +275,10 @@ internal class WidgetsController(
             if (id == null) { backToPage(); return@add }
             val (width, rows) = firstSizeOf(provider)
             val items = items() + PlacedWidget(id, provider.provider, width, rows)
-            val page = pickerFrom?.first
+            val fromPicker = pickerFrom != null
             pickerFrom = null
-            if (page != null) return@add changed(page.copy(edit = WidgetEdit.Browse), items, items.lastIndex)
             save(items)
+            if (fromPicker) return@add pageAgain(WidgetEdit.Browse, items.lastIndex)
             (screen.value as? Screen.Widgets)?.let { s ->
                 screen.value = s.copy(items = items)
                 selection.value = ListSelection(selection.value.index, items.size + if (s.edit != null) 1 else 0)
@@ -284,10 +287,21 @@ internal class WidgetsController(
     }
 
     private fun backToPage() {
-        val (page, ring) = pickerFrom ?: return
+        val (edit, ring) = pickerFrom ?: return
         pickerFrom = null
-        screen.value = page
-        selection.value = ring
+        pageAgain(edit, ring)
+    }
+
+    /**
+     * The Widgets page shown again as the menu builds it now (its tabs as they are), in [edit] with the ring on [ring];
+     * gone from the menu's loop meanwhile, the menu shows where it lands instead.
+     */
+    private fun pageAgain(edit: WidgetEdit?, ring: Int) {
+        showPage()
+        val s = screen.value as? Screen.Widgets ?: return
+        val count = s.items.size + if (edit != null) 1 else 0
+        screen.value = s.copy(edit = edit)
+        selection.value = ListSelection(ring, count).clampedTo(count)
     }
 
     private fun openCell(s: Screen.Widgets, at: Int) {

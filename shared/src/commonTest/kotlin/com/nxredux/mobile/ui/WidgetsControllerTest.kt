@@ -304,7 +304,7 @@ class WidgetsControllerTest {
         var adds = 0
         val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0), listOf(w(1))))
         val selection = MutableStateFlow(ListSelection(0, 1))
-        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection, ScreenLoader(this)) { adds++ }
+        val c = WidgetsController(settings, hostFor(w(1)), null, screen, selection, ScreenLoader(this), showPage = {}) { adds++ }
         c.enterEdit(0)
         c.editTap(1)
         assertEquals(1, adds)
@@ -359,7 +359,7 @@ class WidgetsControllerTest {
         var adds = 0
         val screen = MutableStateFlow<Screen>(Screen.Widgets(TabBar(listOf(MenuCategory.WIDGETS, MenuCategory.HOME), 0)))
         val selection = MutableStateFlow(ListSelection(0, 0))
-        val c = WidgetsController(settings, FakeWidgetHost(), null, screen, selection, ScreenLoader(this)) { adds++ }
+        val c = WidgetsController(settings, FakeWidgetHost(), null, screen, selection, ScreenLoader(this), showPage = {}) { adds++ }
         assertTrue(c.onButton(screen.value as Screen.Widgets, NxButton.A, repeat = false))
         assertEquals(1, adds)
         c.enterEdit(null)
@@ -379,7 +379,10 @@ class WidgetsControllerTest {
         st.press(NxButton.A)
         assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
         st.press(NxButton.A)
-        assertEquals(listOf(Hint(NxButton.A, "Done")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move")), st.widgetHints(st.page()))
+        st.press(NxButton.B, NxButton.A, NxButton.DOWN, NxButton.A)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height")), st.widgetHints(st.page()))
         // The empty page: A adds one.
         val empty = state(MemorySettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
         empty.openPage()
