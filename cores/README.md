@@ -47,7 +47,7 @@ dependencies and Cemu's vcpkg packages are archive downloads, not git, so they a
 | mgba | libretro/mgba | 0756cfb071bf1031b60777cfa02efa360a015c32 | cmake (patched: real link cable, pair mode) | 0:09 |
 | melondsds | JesseTG/melonds-ds | f394adbacb5722ee97c1b37c8064da9a25818310 (v1.4.0) | cmake (JIT, GLES 3.2 port of the new GL renderer, patched; 11 FetchContent deps pinned offline; 6.6 MB stripped) | 0:50 |
 | mupen64plus_next | libretro/mupen64plus-libretro-nx | 15bada85906593376e8fd697f1b0b3af3a20f512 | ndk-build (GLES3, patched: cheat code parts; hi-res packs read through the VFS; live 3D resolution) | 0:20 |
-| ppsspp | hrydgard/ppsspp | 30ac244e064748164c2ea4a135a597761aa1ab63 (v2.0) | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
+| ppsspp | hrydgard/ppsspp | 267700baf996270cbc17dc8df31d6f817f6a25b2 (v2.0.1) | cmake (patched: cheat slots, link, Vulkan resolution change) | 16:24 |
 | race | libretro/race | c7810dd7f172827bfa2004813bc000b13786636b | ndk-build (patched: old states) | 0:04 |
 | mednafen_pce_fast | libretro/beetle-pce-fast-libretro | 2de1ce1c3f237b161c126c54ba407990bb86d1e9 | ndk-build (patched: cheat codes) | 0:05 |
 | mednafen_vb | libretro/beetle-vb-libretro | 3d8052cfee21bf3987545edc684c37f150155d4f | ndk-build | 0:03 |

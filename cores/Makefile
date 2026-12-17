@@ -160,7 +160,7 @@ mupen64plus_next_FLAGS = GLES3=1 STRINGS=$(LLVM_BIN)/llvm-strings
 mupen64plus_next_OPTIONS_ID := mupen64plus_next
 
 ppsspp_REPO = https://github.com/hrydgard/ppsspp
-ppsspp_HASH = 30ac244e064748164c2ea4a135a597761aa1ab63
+ppsspp_HASH = 267700baf996270cbc17dc8df31d6f817f6a25b2
 ppsspp_LICENSE = LICENSE.TXT ext/ffmpeg/LICENSE.md
 # ppsspp is not in the libretro-super cores-android recipe; it builds its libretro
 # core straight from its own top-level CMakeLists.txt (add_library(ppsspp_libretro
