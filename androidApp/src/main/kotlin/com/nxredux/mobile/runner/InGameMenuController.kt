@@ -292,10 +292,7 @@ internal class InGameMenuController(
             it.ndsView = host.ndsView                 // the DS / 3DS layout row in use, and the DS inset rows only in Picture in picture
             // the DS / 3DS layout rows a shown pad skin ignores here, shown unavailable; a controller hides the skin, so
             // with one the rows apply
-            it.layoutLocked = padLayout.dsSkinWanted().let { on ->
-                com.nxredux.mobile.options.N3dsOptions.lockedLayoutRows(on, activity.screenClass()) + com.nxredux.mobile.options.NdsOptions.lockedLayoutRows(on, activity.screenClass()) +
-                    com.nxredux.mobile.options.WiiuOptions.lockedLayoutRows(on, activity.screenClass())
-            }
+            it.layoutLocked = lockedLayoutRows()
             // netplay: the root is "Leave netplay?" only (a link session's: Continue / Disconnect / Quit); Continue / Quit
             // once the session has ended. An ended link
             // session's game is a local one ([InGameMenuHost.netplayNow] null): the normal root.
@@ -519,6 +516,20 @@ internal class InGameMenuController(
 
     /** A pad skin or its bare buttons are drawn now. */
     private fun padDrawn(): Boolean = padLayout.skinShown || padLayout.bareShown
+
+    private fun lockedLayoutRows(): Set<String> = padLayout.dsSkinWanted().let { on ->
+        com.nxredux.mobile.options.N3dsOptions.lockedLayoutRows(on, activity.screenClass()) + com.nxredux.mobile.options.NdsOptions.lockedLayoutRows(on, activity.screenClass()) +
+            com.nxredux.mobile.options.WiiuOptions.lockedLayoutRows(on, activity.screenClass())
+    }
+
+    /** The pad came or went under the open menu (Touch Controls): the rows a skin leaves out or ignores, and Adjust buttons, follow it. */
+    fun onPadLayoutChanged() {
+        val model = menuModel ?: return
+        model.layoutLocked = lockedLayoutRows()
+        model.setFrontend(host.frontendValues, renderer.overlayNames(), host.menuLocked(), host.gameTag, overlayAvailable = !renderer.ndsSplit)
+        model.setPadDrawn(padDrawn())
+        menuState.value = model.state
+    }
 
     fun closeMenu() {
         if (!host.menuOpen || host.netplayQuitOnly) return   // an ended Cable Link session: only Quit leaves
@@ -873,7 +884,8 @@ internal fun menuFrame(padLayout: PadLayoutController, onSecond: Boolean, second
     val config = LocalConfiguration.current
     val density = LocalDensity.current
     val container = LocalWindowInfo.current.containerSize
-    val glass = if (onSecond) null else padLayout.skinMenuRoom()
+    // the skin's state, not the view: the frame follows a skin that goes or comes under the open menu
+    val glass = if (onSecond || !padLayout.skinShownState.value) null else padLayout.skinMenuRoom()
     val portrait = DualMenu.menuPortrait(glass, onSecond, config.orientation == Configuration.ORIENTATION_PORTRAIT)
     val window = secondWindow.takeIf { onSecond } ?: glass?.let { g -> with(density) { DpSize(g.width.toDp(), g.height.toDp()) } }
         ?: with(density) { DpSize(container.width.toDp(), container.height.toDp()) }

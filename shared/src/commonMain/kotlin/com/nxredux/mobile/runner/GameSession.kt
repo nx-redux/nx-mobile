@@ -39,6 +39,8 @@ data class GameSession(
     val netplay: NetplaySession? = null,
     /** Picked in the Game Switcher: the runner keeps a [SwitcherReturnMark] for this launch, so its end reopens the switcher. */
     val fromSwitcher: Boolean = false,
+    /** Started from a shortcut on the phone's home screen: its end sends the menu to the back, so the player is home again. */
+    val fromShortcut: Boolean = false,
     /**
      * Asked to start from the beginning (Play from start, A with A resumes off): the game this process may still run
      * suspended is replaced, not brought back where it was ([canBringBack]).

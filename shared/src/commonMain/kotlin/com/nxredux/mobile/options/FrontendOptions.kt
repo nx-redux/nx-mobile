@@ -53,6 +53,8 @@ data class FrontendSettings(
     val debugHud: Boolean = false,
     /** The landscape pad clusters' opacity in percent: one of [FrontendOptions.PAD_OPACITIES]. */
     val padLandscapeOpacity: Int = FrontendOptions.PAD_OPACITY_DEFAULT,
+    /** Touch Controls Hide: the game draws no on-screen pad, laid out as with a controller attached. */
+    val touchControlsHidden: Boolean = false,
     /** Sharpness SHARP: sharp bilinear (whole pixels kept crisp, the fractional rest smoothed), whatever the scale. */
     val sharp: Boolean = false,
 ) {
@@ -76,6 +78,7 @@ data class FrontendSettings(
             debugHud = values[FrontendOptions.DEBUG_HUD] == "On",
             padLandscapeOpacity = values[FrontendOptions.PAD_LANDSCAPE_OPACITY]?.toIntOrNull()
                 ?.takeIf { it in FrontendOptions.PAD_OPACITIES } ?: FrontendOptions.PAD_OPACITY_DEFAULT,
+            touchControlsHidden = values[FrontendOptions.TOUCH_CONTROLS] == FrontendOptions.TOUCH_CONTROLS_HIDE,
         )
 
         private fun offset(value: String?): Int = value?.toIntOrNull()?.takeIf { it in -64..64 } ?: 0
@@ -102,6 +105,9 @@ object FrontendOptions {
     /** [PAD_LANDSCAPE_OPACITY]'s values, in percent, in menu order. */
     val PAD_OPACITIES = listOf(100, 60, 40, 25)
     const val PAD_OPACITY_DEFAULT = 60
+    /** Every console: whether the game draws its on-screen pad ([FrontendSettings.touchControlsHidden]). */
+    const val TOUCH_CONTROLS = "nx_touch_controls"
+    const val TOUCH_CONTROLS_HIDE = "Hide"
     /** Enabled cheats (normalised info texts — desc with its source prefix — joined by `|`); written to the game config only, never a row. */
     const val CHEATS = "nx_cheats"
     /** PS2 patch groups turned on (names, [CHEATS]'s encoding); game config only, never a row. */
@@ -139,6 +145,11 @@ object FrontendOptions {
             "How opaque the on-screen buttons are in landscape,\nwhere they sit over the game. Portrait keeps its own band.",
             visual = false,
             valueLabels = PAD_OPACITIES.map { "$it%" },
+        ),
+        FrontendOption(
+            TOUCH_CONTROLS, "Touch Controls", listOf("Show", TOUCH_CONTROLS_HIDE), "Show",
+            "Hide removes the on-screen buttons,\nas with a controller connected.\nOpen the menu with Back.",
+            visual = false,
         ),
         FrontendOption(
             DEBUG_HUD, "Debug HUD", listOf("Off", "On"), "Off",

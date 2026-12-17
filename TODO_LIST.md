@@ -1,5 +1,43 @@
 # TODO list
 
+## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
+
+Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
+
+- [ ] Nova: Add home screen icon shows the launcher's dialog and the icon carries the box art (the app icon without
+      art); a tap with the app closed starts the game; with the menu open, the same; quitting lands on the phone's
+      home screen; a tap while a game runs brings that game back.
+- [ ] Nova: a ROM moved away, rescan: the shortcut greys out ("Game not found") where the launcher supports it; a tap
+      on one still enabled shows the menu's Could not find message and stays in the menu.
+- [ ] Long-press the app icon: the last games played (up to 4), each starting its game; none while Kids Mode is on, and
+      the menu item is gone then.
+- [ ] NX Redux as the home app: the item is hidden. A launcher without pinning (some OEM ones): the item is hidden.
+- [ ] Fold: both screens; a crash or hang notice after a shortcut's game keeps the menu up.
+- [ ] Launch cover (Fold, Nova): black with the game's wheel (its name without one) from the tap until the game, cold
+      and with the menu open in the background; no menu frame on the way in or on quitting home; a refused launch
+      (ROM gone, Kids Mode locked) lifts it to show the message. Nova with the menu on the second display: only this
+      window is covered, the menu there may show a moment (decide whether it needs its own cover).
+- [ ] Docs (nx-redux-docs): the context menu's new item and the app icon's recent games; release note.
+
+## Touch Controls: Hide (feat/hide-touch-controls): checks owed
+
+Emulator Settings / Game Settings / in-game Options → Controls → Touch Controls (Show / Hide, per console, per game).
+Hide lays the game out as with a controller connected; Back opens the menu. Tried by hand on the Fold (2026-12-18):
+works; the boxes below are not ticked one by one.
+
+- [ ] DS and 3DS, portrait and landscape, Pad skin On and Off: Hide leaves no buttons, the screens get bigger, a touch
+  anywhere on the bottom screen reaches the game, Back opens the menu, Show brings the pad back at once.
+- [ ] A one-screen console: the picture fills, the corner touch shortcuts still work.
+- [ ] A game's own value beats the console's.
+- [ ] Controller connected: no change either way; a clip-on controller in portrait keeps its room below the game.
+- [ ] Hide set, a controller attached, then the controller goes: no pad comes back, the toast shows once.
+- [ ] Pad skin On on an ordinary phone (nx_phone): open the menu, switch Hide and Show: the menu fills the window
+  without the pad and sits back in the skin's glass with it, no reopening needed.
+- [ ] DS / 3DS stylus mode on, then Hide: a tap is still a direct touch.
+- [ ] Hide set in Game Settings before launch: the pad never flashes at start, the toast shows once (not on rotation,
+  not on leaving the menu).
+- [ ] Dual-screen handheld and the Fold half-folded: the second screen's picture follows Hide and Show.
+- [ ] Docs and a release note.
 ## Widgets page (feat/widgets-page): checks and docs owed
 
 Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and

@@ -136,6 +136,9 @@ import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.RecentsRecorder
+import com.nxredux.mobile.launcher.PhoneShortcut
+import com.nxredux.mobile.launcher.PhoneShortcuts
+import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.statsKey
 import com.nxredux.mobile.storage.Shortcut
@@ -178,7 +181,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -237,6 +242,8 @@ class AppDeps(
     val artwork: ((ArtworkHost) -> ArtworkController)? = null,
     /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
     val launcher: AppLauncher? = null,
+    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add home screen icon. */
+    val phoneShortcuts: PhoneShortcuts? = null,
     /** App-private text files (the artwork job and its written-art log). */
     val privateFiles: PrivateFiles = MemoryPrivateFiles(),
     /** Where CPU-bound UI work runs off the main thread (the collection counts, Emulator Settings' pages); tests pass their own. */
@@ -1078,10 +1085,12 @@ class AppState(
         }
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
         // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
+        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         scope.launch {
             recents.written.collect {
                 refreshMainRows()
                 refreshGameInfo()   // a game was just played
+                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
             }
         }
         // The Details panel follows the game list's selection, and closes off the game list.
@@ -1260,6 +1269,7 @@ class AppState(
      * and only until it was answered ([AppSettings.allFilesAsked]).
      */
     private fun showPickFolder() {
+        dropShortcut()   // no library to start a waiting shortcut's game from
         val ask = !deps.settings.allFilesAsked && permissionsStep().let { it.allFiles == false || it.notifications == false }
         if (ask) { onboardingUi.allFilesStepShown = true; showPermissions(); return }
         // No All files access: the home is the app's Android/media folder, nothing to pick. Once per run (a failed scan of it picks).
@@ -1830,11 +1840,75 @@ class AppState(
         collectionCounter.invalidateCollectionCounts()
         rebuildMainRows()
         when {
-            resumeFolderSteps() -> Unit
-            onboardingUi.onboardingTakesOver() -> onboardingUi.showOnboarding()
-            else -> showSystemsNow()
+            resumeFolderSteps() -> dropShortcut()
+            onboardingUi.onboardingTakesOver() -> { dropShortcut(); onboardingUi.showOnboarding() }
+            else -> { showSystemsNow(); libraryShown = true; pendingShortcut?.let(::startShortcut) }
         }
         refreshGameInfo()
+        scope.launch { syncPhoneShortcuts() }   // icons are read meanwhile: the menu's next steps don't wait on them
+    }
+
+    /** The library has been shown once: a shortcut's game can be looked up in it. */
+    private var libraryShown = false
+
+    /** A phone shortcut's game path that came before the library was shown ([launchFromShortcut]). */
+    private var pendingShortcut: String? = null
+
+    private val _launchCover = MutableStateFlow<LaunchCover?>(null)
+
+    /** Drawn over the menu while a phone shortcut's game starts, so the menu never shows between the tap and the game. */
+    val launchCover: StateFlow<LaunchCover?> = _launchCover.asStateFlow()
+
+    /**
+     * A shortcut on the phone's home screen was tapped: its game ([path], a GamePath) starts as A on it would, once
+     * the library is shown; during first setup it is dropped. [name] and [wheel] (the shortcut's own) draw the cover.
+     */
+    fun launchFromShortcut(path: String, name: String? = null, wheel: String? = null) {
+        if (pendingShortcut != null || launches.inFlight) return   // the first tap's game is on its way
+        val shown = name ?: GamePath.split(path)?.fileName?.substringBeforeLast('.') ?: path
+        if (_launchCover.value?.launched != true) _launchCover.value = LaunchCover(shown, wheel)
+        if (libraryShown) startShortcut(path) else pendingShortcut = path
+    }
+
+    /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
+    fun endLaunchCover() { _launchCover.value = null }
+
+    private fun dropShortcut() {
+        pendingShortcut = null
+        if (_launchCover.value?.launched == false) _launchCover.value = null
+    }
+
+    /**
+     * The phone's launcher follows the library: the app icon's recent games (none while Kids Mode is on) and pinned
+     * shortcuts greyed out while their game is gone.
+     */
+    private suspend fun syncPhoneShortcuts() {
+        val phone = deps.phoneShortcuts ?: return
+        val recents = if (kidsUi.kidsMode != KidsMode.Off) emptyList()
+            else PhoneShortcutRules.recentsFor(deps.userData.readRecents(), ::resolveOne, PhoneShortcutRules.MAX_RECENTS)
+        phone.setRecents(recents.map { it.toPhoneShortcut() })
+        val pinned = phone.pinnedPaths()
+        val missing = PhoneShortcutRules.missing(pinned, ::resolveOne)
+        phone.setMissing(missing, pinned - missing.toSet())
+    }
+
+    private fun startShortcut(path: String) {
+        pendingShortcut = null
+        val entry = resolveOne(path) ?: run { dropShortcut(); _error.value = goneText(GamePath.split(path)?.fileName ?: path); return }
+        val before = launches.runnerCalls.value
+        val job = launches.resumeFromSave(entry, orPlay = true, fromShortcut = true)
+        // The runner taking it marks the cover launched; a refusal (a check failed, a launch already in flight) lifts it.
+        fun settle() {
+            if (launches.runnerCalls.value != before) _launchCover.value = _launchCover.value?.copy(launched = true) else dropShortcut()
+        }
+        if (job == null) settle()
+        else scope.launch {
+            // The runner may hold its call until the game is up: the call itself is the sign, or the job ending without one.
+            val called = async { launches.runnerCalls.first { it != before } }
+            select { called.onAwait {}; job.onJoin {} }
+            called.cancel()
+            settle()
+        }
     }
 
     /**
@@ -2110,11 +2184,13 @@ class AppState(
         if (deps.settings.onboardingDone == null) deps.settings.onboardingDone = deps.settings.treeRef != null
         deps.settings.migrateMixWheel()   // Mix users from before Wheel was its own setting keep their wheels, once
         // The one-time storage upgrade (v0.3.0 and earlier) comes before anything else; a load while it is up leaves it.
-        if (upgrade.upgradeOn || upgrade.upgradeDue()) { if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
+        if (upgrade.upgradeOn || upgrade.upgradeDue()) { dropShortcut(); if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
         if (upgrade.upgradeCase() == UpgradeCase.QUIET) deps.storageUpgrade?.startQuietMove()   // Case A: in the background, never mid-game
         // First setup's folder steps come first even with a media home to fall back to; a saved step means they were reached.
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
         if (home() == null || setupFirst) {
+            // No library to start a shortcut's game from: a tap now is not kept for when setup ends.
+            dropShortcut(); libraryShown = false
             if (deps.settings.onboardingDone == false && !onboardingUi.welcomeDone && onboarding.step == null) { onboarding.startWelcome(); onboardingUi.showOnboarding(); return }
             showPickFolder(); return
         }
@@ -3050,6 +3126,9 @@ class AppState(
 
     /** A recents/pins/collection line resolved against the playable cache; null when hidden, coreless, Unassigned or not indexed. */
     private fun resolveOne(path: String): Listed? = resolveIn(playable(), path)
+
+    /** [this] as the phone's launcher shows it: its library path, shown name and box art. */
+    private fun Listed.toPhoneShortcut() = PhoneShortcut(game.path, shown, panelArt(deps.settings.boxKind, game), game.wheelRef?.value)
 
     /** [LibraryIndexHolder.playable] of [systems] (the playable cache by default). */
     private fun playable(systems: List<SystemFolder> = systemsCache): Map<GameRef, Listed> = libraryIndex.playable(systems)
@@ -4479,6 +4558,12 @@ class AppState(
             override fun openArtPanel(entry: Listed, fetchFirst: Boolean) = this@AppState.openArtPanel(entry, fetchFirst)
             override fun netplayOffered(entry: Listed): Boolean = this@AppState.netplay?.offers(entry) == true
             override fun openNetplay(entry: Listed) = this@AppState.openNetplay(entry)
+            override fun phoneShortcutOffered(entry: Listed): Boolean =
+                deps.phoneShortcuts?.let { PhoneShortcutRules.offered(entry, kidsOn, it.canPin()) } == true
+            override fun pinToPhone(entry: Listed) {
+                val phone = deps.phoneShortcuts ?: return
+                scope.launch { if (!phone.pin(entry.toPhoneShortcut())) showNotice("Could not add the shortcut") }
+            }
             override val netplayInMenu: Boolean get() = !launcherChrome().netplayHint || _screen.value.isMainMenu   // the main menu (the Games tab too) has no hint bar
             override fun achievementsInMenu(entry: Listed): Boolean = !deps.settings.gameListAchievementsPanel && ra.offersPanel(entry)
             override val panelName: String get() = panelLabel(_dualMenu.value)
@@ -4887,6 +4972,8 @@ class AppState(
      * fresh. A held shoulder only jumps by letter ([jumpsByLetter]): anywhere else its repeats are dropped.
      */
     fun onButton(pressed: NxButton, repeat: Boolean = false) {
+        // The menu under the launch cover is not seen: B gives up the shortcut ([back]), nothing else reaches it.
+        if (_launchCover.value != null) { if (pressed == NxButton.B && !repeat) back(); return }
         if (repeat && pressed.isShoulder && !jumpsByLetter(pressed)) return
         // An open confirm dialog takes LEFT and RIGHT for its buttons and turns A on Cancel into B ([DialogFocus]).
         var button = dialogFocus.press(pressed) ?: return
@@ -5135,6 +5222,7 @@ class AppState(
 
     /** Returns true when a screen was popped. */
     fun back(): Boolean {
+        if (_launchCover.value != null) { dropShortcut(); endLaunchCover(); return true }   // a game already handed over still starts
         if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
@@ -5573,7 +5661,7 @@ class AppState(
 
     init {
         // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
-        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted() } } }
+        kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) scope.launch { syncPhoneShortcuts() } } } }
         // The first-launch tips follow the screen (and a panel closing over it).
         scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { maybeShowTip() } }
     }
