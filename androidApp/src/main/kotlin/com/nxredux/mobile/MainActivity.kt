@@ -93,6 +93,9 @@ import com.nxredux.mobile.runner.CoreHangNotice
 import com.nxredux.mobile.gpudriver.AndroidGpuDriverStore
 import com.nxredux.mobile.gpudriver.GpuDriverCrashSettle
 import com.nxredux.mobile.runner.GameExitCheck
+import com.nxredux.mobile.launcher.AndroidPhoneShortcuts
+import com.nxredux.mobile.launcher.EXTRA_SHORTCUT_GAME
+import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.AndroidUserDataStore
 import com.nxredux.mobile.runner.ArcadeSetsAsset
 import com.nxredux.mobile.runner.Archives
@@ -513,13 +516,14 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // one-screen game (watch while playing); a DS/3DS/Wii U game needs both screens, so the menu takes it back for good.
         runner.beforeLaunch = { session ->
             launching = true
+            leaveAfterGame = session.fromShortcut && !asHome
             TopScreenTaken.consume(this)
             val tag = session.systemTag
             val leave = TopScreenHost.heldDisplay.takeIf { TopScreenHost.active && !DualScreenConsole.appliesTo(tag) }
             if (leave != null || !TopScreenHost.reclaim(this)) syncMenuScreen()
             leave
         }
-        runner.launchFailed = { launching = false; syncMenuScreen() }   // no game after all: the menu's second screen comes back
+        runner.launchFailed = { launching = false; leaveAfterGame = false; syncMenuScreen() }   // no game after all: the menu's second screen comes back
         val indexStore = AndroidLibraryIndexStore(this)
         val glesVersion = getSystemService(ActivityManager::class.java).deviceConfigurationInfo.reqGlEsVersion
         // An import refuses while a sync runs; a sync refuses while an import runs (both write saves).
@@ -558,6 +562,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 artwork = { host -> artworkHost = host; ArtworkService.controller(this, host) },
                 privateFiles = AndroidPrivateFiles(this),
                 launcher = launcher,
+                phoneShortcuts = AndroidPhoneShortcuts(this) { launcher.isHome() },
                 androidArtStore = AndroidArtStores.of(this),
                 rumblePreview = { playRumblePreview(applicationContext, it) },
                 netplay = AndroidNetplay(this) { DataRoot.of(this) }.also { np ->
@@ -602,6 +607,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             kids,
         )
         if (BuildConfig.TEST_HOOKS) NxTestApp.state = state
+        if (savedInstanceState == null) takeShortcutGame(intent)   // a phone shortcut's cold start
         // Settings shows the dual-screen rows only with a second screen. Only while started: stop() clears `current`, which is not a removal.
         scope.launch {
             secondScreens.current.collect {
@@ -831,6 +837,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        takeShortcutGame(intent)
         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
         asHome = true
         closeOtherInstances()
@@ -889,7 +896,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 }
                 if (closed) state.playTimeChanged()
                 // A custom GPU driver's crash (onResume) names the cause: the generic notice never replaces it.
-                GameExitCheck.notice(exit, settings)?.takeIf { !gpuDriverNoticeShown }?.let(state::showError)
+                val notice = GameExitCheck.notice(exit, settings)?.takeIf { !gpuDriverNoticeShown }
+                notice?.let(state::showError)
+                // Back from a game a phone shortcut started: the phone's home again, unless something here needs reading.
+                if (leaveAfterGame && !launching) {
+                    leaveAfterGame = false
+                    if (hang == null && notice == null && !gpuDriverNoticeShown) moveTaskToBack(true)
+                }
             }
             state.refreshResume()
             state.onForeground()   // a card inserted while in the background: its games come back
@@ -936,6 +949,16 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 }
             }
         }
+    }
+
+    /** The game running was started by a phone shortcut: its end sends the menu to the back ([onStart]). */
+    private var leaveAfterGame = false
+
+    /** A phone shortcut's game in [intent] is handed to the menu (once: a recreated activity must not start it again). */
+    private fun takeShortcutGame(intent: Intent) {
+        val game = shortcutGame(intent) ?: return
+        intent.removeExtra(EXTRA_SHORTCUT_GAME)
+        if (::state.isInitialized) state.launchFromShortcut(game)
     }
 
     /** Set once a custom GPU driver's crash notice is up, until the next onStart: GameExitCheck's notice then stays out. */
