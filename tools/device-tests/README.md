@@ -27,6 +27,12 @@ nx-redux `.dev/TESTING.md`.
   classes or methods: run it on the perf build (`:androidApp:assembleGithubPerf`, the shrunk release code as NX Redux
   Dev) before a release, since a shrinking fault shows only there. The perf build cannot be read with run-as, so the
   hooks' JSON results are out of reach on it: `fold.py`'s waits need the debug build.
+- `ui_bench.py`: menu smoothness on the perf or release build, by key presses only: steps through a main menu tab in
+  each of its layouts (SELECT + Right between them), fast presses and the handheld's own D-pad held, and reads janky
+  frames, frame time percentiles and RAM from `dumpsys gfxinfo` / `meminfo`. `--compare before.csv after.csv` puts two
+  runs side by side; run each build twice, RAM differs between runs by tens of MB.
+- `mem_bench.py`: launcher RAM on the release build, by key presses only: Home, the Games tab, an art scroll, a game
+  started and quit, with `dumpsys meminfo` after each and RSS sampled through the scroll and the game.
 - `quit_loop.py`: boot a game, wait, GAME_STOP, check its :game process ends with no ANR or watchdog stop; repeat.
   GAME_STOP quits like Save & Quit, so the game's resume point moves.
 - `netplay_pads.py`: Sega netplay phone ↔ phone (`--host serial:romdir --client serial:romdir`, `--only`, `--seconds`):

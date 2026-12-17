@@ -1,5 +1,18 @@
 # TODO list
 
+## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
+
+Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
+
+- [ ] Fold or a phone with a pad skin: launcher memory with a game in front, before and after (the skin boards never
+      drawn are released while the menu is hidden; unit-tested, not measured on a device).
+- [ ] Fold, folded and open: after a game quits, a rotation or a fold still finds its board at once.
+- [ ] Fold + tablet: a greyed Grid tile (Home Grid, a games Grid) looks as before at rest and while it fades.
+- [ ] Any pill list (Games List, an options menu, the in-game menu): the pill's ease-out reads right on a 120 Hz screen.
+- [ ] `tools/device-tests/mem_bench.py`: one launch and Quit run after the Quit step changed to one Up from Continue.
+- [ ] Later: tab switches still cost one long frame each (about 50 to 65 ms on the Nova); vertical Carousel held steps
+      run just over the frame budget. Neither has a single cause (profiles in the PR).
+
 ## Skin held upright: Layout icon alone (fix/skin-upright-top-icons): checks owed
 
 Checked on the nx_foldcover emulator: upright with the pad skin, the top row keeps the Layout icon alone and the tab words

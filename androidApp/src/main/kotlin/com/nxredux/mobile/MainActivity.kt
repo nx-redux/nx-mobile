@@ -138,6 +138,7 @@ import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.SkinEditRequest
 import com.nxredux.mobile.ui.SkinEditorLauncher
 import com.nxredux.mobile.ui.OnboardingStep
+import com.nxredux.mobile.ui.PictureHolders
 import com.nxredux.mobile.ui.Screen
 import com.nxredux.mobile.ui.isMainMenu
 import com.nxredux.mobile.ui.nx.BottomScreenButton
@@ -214,6 +215,10 @@ class MainActivity : ComponentActivity(), FolderPicker {
         PadSkinPack.builtIn(this, id)?.toSource(skinDecoder, skinDecodeUrgency)
     }
     private fun menuSkinPack(id: String): SkinPackSource? = menuSkinPacks[id]
+    // The boards decoded ahead and never drawn go with the other pictures once the menu is hidden; onStart's resume decodes them again.
+    private val releaseSkinBoards: () -> Unit = { menuSkinPacks.kept?.pictures?.release() }
+    // One name per activity: Home and the drawer can both be alive, each with boards of its own.
+    private val menuSkinHolder = "menu-skin-${System.identityHashCode(this)}"
 
     /** Whether the window has a fold in it, from the window manager (null until it reports): a flip's or a book's boards. */
     private val foldInWindow = mutableStateOf<Boolean?>(null)
@@ -441,6 +446,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
         launcher = AndroidAppLauncher(this) { requestHomeRole.launch(it) }
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
+        PictureHolders.register(menuSkinHolder, releaseSkinBoards)
         ContextCompat.registerReceiver(this, launchStarted, IntentFilter(LaunchRecords.action(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
         readWindow()
         if (asHome) { closeOtherInstances(); hideTaskFromRecents() }
@@ -954,6 +960,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     override fun onDestroy() {
+        PictureHolders.unregister(menuSkinHolder, releaseSkinBoards)
         if (skinDecoderLazy.isInitialized()) skinDecoder.shutdownNow()
         live.removeAll { it.get().let { a -> a == null || a === this } }
         if (ArtworkService.onNeedNotificationPermission === needNotificationPermission) ArtworkService.onNeedNotificationPermission = null

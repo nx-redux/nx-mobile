@@ -22,6 +22,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -82,9 +83,12 @@ internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): Home
 
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 
-/** [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed. */
+/**
+ * [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed.
+ * [colorFilter] tints the picture as it draws ([rememberArtFade]).
+ */
 @Composable
-internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) {
+internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier, colorFilter: ColorFilter? = null) {
     val failed = remember(pictures) { mutableIntStateOf(0) }
     val url = pictures.urls.getOrNull(failed.intValue) ?: return
     val context = LocalPlatformContext.current
@@ -102,7 +106,7 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) 
                     transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
                 } else Modifier,
             ),
-            onError = { failed.intValue++ },
+            onError = { failed.intValue++ }, colorFilter = colorFilter,
         )
     }
 }
@@ -112,7 +116,8 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier) 
 internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, radius: Dp, modifier: Modifier = Modifier) {
     Box(modifier.homeFrame(selected, radius)) {
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radius)).background(LocalNxColors.current.modalPanel)) {
-            HomePicture(pictures, Modifier.fillMaxSize().homeArt(tint, instant))
+            val fade = rememberArtFade(tint, instant)
+            HomePicture(pictures, Modifier.fillMaxSize().then(fade.layer), fade.filter)
         }
     }
 }
@@ -192,7 +197,8 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
     val font = LocalNxFont.current
     BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
         val small = maxWidth < 150.dp
-        HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().homeArt(tint, instant))
+        val fade = rememberArtFade(tint, instant)
+        HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().then(fade.layer), fade.filter)
         CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))

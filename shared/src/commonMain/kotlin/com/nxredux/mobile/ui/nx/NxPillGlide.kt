@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -31,13 +30,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
- * NX Redux's pill glide (common/ui/ui_list.c, PILL_ANIM_MS): 150 ms, time based, so it lasts the same whatever the
- * frame rate.
+ * NX Redux's pill glide length (common/ui/ui_list.c, PILL_ANIM_MS): 150 ms, time based, so it lasts the same whatever
+ * the frame rate. It eases out ([NxMenuEasing]) like every other menu glide: the pill reaches the new row at once and
+ * settles, so a step answers the press.
  */
 internal const val NX_PILL_GLIDE_MS = 150
-
-/** NX Redux's pill easing: smoothstep (ease-in-out), so the travel itself is visible rather than front-loaded. */
-internal val NxSmoothstep = Easing { t -> t * t * (3f - 2f * t) }
 
 /**
  * Where a glide from [position] (the pill's current, possibly fractional, row) to [to] starts. A wrap (last to first or
@@ -141,7 +138,7 @@ internal class NxPillGlide(initial: Int, val sizes: MutableMap<Int, IntSize> = m
         fromSize = hereSize
         target = index
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(NX_PILL_GLIDE_MS, easing = NxSmoothstep))
+        progress.animateTo(1f, tween(NX_PILL_GLIDE_MS, easing = NxMenuEasing))
     }
 }
 

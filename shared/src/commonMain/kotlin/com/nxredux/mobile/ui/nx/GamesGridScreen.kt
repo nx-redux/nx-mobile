@@ -352,10 +352,11 @@ internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, 
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(TILE_RADIUS)).background(LocalNxColors.current.modalPanel)) {
             InView {
                 val hero = art.fit == TileFit.HERO
+                val fade = rememberArtFade(tint, instant = false)
                 AsyncImage(
                     art.url, null, contentScale = if (hero) ContentScale.FillHeight else ContentScale.Crop,
                     alignment = if (hero) Alignment.CenterEnd else Alignment.Center,
-                    modifier = Modifier.fillMaxSize().homeArt(tint, instant = false),
+                    modifier = Modifier.fillMaxSize().then(fade.layer), colorFilter = fade.filter,
                     onState = { if (it is AsyncImagePainter.State.Error) failed = failed + art.url },
                 )
             }

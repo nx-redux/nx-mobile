@@ -1,7 +1,9 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -22,14 +24,24 @@ val NX_SCROLL_FADE = 20.dp
  * a cut-off line reads as continuing. Place it after the container's background and before its `verticalScroll` (or on a lazy list), so only
  * the scrolled content fades, not the surface.
  */
-fun Modifier.nxScrollFade(state: ScrollableState, start: Boolean = true, end: Boolean = true): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+fun Modifier.nxScrollFade(state: ScrollableState, start: Boolean = true, end: Boolean = true): Modifier = composed {
+    // The masks need the content in a buffer of its own; with neither showing it draws straight, clipped as the buffer clips.
+    // The draw masks only once the layer has taken the buffer: a mask drawn without one would erase what is behind the list.
+    val buffered = remember { booleanArrayOf(false) }
+    graphicsLayer {
+        val masked = start && state.canScrollBackward || end && state.canScrollForward
+        buffered[0] = masked
+        compositingStrategy = if (masked) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        clip = true
+    }
         .drawWithContent {
             drawContent()
+            if (!buffered[0]) return@drawWithContent
             val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
             if (start && state.canScrollBackward) drawDitheredVerticalGradient(nxFadeRamp(edge = 0f, inner = 1f), 0f, fade, BlendMode.DstIn)
             if (end && state.canScrollForward) drawDitheredVerticalGradient(nxFadeRamp(edge = 1f, inner = 0f), size.height - fade, fade, BlendMode.DstIn)
         }
+}
 
 /**
  * Every edge fade's mask stops, from transparent at [edge] to opaque at [inner] (gradient positions, either way round):
