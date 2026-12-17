@@ -490,12 +490,13 @@ private const val LIST_ART_DIM = 0.68f   // role: a List's game art dim: the pic
 
 /**
  * The tabs [s] pages between ([TabPager]) and the one it shows: a main menu (a [Screen.Systems] tab, the Games tab or
- * the Widgets page outside Edit) of two tabs or more, no tab pushed over it; null otherwise.
+ * the Widgets page) of two tabs or more, no tab pushed over it; null otherwise. The Widgets page stays paged in Edit,
+ * so its widget views are not rebuilt; Edit turns its swipe off.
  */
 internal fun pagedTabs(s: Screen): Pair<List<MenuCategory>, Int>? = when (s) {
     is Screen.Systems -> if (s.pushed || s.tabs.size < 2) null else s.tabs.map { it.category } to s.tab
     is Screen.Games -> s.tabBar?.takeIf { !it.pushed && it.categories.size > 1 }?.let { it.categories to it.index }
-    is Screen.Widgets -> s.tabBar.takeIf { s.edit == null && it.categories.size > 1 }?.let { it.categories to it.index }
+    is Screen.Widgets -> s.tabBar.takeIf { it.categories.size > 1 }?.let { it.categories to it.index }
     else -> null
 }
 

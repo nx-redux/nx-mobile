@@ -159,7 +159,7 @@ class WidgetsControllerTest {
         st.openPage()
         assertEquals(st.page().tabBar.categories to 0, pagedTabs(st.page()))
         st.press(NxButton.Y)
-        assertNull(pagedTabs(st.page()))   // the pager builds no neighbour pages to slide to
+        assertEquals(st.page().tabBar.categories to 0, pagedTabs(st.page()))   // the page stays where it is composed
         st.press(NxButton.L1, NxButton.R1, NxButton.LEFT)
         st.swipeTab(-1); st.swipeTab(1)
         assertEquals(WidgetEdit.Browse, st.page().edit)
@@ -167,6 +167,23 @@ class WidgetsControllerTest {
         st.press(NxButton.RIGHT, NxButton.RIGHT)
         assertEquals(WidgetEdit.Browse, st.page().edit)
         assertEquals(1, st.ring())
+    }
+
+    @Test fun edit_survives_a_menu_refresh() = runTest {
+        val items = arrayOf(w(1), w(2), w(3))
+        val st = state(settingsWith(*items), hostFor(*items))
+        st.openPage()
+        st.press(NxButton.Y, NxButton.RIGHT)
+        st.onForeground()
+        assertEquals(WidgetEdit.Browse, st.page().edit)
+        assertEquals(ListSelection(1, 4), st.selection.value)
+        st.press(NxButton.A, NxButton.DOWN, NxButton.A)
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        st.onForeground()
+        assertEquals(WidgetEdit.Size, st.page().edit)
+        assertEquals(ListSelection(1, 4), st.selection.value)
+        st.press(NxButton.RIGHT)
+        assertEquals(WidgetWidth.FULL, st.page().items[1].width)
     }
 
     @Test fun edit_menu_moves_sizes_and_removes() = runTest {

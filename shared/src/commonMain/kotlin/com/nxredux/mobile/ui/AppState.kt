@@ -1589,7 +1589,7 @@ class AppState(
     private fun showMenu(menu: Screen, at: Int = -1) {
         if (kidsUi.kidsLocked) return kidsUi.showKidsHome()   // Kids Mode while Locked: the tiles screen is the main menu
         val prev = _screen.value
-        val screen = keptSearch(prev, openedWidgets(prev, menu))
+        val screen = keptEdit(prev, keptSearch(prev, openedWidgets(prev, menu)))
         val category = screen.menuTab
         // Another tab (or the menu from another screen): its grid reports its own columns on its first layout (the Games
         // tab's list its rows on a page too). The same tab rebuilt in place keeps them, as its grid stays laid out.
@@ -1602,7 +1602,7 @@ class AppState(
         if (!screen.menuPushed) category?.let { menuCategory = it }
         val count = when (screen) {
             is Screen.Games -> screen.entries.size
-            is Screen.Widgets -> screen.items.size
+            is Screen.Widgets -> screen.items.size + if (screen.edit != null) 1 else 0   // the Add tile
             else -> (screen as Screen.Systems).rows.size
         }
         _selection.value = if (at >= 0) ListSelection(at, count).clampedTo(count)
@@ -1619,6 +1619,10 @@ class AppState(
         // the daily check, or a held install's retry. A foreground over it does the same ([onForeground]).
         if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updaterOnMainMenu()
     }
+
+    /** [menu] with the Edit step of [prev] when both are the Widgets page (a rebuild in place), so a refresh never ends it. */
+    private fun keptEdit(prev: Screen, menu: Screen): Screen =
+        if (prev is Screen.Widgets && menu is Screen.Widgets && prev.edit != null) menu.copy(edit = prev.edit) else menu
 
     /**
      * [menu] with START's open prompt and draft of [prev] (the main menu rebuilt in place), on either kind of tab. The
