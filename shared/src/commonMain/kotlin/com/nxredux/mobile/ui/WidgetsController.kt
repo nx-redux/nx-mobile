@@ -45,24 +45,31 @@ internal fun widgetApps(providers: List<WidgetProvider>): List<WidgetApp> =
 internal fun widgetSizeText(width: WidgetWidth, rows: Int): String = "${width.label} × $rows"
 
 /**
- * The ring's next cell from [from] on the d-pad [button], blocks as [cells] place them: LEFT / RIGHT the neighbour on
- * the same line, UP / DOWN the block on the line above / below under the ring's left column. Null past the edge.
+ * The ring's next cell from [from] on the d-pad [button], blocks as [cells] place them. Of the blocks wholly on that
+ * side, those level with the ring (overlapping it across the move) come first: the nearest edge to edge, then the one
+ * whose start lines up best with the ring's. UP / DOWN with none level take the nearest on that side, so a block in a
+ * hole's shadow stays reachable; LEFT / RIGHT with none level give null, the page's edge. Null with nothing on that side.
  */
 internal fun widgetStep(cells: List<WidgetCell>, from: Int, button: NxButton): Int? {
     val at = cells.getOrNull(from) ?: return null
-    return when (button) {
-        NxButton.LEFT -> cells.getOrNull(from - 1)?.takeIf { it.row == at.row }?.index
-        NxButton.RIGHT -> cells.getOrNull(from + 1)?.takeIf { it.row == at.row }?.index
-        NxButton.UP -> cells.filter { it.row < at.row }.maxOfOrNull { it.row }?.let { lineBlock(cells, it, at.column) }
-        NxButton.DOWN -> cells.filter { it.row > at.row }.minOfOrNull { it.row }?.let { lineBlock(cells, it, at.column) }
-        else -> null
+    // Along the move: the gap from the ring's edge to a block's facing edge, null when the block isn't wholly on that side.
+    val gap: (WidgetCell) -> Int? = when (button) {
+        NxButton.LEFT -> { c -> (at.column - (c.column + c.span)).takeIf { it >= 0 } }
+        NxButton.RIGHT -> { c -> (c.column - (at.column + at.span)).takeIf { it >= 0 } }
+        NxButton.UP -> { c -> (at.row - (c.row + c.rows)).takeIf { it >= 0 } }
+        NxButton.DOWN -> { c -> (c.row - (at.row + at.rows)).takeIf { it >= 0 } }
+        else -> return null
     }
-}
-
-/** The block on the line at [row] that covers [column]; a shorter line, its last one before it (a line starts at column 0). */
-private fun lineBlock(cells: List<WidgetCell>, row: Int, column: Int): Int {
-    val line = cells.filter { it.row == row }
-    return (line.firstOrNull { column in it.column until it.column + it.span } ?: line.last { it.column <= column }).index
+    val across = button == NxButton.LEFT || button == NxButton.RIGHT
+    fun start(c: WidgetCell) = if (across) c.row else c.column
+    fun end(c: WidgetCell) = if (across) c.row + c.rows else c.column + c.span
+    // Across the move: whether a block's span shares a unit with the ring's, and how far apart they lie when not.
+    fun level(c: WidgetCell) = start(c) < end(at) && start(at) < end(c)
+    fun apart(c: WidgetCell) = maxOf(0, start(c) - end(at), start(at) - end(c))
+    val onSide = cells.mapNotNull { c -> gap(c)?.let { c to it } }
+    val level = onSide.filter { level(it.first) }
+    val pool = level.ifEmpty { if (across) emptyList() else onSide }
+    return pool.minWithOrNull(compareBy({ it.second }, { apart(it.first) }, { kotlin.math.abs(start(it.first) - start(at)) }, { it.first.index }))?.first?.index
 }
 
 /**

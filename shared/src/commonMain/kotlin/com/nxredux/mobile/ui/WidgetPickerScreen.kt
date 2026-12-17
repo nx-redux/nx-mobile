@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -122,7 +122,7 @@ internal fun WidgetPickerScreen(
 
 /**
  * The title in the band a titled list page has, then the rows and the open app's card under the standard scroll fade.
- * An app's row is kept in view with what follows it (the open card's first line, where it fits); a widget by itself.
+ * An app's row is kept in view with what follows it (the open card's top, where it fits); a widget by itself.
  */
 @Composable
 private fun PickerBody(
@@ -197,7 +197,10 @@ private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, 
     }
 }
 
-/** The open [app]'s widgets in one card under its row, line by line as [cells] place them on [columns] columns; [lit] ringed. */
+/**
+ * The open [app]'s widgets in one card under its row, at the columns [cells] give them on [columns] columns; [lit] ringed.
+ * Each stacks under the tile drawn lowest in its columns: a tile's name makes it taller than its rows.
+ */
 @Composable
 private fun WidgetCard(
     app: WidgetApp, cells: List<WidgetCell>, columns: Int, lit: Int?, host: WidgetHost?, sizeOf: (WidgetProvider) -> Pair<WidgetWidth, Int>,
@@ -206,11 +209,17 @@ private fun WidgetCard(
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(NX_TILE_CORNER.dp)).tilePlate(colors.background, colors.inkEdge).padding(PICKER_PANEL_PAD)) {
         val cellW = (maxWidth.value - (columns - 1) * PICKER_GAP) / columns
-        Column(verticalArrangement = Arrangement.spacedBy(PICKER_GAP.dp)) {
-            cells.groupBy { it.row }.values.forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(PICKER_GAP.dp)) {
-                    line.forEach { c -> WidgetTile(app.widgets[c.index], app.icon, c, cellW, c.index == lit, host, sizeOf) { onTap(c.index) } }
-                }
+        Layout(content = { cells.forEach { c -> WidgetTile(app.widgets[c.index], app.icon, c, cellW, c.index == lit, host, sizeOf) { onTap(c.index) } } }) { measurables, constraints ->
+            val tiles = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val gap = PICKER_GAP.dp.roundToPx()
+            val bottoms = IntArray(columns)
+            val tops = cells.mapIndexed { i, c ->
+                val top = (c.column until c.column + c.span).maxOf { bottoms[it] }
+                for (k in c.column until c.column + c.span) bottoms[k] = top + tiles[i].height + gap
+                top
+            }
+            layout(constraints.maxWidth, ((bottoms.maxOrNull() ?: 0) - gap).coerceAtLeast(0)) {
+                cells.forEachIndexed { i, c -> tiles[i].place((c.column * (cellW + PICKER_GAP)).dp.roundToPx(), tops[i]) }
             }
         }
     }

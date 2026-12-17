@@ -152,6 +152,22 @@ class WidgetPickerTest {
         assertEquals(0, pickerMove(apps, null, emptyList(), 1, NxButton.UP))   // nothing open: row to row
     }
 
+    @Test fun the_panels_edges_follow_the_masonry_blocks() {
+        fun w(app: String, n: Int) = WidgetProvider("$app/.W$n", app, app, "W$n", 40f, 40f)
+        val apps = listOf(WidgetApp("b", "b", List(3) { w("b", it) }), WidgetApp("c", "c", listOf(w("c", 0))))
+        val sizes = listOf(WidgetWidth.HALF to 2, WidgetWidth.HALF to 1, WidgetWidth.HALF to 1)
+        val cells = pickerCells(apps[0].widgets, 2) { sizes[apps[0].widgets.indexOf(it)] }
+        assertEquals(listOf(0 to 0, 1 to 0, 1 to 1), cells.map { it.column to it.row })   // the third tucks in under the second
+        // Items: b 0, b's widgets 1..3, c 4.
+        fun move(from: Int, button: NxButton) = pickerMove(apps, 0, cells, from, button)
+        assertEquals(3, move(2, NxButton.DOWN)); assertEquals(2, move(3, NxButton.UP))
+        assertEquals(4, move(1, NxButton.DOWN))   // the tall one: no block below it, the next app's row
+        assertEquals(4, move(3, NxButton.DOWN))
+        assertEquals(0, move(2, NxButton.UP))   // no block above it: the app's row
+        assertEquals(1, move(4, NxButton.UP))   // up to the lowest block, the leftmost of a tie
+        assertEquals(1, move(3, NxButton.LEFT)); assertEquals(3, move(3, NxButton.RIGHT))
+    }
+
     @Test fun an_open_apps_widgets_are_placed_at_their_first_size_held_to_two_rows() {
         val tall = WidgetProvider("t/.Tall", "t", "t", "Tall", 40f, 40f)
         val cells = pickerCells(listOf(tall, clock), 4) { if (it == tall) WidgetWidth.QUARTER to 4 else WidgetWidth.FULL to 1 }

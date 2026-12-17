@@ -15,9 +15,11 @@ import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
+import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetList
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.WidgetWidth
+import com.nxredux.mobile.widgets.flowWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +109,44 @@ class WidgetsControllerTest {
         st.press(NxButton.UP); assertEquals(0, st.ring())   // the first line: nowhere to go
         st.press(NxButton.DOWN, NxButton.DOWN); assertEquals(2, st.ring())   // the last line: stays
         st.page()
+    }
+
+    @Test fun the_pad_moves_by_geometry_in_a_masonry_arrangement() {
+        // 4 columns: 0 Half x2 at (0,0), 1 at (2,0), 2 at (3,0), 3 Half at (2,1), 4 at (0,2).
+        val cells = flowWidgets(listOf(w(1, rows = 2), w(2, WidgetWidth.QUARTER), w(3, WidgetWidth.QUARTER), w(4), w(5, WidgetWidth.QUARTER)), 4)
+        fun step(from: Int, button: NxButton) = widgetStep(cells, from, button)
+        assertEquals(1, step(0, NxButton.RIGHT))   // level with both 1 and 3: the one starting on the ring's row
+        assertEquals(2, step(1, NxButton.RIGHT)); assertNull(step(2, NxButton.RIGHT))   // the page's edge
+        assertEquals(0, step(1, NxButton.LEFT)); assertEquals(0, step(3, NxButton.LEFT))
+        assertEquals(3, step(1, NxButton.DOWN)); assertEquals(3, step(2, NxButton.DOWN))
+        assertEquals(1, step(3, NxButton.UP))   // the block above whose start lines up with the ring's
+        assertEquals(4, step(0, NxButton.DOWN)); assertEquals(0, step(4, NxButton.UP))
+        assertEquals(4, step(3, NxButton.DOWN))   // nothing under it: the nearest lower block
+        assertNull(step(4, NxButton.RIGHT))   // nothing level beside it: the page's edge
+        assertNull(step(0, NxButton.UP)); assertNull(step(4, NxButton.DOWN))
+    }
+
+    @Test fun the_pad_reaches_every_widget_in_a_masonry_arrangement() {
+        fun reached(cells: List<WidgetCell>): Set<Int> {
+            val seen = mutableSetOf(0)
+            val queue = ArrayDeque(listOf(0))
+            while (queue.isNotEmpty()) {
+                val at = queue.removeFirst()
+                listOf(NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT)
+                    .mapNotNull { widgetStep(cells, at, it) }.filter { seen.add(it) }.forEach { queue.addLast(it) }
+            }
+            return seen
+        }
+        val q = WidgetWidth.QUARTER
+        val mix = listOf(w(1, rows = 2), w(2, q), w(3, q), w(4), w(5, q), w(6, WidgetWidth.FULL), w(7, q, 3), w(8, q), w(9, rows = 2), w(10, q))
+        assertEquals(mix.indices.toSet(), reached(flowWidgets(mix, 4)))
+        // Every arrangement of a seeded sweep, on both column counts.
+        val random = kotlin.random.Random(17)
+        repeat(500) { n ->
+            val items = List(1 + random.nextInt(12)) { i -> w(i, WidgetWidth.entries.random(random), 1 + random.nextInt(4)) }
+            val columns = if (n % 2 == 0) 2 else 4
+            assertEquals(items.indices.toSet(), reached(flowWidgets(items, columns)), "$columns columns: $items")
+        }
     }
 
     @Test fun left_and_right_past_the_edge_change_page() = runTest {

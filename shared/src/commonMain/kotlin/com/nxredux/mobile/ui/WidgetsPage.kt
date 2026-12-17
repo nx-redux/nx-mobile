@@ -133,7 +133,7 @@ private val LIFT = 12.dp
 /** How near the page's top or bottom a carried widget's finger scrolls it, and the most it scrolls a frame. */
 private val AUTO_SCROLL_EDGE = 56.dp
 private val AUTO_SCROLL_STEP = 12.dp
-/** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the flow's last line. */
+/** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the lowest widget. */
 private val ADD_BUTTON = 56.dp
 private val ADD_BUTTON_GAP = 12.dp
 
@@ -229,7 +229,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                     else Constraints.fixed(rects[i].width.roundToPx(), rects[i].height.roundToPx()),
                 )
             }
-            // At least the page's height: a shorter flow would be centred in its minimum. In Edit, room below the last line
+            // At least the page's height: a shorter flow would be centred in its minimum. In Edit, room below the lowest widget
             // for its bottom handle's outer half, which the flow's clip would cut, and to scroll both clear of the Add button.
             val editRoom = if (editing) (HANDLE_TOUCH / 2 + ADD_BUTTON_GAP + ADD_BUTTON).roundToPx() else 0
             layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + editRoom, constraints.minHeight)) {

@@ -13,15 +13,27 @@ class WidgetFlowTest {
         assertEquals(2, widgetColumns(403f)); assertEquals(2, widgetColumns(599f)); assertEquals(4, widgetColumns(600f)); assertEquals(4, widgetColumns(848f))
     }
 
-    @Test fun widgets_fill_in_order_and_wrap() {
-        val cells = flowWidgets(listOf(w(1, HALF), w(2, HALF), w(3, FULL, 2), w(4, HALF)), columns = 2)
-        assertEquals(listOf(WidgetCell(0, 0, 0, 1, 1), WidgetCell(1, 1, 0, 1, 1), WidgetCell(2, 0, 1, 2, 2), WidgetCell(3, 0, 3, 1, 1)), cells)
+    private fun at(cells: List<WidgetCell>) = cells.map { it.column to it.row }
+
+    @Test fun widgets_tuck_in_beside_a_taller_one() {
+        assertEquals(listOf(0 to 0, 1 to 0, 1 to 1), at(flowWidgets(listOf(w(1, HALF, 2), w(2, HALF), w(3, HALF)), columns = 2)))
     }
 
-    @Test fun a_line_is_as_tall_as_its_tallest_widget_and_gaps_are_not_back_filled() {
-        val cells = flowWidgets(listOf(w(1, HALF, 2), w(2, QUARTER), w(3, HALF), w(4, QUARTER)), columns = 4)
-        // 1 at col 0 (span 2), 2 at col 2, 3 doesn't fit the last column: next line, below the 2-row widget
-        assertEquals(listOf(0 to 0, 2 to 0, 0 to 2, 2 to 2), cells.map { it.column to it.row })
+    @Test fun each_widget_takes_the_highest_spot_leftmost_on_a_tie() {
+        // Heights [1, 2] after two: the third goes up to column 0; then [2, 2] ties and the fourth takes column 0.
+        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 0 to 2), at(flowWidgets(listOf(w(1, HALF), w(2, HALF, 2), w(3, HALF), w(4, HALF)), columns = 2)))
+    }
+
+    @Test fun a_full_widget_starts_below_everything_above_it() {
+        val cells = flowWidgets(listOf(w(1, HALF, 2), w(2, HALF), w(3, FULL), w(4, HALF)), columns = 2)
+        assertEquals(listOf(WidgetCell(0, 0, 0, 1, 2), WidgetCell(1, 1, 0, 1, 1), WidgetCell(2, 0, 2, 2, 1), WidgetCell(3, 0, 3, 1, 1)), cells)
+    }
+
+    @Test fun four_columns_place_by_the_lowest_run_of_columns() {
+        val cells = flowWidgets(listOf(w(1, HALF, 2), w(2, QUARTER), w(3, QUARTER), w(4, HALF), w(5, QUARTER)), columns = 4)
+        // The Half x1: starts 0, 1, 2 give tops 2, 2, 1, so columns 2-3 at row 1; then every column is 2 tall.
+        assertEquals(listOf(0 to 0, 2 to 0, 3 to 0, 2 to 1, 0 to 2), at(cells))
+        assertEquals(listOf(2, 1, 1, 2, 1), cells.map { it.span })
     }
 
     @Test fun quarter_shows_as_half_on_two_columns() {

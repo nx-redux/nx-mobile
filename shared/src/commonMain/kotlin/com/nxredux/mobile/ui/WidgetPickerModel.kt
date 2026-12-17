@@ -33,8 +33,9 @@ internal fun pickerCells(widgets: List<WidgetProvider>, columns: Int, sizeOf: (W
 
 /**
  * Where the pad lands from [from] going [button], the open app's widgets placed as [cells] ([pickerCells]); [from] when
- * there is nowhere to go. Rows step UP / DOWN; inside the panel the Widgets page's block moves ([widgetStep]), its first
- * line up to the app's row, its last line down to the next app's.
+ * there is nowhere to go. Rows step UP / DOWN; inside the panel the Widgets page's block moves ([widgetStep]), a block
+ * with none above it up to the app's row, one with none below it down to the next app's, which comes back up to the
+ * panel's lowest block, the leftmost of a tie.
  */
 internal fun pickerMove(apps: List<WidgetApp>, open: Int?, cells: List<WidgetCell>, from: Int, button: NxButton): Int {
     val items = pickerItems(apps, open)
@@ -43,7 +44,7 @@ internal fun pickerMove(apps: List<WidgetApp>, open: Int?, cells: List<WidgetCel
             NxButton.UP -> when (val above = items.getOrNull(from - 1)) {
                 null -> from
                 is PickerItem.App -> from - 1
-                is PickerItem.Widget -> cells.maxOfOrNull { it.row }?.let { last -> from - cells.size + cells.first { it.row == last }.index } ?: from - 1
+                is PickerItem.Widget -> cells.minWithOrNull(compareBy({ -(it.row + it.rows) }, { it.column }))?.let { from - cells.size + it.index } ?: from - 1
             }
             NxButton.DOWN -> if (from < items.lastIndex) from + 1 else from
             else -> from

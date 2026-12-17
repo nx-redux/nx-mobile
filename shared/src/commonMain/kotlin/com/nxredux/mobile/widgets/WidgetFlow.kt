@@ -1,6 +1,6 @@
 package com.nxredux.mobile.widgets
 
-/** A widget's share of a line, as [label] names it; stored by name, so append and never rename. */
+/** A widget's share of the page's width, as [label] names it; stored by name, so append and never rename. */
 enum class WidgetWidth(val label: String) { FULL("Full"), HALF("Half"), QUARTER("Quarter") }
 
 /** One widget on the Widgets page: its host [id], its provider component (`package/class`), and its size in the flow. */
@@ -43,24 +43,18 @@ fun resized(w: PlacedWidget, columns: Int, widthStep: Int, rowStep: Int): Placed
 }
 
 /**
- * Places [items] left to right, wrapping when a widget doesn't fit the rest of the line. A line is as tall as its
- * tallest widget and the next starts below it; gaps beside a shorter widget are not back-filled, so order is kept.
+ * Places [items] as masonry, in list order: each goes where its top is highest across the columns it spans, the
+ * leftmost on a tie, and those columns grow by its rows. A narrower widget tucks in beside a taller one; nothing moves out
+ * of order to fill a hole a wider widget left, so the order the pad and Move follow is the stored one.
  */
 fun flowWidgets(items: List<PlacedWidget>, columns: Int): List<WidgetCell> {
-    var column = 0
-    var lineTop = 0
-    var lineHeight = 0
+    val heights = IntArray(columns)
     return items.mapIndexed { index, item ->
         val span = item.width.span(columns)
-        if (column + span > columns) {
-            lineTop += lineHeight
-            column = 0
-            lineHeight = 0
-        }
-        val cell = WidgetCell(index, column, lineTop, span, item.rows)
-        column += span
-        lineHeight = maxOf(lineHeight, item.rows)
-        cell
+        val column = (0..columns - span).minBy { c -> (c until c + span).maxOf { heights[it] } }
+        val top = (column until column + span).maxOf { heights[it] }
+        for (c in column until column + span) heights[c] = top + item.rows
+        WidgetCell(index, column, top, span, item.rows)
     }
 }
 
