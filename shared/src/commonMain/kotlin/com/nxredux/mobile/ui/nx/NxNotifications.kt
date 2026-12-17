@@ -1,7 +1,10 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -36,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,6 +81,9 @@ internal const val NX_TOAST_SHRINK_MS = 160
 
 private val toastEnter = fadeIn(tween(NX_TOAST_FADE_IN_MS, easing = NxMenuEasing)) + expandVertically(tween(NX_TOAST_GROW_MS, easing = NxMenuEasing))
 private val toastExit = fadeOut(tween(NX_TOAST_FADE_OUT_MS, easing = NxMenuEasing)) + shrinkVertically(tween(NX_TOAST_SHRINK_MS, easing = NxMenuEasing))
+/** An unlock's badge starts this much smaller and springs to its size: the one toast that was earned. */
+private const val BADGE_POP_FROM = 0.8f
+private val badgePop = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
 
 /**
  * The ids drawn after the queue changed to [live]: those [shown] keep their places (one that left the queue stays
@@ -87,6 +94,8 @@ internal fun toastsShownAfter(shown: List<Long>, live: List<Long>): List<Long> =
 /** A toast on screen: in the queue, or fading out after it left ([state] heading to false). */
 private class ShownToast(val toast: NxToast) {
     val state = MutableTransitionState(false).apply { targetState = true }
+    /** Its badge's scale. Kept here, not in the toast's composable: a new placement composes that afresh, and the pop must not play again. */
+    val badgeScale = Animatable(BADGE_POP_FROM)
 }
 
 /**
@@ -162,7 +171,10 @@ fun NxNotifications(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (toast.badgePath != null) {   // session notices carry no badge: the text starts flush
-                            NxBadge(toast.badgePath, 35.dp)   // about the height of the two-line unlock text
+                            // Already at its size after the first run: composed again, this moves nothing.
+                            LaunchedEffect(Unit) { item.badgeScale.animateTo(1f, badgePop) }
+                            // about the height of the two-line unlock text
+                            NxBadge(toast.badgePath, 35.dp, Modifier.graphicsLayer { val s = item.badgeScale.value; scaleX = s; scaleY = s })
                             Spacer(Modifier.width(7.5.dp))
                         }
                         Text(toast.text, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = text)
