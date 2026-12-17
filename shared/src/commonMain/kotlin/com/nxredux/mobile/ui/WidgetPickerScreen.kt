@@ -180,16 +180,18 @@ private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, 
             .padding(start = (start - pill).coerceAtLeast(0.dp), end = end),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.weight(1f, fill = false).then(if (selected) Modifier.background(nxHighlight(), RoundedCornerShape(50)) else Modifier)
-                .padding(horizontal = pill, vertical = rowHeight * NX_PILL_PAD),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ToolIconOriginal(toolIcon(ToolKind.APP), app.icon, ink, Modifier.size(rowHeight * PICKER_ICON_OF_ROW))
-            Spacer(Modifier.width(10.dp))
-            Text(app.label, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = listFont, lineHeight = listFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The slot takes all the room left of the count; the pill inside only wraps its content.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier.then(if (selected) Modifier.background(nxHighlight(), RoundedCornerShape(50)) else Modifier)
+                    .padding(horizontal = pill, vertical = rowHeight * NX_PILL_PAD),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToolIconOriginal(toolIcon(ToolKind.APP), app.icon, ink, Modifier.size(rowHeight * PICKER_ICON_OF_ROW))
+                Spacer(Modifier.width(10.dp))
+                Text(app.label, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = listFont, lineHeight = listFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.weight(1f))
         val count = NxTextSizes.secondary(listFont)
         Text("${app.widgets.size}", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = count, lineHeight = count, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
     }
