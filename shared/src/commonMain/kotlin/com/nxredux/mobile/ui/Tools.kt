@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.cheats.db.CheatDatabase
 import com.nxredux.mobile.cheats.db.CheatDbSource
 import com.nxredux.mobile.cheats.db.CheatDbState
+import com.nxredux.mobile.ui.nx.NxJobProgress
 
 /**
  * [APPS]: the app drawer (every launchable app); [APP]: one Android app added to Tools or pinned on Home.
@@ -133,6 +134,21 @@ fun cheatDbProgressFraction(state: CheatDbState): Float? = when (state) {
     is CheatDbState.Removing -> if (state.total > 0) state.done.toFloat() / state.total else null
     is CheatDbState.Cancelling -> if (state.total > 0) state.done.toFloat() / state.total else null
     else -> null
+}
+
+/** [state]'s progress page ([cheatDbProgressLine], [cheatDbProgressFraction]); null when no job runs. */
+internal fun cheatDbProgress(state: CheatDbState): NxJobProgress? =
+    cheatDbProgressLine(state)?.let { NxJobProgress(it, cheatDbProgressFraction(state)) }
+
+/**
+ * Whether the job in [before] ended well in [after]: an install that left a new manifest, a removal that left nothing.
+ * A failure or a cancel shows again what was there before it, and an update check installs nothing.
+ */
+internal fun cheatDbEndedWell(before: CheatDbState, after: CheatDbState): Boolean = when (before) {
+    is CheatDbState.Downloading -> after is CheatDbState.Installed && after.manifest != before.previous
+    is CheatDbState.Installing -> after is CheatDbState.Installed && after.manifest != before.previous
+    is CheatDbState.Removing -> after == CheatDbState.NotInstalled
+    else -> false
 }
 
 /** One decimal, no String.format in commonMain. */

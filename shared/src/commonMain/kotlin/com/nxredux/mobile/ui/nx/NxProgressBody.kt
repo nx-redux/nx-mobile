@@ -27,7 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private const val PROGRESS_GLIDE_MS = 200
+/** The bar's glide to each reported value. */
+internal const val NX_PROGRESS_GLIDE_MS = 200
 
 /** A title, one status line, an optional bar and an optional detail line (the current item), over the hint bar: the shape of a long-running tool page. */
 @Composable
@@ -52,7 +53,7 @@ fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hi
                 Spacer(Modifier.height(status.value.dp))
                 // Starts on the value it opens with, then eases to each report: a slow job reads as moving, not stuck then lurching.
                 val shown = remember { Animatable(fraction.coerceIn(0f, 1f)) }
-                LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(PROGRESS_GLIDE_MS, easing = LinearEasing)) }
+                LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(NX_PROGRESS_GLIDE_MS, easing = LinearEasing)) }
                 val fill = colors.listText
                 Box(
                     Modifier.fillMaxWidth(0.7f).height(6.dp).background(colors.hint.copy(alpha = 0.35f), RoundedCornerShape(3.dp))   // role: a progress bar's track
