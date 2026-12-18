@@ -310,7 +310,10 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             ScreenEdges()
                             // The Netplay sheet over the game list it was opened on; it takes every press while it shows.
                             netplayPage?.value?.let { p -> NetplayOverlay(state, p) }
-                            if (loading) NxLoadingOverlay(loadingMessage) else if (launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
+                            // Kept for its fade once the load is over ([NxOverlayExit]), the last message with it. The wait for a
+                            // game's start ends as the game comes up over the menu, which holds still under it: no fade.
+                            NxOverlayExit(loadingMessage.takeIf { loading }) { NxLoadingOverlay(it) }
+                            if (!loading && launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
                             // An installed library's Android games question over the menu (first setup asks it as a step). A one-time
                             // answer: a scrim tap does not give it, and AppState ignores answers in its first moments.
                             androidGamesAsk?.let { ask ->
