@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -28,16 +29,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -74,6 +79,7 @@ import com.nxredux.mobile.ui.nx.homeFrame
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.overlayShown
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.nxPress
@@ -120,21 +126,57 @@ internal fun widgetGlideShift(spot: Offset, cell: Offset, held: Boolean): Offset
 /** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the lowest widget. */
 private val ADD_BUTTON = 56.dp
 private val ADD_BUTTON_GAP = 12.dp
+private const val EDIT_ENTER_MS = 150
+private const val EDIT_EXIT_MS = 120
+/** How far Edit's Add widget button rises into place as it fades in. */
+private val ADD_RISE = 6.dp
+
+/** Edit's fade when the page is first drawn: whole on a page that opens in Edit, so nothing fades in then. */
+internal fun widgetEditFadeStart(editing: Boolean): Float = if (editing) 1f else 0f
+
+/** A control's strength at Edit's fade [t] (0 to 1, linear in time): eased, where the veil under it fades plainly. */
+internal fun widgetControlFade(t: Float): Float = NxMenuEasing.transform(t.coerceIn(0f, 1f))
+
+/**
+ * Edit as the page draws it: [drawn] the step shown, the last one while Edit fades out ([leaving]); [at] its
+ * strength, 0 to 1 and linear in time, for whoever draws with it.
+ */
+@Stable
+private class EditFade(val drawn: WidgetEdit?, val leaving: Boolean, val at: () -> Float)
+
+/** [edit]'s [EditFade]: in over [EDIT_ENTER_MS], out over [EDIT_EXIT_MS] with the step it left kept drawn. */
+@Composable
+private fun rememberEditFade(edit: WidgetEdit?): EditFade {
+    var kept by remember { mutableStateOf(edit) }
+    val fade = remember { Animatable(widgetEditFadeStart(edit != null)) }
+    LaunchedEffect(edit) { if (edit != null) kept = edit }
+    LaunchedEffect(edit != null) {
+        if (edit != null) fade.animateTo(1f, tween(EDIT_ENTER_MS, easing = LinearEasing))
+        else if (kept != null) {
+            fade.animateTo(0f, tween(EDIT_EXIT_MS, easing = LinearEasing))
+            kept = null
+        }
+    }
+    val shown = overlayShown(edit, kept)
+    return remember(shown, fade) { EditFade(shown?.first, shown?.second == true) { fade.value } }
+}
 
 /**
  * The main menu's Widgets page ([Screen.Widgets]): no top row, the widgets ([WidgetFlow]) taking its room, a sideways
  * swipe moving between the tabs on them (not in Edit), Edit's Add widget button and menu, and the bottom row's hints.
+ * Edit's veil and controls fade in and out with it ([EditFade]).
  */
 @Composable
 internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<ListSelection>) {
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
+        val editFade = rememberEditFade(s.edit)
         val showHints = widgetsPageHasHintsRow(state.widgetsLocked, s.items.size) && menuRowHintsShown(shown.buttonHints, shown.noBar, s)
         val barRoom = if (showHints) menuBarHeight() else 0.dp   // none reserved where no hints are drawn
         Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
-                state, s, selection,
+                state, s, selection, editFade,
                 Modifier.fillMaxSize().padding(top = menuEdge(), bottom = menuEdge() + barRoom),
             )
             MenuHintsRow(
@@ -144,8 +186,8 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 val at = selection.value.index   // A's hint follows the ring's widget
                 remember(s, at) { state.widgetHints(s) }
             }
-            if (s.edit != null) AddWidgetButton(
-                state::tapAddWidget,
+            if (editFade.drawn != null) AddWidgetButton(
+                if (editFade.leaving) null else state::tapAddWidget, editFade.at,
                 Modifier.align(Alignment.BottomEnd).padding(end = nxPageInset().end, bottom = menuEdge() + barRoom + ADD_BUTTON_GAP),
             )
             (s.edit as? WidgetEdit.Menu)?.let { m ->
@@ -167,7 +209,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
  * it settles into its own.
  */
 @Composable
-private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, modifier: Modifier) {
+private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, fade: EditFade, modifier: Modifier) {
     val editing = s.edit != null
     val inEdit by rememberUpdatedState(editing)
     val locked = state.widgetsLocked   // read again as the page recomposes on its way back from Layouts
@@ -202,7 +244,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                     key(ids[i]) {
                         val lit by remember(c.index, showing) { derivedStateOf { showing && selection.value.index == c.index } }
                         val open by remember(c.index, showing, s.edit) { derivedStateOf { showing && widgetTakesTouches(s.edit, selection.value.index, c.index) } }
-                        WidgetBlock(state, host, s.items[c.index], c.index, rects[i], lit, open, s.edit, showing, drags, drags.partOf(ids[i]), columns)
+                        WidgetBlock(state, host, s.items[c.index], c.index, rects[i], lit, open, s.edit, fade.drawn, fade.at, showing, drags, drags.partOf(ids[i]), columns)
                     }
                 }
             },
@@ -237,17 +279,20 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
  * layer whose tap selects them (a drag still scrolls or turns the page); a long press on any selects it in Edit (the
  * same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps (selecting it) and,
  * selected, its drags (moving it). The selected widget wears its resize handles and remove button
- * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it pulls, or
- * pulled until it has settled in its cell; the frame then takes the size the drag gives while the widget keeps its
- * own. Its cell changed under it, it glides there from where it was drawn; on a new [grid] (the column count) it
- * starts in place. A neighbour page's cell ([showing] false) takes nothing.
+ * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. The veil and these are drawn for
+ * [drawnEdit] at [editFade]'s strength, which outlasts [edit] by Edit's fade out: they take nothing then. [held]: what
+ * a drag of it pulls, or pulled until it has settled in its cell; the frame then takes the size the drag gives while
+ * the widget keeps its own. Its cell changed under it, it glides there from where it was drawn; on a new [grid] (the
+ * column count) it starts in place. A neighbour page's cell ([showing] false) takes nothing.
  */
 @Composable
 private fun WidgetBlock(
     state: AppState, host: WidgetHost?, item: PlacedWidget, index: Int, bounds: DpRect, lit: Boolean, open: Boolean,
-    edit: WidgetEdit?, showing: Boolean, drags: WidgetDrags, held: DragPart?, grid: Int,
+    edit: WidgetEdit?, drawnEdit: WidgetEdit?, editFade: () -> Float, showing: Boolean, drags: WidgetDrags, held: DragPart?,
+    grid: Int,
 ) {
     val colors = LocalNxColors.current
+    val veil = colors.background
     val inView = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     val cell = remember(bounds, density) { with(density) { Offset(bounds.left.toPx(), bounds.top.toPx()) } }
@@ -289,21 +334,27 @@ private fun WidgetBlock(
             val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
             Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
                 host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
+                // Drawn apart from its touches: the veil fades out after Edit has ended, and takes nothing then.
+                if (drawnEdit != null) Box(
+                    Modifier.fillMaxSize().clip(WIDGET_SHAPE).drawBehind { drawRect(veil.copy(alpha = EDIT_DIM * editFade())) },   // role: Edit's veil
+                )
                 if (edit != null) Box(
-                    Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.background.copy(alpha = EDIT_DIM))   // role: Edit's veil
+                    Modifier.fillMaxSize()
                         .dragsOf(id, DragPart.BODY, drags) { selected }
                         .pointerInput(id) { detectTapGestures { tap() } },
                 )
                 else if (showing && !open) Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { tap() } })
             }
             if (!lit || !showing) return@Box
-            when (edit) {
+            val fading = Modifier.graphicsLayer { alpha = widgetControlFade(editFade()) }
+            when (drawnEdit) {
                 WidgetEdit.Handles -> {
-                    HANDLES.forEach { part -> EditHandle(part, Modifier.dragsOf(id, part, drags) { selected }) }
-                    RemoveButton { state.removeWidget(at) }
+                    // Drawn only once Edit has ended: a handle fading out pulls nothing.
+                    HANDLES.forEach { part -> EditHandle(part, if (edit != null) fading.dragsOf(id, part, drags) { selected } else fading) }
+                    RemoveButton(fading, if (edit != null) ({ state.removeWidget(at) }) else null)
                 }
                 WidgetEdit.Move, WidgetEdit.Size -> {
-                    HANDLES.forEach { part -> EditHandle(part, Modifier) }
+                    HANDLES.forEach { part -> EditHandle(part, fading) }
                 }
                 else -> Unit
             }
@@ -335,12 +386,13 @@ private fun BoxScope.EditHandle(part: DragPart, modifier: Modifier) {
     }
 }
 
-/** The selected widget's remove button: a round ✕ in its top-right corner, clear of every handle's reach even on a one-row widget. */
+/** The selected widget's remove button: a round ✕ in its top-right corner, clear of every handle's reach even on a one-row widget. [onTap] null: drawn only. */
 @Composable
-private fun BoxScope.RemoveButton(onTap: () -> Unit) {
+private fun BoxScope.RemoveButton(modifier: Modifier, onTap: (() -> Unit)?) {
     val colors = LocalNxColors.current
     Box(
-        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).size(REMOVE_TOUCH).nxPress(onTap),
+        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).then(modifier).size(REMOVE_TOUCH)
+            .then(if (onTap != null) Modifier.nxPress(onTap) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(REMOVE_DOT).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
@@ -349,11 +401,21 @@ private fun BoxScope.RemoveButton(onTap: () -> Unit) {
     }
 }
 
-/** Edit's Add widget button: a round `+` in the accent, floating over the flow. */
+/** Edit's Add widget button: a round `+` in the accent, floating over the flow, fading and rising in with Edit ([fade]); [onTap] null: drawn only. */
 @Composable
-private fun AddWidgetButton(onTap: () -> Unit, modifier: Modifier) {
+private fun AddWidgetButton(onTap: (() -> Unit)?, fade: () -> Float, modifier: Modifier) {
     val colors = LocalNxColors.current
-    Box(modifier.size(ADD_BUTTON).clip(CircleShape).nxPress(onTap).background(colors.accent), contentAlignment = Alignment.Center) {
+    val rise = with(LocalDensity.current) { ADD_RISE.toPx() }
+    Box(
+        modifier.size(ADD_BUTTON)
+            .graphicsLayer {
+                val shown = widgetControlFade(fade())
+                alpha = shown
+                translationY = (1f - shown) * rise
+            }
+            .clip(CircleShape).then(if (onTap != null) Modifier.nxPress(onTap) else Modifier).background(colors.accent),
+        contentAlignment = Alignment.Center,
+    ) {
         Text("+", color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText() * 2, maxLines = 1)
     }
 }
