@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.runner.ContentRef
@@ -81,6 +82,7 @@ import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.KeepUntilLoaded
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -98,6 +100,7 @@ import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxModal
+import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.nxKeepRoom
@@ -130,6 +133,10 @@ private val SOURCE_GAP = 14.dp
 /** The game list's row height, and its tallest before it scrolls. */
 private val PICK_ROW = 40.dp
 private val PICK_LIST_MAX = 280.dp
+/** The widest the panel's message gets at the end of the game's line. */
+private val ART_NOTE_MAX = 220.dp
+/** The gap between the game's name and the message after it. */
+private val ART_NOTE_GAP = 12.dp
 
 /**
  * The art panel ([ArtPanel]) sliding in from the right over the whole game list: its tabs across the top (L1 / R1, or a tap on
@@ -169,10 +176,19 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     val colors = LocalNxColors.current
     Spacer(Modifier.height(ART_PANEL_EDGE))
     if (p.tabs.isNotEmpty()) ArtTabRow(p, onTab)
-    Text(
-        gameLine(p), Modifier.fillMaxWidth().padding(horizontal = ART_PANEL_GUTTER, vertical = 4.dp),
-        color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = ART_PANEL_GUTTER, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            gameLine(p), Modifier.weight(1f),
+            color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        // Outside the scroll: a line that comes and goes here moves nothing under it.
+        artPanelNote(p)?.let {
+            Text(
+                it, Modifier.padding(start = ART_NOTE_GAP).widthIn(max = ART_NOTE_MAX),
+                color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
     val grid = rememberLazyGridState()
     val tab = p.current
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -228,23 +244,18 @@ private fun Shoulders(shoulders: PanelShoulders, size: Dp, tint: Color) {
 }
 
 /**
- * One tab in a [width] × [height] room, in one scroll: the art in use ([InUseHeader]), the panel's message, then the
- * choices in rows of [artTabColumns]. With none yet, a box filling the room below the art in use: [ArtTabSearching]
- * while the art is fetched or read, then [ArtTabEmpty] when none was found.
+ * One tab in a [width] × [height] room, in one scroll: the art in use ([InUseHeader]), then the choices in rows of
+ * [artTabColumns]. With none yet, a box filling the room below the art in use: [ArtTabSearching] while the art is
+ * fetched or read, then [ArtTabEmpty] when none was found.
  */
 @Composable
 private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp, height: Dp, onTap: (Int) -> Unit, onHint: (NxButton) -> Unit) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
     val columns = artTabColumns(tab.slot)
     val ready = p.phase == ArtPanelPhase.READY
-    // Nothing for this tab yet while the fetch or a source still runs: looking, not empty ("Still looking…" in its place).
+    // Nothing for this tab yet while the fetch or a source still runs: looking, not empty.
     val looking = tab.tiles.isEmpty() && (!ready || p.searching)
-    // While a source still answers, the spinner tile after the found ones says so ([LookingTile]), not a line.
-    val message = p.message?.takeIf { ready && !looking && it != ArtPanelController.STILL_LOOKING }
-    val first = if (message != null) 2 else 1   // the art in use's and the message's items before the tiles
-    val focusItem = first + p.focus
-    val topItem = if (p.focus < columns) 0 else focusItem   // a first-row tile brings the art in use (and message) too
+    val focusItem = 1 + p.focus   // the art in use's item is before the tiles
+    val topItem = if (p.focus < columns) 0 else focusItem   // a first-row tile brings the art in use too
     val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() }
     var shownTab by remember { mutableStateOf(p.tab) }
     // One effect, so a new tab's jump to the top and the keep-in-view after it never race. A first-row tile keeps the
@@ -286,8 +297,7 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
     val tileWidth = minOf(fullTile, ((height * TILE_ROW_SHARE) - label).coerceAtLeast(0.dp) * tab.aspect)
     val gridWidth = tileWidth * columns + ART_TILE_GAP * (columns - 1)
     val tileRow = tileWidth / tab.aspect + label
-    val messageRow = if (message != null) with(LocalDensity.current) { nxModalSmall().toDp() } * TILE_LABEL_LINE + ART_TILE_GAP else 0.dp
-    val room = height - GRID_PAD * 2 - IN_USE_BOTTOM - ART_TILE_GAP - messageRow - tileRow - NX_SCROLL_FADE
+    val room = height - GRID_PAD * 2 - IN_USE_BOTTOM - ART_TILE_GAP - tileRow - NX_SCROLL_FADE
     val boxHeight = minOf(height * IN_USE_HEIGHT_SHARE, room).coerceAtLeast(IN_USE_FLOOR)
     val boxWidth = minOf(boxHeight * tab.aspect, gridWidth * IN_USE_MAX_WIDTH_SHARE)
     LazyVerticalGrid(
@@ -301,15 +311,10 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
         item(span = { GridItemSpan(maxLineSpan) }, key = "in-use-${tab.slot}") {
             InUseHeader(p, tab, boxWidth, boxWidth / tab.aspect)
         }
-        message?.let { m ->
-            item(span = { GridItemSpan(maxLineSpan) }, key = "message") {
-                Text(m, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-        }
         when {
-            // The room under the art in use (and the message), so the box reaches the bottom without a scroll.
+            // The room under the art in use, so the box reaches the bottom without a scroll.
             tab.tiles.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "box") {
-                val fill = height - GRID_PAD * 2 - boxWidth / tab.aspect - IN_USE_BOTTOM - ART_TILE_GAP - messageRow - 1.dp
+                val fill = height - GRID_PAD * 2 - boxWidth / tab.aspect - IN_USE_BOTTOM - ART_TILE_GAP - 1.dp
                 if (looking) ArtTabSearching(p, tab, fill) else ArtTabEmpty(p, tab, fill, onHint)
             }
             else -> {
@@ -400,6 +405,9 @@ private fun ArtTabEmpty(p: ArtPanel, tab: ArtTab, fill: Dp, onHint: (NxButton) -
     NxEmptyBoxMessage("No ${artKindName(tab)} found", why, minHeight = fill, hints = hints, onHint = onHint)
 }
 
+/** The file in use as its box draws it: the [ref] and the option's [key] it was read under. */
+private data class InUsePicture(val ref: ContentRef, val key: String?)
+
 /**
  * The tab's art in use in a [boxWidth] × [boxHeight] box with "In use" beside it, its source under that when one of
  * the choices is it, and in a box tab the line saying where the kind shows; "None in use" by an empty box once deleted.
@@ -415,7 +423,8 @@ private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
             Modifier.size(boxWidth, boxHeight).clip(shape).background(colors.pictureGround)
                 .then(if (inUse == null) Modifier.border(1.dp, colors.inkEdge, shape) else Modifier),
         ) {
-            if (inUse != null) InUseImage(inUse, p.currentKeys[tab.slot])
+            // Deleted, the picture fades out over the empty box.
+            NxOverlayExit(inUse?.let { InUsePicture(it, p.currentKeys[tab.slot]) }) { InUseImage(it.ref, it.key) }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
@@ -444,15 +453,20 @@ private fun boxKind(slot: ArtSlot): String? = when (slot) {
 
 /**
  * The file in use, fitted whole. A pick can rewrite the file under the same ref, so the memory cache is keyed by the
- * option in use ([key]) too: a new pick reads the file again.
+ * option in use ([key]) too: a new pick reads the file again, the picture before it staying drawn until that has
+ * loaded ([KeepUntilLoaded]).
  */
 @Composable
 private fun InUseImage(ref: ContentRef, key: String?) {
     val context = LocalPlatformContext.current
-    val request = remember(ref, key, context) {
-        ImageRequest.Builder(context).data(ref.value).memoryCacheKey("${ref.value}#${key.orEmpty()}").build()
+    KeepUntilLoaded("${ref.value}#${key.orEmpty()}") { shown, done ->
+        // Built once for each picture: the one kept under a new pick keeps the request it was drawn with.
+        val request = remember(shown, context) { ImageRequest.Builder(context).data(ref.value).memoryCacheKey(shown).build() }
+        AsyncImage(
+            model = request, contentDescription = "In use", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+            onState = { if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done() },
+        )
     }
-    AsyncImage(model = request, contentDescription = "In use", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
 }
 
 /** One option: its preview in a box of [aspect] (outlined in the accent while [lit]) fitted whole, "In use" while [current], its label under it. */
