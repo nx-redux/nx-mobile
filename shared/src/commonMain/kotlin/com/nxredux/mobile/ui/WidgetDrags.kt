@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -15,15 +20,19 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.nxredux.mobile.ui.nx.HOME_RING_OUT
+import com.nxredux.mobile.ui.nx.NxMenuEasing
+import com.nxredux.mobile.ui.nx.swipeSettleVelocity
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.cellAt
@@ -31,10 +40,30 @@ import com.nxredux.mobile.widgets.columnsForDrag
 import com.nxredux.mobile.widgets.flowWidgets
 import com.nxredux.mobile.widgets.rowsForDrag
 import com.nxredux.mobile.widgets.widgetSpanDp
+import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** How near the page's top or bottom a carried widget's finger scrolls it, and the most it scrolls a frame. */
 private val AUTO_SCROLL_EDGE = 56.dp
 private val AUTO_SCROLL_STEP = 12.dp
+
+/** The drop spring's frequency (rad/s): the square root of its stiffness ([Spring.StiffnessMediumLow], 400). */
+private const val DROP_OMEGA = 20f
+private val DROP_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = Offset(1f, 1f))
+private const val RESIZE_SETTLE_MS = 160
+
+/** Whether a release at [from] × [fromSize] has anywhere to go: not within half a pixel of its cell ([to] × [toSize]). */
+internal fun widgetSettles(from: Offset, fromSize: Size, to: Offset, toSize: Size): Boolean =
+    (from - to).getDistance() > 0.5f || abs(fromSize.width - toSize.width) > 0.5f || abs(fromSize.height - toSize.height) > 0.5f
+
+/**
+ * The speed (px/s) a carried widget's settle from [from] to [to] starts with: the finger's, each axis held so the
+ * spring cannot pass the cell ([swipeSettleVelocity]).
+ */
+internal fun widgetDropVelocity(from: Offset, to: Offset, velocity: Offset): Offset =
+    Offset(swipeSettleVelocity(from.x, to.x, velocity.x, DROP_OMEGA), swipeSettleVelocity(from.y, to.y, velocity.y, DROP_OMEGA))
 
 /** While a widget is carried ([drag]) near the top or bottom of the page, the page scrolls that way under the finger. */
 @Composable
@@ -68,15 +97,38 @@ internal enum class DragPart { BODY, LEFT, RIGHT, BOTTOM }
  * [grab] the finger's place in it then, [shift] how far the finger has gone since (the page's own scrolling counted).
  * Kept apart from the widget's cell, so a reflow under the finger never moves what it holds. [over]: the widget the
  * carried one's centre was last over, so it takes a place once on entering a cell, not again while it stays.
+ * [finger] and [speed]: the finger's own travel and speed, the page's scrolling left out, for the settle a release
+ * starts.
  */
 internal class WidgetDrag(val id: Int, val part: DragPart, val origin: Offset, val start: Size, val grab: Offset) {
     var shift by mutableStateOf(Offset.Zero)
     var over: Int? = id
+    var finger = Offset.Zero
+    val speed = VelocityTracker()
 }
 
-/** The Widgets page's touch drags in Edit: the one under way ([now]), and each step of it sent to [state] as it snaps. */
-internal class WidgetDrags(private val state: AppState) {
+/**
+ * Widget [id] after a finger let go of its [part]: on its way from the place and size the finger gave it ([from],
+ * [fromSize]) to its cell's ([to], [toSize]), px in the grid's space. A carried widget travels on a spring ([spot]);
+ * a resized frame eases along [sized], 0 to 1.
+ */
+internal class WidgetRest(val id: Int, val part: DragPart, val from: Offset, val fromSize: Size, val to: Offset, val toSize: Size) {
+    val spot = Animatable(from, Offset.VectorConverter)
+    val sized = Animatable(0f)
+    var job: Job? = null
+    val place: Offset get() = if (part == DragPart.BODY) spot.value else lerp(from, to, sized.value)
+    val size: Size get() = if (part == DragPart.BODY) toSize else lerp(fromSize, toSize, sized.value)
+}
+
+/**
+ * The Widgets page's touch drags in Edit: the one under way ([now]), and each step of it sent to [state] as it snaps.
+ * A release hands the widget to [rest], which takes it to its cell.
+ */
+internal class WidgetDrags(private val state: AppState, private val scope: CoroutineScope) {
     var now by mutableStateOf<WidgetDrag?>(null)
+        private set
+    /** The widget on its way to its cell after a release; null once it is there. */
+    var rest by mutableStateOf<WidgetRest?>(null)
         private set
     private var columns = 2
     private var pageW = 0f   // the flow's width inside the page inset, dp
@@ -98,16 +150,63 @@ internal class WidgetDrags(private val state: AppState) {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0 || pageW <= 0f) return
         val r = widgetBounds(flowWidgets(items, columns)[at])
-        now = WidgetDrag(id, part, Offset(r.left.value, r.top.value) * density, Size(r.width.value, r.height.value) * density, grab)
+        // A carried widget caught again before it has landed is taken from where it is.
+        val caught = rest?.takeIf { it.id == id && it.part == DragPart.BODY }?.place
+        rest?.job?.cancel()
+        rest = null
+        now = WidgetDrag(id, part, caught ?: (Offset(r.left.value, r.top.value) * density), Size(r.width.value, r.height.value) * density, grab)
     }
 
-    fun by(delta: Offset) {
+    /** [delta] more of the drag. [uptimeMillis]: when the finger made it; null when the page scrolled under a still finger. */
+    fun by(delta: Offset, uptimeMillis: Long? = null) {
         val d = now ?: return
         d.shift += delta
+        if (uptimeMillis != null) {
+            d.finger += delta
+            d.speed.addPosition(uptimeMillis, d.finger)
+        }
         follow(d)
     }
 
-    fun end(id: Int) { if (now?.id == id) now = null }
+    fun end(id: Int) {
+        val d = now?.takeIf { it.id == id } ?: return
+        now = null
+        settle(d)
+    }
+
+    /** [d] let go: its widget goes from where the finger had it to its cell, a carried one at the finger's speed. */
+    private fun settle(d: WidgetDrag) {
+        val items = items()
+        val at = items.indexOfFirst { it.id == d.id }
+        if (at < 0 || pageW <= 0f) return
+        val r = widgetBounds(flowWidgets(items, columns)[at])
+        val to = Offset(r.left.value, r.top.value) * density
+        val toSize = Size(r.width.value, r.height.value) * density
+        val from = place(d)
+        val fromSize = frame(d)
+        if (!widgetSettles(from, fromSize, to, toSize)) return
+        val landing = WidgetRest(d.id, d.part, from, fromSize, to, toSize)
+        rest = landing
+        landing.job = scope.launch {
+            try {
+                if (d.part == DragPart.BODY) {
+                    val speed = d.speed.calculateVelocity()
+                    landing.spot.animateTo(to, DROP_SPRING, widgetDropVelocity(from, to, Offset(speed.x, speed.y)))
+                } else landing.sized.animateTo(1f, tween(RESIZE_SETTLE_MS, easing = NxMenuEasing))
+            } finally {
+                if (rest === landing) rest = null
+            }
+        }
+    }
+
+    /** What holds widget [id] out of its cell, a finger or the settle after one: the part it has; null in its cell. */
+    fun partOf(id: Int): DragPart? = now?.takeIf { it.id == id }?.part ?: rest?.takeIf { it.id == id }?.part
+
+    /** Widget [id]'s frame while it is out of its cell, px; null in it. */
+    fun frameOf(id: Int): Size? = now?.takeIf { it.id == id }?.let(::frame) ?: rest?.takeIf { it.id == id }?.size
+
+    /** Widget [id]'s place while it is out of its cell, px; null in it. */
+    fun placeOf(id: Int): Offset? = now?.takeIf { it.id == id }?.let(::place) ?: rest?.takeIf { it.id == id }?.place
 
     /** The frame [d] draws, px: the dragged edge where the finger has it, between one cell and the page's edge, one and [WIDGET_MAX_ROWS] rows. */
     fun frame(d: WidgetDrag): Size = when (d.part) {
@@ -167,8 +266,8 @@ internal fun Modifier.dragsOf(id: Int, part: DragPart, drags: WidgetDrags, enabl
         val slop = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
         drags.start(id, part, down.position)
         try {
-            drags.by(slop.position - down.position)
-            drag(slop.id) { change -> drags.by(change.positionChange()); change.consume() }
+            drags.by(slop.position - down.position, slop.uptimeMillis)
+            drag(slop.id) { change -> drags.by(change.positionChange(), change.uptimeMillis); change.consume() }
         } finally {
             drags.end(id)
         }
@@ -202,13 +301,13 @@ internal fun Modifier.longPressOver(id: Int, active: () -> Boolean, onLongPress:
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.firstOrNull { it.id == down.id && it.pressed }?.let { change ->
                     val step = change.positionChange()
-                    if (carrying) drags.by(step)
+                    if (carrying) drags.by(step, change.uptimeMillis)
                     else {
                         moved += step
                         if (moved.getDistance() > viewConfiguration.touchSlop) {
                             carrying = true
                             drags.start(id, DragPart.BODY, down.position)
-                            drags.by(moved)
+                            drags.by(moved, change.uptimeMillis)
                         }
                     }
                 }

@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,13 +33,16 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +66,7 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalPageView
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.PageView
@@ -104,6 +111,12 @@ private val REMOVE_TOUCH = 40.dp
 private val REMOVE_DOT = 24.dp
 /** A carried widget's lift: a shadow only, as a scale would scale the finger's moves with it. */
 private val LIFT = 12.dp
+/** A block's glide to a new cell when the flow changes under it. */
+private const val REFLOW_MS = 200
+
+/** How far from its cell a block is drawn, px: on its way there from [spot]; none while a drag places it ([held]). */
+internal fun widgetGlideShift(spot: Offset, cell: Offset, held: Boolean): Offset = if (held) Offset.Zero else spot - cell
+
 /** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the lowest widget. */
 private val ADD_BUTTON = 56.dp
 private val ADD_BUTTON_GAP = 12.dp
@@ -150,7 +163,8 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
  * it takes touches ([widgetTakesTouches]) and a tap off the widgets leaves none selected. A long press anywhere enters
  * Edit (locked, nothing: the touch is the widget's); in Edit a tap off the widgets ends the step it is in, and a long
  * press does nothing. Nothing to show: the Add widget button (in Edit, the floating one). A widget being dragged
- * ([WidgetDrags]) is drawn where the drag has it, above the others, the rest flowing under it.
+ * ([WidgetDrags]) is drawn where the drag has it, above the others, the rest gliding to their cells under it; let go,
+ * it settles into its own.
  */
 @Composable
 private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<ListSelection>, modifier: Modifier) {
@@ -175,7 +189,8 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
         val host = state.widgetHost
         val scroll = rememberScrollState()
         val density = LocalDensity.current.density
-        val drags = remember(state) { WidgetDrags(state) }
+        val scope = rememberCoroutineScope()
+        val drags = remember(state) { WidgetDrags(state, scope) }
         SideEffect { drags.measure(columns, flowW, gridLeft, density) }
         val dragged = drags.now
         dragged?.let { AutoScroll(drags, it, scroll) }
@@ -187,8 +202,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                     key(ids[i]) {
                         val lit by remember(c.index, showing) { derivedStateOf { showing && selection.value.index == c.index } }
                         val open by remember(c.index, showing, s.edit) { derivedStateOf { showing && widgetTakesTouches(s.edit, selection.value.index, c.index) } }
-                        val held = dragged?.takeIf { it.id == ids[i] }
-                        WidgetBlock(state, host, s.items[c.index], c.index, rects[i], lit, open, s.edit, showing, drags, held?.part)
+                        WidgetBlock(state, host, s.items[c.index], c.index, rects[i], lit, open, s.edit, showing, drags, drags.partOf(ids[i]), columns)
                     }
                 }
             },
@@ -196,9 +210,8 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
                 .padding(start = inset.start, end = inset.end, top = HOME_RING_OUT.dp, bottom = HOME_RING_OUT.dp),   // the ring's room
         ) { measurables, constraints ->
             val left = gridLeft.dp.roundToPx()
-            val held = drags.now
             val placeables = measurables.mapIndexed { i, m ->
-                val frame = held?.takeIf { it.id == ids[i] }?.let { drags.frame(it) }
+                val frame = drags.frameOf(ids[i])
                 m.measure(
                     if (frame != null) Constraints.fixed(frame.width.roundToInt(), frame.height.roundToInt())
                     else Constraints.fixed(rects[i].width.roundToPx(), rects[i].height.roundToPx()),
@@ -209,7 +222,7 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
             val editRoom = if (editing) (HANDLE_TOUCH / 2 + ADD_BUTTON_GAP + ADD_BUTTON).roundToPx() else 0
             layout(constraints.maxWidth, maxOf(rects.maxOf { it.bottom }.roundToPx() + editRoom, constraints.minHeight)) {
                 placeables.forEachIndexed { i, p ->
-                    val at = held?.takeIf { it.id == ids[i] }?.let { drags.place(it) }
+                    val at = drags.placeOf(ids[i])
                     if (at != null) p.place(left + at.x.roundToInt(), at.y.roundToInt(), zIndex = 1f)
                     else p.place(left + rects[i].left.roundToPx(), rects[i].top.roundToPx())
                 }
@@ -224,18 +237,25 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
  * layer whose tap selects them (a drag still scrolls or turns the page); a long press on any selects it in Edit (the
  * same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps (selecting it) and,
  * selected, its drags (moving it). The selected widget wears its resize handles and remove button
- * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it pulls; the
- * frame then takes the size the drag gives while the widget keeps its own. A neighbour page's cell ([showing] false)
- * takes nothing.
+ * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. [held]: what a drag of it pulls, or
+ * pulled until it has settled in its cell; the frame then takes the size the drag gives while the widget keeps its
+ * own. Its cell changed under it, it glides there from where it was drawn; on a new [grid] (the column count) it
+ * starts in place. A neighbour page's cell ([showing] false) takes nothing.
  */
 @Composable
 private fun WidgetBlock(
     state: AppState, host: WidgetHost?, item: PlacedWidget, index: Int, bounds: DpRect, lit: Boolean, open: Boolean,
-    edit: WidgetEdit?, showing: Boolean, drags: WidgetDrags, held: DragPart?,
+    edit: WidgetEdit?, showing: Boolean, drags: WidgetDrags, held: DragPart?, grid: Int,
 ) {
     val colors = LocalNxColors.current
     val inView = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
+    val cell = remember(bounds, density) { with(density) { Offset(bounds.left.toPx(), bounds.top.toPx()) } }
+    val spot = remember(grid, density) { Animatable(cell, Offset.VectorConverter) }
+    LaunchedEffect(spot, cell, held != null) {
+        // Out of its cell the drag places it: the glide waits at the cell for it.
+        if (held != null) spot.snapTo(cell) else spot.animateTo(cell, tween(REFLOW_MS, easing = NxMenuEasing))
+    }
     LaunchedEffect(lit, bounds, held) {
         if (!lit || held != null) return@LaunchedEffect   // a drag keeps its own place under the finger
         with(density) {
@@ -248,36 +268,45 @@ private fun WidgetBlock(
     val selected by rememberUpdatedState(lit && edit == WidgetEdit.Handles)
     val tap = { state.tapWidget(at) }
     val id = item.id
-    Box(
-        Modifier.zIndex(if (lit && edit != null) 1f else 0f).bringIntoViewRequester(inView).homeFrame(lit, WIDGET_CORNER, bare = edit == null)
-            .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, WIDGET_SHAPE, clip = false) else Modifier)
-            .then(
-                if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
-                else Modifier,
-            )
-            .then(if (open) Modifier.keepsTaps() else Modifier),
-    ) {
-        // Against the frame's fixed edge: a left drag keeps the right one.
-        val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
-        Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
-            host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
-            if (edit != null) Box(
-                Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.background.copy(alpha = EDIT_DIM))   // role: Edit's veil
-                    .dragsOf(id, DragPart.BODY, drags) { selected }
-                    .pointerInput(id) { detectTapGestures { tap() } },
-            )
-            else if (showing && !open) Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { tap() } })
-        }
-        if (!lit || !showing) return@Box
-        when (edit) {
-            WidgetEdit.Handles -> {
-                HANDLES.forEach { part -> EditHandle(part, Modifier.dragsOf(id, part, drags) { selected }) }
-                RemoveButton { state.removeWidget(at) }
+    // The layout's box sits at the cell, which is what the page scrolls into view; the block in it is drawn on its way there.
+    Box(Modifier.zIndex(if (lit && edit != null) 1f else 0f).bringIntoViewRequester(inView)) {
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    val shift = widgetGlideShift(spot.value, cell, held != null)
+                    translationX = shift.x
+                    translationY = shift.y
+                }
+                .homeFrame(lit, WIDGET_CORNER, bare = edit == null)
+                .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, WIDGET_SHAPE, clip = false) else Modifier)
+                .then(
+                    if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
+                    else Modifier,
+                )
+                .then(if (open) Modifier.keepsTaps() else Modifier),
+        ) {
+            // Against the frame's fixed edge: a left drag keeps the right one.
+            val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
+            Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
+                host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
+                if (edit != null) Box(
+                    Modifier.fillMaxSize().clip(WIDGET_SHAPE).background(colors.background.copy(alpha = EDIT_DIM))   // role: Edit's veil
+                        .dragsOf(id, DragPart.BODY, drags) { selected }
+                        .pointerInput(id) { detectTapGestures { tap() } },
+                )
+                else if (showing && !open) Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { tap() } })
             }
-            WidgetEdit.Move, WidgetEdit.Size -> {
-                HANDLES.forEach { part -> EditHandle(part, Modifier) }
+            if (!lit || !showing) return@Box
+            when (edit) {
+                WidgetEdit.Handles -> {
+                    HANDLES.forEach { part -> EditHandle(part, Modifier.dragsOf(id, part, drags) { selected }) }
+                    RemoveButton { state.removeWidget(at) }
+                }
+                WidgetEdit.Move, WidgetEdit.Size -> {
+                    HANDLES.forEach { part -> EditHandle(part, Modifier) }
+                }
+                else -> Unit
             }
-            else -> Unit
         }
     }
 }
