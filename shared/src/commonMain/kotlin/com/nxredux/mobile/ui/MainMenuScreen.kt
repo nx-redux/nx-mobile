@@ -501,7 +501,7 @@ internal fun heldUpright(): Boolean = heldUpright(LocalPortrait.current, LocalWi
 /**
  * Whether the main menu's bottom row ([MenuHintsRow]) shows hints on [page]: Button hints on ([buttonHints]), a bar's
  * buttons to press (not [noBar]), and no typed prompt open on the page ([textEntryOpen]: a search, a rename), whose
- * keyboard docks right under the row; the tab words stay either way. Read from the page's own screen, so the row
+ * keyboard covers the row or lies right under it; the tab words stay either way. Read from the page's own screen, so the row
  * follows the prompt in the same recomposition that draws it.
  */
 internal fun menuRowHintsShown(buttonHints: Boolean, noBar: Boolean, page: Screen): Boolean =

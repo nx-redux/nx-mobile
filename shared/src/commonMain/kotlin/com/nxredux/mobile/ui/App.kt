@@ -252,7 +252,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val look = rememberMenuLook(state, screen)   // the accents and the launcher chrome's settings, likewise
     LaunchedEffect(controllerConnected) { state.onControllerConnected(controllerConnected) }   // a Shortcuts bind row's line
     val touchscreen = rememberHasTouchscreen()   // for a game list's Recent, Search and Layout icons
-    // Bars and the cutout above and below only (the side cutout is in each page's inset: [nxPageInset]), never the IME: the shell must not shrink for the keyboard (NxModal pads for it where needed).
+    // Bars and the cutout above and below only (the side cutout is in each page's inset: [nxPageInset]), never the IME: the shell must not shrink for a keyboard, Android's or NX's (NxModal pads for it where needed).
     Box(Modifier.fillMaxSize().background(NxDefaults.colors.background).onAnyTouch(state::onTouch).windowInsetsPadding(nxScreenInsets())) {
         HandheldShell(
             controllerConnected = controllerConnected,
@@ -276,7 +276,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                     MenuLocals(state, look, footer, touchscreen, controllerConnected) {
                         // A parent with the full menu while Kids Mode is on: the bar above every page, its button back to Kids Mode.
                         val kidsMode by state.kidsModeState.collectAsState()
-                        Column(m) {
+                        Box(m) {
+                        Column(Modifier.fillMaxSize()) {
                         if (kidsMode == KidsMode.Parent) KidsParentBar(state::kidsEndParent)
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             // The window decides whether Settings splits; AppState needs it for RIGHT on a category.
@@ -340,8 +341,10 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             }
                             PageOverlays(state, chooser, error, notice)
                         }
-                        // This window is in the hands: the NX keyboard docks under the pages (over the drawn pad when one shows, below).
-                        if (keyboard && !menuPad) NxKeyboardBar(state)
+                        }
+                        // This window is in the hands: the NX keyboard lies over the pages' bottom (over the drawn pad when one
+                        // shows, below), so the page under a prompt keeps its size and place while it types.
+                        if (keyboard && !menuPad) NxKeyboardBar(state, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }

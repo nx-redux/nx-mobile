@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +47,8 @@ import com.nxredux.mobile.ui.SetupButtons
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The top of the NX keyboard ([com.nxredux.mobile.ui.keyboard.NxKeyboardBar]), in the window; null while none is up. A page
- * can be laid out taller than the space the keyboard leaves (Settings keeps the window's height; over a pad the keys
- * reach into the screen), so a modal lifts clear of it wherever its page put it.
+ * The top of the NX keyboard ([com.nxredux.mobile.ui.keyboard.NxKeyboardBar]) where it rests, in the window; null while
+ * none is up. The keyboard lies over its page, which keeps its size, so a modal lifts clear of it wherever its page put it.
  */
 internal val nxKeyboardTop = mutableStateOf<Float?>(null)
 
@@ -101,6 +103,10 @@ fun NxModal(
     // named inside itself. The keyboard's Done confirms; B, START or a tap outside answer it too.
     val tight = keyboardTop != null && with(density) { keyboardTop.toDp() } < TIGHT_ROOM
     val enter = rememberOverlayEnter()
+    // The room over the NX keyboard is known once this box and the keys have been placed, a frame after they compose:
+    // the panel is not drawn in that frame, so it is first seen where it stays. Read in the layer only.
+    var placed by remember { mutableStateOf(modalDrawnAtOnce(typed = !actions, keyboardUp = nxKeyboardTop.value != null)) }
+    LaunchedEffect(Unit) { if (!placed) { withFrameNanos { }; placed = true } }
     Box(
         Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
             .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
@@ -111,7 +117,7 @@ fun NxModal(
         Column(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().graphicsLayer { alpha = if (placed) 1f else 0f }.overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
                 .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
@@ -133,6 +139,12 @@ fun NxModal(
         }
     }
 }
+
+/**
+ * Whether a modal's panel is drawn from its first frame: not one the NX keyboard types ([typed]) nor one opened over
+ * that keyboard ([keyboardUp]: a problem over a prompt), whose place above the keys is measured in that frame.
+ */
+internal fun modalDrawnAtOnce(typed: Boolean, keyboardUp: Boolean): Boolean = !typed && !keyboardUp
 
 /** A modal's distance from every screen edge, away from a keyboard. */
 private val MODAL_MARGIN = 24.dp

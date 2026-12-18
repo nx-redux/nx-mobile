@@ -206,7 +206,7 @@ val LocalNxHintBarHidden = staticCompositionLocalOf { false }
 
 /**
  * A typed prompt is open on the page below ([com.nxredux.mobile.ui.textEntryOpen] of its screen): its hint bars keep
- * their room but show nothing ([hintBarShowsHints]), as the keyboard docks under them.
+ * their room but show nothing ([hintBarShowsHints]), as the keyboard slides over them or lies right under them.
  */
 val LocalNxPageTyping = compositionLocalOf { false }
 
@@ -253,7 +253,7 @@ internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean):
 
 /**
  * Whether a drawn hint bar shows its hints: not while the keyboard types into a prompt over the page ([typing]), where
- * the bar would sit dimmed between the prompt and the keys, unless it is a bar that must show ([always]: the keyboard's
+ * the bar would sit dimmed between the prompt and the keys or show through the keyboard's slide, unless it is a bar that must show ([always]: the keyboard's
  * own). One that does not keeps its room, so the page above it never moves.
  */
 internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always

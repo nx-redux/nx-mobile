@@ -21,6 +21,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nxredux.mobile.ui.nx.NxMenuEasing
+import com.nxredux.mobile.ui.nx.overlayShown
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import com.nxredux.mobile.ui.nx.nxKeyboardTop
@@ -135,19 +145,56 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
     }
 }
 
+/** The keyboard's slide up from under the bottom edge; leaving is the answer to a close, so quicker. */
+internal const val KEYBOARD_IN_MS = 220
+internal const val KEYBOARD_OUT_MS = 160
+
+/** How far under its place the keyboard is drawn: [hidden] of its own [height] (1: all of it under the edge, 0: at rest). */
+internal fun keyboardSlideY(hidden: Float, height: Float): Float = hidden.coerceIn(0f, 1f) * height
+
 /**
- * The NX keyboard while a prompt types through it ([AppState.textEntry]), nothing otherwise: placed under a window's
- * pages, it takes their bottom, so the prompt's box sits over the keys, never under them. Only the window the player
- * holds draws it (the bottom screen in dual mode).
+ * The keyboard's top that a prompt's box keeps clear of ([nxKeyboardTop]): where the keys come to rest ([restTop]), never
+ * where their slide has them, so the box is placed once; none while the keyboard leaves (its prompt has closed).
+ */
+internal fun keyboardTopFor(restTop: Float?, leaving: Boolean): Float? = restTop.takeIf { !leaving }
+
+/**
+ * The NX keyboard while a prompt types through it ([AppState.textEntry]), nothing otherwise: laid over the bottom of
+ * what it is placed on ([modifier]), which keeps its size, so only the prompt's box makes room for the keys
+ * ([nxKeyboardTop]). It slides up by its own height and, the prompt closed, back down: kept drawn as it last was for
+ * that, taking no input; shown again meanwhile, it turns round from where it is. Only the window the player holds draws
+ * it (the bottom screen in dual mode).
  */
 @Composable
-fun NxKeyboardBar(state: AppState) {
+fun NxKeyboardBar(state: AppState, modifier: Modifier = Modifier) {
     val entry by state.textEntry.collectAsState()
-    val e = entry ?: return
-    // Where the keys start, for a prompt's box to stay above them ([nxKeyboardTop]).
+    var kept by remember { mutableStateOf<TextEntry?>(null) }
+    val hidden = remember { Animatable(1f) }
+    val restTop = remember { arrayOfNulls<Float>(1) }
+    val up = entry != null
+    LaunchedEffect(entry) { entry?.let { kept = it } }
+    LaunchedEffect(up) {
+        if (up) {
+            nxKeyboardTop.value = keyboardTopFor(restTop[0], leaving = false)
+            hidden.animateTo(0f, tween(KEYBOARD_IN_MS, easing = NxMenuEasing))
+        } else if (kept != null) {
+            nxKeyboardTop.value = null
+            hidden.animateTo(1f, tween(KEYBOARD_OUT_MS, easing = NxMenuEasing))
+            kept = null
+        }
+    }
     DisposableEffect(Unit) { onDispose { nxKeyboardTop.value = null } }
-    NxKeyboard(
-        e, onKey = state::keyboardTapKey, onHint = state::onButton, confirmLabel = state.textEntryConfirmLabel,
-        modifier = Modifier.onGloballyPositioned { nxKeyboardTop.value = it.positionInRoot().y },
-    )
+    val (e, leaving) = overlayShown(entry, kept) ?: return
+    // The closed prompt's word stays on Done while the keys leave.
+    val confirm = remember { arrayOf("") }
+    if (!leaving) confirm[0] = state.textEntryConfirmLabel
+    val leavingNow by rememberUpdatedState(leaving)
+    // Measured where it rests: the slide below is a layer's translation, which this box does not follow.
+    Box(modifier.onGloballyPositioned { restTop[0] = it.positionInRoot().y; nxKeyboardTop.value = keyboardTopFor(restTop[0], leavingNow) }) {
+        Box(Modifier.graphicsLayer { translationY = keyboardSlideY(hidden.value, size.height) }) {
+            NxKeyboard(e, onKey = state::keyboardTapKey, onHint = state::onButton, confirmLabel = confirm[0])
+            // Its prompt is gone: a tap now would type into nothing, or reach the page behind the keys.
+            if (leaving) Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+        }
+    }
 }
