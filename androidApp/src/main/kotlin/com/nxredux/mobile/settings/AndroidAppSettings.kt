@@ -254,8 +254,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         set(value) = prefs.edit { putString(KEY_PAD_VIBRATION, value.name) }
 
     override var shortcuts: String
-        // never written: the defaults (Save / Load on the skin's slots); written empty (Clear all): none
-        get() = prefs.getString(KEY_SHORTCUTS, null) ?: com.nxredux.mobile.shortcuts.Shortcuts.DEFAULT_BASE
+        // never written: none, so no touch buttons until the player sets some
+        get() = prefs.getString(KEY_SHORTCUTS, null).orEmpty()
         set(value) = prefs.edit { putString(KEY_SHORTCUTS, value) }
 
     override var turbo: String

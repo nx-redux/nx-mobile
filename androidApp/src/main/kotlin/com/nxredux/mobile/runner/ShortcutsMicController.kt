@@ -221,6 +221,13 @@ internal class ShortcutsMicController(
 
     val padShortcuts: Map<TouchSlot, TouchShortcut> get() = touchShortcuts.value
 
+    /**
+     * A touch button is set for this game (a rewind one only with the Rewind row on), shown or not: a netplay session
+     * hides them but keeps the skin's strip, so the screen does not move as one starts.
+     */
+    var stripUsed: Boolean = false
+        private set
+
     /** A pad skin's SAVE / LOAD (the last-used slot), REWIND (held) or FAST (toggled), as the touch shortcuts go. */
     fun onSkinShortcut(action: SkinAction, down: Boolean) {
         if (down && (host.menuOpen || host.quitting)) return   // a release always goes through: a held REWIND must not stick
@@ -274,7 +281,9 @@ internal class ShortcutsMicController(
     fun refreshTouchShortcuts() {
         val speed = host.speed
         val before = touchShortcuts.value.keys
+        val stripBefore = stripUsed
         touchShortcuts.value = visibleTouchShortcuts(effectiveShortcuts, speed.output, speed.inSession, rewind = speed.rewindShown, turbo = turbo.buttons)
+        stripUsed = visibleTouchShortcuts(effectiveShortcuts, speed.output, netplay = false, rewind = speed.rewindShown).isNotEmpty()
         // A held button that went or changed never sends its release: a Hold Turbo or Hold Rewind must not stick.
         touchHeld.entries.filter { (slot, action) -> touchShortcuts.value[slot]?.action != action }.forEach { (slot, action) ->
             touchHeld.remove(slot)
@@ -282,8 +291,11 @@ internal class ShortcutsMicController(
         }
         padLayout.refreshSkinShortcuts()
         dual.refreshDualPanel()   // its touch buttons' tiles
-        // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again.
-        if (touchShortcuts.value.keys != before) host.activity.findViewById<View?>(R.id.root)?.post { renderer.relayoutFrontend() }
+        // A button coming or going changes the landscape pad's second row, so its height and reach: lay out again. The
+        // skin's strip coming or going may leave its layout not fitting: the bare buttons then.
+        val root = host.activity.findViewById<View?>(R.id.root)
+        if (stripUsed != stripBefore) root?.post { padLayout.onStripChanged() }
+        else if (touchShortcuts.value.keys != before) root?.post { renderer.relayoutFrontend() }
     }
 
     /**

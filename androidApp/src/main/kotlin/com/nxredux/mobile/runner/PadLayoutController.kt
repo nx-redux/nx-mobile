@@ -43,6 +43,7 @@ import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.ui.nx.PadMic
 import com.nxredux.mobile.skin.withStripSwap
+import com.nxredux.mobile.skin.withoutEmptyStrip
 import com.nxredux.mobile.ui.nx.CornerButtons
 import com.nxredux.mobile.ui.nx.cornerShortcuts
 import com.nxredux.mobile.ui.nx.isController
@@ -80,6 +81,8 @@ internal interface PadLayoutHost {
     fun padMic(): PadMic?
     /** The touch shortcut buttons to draw now ([com.nxredux.mobile.ui.nx.visibleTouchShortcuts]); snapshot state, so the pads follow a change. */
     val padShortcuts: Map<TouchSlot, TouchShortcut>
+    /** A touch shortcut is set for this game's strip ([ShortcutsMicController.stripUsed]); false: the skin drops the strip's band. */
+    val padStripUsed: Boolean
     /** A touch shortcut button's press ([down]) or release. */
     fun onPadShortcut(slot: TouchSlot, down: Boolean)
     /** The DS / 3DS split's Panel pill as a corner button: what its tap does; null while there is none to show. */
@@ -217,10 +220,12 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private data class SkinKey(
         val w: Int, val h: Int, val dpi: Int, val tablet: Boolean, val tag: String, val aspect: Float?, val hinge: Float?,
         val variant: com.nxredux.mobile.skin.SkinVariant, val tweaks: String, val overlayTweaks: String, val micHidden: Boolean = false,
-        val stackAspect: Float = SkinChoice.WIIU_STACK_ASPECT,
+        val stackAspect: Float = SkinChoice.WIIU_STACK_ASPECT, val stripUsed: Boolean = true,
     )
     // the pack as a two-screen console's game draws it, made once a pack and mic setting ([placeUntweaked])
     private var twoScreen: Triple<PadSkinPack, Boolean, com.nxredux.mobile.skin.SkinPackManifest>? = null
+    // the pack with no strip band, made once a pack ([placeUntweaked])
+    private var stripFree: Pair<PadSkinPack, com.nxredux.mobile.skin.SkinPackManifest>? = null
     /** The band portrait's bare buttons take at the bottom ([skinBandHeight]), px; 0 in landscape or without them. */
     private var overlayHeight = 0
     /** Shows the pads that waited for the picture once [reveal]'s timeout has passed; one pending at a time. */
@@ -461,14 +466,19 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         // the Wii U's frame cut to what it shows: the player's layout on a regular phone sideways, else the TV over the GamePad
         val stackAspect = WiiuOptions.skinLayout(host.frontendValues, host.isLandscape(resources.configuration.orientation), activity.windowShape().screenClass)
             ?.takeIf { WiiuOptions.appliesTo(tag) }?.let { WiiuLayout.skinAspect(it) } ?: SkinChoice.WIIU_STACK_ASPECT
-        return SkinKey(w, h, resources.displayMetrics.densityDpi, tablet, tag, aspect, hinge, variant, settings.skinTweaks, settings.overlayTweaks, micHidden = ds && !AudioOptions.micButtonShown(host.frontendValues), stackAspect = stackAspect)
+        return SkinKey(w, h, resources.displayMetrics.densityDpi, tablet, tag, aspect, hinge, variant, settings.skinTweaks, settings.overlayTweaks, micHidden = ds && !AudioOptions.micButtonShown(host.frontendValues), stackAspect = stackAspect, stripUsed = host.padStripUsed)
     }
 
-    /** [pack]'s layout for [key] before any tweak ([SkinChoice.place], or [SkinChoice.placeClosest] when [closest]; [ds]: a DS, 3DS or Wii U). */
+    /**
+     * [pack]'s layout for [key] before any tweak ([SkinChoice.place], or [SkinChoice.placeClosest] when [closest]; [ds]: a
+     * DS, 3DS or Wii U). The skin (not [closest]'s bare buttons) with no touch shortcut set loses its strip's band ([withoutEmptyStrip]).
+     */
     private fun placeUntweaked(pack: PadSkinPack, key: SkinKey, ds: Boolean, closest: Boolean): SkinPlacement? {
         val variant = key.variant
         val picture = key.aspect?.let { (it * 240f) to 240f }
-        val manifest = if (!ds) pack.manifest
+        val manifest = if (!ds && !closest && !key.stripUsed) stripFree?.takeIf { it.first === pack }?.second
+                ?: pack.manifest.withoutEmptyStrip().also { stripFree = pack to it }
+            else if (!ds) pack.manifest
             else twoScreen?.takeIf { it.first === pack && it.second == key.micHidden }?.third
                 ?: pack.manifest.withStripSwap(key.micHidden).also { twoScreen = Triple(pack, key.micHidden, it) }
         // no top inset: the skin and its screen run under the top camera cutout too (the frame keeps its own margin)
@@ -666,6 +676,11 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     }
 
     /** The skin's view changed size (insets, a resize): laid out again for it, or laid out again whole if none fits now. */
+    /** A touch shortcut was set where none was, or the last one cleared: the skin with or without its strip, laid out whole if none fits now. */
+    fun onStripChanged() {
+        if (skinView != null && skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
+    }
+
     private fun onSkinResized() {
         if (skinView == null) return
         if (skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
