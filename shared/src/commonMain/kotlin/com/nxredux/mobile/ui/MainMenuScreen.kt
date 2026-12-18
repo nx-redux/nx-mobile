@@ -10,14 +10,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.nxredux.mobile.ui.nx.LocalRowEdges
 import com.nxredux.mobile.ui.nx.rowGroundAlpha
-import com.nxredux.mobile.ui.nx.CarouselGrounds
-import com.nxredux.mobile.ui.nx.homeUnits
-import com.nxredux.mobile.ui.nx.carouselBox
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.nx.FramedListScreen
+import com.nxredux.mobile.ui.nx.FramedMinimalScreen
+import com.nxredux.mobile.ui.nx.TabCarouselScreen
 import com.nxredux.mobile.ui.nx.TabGridScreen
-import com.nxredux.mobile.ui.nx.TabListScreen
-import com.nxredux.mobile.ui.nx.TabMinimalScreen
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.FRAMED_SCREEN_EDGE
@@ -86,7 +84,6 @@ import androidx.compose.ui.zIndex
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalBottomHints
-import com.nxredux.mobile.ui.nx.homeFrameHere
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
@@ -99,8 +96,6 @@ import com.nxredux.mobile.ui.nx.NxPriorityHints
 import com.nxredux.mobile.ui.nx.hintBarShowsHints
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.MenuTitleRow
-import com.nxredux.mobile.ui.nx.NxBackdrop
-import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.rememberCarouselEnds
@@ -261,31 +256,16 @@ fun MainMenuScreen(
                             titleShown = screen.category?.let { com.nxredux.mobile.settings.titlePageOf(it) }?.let { chrome.toggles.title(it) } ?: TitleShown.ALL,
                         )
                     }
-                    // Carousel: Backdrop's frameless row on black, with no caption block (a console's or collection's count is
-                    // drawn by the row itself), in Carousel Home's box ([carouselBox]). A main menu tab is never Backdrop
-                    // ([com.nxredux.mobile.settings.MenuStyles.MAIN_MENU_STYLES]); the arm names it only to stay exhaustive.
-                    // The tiles are this screen's rows, so a tab switch hands the row a new list and its selection in one
-                    // composition: the row snaps instead of sliding. Vertical: the same items stood on end ([NxBackdropStack]).
                     MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
-                        val tiles = remember(rows, controllerArt, dual) { gridTiles(rows, controllerArt, counts = !dual) }   // the controllers by Layouts → Consoles background
-                        BoxWithConstraints(Modifier.weight(1f)) {
-                            val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-                            val u = remember(frame) { homeUnits(frame) }
-                            val m = carouselBox(u, hasTools = false)
-                            if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
-                                null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
-                            ) else NxBackdrop(
-                                null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
-                            )
-                            CarouselGrounds(u, hasTools = false, orientation == MenuOrientation.VERTICAL, selection, tiles.size)
-                        }
+                        val tiles = remember(rows, controllerArt, dual) { gridTiles(rows, controllerArt, counts = !dual) }
+                        TabCarouselScreen(
+                            tiles, selection, orientation == MenuOrientation.VERTICAL,
+                            onSelect, onOpen, onLongPress, Modifier.weight(1f), layoutKey = layoutKey,
+                        )
                     }
-                    // Minimal: the names alone, as Minimal Home's without its strip and tags.
                     MenuStyle.MINIMAL -> {
                         val names = remember(rows) { minimalTabRows(rows) }
-                        TabMinimalScreen(
+                        FramedMinimalScreen(
                             names, selection, onSelect, onOpen, onLongPress, onHint, minimalSelected, Modifier.weight(1f).zIndex(-1f),
                             layoutKey = layoutKey, leaving = minimalOpening != null, onSwipeSelect = onSwipeSelect,
                         )
@@ -296,7 +276,7 @@ fun MainMenuScreen(
                                 NxRow(mainRowName(r), tag = (r as? MainRow.System)?.system?.takeIf { it.displayName in shared }?.tag)
                             }
                         }
-                        TabListScreen(listRows, selection, onSelect, onOpen, onLongPress, Modifier.weight(1f))
+                        FramedListScreen(listRows, selection, onSelect, onOpen, onLongPress, Modifier.weight(1f))
                     }
                 }
             }
@@ -483,10 +463,6 @@ internal fun heldUpright(): Boolean = heldUpright(LocalPortrait.current, LocalWi
  */
 internal fun menuRowHintsShown(buttonHints: Boolean, noBar: Boolean, page: Screen): Boolean =
     buttonHints && !noBar && hintBarShowsHints(typing = textEntryOpen(page), always = false)
-
-/** The main menu's rows have no caption block (a console's or collection's count is drawn by the row itself). */
-private val NoCaptionTitle: () -> String? = { null }
-private val NoCaptionInfo: () -> List<InfoLine> = { emptyList() }
 
 /**
  * The room a main menu page keeps clear at its top for its icons (Recent, Search, …) where they sit there

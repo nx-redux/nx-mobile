@@ -1,170 +1,101 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import com.nxredux.mobile.ui.listed
-import com.nxredux.mobile.ui.smallScreen
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.ui.HomeMonthCell
-import com.nxredux.mobile.ui.homeGridEnd
 import com.nxredux.mobile.ui.GameInfo
+import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStats
-import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.homeItemUnits
-import com.nxredux.mobile.ui.homeMonthCells
-import kotlinx.coroutines.launch
+import com.nxredux.mobile.ui.listed
+import com.nxredux.mobile.ui.smallScreen
 
-/**
- * Home as the Calm grid: everything to read at the top (the selection's badge, name and facts), the unit grid under it
- * (Continue 4 × 2 units, the cards and games 2 × 2, [homePack]) and the tools strip on the tab row. The first row rests
- * at the top; a later one is centred in the grid's visible room ([homeGridScroll], eased). Row focus greys the game art
- * of every row but the selection's ([homeArtTint]); [held] (a key held down) changes it at once.
- *
- * [rows] are Home's ([com.nxredux.mobile.ui.homeRows]): the grid's items, then the strip's squares. [gameInfo] gives a
- * game row's play time and achievements for the facts line. Reports its [HomeFrame] through [onLayout], again for each
- * [layoutKey]. A tap selects, a second opens ([nxTap]); a long press calls [onLongPress]; a vertical drag scrolls.
- */
 @Composable
 internal fun HomeGridScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView, held: () -> Boolean,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onLayout: (HomeFrame) -> Unit,
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
-    landscape: Boolean = false,   // Art type Landscape: the games two squares wide, their landscape art
+    landscape: Boolean = false,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true)?.copy(landscape = landscape, twoLineName = smallScreen()) ?: return@BoxWithConstraints
-        LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
-        val u = remember(frame) { homeUnits(frame) }
-        val tv = u.face == HomeFace.TV
-        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
-        val grid = remember(rows, end) { rows.take(end) }
-        val strip = remember(rows, end) { (end until rows.size).toList() }
+    HomePageShell(
+        rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey,
+        adjustFrame = { it.copy(landscape = landscape, twoLineName = smallScreen()) },
+        overlay = { ctx ->
+            if (ctx.tv) HomeTvDetails(rows, selection, ctx.stats, view, gameInfo, stored, signedIn, now, ctx.u, ctx.monthCells)
+            else HomeTopDetails(rows, selection, ctx.stats, view, gameInfo, signedIn, ctx.u, now)
+        },
+    ) { ctx ->
+        val u = ctx.u
+        val tv = ctx.tv
+        val grid = ctx.items
         val cells = remember(grid, u.cols, tv, u.landscape) { homePack(grid.map { homeItemUnits(it, tv, u.landscape) }, u.cols) }
         val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
-        val hasTools = strip.isNotEmpty()
-        val g = homeGridGeometry(u, hasTools)
-        val viewBottom = g.viewBottom
+        val g = homeGridGeometry(u, ctx.hasTools)
         val tileH = u.span(2)
         val pitch = tileH + u.gap
-        // The grid row holding the selection; null while the strip holds it.
         val focusRow by remember(cells) { derivedStateOf { cells.getOrNull(selection())?.row } }
-        val portrait = frame.portrait
-        val stats = view.stats ?: NO_STATS
-        val monthCells = remember(stats) { homeMonthCells(stats.days, stats.monthDays) }
-        val mostPictures = remember(view.top, portrait) { view.top?.let { gamePictures(it, null, portrait) } ?: HomePictures(emptyList(), null) }
-
-        // The scroll: an offset read in the grid's layer. The strip leaves it where it is.
-        val scroll = remember { Animatable(0f) }
-        val maxScroll = homeGridScrollEnd(gridRows, u, hasTools)
-        LaunchedEffect(focusRow, u, gridRows) {
-            val row = focusRow ?: return@LaunchedEffect
-            val to = homeGridScroll(row, gridRows, u, hasTools)
-            if (to != scroll.value) scroll.animateTo(to, tween(NX_FOLLOW_MS, easing = NxMenuEasing))
-        }
-        val scope = rememberCoroutineScope()
-        val decay = rememberSplineBasedDecay<Float>()
-        val maxNow by rememberUpdatedState(maxScroll)
-        val drag = Modifier.pointerInput(scroll) {
-            val tracker = VelocityTracker()
-            detectVerticalDragGestures(
-                onDragStart = { tracker.resetTracking(); scope.launch { scroll.stop() } },
-                onDragEnd = {
-                    val v = -tracker.calculateVelocity().y / density
-                    scope.launch {
-                        scroll.updateBounds(0f, maxNow)
-                        try { scroll.animateDecay(v, decay) } finally { scroll.updateBounds(null, null) }
-                    }
-                },
-            ) { change, dy ->
-                change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
-                scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, maxNow)) }
-            }
-        }
-
+        val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
-        // The grid, clipped at the strip's margin: rows scroll under the top block and into the bottom fade.
-        // A handheld's rows run on to the screen's edge, under the bottom band when it shows; the scroll keeps to [viewBottom].
-        val clipTop = if (tv) 0f else homeGridClipTop(u)
-        // A tablet's rows run on under the bottom fade to the dock's margin, so the fade has them to fade over.
-        Box(Modifier.fillMaxWidth().height((if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h).dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
-                cells.forEach { c ->
-                    val i = c.index
-                    val row = grid[i]
-                    val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
-                        .homeTaps(i, selection, onSelect, onOpen, onLongPress)
-                    HomeLitSquare(i, selection) { lit ->
-                        val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
-                        when (row) {
-                            is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
-                            is MainRow.Pin, is MainRow.Shelf ->
-                                if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
-                                else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
-                            MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
-                            MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, monthCells, lit, at) }
-                            MainRow.MostPlayedCard -> HomeMostPlayedCard(
-                                homeTopName(row, stats), view.strip?.most?.time, mostPictures, lit, tint, held(), at,
-                            )
-                            else -> Unit
-                        }
+        UnitGridViewport(
+            gridRows = gridRows, u = u, g = g, focusRow = focusRow, layoutKey = layoutKey,
+            clipTop = if (tv) 0f else homeGridClipTop(u),
+            clipHeight = if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h,
+            topFadeTop = if (tv) 0f else homeTopFadeTop(u),
+            bottomFade = { more ->
+                if (tv) HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
+                else HomeBottomBand(u, hasTools = ctx.hasTools, fade = more)
+            },
+        ) {
+            cells.forEach { c ->
+                val i = c.index
+                val row = grid[i]
+                val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
+                    .homeTaps(i, selection, onSelect, onOpen, onLongPress)
+                HomeLitSquare(i, selection) { lit ->
+                    val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
+                    when (row) {
+                        is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
+                        is MainRow.Pin, is MainRow.Shelf ->
+                            if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
+                            else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
+                        MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
+                        MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
+                        MainRow.MostPlayedCard -> HomeMostPlayedCard(
+                            homeTopName(row, ctx.stats), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
+                        )
+                        else -> Unit
                     }
                 }
             }
-        }
-        // The grid's two fades, each only with more of it beyond: rows above (scrolled) and rows below (short of the end).
-        val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-        val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-        if (scrolled) HomeTopFade(g.viewTop, top = if (tv) 0f else homeTopFadeTop(u))
-        if (tv) {
-            HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
-            HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
-            HomeTvDetails(rows, selection, stats, view, gameInfo, stored, signedIn, now, u, monthCells)
-        } else {
-            HomeBottomBand(u, hasTools = strip.isNotEmpty(), fade = more)
-            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
-            HomeTopDetails(rows, selection, stats, view, gameInfo, signedIn, u, now)
         }
     }
 }

@@ -276,22 +276,19 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
  * whose reader is not itself observed still moves the grid.
  */
 @Composable
-internal fun UnitTileGrid(
-    count: Int, across: Int, units: Int, u: HomeUnits, g: HomeGridGeometry, selection: () -> Int,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, layoutKey: Any?,
-    itemKey: (Int) -> Any, tile: @Composable (i: Int, lit: Boolean, focused: Boolean, at: Modifier) -> Unit,
+internal fun UnitGridViewport(
+    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, layoutKey: Any?,
+    clipTop: Float = homeGridClipTop(u),
+    clipHeight: Float = g.viewBottom,
+    topFadeTop: Float = homeTopFadeTop(u),
+    bottomFade: @Composable (more: Boolean) -> Unit = { HomeBottomFade(g.viewBottom, fade = it) },
+    content: @Composable (scrollDp: () -> Float) -> Unit,
 ) {
-    val latest = rememberUpdatedState(selection)
-    val selected = remember { { latest.value() } }
-    val gridRows = (count + across - 1) / across
-    val tileH = u.span(2)
-    val pitch = tileH + u.gap
-    val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
-
     val scroll = remember(layoutKey) { Animatable(0f) }
     val maxScroll = homeGridScrollEnd(gridRows, u, g)
     LaunchedEffect(focusRow, u, gridRows, scroll) {
-        val to = homeGridScroll(focusRow, gridRows, u, g)
+        val row = focusRow ?: return@LaunchedEffect
+        val to = homeGridScroll(row, gridRows, u, g)
         if (to != scroll.value) scroll.animateTo(to, tween(NX_FOLLOW_MS, easing = NxMenuEasing))
     }
     val scope = rememberCoroutineScope()
@@ -313,29 +310,44 @@ internal fun UnitTileGrid(
             scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, maxNow)) }
         }
     }
-    // The window of rows moves a row at a time, not every frame.
-    val shown by remember(scroll, gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scroll.value, gridRows, g, tileH, pitch) } }
 
-    val clipTop = homeGridClipTop(u)
-    Box(Modifier.fillMaxWidth().height(g.viewBottom.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
+    Box(Modifier.fillMaxWidth().height(clipHeight.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
-            for (r in shown) for (k in 0 until across) {
-                val i = r * across + k
-                if (i >= count) break
-                key(itemKey(i)) {
-                    val at = Modifier.offset(u.x(k * units).dp, (g.top + r * pitch).dp).size(u.span(units).dp, tileH.dp)
-                        .homeTaps(i, selected, onSelect, onOpen, onLongPress)
-                    val lit by remember(i) { derivedStateOf { selected() == i } }
-                    tile(i, lit, focusRow == r, at)
-                }
+            content { scroll.value }
+        }
+    }
+    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
+    val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
+    if (scrolled) HomeTopFade(g.viewTop, top = topFadeTop)
+    bottomFade(more)
+}
+
+@Composable
+internal fun UnitTileGrid(
+    count: Int, across: Int, units: Int, u: HomeUnits, g: HomeGridGeometry, selection: () -> Int,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, layoutKey: Any?,
+    itemKey: (Int) -> Any, tile: @Composable (i: Int, lit: Boolean, focused: Boolean, at: Modifier) -> Unit,
+) {
+    val latest = rememberUpdatedState(selection)
+    val selected = remember { { latest.value() } }
+    val gridRows = (count + across - 1) / across
+    val tileH = u.span(2)
+    val pitch = tileH + u.gap
+    val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
+
+    UnitGridViewport(gridRows, u, g, focusRow, layoutKey) { scrollDp ->
+        val shown by remember(gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scrollDp(), gridRows, g, tileH, pitch) } }
+        for (r in shown) for (k in 0 until across) {
+            val i = r * across + k
+            if (i >= count) break
+            key(itemKey(i)) {
+                val at = Modifier.offset(u.x(k * units).dp, (g.top + r * pitch).dp).size(u.span(units).dp, tileH.dp)
+                    .homeTaps(i, selected, onSelect, onOpen, onLongPress)
+                val lit by remember(i) { derivedStateOf { selected() == i } }
+                tile(i, lit, focusRow == r, at)
             }
         }
     }
-    // The two fades, each only with more of the grid beyond it.
-    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-    val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop, top = homeTopFadeTop(u))
-    HomeBottomFade(g.viewBottom, fade = more)
 }
 
 /**

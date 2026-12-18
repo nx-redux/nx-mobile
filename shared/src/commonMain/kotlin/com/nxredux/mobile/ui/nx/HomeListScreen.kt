@@ -1,32 +1,27 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import com.nxredux.mobile.ui.listArtLabelEnd
-import com.nxredux.mobile.ui.smallScreen
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.homeGridEnd
-import com.nxredux.mobile.ui.homeMonthCells
+import com.nxredux.mobile.ui.listArtLabelEnd
+import com.nxredux.mobile.ui.smallScreen
 
 /** List Home's Continue row tag, drawn after the game's name ([MainListBody]), as a shelf game's New or Not started. */
 private const val CONTINUE_TAG = "Continue"
@@ -55,13 +50,6 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
 internal fun homeMinimalRows(rows: List<MainRow>): List<NxRow> = homeListRows(rows)
 
 
-/**
- * Home in the List style: Home's games ([homeListRows]) in one list ([MainListBody]), on a handheld with no name line
- * (the pill names the selection). On a tablet the dock holds the tools and the stats chips. While the bottom row holds
- * the selection, the list stays on the game last selected, unlit. A fresh install's only row, Pick a game, is its card
- * filling the body instead. Reports its [HomeFrame] through [onLayout]. A long press on any row calls [onLongPress], on
- * the Pick a game card only when [tabMenu] (a hidden tab to offer from MENU).
- */
 @Composable
 internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
@@ -69,52 +57,31 @@ internal fun HomeListScreen(
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
     artBox: Boolean = false,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
-        val u = remember(frame) { homeUnits(frame) }
-        var more by remember { mutableStateOf(false to false) }   // rows above, rows below the content area
-        val tv = u.face == HomeFace.TV
-        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
-        val games = remember(rows, end) { rows.take(end) }
-        val strip = remember(rows, end) { (end until rows.size).toList() }
-        // The strip's square selected: the list stays on the game it left.
-        val parked = remember { intArrayOf(0) }
-        val gameAt = remember(games) {
-            { val s = selection(); if (s in games.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (games.size - 1).coerceAtLeast(0)) }
-        }
-        // A tablet's rows end at the dock's margin: their own fade sits over that end, only with more below.
-        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u, strip.isNotEmpty())
+    HomePageShell(rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey) { ctx ->
+        val u = ctx.u
+        val tv = ctx.tv
+        val games = ctx.items
+        var more by remember { mutableStateOf(false to false) }
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u, ctx.hasTools)
         if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         if (games == listOf(MainRow.PickAGame)) {
-            // Nothing played yet: the Pick a game card fills the body (the selection is always on it).
             val inset = nxPageInset()
             HomePickCard(
-                selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, frame.portrait,
+                selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, ctx.frame.portrait,
                 Modifier.padding(start = inset.start, end = inset.end, top = iconsRoom + 12.dp, bottom = bottom.dp + 12.dp).fillMaxSize(),
             )
         } else {
             val names = remember(games) { homeListRows(games) }
-            val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
+            val endRoom = if (artBox) listArtLabelEnd(ctx.frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
             if (tv) MainListBody(
-                names, gameAt, iconsRoom, onSelect, onOpen, onLongPress,
+                names, ctx.parkedSelection, iconsRoom, onSelect, onOpen, onLongPress,
                 Modifier.fillMaxSize().padding(bottom = bottom.dp), lit = { selection() in games.indices }, endRoom = endRoom,
-            ) else FramedListBody(u, names, gameAt, onSelect, onOpen, onLongPress, hasTools = strip.isNotEmpty(), lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
+            ) else FramedListBody(u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, hasTools = ctx.hasTools, lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
         }
-        if (tv) {
-            val stats = view.stats ?: NO_STATS
-            HomeDock(
-                rows, end, view, stats, remember(stats) { homeMonthCells(stats.days, stats.monthDays) },
-                view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
-            )
-        } else {
-            FramedListFades(u, more, hasTools = strip.isNotEmpty())
-            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
-        }
+        if (!tv) FramedListFades(u, more, hasTools = ctx.hasTools)
     }
 }
 
-/** A List on Home's frame: [names] from right under the top row to the bottom row's top; [onMore] told whether rows lie above and below, for [FramedListFades]. */
 @Composable
 internal fun FramedListBody(
     u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
@@ -126,24 +93,24 @@ internal fun FramedListBody(
     lit = lit, contentArea = true, onMore = { a, b -> onMore(a to b) }, endRoom = endRoom, onPageRows = onPageRows,
 )
 
-/** A framed List's two overlay fades ([FramedListBody]), each only with rows beyond it ([more]: above, below), and the bottom row's ground. */
 @Composable
 internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTools: Boolean) {
     if (more.first) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools = hasTools, fade = more.second)
 }
 
-/** A main menu tab's List (Consoles, Collections, Tools) on Home's frame ([FramedListBody]), the bottom row holding only the hints. */
+/** Shared List body for Games, game lists, and Consoles/Collections/Apps tabs. */
 @Composable
-internal fun TabListScreen(
+internal fun FramedListScreen(
     names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, artBox: Boolean = false, onPageRows: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
-        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, hasTools = false) { more = it }
+        val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
+        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, hasTools = false, endRoom = endRoom, onPageRows = onPageRows) { more = it }
         FramedListFades(u, more, hasTools = false)
     }
 }

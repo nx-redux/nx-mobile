@@ -1,12 +1,11 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.tvListCarouselBox
-import com.nxredux.mobile.ui.nx.homeViewBottom
-import com.nxredux.mobile.ui.nx.homeTvGridTop
+import com.nxredux.mobile.ui.nx.tvCarouselBox
 import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.TabletGameDetails
 import com.nxredux.mobile.ui.nx.TabletGameFacts
 import com.nxredux.mobile.ui.nx.CarouselGrounds
+import com.nxredux.mobile.ui.nx.GameCarouselRow
 import com.nxredux.mobile.ui.nx.carouselBox
 import androidx.compose.foundation.layout.ColumnScope
 import com.nxredux.mobile.ui.nx.LocalGameCaption
@@ -16,11 +15,8 @@ import com.nxredux.mobile.ui.nx.LocalCarouselBoxSlack
 import com.nxredux.mobile.ui.nx.homeCarouselBoxSlack
 import androidx.compose.ui.graphics.Color
 import com.nxredux.mobile.ui.nx.NxHintBar
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import com.nxredux.mobile.ui.nx.FramedListFades
-import com.nxredux.mobile.ui.nx.FramedListBody
-import com.nxredux.mobile.ui.nx.FramedMinimal
+import com.nxredux.mobile.ui.nx.FramedListScreen
+import com.nxredux.mobile.ui.nx.FramedMinimalScreen
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.homeFrameHere
 import com.nxredux.mobile.ui.nx.HomeFrame
@@ -88,13 +84,8 @@ import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
-import com.nxredux.mobile.ui.nx.LocalPortrait
-import com.nxredux.mobile.ui.nx.NxBackdrop
-import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxCarousel
 import com.nxredux.mobile.ui.nx.carouselCardAspect
-import com.nxredux.mobile.ui.nx.NxCarouselStack
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.LocalMinimalPage
@@ -354,71 +345,43 @@ internal fun GameListFrame(
             Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
                 when (style) {
                     MenuStyle.GRID -> if (homeGrid != null) Box(Modifier.weight(1f)) { homeGrid() }
-                    // Carousel and Backdrop: the selected game's name and [info] in the caption at the centre item
-                    // ([FramedRow]); the Games tab's console over the name.
-                    MenuStyle.CAROUSEL -> {
-                        val tiles = remember(dataKey) { gridTiles() }
-                        val statsLine = headerInfo ?: info   // the Grid name line's one row ([gameListHeaderLine])
-                        val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, tiles.size) { m ->
-                            // Vertical: the tiles stacked on end, Backdrop's three-row caption beside them.
-                            if (orientation == MenuOrientation.VERTICAL) NxCarouselStack(
-                                tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                // Every row the info has, not the Grid line's one: the column beside the stack has the height.
-                                captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey, alignment = alignment,
-                                onPageRows = onPageRows, drained = true, cardAspect = cardAspect,
-                            ) else NxCarousel(
-                                tiles, selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = captionTitle, captionInfo = statsLine, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                drained = true, cardAspect = cardAspect, captionLine = captionLine,
-                            )
-                        }
-                    }
-                    MenuStyle.BACKDROP -> {
-                        val games = remember(dataKey) { backdropGames() }
+                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
+                        val cardArt = style == MenuStyle.CAROUSEL
+                        val tiles = if (cardArt) remember(dataKey) { gridTiles() } else emptyList()
+                        val games = if (!cardArt) remember(dataKey) { backdropGames() } else emptyList()
+                        val count = if (cardArt) tiles.size else games.size
                         val statsLine = headerInfo ?: info
                         val captionLine = headerInfo ?: NoCaptionLine
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, orientation == MenuOrientation.VERTICAL, selectedIndex, games.size) { m ->
-                            // Vertical: the box art stacked on end, the caption beside it; the picture behind is the same.
-                            if (orientation == MenuOrientation.VERTICAL) NxBackdropStack(
-                                games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = captionTitle, captionInfo = info, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey, alignment = alignment,
-                                onPageRows = onPageRows,
-                            ) else NxBackdrop(
-                                games, emptyList(), selectedIndex, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = captionTitle, captionInfo = statsLine, captionBadge = captionBadge, modifier = m, layoutKey = layoutKey,
-                                captionLayoutInfo = captionLayoutInfo, captionLine = captionLine,
+                        val vertical = orientation == MenuOrientation.VERTICAL
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, vertical, selectedIndex, count) { m ->
+                            GameCarouselRow(
+                                cardArt = cardArt,
+                                vertical = vertical,
+                                tiles = { tiles },
+                                games = { games },
+                                selection = selectedIndex,
+                                onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
+                                captionTitle = captionTitle, captionInfo = info, horizontalCaptionInfo = statsLine,
+                                captionBadge = captionBadge, captionLine = captionLine, captionLayoutInfo = captionLayoutInfo,
+                                modifier = m, layoutKey = layoutKey, alignment = alignment,
+                                cardAspect = cardAspect, onPageRows = onPageRows,
                             )
                         }
                     }
-                    // Minimal: the names alone (no art, tags or info).
                     MenuStyle.MINIMAL -> {
                         val names = remember(dataKey) { minimalRows() }
-                        val tapOpens = LocalNxTapOpens.current
-                        BoxWithConstraints(Modifier.weight(1f)) {
-                            val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-                            val u = remember(frame) { homeUnits(frame) }
-                            var more by remember { mutableStateOf(false to false) }
-                            FramedMinimal(
-                                u, names, selectedIndex, onSelect, onOpen, onLongPress, onHint, minimalSelected, hasTools = false,
-                                layoutKey = layoutKey, leaving = minimalOpening != null, tapOpens = tapOpens, onPageRows = onPageRows,
-                            ) { more = it }
-                            FramedListFades(u, more, hasTools = false)
-                        }
+                        FramedMinimalScreen(
+                            names, selectedIndex, onSelect, onOpen, onLongPress, onHint, minimalSelected,
+                            Modifier.weight(1f), layoutKey = layoutKey, leaving = minimalOpening != null,
+                            tapOpens = LocalNxTapOpens.current, onPageRows = onPageRows,
+                        )
                     }
-                    // List: the rows fade where more scrolls in (no arrows).
                     MenuStyle.LIST -> {
                         val rows = remember(dataKey) { listRows() }
-                        BoxWithConstraints(Modifier.weight(1f)) {
-                            val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-                            val u = remember(frame) { homeUnits(frame) }
-                            var more by remember { mutableStateOf(false to false) }
-                            FramedListBody(
-                                u, rows, selectedIndex, onSelect, onOpen, onLongPress, hasTools = false,
-                                endRoom = if (artBox) listArtLabelEnd(maxWidth.value, inset.end.value, smallScreen()).dp else 0.dp, onPageRows = onPageRows,
-                            ) { more = it }
-                            FramedListFades(u, more, hasTools = false)
-                        }
+                        FramedListScreen(
+                            rows, selectedIndex, onSelect, onOpen, onLongPress,
+                            Modifier.weight(1f), artBox = artBox, onPageRows = onPageRows,
+                        )
                     }
                 }
             }
@@ -560,7 +523,7 @@ private fun ColumnScope.FramedRow(
             LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u, hasTools = false),
         ) {
             body(
-                if (tv) tvListCarouselBox(u) else carouselBox(u, hasTools = false),
+                if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u, hasTools = false),
             )
         }
         CarouselGrounds(u, hasTools = false, vertical && !tv, index, count)
