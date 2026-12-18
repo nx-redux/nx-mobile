@@ -155,6 +155,8 @@ import com.nxredux.mobile.ui.nx.LocalDialogFocus
 import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.NxDefaults
+import com.nxredux.mobile.ui.nx.BackdropTarget
+import com.nxredux.mobile.ui.nx.NxAmbientBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropPicture
 import com.nxredux.mobile.ui.nx.backdropPictureTarget
 import com.nxredux.mobile.ui.nx.NxHelpText
@@ -181,6 +183,7 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.background
 import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import com.nxredux.mobile.ui.nx.splitWindow
 
 /**
@@ -564,7 +567,20 @@ private fun TabPager(
         }
     }
     val notLive = remember { mutableStateOf(false) }
-    Box(
+    val count = rememberUpdatedState(n)
+    val showing = rememberUpdatedState(tab)
+    val shown = listOf((tab - 1).mod(n), (tab + 1).mod(n), tab).distinct()
+    val besides = remember(screen, tabs, tab) { shown.filter { it != tab }.associateWith { state.tabPage(it) } }
+    val dragDir by remember(swipe) {
+        derivedStateOf {
+            if (count.value < 2 || lastTab[0] != showing.value || swipe.drag == 0f) 0
+            else if (swipe.drag < 0f) 1 else -1
+        }
+    }
+    val uncoveredTab = if (dragDir == 0) -1 else (tab + dragDir).mod(n)
+    val uncoveredPage = if (uncoveredTab >= 0) besides[uncoveredTab] else null
+    val uncoveredSelection = remember(uncoveredPage) { mutableStateOf(uncoveredPage?.second ?: ListSelection(0, 0)) }
+    BoxWithConstraints(
         Modifier.fillMaxSize().onSizeChanged {
             val w = it.width.toFloat()
             if (swipe.width != 0f && swipe.width != w && swipe.drag != 0f) {
@@ -575,13 +591,31 @@ private fun TabPager(
             swipe.width = w
         },
     ) {
-        val shown = listOf((tab - 1).mod(n), (tab + 1).mod(n), tab).distinct()
+        val portrait = maxHeight > maxWidth
+        val rawCurrent = tabBackdropTarget(state, screen, selection, portrait)
+        val settledTab = remember { intArrayOf(tab) }
+        var settledCurrent by remember { mutableStateOf(rawCurrent) }
+        val immediate = settledTab[0] != tab || backdropPictureDelayMs(settledCurrent?.url, rawCurrent?.url) == 0L
+        val currentBackdrop = if (immediate) rawCurrent else settledCurrent
+        LaunchedEffect(tab, rawCurrent) {
+            val sameTab = settledTab[0] == tab
+            settledTab[0] = tab
+            if (sameTab) delay(backdropPictureDelayMs(settledCurrent?.url, rawCurrent?.url))
+            settledCurrent = rawCurrent
+        }
+        val peekingBackdrop = uncoveredPage?.let { tabBackdropTarget(state, it.first, uncoveredSelection, portrait) }
+        NxAmbientBackdrop(
+            current = currentBackdrop,
+            peeking = peekingBackdrop,
+            dragging = dragDir != 0,
+            swipeProgress = {
+                if (swipe.width > 0f && lastTab[0] == showing.value) (abs(swipe.drag) / swipe.width).coerceIn(0f, 1f) else 0f
+            },
+        )
         for (i in shown) key(tabs[i]) {
             val current = i == tab
             val isCurrent = rememberUpdatedState(current)
-            val count = rememberUpdatedState(n)
             val page = rememberUpdatedState(i)
-            val showing = rememberUpdatedState(tab)
             // Hidden until it shows or a drag uncovers it ([tabPageView]); a commit's leftover drag (from [lastTab]) uncovers nothing.
             val view by remember(swipe) { derivedStateOf { tabPageView(count.value, showing.value, page.value, swipe.drag, lastTab[0]) } }
             val categories = rememberUpdatedState(tabs)
@@ -598,7 +632,7 @@ private fun TabPager(
                 )
             }
             // A page beside: as AppState would show that tab, on its remembered row.
-            val beside = if (current) null else remember(screen, i) { state.tabPage(i) }
+            val beside = if (current) null else besides[i]
             val pageSelection = if (beside == null) selection else remember(beside) { mutableStateOf(beside.second) }
             CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view) {
                 Box(
@@ -611,11 +645,54 @@ private fun TabPager(
                             if (isCurrent.value || (x > -size.width && x < size.width)) drawContent()
                         },
                 ) {
-                    PageContent(state, beside?.first ?: screen, pageSelection, resume, gameInfo, if (current) live else notLive)
+                    PageContent(state, beside?.first ?: screen, pageSelection, resume, gameInfo, if (current) live else notLive, ambientBackdrop = true)
                     if (!current) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
                 }
             }
         }
+    }
+}
+
+/** A main menu tab's ambient backdrop picture, or null when that tab does not show a Backdrop picture. */
+@Composable
+private fun tabBackdropTarget(
+    state: AppState,
+    s: Screen,
+    selection: State<ListSelection>,
+    portrait: Boolean,
+): BackdropTarget? {
+    val dual = LocalDualMenu.current
+    val art = state.artLayout.collectAsState().value
+    state.dualMenu.collectAsState().value
+    state.layoutPicks.collectAsState().value
+    val style = state.styleOf(s)
+    return when (s) {
+        is Screen.Systems -> {
+            val category = s.category ?: MenuCategory.HOME
+            val consoleArt = state.settings.consoleArt
+            val sysPortrait = LocalPortrait.current
+            val homeBackdrop = art.homeBackdrop && !dual
+            val bg by remember(s, style, consoleArt, sysPortrait, selection, homeBackdrop) {
+                derivedStateOf(structuralEqualityPolicy()) {
+                    menuBackground(style, category, s.rows.getOrNull(selection.value.index), consoleArt, sysPortrait, homeBackdrop)
+                }
+            }
+            (bg as? MenuBackground.Backdrop)?.url?.let { BackdropTarget(it) }
+        }
+        is Screen.Games -> {
+            if (gameListBack(style, art.picture && !dual) != GameListBack.BACKDROP) null
+            else {
+                val picture by remember(s, portrait, selection) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        s.entries.getOrNull(selection.value.index)?.let { e ->
+                            gameBackground(e)?.let { BackdropTarget(it, portrait && isWideArt(e, it)) }
+                        }
+                    }
+                }
+                picture
+            }
+        }
+        else -> null
     }
 }
 
@@ -665,7 +742,10 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
  * is the page showing (false while it slides out).
  */
 @Composable
-internal fun PageContent(state: AppState, page: Screen, pageSelection: State<ListSelection>, resume: State<ResumeInfo>, info: State<Map<String, GameInfo>>, live: State<Boolean>) {
+internal fun PageContent(
+    state: AppState, page: Screen, pageSelection: State<ListSelection>, resume: State<ResumeInfo>,
+    info: State<Map<String, GameInfo>>, live: State<Boolean>, ambientBackdrop: Boolean = false,
+) {
     val allInfo by info
     val now = rememberNow(allInfo)
     // A game's own Game Settings is a modal over the game list it came from: that list is the page drawn here, as it was
@@ -703,7 +783,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
             val index = { selection.value.index }
             val minimalOpening = state.minimalOpening.collectAsState()   // a Minimal page's row being opened (its page draws the band)
             // Full-height background behind everything (list, scroll arrows, hint bar).
-            PageBackground(state, s, style, selection, live)
+            PageBackground(state, s, style, selection, live, ambientBackdrop)
             when (s) {
                 is Screen.PermissionsStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PermissionsStepScreen(s, t, b, it, state::select, state::setupStepRow, state::onButton) }
                 is Screen.FilePicker -> WithIndex(selection) { FilePickerScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onDraft = state::filePickerDraft) }
@@ -1107,7 +1187,10 @@ internal fun WithIndex(selection: State<ListSelection>, content: @Composable (In
  * [live]: false on the page sliding out, whose Backdrop picture fades to black as it goes.
  */
 @Composable
-internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, selection: State<ListSelection>, live: State<Boolean>) {
+internal fun PageBackground(
+    state: AppState, s: Screen, style: MenuStyle, selection: State<ListSelection>, live: State<Boolean>,
+    ambientBackdrop: Boolean = false,
+) {
     when (s) {
         is Screen.Systems -> {
             val category = s.category ?: MenuCategory.HOME
@@ -1127,16 +1210,17 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
             // Grid and Carousel: plain, as menuBackground gives every non-List style (a Carousel Consoles tab on Background aside).
             // List Home's picture by its own List art; a Consoles List's by the game lists' (they show no game).
             val art = state.artLayout.collectAsState().value
-            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads) { selection.value.index }
+            MainMenuBackground(bg, if (category == MenuCategory.HOME) art.homeList else art.list, pads, ambientBackdrop) { selection.value.index }
         }
         is Screen.Games -> {
             // A Carousel, cards or cut-outs: the selected game's picture while Layouts → Backdrop is On, else plain. Grid:
             // plain black, as its tab (the tiles carry the art). Minimal: the names alone, no art.
             val back = gameListBack(style, state.artLayout.collectAsState().value.picture && !LocalDualMenu.current)   // none on two screens
             if (back == GameListBack.PLAIN) {
-                Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
+                if (!ambientBackdrop) Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
                 return
             }
+            if (back == GameListBack.BACKDROP && ambientBackdrop) return
             // The selected game's own picture: its hero, else its screenshot, else (with the Backdrop switch on, [gameBackground];
             // never List, [listBackground]) its landscape art; on a portrait screen wide art fills the height at
             // [TALL_WIDE_ART_BIAS] ([isWideArt]). Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
@@ -1159,13 +1243,13 @@ internal fun PageBackground(state: AppState, s: Screen, style: MenuStyle, select
                     val shown by remember(s, portrait, art, selection) {
                         derivedStateOf(structuralEqualityPolicy()) { listArtShown(s.entries.getOrNull(selection.value.index), art, portrait) }
                     }
-                    ListArtBackground(shown, maxWidth, LocalPortrait.current)
+                    ListArtBackground(shown, maxWidth, LocalPortrait.current, ambientBackdrop)
                 }
             }
         }
         is Screen.Switcher -> Box(Modifier.fillMaxSize().background(Color.Black))
         // The widgets bring their own grounds: plain behind them.
-        is Screen.Widgets -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
+        is Screen.Widgets -> if (!ambientBackdrop) Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
         // The welcome carries its own large mark: plain black behind it. Every other setup page, the folder steps too, is
         // Settings' rows block ([SetupBlockPage]): the Settings background.
         is Screen.Onboarding -> when {
@@ -1201,9 +1285,13 @@ private fun MarkBackground(s: Screen) = NxScreenBackground(
  * plain black at full strength, falling back to the full-screen picture when it fails to load; or plain black.
  */
 @Composable
-private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean) {
+private fun Modifier.pageGround(ambientBackdrop: Boolean): Modifier =
+    if (ambientBackdrop) this else background(LocalNxColors.current.background)
+
+@Composable
+private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean, ambientBackdrop: Boolean = false) {
     when (shown) {
-        ListArtShown.None -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
+        ListArtShown.None -> if (!ambientBackdrop) Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
         is ListArtShown.Full -> {
             // A picture replacing a picture waits for the selection to rest, as a Backdrop's does ([backdropPictureDelayMs]):
             // a held step through the list would otherwise decode a full-screen picture for every game it passes.
@@ -1224,8 +1312,8 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
         }
         is ListArtShown.Boxed -> {
             var failed by remember(shown.url) { mutableStateOf(false) }
-            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, portrait); return }
-            Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
+            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, portrait, ambientBackdrop); return }
+            Box(Modifier.fillMaxSize().pageGround(ambientBackdrop)) {
                 InView {
                     AsyncImage(
                         // Full strength: the names stop short of the box, so nothing reads over it.
@@ -1245,7 +1333,10 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean)
  * or logo, List Home's game picture or tool logo, else plain (a Grid or Carousel tab: [MenuBackground.Plain]).
  */
 @Composable
-private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null, selected: () -> Int = { 0 }) {
+private fun MainMenuBackground(
+    bg: MenuBackground, listArt: GameListArt, pads: List<ConsolePad?>? = null,
+    ambientBackdrop: Boolean = false, selected: () -> Int = { 0 },
+) {
     // Whatever the selected row draws (a console without a controller shows its logo), so the next console's pad is
     // decoded before it is stepped onto.
     if (pads != null) BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1258,11 +1349,11 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
         // List Home's game: as a game list's List shows it, by Layouts → List art ([listArtShown]).
         is MenuBackground.Game -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val shown = remember(bg, listArt, maxHeight > maxWidth) { listArtShown(bg.entry, listArt, maxHeight > maxWidth, bg.shot) }
-            ListArtBackground(shown, maxWidth, LocalPortrait.current)
+            ListArtBackground(shown, maxWidth, LocalPortrait.current, ambientBackdrop)
         }
         // Carousel Home's Backdrop, Carousel Consoles on Background: as a game list's Backdrop.
-        is MenuBackground.Backdrop -> NxBackdropPicture(bg.url, Modifier.fillMaxSize())
-        is MenuBackground.Logo -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) {
+        is MenuBackground.Backdrop -> if (!ambientBackdrop) NxBackdropPicture(bg.url, Modifier.fillMaxSize())
+        is MenuBackground.Logo -> Box(Modifier.fillMaxSize().pageGround(ambientBackdrop)) {
             // The selected console's logo, white at 16% through its mask, 40% wide (44% portrait) and 60% tall,
             // right-aligned; the logos vary in height, so each fits its box.
             val portrait = LocalPortrait.current
@@ -1273,7 +1364,7 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
                     .fillMaxWidth(if (portrait) 0.44f else 0.40f).fillMaxHeight(0.6f),
             )
         }
-        is MenuBackground.Pad -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(LocalNxColors.current.background)) {
+        is MenuBackground.Pad -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().pageGround(ambientBackdrop)) {
             // Clipped to page bounds so the offset/rotated pad does not bleed onto the adjacent tab during a swipe.
             val portrait = LocalPortrait.current
             val p = bg.pad
@@ -1288,7 +1379,7 @@ private fun MainMenuBackground(bg: MenuBackground, listArt: GameListArt, pads: L
                     .graphicsLayer { rotationZ = -12f; alpha = LIST_PAD_ALPHA },
             )
         }
-        MenuBackground.Plain -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
+        MenuBackground.Plain -> if (!ambientBackdrop) Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
     }
 }
 

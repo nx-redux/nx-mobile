@@ -9,6 +9,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,7 +110,8 @@ import kotlin.math.min
 import org.jetbrains.compose.resources.painterResource
 
 
-private const val FADE_MS = 350         // the picture's crossfade
+private const val BACKDROP_FADE_MS = 600
+private val BackdropFadeEasing = EaseInOutCubic
 private const val SHADOW_ALPHA = 0.5f   // the box art's shadow: a black copy
 private val SHADOW_DROP = 4.dp          // the copy's offset down
 private val SHADOW_BLUR = 8.dp          // the copy's blur (a no-op below Android 12: a hard offset shadow there)
@@ -443,15 +448,133 @@ internal const val BACKDROP_PICTURE_SETTLE_MS = 150L
 internal fun backdropPictureDelayMs(shown: String?, next: String?): Long =
     if (shown != null && next != null && shown != next) BACKDROP_PICTURE_SETTLE_MS else 0L
 
+/** A backdrop picture target: its image [url] and whether wide art fills portrait height ([tallWide]). */
+internal data class BackdropTarget(val url: String, val tallWide: Boolean = false)
+
+@OptIn(ExperimentalCoilApi::class)
+@Composable
+private fun BackdropImage(
+    url: String,
+    wide: Boolean,
+    widthPx: Int,
+    heightPx: Int,
+    modifier: Modifier,
+    onLoaded: () -> Unit,
+) {
+    val context = LocalPlatformContext.current
+    val model = remember(url, widthPx, heightPx, context) {
+        val size = backgroundRequestSize(widthPx, heightPx, DIMMED_ART_DECODE_SHARE)
+        if (size == null) url
+        else ImageRequest.Builder(context).data(url).size(size.width, size.height).scale(Scale.FILL)
+            .useExistingImageAsPlaceholder(true).build()
+    }
+    AsyncImage(
+        model = model, contentDescription = null, contentScale = ContentScale.Crop,
+        modifier = modifier,
+        alignment = if (wide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else Alignment.Center,
+        onState = { if (it is AsyncImagePainter.State.Success) onLoaded() },
+    )
+}
+
+/**
+ * Full-screen ambient backdrop behind paged main menu tabs: crossfades continuously between [current] and [peeking]
+ * during a swipe ([dragging], [swipeProgress] in 0..1) without a vertical page seam, and crossfades on instant tab
+ * switches or selection changes once each picture finishes decoding.
+ */
+@Composable
+internal fun NxAmbientBackdrop(
+    current: BackdropTarget?,
+    peeking: BackdropTarget?,
+    dragging: Boolean,
+    swipeProgress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val ground = LocalNxColors.current.background
+    val edges = LocalRowEdges.current
+    val hasBackdrop = current != null || peeking != null
+    DisposableEffect(edges, hasBackdrop) {
+        if (hasBackdrop) edges.backdrops++
+        onDispose { if (hasBackdrop) edges.backdrops-- }
+    }
+    val layers = remember { mutableStateListOf<BackdropTarget>() }
+    if (current != null && current !in layers) layers.add(current)
+    if (peeking != null && peeking !in layers) layers.add(peeking)
+    BoxWithConstraints(modifier.fillMaxSize().background(ground)) {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        for (layer in layers.toList()) key(layer) {
+            val isCurrent = layer == current
+            val isPeeking = layer == peeking
+            val targetWeight = if (isCurrent) 1f else 0f
+            var loaded by remember { mutableStateOf(false) }
+            val reveal = remember { Animatable(0f) }
+            LaunchedEffect(loaded) {
+                if (loaded) reveal.animateTo(1f, tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing))
+            }
+            val fade = remember { Animatable(if (dragging) 0f else targetWeight) }
+            val wasDragging = remember { booleanArrayOf(dragging) }
+            val lastDrag = remember { FloatArray(1) }
+            val fromDrag = remember { FloatArray(1) { Float.NaN } }
+            if (wasDragging[0] && !dragging) {
+                fromDrag[0] = lastDrag[0]
+                wasDragging[0] = false
+            } else if (dragging) {
+                fromDrag[0] = Float.NaN
+                wasDragging[0] = true
+            }
+            LaunchedEffect(dragging, targetWeight) {
+                if (!dragging) {
+                    val start = fromDrag[0]
+                    if (!start.isNaN()) {
+                        fade.snapTo(start)
+                        fromDrag[0] = Float.NaN
+                    }
+                    if (fade.value != targetWeight) {
+                        fade.animateTo(targetWeight, tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing))
+                    }
+                    if (targetWeight == 0f) layers.remove(layer)
+                }
+            }
+            BackdropImage(
+                url = layer.url,
+                wide = layer.tallWide,
+                widthPx = w,
+                heightPx = h,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    val f = fade.value
+                    val r = reveal.value
+                    val weight = when {
+                        dragging -> {
+                            val raw = swipeProgress()
+                            val p = raw * raw * (3f - 2f * raw)
+                            val dw = when {
+                                isCurrent && isPeeking -> 1f
+                                isCurrent -> 1f - p
+                                isPeeking -> p
+                                else -> f * (1f - p)
+                            }
+                            lastDrag[0] = dw
+                            dw
+                        }
+                        !fromDrag[0].isNaN() -> fromDrag[0]
+                        else -> f
+                    }
+                    alpha = BACKDROP_OPACITY * weight * r
+                },
+                onLoaded = { loaded = true },
+            )
+        }
+    }
+}
+
 /**
  * The Backdrop's full-screen picture: the selected game's screenshot [url] (Crop) at [BACKDROP_OPACITY] on the
- * theme's background, so the text over it reads. It crossfades (0.35 s,
- * [NxMenuEasing]) when it changes, and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). A
+ * theme's background, so the text over it reads. It crossfades ([BACKDROP_FADE_MS],
+ * [BackdropFadeEasing]) when it changes, and a new screenshot waits for the selection to settle ([backdropPictureDelayMs]). A
  * null [url] (no screenshot, or a page sliding out: [backdropPictureTarget]) is the plain background; a freshly
- * composed picture starts plain and fades its first screenshot in. [tallWide]: [url] is wide art on a tall screen,
+ * composed picture starts plain and fades its first screenshot in once decoded. [tallWide]: [url] is wide art on a tall screen,
  * filling its height at [TALL_WIDE_ART_BIAS] instead of centred.
  */
-@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false) {
     val ground = LocalNxColors.current.background
@@ -470,28 +593,25 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boo
     }
     Box(modifier.fillMaxSize().background(ground)) {
         Crossfade(
-            targetState = target, animationSpec = tween(FADE_MS, easing = NxMenuEasing),
+            targetState = target, animationSpec = tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing),
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = BACKDROP_OPACITY },
         ) { shown ->
             // A page out of view holds no picture; it is back in place as the page comes.
             if (shown != null) InView {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // Dimmed: decoded at a share of the screen ([DIMMED_ART_DECODE_SHARE]), enlarged by the draw.
-                    // Each picture has its own slot in the crossfade, so a new request here is only a new area (a
-                    // rotation, a fold), which keeps the picture shown while the new size loads.
-                    val context = LocalPlatformContext.current
-                    val w = constraints.maxWidth
-                    val h = constraints.maxHeight
                     val (shownUrl, wide) = shown
-                    val model = remember(shownUrl, w, h, context) {
-                        val size = backgroundRequestSize(w, h, DIMMED_ART_DECODE_SHARE)
-                        if (size == null) shownUrl
-                        else ImageRequest.Builder(context).data(shownUrl).size(size.width, size.height).scale(Scale.FILL)
-                            .useExistingImageAsPlaceholder(true).build()
+                    var loaded by remember(shownUrl) { mutableStateOf(false) }
+                    val reveal = remember(shownUrl) { Animatable(0f) }
+                    LaunchedEffect(loaded) {
+                        if (loaded) reveal.animateTo(1f, tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing))
                     }
-                    AsyncImage(
-                        model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                        alignment = if (wide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else Alignment.Center,
+                    BackdropImage(
+                        url = shownUrl,
+                        wide = wide,
+                        widthPx = constraints.maxWidth,
+                        heightPx = constraints.maxHeight,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value },
+                        onLoaded = { loaded = true },
                     )
                 }
             }
@@ -518,7 +638,7 @@ class RowEdges {
 @Composable
 internal fun rowGroundAlpha(): Float {
     val target = if (LocalRowEdges.current.backdrops > 0) BACKDROP_ROW_ALPHA else MENU_TOP_ROW_ALPHA
-    return animateFloatAsState(target, tween(FADE_MS, easing = NxMenuEasing), label = "rowGround").value
+    return animateFloatAsState(target, tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing), label = "rowGround").value
 }
 
 /** The rows' ground over a Backdrop picture ([rowGroundAlpha]). */
