@@ -264,14 +264,6 @@ class InGameMenuModelTest {
         assertFalse(inGameRowTakesTwoTaps(null))
     }
 
-    @Test fun a_swipe_on_the_slot_card_steps_one_slot() {
-        assertEquals(0, slotSwipeStep(-39f, 40f))   // too short
-        assertEquals(0, slotSwipeStep(39f, 40f))
-        assertEquals(1, slotSwipeStep(-40f, 40f))   // finger left: the next slot
-        assertEquals(-1, slotSwipeStep(40f, 40f))   // finger right: the previous slot
-        assertEquals(1, slotSwipeStep(-400f, 40f))  // a long swipe is still one slot
-    }
-
     @Test fun options_page_shows_core_options_save_changes_and_status() {
         val m = model()
         m.select(4)

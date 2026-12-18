@@ -2,16 +2,14 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.shared.res.nav_icon_delete
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
+import com.nxredux.mobile.ui.nx.detectStepSwipe
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,8 +34,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,53 +72,9 @@ import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NX_SWITCHER_BAR_ALPHA
 import com.nxredux.mobile.ui.nx.NX_EASED_FADE_REACH
 import com.nxredux.mobile.ui.nx.nxTopBandFade
-import com.nxredux.mobile.ui.nx.TAB_SWIPE_FLING_DP
-import com.nxredux.mobile.ui.nx.TAB_SWIPE_VISIBILITY_PX
-import com.nxredux.mobile.ui.nx.swipeRubber
-import com.nxredux.mobile.ui.nx.swipeRubberSlope
-import com.nxredux.mobile.ui.nx.swipeSettleVelocity
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** How far a horizontal swipe travels before it moves to the next or previous game. */
 private val SWIPE_THRESHOLD = 24.dp
-
-/** The most the picture shifts past the first or last game: it nears this and never reaches it. */
-private val SWIPE_EDGE_GIVE = 48.dp
-
-/** Where the game a swipe moved to starts from, on the side the finger was heading for: a short slide in, not a page's. */
-private val SWIPE_ARRIVE = 24.dp
-
-/** The settle spring's frequency (rad/s): the square root of its stiffness ([Spring.StiffnessMediumLow], 400). */
-private const val SWIPE_SETTLE_OMEGA = 20f
-
-/**
- * The game a released swipe moves to: 1 the next (the finger went left), -1 the previous, 0 none. A [drag] (px) past
- * [threshold], or a release at [fling] px/s or faster the drag's own way, moves; never past the first or last game.
- */
-internal fun switcherSwipeStep(drag: Float, velocity: Float, threshold: Float, fling: Float, hasPrevious: Boolean, hasNext: Boolean): Int {
-    val step = when {
-        drag < -threshold || (drag < 0f && velocity <= -fling) -> 1
-        drag > threshold || (drag > 0f && velocity >= fling) -> -1
-        else -> 0
-    }
-    return if ((step == 1 && !hasNext) || (step == -1 && !hasPrevious)) 0 else step
-}
-
-/** The picture's shift (px) for a finger [drag]: the drag itself towards a game, resisted where there is none ([swipeRubber], [give]). */
-internal fun switcherSwipeShift(drag: Float, hasPrevious: Boolean, hasNext: Boolean, give: Float): Float =
-    swipeRubber(drag, if (hasNext) Float.NEGATIVE_INFINITY else 0f, if (hasPrevious) Float.POSITIVE_INFINITY else 0f, give)
-
-/** [switcherSwipeShift] inverted: the drag that shows [shift], so a finger landing on a settling picture takes it from where it is. */
-internal fun switcherSwipeDragFor(shift: Float, hasPrevious: Boolean, hasNext: Boolean, give: Float): Float {
-    val free = if (shift > 0f) hasPrevious else hasNext
-    if (free || shift == 0f || give <= 0f) return shift
-    val eased = abs(shift).coerceAtMost(give * 0.95f)   // the resistance never shows the whole give
-    val over = give * eased / (give - eased)
-    return if (shift > 0f) over else -over
-}
 
 /** The full-screen layout's picture: the resume frame, else the scraped screenshot unless it failed to load; null: the box chain. */
 internal fun switcherCardPicture(resumeFrame: String?, screenshot: String?, failed: Set<String>): String? =
@@ -251,59 +203,9 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
     Box(
         modifier.fillMaxSize().background(Color.Black)
             .pointerInput(screen.entries.size) {
-                var dx = 0f
-                // This finger's own travel: the release is judged on it, not on where a settling picture was caught.
-                var travel = 0f
-                val swipe = SWIPE_THRESHOLD.toPx()   // the same finger travel on every screen density
-                val fling = TAB_SWIPE_FLING_DP.dp.toPx()
-                val give = SWIPE_EDGE_GIVE.toPx()
-                val arrive = SWIPE_ARRIVE.toPx()
-                val tracker = VelocityTracker()
-                val settle = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = TAB_SWIPE_VISIBILITY_PX)
                 // No game to move to while Remove asks: LEFT and RIGHT do nothing then.
-                fun hasPrevious() = !asking && at > 0
-                fun hasNext() = !asking && at < count - 1
-                // Back to rest from where the picture is, at the speed it was moving, held so it cannot pass rest.
-                fun rest(velocity: Float) {
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        offset.animateTo(0f, settle, swipeSettleVelocity(offset.value, 0f, velocity, SWIPE_SETTLE_OMEGA))
-                    }
-                }
-                try {
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            tracker.resetTracking()
-                            travel = 0f
-                            // A picture still settling is taken from where it is on screen.
-                            dx = switcherSwipeDragFor(offset.value, hasPrevious(), hasNext(), give)
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.stop() }
-                        },
-                        onDragEnd = {
-                            val velocity = tracker.calculateVelocity().x
-                            val step = switcherSwipeStep(travel, velocity, swipe, fling, hasPrevious(), hasNext())
-                            if (step == 0) {
-                                // The picture's own speed: the finger's, slowed as the resistance slows it past an end.
-                                val slope = swipeRubberSlope(dx, if (hasNext()) Float.NEGATIVE_INFINITY else 0f, if (hasPrevious()) Float.POSITIVE_INFINITY else 0f, give)
-                                rest(velocity * slope)
-                            } else scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                // Undispatched: the offset and the game change in the same frame, so the new picture
-                                // is never drawn where the old one was dragged to.
-                                offset.snapTo(step * arrive)
-                                press(if (step > 0) NxButton.RIGHT else NxButton.LEFT)
-                                offset.animateTo(0f, settle)
-                            }
-                        },
-                        onDragCancel = { rest(0f) },
-                    ) { change, amount ->
-                        tracker.addPointerInputChange(change)
-                        dx += amount
-                        travel += amount
-                        val shift = switcherSwipeShift(dx, hasPrevious(), hasNext(), give)
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(shift) }
-                    }
-                } finally {
-                    // The detector stopped mid-drag (a game removed): the picture is not left where the finger had it.
-                    if (scope.isActive && !offset.isRunning && offset.value != 0f) rest(0f)
+                detectStepSwipe(offset, scope, SWIPE_THRESHOLD, hasPrevious = { !asking && at > 0 }, hasNext = { !asking && at < count - 1 }) { step ->
+                    press(if (step > 0) NxButton.RIGHT else NxButton.LEFT)
                 }
             },
     ) {
