@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.VerticalListAlignment
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -51,12 +50,6 @@ import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.GameListArt
-import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.NxMenuEasing
@@ -156,50 +149,16 @@ internal fun layoutValueInk(colors: NxColors, focused: Boolean): Color = if (foc
 /** A value row's arrows: the ink while the pad is on the row, else the faint ink. */
 internal fun layoutArrowInk(colors: NxColors, focused: Boolean): Color = if (focused) colors.main else colors.inkIdle
 
-/**
- * The game list's Layout panel ([LayoutPanel]): the four styles (the Carousel's glyph in the stored orientation,
- * [GameListLayouts.cell]), then a value row per option of the stored style ([GameListLayouts.sections]).
- */
 @Composable
-fun GameListLayoutPanel(
-    look: GameListLook, dual: Boolean, highlighted: LayoutPanelItem,
+fun PageLayoutPanel(
+    look: GameListLook, spec: PageLayoutSpec, dual: Boolean, highlighted: LayoutPanelItem,
     onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
 ) {
-    val sections = GameListLayouts.sections(look.style, dual)
+    val sections = spec.sections(look.style, dual)
     LayoutPanel(
-        cells = GameListLayouts.all.indices.map { GameListLayouts.cell(it, look, dual) },
-        cellInUse = GameListLayouts.inUse(LayoutSection.LAYOUT, look),
-        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to GameListLayouts.values(it, look)[GameListLayouts.inUse(it, look)] },
-        highlighted, onPick, onStep, onDismiss, top,
-    )
-}
-
-/**
- * A main menu tab's Layout panel ([LayoutPanel]): the four styles (the Carousel's glyph in the tab's orientation where it
- * turns, [MenuTabLayouts.cells]), then the Consoles tab's Carousel Orientation row or List Home's Art type ([listArt],
- * [MenuTabLayouts.sections]).
- */
-@Composable
-fun MenuTabLayoutPanel(
-    category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, highlighted: LayoutPanelItem,
-    onPick: (LayoutPanelItem) -> Unit, onStep: (LayoutSection, Int) -> Unit, onDismiss: () -> Unit, top: Dp,
-    listArt: GameListArt = GameListArt.DEFAULT,   // List Home's own Art type
-    gridArt: GridArt = GridArt.DEFAULT,   // Home Grid's own Art type
-    carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Carousel Home's own Art type
-    backdrop: Boolean = true,   // Carousel Home's own Backdrop
-    alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,   // Carousel Home's vertical side
-    dual: Boolean = false,   // on two screens: no Orientation, the Carousel drawn across
-) {
-    LayoutPanel(
-        cells = MenuTabLayouts.cells(category, if (dual) MenuOrientation.HORIZONTAL else orientation, alignment),
-        cellInUse = MenuTabLayouts.styleIndex(style),
-        rows = MenuTabLayouts.sections(category, style, dual).filter { it != LayoutSection.LAYOUT }.map {
-            it to when {
-                it == LayoutSection.BACKDROP -> if (backdrop) "On" else "Off"
-                it == LayoutSection.ART -> when (style) { MenuStyle.GRID -> gridArt.label; MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> carouselArt.label; else -> listArt.label }
-                else -> MenuTabLayouts.orientationsOf(category)[MenuTabLayouts.orientationIndex(category, orientation, alignment)].label
-            }
-        },
+        cells = spec.cells(look, dual),
+        cellInUse = spec.inUse(LayoutSection.LAYOUT, look),
+        rows = sections.filter { it != LayoutSection.LAYOUT }.map { it to spec.values(it, look)[spec.inUse(it, look)] },
         highlighted, onPick, onStep, onDismiss, top,
     )
 }

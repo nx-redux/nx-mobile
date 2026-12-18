@@ -16201,7 +16201,7 @@ class AppStateTest {
         assertEquals(cell(0), panel())
         assertEquals(MenuStyle.CAROUSEL, settings.menuStyles[MenuCategory.HOME])
         assertEquals(MenuStyle.CAROUSEL, state.currentStyle())
-        state.pickMenuLayoutItem(cell(2))   // List
+        state.pickLayoutItem(cell(2))   // List
         assertEquals(MenuStyle.LIST, settings.menuStyles[MenuCategory.HOME])
         state.onButton(NxButton.B)
         assertNull(panel())

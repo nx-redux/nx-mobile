@@ -792,18 +792,14 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                     )
                     NxOverlayExit(s.layoutMenu) { at ->
                         if (category != null && layoutInUse != null) {
-                            MenuTabLayoutPanel(
-                                category, MenuStyles.styleOf(state.settings.menuStyles, category),
-                                MenuStyles.orientationOf(state.settings.menuOrientations, category), highlighted = at,
-                                dual = state.dualMenu.collectAsState().value.let { state.acrossOnly(category) },   // read so it follows two screens
-                                onPick = state::pickMenuLayoutItem, onStep = state::stepMenuLayoutRow,
-                                onDismiss = { state.onButton(NxButton.B) },
+                            PageLayoutPanel(
+                                look = GameListLook.of(state.settings, category),
+                                spec = PageLayoutSpec.of(category),
+                                dual = state.dualMenu.collectAsState().value.let { state.acrossOnly(category) },
+                                highlighted = at,
+                                onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
+                                onDismiss = state::closeLayoutMenu,
                                 top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
-                                listArt = homeArt.homeList,
-                                gridArt = homeArt.homeGrid,
-                                carouselArt = homeArt.homeCarousel,
-                                backdrop = homeArt.homeBackdrop,
-                                alignment = homeArt.homeAlignment,
                             )
                         }
                     }
@@ -1028,11 +1024,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
     NxOverlayExit(s.layoutMenu) { at ->
-        GameListLayoutPanel(
-            look = GameListLook.of(state.settings), dual = dual || state.gameListsAcross(), highlighted = at,
+        PageLayoutPanel(
+            look = GameListLook.of(state.settings), spec = PageLayoutSpec.GAME_LIST,
+            dual = dual || state.gameListsAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
             onDismiss = state::closeLayoutMenu,
-            // under the icons, wherever the top row puts them ([menuTopLift]), as on every main menu tab
             top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
         )
     }
