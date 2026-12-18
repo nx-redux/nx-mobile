@@ -181,9 +181,8 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
     }
 }
 
-@Composable
 internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
-    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).pageFixed().padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
+    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
 
 @Composable
 internal fun HomeNameText(

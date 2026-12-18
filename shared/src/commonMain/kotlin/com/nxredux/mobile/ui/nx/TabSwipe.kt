@@ -43,7 +43,7 @@ import kotlin.math.sqrt
 /*
  * Swiping between the main menu's tabs on a page that scrolls vertically (List, Minimal, Grid, vertical stack; a
  * horizontal Carousel or Backdrop keeps the swipe for its own row). The page follows the finger, the fixed chrome (tab
- * row, top header / stats, top-right icons: [pageFixed]) staying put, except to and from the Widgets page, where it
+ * row, top-right icons, bottom hints: [pageFixed]) staying put, except to and from the Widgets page, where it
  * travels with its page ([tabFixedParts]); past [TAB_SWIPE_COMMIT] of the width, or on a fling, the next tab (finger
  * right to left) or the previous glides to rest carrying the release velocity ([TabSwipe.launchSettle]), then commits
  * once settled so no neighbour page is composed mid-slide and the fixed chrome swaps cleanly at the end ([TabPager]),
@@ -178,8 +178,8 @@ internal val LocalTabSwipe = staticCompositionLocalOf<TabSwipe?> { null }
 
 /**
  * A page's slide between tabs: [shift], px for a page that wide (the live page's with the finger, then each page's
- * through the settle), and how its fixed parts draw ([fixed], [tabFixedParts]). The fixed parts (the tab row, the top
- * title / stats header, the top-right icons: [pageFixed]) counter-shift so they never move, and swap at once when a
+ * through the settle), and how its fixed parts draw ([fixed], [tabFixedParts]). The fixed parts (the tab row,
+ * the top-right icons, the bottom hints: [pageFixed]) counter-shift so they never move, and swap at once when a
  * settled swipe commits: the old page's hide as the new one's show, so nothing fades or blinks there; travelling, they
  * slide with the page. [width]: the pages', as last laid out.
  */

@@ -142,7 +142,7 @@ internal fun TvDetailsBlock(
         measurer.measure(name, nameStyle, constraints = Constraints(maxWidth = with(density) { textW.dp.roundToPx() })).lineCount.coerceIn(1, 2)
     }
     val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(1)
-    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).pageFixed().padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
+    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
         Column(
             (if (centred) Modifier.align(Alignment.TopCenter) else Modifier).width(textW.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
