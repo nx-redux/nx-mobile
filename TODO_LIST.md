@@ -1,5 +1,32 @@
 # TODO list
 
+## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
+
+C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
+stick" row sits under them. Unit-tested; installed on the Nova, not yet checked there.
+
+- [ ] Nova: an N64 game's Button Mapping (in-game menu and Emulator Settings) lists A, B, C-Up, C-Down, C-Left,
+      C-Right, L, R, Z with C-Up and C-Right on None; bind C-Up to R2: R2 is C-Up in game (Mario 64 first-person
+      look), also as a pulled analog trigger; bind C-Right to A: the A row shows None; Reset to default restores.
+- [ ] A game's own mapping with C-Up bound saves and loads (Save for game, relaunch).
+- [ ] Docs (nx-redux-docs): the N64 Button Mapping rows and the right-stick note; release note; reply on #368.
+
+## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
+
+Save state / Load state are no longer on the touch slots out of the box (a player who never set the shortcuts loses
+them on update; one who did keeps theirs). A one-screen skin with no touch shortcut set drops the strip's band: the
+screen runs down to the frame's opening, the picture centred in it; the frame and the pad stay put. Unit-tested only.
+
+- [ ] Nova + Fold, portrait and landscape skin, shortcuts never set: no strip, the picture centred in the black opening,
+      no jump from the menu's layout.
+- [ ] Set a touch shortcut in game (in-game Shortcuts page): the strip comes back and the picture moves up; clear it:
+      the band goes again. Same for a rewind shortcut with the Rewind row turned off.
+- [ ] Netplay with a shortcut set: buttons hidden, the band kept (the screen does not move as the session starts).
+- [ ] DS / 3DS / Wii U: the strip still there with SWAP alone.
+- [ ] Fold one-screen board with the panel: its piece strip untouched (the panel's tiles still default to Save / Load).
+- [ ] Docs (nx-redux-docs): Controls → Shortcuts and the skin pages (no Save / Load out of the box); release note
+      ("Save / Load touch buttons are off by default: set them in Controls → Shortcuts").
+
 ## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
 
 Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's height eases; dialog buttons, top

@@ -2492,6 +2492,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override val padShortcuts: Map<TouchSlot, TouchShortcut> get() = shortcuts.padShortcuts
 
+    override val padStripUsed: Boolean get() = shortcuts.stripUsed
+
     override fun onSkinShortcut(action: SkinAction, down: Boolean) = shortcuts.onSkinShortcut(action, down)
 
     override fun onPadShortcut(slot: TouchSlot, down: Boolean) = shortcuts.onPadShortcut(slot, down)

@@ -3,13 +3,23 @@ package com.nxredux.mobile.runner
 import com.nxredux.mobile.options.ConfigFile
 import com.nxredux.mobile.options.FrontendOptions
 
-/** The ten remappable pad keys, with their Android keycodes (no Android imports in shared). */
+/**
+ * The ten remappable pad keys, with their Android keycodes (no Android imports in shared), then the N64's C-Up and
+ * C-Right: jobs no pad key has by default, held by keys no pad has (negative codes, never pressed, shown as "None"), so
+ * a pad without a right stick can still bind them. Only the N64's page lists them.
+ */
 enum class MapKey(val keyCode: Int, val label: String) {
     A(96, "A"), B(97, "B"), X(99, "X"), Y(100, "Y"),
-    L1(102, "L1"), R1(103, "R1"), L2(104, "L2"), R2(105, "R2"), L3(106, "L3"), R3(107, "R3");
+    L1(102, "L1"), R1(103, "R1"), L2(104, "L2"), R2(105, "R2"), L3(106, "L3"), R3(107, "R3"),
+    C_UP(-1, "None"), C_RIGHT(-2, "None");
+
+    /** False for C-Up and C-Right: no pad sends their codes. */
+    val physical: Boolean get() = keyCode >= 0
 
     companion object {
         fun ofKeyCode(code: Int): MapKey? = entries.firstOrNull { it.keyCode == code }
+
+        val PHYSICAL: List<MapKey> = entries.filter { it.physical }
     }
 }
 
@@ -143,10 +153,11 @@ class ButtonMap(private val jobOf: Map<MapKey, MapKey>) {
 
         /**
          * The lines a game's save writes for [m] over the console file's mapping ([console]): none while they match, so
-         * the game keeps following the console; else every key's, so even the default stays the game's own ([resolve]).
+         * the game keeps following the console; else every pad key's, and C-Up's and C-Right's once bound, so even the default
+         * stays the game's own ([resolve]).
          */
         fun gameConfig(m: ButtonMap, console: ButtonMap): List<Pair<String, String>> =
-            if (m == console) emptyList() else MapKey.entries.map { PREFIX + it.name to m.keyFor(it).name }
+            if (m == console) emptyList() else MapKey.entries.filter { it.physical || m.keyFor(it) != it }.map { PREFIX + it.name to m.keyFor(it).name }
 
         fun toConfig(m: ButtonMap): List<Pair<String, String>> =
             MapKey.entries.filter { m.keyFor(it) != it }.map { PREFIX + it.name to m.keyFor(it).name }

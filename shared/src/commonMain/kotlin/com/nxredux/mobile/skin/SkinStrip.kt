@@ -47,3 +47,19 @@ fun SkinPlacement.stripDummies(): List<PlacedControl> {
     val slots = controls.filter { it.spec.id.startsWith("TOUCH_") }
     return if (spec.variant.swapInStrip) arrangeStrip(slots, slots, STRIP_SWAP) else slots
 }
+
+/**
+ * The pack with no touch shortcut set: each one-screen layout's frame without its strip, the band under the screen
+ * given to the screen down to the frame's opening (else as deep as its top border), so the picture sits in the
+ * middle of the opening. The frame keeps its size and place. The two-screen consoles' strips stay: they hold SWAP.
+ */
+fun SkinPackManifest.withoutEmptyStrip(): SkinPackManifest = copy(
+    layouts = layouts.map { l ->
+        val f = l.frame
+        if (f?.strip == null || l.variant.swapInStrip) l
+        else {
+            val bottom = if (f.hole.size == 4) f.hole[3] else f.glass.y
+            l.copy(frame = f.copy(strip = null, glass = f.glass.copy(h = f.h - f.glass.y - bottom)))
+        }
+    },
+)

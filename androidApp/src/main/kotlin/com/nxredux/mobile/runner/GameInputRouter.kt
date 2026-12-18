@@ -204,7 +204,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         if (host.isN64) {
             // By name on every pad, as on the handheld: the letter picks the N64 input; R2 and SELECT send nothing.
             val letter = positionOf(event, mapped)
-            val button = PadKeymap.buttonFor(letter) ?: return letter
+            val button = PadKeymap.buttonFor(letter) ?: n64CJob(letter) ?: return letter
             return N64Input.toRunner(button, letter)
         }
         val held = event.deviceId to keyCode
@@ -734,7 +734,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
             }
             ThumbKeyRoute.CORE -> {}
         }
-        val placed = PadKeymap.buttonFor(code)
+        val placed = PadKeymap.buttonFor(code) ?: n64CJob(code)
         val job = placed ?: ndsThumbButton(code) ?: return
         val isTrigger = job == NxButton.L2 || job == NxButton.R2
         val turbo = down && turboPress(trigger, port)
@@ -787,8 +787,10 @@ internal class GameInputRouter(private val host: GameInputHost) {
      * name on N64, else by letter or position through the pad map. [turbo]: the press pulses.
      */
     private fun sendJobKey(button: NxButton, down: Boolean, holder: Any, port: Int = 0, turbo: Boolean = false) {
-        val keyCode = PadKeymap.keyCodeFor(button) ?: return
+        val keyCode = PadKeymap.keyCodeFor(button)
         val code = when {
+            // C-Up and C-Right have no pad key: a job only the N64 mapping gives out.
+            keyCode == null -> if (host.isN64 && (button == NxButton.C_UP || button == NxButton.C_RIGHT)) N64Input.toRunner(button, 0) else null
             !host.isN64 -> host.padMap.sendKey(PhysicalKeys.toRunner(host.gameTag, keyCode))
             PadKeymap.buttonFor(keyCode) == null -> keyCode   // a stick click goes as itself, as its key does
             else -> N64Input.toRunner(button, keyCode)
@@ -1290,6 +1292,10 @@ internal fun inputMap(map: ButtonMap, locked: Set<MapKey>): ButtonMap = map.keep
 /** The key whose job a key does under [map]: a physical pad's keys follow it, a key from no physical pad goes as is. */
 internal fun mappedKey(map: ButtonMap, keyCode: Int, physical: Boolean): Int =
     if (physical) map.keyCodeFor(keyCode) else keyCode
+
+/** The N64 C button whose job [keyCode] is when that job has no pad key ([MapKey.physical]: C-Up, C-Right), else null. */
+internal fun n64CJob(keyCode: Int): NxButton? =
+    MapKey.ofKeyCode(keyCode)?.takeUnless { it.physical }?.let { NxButton.valueOf(it.name) }
 
 /** The key whose job a pulled trigger axis ([trigger], L2 or R2) does under [map]. */
 internal fun axisJobKey(map: ButtonMap, trigger: NxButton): Int =

@@ -1,6 +1,8 @@
 package com.nxredux.mobile.skinlayout
 
 import com.nxredux.mobile.skin.withStripSwap
+import com.nxredux.mobile.skin.withoutEmptyStrip
+import com.nxredux.mobile.shortcuts.Shortcuts
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -134,8 +136,11 @@ class SkinLayoutActivity : ComponentActivity() {
         // as a game draws it: SWAP in the strip, the mic button as a game with no Mic button choice of its own shows it
         // (opened with no game), so a nudge saved here is keyed on the group that game draws
         val manifest = if (ds) pack.manifest.withStripSwap(micHidden = !settings.micButtonShown) else pack.manifest
+        // the skin without its strip's band where no touch shortcut is set, as a game draws it (the bare buttons keep it);
+        // only the base shortcuts are known here, not a console's own
+        val skinManifest = if (ds || Shortcuts.decodeBase(settings.shortcuts).touch.isNotEmpty()) manifest else manifest.withoutEmptyStrip()
         val skin = if (!settings.padSkin) null else SkinChoice.place(
-            manifest, w, h, dpi, tablet, ds, picture, hingeY = null, topInset = 0, foldable = DeviceTraits.canHalfFold, variant = variant,
+            skinManifest, w, h, dpi, tablet, ds, picture, hingeY = null, topInset = 0, foldable = DeviceTraits.canHalfFold, variant = variant,
         )
         // the game's rule: the bare buttons wherever the skin is not drawn
         val bare = skin == null
