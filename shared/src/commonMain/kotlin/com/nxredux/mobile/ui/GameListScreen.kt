@@ -23,11 +23,8 @@ import com.nxredux.mobile.ui.nx.FramedListBody
 import com.nxredux.mobile.ui.nx.FramedMinimal
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.homeFrameHere
-import com.nxredux.mobile.ui.nx.HOME_GRID_HEADER_PAD
-import com.nxredux.mobile.ui.nx.HOME_ICONS_CENTRE
-import com.nxredux.mobile.ui.nx.homeStripPitch
-import com.nxredux.mobile.ui.nx.homeStripLineH
 import com.nxredux.mobile.ui.nx.HomeFrame
+import com.nxredux.mobile.ui.nx.pageFixed
 import com.nxredux.mobile.ui.nx.GamesGridScreen
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -429,25 +426,21 @@ internal fun GameListFrame(
                 if (tabRow != null) tabRow(hints)
                 else if (bottomHints) WithHints(barHints) { shown -> NxHintBar(shown, Modifier.height(menuBarHeight()), onHint = onHint, scrim = Color.Transparent) }
             }
-            // A console list's title in a top row as the tabs' ([MenuTopRow]). A hidden name or place is left out.
             if (!tabbed) WithTitle(titleOf) { title ->
                 val titleStyle = menuTitleStyle()
-                // Where a B morph back to a Minimal tab starts (while this page shows); hidden while the name flies in.
                 val landing = Modifier.onGloballyPositioned {
                     titleText[0] = it
                     if (minimalPage?.live?.value == true && titleShown.name) morphPlace(it).let { (at, sc) -> minimalPage.morph.title = MorphText(title, at, it.size.width.toFloat(), sc, titleStyle) }
                 }.graphicsLayer { alpha = if (flown.value < 1f) 0f else 1f }
                 MenuTopRow(
-                    // A hidden name leaves no gap: the place starts the row.
                     emptyList(), 0, {}, if (titleShown.name) title else "", null, titleIcons.value.size, titleModifier = landing,
                     titlePlace = { if (titleShown.count) TitlePlace(placeOf, titleStyle, lead = titleShown.name) { flown.value >= 1f } },
                 )
             }
-            // The page's icons at the top right, where every main menu tab has them ([MENU_ICONS_TOP]), ending on the page inset.
-            if (topTabs != null) topTabs(titleIcons.value.size)
+            if (topTabs != null) WithIconCount(titleIcons, topTabs)
             TitleIcons(
                 titleIcons,
-                Modifier.align(Alignment.TopEnd).offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
+                Modifier.align(Alignment.TopEnd).pageFixed().offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
             )
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -497,9 +490,11 @@ internal fun gameListTitleIcons(
 /** No page title line: a horizontal row's caption keeps the rows that rank first ([com.nxredux.mobile.ui.nx.gameCaptionRows]). */
 private val NoCaptionLine: () -> List<InfoLine> = { emptyList() }
 
-/** The page's icons as they are now ([titleIcons] read here), so icons coming or going recompose only these. */
 @Composable
 private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifier) = NxTopIcons(titleIcons.value, modifier)
+
+@Composable
+private fun WithIconCount(titleIcons: State<List<TopIconAction>>, content: @Composable (Int) -> Unit) = content(titleIcons.value.size)
 
 /** [content] given the hints as they are now ([hints] read here), so a change of hints recomposes only this. */
 @Composable
@@ -572,22 +567,6 @@ private fun ColumnScope.FramedRow(
         if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet, u) }
     }
 }
-
-/** A game list's header lines on [f], dp from the title's top to its one line's bottom. */
-internal fun gameListHeaderBlock(f: HomeFrame): Float = homeStripPitch(f) + homeStripLineH(f)
-
-/**
- * The Games tab's header height on [f]: Home's icons' room ([MENU_ICONS_TOP] + [MENU_ICONS_ROW]), the lines centred on
- * the icons' centre ([HOME_ICONS_CENTRE]) as Home's top block is; taller only for a block that would not fit.
- */
-internal fun gamesTabHeaderHeight(f: HomeFrame): Float {
-    val block = gameListHeaderBlock(f)
-    return maxOf(MENU_ICONS_TOP.value + MENU_ICONS_ROW.value, gameListBlockTop(0f, block, HOME_ICONS_CENTRE) + block + HOME_GRID_HEADER_PAD)
-}
-
-/** The header's lines' top in a header [height] tall: centred on [centre] (none: the header's middle), never above its top. */
-internal fun gameListBlockTop(height: Float, block: Float, centre: Float?): Float =
-    if (centre != null) maxOf(0f, centre - block / 2) else (height - block) / 2
 
 /**
  * A game list header's one line under the title, of the selected game's [facts] as its page shows them

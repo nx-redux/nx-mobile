@@ -49,7 +49,7 @@ internal fun HomeMinimalScreen(
         // A tablet's names end at the dock's margin: their own fade sits over that end, only with more below.
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else 0f
         val contentEnd = if (tv) bottom else u.h - homeViewBottom(u, strip.isNotEmpty())
-        val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
+        val top = if (tv) iconsRoom.value else homeUntitledTop(u)
         if (tv) MinimalScreen(
             names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
             Modifier.fillMaxSize().padding(bottom = contentEnd.dp).zIndex(-1f), top = top,

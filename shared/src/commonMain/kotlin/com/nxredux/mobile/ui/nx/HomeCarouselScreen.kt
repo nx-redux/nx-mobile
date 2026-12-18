@@ -54,7 +54,7 @@ internal fun HomeCarouselScreen(
     signedIn: Boolean = false,   // the tablet's top area: achievements shown
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere() ?: return@BoxWithConstraints
+        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
         val u = remember(frame) { homeUnits(frame) }
         // A tablet: the Grid's frame (its details area, the dock), the row across in the grid's room, no caption.

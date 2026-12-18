@@ -11697,7 +11697,7 @@ class AppStateTest {
     }
 
     /** Home's body frames: a 960 × 344 landscape phone (the wide face: 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 games a row). */
-    private val LAND = HomeFrame(960f, 344f, false, 960f / 432f)
+    private val LAND = HomeFrame(960f, 344f, false)
     private val PORT = HomeFrame(475f, 291f, true)
     /** A tall window without the pad (UNDER, one row of 3 tool tiles); the portrait type shows 8. */
     private val TALL = HomeFrame(360f, 423f, false)
@@ -13780,7 +13780,7 @@ class AppStateTest {
 
 
     /** The unfolded Fold's Home body: the large face (its discovery shelves under the pins). */
-    private val FOLD = HomeFrame(933f, 572f, false, 933f / 660f)
+    private val FOLD = HomeFrame(933f, 572f, false)
 
     /** Home's shelf rows on screen. */
     private val AppState.shelfRows: List<MainRow.Shelf> get() = screen.value.homeRows.filterIsInstance<MainRow.Shelf>()

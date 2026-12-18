@@ -241,43 +241,32 @@ internal fun HomeNameText(
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
-/**
- * The selection's details on one line under the tab words: a small badge ([kind], [toolKind]), the [name] (16 sp,
- * accent, ellipsized first) and its [facts] (12 sp, the console alone where the whole line doesn't fit).
- */
 @Composable
 internal fun HomeDetailsLine(
-    name: String, kind: HomeKind, facts: HomeFacts, modifier: Modifier = Modifier, toolKind: ToolKind? = null,
-    badge: Boolean = true,   // false: Home Grid, whose facts say why the row is there in its place
-    shown: TitleShown = TitleShown.ALL,   // a tab's Page title: a hidden name or count left out, the rest closing up
+    name: String, facts: HomeFacts, modifier: Modifier = Modifier,
+    shown: TitleShown = TitleShown.ALL,
 ) {
     val colors = LocalNxColors.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (badge) HomeKindBadge(kind, size = 16.dp, toolKind = toolKind)
-        Layout(
-            content = {
-                if (shown.name) HomeNameText(name, colors.accent) else Box(Modifier)
-                // At the name's size: one line, the name told apart by its accent, not by a smaller line beside it, and
-                // parted from it by the separator dot, as the facts' own segments are.
-                if (!facts.isEmpty() && shown.count) Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
-                    HomeFactsRow(facts, colors.listText, size = 16f)
-                }
-            },
-        ) { ms, c ->
-            // The name takes what it needs, the facts the rest; on a line too short for both, the name keeps at least
-            // half and the facts fall back to their short form ([HomeFactsRow]).
-            val room = c.maxWidth
-            val nameWant = ms[0].maxIntrinsicWidth(c.maxHeight)
-            val factsWant = ms.getOrNull(1)?.maxIntrinsicWidth(c.maxHeight) ?: 0
-            val nameMax = if (nameWant + factsWant <= room) nameWant else maxOf(room - factsWant, room / 2).coerceAtMost(nameWant)
-            val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = nameMax.coerceAtLeast(0)))
-            val f = ms.getOrNull(1)?.measure(c.copy(minWidth = 0, maxWidth = (room - n.width).coerceAtLeast(0)))
-            val h = maxOf(n.height, f?.height ?: 0)
-            layout(n.width + (f?.width ?: 0), h) {
-                n.place(0, (h - n.height) / 2)
-                f?.place(n.width, (h - f.height) / 2)
+    Layout(
+        modifier = modifier,
+        content = {
+            if (shown.name) HomeNameText(name, colors.accent) else Box(Modifier)
+            if (!facts.isEmpty() && shown.count) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                HomeFactsRow(facts, colors.listText, size = 16f)
             }
+        },
+    ) { ms, c ->
+        val room = c.maxWidth
+        val nameWant = ms[0].maxIntrinsicWidth(c.maxHeight)
+        val factsWant = ms.getOrNull(1)?.maxIntrinsicWidth(c.maxHeight) ?: 0
+        val nameMax = if (nameWant + factsWant <= room) nameWant else maxOf(room - factsWant, room / 2).coerceAtMost(nameWant)
+        val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = nameMax.coerceAtLeast(0)))
+        val f = ms.getOrNull(1)?.measure(c.copy(minWidth = 0, maxWidth = (room - n.width).coerceAtLeast(0)))
+        val h = maxOf(n.height, f?.height ?: 0)
+        layout(n.width + (f?.width ?: 0), h) {
+            n.place(0, (h - n.height) / 2)
+            f?.place(n.width, (h - f.height) / 2)
         }
     }
 }

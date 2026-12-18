@@ -103,7 +103,6 @@ import com.nxredux.mobile.ui.nx.NxBackdrop
 import com.nxredux.mobile.ui.nx.NxBackdropStack
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.rememberCarouselEnds
 import com.nxredux.mobile.ui.nx.splitWindow
 import com.nxredux.mobile.ui.nx.tabSwipe
@@ -189,7 +188,7 @@ fun MainMenuScreen(
         val topIcons = if (touchscreen) launcherTopActions(
             onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             layoutOnly = topIconsLayoutOnly(smallScreen(), heldUpright()), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
-            toggles = shown.toggles,
+            panelDual = dual, toggles = shown.toggles,
         )
             else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val words = remember(screen.tabs, screen.tab) { tabBarWords(screen.tabs.map { it.category }, screen.tab) }   // the tab words in capitals
@@ -218,61 +217,39 @@ fun MainMenuScreen(
             val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens, LocalBottomHints provides homeHints) {
                 val iconsRoom = mainMenuIconsRoom(topIcons.isNotEmpty())
-                // A body in the scaffold's slot; the scaffold draws no list here, so its index is unused.
-                @Composable fun slot(body: @Composable (Modifier) -> Unit) {
-                    NxScreenScaffold(
-                        rows = emptyList(), selectedIndex = 0,
-                        hints = emptyList(), onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = body,
-                    )
-                }
-                // Home, by its own style (never Backdrop, which the arm below names only to stay exhaustive).
                 if (home) {
                     when (style) {
                         MenuStyle.LIST -> HomeListScreen(
-                            rows, selection, homeView, onSelect, onOpen, onLongPress, onHint, onHomeLayout,
+                            rows, selection, homeView, onSelect, onOpen, onLongPress, onHomeLayout,
                             Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey, artBox = homeListBoxed,
                         )
-                        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> {
-                            val carousel = @Composable { m: Modifier ->
-                                HomeCarouselScreen(
-                                    rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
-                                    onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo,
-                                    modifier = m, layoutKey = layoutKey, tabMenu = tabMenu, now = homeNow, art = homeCarouselArt,
-                                    vertical = orientation == MenuOrientation.VERTICAL, alignment = homeCarouselAlignment,
-                                    facts = homeFacts, synopsis = homeSynopsis, stored = homeStored, signedIn = raSignedIn,
-                                )
-                            }
-                            NxScreenScaffold(
-                                rows = emptyList(), selectedIndex = 0,
-                                hints = emptyList(), onSelect = onSelect, onOpen = onOpen, modifier = Modifier.weight(1f), onHint = onHint, grid = carousel,
-                                hideHints = true, keepBarRoom = false,
-                            )
-                        }
+                        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> HomeCarouselScreen(
+                            rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
+                            onLongPress = onLongPress, onLayout = onHomeLayout, gameInfo = homeGameInfo,
+                            modifier = Modifier.weight(1f), layoutKey = layoutKey, tabMenu = tabMenu, now = homeNow, art = homeCarouselArt,
+                            vertical = orientation == MenuOrientation.VERTICAL, alignment = homeCarouselAlignment,
+                            facts = homeFacts, synopsis = homeSynopsis, stored = homeStored, signedIn = raSignedIn,
+                        )
                         MenuStyle.MINIMAL -> HomeMinimalScreen(
                             rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
-                            minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),   // its band ends on the tab row's top
+                            minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),
                             leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
                         )
-                        MenuStyle.GRID -> slot { m ->
-                            HomeGridScreen(
-                                rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = m, layoutKey = layoutKey,
-                                stored = homeStored, now = homeNow,
-                                landscape = homeGridLandscape,
-                            )
-                        }
+                        MenuStyle.GRID -> HomeGridScreen(
+                            rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
+                            onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = Modifier.weight(1f), layoutKey = layoutKey,
+                            stored = homeStored, now = homeNow,
+                            landscape = homeGridLandscape,
+                        )
                     }
                     return@CompositionLocalProvider
                 }
-                // Kids Mode's Apps tab: the tiles screen's big tiles, whatever the style; a tap opens the app at once.
                 if (screen.category == MenuCategory.APPS) {
                     val kidTiles = remember(rows) { rows.mapNotNull { r -> (r as? MainRow.Tool)?.row?.let { t -> t.appId?.let { KidsTile(it, t.label) } } } }
-                    slot { m ->
-                        KidsTileGrid(
-                            kidTiles, selection(), { i -> onSelect(i); onOpen(i) }, onGridLayout,
-                            m.padding(top = iconsRoom, bottom = iconsRoom),   // as much room under as the icons' row takes over: centred
-                        )
-                    }
+                    KidsTileGrid(
+                        kidTiles, selection(), { i -> onSelect(i); onOpen(i) }, onGridLayout,
+                        Modifier.weight(1f).padding(top = iconsRoom, bottom = iconsRoom),
+                    )
                     return@CompositionLocalProvider
                 }
                 when (style) {

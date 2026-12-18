@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -100,58 +99,37 @@ internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, In
     return i to (s - i * pitch)
 }
 
-/**
- * The list's top, px, in a band from [start] [band] px tall: a list that fits ([total]) ends on the band's last whole
- * [pitch] row, where a longer list's whole rows end, so every List's rows share one set of lines; a longer one starts at [start].
- */
 internal fun homeListTopPx(start: Int, band: Int, total: Int, pitch: Int): Int =
     if (total <= band) start + (band / maxOf(1, pitch)) * pitch - total else start
 
-/**
- * How far an untitled list reaches over its rows' top ([MainListBody]'s riseAbove), px: the whole [pitch] rows of
- * [want] that fit above [top], so its top edge is a row line and the scroll fade lies over the row there, as at the bottom.
- */
-internal fun homeListRise(want: Int, top: Int, pitch: Int): Int =
-    if (pitch <= 0) 0 else (minOf(want, top).coerceAtLeast(0) / pitch) * pitch
-
-/** The list's px in a [band] px tall: the whole band while the content ([total]) fits it, else whole [pitch] rows, so none is cut at rest. */
 internal fun homeListViewport(band: Int, total: Int, pitch: Int): Int =
     if (total <= band) band else (band / maxOf(1, pitch)) * pitch
 
-/**
- * A List's rows ([names]: labels and tags) from [top] and [gapRows] row pitches of room under it (the fade
- * parts them) down to the box's bottom; the rows' text on the page inset ([nxPageInset]), the pill [nxListInset] outside it. Taps select, a tap on the
- * selected row opens ([nxTap]).
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MainListBody(
     names: List<NxRow>, selection: () -> Int, top: Dp,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier = Modifier,
-    gapRows: Float = 0f,
-    endRoom: Dp = 0.dp,   // room kept clear on the right (a game list's boxed List art): the names stop short of it
-    onPageRows: ((Int) -> Unit)? = null,   // told the whole rows it shows (a game list pages LEFT / RIGHT by them)
-    lit: () -> Boolean = { true },   // false: the selection stays in place without its pill (Home's tools strip has it)
-    riseAbove: Dp = 0.dp,   // room over [top] the rows scroll on up into before they fade (an untitled tab's, to the page's top); they rest where they were
-    contentArea: Boolean = false,   // Home's content area: a list that fits starts at [top], and a longer one fills the band to its end, its last row cut by the fade
-    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether rows lie above and below the band; given, the list draws no fades of its own (Home's overlay fades)
+    endRoom: Dp = 0.dp,
+    onPageRows: ((Int) -> Unit)? = null,
+    lit: () -> Boolean = { true },
+    contentArea: Boolean = false,
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val density = LocalDensity.current
     val tapOpens = LocalNxTapOpens.current
     val nameSize = nxListLabel()
-    val infoSize = nxDescSize()   // a Settings row's description size
+    val infoSize = nxDescSize()
     val basePitch = HOME_LIST_PITCH
-    val pill = basePitch * (1 - 2 * NX_PILL_PAD)   // the pill's height, whatever the rows stretch to
+    val pill = basePitch * (1 - 2 * NX_PILL_PAD)
     val pitchPx = with(density) { basePitch.roundToPx() }
-    val inset = nxPageInset()   // the names on it, the pill's edges outside it
+    val inset = nxPageInset()
     val state = rememberLazyListState()
     val nameStyle = remember(font, nameSize) { TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val start = top + basePitch * gapRows
-        val band = (constraints.maxHeight - with(density) { start.roundToPx() }).coerceAtLeast(pitchPx)
-        // Every row its own pitch: a list longer than the band shows the whole rows that fit, never stretched apart.
+        val band = (constraints.maxHeight - with(density) { top.roundToPx() }).coerceAtLeast(pitchPx)
         val pitch = with(density) { pitchPx.toDp() }
         val total = names.size * pitchPx
         val viewport = if (contentArea) band else homeListViewport(band, total, pitchPx)
@@ -160,37 +138,25 @@ internal fun MainListBody(
             val whole = maxOf(1, band / maxOf(1, pitchPx))
             LaunchedEffect(whole) { report(whole) }
         }
-        // The selection kept clear of the fade, a row beyond it in view: it moves freely until the second row from an edge.
         MainListFollow(state, selection, names.size, pitchPx, viewport, with(density) { NX_SCROLL_FADE.roundToPx() })
         if (onMore != null) {
             val report by rememberUpdatedState(onMore)
             LaunchedEffect(state) { snapshotFlow { state.canScrollBackward to state.canScrollForward }.collect { (a, b) -> report(a, b) } }
         }
-        // A list that fits ends on the band's last whole row, the list just its rows tall (the pill counts rows from the
-        // list's top, so no empty room above them); a longer one fills it, from right under its top ([homeListTopPx]).
         val fits = total <= band
-        // One pill behind the rows, gliding from row to row as the other lists' does ([nxPillGlide]); a row's text takes
-        // the on-pill colours while the pill covers it the most ([NxPillGlide.litIndex]).
         val identity = remember(names) { nxPillListIdentity(names) }
         val glide = rememberNxPillGlide(identity, selection, names.size, maxOf(1, viewport / maxOf(1, pitchPx)))
         val pillStart = with(density) { inset.pillStart.toPx() }
-        // The rows read the selection through this State, each in its own scope: a step recomposes the row left and the
-        // row reached, not every row on screen.
         val selectionState = rememberUpdatedState(selection)
         val shownState = rememberUpdatedState(lit())
         val shown = shownState.value
-        // [riseAbove]: the list reaches that much higher, its rows padded down to where they were, so the rows above the
-        // shown ones scroll on up into it and fade at its top.
-        val startPx = with(density) { start.roundToPx() }
-        val riseTop = if (contentArea) startPx else homeListTopPx(startPx, band, total, pitchPx)
-        // Whole rows only, as the band's bottom: its top on a row line, the scroll fade over the row there.
-        val rise = homeListRise(with(density) { riseAbove.roundToPx() }, riseTop, pitchPx)
+        val startPx = with(density) { top.roundToPx() }
+        val listTop = if (contentArea) startPx else homeListTopPx(startPx, band, total, pitchPx)
         LazyColumn(
-            Modifier.align(Alignment.TopStart).padding(top = with(density) { (riseTop - rise).toDp() })
-                .fillMaxWidth().height(with(density) { ((if (fits) total else viewport) + rise).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null)
-                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart, topPad = rise.toFloat()) else Modifier),
+            Modifier.align(Alignment.TopStart).padding(top = with(density) { listTop.toDp() })
+                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null)
+                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
             state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
-            contentPadding = PaddingValues(top = with(density) { rise.toDp() }),
         ) {
             itemsIndexed(names) { r, name ->
                 // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.

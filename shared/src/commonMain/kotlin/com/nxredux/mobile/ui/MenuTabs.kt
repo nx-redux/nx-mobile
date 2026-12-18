@@ -23,31 +23,14 @@ data class TabBar(val categories: List<MenuCategory>, val index: Int, val pushed
  */
 internal fun buildMenuTabs(
     home: Home, games: List<Listed>, consoles: List<MainRow.System>, collections: List<MainRow.Collection>, tools: List<ToolRow>,
-    homeStyle: MenuStyle = MenuStyle.GRID, homeRows: List<MainRow> = homeTabRows(home, homeStyle),
+    homeStyle: MenuStyle = MenuStyle.GRID,
+    homeRows: List<MainRow> = homeRows(home, homeStyle, toolsFit = home.tools.size, cards = false),
 ): List<MenuTab> = buildList {
     add(MenuTab(MenuCategory.HOME, homeRows))
     if (games.isNotEmpty()) add(MenuTab(MenuCategory.GAMES, emptyList(), games))
     if (consoles.isNotEmpty()) add(MenuTab(MenuCategory.CONSOLES, consoles))
     if (collections.isNotEmpty()) add(MenuTab(MenuCategory.COLLECTIONS, collections))
     add(MenuTab(MenuCategory.TOOLS, tools.map(MainRow::Tool)))
-}
-
-/**
- * The Home tab's rows in [style]. Grid: the top section (Continue or Pick a game, plus any inline pinned games), the
- * remaining row pinned games ([buildHome] already left Continue's game out), the pinned tools band, then the shelves.
- * List and Minimal: Continue (or Pick a game), every pinned game, the shelves, then the pinned tools. Carousel: the
- * pinned tools first (to the left of Continue), then Continue (or Pick a game), every pinned game, and the shelves;
- * initial focus starts on Continue / Pick a game ([homeInitialIndex]).
- */
-internal fun homeTabRows(home: Home, style: MenuStyle = MenuStyle.GRID): List<MainRow> {
-    val topTools = home.top.drop(1).filter { it is MainRow.PinnedTool }
-    val top = home.top.filterNot { it is MainRow.PinnedTool }
-    val tools = home.tools + topTools
-    return when (style) {
-        MenuStyle.GRID -> top + home.pins + tools + home.shelves
-        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> tools + top + home.pins + home.shelves
-        MenuStyle.LIST, MenuStyle.MINIMAL -> top + home.pins + home.shelves + tools
-    }
 }
 
 /**

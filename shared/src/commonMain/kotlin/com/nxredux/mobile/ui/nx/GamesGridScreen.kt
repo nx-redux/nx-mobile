@@ -263,7 +263,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
         Modifier.homeNameLine(u, inset.start, inset.end),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(t.name, HomeKind.ALL_GAMES, HomeFacts(null, null, null, listOfNotNull(after)), badge = false, shown = shown)
+        HomeDetailsLine(t.name, HomeFacts(null, null, null, listOfNotNull(after)), shown = shown)
     }
 }
 

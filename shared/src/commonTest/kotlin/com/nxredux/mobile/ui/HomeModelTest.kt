@@ -4,6 +4,7 @@ import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.ResumeInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,7 +52,7 @@ class HomeModelTest {
     }
     @Test fun viewCounts() {
         val h = buildHome(cont, listOf(g1, g2, g3), listOf(t1, t2, t3, t4, t5), stats)
-        assertEquals(HomeView(homeStrip(stats), tools = 5, games = 3), homeView(h, homeTabRows(h)))
+        assertEquals(HomeView(homeStrip(stats), tools = 5, games = 3), homeView(h, homeRows(h, MenuStyle.GRID, toolsFit = 5, cards = false)))
     }
 
     @Test fun normal() {

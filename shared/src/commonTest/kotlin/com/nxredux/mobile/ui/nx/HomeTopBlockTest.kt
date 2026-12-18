@@ -58,14 +58,6 @@ class HomeTopBlockTest {
         assertEquals(false, homeFactsWhole(fullWidth = 301, room = 300))
     }
 
-    // The names start under the header, the Games tab's height (the icons' room on the Nova); a tablet keeps the icons' room.
-    @Test fun homeListTopIsTheGamesTabHeader() {
-        val nova = HomeFrame(640f, 480f, false)
-        assertEquals(com.nxredux.mobile.ui.gamesTabHeaderHeight(nova), homeListTop(nova, tv = false, iconsRoom = 66f))
-        assertEquals(66f, homeListTop(nova, tv = false, iconsRoom = 66f))
-        assertEquals(com.nxredux.mobile.ui.gamesTabHeaderHeight(nova), homeListTop(nova, tv = false, iconsRoom = 0f))   // no icons: the header still shows
-        assertEquals(66f, homeListTop(HomeFrame(1316f, 823f, false, textScale = 3f), tv = true, iconsRoom = 66f))
-    }
     @Test fun homeFactsNotStarted() =
         assertEquals(HomeFacts("Game Boy Advance", null, null, listOf("Not played yet")), homeFacts(MainRow.Shelf(aw, HomeShelf.NOT_STARTED), null, stats, signedIn = true))
     @Test fun homeFactsSignedOutDropsAchievements() =

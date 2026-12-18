@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -56,23 +55,18 @@ internal fun homeGridPortrait(): Boolean {
     return glass.width.value < glass.height.value * GRID_SKIN_SIDEWAYS_ASPECT
 }
 
-/**
- * Home's [HomeFrame] for this box (null before it has a size): its size, the portrait type, the app area's aspect
- * (landscape only: the window inside the safe insets, not the body, decides the wide rule), the text scale (the system
- * font scale). No tab row stands at its top: the tabs are at the bottom.
- */
 @Composable
 internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = false): HomeFrame? {
     val w = maxWidth.value
     val h = maxHeight.value
     if (w <= 0f || h <= 0f) return null
     val portrait = if (squareIsPortrait) homeGridPortrait() else LocalPortrait.current
-    val window = LocalWindowSize.current
-    val menuRatio = if (!portrait && window.height.value > 0f) window.width.value / window.height.value else null
-    val fontScale = LocalDensity.current.fontScale
     val inset = nxPageInset()
-    return HomeFrame(w, h, portrait, menuRatio, fontScale, insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current, edge = menuEdge().value, hints = LocalBottomHints.current,
-        nameLine = !LocalDualMenu.current, topRow = LocalTopRow.current, row = menuBarHeight().value)
+    return HomeFrame(
+        w, h, portrait, insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current,
+        edge = menuEdge().value, hints = LocalBottomHints.current, nameLine = !LocalDualMenu.current,
+        topRow = LocalTopRow.current, row = menuBarHeight().value,
+    )
 }
 
 /** Grid Home's hero name over the tiles' names, sp. */

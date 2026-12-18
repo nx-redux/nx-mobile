@@ -65,9 +65,9 @@ internal fun homeMinimalRows(rows: List<MainRow>): List<NxRow> = homeListRows(ro
 @Composable
 internal fun HomeListScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, onHint: ((NxButton) -> Unit)?,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
-    artBox: Boolean = false,   // its List art is a boxed picture on the right: the names stop short of it, as a game list's
+    artBox: Boolean = false,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -97,7 +97,7 @@ internal fun HomeListScreen(
             val names = remember(games) { homeListRows(games) }
             val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
             if (tv) MainListBody(
-                names, gameAt, homeListTop(frame, tv, iconsRoom.value).dp, onSelect, onOpen, onLongPress,
+                names, gameAt, iconsRoom, onSelect, onOpen, onLongPress,
                 Modifier.fillMaxSize().padding(bottom = bottom.dp), lit = { selection() in games.indices }, endRoom = endRoom,
             ) else FramedListBody(u, names, gameAt, onSelect, onOpen, onLongPress, hasTools = strip.isNotEmpty(), lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
         }

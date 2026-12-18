@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.HomeShelf
 import kotlin.test.Test
@@ -84,8 +85,9 @@ class HomeShelvesTest {
         val h = buildHome(MainRow.Continue(g("K"), ResumeInfo.NONE), listOf(a), emptyList(), HomeStats(null, null, false, null, false),
             shelves = listOf(HomeShelf.NOT_STARTED to listOf(b)))
         assertEquals(listOf(MainRow.Shelf(b, HomeShelf.NOT_STARTED)), h.shelves)
-        assertEquals(listOf(MainRow.Pin(a), MainRow.Shelf(b, HomeShelf.NOT_STARTED)), homeTabRows(h).drop(1))
-        assertEquals(listOf(HomeShelf.NOT_STARTED to 1), homeView(h, homeTabRows(h)).shelves)
+        val rows = homeRows(h, MenuStyle.GRID, toolsFit = 0, cards = false)
+        assertEquals(listOf(MainRow.Pin(a), MainRow.Shelf(b, HomeShelf.NOT_STARTED)), rows.drop(1))
+        assertEquals(listOf(HomeShelf.NOT_STARTED to 1), homeView(h, rows).shelves)
     }
     @Test fun shelfBandsGroupInOrder() {
         val rows = listOf(MainRow.Pin(g("P")), MainRow.Shelf(g("A"), HomeShelf.NEW), MainRow.Shelf(g("B"), HomeShelf.NEW), MainRow.Shelf(g("C"), HomeShelf.PICK_UP))
