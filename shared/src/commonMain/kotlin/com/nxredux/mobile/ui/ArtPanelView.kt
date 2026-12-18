@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -137,6 +142,17 @@ private val PICK_LIST_MAX = 280.dp
 private val ART_NOTE_MAX = 220.dp
 /** The gap between the game's name and the message after it. */
 private val ART_NOTE_GAP = 12.dp
+/** The "Searching…" box giving way to the results, a result joining them, and the "Looking…" tile leaving. */
+private const val ART_RESULTS_FADE_MS = 150
+/** A result's picture arriving in its tile. */
+private const val ART_PICTURE_FADE_MS = 150
+
+/** A grid item that fades in where it joins a tab already showing, and out where it leaves ([leaves]); it never slides. */
+private fun LazyGridItemScope.artItemFade(leaves: Boolean): Modifier = Modifier.animateItem(
+    fadeInSpec = tween(ART_RESULTS_FADE_MS, easing = LinearEasing),
+    placementSpec = null,
+    fadeOutSpec = if (leaves) tween(ART_RESULTS_FADE_MS, easing = LinearEasing) else null,
+)
 
 /**
  * The art panel ([ArtPanel]) sliding in from the right over the whole game list: its tabs across the top (L1 / R1, or a tap on
@@ -189,8 +205,9 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
             )
         }
     }
-    val grid = rememberLazyGridState()
     val tab = p.current
+    // Each tab's own: a tab's first layout then has no items before it to fade from, so switching tabs stays instant.
+    val grid = key(tab?.slot) { rememberLazyGridState() }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         when {
             tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap, onHint)
@@ -315,13 +332,14 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
             // The room under the art in use, so the box reaches the bottom without a scroll.
             tab.tiles.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "box") {
                 val fill = height - GRID_PAD * 2 - boxWidth / tab.aspect - IN_USE_BOTTOM - ART_TILE_GAP - 1.dp
-                if (looking) ArtTabSearching(p, tab, fill) else ArtTabEmpty(p, tab, fill, onHint)
+                Box(artItemFade(leaves = true)) { if (looking) ArtTabSearching(p, tab, fill) else ArtTabEmpty(p, tab, fill, onHint) }
             }
             else -> {
                 itemsIndexed(tab.tiles, key = { _, t -> t.option.key }) { i, t ->
-                    ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t)) { onTap(i) }
+                    // A tile does not fade out: the saved list can reorder the ones that stay, and one leaving would ghost over them.
+                    ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t), artItemFade(leaves = false)) { onTap(i) }
                 }
-                if (p.searching) item(key = "looking") { LookingTile(tab.aspect) }
+                if (p.searching) item(key = "looking") { LookingTile(tab.aspect, artItemFade(leaves = true)) }
             }
         }
     }
@@ -359,16 +377,16 @@ private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
 
 /**
  * After the found ones while a source still answers: a dashed empty tile with an accent spinner and "Looking…" where
- * the next one lands. Never focused (the d-pad moves over the found ones only), gone once the search ends.
+ * the next one lands. Never focused (the d-pad moves over the found ones only), fading out once the search ends.
  */
 @Composable
-private fun LookingTile(aspect: Float) {
+private fun LookingTile(aspect: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     val corner = with(LocalDensity.current) { NX_TILE_CORNER.dp.toPx() }
     val edge = colors.inkEdge
     val title = nxModalText()
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround).drawBehind {
                 val w = 1.dp.toPx()
@@ -469,23 +487,37 @@ private fun InUseImage(ref: ContentRef, key: String?) {
     }
 }
 
-/** One option: its preview in a box of [aspect] (outlined in the accent while [lit]) fitted whole, "In use" while [current], its label under it. */
+/**
+ * One option: its preview in a box of [aspect] (outlined in the accent while [lit]) fitted whole, "In use" while
+ * [current], its label under it. Its picture fades in when it arrives while the tile shows, the waiting dot fading out
+ * under it; [modifier]: the tile's own coming into the grid.
+ */
 @Composable
-private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolean, onTap: () -> Unit) {
+private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
-    Column(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)) {
+    val image = t.image
+    // Remembered from the tile's first drawing: a picture already there then is never faded.
+    val waited = remember { image == null }
+    val shown = remember { Animatable(artPictureFadeStart(image != null)) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, tween(ART_PICTURE_FADE_MS, easing = LinearEasing)) }
+    Column(modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround)
                 .border(if (lit) 3.dp else 1.dp, if (lit) colors.accent else colors.inkEdge, shape),
             contentAlignment = Alignment.Center,
         ) {
-            val image = t.image
-            when {
-                image != null -> AsyncImage(model = image.value, contentDescription = t.label, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(if (lit) 3.dp else 1.dp))
-                t.failed -> Text("Couldn't load", Modifier.alpha(0.6f), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)   // role: a preview that would not load, dimmed
-                else -> Box(Modifier.size(22.dp).clip(CircleShape).background(colors.inkEdge))   // loading
+            if (image == null && t.failed) Text("Couldn't load", Modifier.alpha(0.6f), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)   // role: a preview that would not load, dimmed
+            else {
+                // The dot a waiting tile shows stays under its picture and fades as that arrives.
+                if (waited) Box(Modifier.size(22.dp).graphicsLayer { alpha = 1f - shown.value }.clip(CircleShape).background(colors.inkEdge))
+                if (image != null) AsyncImage(
+                    model = image.value, contentDescription = t.label, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(if (lit) 3.dp else 1.dp).graphicsLayer { alpha = shown.value },
+                    onSuccess = { loaded = true },
+                )
             }
             if (current) InUseBadge(Modifier.align(Alignment.TopStart).padding(4.dp))
         }

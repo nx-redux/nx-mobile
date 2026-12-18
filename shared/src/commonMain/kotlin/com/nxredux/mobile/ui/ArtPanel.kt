@@ -198,6 +198,12 @@ internal fun artPanelNote(p: ArtPanel): String? {
     return p.message?.takeIf { ready && !looking && it != ArtPanelController.STILL_LOOKING }
 }
 
+/**
+ * Where a tile's picture starts its fade: whole when the tile is first drawn with it ([hasPicture]: a saved list, a
+ * tile scrolled back), clear when the tile waits for it, so only a picture that arrives under the eye fades in.
+ */
+internal fun artPictureFadeStart(hasPicture: Boolean): Float = if (hasPicture) 1f else 0f
+
 /** A source's name as the panel shows it. */
 internal fun artSourceName(source: String): String = when (source) {
     SourceId.SS -> "ScreenScraper"
