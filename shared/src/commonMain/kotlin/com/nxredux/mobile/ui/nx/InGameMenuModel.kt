@@ -2456,7 +2456,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val MAP_CAPTURE_LINE = "Press Back to cancel"
         /** The refusal of a key the Button Mapping page can't bind: the keys [tag]'s page binds ([ButtonMap.binds]). */
         fun mapPickNote(tag: String): String {
-            val keys = MapKey.entries.filter { ButtonMap.binds(tag, it) }.map { it.label }
+            val keys = MapKey.PHYSICAL.filter { ButtonMap.binds(tag, it) }.map { it.label }
             return "Pick ${keys.dropLast(1).joinToString(", ")} or ${keys.last()}"
         }
         /** The waiting row's line after a key that can't bind: the wait goes on. */

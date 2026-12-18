@@ -62,4 +62,13 @@ class GameInputRouterButtonMapTest {
         assertEquals(false, dedupesBeforeThumb(ThumbKeyRoute.CORE, trigger))
         assertEquals(false, dedupesBeforeThumb(ThumbKeyRoute.WII_HOME, physicalTrigger(KeyEvent.KEYCODE_BUTTON_THUMBR)))
     }
+
+    @Test fun n64CUpAndCRightOnAPadKey() {
+        val map = ButtonMap.DEFAULT.bind(MapKey.C_UP, MapKey.R2).bind(MapKey.C_RIGHT, MapKey.L3)
+        assertEquals(NxButton.C_UP, n64CJob(mappedKey(map, KeyEvent.KEYCODE_BUTTON_R2, physical = true)))
+        assertEquals(NxButton.C_RIGHT, n64CJob(mappedKey(map, KeyEvent.KEYCODE_BUTTON_THUMBL, physical = true)))
+        assertEquals(NxButton.C_UP, n64CJob(axisJobKey(map, NxButton.R2)))
+        assertEquals(null, n64CJob(mappedKey(ButtonMap.DEFAULT, KeyEvent.KEYCODE_BUTTON_R2, physical = true)))
+        assertEquals(KeyEvent.KEYCODE_BUTTON_X, N64Input.toRunner(NxButton.C_UP, 0))
+    }
 }

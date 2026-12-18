@@ -192,4 +192,17 @@ class ButtonMapTest {
         assertTrue(drop("nx_pad_layout"))
         assertTrue(ButtonMap.droppedOnSave(emptyList())("nx_map_A"))
     }
+
+    @Test
+    fun cUpAndCRightLinesOnlyOnceBound() {
+        val console = ButtonMap.DEFAULT.bind(MapKey.C_UP, MapKey.R2)
+        val game = ButtonMap.DEFAULT.bind(MapKey.A, MapKey.B)
+        val lines = ButtonMap.gameConfig(game, console)
+        assertTrue(lines.none { it.first == "nx_map_C_UP" || it.first == "nx_map_C_RIGHT" })
+        assertEquals(game, ButtonMap.resolve(lines.toMap(), ButtonMap.toConfig(console).toMap(), "N64"))
+        val bound = ButtonMap.gameConfig(console, ButtonMap.DEFAULT)
+        assertTrue(("nx_map_C_UP" to "R2") in bound)
+        assertEquals(console, ButtonMap.resolve(bound.toMap(), null, "N64"))
+        assertEquals(console, ButtonMap.fromConfig(ButtonMap.toConfig(console).toMap(), "N64"))
+    }
 }
