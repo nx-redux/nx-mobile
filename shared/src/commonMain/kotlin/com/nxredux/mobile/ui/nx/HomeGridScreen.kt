@@ -100,11 +100,6 @@ internal fun HomeGridScreen(
     }
 }
 
-/**
- * The tablet's details area at the top left, on black: the badge and the kind's word, the 40 sp name, the console ·
- * genre · year · publisher line and three big stats. This month selected: the month's day grid large in the accent at
- * the right. [centred]: the Carousel's, over its centred card (no day grid: the card shows it).
- */
 @Composable
 internal fun HomeTvDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
@@ -116,7 +111,6 @@ internal fun HomeTvDetails(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
-    // A game's details: a game row's, and the Most played card's game's (its facts and stored info are that game's).
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     TvDetailsBlock(
@@ -132,13 +126,7 @@ internal fun HomeTvDetails(
     }
 }
 
-/**
- * A tablet's details area at the top ([homeTvGridTop] tall), on black: [head] (Home's badge and word, a game list's
- * console and place), the 40 sp [name] in the accent (wrapping to a second line), the grey [line], the [synopsis] and the
- * big [stats]. The name and synopsis take 60% of the width held sideways, 80% upright; the synopsis takes
- * [homeTvSynopsisLines], two fewer under a 2-line name, so the area keeps its height over the grid. [centred]: the
- * Carousel's, over its centred card. [extra]: drawn in the area's box (Home's month grid).
- */
+/** Tablet top details area ([homeTvGridTop] tall). Reduces synopsis lines when the title wraps so height stays fixed. */
 @Composable
 internal fun TvDetailsBlock(
     u: HomeUnits, name: String, line: String, synopsis: String?, stats: List<Pair<String, String>>?, centred: Boolean = false,
@@ -161,7 +149,7 @@ internal fun TvDetailsBlock(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = head)
             Text(
-                name, color = colors.accent, style = nameStyle,   // the selection's name in the accent, as the handheld's
+                name, color = colors.accent, style = nameStyle,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
@@ -186,7 +174,6 @@ internal fun TvDetailsBlock(
     }
 }
 
-/** The details line for the selected row, under the tab words. */
 @Composable
 internal fun HomeTopDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
@@ -210,6 +197,5 @@ internal fun HomeTopDetails(
     }
 }
 
-/** The tablet details' name and synopsis width, of the screen's: held sideways, upright. */
 private const val HOME_TV_TEXT_SHARE_WIDE = 0.6f
 private const val HOME_TV_TEXT_SHARE_TALL = 0.8f

@@ -124,7 +124,7 @@ sealed interface Screen {
      * [search]: START's search prompt is open with this text as typed. [pushed]: a tab Layouts hides, opened over the
      * menu from MENU ([AppState.openHiddenTab]): [tabs] holds that one tab, titled with its label; B returns. [hidden]: the
      * tabs Layouts hides that have content (MENU's and the long press's items); none while [pushed]. [layoutMenu]: the
-     * Layout panel is open, the pad on that item ([MenuTabLayoutPanel]).
+     * Layout panel is open, the pad on that item ([PageLayoutPanel]).
      */
     data class Systems(val tabs: List<MenuTab>, val tab: Int = 0, val menu: ContextMenu? = null, val search: String? = null, val pushed: Boolean = false, val hidden: List<MenuCategory> = emptyList(), val layoutMenu: LayoutPanelItem? = null) : Screen {
         /** The current tab's items: what the selection indexes. */

@@ -17,9 +17,8 @@ data class MenuTab(val category: MenuCategory, val rows: List<MainRow>, val game
 data class TabBar(val categories: List<MenuCategory>, val index: Int, val pushed: Boolean = false, val hidden: List<MenuCategory> = emptyList())
 
 /**
- * The main menu's tabs in their fixed order (Home, Games, Consoles, Collections, Tools). Home and Tools always show; an
- * empty Games, Consoles or Collections tab is left out. Home lists every pin ([homeTabRows]); Games holds every game
- * ([games]). Every tab with content; Layouts' Show/Hide is applied after ([visibleMenuTabs]).
+ * Main menu tabs in fixed order (Home, Games, Consoles, Collections, Tools).
+ * Home and Tools always appear; empty Games, Consoles, or Collections tabs are omitted.
  */
 internal fun buildMenuTabs(
     home: Home, games: List<Listed>, consoles: List<MainRow.System>, collections: List<MainRow.Collection>, tools: List<ToolRow>,

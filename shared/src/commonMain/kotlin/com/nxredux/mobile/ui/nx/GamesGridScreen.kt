@@ -58,20 +58,15 @@ import com.nxredux.mobile.ui.Listed
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 
-/** A game's width in units by its [art] type: a square game 2 × 2, a landscape one two squares and their gap, 4 × 2. */
 internal fun gamesGridTileUnits(art: GridArt): Int = if (art == GridArt.LANDSCAPE) 4 else 2
 
-/** The games across a row of [cols] units at [art]'s width ([gamesGridTileUnits]); one at least. */
 internal fun gamesGridColumns(cols: Int, art: GridArt = GridArt.SQUARE): Int = (cols / gamesGridTileUnits(art)).coerceAtLeast(1)
 
-/** The fewest landscape games across a game list's Grid. */
 internal const val GRID_MIN_LANDSCAPE_COLUMNS = 2
 
 /**
- * The unit grid a game list's Grid of [art] lays its games on: Home's [u], but for Landscape art the fewest whole
- * landscape tiles that fill Home's width ([GRID_MIN_LANDSCAPE_COLUMNS] at least), on smaller units over the same width
- * where Home's do not divide into them, so the row ends at the grid's edge with the same gap and each tile keeps its
- * shape (two squares and their gap wide, one square tall).
+ * Unit grid for a game-list Grid: reuses Home's [u] for Square art, or rescales units across the same width for
+ * Landscape art so whole 4-unit tiles end flush on the grid edge with the same gap.
  */
 internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
     if (art != GridArt.LANDSCAPE) return u
@@ -82,17 +77,13 @@ internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
     return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
 }
 
-/** Game [index]'s cell in a grid of [cols] units with [art]'s tiles. */
 internal fun gamesGridCell(index: Int, cols: Int, art: GridArt = GridArt.SQUARE): HomeCell {
     val across = gamesGridColumns(cols, art)
     val units = gamesGridTileUnits(art)
     return HomeCell(index, (index % across) * units, index / across, units)
 }
 
-/**
- * The rows of a [rows]-row grid at [g] to draw while it is scrolled [scroll] dp: those in its view and one either side
- * ([tileH] tall, [pitch] apart), so a library of thousands draws a handful of tiles.
- */
+/** Visible row range plus one overscan row on each side so large libraries compose only nearby tiles. */
 internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, tileH: Float, pitch: Float): IntRange {
     if (rows <= 0) return IntRange.EMPTY
     val first = floor((scroll - g.top - tileH) / pitch).toInt()
@@ -100,36 +91,24 @@ internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, t
     return first.coerceAtLeast(0)..last.coerceAtMost(rows - 1)
 }
 
-/**
- * A game list's Grid (the Games tab's and a console's) as Home's Calm grid: the selected game's name (its [place] in the list beside it), its console and its
- * one-line stats ([line]: [com.nxredux.mobile.ui.gameListHeaderLine], as List's and Minimal's headers) at the top,
- * centred on the icons' line and short of their [iconsRoom]; under it the games 2 × 2 units on Home's unit grid (4 × 2
- * for Landscape [art]: [gridLandscapeArt]'s picture), picture only, the ring on the selection and Row focus greying the other rows' art. No tools strip: the grid runs to the tab
- * row, or a console's list's hint bar. The first row rests at the top; a later one is centred in the view ([homeGridScroll], eased). Reports its games
- * across through [onColumns] (the d-pad steps by them), again for each [layoutKey]. A tap selects, a second opens; a
- * long press calls [onLongPress]; a vertical drag scrolls.
- */
 @Composable
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (Int) -> Unit, line: () -> List<InfoLine>, place: () -> String?,
     modifier: Modifier = Modifier, layoutKey: Any? = null, art: GridArt = GridArt.SQUARE,
-    console: Boolean = false,   // the Games tab's: the console in the name line's second line
-    nameShown: Boolean = true,   // the selected game's name drawn (Page title → Name; hidden, left out)
-    consoleShown: Boolean = true,   // the Games tab's console before the facts drawn (Page title → Console; hidden, left out)
-    header: Boolean = true,   // the name line at all: with everything in it hidden it goes and the grid takes its room
-    tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the grid ([TabletGameDetails]), no name line
-    onFrame: (HomeFrame) -> Unit = {},  // the body's frame as laid out: whether this page is a tablet's
+    console: Boolean = false,
+    nameShown: Boolean = true,
+    consoleShown: Boolean = true,
+    header: Boolean = true,
+    tablet: TabletGameFacts? = null,
+    onFrame: (HomeFrame) -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // The name line two lines: the name whole on the first, the stats under it ([GamesTopBlock]).
         val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(twoLineName = true, nameLine = it.nameLine && header) } ?: return@BoxWithConstraints
         LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
-        // Home's handheld placing on every screen: the top block above, no strip or dock below.
-        // The content area: to the bottom row's top, the hints over it.
         val tv = tablet != null && u.face == HomeFace.TV
         val g = remember(u, tv) {
             if (tv) homeTvListGeometry(u)
@@ -152,15 +131,10 @@ internal fun GamesGridScreen(
     }
 }
 
-/** What a tablet's details area shows for a game list's game ([TabletGameDetails]): its play stats and stored facts. */
 class TabletGameFacts(
     val info: (Listed) -> GameInfo?, val stored: (Listed) -> StoredGameInfo?, val signedIn: Boolean, val now: () -> Long,
 )
 
-/**
- * A game list's tablet details area for [entry], as Home's ([TvDetailsBlock]): its console over the name, then the genre
- * · year · publisher line, the synopsis and the three big stats. [centred]: over a Carousel's centred card.
- */
 @Composable
 internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUnits, centred: Boolean = false) {
     val stored = facts.stored(entry)
@@ -175,25 +149,15 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
     )
 }
 
-/**
- * A main menu tab's Grid (Consoles, Collections, Tools) on Home's frame: its tiles as a game list's Landscape Grid lays
- * its games (the same units, [gamesGridUnits]); Consoles' logos and Collections' names take the landscape tiles; [square]
- * tiles (Tools' icons) one fixed size on every screen, the fewest columns that fill the rows in view, the block centred
- * ([toolsGridUnits]) and, when it fits, from top to bottom too ([toolsCentred]). The mark is lit on the selection ([MenuMarkCell]). Over the
- * grid, in Home's name line, the selected one's name and its count, or a tool's place ([gridTitle]); hidden with [title]
- * off, its room kept. The grid runs to the content area's end over the bottom row. Reports its tiles across through [onColumns].
- */
 @Composable
 internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
-    titleShown: TitleShown = TitleShown.ALL,   // the tab's Page title: its name and count
+    titleShown: TitleShown = TitleShown.ALL,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // The name line goes with its Name and Count both hidden, the grid taking its room.
         val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
             ?: return@BoxWithConstraints
-        // Tools: one fixed tile size, the block centred ([toolsGridUnits]); the rest Home's landscape units.
         val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
@@ -208,12 +172,7 @@ internal fun TabGridScreen(
     }
 }
 
-/**
- * The Tools grid's units on [home]: square [TOOLS_TAB_TILE] tiles on every screen, not stretched to the width (a
- * narrow screen's few columns would grow them), [TOOL_APPS_GAP] apart, as many columns as fit ([gridFixedTools]);
- * [count] tools in the fewest columns that fill the rows in Home's content area ([toolsColumns]) clear of the bottom
- * fade, the block centred between the page insets; a tile two units wide.
- */
+/** Fixed-size square tiles for Tools, centred horizontally without stretching on narrow screens. */
 internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
     val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, TOOLS_TAB_TILE)
@@ -226,38 +185,30 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     return home.copy(cols = columns * 2, unit = (tile - TOOL_APPS_GAP) / 2, gap = TOOL_APPS_GAP, insetStart = start, insetEnd = home.w - start - blockW)
 }
 
-/** Rows of [tile] tools a [room] dp tall holds clear of its bottom fade ([TOOLS_FADE_ROOM]): a row under it reads as cut off. */
 internal fun toolsRowsFit(room: Float, tile: Float): Int =
     max(1, floor((room - TOOLS_FADE_ROOM + TOOL_APPS_GAP) / (tile + TOOL_APPS_GAP)).toInt())
 
-/** The bottom fade and the selection ring's reach under it ([homeGridScrollEnd]): a grid ending above it doesn't scroll. */
+/** Bottom fade plus selection ring overhang: rows ending above this avoid clipping or spurious scrolling. */
 private val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
 
-/**
- * The Tools grid at [g] moved down so a block of [count] tools, [across] a row, that fits its room sits centred from top
- * to bottom between the grid's top and the content area's end; a longer one keeps its top and scrolls.
- */
 internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across: Int): HomeGridGeometry {
     val rows = (count + across - 1) / across.coerceAtLeast(1)
     if (rows <= 0) return g
     val blockH = rows * u.span(2) + (rows - 1) * u.gap
     val room = g.viewBottom - g.top
     if (blockH >= room) return g
-    // Centred, but never so low that the last row reaches the bottom fade.
     val top = minOf(g.top + (room - blockH) / 2, g.viewBottom - TOOLS_FADE_ROOM - blockH)
     return g.copy(top = maxOf(g.top, top))
 }
 
-/** Whether a Consoles, Collections or Tools Grid keeps its name line: its Name or its Count shows. */
 internal fun tabGridNameLineShown(shown: TitleShown): Boolean = shown.name || shown.count
 
-/** [TabGridScreen]'s name line: the selected tile's name, then its games or a tool's place, as Home Grid's line. */
 @Composable
 private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: HomeUnits, shown: TitleShown) {
     val at = selection()
     val t = gridTitle(tiles.getOrNull(at), placeLabel(at, tiles.size)) ?: return
     val after = t.label ?: t.count?.let { gamesLabel(it) }
-    // On the page inset, in line with the tab words (the Tools block may sit further in).
+    // Align to the page inset rather than u.insetStart, which Tools centres inward.
     val inset = nxPageInset()
     Box(
         Modifier.homeNameLine(u, inset.start, inset.end),
@@ -268,12 +219,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
 }
 
 /**
- * [count] tiles [units] units wide and two tall, [across] a row, on Home's unit grid [u] placed at [g], as Home's Calm
- * grid scrolls: the first row rests at the top, a later one is centred in the view ([homeGridScroll], eased), a vertical
- * drag scrolls, and the edges fade while more is that way. Only the rows in view (and one either side) are composed.
- * [tile] draws tile i at its place ([at], taps included), [lit] while selected, [focused] while its row holds the
- * selection; [itemKey] keeps a tile's state with its item. [selection] is read through its latest value, so a caller
- * whose reader is not itself observed still moves the grid.
+ * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs).
  */
 @Composable
 internal fun UnitGridViewport(
@@ -350,10 +296,6 @@ internal fun UnitTileGrid(
     }
 }
 
-/**
- * A landscape game tile: [gridLandscapeArt]'s picture, drawn by its fit as the Carousel's Landscape card draws it, the
- * next one in the chain when one does not load; the ring or hairline as a square tile's.
- */
 @Composable
 internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
     var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
@@ -376,11 +318,6 @@ internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, 
 
 private val TILE_RADIUS = 8.dp
 
-/**
- * A game list Grid's name line, two lines under the top row ([HomeUnits.twoLineName]): the selected game's name in the
- * accent and its [place] in the list, then the console ([console]: the Games tab's; a console's list names it in its
- * title) and its stats line ([line]: achievements, details, play time), so the name keeps the first line whole.
- */
 @Composable
 private fun GamesTopBlock(
     entries: List<Listed>, selection: () -> Int, line: () -> List<InfoLine>, place: () -> String?, u: HomeUnits, console: Boolean, nameShown: Boolean, consoleShown: Boolean,
@@ -393,12 +330,10 @@ private fun GamesTopBlock(
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // A row goes only with all of it hidden; a hidden part of a row that stays leaves no gap.
         Column {
             val placed = place()
             if (nameShown || placed != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
-                // At the name's size, so the line sits level, after the separator dot.
                 placed?.let {
                     HomeNameText((if (nameShown) INFO_SEPARATOR else "") + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                 }
@@ -406,7 +341,6 @@ private fun GamesTopBlock(
             val facts = line()
             val consoleDrawn = console && consoleShown
             if (consoleDrawn || facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                // The console, then the stats after the separator dot, as the stats' own segments are parted.
                 if (consoleDrawn) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
                     fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false,

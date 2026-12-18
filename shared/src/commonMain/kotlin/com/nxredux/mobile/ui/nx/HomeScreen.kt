@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,10 +28,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,21 +131,13 @@ internal fun HomePageShell(
     }
 }
 
-/** Grid Home's hero name over the tiles' names, sp. */
 internal const val HOME_HERO_NAME_PLUS = 4f
 
-/** A Home card's frame: rounded as the tiles, on the background, with the subtle edge that keeps its shape off a dark picture. */
 private fun Modifier.homeCardFrame(colors: NxColors): Modifier {
     val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     return clip(shape).background(colors.background).border(NX_DRAIN_EDGE, colors.inkEdge, shape)
 }
 
-/**
- * A fresh install's only card: an abstract picture in the accent's palette ([abstractAccentArtUrl]; Crop, through the one
- * image loader), the NX mark in front of it (centred, the drawn mark 60% of the card's [cardH], [HOME_MARK_ALPHA] of the
- * ink), then "Pick a game" over grey "Nothing played yet" with a soft shadow so they read on any palette. As Continue,
- * no ring: selected, the picture in colour; not, grey ([nxDrain]).
- */
 @Composable
 internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
@@ -159,8 +148,8 @@ internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: M
             InView { AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().nxDrain(litness)) }
             Image(
                 painterResource(homePickMark), contentDescription = null, contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(colors.listText.copy(alpha = HOME_MARK_ALPHA)),   // role: the Pick card's watermark mark
-                // Wider than a narrow card is fine: the mark itself is 41% of the box, and the card clips the rest.
+                colorFilter = ColorFilter.tint(colors.listText.copy(alpha = HOME_MARK_ALPHA)),   // role: Pick card watermark mark
+                // Mark occupies 41% of the box, so exceeding a narrow card width is clipped cleanly.
                 modifier = Modifier.requiredSize(homeMarkBox(cardH).dp),
             )
             PickText(portrait)
@@ -171,37 +160,19 @@ internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: M
 @Composable
 private fun PickText(portrait: Boolean) {
     val colors = LocalNxColors.current
-    val shadow = Shadow(Color.Black.copy(alpha = PICK_TEXT_SHADOW_ALPHA), Offset(0f, 1f), 8f)   // role: a text shadow
+    val font = LocalNxFont.current
+    val shadow = Shadow(Color.Black.copy(alpha = PICK_TEXT_SHADOW_ALPHA), Offset(0f, 1f), 8f)   // role: Pick card text shadow
+    @Composable fun line(text: String, color: Color, sizeSp: Float, lineSp: Float) = Text(
+        text, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = sizeSp.sp, lineHeight = lineSp.sp, textAlign = TextAlign.Center, shadow = shadow),
+    )
     Column(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HomeText(PICK_A_GAME, colors.listText, if (portrait) 20f else 24f, if (portrait) 24f else 29f, maxLines = 1, align = TextAlign.Center, shadow = shadow)
-        HomeText(NOTHING_PLAYED, colors.hint, if (portrait) 12f else 14f, if (portrait) 16f else 18f, maxLines = 1, align = TextAlign.Center, shadow = shadow)
+        line(PICK_A_GAME, colors.listText, if (portrait) 20f else 24f, if (portrait) 24f else 29f)
+        line(NOTHING_PLAYED, colors.hint, if (portrait) 12f else 14f, if (portrait) 16f else 18f)
     }
 }
 
-/** The Pick card text's shadow: black at this alpha, 1 px down, 8 px blur; soft, just enough to lift it off a light palette. */
 private const val PICK_TEXT_SHADOW_ALPHA = 0.6f
-
-@Composable
-private fun HomeText(
-    text: String, color: Color, sizeSp: Float, lineSp: Float, maxLines: Int,
-    modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, balanced: Boolean = false, shadow: Shadow? = null,
-) = HomeText(AnnotatedString(text), color, sizeSp, lineSp, maxLines, modifier, align, balanced, shadow = shadow)
-
-/** Home's text: [sizeSp] on [lineSp] line boxes; text past [maxLines] ellipsizes. */
-@Composable
-private fun HomeText(
-    text: AnnotatedString, color: Color, sizeSp: Float, lineSp: Float, maxLines: Int,
-    modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, balanced: Boolean = false,
-    inlineContent: Map<String, InlineTextContent> = emptyMap(), shadow: Shadow? = null,
-) {
-    Text(
-        text, modifier, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = inlineContent,
-        style = TextStyle(
-            fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = sizeSp.sp, lineHeight = lineSp.sp,
-            textAlign = align, lineBreak = if (balanced) LineBreak.Heading else LineBreak.Unspecified, shadow = shadow,
-        ),
-    )
-}

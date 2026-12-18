@@ -33,31 +33,17 @@ import com.nxredux.mobile.shared.res.nav_icon_search
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-/** The device has a touchscreen ([rememberHasTouchscreen]); App provides it. A game list's title icons follow it. */
 val LocalHasTouchscreen = compositionLocalOf { false }
 
-/** Each icon's tap target: the tab row's height, so the whole row height takes the tap. */
 private val TOP_ICON_TARGET = MENU_TAB_ROW_HEIGHT
-
-/** The drawn icon inside its target. */
 private val TOP_ICON_SIZE = 22.dp
-
-/** The Layout icon's width over the art icons' side. */
 private const val LAYOUT_ICON_WIDEN = 1.3f
 
-/** How far the drawn icon sits inside its target's edge: the gutter takes this back so the icon ends on it. */
+/** Inset between the tap target edge and drawn icon so the icon aligns flush with the page gutter. */
 internal val TOP_ICON_INSET = (TOP_ICON_TARGET - TOP_ICON_SIZE) / 2
 
-/**
- * One icon at a title's right: [art], [description] (also its accessibility label), [lit] (a toggle that is on);
- * [glyph] drawn in [art]'s place (the Layout icon showing the layout in use).
- */
 data class TopIconAction(val art: DrawableResource, val description: String, val lit: Boolean = false, val glyph: LayoutGlyphSpec? = null, val onClick: () -> Unit)
 
-/**
- * The page's icons (Recent, Search and the like, [HintTouch.Icon]) at the top right: the main menu's icon row or a
- * game list's title. In the unselected tab words' [NxColors.inkDim]; a lit one in the full ink.
- */
 @Composable
 fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier, scrim: Boolean = false) {
     if (actions.isEmpty()) return
@@ -68,24 +54,18 @@ fun NxTopIcons(actions: List<TopIconAction>, modifier: Modifier = Modifier, scri
     ) { actions.forEach { TopIcon(it) } }
 }
 
-/**
- * [scrim]: rows that scroll on up under the icons (an untitled List's or Minimal's) would cross them, so the icons sit on
- * the ground colour, solid behind them and fading out on every side but the right, which runs past the screen's edge:
- * in from their left over [TOP_ICONS_SCRIM_FADE] and down over [TOP_ICONS_SCRIM_FADE_DOWN], so a passing name dims
- * rather than stops and no edge shows.
- */
+/** Soft background scrim behind top icons so scrolling untitled List/Minimal rows fade cleanly behind them. */
 private fun Modifier.topIconsScrim(ground: Color): Modifier = drawBehind {
     val fade = TOP_ICONS_SCRIM_FADE.toPx()
     val left = -fade
     val right = size.width + TOP_ICONS_SCRIM_END.toPx()
     val top = -TOP_ICONS_SCRIM_UP.toPx()
     val bottom = size.height + TOP_ICONS_SCRIM_FADE_DOWN.toPx()
-    val solid = ground.copy(alpha = TOP_ICONS_SCRIM_ALPHA)   // role: the top icons' scrim over names passing under them
+    val solid = ground.copy(alpha = TOP_ICONS_SCRIM_ALPHA)   // role: top icons scrim over scrolling rows
     val box = Size(right - left, bottom - top)
     drawIntoCanvas { canvas ->
         canvas.saveLayer(Rect(left, top, right, bottom), Paint())
         drawRect(Brush.horizontalGradient(0f to Color.Transparent, fade / box.width to solid, 1f to solid, startX = left, endX = right), Offset(left, top), box)
-        // The bottom edge fades out: kept whole down to the icons' row's end, clear at [bottom].
         drawRect(
             Brush.verticalGradient(0f to Color.Black, (size.height - top) / box.height to Color.Black, 1f to Color.Transparent, startY = top, endY = bottom),
             Offset(left, top), box, blendMode = BlendMode.DstIn,
@@ -95,7 +75,6 @@ private fun Modifier.topIconsScrim(ground: Color): Modifier = drawBehind {
 }
 
 private val TOP_ICONS_SCRIM_FADE = 32.dp
-/** How far the scrim reaches past the icons' row: to the screen's right edge, over its top, and its fade under it. */
 private val TOP_ICONS_SCRIM_END = 64.dp
 private val TOP_ICONS_SCRIM_UP = 16.dp
 private val TOP_ICONS_SCRIM_FADE_DOWN = 24.dp
@@ -106,7 +85,7 @@ private fun TopIcon(action: TopIconAction) {
     Box(Modifier.size(TOP_ICON_TARGET).clip(CircleShape).nxPress(action.onClick), contentAlignment = Alignment.Center) {
         val ink = LocalNxColors.current.let { if (action.lit) it.main else it.inkDim }
         if (action.glyph != null) {
-            // wider than the art icons: the glyph is a landscape drawing, and at their square size it reads too small
+            // Landscape glyph needs extra width to visually match the square icons.
             LayoutGlyph(action.glyph, ink, Modifier.size(TOP_ICON_SIZE * LAYOUT_ICON_WIDEN, TOP_ICON_SIZE).semantics { contentDescription = action.description })
         } else {
             Image(

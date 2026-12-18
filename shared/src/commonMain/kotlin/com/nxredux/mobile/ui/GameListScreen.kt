@@ -108,67 +108,62 @@ internal fun tagLine(listed: Listed): String? =
 internal fun listShowsConsoleTag(source: ListSource): Boolean = source == ListSource.Hidden || source is ListSource.Search
 
 /**
- * A game list under its [title] (the console's or collection's name, grey), where the main menu has its tab row. The
- * selection-dependent inputs ([selectedIndex], [canResume], [canOpen], [info]) are lambdas read only where
- * they show (the row or list, the caption, the header, the hints), so a selection change recomposes those alone.
+ * Game list screen (Games tab, console/collection lists, search, and hidden list).
+ * Selection-dependent inputs are lambdas read only at leaf scopes to avoid full-screen recomposition.
  */
 @Composable
 fun GameListScreen(
     title: String, entries: List<Listed>, selectedIndex: () -> Int,
     canResume: () -> Boolean = { false }, menuAvailable: Boolean = false, canOpen: () -> Boolean = { true }, openLabel: String = "Open",
-    canNetplay: () -> Boolean = { false },   // the selected game has Netplay here: Y opens its sheet
+    canNetplay: () -> Boolean = { false },
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
     showTag: Boolean = false,
-    consoleList: Boolean = false,   // a console's list ([GameListFrame])
-    emptyText: String? = null,            // shown centred when [entries] is empty (a search with no matches)
-    info: () -> List<InfoLine> = { emptyList() },   // the selected game's info (gameInfoLines): Carousel's and Backdrop's caption, the header's fallback
-    style: MenuStyle = MenuStyle.LIST,    // the game list style
-    orientation: MenuOrientation = MenuOrientation.HORIZONTAL,   // the game list orientation (Carousel / Backdrop: Vertical is the stack)
-    alignment: VerticalListAlignment = VerticalListAlignment.LEFT,   // Vertical: the stack's side (Layouts → Vertical alignment)
-    onGridLayout: (Int) -> Unit = {},   // a Grid reports its column count
-    onPageRows: ((Int) -> Unit)? = null,   // a List, Minimal or vertical stack reports the items one screen shows (LEFT / RIGHT page)
-    layoutKey: Any? = null,               // the list laid out (its source): a Grid re-reports its columns, a Carousel / Backdrop row snaps, for each
-    artBox: Boolean = false,   // Layouts → List art is a boxed picture: the names stop short of it
-    carouselArt: CarouselArt = CarouselArt.DEFAULT,   // Layouts → Art type: a Carousel's cards or cut-outs
-    gridArt: GridArt = GridArt.DEFAULT,   // Layouts → the Grid's Art type: square or landscape tiles
-    onSearch: (() -> Unit)? = null,       // the list can be searched: the Search icon (touchscreens)
-    onLayout: (() -> Unit)? = null,       // the Layout icon (touchscreens), opening its dropdown
-    layoutOpen: Boolean = false,          // the dropdown is open: its icon lit
-    layoutGlyph: LayoutGlyphSpec? = null, // the layout in use, drawn as the Layout icon
-    onPanel: (() -> Unit)? = null, // the panel's icon (touchscreens) and X's hint: the Details panel
-    panelOn: () -> Boolean = { true },   // [onPanel]'s icon, hint and caption tap show on the highlighted game; read where they show
-    panelOpen: Boolean = false,    // the panel is open: its icon lit
-    panelDual: Boolean = false,           // two screens: the panel holds the achievements alone, its X hint and icon named so ([panelLabel])
-    headerInfo: (() -> List<InfoLine>)? = null,   // the selected game's one line under the title ([gameListHeaderLine])
-    captionLayoutInfo: (() -> List<InfoLine>)? = null,   // the selected game's lines a row's card is placed by ([captionLayoutInfo])
-    synopsis: () -> String? = { null },   // the selected game's synopsis, for a vertical stack's caption ([StackCaption])
-    tablet: TabletGameFacts? = null,   // a tablet: Home's details area over the Grid and the Carousel ([TabletGameDetails])
-    onFrame: (HomeFrame) -> Unit = {},   // the Grid's or Carousel's body frame as laid out: whether this page is a tablet's
-    minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
-    jumpHint: Boolean = false,            // the Games tab: L2 Jump leads the hints
-    // The Games tab: the main menu's bottom row in the hint bar's place, given the hints ([GameListFrame]'s tabRow).
+    consoleList: Boolean = false,
+    emptyText: String? = null,
+    info: () -> List<InfoLine> = { emptyList() },
+    style: MenuStyle = MenuStyle.LIST,
+    orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
+    alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
+    onGridLayout: (Int) -> Unit = {},
+    onPageRows: ((Int) -> Unit)? = null,
+    layoutKey: Any? = null,
+    artBox: Boolean = false,
+    carouselArt: CarouselArt = CarouselArt.DEFAULT,
+    gridArt: GridArt = GridArt.DEFAULT,
+    onSearch: (() -> Unit)? = null,
+    onLayout: (() -> Unit)? = null,
+    layoutOpen: Boolean = false,
+    layoutGlyph: LayoutGlyphSpec? = null,
+    onPanel: (() -> Unit)? = null,
+    panelOn: () -> Boolean = { true },
+    panelOpen: Boolean = false,
+    panelDual: Boolean = false,
+    headerInfo: (() -> List<InfoLine>)? = null,
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,
+    synopsis: () -> String? = { null },
+    tablet: TabletGameFacts? = null,
+    onFrame: (HomeFrame) -> Unit = {},
+    minimalOpening: MinimalOpening? = null,
+    jumpHint: Boolean = false,
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,
-    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line ([MenuTopRow])
-    onKidsLock: (() -> Unit)? = null,     // the Games tab in a Kids play window: the lock icon, as the main menu's
-    titleFor: (() -> String)? = null,     // the Games tab: its title as it is now (the highlighted game's console), read where drawn
+    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,
+    onKidsLock: (() -> Unit)? = null,
+    titleFor: (() -> String)? = null,
 ) {
     val index = rememberUpdatedState(selectedIndex)
     val resume = rememberUpdatedState(canResume)
     val open = rememberUpdatedState(canOpen)
     val netplay = rememberUpdatedState(canNetplay)
     val panel = rememberUpdatedState(panelOn)
-    val panelLatest = remember { { panel.value() } }   // one lambda for every recomposition, reading the latest [panelOn]
-    val netplayHint = LocalLauncherChrome.current.netplayHint   // Layouts → Netplay hint (hidden, the menu leads with Netplay)
-    // Equal hints keep one list, so the hint bar recomposes only when they change (A Resume or Open, showing or not).
+    val panelLatest = remember { { panel.value() } }
+    val netplayHint = LocalLauncherChrome.current.netplayHint
     val panelHint = onPanel != null
     val hints = remember(menuAvailable, openLabel, netplayHint, panelHint, jumpHint, panelDual) {
         derivedStateOf(structuralEqualityPolicy()) {
             gameListHints(menuAvailable, panelHint && panel.value(), netplayHint && netplay.value(), open.value(), resume.value(), openLabel, jumpHint, panelLabel(panelDual))
         }
     }
-    // Every row launches a game (or, Hidden, unhides one): tap to highlight, tap again to act ([LocalNxTapOpens]) in
-    // every style, so a stray tap never plays. Its context menu and dialogs sit outside this and open on one tap.
     CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) {
         GameListFrame(
             title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, carouselArt), orientation = orientation, alignment = alignment, consoleList = consoleList,
@@ -190,7 +185,6 @@ fun GameListScreen(
                 val countShown = games.count
                 GamesGridScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
-                    // A console or collection list has the place in its top row, after the title: not again here.
                     { if (tabRow != null && countShown) placeLabel(index.value(), entries.size) else null },
                     layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = games.name, consoleShown = games.console,
                     header = gamesHeaderShown(tabRow != null, games, LocalLauncherChrome.current.toggles.games), tablet = tablet, onFrame = onFrame,
@@ -235,59 +229,49 @@ internal fun gamesTabHintCandidates(offered: List<Hint>, pushed: Boolean = false
     GAMES_TAB_HINT_PRIORITY.mapNotNull { b -> offered.firstOrNull { it.button == b } }.take(GAMES_TAB_MAX_HINTS) +
         if (pushed) listOf(Hint(NxButton.B, "Back")) else emptyList()
 
-/**
- * A game list's page on Home's frame, in its [style]: the body of [GameListScreen]. A console list's [title] and icons
- * are in the top row ([MenuTopRow]), its hint bar over the bottom row. The Games tab ([tabRow]) has the tab words
- * ([topTabs]) there instead, the highlighted game's console ([titleFor]) over a Carousel's or Backdrop's name, and the main menu's bottom row
- * (given the [hints]). The style's items are built only for the style shown, once per [dataKey]: [gridTiles] (Carousel), [homeGrid] (Grid), [backdropGames] (Backdrop's games row), [listRows] (List; App draws the selected
- * game's screenshot behind it) and [minimalRows] (Minimal: the names alone, on plain black).
- */
 @Composable
 internal fun GameListFrame(
     title: String, style: MenuStyle, hints: State<List<Hint>>, selectedIndex: () -> Int, dataKey: Any?,
     gridTiles: () -> List<GridTile>, backdropGames: () -> List<BackdropGame>,
     listRows: () -> List<NxRow>, captionTitle: () -> String?, minimalRows: () -> List<NxRow> = listRows,
-    captionBadge: () -> String? = { null },   // a pill after the caption's name: the selected game's badge
+    captionBadge: () -> String? = { null },
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
     onHint: ((NxButton) -> Unit)? = null, onLongPress: ((Int) -> Unit)? = null,
-    consoleList: Boolean = false,   // a console's list: its title follows the Games page's Console ([LayoutToggles.listTitle])
+    consoleList: Boolean = false,
     info: () -> List<InfoLine> = { emptyList() },
     onPageRows: ((Int) -> Unit)? = null,
     layoutKey: Any? = null,
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
-    emptyText: String? = null,            // centred over the page (a list with no rows: a search's "No results")
-    artBox: Boolean = false,   // List: a boxed List art on the right, the names stopping short of it
-    recentIcon: Boolean = true,   // false inside Recent itself: no Recent icon on touch
-    onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,   // a game list's Search and Layout icons
-    layoutGlyph: LayoutGlyphSpec? = null,   // the layout in use, drawn as the Layout icon
-    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,   // and its icon
-    panelOn: () -> Boolean = { true },   // [onPanel]'s icon and caption tap show on the highlighted game
-    minimalOpening: MinimalOpening? = null,   // Minimal: this list's selected row opening as a folder: the others fade
-    tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,   // the Games tab: the main menu's bottom row, no hint bar
-    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,   // the Games tab: the tab words on the top line
-    onKidsLock: (() -> Unit)? = null,   // the Games tab: the main menu's lock icon (a Kids play window)
-    titleFor: (() -> String)? = null,   // the Games tab: [title] as it is now, read only where it is drawn
-    placeOf: () -> String? = { null },   // the selected game's place in the list ([placeLabel]), after the title; read only where drawn
-    panelDual: Boolean = false,   // two screens: the panel's icon is the trophy ([gameListTitleIcons])
-    headerInfo: (() -> List<InfoLine>)? = null,   // the header's line under the title; null: [info] as it is
-    captionLayoutInfo: (() -> List<InfoLine>)? = null,   // a horizontal row's: the lines its card is placed by; null: [info]
+    emptyText: String? = null,
+    artBox: Boolean = false,
+    recentIcon: Boolean = true,
+    onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
+    layoutGlyph: LayoutGlyphSpec? = null,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
+    panelOn: () -> Boolean = { true },
+    minimalOpening: MinimalOpening? = null,
+    tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,
+    topTabs: (@Composable (iconCount: Int) -> Unit)? = null,
+    onKidsLock: (() -> Unit)? = null,
+    titleFor: (() -> String)? = null,
+    placeOf: () -> String? = { null },
+    panelDual: Boolean = false,
+    headerInfo: (() -> List<InfoLine>)? = null,
+    captionLayoutInfo: (() -> List<InfoLine>)? = null,
     synopsis: () -> String? = { null },
     tablet: TabletGameFacts? = null,
     onFrame: (HomeFrame) -> Unit = {},
     entryAt: (Int) -> Listed? = { null },
-    homeGrid: (@Composable () -> Unit)? = null,   // the Grid, Home's
-    cardAspect: Float = 1f,   // a Carousel's card shape ([carouselCardAspect])
+    homeGrid: (@Composable () -> Unit)? = null,
+    cardAspect: Float = 1f,
 ) {
     val chrome = LocalLauncherChrome.current
     val tabbed = tabRow != null
     val titleOf = remember(title, titleFor) { titleFor ?: { title } }
-    // The list's title in the top row ([LayoutToggles.listTitle]), each part hidden keeping its room; the selected
-    // game's name follows the Games page's Name.
     val titleShown = chrome.toggles.listTitle(consoleList)
     val gameTitle = chrome.toggles.title(TitlePage.GAMES)
     val gameNameShown = gameTitle.name
-    // Read only where drawn, and rebuilt only when the panel's icon or a hint's own icon comes or goes, not on every step.
     val touch = touchOnly()
     val touchscreen = LocalHasTouchscreen.current
     val panelNow = remember(panelOn) { derivedStateOf(structuralEqualityPolicy()) { panelOn() } }
@@ -304,26 +288,18 @@ internal fun GameListFrame(
             )
         }
     }
-    // Read only inside [WithHints], so a change of hints recomposes the bar's holder, not this page.
     val barHints = { hints.value }
-    // The selected game's name and info open the Details panel too, as its icon does (Carousel, Backdrop).
     val captionTap = remember(onPanel, panelNow) { derivedStateOf { onPanel?.takeIf { panelNow.value } } }
-    // Minimal: the selected name as last laid out (where B's morph lands), and this page's box (a morph's flight's).
     val minimalSelected = remember { MinimalSelected() }
     val pageBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    // A Minimal list come in by a folder's morph: the last page's selected name flies into this title as the names rise in.
     val minimalPage = LocalMinimalPage.current
     val flight = remember { minimalPage?.morph?.name.takeIf { style == MenuStyle.MINIMAL && minimalPage?.arriving(NavMotion.MINIMAL_FORWARD, "flight") == true } }
     val flown = remember { Animatable(if (flight != null) 0f else 1f) }
     LaunchedEffect(flown) { if (flown.value < 1f) flown.animateTo(1f, tween(MINIMAL_MORPH_MS, easing = MinimalMorphEasing)) }
     val titleText = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    // No name shown: B has none to drop back, not an older list's.
     if (!titleShown.name) SideEffect { if (minimalPage?.live?.value == true) minimalPage.morph.title = null }
-    // The hint bar as the main menu's tab row: on the page inset both sides, the tab row's height.
     val inset = nxPageInset()
     val bottomHints = !(chrome.emptyBarRoom || chrome.noBar)
-    // The top row, dropped with nothing in it ([LayoutToggles.topRowShown]): the tab words or name on the Games tab, a
-    // console list's title, an icon.
     val topRow = chrome.toggles.let { t ->
         t.topRowShown(
             words = if (tabbed) t.tabWords || t.tabName else titleShown.name || titleShown.count,
@@ -430,25 +406,15 @@ private fun BoxScope.TitleIcons(titleIcons: State<List<TopIconAction>>) = MenuTo
 @Composable
 private fun WithIconCount(titleIcons: State<List<TopIconAction>>, content: @Composable (Int) -> Unit) = content(titleIcons.value.size)
 
-/** [content] given the hints as they are now ([hints] read here), so a change of hints recomposes only this. */
 @Composable
 private fun WithHints(hints: () -> List<Hint>, content: @Composable (List<Hint>) -> Unit) = content(hints())
 
-/**
- * The Games tab's console over a Carousel's or Backdrop's name ([GameCaption.over]): none off the tab or with the Games
- * page's Console hidden.
- */
 private fun consoleOver(tabbed: Boolean, titleOf: () -> String, shown: Boolean): (() -> String?)? =
     if (!tabbed || !shown) null else titleOf
 
-/** [content] given the title as it is now ([titleOf] read here), so a title that follows the selection recomposes only this. */
 @Composable
 private fun WithTitle(titleOf: () -> String, content: @Composable (String) -> Unit) = content(titleOf())
 
-/**
- * The selected game's place after a game list's title ("   3 / 15", the hint grey), never cut. Read here, not by the page,
- * so a selection move recomposes this text alone; hidden until a Minimal morph's title has [landed].
- */
 @Composable
 private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, lead: Boolean, landed: () -> Boolean) {
     val place = placeOf() ?: return
@@ -458,25 +424,14 @@ private fun TitlePlace(placeOf: () -> String?, titleStyle: TextStyle, lead: Bool
     )
 }
 
-/** The px a bottom row [rowPx] tall takes from the page above it: [roomPx], or its own height without one. */
 internal fun bottomRowRoomPx(rowPx: Int, roomPx: Int?): Int = roomPx ?: rowPx
 
-/**
- * A bottom row laid out [room] tall ([bottomRowRoomPx]; null: its own height), held to the page's bottom: what stands
- * higher draws into the page above, so its words stay put whatever the room.
- */
 internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
     val p = m.measure(c)
     val h = bottomRowRoomPx(p.height, room?.roundToPx())
     layout(p.width, h) { p.place(0, h - p.height) }
 }
 
-/**
- * A game list's Carousel or Backdrop row on Home's frame, as Carousel Home's: in the content area from the top row's foot
- * to the bottom row's top (the [body]'s modifier), the bottom row's ground under the hints; [over] (the Games tab's
- * console) over the caption's name; the info in as many rows as the box keeps (one, the Grid name line's, on a
- * handheld-sized screen) and the synopsis where it has room ([gameSynopsisLines]).
- */
 @Composable
 private fun ColumnScope.FramedRow(
     over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, nameShown: Boolean,
@@ -487,26 +442,19 @@ private fun ColumnScope.FramedRow(
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
-        // A tablet: Home's details area over the row, the row in the grid's room, no caption under it.
         val tv = tablet != null && u.face == HomeFace.TV
         CompositionLocalProvider(
             LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty),
             LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u, hasTools = false),
         ) {
-            body(
-                if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u, hasTools = false),
-            )
+            body(if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u, hasTools = false))
         }
         CarouselGrounds(u, hasTools = false, vertical && !tv, index, count)
         if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet, u) }
     }
 }
 
-/**
- * A game list header's one line under the title, of the selected game's [facts] as its page shows them
- * ([shownInfo]): the first element the game has, in the order Play time, Details (the genre with "<year> ·
- * <publisher>"), Achievements (the count with its next goal); none with nothing on.
- */
+/** Picks the first non-empty group for the one-line header: Play time, then Details, then Achievements. */
 internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     val time = facts.filter { it.kind == InfoKind.TIME }
     val details = facts.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
@@ -514,72 +462,34 @@ internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     return time.ifEmpty { details }.ifEmpty { ra }
 }
 
-/**
- * A game list header's line ([gameListHeaderLine]) for [game] (none: no line), from the list's [gameInfo] and [meta]
- * as the page's Info group [shown] lets them. Every list with that header uses it, the Game Switcher's too.
- */
 internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
     game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
 
-/**
- * Whether a game list's Grid keeps its header: anything in it may show — the game's name, on the Games tab ([tab]) its
- * place and console, or one of the facts line's Info elements. The settings decide, never the game, so the grid never
- * jumps as the selection moves.
- */
 internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
     title.name || tab && (title.count || title.console) || info.details || info.achievements || info.playTime
 
-/**
- * Whether the settings leave a game list's Carousel or Backdrop caption nothing to draw: the game's name, on the Games
- * tab ([tab]) its console, and every Info element a caption draws off. The settings decide, never the game, so the
- * card never jumps as the selection moves; empty, the card is centred as with no caption.
- */
 internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
     !title.name && !(tab && title.console) && !info.details && !info.achievements && !info.playTime && !info.description
 
-/** A game list's chrome on two screens ([dual]): every Info element off, since the top screen shows the selected game's stats. */
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
     if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)) else chrome
 
-/**
- * Whether a game list shows the panel's icon: where it is [available] ([gameListPanelIconAvailable]) and, on two
- * screens ([dual]), only while the highlighted game ([info]) has a set, as the top screen's achievements block.
- */
 internal fun gameListPanelIcon(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))
 
-/**
- * Whether the panel's icon may show on the highlighted game ([gameListPanelIcon]): the panel is [offered] for it
- * ([panelOffered]: achievements to show or its details) and Layouts → Details panel is [panelShown].
- */
 internal fun gameListPanelIconAvailable(offered: Boolean, panelShown: Boolean): Boolean = offered && panelShown
 
-/** Which of a game list's Search and Layout icons it offers ([gameListIcons]). */
 internal data class GameListIcons(val search: Boolean, val layout: Boolean)
 
-/**
- * A game list's Search icon: its own search where its [source] can be searched; on the Games tab ([tab]) START's global
- * search, while there are games to search ([canSearch]). Its Layout icon: with Layouts → Layout options on ([layoutOptions]).
- */
 internal fun gameListIcons(source: ListSource, tab: Boolean, canSearch: Boolean, layoutOptions: Boolean): GameListIcons =
     GameListIcons(search = if (tab) canSearch else source.searchable, layout = layoutOptions)
 
-/**
- * The Games tab's title: the highlighted game's ([index] in [entries]) console, as that console's own list is titled
- * ([ListSource.title]: a merged console's shared display name, "Android" for Android games); a system with no name, its tag as
- * the List's console line shows it ([tagLine]); "Games" with no game highlighted.
- */
 internal fun gamesTabTitle(entries: List<Listed>, index: Int): String {
     val system = entries.getOrNull(index)?.system ?: return ListSource.AllGames.title
     return ListSource.Console(system).title.ifBlank { CoreRegistry.handheldTag(system.tag) }
 }
 
-/**
- * Screens shorter than this, dp, are pad handhelds: Recent, Search and the panel have their buttons there, so a game
- * list's title keeps the row's width and only the Layout icon stays.
- */
 internal const val SMALL_SCREEN_MAX_H = 360f
 
-/** Whether the window is a small screen ([SMALL_SCREEN_MAX_H]). */
 @Composable
 internal fun smallScreen(): Boolean {
     val px = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height

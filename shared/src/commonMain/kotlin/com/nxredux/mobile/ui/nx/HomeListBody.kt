@@ -52,34 +52,13 @@ import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
 
-/*
- * A main menu List's rows (List Home, and the Consoles, Collections and Tools tabs in the List style): one continuous
- * list, every row one line at the same pitch. Every name starts [nxListInset] inside the selected pill's edge, the
- * pill's edge on the gutter. Unselected names are the ink at 70% ([NxColors.inkName]); the selected row is the only accent thing: the accent pill,
- * black text. A row's tag sits after its name (a Home game's reason, [homeListRows]: Continue, New or Not started; a
- * console's tag where two share a name). On Home the selected game's facts (its Info group) are a line under the stats
- * ([HomeFactsLine]). A list shorter than its band sits on the band's bottom; a longer one fills it, the selection moving freely until it reaches the second
- * row from an edge ([homeListScrollUniform]), the edges fading where more is that way ([nxScrollFade]).
- */
-
-/** The facts line's crossfade ([HomeFactsLine]). */
 private const val HOME_LIST_CAPTION_MS = 120
-
-/** List Home's row pitch. */
 private val HOME_LIST_PITCH = 36.dp
-
-
-/** The tag's gap after its name. */
 private val HOME_LIST_TAG_GAP = 12.dp
-
-/** The selected row's tag: the pill's text colour at these. */
-private const val HOME_LIST_TEXT_ON_PILL = 0.70f   // role: List Home's tag word on the accent
+private const val HOME_LIST_TEXT_ON_PILL = 0.70f
 
 /**
- * The scroll (px from the content's top) that keeps [margin] rows past row [selected] in view, and at least [clear] px
- * past it either way (rows can be shorter than a fade), from the [current] scroll: unchanged while they show, else the
- * least move that brings them in; centred when the [viewport] (the list's px) is too short for that. Over [count] rows
- * all [pitch] px tall, by arithmetic. Clamped to the content, where no fade shows.
+ * Scroll offset keeping [margin] rows and at least [clear] px past [selected] visible, or centred if the viewport is shorter.
  */
 internal fun homeListScrollUniform(count: Int, pitch: Int, selected: Int, viewport: Int, current: Int, margin: Int, clear: Int = 0): Int {
     if (count <= 0) return 0
@@ -92,7 +71,6 @@ internal fun homeListScrollUniform(count: Int, pitch: Int, selected: Int, viewpo
     return s.coerceIn(0, max)
 }
 
-/** The row and px into it at scroll [s] over [count] rows all [pitch] px tall. */
 internal fun homeListAnchorUniform(count: Int, pitch: Int, s: Int): Pair<Int, Int> {
     if (count <= 0) return 0 to 0
     val i = (s / maxOf(1, pitch)).coerceIn(0, count - 1)
@@ -177,7 +155,6 @@ internal fun MainListBody(
                     ) {
                         NameAndTag(
                             name = {
-                                // A game list's subtitle or tag line after the name, muted and smaller ([NxRow.secondary]).
                                 val label = name.secondary?.let { sec ->
                                     buildAnnotatedString {
                                         append(name.label); append("  ")
@@ -199,11 +176,7 @@ internal fun MainListBody(
     }
 }
 
-/**
- * Keeps [MainListBody]'s selection clear of the fade, a row beyond it in view, scrolling [state] over [count] rows
- * [pitchPx] tall in a [viewport] px window. Its own scope, so reading [selection] for the scroll recomposes this and
- * not the list around it. The first placement is instant, later moves animate.
- */
+/** Isolated scope so observing [selection] for scroll updates does not recompose the surrounding list. */
 @Composable
 private fun MainListFollow(state: LazyListState, selection: () -> Int, count: Int, pitchPx: Int, viewport: Int, clearPx: Int) {
     val sel = selection()
@@ -220,10 +193,7 @@ private fun MainListFollow(state: LazyListState, selection: () -> Int, count: In
     }
 }
 
-/**
- * [name] (a Text reporting its layout) with [tag] [HOME_LIST_TAG_GAP] after its visible end: the tag is measured
- * first and the name ellipsizes in what is left, so the tag follows the last letter (or the ellipsis), never a fixed x.
- */
+/** Measures [tag] first so [name] ellipsizes in the remaining width and [tag] sits right after the rendered text end. */
 @Composable
 private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, tag: (@Composable () -> Unit)?) {
     val end = remember { FloatArray(1) }
@@ -242,14 +212,10 @@ private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, t
     }
 }
 
-/**
- * A game's reason tag, [HOME_LIST_TAG_GAP] after its name: its word in a thin outlined pill, no fill, the outline and
- * the word in inkDim; on the accent pill, both dark.
- */
 @Composable
 private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
     val colors = LocalNxColors.current
-    val ink = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim   // role: the tag word on the accent
+    val ink = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim   // role: tag on accent pill
     Text(
         tag, color = ink, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
         modifier = Modifier.border(HOME_LIST_TAG_LINE, ink, RoundedCornerShape(percent = 50)).padding(horizontal = HOME_LIST_TAG_PAD_X, vertical = HOME_LIST_TAG_PAD_Y),
@@ -260,13 +226,8 @@ private val HOME_LIST_TAG_LINE = 1.dp
 private val HOME_LIST_TAG_PAD_X = 8.dp
 private val HOME_LIST_TAG_PAD_Y = 1.dp
 
-/** One run of List Home's facts line ([homeCaptionParts]): a value, a label (a separator too), the trophy, the clock or a [genre] pill. */
 internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)
 
-/**
- * The facts [lines] as the top stats read: values (the play time, "0 of 92", the next goal's name) apart from their
- * labels ("Next:"), the trophy before the count, the clock before the play time, segments parted by the separator dot.
- */
 internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildList {
     lines.forEachIndexed { i, line ->
         if (i > 0) add(CaptionPart(INFO_SEPARATOR, value = false))
@@ -295,19 +256,13 @@ internal fun homeCaptionParts(lines: List<InfoLine>): List<CaptionPart> = buildL
 
 private const val NEXT_PREFIX = "Next: "
 
-/**
- * The selected game's facts: one line in [modifier]'s box at [size], left-aligned, as the stats above it read (values
- * in the ink, labels, the dot and the trophy in their grey: [homeCaptionParts]), ellipsized; a new selection's
- * crossfades in over [HOME_LIST_CAPTION_MS]. Never moves; an app or a tool leaves it empty.
- */
 @Composable
 internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modifier) {
     val colors = LocalNxColors.current
     val label = colors.hint
     val icon = with(LocalDensity.current) { size.toDp() }
-    // One line, not fitted to its width: the first genre alone.
     Crossfade(remember(lines) { firstGenre(lines) }, modifier, animationSpec = tween(HOME_LIST_CAPTION_MS), label = "facts") { shown ->
-        val info = infoText(shown, label, icon)   // per shown lines: the outgoing line keeps its own genre pill
+        val info = infoText(shown, label, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
         val text = remember(shown, colors) {
             buildAnnotatedString {
                 homeCaptionParts(shown).forEach { p ->
