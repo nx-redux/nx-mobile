@@ -3,9 +3,6 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.settings.stepIn
-import com.nxredux.mobile.settings.offeredListArts
-import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.library.LocalRomFinder
 import com.nxredux.mobile.netplay.cablelink.LinkRomCache
 import com.nxredux.mobile.tryOr
@@ -1649,14 +1646,14 @@ class AppState(
      */
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
-            // On a choice the dropdown still lists ([applyDualMenu] closes it when the choices change, so this only guards).
-            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { GameListLayouts.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanelOpening())
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { PageLayoutSpec.GAME_LIST.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanelOpening(menu))
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
             if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
-                val sections = MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))
-                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { it.section in sections } ?: menuPanelOpening(category))
+                val spec = PageLayoutSpec.of(category)
+                val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
+                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { spec.shows(it, style, acrossOnly(category)) } ?: layoutPanelOpening(menu))
             }
         }
         val draft = when (prev) {
@@ -3315,12 +3312,12 @@ class AppState(
         when (val s = _screen.value) {
             is Screen.Games -> {
                 if (s.menu != null || s.search != null) return
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening())
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening(s))
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
                 if (s.menu != null || s.search != null || MenuTabLayouts.choices(category).isEmpty()) return
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else menuPanelOpening(category))
+                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening(s))
             }
             else -> Unit
         }
@@ -3372,153 +3369,113 @@ class AppState(
             _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
-    /** The game list's Layout panel closes, an edit in it with it (a tap outside it, its B hint). */
     fun closeLayoutMenu() {
-        (_screen.value as? Screen.Games)?.takeIf { it.layoutMenu != null }?.let { _screen.value = it.copy(layoutMenu = null) }
+        setLayoutMenu(null)
     }
 
-    /** The game list's Layout panel opens on the layout in use. */
-    private fun layoutPanelOpening(): LayoutPanelItem = LayoutPanelItem(LayoutSection.LAYOUT, GameListLayouts.styleIndex(deps.settings.gameListStyle))
+    private fun setLayoutMenu(item: LayoutPanelItem?) {
+        when (val s = _screen.value) {
+            is Screen.Games -> if (s.layoutMenu != item) _screen.value = s.copy(layoutMenu = item)
+            is Screen.Systems -> if (s.layoutMenu != item) _screen.value = s.copy(layoutMenu = item)
+            else -> Unit
+        }
+    }
 
-    /**
-     * The game list's Layout panel has the buttons: the d-pad moves through it ([layoutPanelMove]); A applies a style cell
-     * or steps a value row forward; LEFT and RIGHT on a value row step it at once; B closes the panel.
-     */
-    private fun onLayoutMenuButton(s: Screen.Games, at: LayoutPanelItem, button: NxButton) {
-        // An exception to A before LEFT / RIGHT (as the in-game menu's root rows): this quick panel shows each change
-        // at once and a step back undoes it, so an edit mode would only add a press.
+    private data class LayoutTarget(val category: MenuCategory?, val spec: PageLayoutSpec, val look: GameListLook, val across: Boolean)
+
+    private fun layoutTarget(screen: Screen = _screen.value): LayoutTarget? = when (screen) {
+        is Screen.Games -> LayoutTarget(null, PageLayoutSpec.GAME_LIST, GameListLook.of(deps.settings), gameListsAcross())
+        is Screen.Systems -> screen.category?.takeIf { MenuTabLayouts.choices(it).isNotEmpty() }?.let { c ->
+            LayoutTarget(c, PageLayoutSpec.of(c), GameListLook.of(deps.settings, c), acrossOnly(c))
+        }
+        else -> null
+    }
+
+    private fun layoutPanelOpening(screen: Screen = _screen.value): LayoutPanelItem {
+        val style = layoutTarget(screen)?.look?.style ?: deps.settings.gameListStyle
+        return LayoutPanelItem(LayoutSection.LAYOUT, GameListLayouts.styleIndex(style))
+    }
+
+    private fun onLayoutMenuButton(at: LayoutPanelItem, button: NxButton) {
+        val target = layoutTarget() ?: return
         val onValueRow = at.section != LayoutSection.LAYOUT
         when (button) {
             NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
                 if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else {
-                    val style = deps.settings.gameListStyle
-                    _screen.value = s.copy(layoutMenu = layoutPanelMove(GameListLayouts.sections(style, gameListsAcross()), at, button, GameListLayouts.styleIndex(style)))
-                }
+                else setLayoutMenu(layoutPanelMove(target.spec.sections(target.look.style, target.across), at, button, GameListLayouts.styleIndex(target.look.style)))
             NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
-            NxButton.B -> _screen.value = s.copy(layoutMenu = null)
+            NxButton.B -> closeLayoutMenu()
             else -> Unit
         }
     }
 
-    /** A main menu tab's Layout panel opens on its layout in use. */
-    private fun menuPanelOpening(category: MenuCategory): LayoutPanelItem =
-        LayoutPanelItem(LayoutSection.LAYOUT, MenuTabLayouts.styleIndex(MenuStyles.styleOf(deps.settings.menuStyles, category)))
-
-    /**
-     * A main menu tab's Layout panel has the buttons, as the game list's: the d-pad moves through it ([layoutPanelMove]);
-     * A applies a style cell or steps a value row forward; LEFT and RIGHT on a value row step it at once; B closes the panel.
-     */
-    private fun onLayoutMenuButton(s: Screen.Systems, at: LayoutPanelItem, button: NxButton) {
-        val category = s.category ?: return
-        val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
-        val onValueRow = at.section != LayoutSection.LAYOUT
-        when (button) {
-            NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
-                if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepMenuLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else _screen.value = s.copy(layoutMenu = layoutPanelMove(MenuTabLayouts.sections(category, style, acrossOnly(category)), at, button, MenuTabLayouts.styleIndex(style)))
-            NxButton.A -> if (onValueRow) stepMenuLayoutRow(at.section, 1) else pickMenuLayoutItem(at)
-            NxButton.B -> _screen.value = s.copy(layoutMenu = null)
-            else -> Unit
-        }
+    private fun hasOpenLayoutMenu(): Boolean = when (val s = _screen.value) {
+        is Screen.Games -> s.layoutMenu != null
+        is Screen.Systems -> s.layoutMenu != null
+        else -> false
     }
 
-    /**
-     * A style cell picked in a main menu tab's Layout panel, by A or a tap: the tab's layout applies at once (a Carousel in
-     * its stored orientation) and the panel stays open on it, the Consoles tab's Carousel showing its Orientation row.
-     */
-    fun pickMenuLayoutItem(item: LayoutPanelItem) {
-        val s = _screen.value as? Screen.Systems ?: return
-        val category = s.category ?: return
-        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT) return
-        val cell = MenuTabLayouts.cells(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category)).getOrNull(item.index) ?: return
-        applyMenuTabLayout(s, category, item, style = cell.style)
+    fun pickLayoutItem(item: LayoutPanelItem) {
+        val target = layoutTarget() ?: return
+        if (!hasOpenLayoutMenu() || item.section != LayoutSection.LAYOUT || !target.spec.shows(item, target.look.style, target.across)) return
+        val style = GameListLayouts.all[item.index].style
+        if (target.category == null) applyGameListLayout(item, style = style)
+        else applyMenuTabLayout(target.category, item, style = style)
     }
 
-    /** A main menu tab's Layout panel's value row stepped [delta] values (LEFT, RIGHT or A on it, or a tap on its arrows), wrapping. */
-    fun stepMenuLayoutRow(section: LayoutSection, delta: Int) {
-        val s = _screen.value as? Screen.Systems ?: return
-        val category = s.category ?: return
-        if (s.layoutMenu == null || section !in MenuTabLayouts.sections(category, MenuStyles.styleOf(deps.settings.menuStyles, category), acrossOnly(category))) return
-        when (section) {
-            // Home's turns to either side, as the game lists' ([GameListLayouts.orientations]).
-            LayoutSection.ORIENTATION -> {
-                val choices = MenuTabLayouts.orientationsOf(category)
-                val now = MenuTabLayouts.orientationIndex(category, MenuStyles.orientationOf(deps.settings.menuOrientations, category), deps.settings.homeCarouselAlignment)
-                val next = choices[(now + delta).mod(choices.size)]
-                next.alignment?.let { deps.settings.homeCarouselAlignment = it; syncArtLayout() }
-                applyMenuTabLayout(s, category, LayoutPanelItem(section), orientation = next.orientation)
+    fun stepLayoutRow(section: LayoutSection, delta: Int) {
+        val target = layoutTarget() ?: return
+        val row = LayoutPanelItem(section)
+        if (!hasOpenLayoutMenu() || section == LayoutSection.LAYOUT || !target.spec.shows(row, target.look.style, target.across)) return
+        val next = target.spec.stepped(section, target.look, delta)
+        val c = target.category
+        if (c == null) {
+            when (section) {
+                LayoutSection.LAYOUT -> Unit
+                LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = target.spec.orientations[next])
+                LayoutSection.ART -> when (target.look.style) {
+                    MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
+                    MenuStyle.LIST -> applyGameListLayout(row, listArt = target.look.listArts[next])
+                    else -> applyGameListLayout(row, art = target.look.arts[next])
+                }
+                LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
             }
-            // Home's own art: the Grid's and the Carousel's Art type, List's List art.
+            return
+        }
+        when (section) {
+            LayoutSection.LAYOUT -> Unit
+            LayoutSection.ORIENTATION -> {
+                val chosen = target.spec.orientations[next]
+                chosen.alignment?.let { deps.settings.homeCarouselAlignment = it; syncArtLayout() }
+                applyMenuTabLayout(c, row, orientation = chosen.orientation)
+            }
             LayoutSection.ART -> {
-                when (MenuStyles.styleOf(deps.settings.menuStyles, category)) {
-                    MenuStyle.GRID -> deps.settings.homeGridArt = deps.settings.homeGridArt.step(delta)
-                    // Only the fetched art types ([offeredCarouselArts]), and the one in use.
-                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt =
-                        deps.settings.offeredCarouselArts(deps.settings.homeCarouselArt).stepIn(deps.settings.homeCarouselArt, delta)
-                    else -> deps.settings.homeListArt = deps.settings.offeredListArts(deps.settings.homeListArt).stepIn(deps.settings.homeListArt, delta)
+                when (target.look.style) {
+                    MenuStyle.GRID -> deps.settings.homeGridArt = GameListLayouts.gridArts[next]
+                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt = target.look.arts[next]
+                    else -> deps.settings.homeListArt = target.look.listArts[next]
                 }
                 syncArtLayout()
-                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+                applyMenuTabLayout(c, row)
             }
-            // Carousel Home's own Backdrop.
             LayoutSection.BACKDROP -> {
-                deps.settings.homeCarouselBackdrop = !deps.settings.homeCarouselBackdrop
+                deps.settings.homeCarouselBackdrop = next == 0
                 syncArtLayout()
-                applyMenuTabLayout(s, category, LayoutPanelItem(section))
+                applyMenuTabLayout(c, row)
             }
-            else -> Unit
         }
     }
 
-    /** [category]'s [style] and [orientation] as given, in Settings → Layouts; the open panel stays, its highlight on [highlight]. */
-    private fun applyMenuTabLayout(s: Screen.Systems, category: MenuCategory, highlight: LayoutPanelItem, style: MenuStyle? = null, orientation: MenuOrientation? = null) {
+    private fun applyMenuTabLayout(category: MenuCategory, highlight: LayoutPanelItem, style: MenuStyle? = null, orientation: MenuOrientation? = null) {
+        val s = _screen.value as? Screen.Systems ?: return
         style?.let { deps.settings.menuStyles = deps.settings.menuStyles + (category to it) }
         orientation?.let { deps.settings.menuOrientations = deps.settings.menuOrientations + (category to it) }
-        gridColumns = 0   // a Grid reports its own columns on its first layout
+        gridColumns = 0
         _layoutPicks.value++
         _screen.value = s.copy(layoutMenu = highlight)
         if (category == MenuCategory.HOME) rebuildHomeTab()
     }
 
-    /**
-     * A style cell picked in the game list's Layout panel, by A or a tap: the style applies at once and the panel stays open
-     * with the highlight on it; Carousel shows its value rows, Grid and List their own Art type, any other style hides them. Nothing
-     * for a cell the panel does not show.
-     */
-    fun pickLayoutItem(item: LayoutPanelItem) {
-        val s = _screen.value as? Screen.Games ?: return
-        if (s.layoutMenu == null || item.section != LayoutSection.LAYOUT || !GameListLayouts.shows(item, deps.settings.gameListStyle, gameListsAcross())) return
-        applyGameListLayout(item, style = GameListLayouts.all[item.index].style)
-    }
-
-    /**
-     * A value row of the game list's Layout panel stepped [delta] values (LEFT, RIGHT or A on it, or a tap on its
-     * arrows), wrapping: the value applies at once and the highlight is on the row. Nothing for a row the panel
-     * does not show.
-     */
-    fun stepLayoutRow(section: LayoutSection, delta: Int) {
-        val s = _screen.value as? Screen.Games ?: return
-        val look = GameListLook.of(deps.settings)
-        val row = LayoutPanelItem(section)
-        if (s.layoutMenu == null || section == LayoutSection.LAYOUT || !GameListLayouts.shows(row, look.style, gameListsAcross())) return
-        val next = GameListLayouts.stepped(section, look, delta)
-        when (section) {
-            LayoutSection.LAYOUT -> Unit
-            LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = GameListLayouts.orientations[next])
-            LayoutSection.ART -> when (look.style) {
-                MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
-                MenuStyle.LIST -> applyGameListLayout(row, listArt = look.listArts[next])
-                else -> applyGameListLayout(row, art = look.arts[next])
-            }
-            LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
-        }
-    }
-
-    /**
-     * What is given of [style], [orientation] (and a vertical one's alignment), [art], [gridArt] and [backdrop], for every game list. An open
-     * Layout panel stays open, its highlight on [highlight].
-     */
     private fun applyGameListLayout(
         highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null, gridArt: GridArt? = null,
         backdrop: Boolean? = null, listArt: GameListArt? = null,
@@ -3533,9 +3490,9 @@ class AppState(
         gridArt?.let { deps.settings.gameListGridArt = it }
         listArt?.let { deps.settings.gameListArt = it }
         backdrop?.let { deps.settings.gameListBackdrop = it }
-        syncArtLayout()   // the art type the list's cards, cut-outs or Grid tiles draw
-        gridColumns = 0   // a Grid reports its own columns on its first layout
-        _layoutPicks.value++   // the page redraws in the new layout, on the same game
+        syncArtLayout()
+        gridColumns = 0
+        _layoutPicks.value++
         if (s.layoutMenu != null && highlight != null) _screen.value = s.copy(layoutMenu = highlight)
     }
 
@@ -5052,7 +5009,7 @@ class AppState(
         _screen.value.contextMenu?.let { contextMenus.onMenuButton(it, button); return }
         (_screen.value as? Screen.Systems)?.let { s ->
             s.search?.let { onSearchButton(s, it, button); return }
-            s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            s.layoutMenu?.let { onLayoutMenuButton(it, button); return }
             // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
             // LEFT / RIGHT move Home's own way; the panel follows the game, closing on a card or tool.
             ra.raPanel.value?.let {
@@ -5062,7 +5019,7 @@ class AppState(
         }
         (_screen.value as? Screen.Games)?.let { s ->
             s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
-            s.layoutMenu?.let { onLayoutMenuButton(s, it, button); return }
+            s.layoutMenu?.let { onLayoutMenuButton(it, button); return }
             _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }

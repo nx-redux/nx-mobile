@@ -203,7 +203,7 @@ internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = whe
 @Composable
 private fun CollectionPicturesTile(tile: GridTile.Collection, lit: Boolean, focused: Boolean, modifier: Modifier) {
     val colors = LocalNxColors.current
-    val tint = homeArtTint(LocalUnselectedArt.current, lit, focused, gameArt = true)
+    val tint = homeArtTint(LocalUnselectedArt.current, lit, focused)
     Box(modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true).clip(RoundedCornerShape(NX_TILE_CORNER.dp)).background(colors.background)) {
         Row(Modifier.fillMaxSize().homeArt(tint, instant = false), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             tile.previews.take(COLLECTION_PREVIEWS).forEach { url ->

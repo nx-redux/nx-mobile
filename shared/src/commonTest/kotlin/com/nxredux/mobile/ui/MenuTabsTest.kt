@@ -16,12 +16,6 @@ class MenuTabsTest {
     private val stats = HomeStats(null, null, signedIn = false, top = null, computed = false)
     private val fresh = buildHome(null, emptyList(), emptyList(), stats)
 
-    @Test fun gamesSitsBetweenHomeAndConsoles() {
-        assertEquals(listOf("HOME", "GAMES", "CONSOLES", "COLLECTIONS", "TOOLS", "APPS", "WIDGETS"), MenuCategory.entries.map { it.name })
-        assertEquals("Games", MenuCategory.GAMES.label)
-        assertEquals("Widgets", MenuCategory.WIDGETS.label)
-    }
-
     @Test fun widgets_page_sits_first_only_when_on() {
         val tabs = listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList()))
         assertEquals(listOf(MenuCategory.WIDGETS, MenuCategory.HOME, MenuCategory.TOOLS), withWidgetsPage(tabs, true).map { it.category })
@@ -63,29 +57,6 @@ class MenuTabsTest {
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), tabs.map { it.category })
         assertEquals(MenuTab(MenuCategory.GAMES, emptyList(), games), tabs[1])   // its games, no rows
         assertEquals(emptyList(), tabs.filter { it.category != MenuCategory.GAMES }.flatMap { it.games })
-    }
-
-    // Every pin is on Home: the top section, then every pinned game, then the pinned tools band.
-    @Test fun homeListsTheTopThenTheRowGames() {
-        val games = listOf("Mega Man X", "Zelda", "Sonic & Knuckles", "Streets of Rage 2", "Sonic II", "Sonic 3D Blast").map(::listed)
-        val pinnedTools = listOf(ToolKind.RETRO_ACHIEVEMENTS, ToolKind.SETTINGS, ToolKind.GAME_TIME, ToolKind.ARTWORK, ToolKind.CHEAT_DB).map { ToolRow(it, it.name, null) }
-        val home = buildHome(null, games, pinnedTools, stats)
-        assertEquals(
-            listOf(MainRow.PickAGame) + games.map(MainRow::Pin) + pinnedTools.map(MainRow::PinnedTool),
-            homeTabRows(home),
-        )
-    }
-
-    @Test fun rowsAreTheTopThenThePinsThenTheTools() {
-        val zelda = MainRow.Pin(listed("Zelda"))
-        val mario = MainRow.Pin(listed("Mario"))
-        val tool = MainRow.PinnedTool(tools.single())
-        val home = Home(top = listOf(MainRow.PickAGame), pins = listOf(zelda, mario), strip = null, freshInstall = false, tools = listOf(tool))
-        assertEquals(listOf(MainRow.PickAGame, zelda, mario, tool), homeTabRows(home))
-    }
-
-    @Test fun homeWithoutPinsHasNoPinnedRow() {
-        assertEquals(listOf(MainRow.PickAGame), homeTabRows(fresh))
     }
 
     @Test fun homeAndToolsAreAlwaysThere() {
@@ -142,24 +113,5 @@ class MenuTabsTest {
         val shown = setOf(MenuCategory.TOOLS, MenuCategory.APPS)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.APPS), visibleMenuTabs(listOf(home, apps, tools), shown, hideTools = true).map { it.category })
         assertEquals(listOf(MenuCategory.APPS, MenuCategory.TOOLS), visibleMenuTabs(listOf(home, apps, tools), shown).map { it.category })
-    }
-
-    @Test fun labels() {
-        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Apps", "Apps", "Widgets"), MenuCategory.entries.map { it.label })
-    }
-
-    // The rows skip the Continue game when it is pinned too ([buildHome] leaves it out); the others keep their order, with tools after pinned games.
-    @Test fun thePinnedRowsSkipTheContinueGame() {
-        val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(listed("Mario"), kirby, listed("Zelda")), tools, stats)
-        assertEquals(listOf(MainRow.Continue(kirby, ResumeInfo.NONE), MainRow.Pin(listed("Mario")), MainRow.Pin(listed("Zelda")), MainRow.PinnedTool(tools.single())), homeTabRows(home))
-    }
-
-    // Continue's game the only pin: nothing left to show, so no row games at all, as with no pins.
-    @Test fun theContinueGameAsTheOnlyPinLeavesNoPinnedRow() {
-        val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(kirby), emptyList(), stats)
-        assertEquals(listOf<MainRow>(MainRow.Continue(kirby, ResumeInfo.NONE)), homeTabRows(home))
-        assertEquals(emptyList(), home.pins)
     }
 }

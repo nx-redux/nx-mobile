@@ -94,12 +94,11 @@ private fun cardPictures(e: Listed, art: CarouselArt) = e.game.let { g ->
     )
 }
 
-private fun gameTile(e: Listed, title: String, shot: String? = null) =
+private fun gameTile(e: Listed, title: String) =
     GridTile.Game(
-        shot ?: e.game.shotArt.url, title, e.appId, heroShot = shot == null && e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
-        resumeFrame = shot != null,   // a hidden save state's frame: trimmed and zoomed, as Continue's
-        badge = e.game.badge, squareUrl = e.game.squareRef?.value.takeIf { shot == null },
-        plainUrl = e.game.shotArt.plain.takeIf { shot == null && e.game.shotArt.hero },
+        e.game.shotArt.url, title, e.appId, heroShot = e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
+        badge = e.game.badge, squareUrl = e.game.squareRef?.value,
+        plainUrl = e.game.shotArt.plain.takeIf { e.game.shotArt.hero },
     )
 
 /**
@@ -163,10 +162,6 @@ internal fun isWideArt(e: Listed, url: String?): Boolean = url != null && e.game
 internal fun abstractBackgroundFor(e: Listed): String =
     e.appId?.let { abstractAppArtUrl(it, icon = false) } ?: abstractArtFor(e)
 
-/** A pinned tool's abstract background art: an Android app's icon-palette art without the icon, else seeded by its pin key. */
-internal fun toolAbstractArtUrl(row: ToolRow): String =
-    row.appId?.let { abstractAppArtUrl(it, icon = false) } ?: abstractArtUrl("TOOL", row.pinKey)
-
 /**
  * A merged console row (SFC + SUPA) takes the first logo any of its tags has, as [menuBackground] does, and counts the
  * games of all its systems ([consoleInfoLines]' number). [controllerArt]: a console also carries its controller
@@ -180,25 +175,10 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
             pad = if (controllerArt) r.systems.firstNotNullOfOrNull { consolePad(it.tag) } else null,
             countLabel = consoleDownloadPlay(r).takeIf { counts },
         )
-        // Home's pinned and shelf games: their hidden save state's frame (Save & Quit's) first, else their screenshot.
-        is MainRow.Pin -> gameTile(r.entry, r.entry.game.shownName, r.shot)
-        is MainRow.Shelf -> gameTile(r.entry, r.entry.game.shownName, r.shot)
         is MainRow.Collection -> GridTile.Collection(r.name, r.count.takeIf { counts }, r.previews)
         is MainRow.Tool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
-        is MainRow.PinnedTool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
-        is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
-    }
-}
-
-/**
- * [tiles] without their game counts: the Grid's reset identity, so a rescan that only changes counts neither snaps the
- * eased values nor drops a swipe's hold nor restarts the lit fade.
- */
-internal fun gridTileIdentity(tiles: List<GridTile>): List<GridTile> = tiles.map { t ->
-    when (t) {
-        is GridTile.Logo -> if (t.count == null) t else t.copy(count = null, countLabel = null)
-        is GridTile.Collection -> if (t.count == null) t else t.copy(count = null)
-        is GridTile.Game, is GridTile.Tool -> t
+        is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf, is MainRow.PinnedTool,
+        MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
     }
 }
 

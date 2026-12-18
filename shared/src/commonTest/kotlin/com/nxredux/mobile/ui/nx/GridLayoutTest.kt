@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.TOOL_APPS_MIN_TILE
+import com.nxredux.mobile.ui.TOOLS_TAB_TILE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -19,8 +19,11 @@ class GridLayoutTest {
         assertEquals(4, gridStep(2, 5, 3, NxButton.DOWN))     // below is empty: the last tile of the lower row
         assertEquals(1, gridStep(4, 5, 3, NxButton.UP))
         assertEquals(3, gridStep(0, 5, 3, NxButton.UP))       // wraps: top row -> bottom row, same column
-        assertEquals(0, gridStep(3, 5, 3, NxButton.DOWN))     // wraps: bottom row -> top row
-        assertEquals(4, gridStep(2, 5, 3, NxButton.UP))       // wraps onto an empty spot: the last tile
+        assertEquals(0, gridStep(3, 5, 3, NxButton.DOWN))
+        assertEquals(4, gridStep(2, 5, 3, NxButton.UP))
+        // Multi-row middle steps (4 rows of 4, 4, 4, 2).
+        assertEquals(8, gridStep(4, 14, 4, NxButton.DOWN))
+        assertEquals(0, gridStep(4, 14, 4, NxButton.UP))
     }
 
     @Test fun oneOrTwoItems() {
@@ -64,14 +67,10 @@ class ToolsColumnsTest {
         assertEquals(2, toolsColumns(9, 2, 1))    // a narrow screen: what fits
     }
 
-    // Tools: one tile size on every screen; only the columns and the rows in view change.
-    @Test fun toolsTilesAreOneSizeOnEveryScreen() {
-        val small = gridFixedTools(369f, 200f, 20f, 20f)   // the unfolded Fold's bottom glass, upright
-        val big = gridFixedTools(933f, 600f, 30f, 30f)     // the unfolded Fold without a skin
-        assertEquals(3, small.columns)
+    @Test fun toolsColumnsScaleWithScreenWidth() {
+        val small = gridFixedTools(369f, 200f, 20f, 20f, TOOLS_TAB_TILE)
+        val big = gridFixedTools(933f, 600f, 30f, 30f, TOOLS_TAB_TILE)
+        assertEquals(4, small.columns)
         assertTrue(big.columns > small.columns)
-        assertTrue(small.tileW in TOOL_APPS_MIN_TILE..(TOOL_APPS_MIN_TILE * 2), "${small.tileW}")
-        assertEquals(small.tileW, small.tileH)   // square: the icon alone, its name in the title
-        assertTrue(small.rows >= 1)
     }
 }

@@ -54,29 +54,16 @@ import com.nxredux.mobile.ui.continuePictures
  */
 data class HomePictures(val urls: List<String>, val trimmed: String?, val tallWide: Set<String> = emptySet())
 
-/**
- * [row]'s picture: Continue's resume frame, else a game's hidden save frame, then its screenshot (a hero one not in
- * [portrait]), last its abstract picture. Rows with no game: none.
- */
-internal fun homePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
-    is MainRow.Continue -> continueFrame(row).let { HomePictures(continuePictures(it, row.entry, portrait), it) }
-    is MainRow.Pin -> gamePictures(row.entry, row.shot, portrait)
-    is MainRow.Shelf -> gamePictures(row.entry, row.shot, portrait)
-    else -> HomePictures(emptyList(), null)
-}
+internal fun homePictures(row: MainRow.Continue, portrait: Boolean): HomePictures =
+    continueFrame(row).let { HomePictures(continuePictures(it, row.entry, portrait), it) }
 
-/** [e]'s pictures with its save frame [shot] first. */
 internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
     HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
-/**
- * A game tile's pictures ([HomeGameTile]: Home Grid's and Home Carousel's pins and shelves): [gameTilePictures], as the
- * game list's tiles take square art first ([com.nxredux.mobile.ui.tileArt]); Continue keeps [homePictures].
- */
 internal fun tilePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
     is MainRow.Pin -> gameTilePictures(row.entry, row.shot, portrait)
     is MainRow.Shelf -> gameTilePictures(row.entry, row.shot, portrait)
-    else -> homePictures(row, portrait)
+    else -> HomePictures(emptyList(), null)
 }
 
 /** [gamePictures] with [e]'s square art after the save frame [shot]: made for square tiles, where a screenshot is cropped. */

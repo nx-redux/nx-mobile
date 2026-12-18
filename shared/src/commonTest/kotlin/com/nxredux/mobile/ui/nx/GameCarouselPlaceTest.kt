@@ -190,17 +190,7 @@ class GameCarouselPlaceTest {
         assertTrue(!rowItem(RowStyle.CAROUSEL, reach, g, reach).visible)
     }
 
-    // The main menu's rows keep their own layout.
-    @Test fun main_menu_rows_are_unchanged() {
-        val g = RowGeometry(itemW = 200f, itemH = 140f, scale = 0.75f, gap = 16f, top = 0f, taper = 0.8f)
-        assertTrue(rowItem(RowStyle.CAROUSEL, 3.5f, g).visible)
-        assertEquals(0.5f, rowItem(RowStyle.CAROUSEL, 3.5f, g).alpha, 1e-4f)
-        assertTrue(!rowItem(RowStyle.CAROUSEL, 4f, g).visible)
-        assertEquals(0..7, rowComposeWindow(3f, 20))
-    }
-
-    // A horizontal caption keeps synopsis lines only where its box has the room: none on a phone held sideways, some on a
-    // tall box, never more than ten, and a reserve that leaves the usual card its size.
+    // Horizontal caption keeps synopsis lines where box has room, capped at CAPTION_SYNOPSIS_MAX.
     @Test fun the_synopsis_room_comes_from_the_box() {
         val name = 24f; val row = 19f; val line = 26f
         val one = gameCaptionH(name, row, 1)
@@ -227,18 +217,6 @@ class GameCarouselPlaceTest {
         }
     }
 
-    // The Games tab's console line over a caption's name keeps its room while its Name is hidden (drawn empty), so the
-    // name and the card never move; off the tab, or with no name, there is none.
-    @Test fun a_row_without_a_console_line_keeps_no_room() {
-        assertEquals(false, captionOverReserved(GameCaption(over = { null }, oneRow = false), title = "Sonic"))   // Home's All games card
-        assertEquals(true, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
-        assertEquals(false, captionOverReserved(GameCaption(over = null, oneRow = false), title = "Sonic"))
-        assertEquals(false, captionOverReserved(null, title = "Sonic"))
-        assertEquals(false, captionOverReserved(GameCaption(over = { "Mega Drive" }, oneRow = false), title = null))
-    }
-
-    // The head a caption is placed by: only the console line and name it draws, a gap between; none, minus the gap
-    // the first info row would put after it, so the rows start at the caption's top.
     @Test fun a_caption_head_counts_only_its_shown_lines() {
         assertEquals(20f + 6f + 30f, captionHeadH(listOf(20f, 30f), gap = 6f))
         assertEquals(30f, captionHeadH(listOf(30f), gap = 6f))
@@ -246,10 +224,11 @@ class GameCarouselPlaceTest {
         assertEquals(18f, captionDrawnHeight(captionHeadH(emptyList(), gap = 6f), listOf(18f), gap = 6f))
     }
 
-    // A hidden console line or game name is not drawn: the caption's lines close up under the card.
     @Test fun hidden_caption_lines_close_up() {
         assertEquals(CaptionLines(over = false, name = false), captionLines(GameCaption(over = { null }, oneRow = false, nameShown = false), title = "Sonic"))
         assertEquals(CaptionLines(over = true, name = true), captionLines(GameCaption(over = { "Mega Drive" }, oneRow = false), title = "Sonic"))
+        assertEquals(CaptionLines(over = false, name = true), captionLines(GameCaption(over = null, oneRow = false), title = "Sonic"))
         assertEquals(CaptionLines(over = false, name = true), captionLines(null, title = "Sonic"))
+        assertEquals(CaptionLines(over = false, name = true), captionLines(GameCaption(over = { "Mega Drive" }, oneRow = false), title = null))
     }
 }

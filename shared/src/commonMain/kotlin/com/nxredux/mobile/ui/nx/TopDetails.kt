@@ -47,17 +47,13 @@ import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.RaPanel
 import com.nxredux.mobile.ui.RaPanelContent
-import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.nowMs
-import com.nxredux.mobile.ui.panelArt
-import com.nxredux.mobile.ui.shotArt
 import com.nxredux.mobile.ui.whenText
 
 /** What the top screen's details know of the game's achievements: nothing, the downloading state, or its [Rows]. */
@@ -134,22 +130,8 @@ internal fun detailsAchievements(body: DetailsBody, progress: RaProgress?): Deta
     else -> progress?.takeIf { it.total > 0 }?.let { DetailsAchievements(it.unlocked, it.total, it.next) }
 }
 
-/** The page's picture: the [resume] save's, else the scraped [screenshot], else the [box] art, else a placeholder. */
-internal fun detailsImage(resume: String?, screenshot: String?, box: String?): ShelfImage =
-    if (resume != null) ShelfImage.Shot(resume) else shelfImage(screenshot, null, box)
-
-/** "Continue · yesterday" under [image] when it is the [resume] picture (saved at [savedAt], when known); else none. */
-internal fun resumeCaption(image: ShelfImage, resume: String?, savedAt: Long?, now: Long): String? {
-    if (resume == null || image != ShelfImage.Shot(resume)) return null
-    return listOfNotNull("Continue", savedAt?.let { whenText(now, it).lowercase() }).joinToString(INFO_SEPARATOR)
-}
-
-/**
- * The details picture's width / height: a picture's own ([width] x [height], its intrinsic size once loaded), clamped
- * so a portrait or very wide one can't break the row; 16:9 until it is known, and for the box art and the placeholder.
- */
-internal fun detailsPictureRatio(image: ShelfImage, width: Float?, height: Float?): Float {
-    if (image !is ShelfImage.Shot || width == null || height == null) return TD_RATIO_DEFAULT
+internal fun detailsPictureRatio(width: Float?, height: Float?): Float {
+    if (width == null || height == null) return TD_RATIO_DEFAULT
     val ratio = width / height
     return if (width > 0f && height > 0f && ratio.isFinite()) ratio.coerceIn(TD_RATIO_MIN, TD_RATIO_MAX) else TD_RATIO_DEFAULT
 }
@@ -181,7 +163,7 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
  * touch here. [prefer]: Layouts → Art type, for a game whose only picture is its box.
  */
 @Composable
-fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: BackdropArt = BackdropArt.BOX3D) {
+fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit) {
     val colors = LocalNxColors.current
     val now = remember(details) { nowMs() }
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
@@ -192,17 +174,15 @@ fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit, prefer: Back
             val mark = detailsMark(maxWidth, maxHeight)
             val fit = detailsFit(maxWidth, if (mark) maxHeight - TOP_MARK_BAND else maxHeight)
             if (mark) TopMark()
-            // The picture only for a game with a resume save to continue; else the text takes the width. The name and its
-            // genre line across the whole width over both, the mark's band kept clear above them.
-            val picture = fit.picture && details.resume.previewPath != null
+            val resume = details.resume.previewPath?.takeIf { fit.picture }
             Column(Modifier.fillMaxSize().padding(top = if (mark) TOP_MARK_BAND else 0.dp), verticalArrangement = Arrangement.Bottom) {
-                TopTitle(details.entry.shown, maxLines = 3)   // a long name wraps, not cut
-                TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)   // with the name, across; wraps
+                TopTitle(details.entry.shown, maxLines = 3)
+                TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)
                 Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
-                    DetailsText(details, now, fit, onAchievements, Modifier.weight(if (picture) TD_TEXT_SHARE else 1f))
-                    if (picture) {
+                    DetailsText(details, now, fit, onAchievements, Modifier.weight(if (resume != null) TD_TEXT_SHARE else 1f))
+                    if (resume != null) {
                         Spacer(Modifier.width(gap))
-                        DetailsPicture(details, prefer, Modifier.weight(1f - TD_TEXT_SHARE))
+                        DetailsPicture(details.entry, resume, Modifier.weight(1f - TD_TEXT_SHARE))
                     }
                 }
             }
@@ -254,17 +234,13 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
 }
 
 @Composable
-private fun DetailsPicture(details: TopDetails, prefer: BackdropArt, modifier: Modifier) {
-    val e = details.entry
-    val resume = details.resume.previewPath
-    val image = detailsImage(resume, e.game.shotArt.url, panelArt(prefer, e.game) ?: abstractArtFor(e))
+private fun DetailsPicture(entry: Listed, resume: String, modifier: Modifier) {
+    val image = ShelfImage.Shot(resume)
     var size by remember(image) { mutableStateOf<Size?>(null) }
-    val ratio = detailsPictureRatio(image, size?.width, size?.height)
-    // No caption: the play line beside it says when it was last played. A tall picture on a short screen shrinks to the
-    // height left, at its aspect.
+    val ratio = detailsPictureRatio(size?.width, size?.height)
     Column(modifier) {
         TopPicture(
-            e, image, Modifier.weight(1f, fill = false).aspectRatio(ratio).clip(RoundedCornerShape(8.dp)),
+            entry, image, Modifier.weight(1f, fill = false).aspectRatio(ratio).clip(RoundedCornerShape(8.dp)),
             onShotSize = { if (it.isSpecified) size = it },
         )
     }

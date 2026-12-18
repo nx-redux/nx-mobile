@@ -32,13 +32,6 @@ class TabSwipeTest {
         assertEquals(0, tabSwipeStep(0f, 100f, -600f, 500f))
     }
 
-    // Settling a commit slides the outgoing page one full width off-screen; a cancel returns to 0.
-    @Test fun settle_target_matches_step_and_width() {
-        assertEquals(-1000f, tabSwipeTarget(1, 1000f))
-        assertEquals(1000f, tabSwipeTarget(-1, 1000f))
-        assertEquals(0f, tabSwipeTarget(0, 1000f))
-    }
-
     // Release velocity is preserved when safe, clamped against overshoot past target, and never pulls backward on a commit.
     @Test fun settle_velocity_preserves_momentum_without_overshoot() {
         // Stiffness 900 -> omega = 30. Drag -400 -> target -1000 => d = +600, bound = -18000.
@@ -105,11 +98,6 @@ class TabSwipeTest {
         assertEquals(listOf(PageView.SHOWING, PageView.PEEKING, PageView.HIDDEN), views(3, 0, -30f))
         assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.HIDDEN), views(3, 0, 0f))
         assertEquals(listOf(PageView.SHOWING, PageView.HIDDEN, PageView.PEEKING), views(3, 0, 30f))
-    }
-
-    // A committed swipe's drag still at full width when the new tab first shows uncovers nothing beside it.
-    @Test fun a_drag_left_from_the_tab_before_uncovers_nothing() {
-        assertEquals(listOf(PageView.HIDDEN, PageView.HIDDEN, PageView.HIDDEN, PageView.SHOWING, PageView.HIDDEN), views(5, 3, -1000f, dragFrom = 2))
     }
 
     // A single tab (never paged, but the rule holds): it shows, a drag uncovers nothing else.

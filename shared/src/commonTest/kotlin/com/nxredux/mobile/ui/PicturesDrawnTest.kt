@@ -15,6 +15,7 @@ import com.nxredux.mobile.ui.PictureKind.BOX_ART
 import com.nxredux.mobile.ui.PictureKind.CONTROLLER
 import com.nxredux.mobile.ui.PictureKind.TILE_ART
 import com.nxredux.mobile.ui.nx.homePictures
+import com.nxredux.mobile.ui.nx.tilePictures
 import com.nxredux.mobile.ui.nx.HomeShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,7 +96,10 @@ class PicturesDrawnTest {
         if (category == MenuCategory.HOME && (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)) {
             // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons; the
             // Carousel by Home's own Art type and Backdrop, its cut-outs and the game's picture behind too.
-            val art = tabRows.mapNotNull { r -> TILE_ART.takeIf { homePictures(r, portrait = false).urls.isNotEmpty() } } +
+            val art = tabRows.mapNotNull { r ->
+                val pics = if (r is MainRow.Continue) homePictures(r, portrait = false) else tilePictures(r, portrait = false)
+                TILE_ART.takeIf { pics.urls.isNotEmpty() }
+            } +
                 if (style == MenuStyle.GRID) emptyList() else listOf(BOX_ART, BACKGROUND)
             return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }

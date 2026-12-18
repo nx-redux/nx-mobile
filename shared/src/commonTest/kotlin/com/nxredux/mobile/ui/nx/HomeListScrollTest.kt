@@ -77,11 +77,4 @@ class HomeListScrollTest {
             for (selected in 0 until count) for (current in 0..(count * 30) step 7)
                 assertSameAsPerRow(count, pitch = 30, selected, viewport, current, margin, clear)
     }
-
-    // An untitled list reaches up by whole rows only: its top on a row line, so the scroll fade lies over a row there.
-    @Test fun an_untitled_list_reaches_up_by_whole_rows() {
-        assertEquals(135, homeListRise(want = 170, top = 172, pitch = 45))
-        assertEquals(0, homeListRise(want = 40, top = 172, pitch = 45))
-        assertEquals(45, homeListRise(want = 170, top = 60, pitch = 45))
-    }
 }

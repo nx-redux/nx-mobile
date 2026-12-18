@@ -19,31 +19,29 @@ class GameListTitleIconsTest {
         assertEquals(listOf(NxButton.Y), sent)
     }
 
-    // With the pad, a game list on a touchscreen keeps Recent as an icon.
-    @Test fun aGameListOnATouchscreenKeepsRecentAsAnIcon() {
-        assertEquals(listOf("Recent"), gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = true).map { it.description })
-    }
-
     @Test fun noIconsOffTouchOrWithoutAnEntry() {
         assertTrue(gameListTitleIcons(switcherHints(entry), {}, recentIcon = false, touch = false).isEmpty())
         assertTrue(gameListTitleIcons(switcherHints(null), {}, recentIcon = false, touch = true).isEmpty())
     }
 
-    // On a device with a touchscreen, Recent, Search and Layout show whatever the bar shows.
-    @Test fun aTouchscreenShowsRecentSearchAndLayoutAlways() {
-        var searched = 0; var layout = 0
-        val icons = gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = true, onSearch = { searched++ }, onLayout = { layout++ }, layoutOpen = true)
-        assertEquals(listOf("Recent", "Search", "Layout"), icons.map { it.description })
-        assertEquals(listOf(false, false, true), icons.map { it.lit })
-        icons[1].onClick(); icons[2].onClick()
-        assertEquals(1, searched); assertEquals(1, layout)
-        // Inside Recent: no Recent icon; a list that cannot be searched: no Search.
+    @Test fun aTouchscreenShowsRecentSearchLayoutPanelAndLock() {
+        val sent = mutableListOf<NxButton>()
+        var searched = 0; var layout = 0; var panel = 0; var lock = 0
+        val icons = gameListTitleIcons(
+            emptyList(), { sent += it }, recentIcon = true, touch = false, touchscreen = true,
+            onSearch = { searched++ }, onLayout = { layout++ }, layoutOpen = true, onPanel = { panel++ }, onKidsLock = { lock++ },
+        )
+        assertEquals(listOf("Recent", "Search", "Layout", "Details", "Parent"), icons.map { it.description })
+        assertEquals(listOf(false, false, true, false, false), icons.map { it.lit })
+        icons.forEach { it.onClick() }
+        assertEquals(listOf(NxButton.SELECT), sent)
+        assertEquals(listOf(1, 1, 1, 1), listOf(searched, layout, panel, lock))
         assertEquals(listOf("Layout"), gameListTitleIcons(emptyList(), {}, recentIcon = false, touch = false, touchscreen = true, onLayout = {}).map { it.description })
-        // No touchscreen: no icons (SELECT, START and Layouts stand in).
+        // Without a touchscreen only the Parent lock icon shows.
+        assertEquals(listOf("Parent"), gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = false, onSearch = {}, onLayout = {}, onKidsLock = {}).map { it.description })
         assertEquals(emptyList(), gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = false, onSearch = {}, onLayout = {}).map { it.description })
     }
 
-    // The panel's icon is the info icon named Details on one screen, the trophy named Achievements on two.
     @Test fun thePanelsIconFollowsItsName() {
         for ((dual, art) in listOf(false to Res.drawable.nav_icon_info, true to Res.drawable.menu_icon_achievements)) {
             val icon = gameListTitleIcons(
@@ -55,8 +53,7 @@ class GameListTitleIconsTest {
         }
     }
 
-    // A small screen's title keeps the row: only the Layout icon stays (Recent, Search and the panel have their buttons).
-    @Test fun aSmallScreenKeepsOnlyTheLayoutAndInfoIcons() {
+    @Test fun aSmallScreenKeepsOnlyTheLayoutAndInfoOrParentIcons() {
         val icons = gameListTitleIcons(
             emptyList(), {}, recentIcon = true, touch = false, touchscreen = true, onSearch = {}, onLayout = {}, onPanel = {},
             layoutOnly = true,

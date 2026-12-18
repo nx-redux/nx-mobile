@@ -46,13 +46,8 @@ private const val ROW_GREY = 0.6f        // Row focus: another row's game art
 private const val ALL_GREY = 0.45f       // Greyscale: every unselected picture
 private const val ROW_FADE_MS = 150
 
-/**
- * How a Home picture draws in [mode]: only [gameArt] ever greys (tools, the stats cards and text never do), and never
- * the [selected] one. Row focus greys the rows that do not hold the selection ([inFocusRow] false).
- */
-internal fun homeArtTint(mode: UnselectedArt, selected: Boolean, inFocusRow: Boolean, gameArt: Boolean): ArtTint = when {
-    !gameArt || selected -> FULL
-    mode == UnselectedArt.FULL_COLOUR -> FULL
+internal fun homeArtTint(mode: UnselectedArt, selected: Boolean, inFocusRow: Boolean): ArtTint = when {
+    selected || mode == UnselectedArt.FULL_COLOUR -> FULL
     mode == UnselectedArt.GREYSCALE -> ArtTint(0f, ALL_GREY)
     inFocusRow -> FULL
     else -> ArtTint(0f, ROW_GREY)

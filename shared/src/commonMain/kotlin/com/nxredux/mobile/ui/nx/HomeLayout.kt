@@ -4,92 +4,31 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 
 /** Home's discovery shelves, in page order, with their labels. */
 enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started"), PICK_UP("Pick up again"), MOST_PLAYED("Most played") }
 
-/** Above the top section and below the Pinned row: the mockup's 52 dp page padding less the 44 dp bar it sits under. */
-internal const val HOME_PAGE_MARGIN = 8f
-private const val RING_ROOM = NX_TILE_RING   // clear above and below the tiles, for the selected game's ring
-/** Home's tiles' start, dp from the body's left: the page inset on that side ([HomeFrame.insetStart]). */
 internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: PAGE_INSET_TOUCH
 
-/** Home's tiles' end, dp from the body's right ([HomeFrame.insetEnd]). */
 internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: PAGE_INSET_TOUCH
 
 /**
- * Home's body as last laid out: [w] × [h] dp between the bars, the [portrait] type, and the menu area's [menuRatio].
- * A hidden hint bar keeps its room, so it is never in [h].
- * [textScale]: the system font scale the text is drawn at; the strip's line boxes grow with it ([homeStripLineH]).
- * [insetStart] / [insetEnd]: the page's side insets, dp ([nxPageInset], the camera cutout counted); null: [pageInset].
- * [inSkin]: the menu is drawn on a pad skin's glass ([LocalInSkin]): never the TV face ([homeUnits]).
+ * Body bounds and layout flags as last measured ([w] × [h] dp between the bars).
+ * [inSkin] disables the TV face; [nameLine] and [topRow] control reserved header space.
  */
 data class HomeFrame(
-    val w: Float, val h: Float, val portrait: Boolean, val menuRatio: Float? = null, val textScale: Float = 1f,
+    val w: Float, val h: Float, val portrait: Boolean,
     val insetStart: Float? = null, val insetEnd: Float? = null, val inSkin: Boolean = false, val edge: Float = 0f,
     val hints: Boolean = true,
-    val landscape: Boolean = false,   // Home Grid's Art type Landscape: its games two squares wide ([homeUnits])
-    val twoLineName: Boolean = false,   // Home Grid on a small screen: the name over its reason ([homeDetailsHeight])
-    val nameLine: Boolean = true,   // the grids' name line: none on two screens, the top screen has the details
-    val topRow: Boolean = true,   // the top row at all: dropped with nothing in it ([LocalTopRow]), its room the content's
-    val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
+    val landscape: Boolean = false,
+    val twoLineName: Boolean = false,
+    val nameLine: Boolean = true,
+    val topRow: Boolean = true,
+    val row: Float = MENU_TAB_ROW_HEIGHT.value,
 )
 
-/** Whether the main menu's bottom row shows button hints ([HomeFrame.hints]); the main menu provides it. */
 val LocalBottomHints = compositionLocalOf { true }
-
-/** The least room above and below the header's strip. */
-internal const val HOME_GRID_HEADER_PAD = 4f
-
-private const val HOME_STRIP_TOP = 2f        // the strip's room over its lines in topY
-private const val HOME_STRIP_LINE_GAP = 2f
-
-/** The stats strip's type: [sp] text on [lineH] dp line boxes. The composable reads it. */
-internal class HomeStripType(val sp: Float, val lineH: Float)
-
-/** The strip's type at a text scale of 1: 14 sp on 18 dp lines, on both types. */
-internal val HOME_STRIP_TYPE = HomeStripType(sp = 14f, lineH = 18f)
-
-/**
- * The strip's line box on [f]: [HOME_STRIP_TYPE]'s times its text scale, never under 18 dp. A smaller system font
- * shrinks the text inside the box; a larger one grows the box with it, so nothing clips.
- */
-internal fun homeStripLineH(f: HomeFrame): Float = HOME_STRIP_TYPE.lineH * max(1f, f.textScale)
-
-/** The top section's top on [f] with the strip's [stripLines]: under the strip's lines and the margin, else the margin alone. */
-private fun homeTopY(f: HomeFrame, stripLines: Int): Float =
-    if (stripLines > 0) HOME_STRIP_TOP + stripLines * homeStripLineH(f) + (stripLines - 1) * HOME_STRIP_LINE_GAP + HOME_PAGE_MARGIN else HOME_PAGE_MARGIN
-
-/**
- * The bundled MiSans Latin SemiBold's visible text, per em: the cap-top (digits 769/1000, capitals 755) above the
- * baseline and the descent (g 239, y and p 225) below it.
- */
-internal const val HOME_FONT_CAP = 0.77f
-internal const val HOME_FONT_DESC = 0.24f
-
-/**
- * The room round the two strip lines' ink, as a multiple of the room between them (the first line's descent to the
- * second's cap-top), so the two lines read as one block. Set for no tab row at the top, the tighter case; with one there the
- * room above and below grows and the lines stay put. A ratio rather than an em size, so it holds at any text scale.
- */
-private const val HOME_STRIP_ROUND_TO_BETWEEN = 2f
-
-/** The strip's visible text height on [f], cap-top to descent ([HOME_FONT_CAP] + [HOME_FONT_DESC]), dp. */
-private fun homeStripInkH(f: HomeFrame): Float = (HOME_FONT_CAP + HOME_FONT_DESC) * HOME_STRIP_TYPE.sp * f.textScale
-
-/**
- * From one strip line box's top to the next's, dp: the ink plus the room between the lines. The free room round two
- * lines with no tab row at the top (from the body's top to Continue's ring) is shared 2 : 1 : 2 above, between and below
- * ([HOME_STRIP_ROUND_TO_BETWEEN]). The boxes may overlap; they draw no background. [homeTopY] still reserves
- * [HOME_STRIP_LINE_GAP] between the boxes; what the tighter lines save goes round the block.
- */
-internal fun homeStripPitch(f: HomeFrame): Float {
-    val ink = homeStripInkH(f)
-    val free = homeTopY(f, 2) - NX_TILE_RING - 2 * ink
-    return ink + free / (2 * HOME_STRIP_ROUND_TO_BETWEEN + 1)
-}
 
 /** Home's caption fade (Continue, a lit pinned game) covers the card's bottom 80%. */
 internal const val HOME_CAPTION_SHARE = 0.8f

@@ -90,13 +90,9 @@ internal fun homeTvListGeometry(u: HomeUnits): HomeGridGeometry =
     homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeViewBottom(u, hasTools = false)) }
 
 /**
- * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u]: the first row rests
- * at the top; any later one is centred in the visible room ([homeGridGeometry]), never past where the last row, its
- * ring too, ends clear of the bottom fade.
+ * How far the grid is scrolled up with grid [row] selected (null: the strip), in [rows] rows on [u] placed at [g]:
+ * the first row rests at the top; any later one is centred in the visible room, clamped before the bottom fade.
  */
-internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, hasTools: Boolean): Float = homeGridScroll(row, rows, u, homeGridGeometry(u, hasTools))
-
-/** [homeGridScroll] for a grid placed at [g]. */
 internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, g: HomeGridGeometry): Float {
     if (row == null || row <= 0) return 0f
     val tile = u.span(2)
@@ -104,9 +100,5 @@ internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, g: HomeGridGeome
     return (g.top + row * (tile + u.gap) - target).coerceIn(0f, homeGridScrollEnd(rows, u, g))
 }
 
-/** The farthest the grid of [rows] scrolls on [u]: its last row, the ring too, clear of the bottom fade. */
-internal fun homeGridScrollEnd(rows: Int, u: HomeUnits, hasTools: Boolean): Float = homeGridScrollEnd(rows, u, homeGridGeometry(u, hasTools))
-
-/** [homeGridScrollEnd] for a grid placed at [g]. */
 internal fun homeGridScrollEnd(rows: Int, u: HomeUnits, g: HomeGridGeometry): Float =
     max(0f, g.top + rows * (u.span(2) + u.gap) - u.gap - (g.viewBottom - HOME_FADE - HOME_RING_OUT))

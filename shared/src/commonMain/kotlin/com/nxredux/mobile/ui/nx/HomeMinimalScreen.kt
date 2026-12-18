@@ -5,26 +5,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.homeGridEnd
-import com.nxredux.mobile.ui.homeMonthCells
 
-/**
- * Home in the Minimal style: Home's games as big names ([homeMinimalRows]) in the shared Minimal layout ([MinimalScreen]),
- * on a handheld with no name line. On a tablet the names are the game lists' size and the dock holds the tools and the stats chips.
- * While the strip holds the selection the names keep the game last selected in its place, unlit. Reports its
- * [HomeFrame] through [onLayout]. [selected] keeps the selected name as laid out, where B's morph lands.
- */
 @Composable
 internal fun HomeMinimalScreen(
     rows: List<MainRow>, selection: () -> Int, view: HomeView,
@@ -32,47 +22,27 @@ internal fun HomeMinimalScreen(
     selected: MinimalSelected, onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, leaving: Boolean = false,
     iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        LaunchedEffect(frame, layoutKey, onLayout) { onLayout(frame) }
-        val u = remember(frame) { homeUnits(frame) }
-        var more by remember { mutableStateOf(false to false) }   // names above, names below the content area
-        val tv = u.face == HomeFace.TV
-        val end = remember(rows, tv) { homeGridEnd(rows, tv) }
-        val names = remember(rows, end) { homeMinimalRows(rows.take(end)) }
-        val strip = remember(rows, end) { (end until rows.size).toList() }
-        // The strip's square selected: the names stay on the game they left.
-        val parked = remember { intArrayOf(0) }
-        val nameAt = remember(names) {
-            { val s = selection(); if (s in names.indices) s.also { parked[0] = it } else parked[0].coerceIn(0, (names.size - 1).coerceAtLeast(0)) }
-        }
-        // A tablet's names end at the dock's margin: their own fade sits over that end, only with more below.
+    HomePageShell(rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey) { ctx ->
+        val u = ctx.u
+        val tv = ctx.tv
+        var more by remember { mutableStateOf(false to false) }
+        val names = remember(ctx.items) { homeMinimalRows(ctx.items) }
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else 0f
-        val contentEnd = if (tv) bottom else u.h - homeViewBottom(u, strip.isNotEmpty())
-        val top = if (tv) homeListTop(frame, tv, iconsRoom.value) else homeUntitledTop(u)
         if (tv) MinimalScreen(
-            names, nameAt, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-            Modifier.fillMaxSize().padding(bottom = contentEnd.dp).zIndex(-1f), top = top,
-            toBoxBottom = true, leaving = leaving, sizeRoomBelow = bottom.dp,   // the game lists' size ([minimalNameSize])
+            names, ctx.parkedSelection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
+            Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = iconsRoom.value,
+            toBoxBottom = true, leaving = leaving, sizeRoomBelow = bottom.dp,
             lit = { selection() in names.indices },
-        ) else FramedMinimal(
-            u, names, nameAt, onSelect, onOpen, onLongPress, onHint, selected, hasTools = strip.isNotEmpty(),
-            leaving = leaving, lit = { selection() in names.indices },
-        ) { more = it }
-        if (tv) {
-            val stats = view.stats ?: NO_STATS
-            HomeDock(
-                rows, end, view, stats, remember(stats) { homeMonthCells(stats.days, stats.monthDays) },
-                view.top?.let { gamePictures(it, null, frame.portrait).urls.firstOrNull() }, selection, u, onSelect, onOpen, onLongPress,
-            )
-        } else {
-            FramedListFades(u, more, hasTools = strip.isNotEmpty())
-            HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
+        ) else {
+            FramedMinimal(
+                u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = ctx.hasTools,
+                leaving = leaving, lit = { selection() in names.indices },
+            ) { more = it }
+            FramedListFades(u, more, hasTools = ctx.hasTools)
         }
     }
 }
 
-/** A Minimal on Home's frame: [names] from right under the top row to the bottom row's top; [onMore] told whether names lie above and below, for [FramedListFades]. */
 @Composable
 internal fun FramedMinimal(
     u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
@@ -82,24 +52,26 @@ internal fun FramedMinimal(
 ) = MinimalScreen(
     names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
     Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
-    // No hint bar of its own (the bottom row holds the hints): a game list's 44 dp bar would draw its dark ground over
-    // the last names.
     toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
     tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> onMore(a to b) },
 )
 
-/** A main menu tab's Minimal (Consoles, Collections, Tools) on Home's frame ([FramedMinimal]), the bottom row holding only the hints. */
+/** Shared Minimal body for Games, game lists, and Consoles/Collections/Apps tabs. */
 @Composable
-internal fun TabMinimalScreen(
+internal fun FramedMinimalScreen(
     names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, modifier: Modifier = Modifier, layoutKey: Any? = null,
-    leaving: Boolean = false, onSwipeSelect: ((Int) -> Unit)? = null,
+    leaving: Boolean = false, onSwipeSelect: ((Int) -> Unit)? = null, tapOpens: ((Int) -> Boolean)? = null,
+    onPageRows: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
-        FramedMinimal(u, names, selection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = false, layoutKey, leaving, onSwipeSelect = onSwipeSelect) { more = it }
+        FramedMinimal(
+            u, names, selection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = false,
+            layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, tapOpens = tapOpens, onPageRows = onPageRows,
+        ) { more = it }
         FramedListFades(u, more, hasTools = false)
     }
 }

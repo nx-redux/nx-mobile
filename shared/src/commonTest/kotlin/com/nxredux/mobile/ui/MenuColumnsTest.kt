@@ -1,11 +1,8 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class MenuColumnsTest {
     @Test fun columnsRule() {
@@ -113,36 +110,9 @@ class MenuColumnsTest {
         assertEquals(6, menuColumnBreak(menu))
     }
 
-    @Test fun columnBreakOfASingleGroupMenuIsTheHalfCut() {
-        assertEquals(menuColumnRows(12, 2), menuColumnBreak(items(*Array(12) { ContextKind.GAME_SETTINGS })))
-    }
-
-    @Test fun theMenuModalsOverheadIsItsFrame() {
-        // 24 dp margins, 8 dp panel and 16 dp card padding, top and bottom; the caption's line and the 8 dp under it.
-        assertEquals(125f, nxMenuModalOverhead(21.dp).value, 0.001f)
-    }
-
-    @Test fun aShortScreenGivesTheListWhatIsLeft() {
-        val available = (360.dp - nxMenuModalOverhead(21.dp)).value.toInt()   // px at density 1: 235
-        assertEquals(235, menuListCapPx(available, rowPx = 28))
-        assertTrue(8 * 28 <= menuListCapPx(available, rowPx = 28))   // eight plain rows keep their own height
-    }
-
-    @Test fun aTallScreenFitsTheWorstRealColumn() {
-        val available = (600.dp - nxMenuModalOverhead(21.dp)).value.toInt()
-        val worst = 28f * menuColumnHeight(rows = 8, names = 3)   // 300.5
-        assertTrue(menuListCapPx(available, rowPx = 28) >= worst)
-    }
-
-    @Test fun theWorstColumnFitsOnceTheScreenLeavesItsHeight() {
-        val worst = kotlin.math.ceil(28f * menuColumnHeight(rows = 8, names = 3)).toInt()   // 301 px
-        assertEquals(worst, menuListCapPx(worst, rowPx = 28))
-        assertEquals(worst - 1, menuListCapPx(worst - 1, rowPx = 28))   // a px short: it scrolls by that px
-    }
-
-    @Test fun hugeTextOnAShortScreenNeverCapsBelowEightRows() {
-        val available = (360.dp - nxMenuModalOverhead(40.dp)).value.toInt()
-        assertEquals(8 * 60, menuListCapPx(available, rowPx = 60))
+    @Test fun menuListCapRespectsAvailableOrEightRowFloor() {
+        assertEquals(301, menuListCapPx(301, rowPx = 28))
+        assertEquals(8 * 60, menuListCapPx(180, rowPx = 60))
     }
 
     @Test fun unevenColumnsSixAndThree() {

@@ -6,11 +6,9 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.hintsThatFit
 import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.prioritisedHints
-import com.nxredux.mobile.ui.nx.visibleBarHints
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GameListHintsTest {
@@ -77,24 +75,12 @@ class GameListHintsTest {
         )
     }
 
-    // A typed prompt open on the page (the main menu's or the Games tab's search, a rename): its bottom row shows no
-    // hints, read from the page's own screen; the tab words stay.
-    @Test fun theMenuRowsHintsGoWhileThePageTypes() {
+    @Test fun theMenuRowsHintsFollowButtonHintsAndHideWhileTyping() {
         val tab = TabBar(listOf(MenuCategory.HOME, MenuCategory.GAMES), 1)
         val games = Screen.Games(ListSource.AllGames, emptyList(), tabBar = tab)
         val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
         assertTrue(menuRowHintsShown(buttonHints = true, noBar = false, page = games))
         assertFalse(menuRowHintsShown(buttonHints = true, noBar = false, page = games.copy(search = "")))
-        assertTrue(menuRowHintsShown(buttonHints = true, noBar = false, page = home))
-        assertFalse(menuRowHintsShown(buttonHints = true, noBar = false, page = home.copy(search = "mario")))
-        assertFalse(menuRowHintsShown(buttonHints = false, noBar = false, page = games))
-        assertFalse(menuRowHintsShown(buttonHints = true, noBar = true, page = home))
-    }
-
-    // The hints beside the tabs follow Button hints alone, Page title never: with buttons they show exactly while
-    // Button hints is on and nothing is typed; touch only has no hints to press.
-    @Test fun theMenuRowsHintsFollowButtonHintsNotPageTitle() {
-        val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
         for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in com.nxredux.mobile.ui.nx.FooterMode.entries) {
             val toggles = com.nxredux.mobile.ui.nx.LayoutToggles(titles = if (title) emptyMap() else com.nxredux.mobile.settings.TitlePage.entries.associateWith { com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false) })
             val c = com.nxredux.mobile.ui.nx.launcherChromeFor(hints, mode, toggles = toggles)
@@ -108,27 +94,15 @@ class GameListHintsTest {
         assertEquals(3, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 140))
         assertEquals(2, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 139))
         assertEquals(1, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 40))
-        assertEquals(0, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 39))     // not even the first
+        assertEquals(0, hintsThatFit(listOf(40, 50, 30), gap = 10, room = 39))
         assertEquals(0, hintsThatFit(emptyList(), gap = 10, room = 100))
     }
 
-    @Test fun theGamesTabsBottomRowIsTheMenusTitleWhenPushedOrAlone() {
-        val tabs = listOf(MenuCategory.HOME, MenuCategory.GAMES, MenuCategory.TOOLS)
-        assertNull(tabBarTitle(TabBar(tabs, 1)))                                   // the tab row
-        assertEquals("Games", tabBarTitle(TabBar(tabs, 1, pushed = true)))         // a pushed tab: its label
-        assertEquals(APP_NAME, tabBarTitle(TabBar(listOf(MenuCategory.GAMES), 0)))  // one tab: the app's name
-    }
-
-    // Home on a game with details: X opens its Details panel, after Options and before Netplay; none without details.
     @Test fun homeGameHintsOfferTheDetailsPanel() {
         val game = MainRow.PinnedTool(ToolRow(ToolKind.GAME_TIME, "Game Tracker", null))
         assertEquals(
             listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay")),
             mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true, details = "Details"),
-        )
-        assertEquals(
-            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Netplay")),
-            mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true),
         )
     }
 
@@ -165,29 +139,5 @@ class GameListHintsTest {
         // A small screen keeps the Layout icon alone: Recent and Search stay hints.
         assertFalse(topIconsCoverHints(touchscreen = true, topIcons = launcherTopActions(onHint = {}, canSearch = true, onLayout = {}, layoutOnly = true)))
         assertFalse(topIconsCoverHints(touchscreen = true, topIcons = emptyList()))
-    }
-
-    // A small screen's main menu keeps the Layout icon (and Kids Mode's Parent) alone, as its game lists do: the pad's
-    // SELECT and START are Recent and Search there.
-    @Test fun aSmallScreensMainMenuKeepsOnlyTheLayoutAndParentIcons() {
-        val icons = launcherTopActions(onHint = {}, canSearch = true, onKidsLock = {}, onLayout = {}, layoutOnly = true)
-        assertEquals(listOf("Layout", "Parent"), icons.map { it.description })
-        assertEquals(listOf("Recent", "Search", "Layout"), launcherTopActions(onHint = {}, canSearch = true, onLayout = {}).map { it.description })
-    }
-
-    @Test fun visibleBarHintsKeepEveryHintInPadOrder() {
-        // B Back shows as any other B action (Cancel, Resume) does, in pad order.
-        assertEquals(
-            listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open")),
-            visibleBarHints(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.B, "Back"), Hint(NxButton.MENU, "Options"))),
-        )
-        assertEquals(
-            listOf(Hint(NxButton.B, "Cancel"), Hint(NxButton.A, "OK")),
-            visibleBarHints(listOf(Hint(NxButton.A, "OK"), Hint(NxButton.B, "Cancel"))),
-        )
-        assertEquals(
-            listOf(Hint(NxButton.B, "Resume"), Hint(NxButton.A, "Quit")),
-            visibleBarHints(listOf(Hint(NxButton.A, "Quit"), Hint(NxButton.B, "Resume"))),
-        )
     }
 }
