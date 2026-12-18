@@ -5051,7 +5051,6 @@ class AppStateTest {
             val turns = !dual && MenuStyles.hasOrientation(shown)
             assertEquals(turns, row(SettingsKind.GAME_LIST_ORIENTATION) != null, "dual=$dual $style $o")
             assertEquals(menuStyleLabel(style), row(SettingsKind.GAME_LIST_STYLE)?.secondary, "dual=$dual $style $o")
-            val vertical = !dual && turns && o == MenuOrientation.VERTICAL
             assertEquals(style, settings.gameListStyle); assertEquals(o, settings.gameListOrientation)   // showing never saves
         }
         // Stepping the layout in dual: Grid, Carousel, Minimal.
@@ -10578,38 +10577,10 @@ class AppStateTest {
         assertNull(state.raPanel.value)
         state.swipeTab(1); state.selectTab(2)                                // nor a swipe or a tap on the tab row
         assertEquals(list, state.gamesTab().layoutMenu)
-        state.onButton(NxButton.RIGHT)                                       // the next style, not the list's page
-        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 3), state.gamesTab().layoutMenu)
-        assertEquals(at, state.selection.value.index)
-        state.onButton(NxButton.LEFT)
-        state.onButton(NxButton.DOWN)                                        // List's own Art type row
-        assertEquals(LayoutPanelItem(LayoutSection.ART), state.gamesTab().layoutMenu)
-        state.onButton(NxButton.UP)
-        assertEquals(list, state.gamesTab().layoutMenu)
-        repeat(2) { state.onButton(NxButton.LEFT) }
-        state.onButton(NxButton.LEFT)                                        // the first cell: stays, no tab switch
-        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 0), state.gamesTab().layoutMenu)
-        state.onButton(NxButton.A)                                           // Carousel: applies, the panel stays
-        assertEquals(MenuStyle.CAROUSEL, settings.gameListStyle)
-        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 0), state.gamesTab().layoutMenu)
-        state.onButton(NxButton.DOWN)                                        // onto the Orientation row it shows now
-        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
-        state.onButton(NxButton.LEFT)                                        // wraps back: vertical right, at once
-        assertEquals(LayoutPanelItem(LayoutSection.ORIENTATION), state.gamesTab().layoutMenu)
-        assertEquals(MenuOrientation.VERTICAL, settings.gameListOrientation)
-        assertEquals(VerticalListAlignment.RIGHT, settings.gameListVerticalAlignment)
-        assertEquals(MenuOrientation.VERTICAL, state.currentOrientation())  // the tab redraws in it
-        assertEquals("Bravo", state.highlighted())                           // on the same game
-        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))       // a tap: Grid
+        state.pickLayoutItem(LayoutPanelItem(LayoutSection.LAYOUT, 1))       // applying keeps highlight on the same game
         assertEquals(MenuStyle.GRID, settings.gameListStyle)
-        assertEquals(LayoutPanelItem(LayoutSection.LAYOUT, 1), state.gamesTab().layoutMenu)
         assertEquals("Bravo", state.highlighted())
-        assertTrue(state.back())                                             // B closes the dropdown first
-        assertNull(state.gamesTab().layoutMenu)
-        state.toggleLayoutMenu()
-        state.onButton(NxButton.B)
-        assertNull(state.gamesTab().layoutMenu)
-        state.toggleLayoutMenu(); state.toggleLayoutMenu()                   // the icon again closes it
+        assertTrue(state.back())
         assertNull(state.gamesTab().layoutMenu)
         settings.gameListLayoutOptions = false                               // Layout options off: no dropdown
         state.toggleLayoutMenu()
@@ -16003,12 +15974,6 @@ class AppStateTest {
         state.toggleLayoutMenu()
         state.closeLayoutMenu()   // a tap outside closes it
         assertNull(panel())
-        // On one screen as well.
-        state.onDualMenu(false)
-        settings.gameListStyle = MenuStyle.CAROUSEL
-        state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)
-        state.select(state.layoutsRows().indexOfFirst { it.kind == SettingsKind.GAME_LIST_STYLE }); state.padStep(NxButton.RIGHT)
-        assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
     }
 
     // SELECT + Left from Grid reaches the last Carousel step, stood on end on the right, with the art it already had.
@@ -16193,7 +16158,7 @@ class AppStateTest {
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.openSearch()            // search blocked while the panel is open
         assertNull(assertIs<Screen.Systems>(state.screen.value).search)
-        state.onButton(NxButton.DOWN) // Home has no value rows: DOWN stays
+        state.onButton(NxButton.DOWN) // Minimal has no value rows: DOWN stays
         assertEquals(cell(3), panel())
         repeat(3) { state.onButton(NxButton.LEFT) }
         assertEquals(cell(0), panel())

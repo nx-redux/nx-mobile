@@ -60,25 +60,15 @@ class HomeUnitsTest {
         val u = homeUnits(frame(640f, 436f, 38f))
         assertEquals(32f, homeBarSquare(u)); assertEquals(38f + 2 * 40f, homeBarX(u, 2), 0.01f)
     }
-    @Test fun aSmallScreensSquaresAreSmaller() = assertEquals(32f, homeBarSquare(homeUnits(frame(427f, 240f, 38f))))
     @Test fun dockFitTablet() {
         val u = homeUnits(frame(1316f, 779f, 38f))
         assertEquals(9, homeDockFit(u, chips = true)); assertEquals(18, homeDockFit(u, chips = false))
     }
-    // An upright tablet too narrow for a square beside both chips still keeps one place: its tools behind "+N", reachable.
     @Test fun dockFitKeepsOnePlace() {
         val u = homeUnits(frame(640f, 1100f, 62f))
         assertEquals(1, homeDockFit(u, chips = true))
     }
-}
 
-class PinnedSheetColsTest {
-    @Test fun phoneTakesFive() = assertEquals(5, pinnedSheetCols(844f))
-    @Test fun novaTakesFour() = assertEquals(4, pinnedSheetCols(640f))
-    @Test fun narrowTakesOne() = assertEquals(1, pinnedSheetCols(100f))
-
-    // With nothing in the top row it is dropped, as an empty bottom row is: the page's body starts at the top and the
-    // content HOME_EMPTY_ROW_EDGE under the screen's edge, so every layout gets the row's room.
     @Test fun a_dropped_top_row_gives_its_room_to_the_content() {
         val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
         val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
@@ -90,32 +80,34 @@ class PinnedSheetColsTest {
         assertEquals(HOME_EMPTY_ROW_EDGE, homeDetailsTop(dropped))
         assertEquals(0f, homeGridClipTop(dropped))
         assertEquals(-MENU_TAB_ROW_HEIGHT.value, homeGridClipTop(shown))
-        assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))   // the grid starts higher on the page
+        assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))
     }
 
-    // A lower bottom row: the pinned squares shrink so their selection ring stays inside it.
     @Test fun a_lower_rows_squares_keep_their_ring_inside() {
         val framed = homeUnits(HomeFrame(400f, 800f, true, edge = 5f, row = MENU_FRAMED_ROW_HEIGHT.value))
         assertEquals(24f, homeBarSquare(framed))
         assertTrue(homeBarSquare(framed) / 2 + HOME_RING_OUT < framed.row / 2)
     }
 
-    // With a controller or the pad skin the rows are lower: the body starts that much higher and the bottom row takes less.
     @Test fun lower_rows_give_the_content_their_room() {
         val touch = homeUnits(HomeFrame(400f, 800f, true, edge = 5f))
         val framed = homeUnits(HomeFrame(400f, 800f, true, edge = 5f, row = MENU_FRAMED_ROW_HEIGHT.value))
         assertEquals(5f + MENU_FRAMED_ROW_HEIGHT.value, homeUntitledTop(framed))
         assertEquals(MENU_FRAMED_ROW_HEIGHT.value, homeTopRowRoom(framed))
-        assertEquals(homeDetailsTop(touch), homeDetailsTop(framed))   // still right under the row
+        assertEquals(homeDetailsTop(touch), homeDetailsTop(framed))
         assertTrue(homeGridTop(framed) + homeTopRowRoom(framed) < homeGridTop(touch) + homeTopRowRoom(touch))
     }
 
-    // The top fade's ground starts on the top row's foot; with the row dropped, at the body's top, so nothing shows
-    // unfaded between the screen's edge and the fade.
     @Test fun a_dropped_top_row_starts_the_top_fade_at_the_top() {
         val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
         val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
         assertEquals(homeDetailsTop(shown), homeTopFadeTop(shown))
         assertEquals(0f, homeTopFadeTop(dropped))
     }
+}
+
+class PinnedSheetColsTest {
+    @Test fun phoneTakesFive() = assertEquals(5, pinnedSheetCols(844f))
+    @Test fun novaTakesFour() = assertEquals(4, pinnedSheetCols(640f))
+    @Test fun narrowTakesOne() = assertEquals(1, pinnedSheetCols(100f))
 }

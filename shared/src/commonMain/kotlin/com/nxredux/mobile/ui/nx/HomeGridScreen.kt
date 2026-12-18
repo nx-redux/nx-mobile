@@ -81,7 +81,7 @@ internal fun HomeGridScreen(
                 val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
                     .homeTaps(i, selection, onSelect, onOpen, onLongPress)
                 HomeLitSquare(i, selection) { lit ->
-                    val tint = homeArtTint(mode, lit, focusRow == c.row, gameArt = true)
+                    val tint = homeArtTint(mode, lit, focusRow == c.row)
                     when (row) {
                         is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
                         is MainRow.Pin, is MainRow.Shelf ->
@@ -110,7 +110,7 @@ internal fun HomeTvDetails(
     val kind = homeKindOf(row) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val facts = homeFacts(row, gameInfo(row), stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
+    val facts = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     TvDetailsBlock(
@@ -184,7 +184,7 @@ internal fun HomeTopDetails(
     if (homeKindOf(row) == null) return
     val info = gameInfo(row)
     val topConsole = view.top?.system?.displayName
-    val details = homeFacts(row, info, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole, now())
+    val details = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole)
     val small = smallScreen()
     val title = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
     val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)

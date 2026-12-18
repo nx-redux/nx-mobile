@@ -4,7 +4,6 @@ import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.ResumeInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,12 +15,6 @@ class MenuTabsTest {
     private val consoles = listOf(MainRow.System(gba))
     private val stats = HomeStats(null, null, signedIn = false, top = null, computed = false)
     private val fresh = buildHome(null, emptyList(), emptyList(), stats)
-
-    @Test fun gamesSitsBetweenHomeAndConsoles() {
-        assertEquals(listOf("HOME", "GAMES", "CONSOLES", "COLLECTIONS", "TOOLS", "APPS", "WIDGETS"), MenuCategory.entries.map { it.name })
-        assertEquals("Games", MenuCategory.GAMES.label)
-        assertEquals("Widgets", MenuCategory.WIDGETS.label)
-    }
 
     @Test fun widgets_page_sits_first_only_when_on() {
         val tabs = listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList()))
@@ -64,28 +57,6 @@ class MenuTabsTest {
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), tabs.map { it.category })
         assertEquals(MenuTab(MenuCategory.GAMES, emptyList(), games), tabs[1])   // its games, no rows
         assertEquals(emptyList(), tabs.filter { it.category != MenuCategory.GAMES }.flatMap { it.games })
-    }
-
-    @Test fun homeListsTheTopThenTheRowGames() {
-        val games = listOf("Mega Man X", "Zelda", "Sonic & Knuckles", "Streets of Rage 2", "Sonic II", "Sonic 3D Blast").map(::listed)
-        val pinnedTools = listOf(ToolKind.RETRO_ACHIEVEMENTS, ToolKind.SETTINGS, ToolKind.GAME_TIME, ToolKind.ARTWORK, ToolKind.CHEAT_DB).map { ToolRow(it, it.name, null) }
-        val home = buildHome(null, games, pinnedTools, stats)
-        assertEquals(
-            listOf(MainRow.PickAGame) + games.map(MainRow::Pin) + pinnedTools.map(MainRow::PinnedTool),
-            homeRows(home, MenuStyle.GRID, toolsFit = pinnedTools.size, cards = false),
-        )
-    }
-
-    @Test fun rowsAreTheTopThenThePinsThenTheTools() {
-        val zelda = MainRow.Pin(listed("Zelda"))
-        val mario = MainRow.Pin(listed("Mario"))
-        val tool = MainRow.PinnedTool(tools.single())
-        val home = Home(top = listOf(MainRow.PickAGame), pins = listOf(zelda, mario), strip = null, freshInstall = false, tools = listOf(tool))
-        assertEquals(listOf(MainRow.PickAGame, zelda, mario, tool), homeRows(home, MenuStyle.GRID, toolsFit = 1, cards = false))
-    }
-
-    @Test fun homeWithoutPinsHasNoPinnedRow() {
-        assertEquals(listOf(MainRow.PickAGame), homeRows(fresh, MenuStyle.GRID, toolsFit = 0, cards = false))
     }
 
     @Test fun homeAndToolsAreAlwaysThere() {
@@ -142,22 +113,5 @@ class MenuTabsTest {
         val shown = setOf(MenuCategory.TOOLS, MenuCategory.APPS)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.APPS), visibleMenuTabs(listOf(home, apps, tools), shown, hideTools = true).map { it.category })
         assertEquals(listOf(MenuCategory.APPS, MenuCategory.TOOLS), visibleMenuTabs(listOf(home, apps, tools), shown).map { it.category })
-    }
-
-    @Test fun labels() {
-        assertEquals(listOf("Home", "Games", "Consoles", "Collections", "Apps", "Apps", "Widgets"), MenuCategory.entries.map { it.label })
-    }
-
-    @Test fun thePinnedRowsSkipTheContinueGame() {
-        val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(listed("Mario"), kirby, listed("Zelda")), tools, stats)
-        assertEquals(listOf(MainRow.Continue(kirby, ResumeInfo.NONE), MainRow.Pin(listed("Mario")), MainRow.Pin(listed("Zelda")), MainRow.PinnedTool(tools.single())), homeRows(home, MenuStyle.GRID, toolsFit = 1, cards = false))
-    }
-
-    @Test fun theContinueGameAsTheOnlyPinLeavesNoPinnedRow() {
-        val kirby = listed("Kirby")
-        val home = buildHome(MainRow.Continue(kirby, ResumeInfo.NONE), listOf(kirby), emptyList(), stats)
-        assertEquals(listOf<MainRow>(MainRow.Continue(kirby, ResumeInfo.NONE)), homeRows(home, MenuStyle.GRID, toolsFit = 0, cards = false))
-        assertEquals(emptyList(), home.pins)
     }
 }

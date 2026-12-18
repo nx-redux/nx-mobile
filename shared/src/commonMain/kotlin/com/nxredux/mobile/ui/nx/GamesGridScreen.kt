@@ -77,12 +77,6 @@ internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
     return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
 }
 
-internal fun gamesGridCell(index: Int, cols: Int, art: GridArt = GridArt.SQUARE): HomeCell {
-    val across = gamesGridColumns(cols, art)
-    val units = gamesGridTileUnits(art)
-    return HomeCell(index, (index % across) * units, index / across, units)
-}
-
 /** Visible row range plus one overscan row on each side so large libraries compose only nearby tiles. */
 internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, tileH: Float, pitch: Float): IntRange {
     if (rows <= 0) return IntRange.EMPTY
@@ -122,7 +116,7 @@ internal fun GamesGridScreen(
             itemKey = { entries[it].game.path },
         ) { i, lit, focused, at ->
             val entry = entries[i]
-            val tint = homeArtTint(mode, lit, focused, gameArt = true)
+            val tint = homeArtTint(mode, lit, focused)
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
             else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
         }
@@ -214,7 +208,7 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
         Modifier.homeNameLine(u, inset.start, inset.end),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeDetailsLine(t.name, HomeFacts(null, null, null, listOfNotNull(after)), shown = shown)
+        HomeDetailsLine(t.name, HomeFacts(null, extra = listOfNotNull(after)), shown = shown)
     }
 }
 

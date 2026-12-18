@@ -264,13 +264,11 @@ class LeftCarouselPlaceTest {
             val even = FloatArray(6) { p.selW }
             for (i in 0 until 6) for (at in listOf(0f, 1.5f, 2f, 3.25f)) assertEquals(p.itemLeft(i - at), p.cutOutLeft(i, at, even), 1e-3f)
         }
-        // A wide kind leaves the caption no room beside it: the caption goes under the row, at its place.
-        for (art in listOf(CarouselArt.WHEEL, CarouselArt.MIX)) {
-            val p = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(art), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
-            assertTrue(p.under, "$art")
-            assertEquals(p.captionLeft, p.cutOutCaptionLeft(p.selW * 0.8f), 1e-3f)
-            assertEquals(p.selH, p.cutOutSize(cutOutKindAspect(art)).second, 1e-3f, "$art")
-        }
+        // Wheel leaves no room beside it: caption goes under the row (Mix has its own branch below).
+        val wheel = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(CarouselArt.WHEEL), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
+        assertTrue(wheel.under)
+        assertEquals(wheel.captionLeft, wheel.cutOutCaptionLeft(wheel.selW * 0.8f), 1e-3f)
+        assertEquals(wheel.selH, wheel.cutOutSize(cutOutKindAspect(CarouselArt.WHEEL)).second, 1e-3f)
     }
 
     // A square card is drawn a little smaller than its room, the freed height split over and under it.

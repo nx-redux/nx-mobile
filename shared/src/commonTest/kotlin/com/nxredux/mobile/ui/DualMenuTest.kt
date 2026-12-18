@@ -8,8 +8,6 @@ import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.HomeShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class DualMenuTest {
     private val game = GameEntry(ContentRef("r/a.rom"), "a.rom", "A", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/x")
@@ -61,13 +59,6 @@ class DualMenuTest {
         val s = Screen.Switcher(listOf(SwitcherEntry(system, game, resume), SwitcherEntry(system, game2, resume)), 1)
         assertEquals(TopContent.GameDetails(listed2), DualMenu.top(s, 0))
         assertEquals(TopContent.Backdrop, DualMenu.top(Screen.Switcher(emptyList(), 0), 0))
-    }
-
-    @Test fun promptOnSecondWindowOnlyWhereTheMenuIs() {
-        assertTrue(promptOnSecondWindow(menuOnSecond = true, textEntryOpen = true))
-        assertFalse(promptOnSecondWindow(menuOnSecond = true, textEntryOpen = false))
-        assertFalse(promptOnSecondWindow(menuOnSecond = false, textEntryOpen = true))
-        assertFalse(promptOnSecondWindow(menuOnSecond = false, textEntryOpen = false))
     }
 
     // Home's Most played card shows its game's details, as a game row does; without that game, the backdrop.

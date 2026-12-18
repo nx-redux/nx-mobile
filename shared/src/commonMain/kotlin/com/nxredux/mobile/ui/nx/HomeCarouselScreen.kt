@@ -167,7 +167,7 @@ internal fun HomeCarouselScreen(
                 when (items.getOrNull(i)) {
                     MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> homeCardDrawing {
                         HomeLitSquare(i, selection) { lit ->
-                            val tint = homeArtTint(mode, lit, selection() < ctx.end, gameArt = true)
+                            val tint = homeArtTint(mode, lit, selection() < ctx.end)
                             val at = Modifier.fillMaxSize()
                             when (val row = items[i]) {
                                 MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)

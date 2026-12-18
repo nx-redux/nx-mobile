@@ -58,20 +58,14 @@ class HomeShelvesTest {
         val s = homeShelves(listOf(a), emptyMap(), emptySet(), emptySet(), now, 100)
         assertEquals(listOf(HomeShelf.NEW), s.map { it.first })
     }
-    // The data picks at most 4 a shelf; each Home layout then shows what it fits (Grid [homeShelfCap], the others 3).
     @Test fun atMostFourAShelf() {
-        val lib = (1..10).map { g("N$it", now - it * day) }
-        assertEquals(4, names(homeShelves(lib, emptyMap(), emptySet(), emptySet(), now, 100), HomeShelf.NEW).size)
+        val lib = (1..10).map { g("N$it", now - it * day) } + (1..10).map { g("U$it") }
+        val s = homeShelves(lib, emptyMap(), emptySet(), emptySet(), now, 100)
+        assertEquals(4, names(s, HomeShelf.NEW).size)
+        assertEquals(4, names(s, HomeShelf.NOT_STARTED).size)
         val old = (1..10).map { g("P$it") }
         val info = old.associate { it.game.path to played(now - 20 * day, 1_000) }
         assertEquals(4, names(homeShelves(old, info, emptySet(), emptySet(), now, 100), HomeShelf.PICK_UP).size)
-    }
-    // 10 new games never played: New takes 4, Not started 4 of the 16 left.
-    @Test fun everyShelfHoldsFour() {
-        val lib = (1..10).map { g("N$it", now - it * day) } + (1..10).map { g("U$it") }
-        val s = homeShelves(lib, emptyMap(), emptySet(), emptySet(), now, 100)
-        assertEquals(4, names(s, HomeShelf.NEW).size); assertEquals(4, names(s, HomeShelf.NOT_STARTED).size)
-        assertEquals(4, homeShelfMax(HomeShelf.NOT_STARTED)); assertEquals(4, homeShelfMax(HomeShelf.NEW)); assertEquals(4, homeShelfMax(HomeShelf.PICK_UP))
     }
     @Test fun unassignedAndAndroidAreLeftOut() {
         val un = SystemFolder("Unassigned", "", null, emptyList(), null, null, "", true)

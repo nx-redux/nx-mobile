@@ -83,36 +83,28 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
 }
 
 data class HomeFacts(
-    val console: String?, val time: String?, val achievements: Pair<Int, Int>?, val extra: List<String> = emptyList(), val played: String? = null,
+    val console: String?, val time: String? = null, val extra: List<String> = emptyList(),
 ) {
-    fun isEmpty(): Boolean = console == null && time == null && achievements == null && extra.isEmpty()
+    fun isEmpty(): Boolean = console == null && time == null && extra.isEmpty()
 }
 
 internal fun homeFacts(
-    row: MainRow, info: GameInfo?, stats: HomeStats, signedIn: Boolean,
-    games: Int = 0, consoles: Int = 0, topConsole: String? = null, now: Long? = null,
+    row: MainRow, stats: HomeStats, signedIn: Boolean,
+    games: Int = 0, consoles: Int = 0, topConsole: String? = null,
 ): HomeFacts = when (row) {
-    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> {
-        val entry = when (row) { is MainRow.Continue -> row.entry; is MainRow.Pin -> row.entry; else -> (row as MainRow.Shelf).entry }
-        if (row is MainRow.Shelf && row.shelf == HomeShelf.NOT_STARTED) HomeFacts(entry.system.displayName, null, null, listOf("Not played yet"))
-        else HomeFacts(
-            entry.system.displayName, gameTime(info), info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
-            played = lastPlayed(info, now),
-        )
-    }
+    is MainRow.Continue -> HomeFacts(row.entry.system.displayName)
+    is MainRow.Pin -> HomeFacts(row.entry.system.displayName)
+    is MainRow.Shelf -> HomeFacts(row.entry.system.displayName)
     MainRow.MonthCard -> HomeFacts(
-        null, homeStrip(stats).played, null,
+        null, homeStrip(stats).played,
         listOfNotNull(stats.unlocks?.takeIf { signedIn }?.let { "$it achievements" }, "${stats.days.count { it > 0L }} of ${stats.days.size} days"),
     )
-    MainRow.MostPlayedCard -> HomeFacts(
-        topConsole, gameTime(info), info?.ra?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total },
-        played = lastPlayed(info, now),
-    )
-    MainRow.AllGames -> HomeFacts(null, null, null, listOf("$games games", "$consoles consoles"))
-    MainRow.PickAGame -> HomeFacts(null, null, null, listOf("$games games ready"))
-    is MainRow.PinnedTool -> HomeFacts(null, null, null, listOf(if (row.row.appId != null) "Android app" else "App"))
-    is MainRow.MoreTools -> HomeFacts(null, null, null, listOf("${row.count} more"))
-    is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null, null, null)
+    MainRow.MostPlayedCard -> HomeFacts(topConsole)
+    MainRow.AllGames -> HomeFacts(null, extra = listOf("$games games", "$consoles consoles"))
+    MainRow.PickAGame -> HomeFacts(null, extra = listOf("$games games ready"))
+    is MainRow.PinnedTool -> HomeFacts(null, extra = listOf(if (row.row.appId != null) "Android app" else "App"))
+    is MainRow.MoreTools -> HomeFacts(null, extra = listOf("${row.count} more"))
+    is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null)
 }
 
 private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration)
@@ -150,11 +142,8 @@ internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, 
         MainRow.MostPlayedCard -> topConsole
         else -> null
     }
-    return HomeFacts(name.takeIf { !small && console }, null, null, listOf(reason))
+    return HomeFacts(name.takeIf { !small && console }, extra = listOf(reason))
 }
-
-private fun lastPlayed(info: GameInfo?, now: Long?): String? =
-    if (gameTime(info) == null || now == null) null else info?.lastPlayedAt?.let { whenText(now, it) }
 
 // 24-unit SVG paths (filled unless stroke = true).
 private class HomeGlyph(val path: String, val stroke: Boolean = false)
@@ -246,15 +235,13 @@ internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modi
     }
 }
 
-internal fun homeFactsWhole(fullWidth: Int, room: Int): Boolean = fullWidth <= room
-
 /** Falls back to console-only (or reason-only for reason lines) when the full facts row overflows. */
 @Composable
 internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
     if (facts.console == null) return HomeFactsWords(facts, ink, size)
-    val short = if (facts.time == null && facts.extra.isNotEmpty()) facts.copy(console = null) else HomeFacts(facts.console, null, null)
+    val short = if (facts.time == null && facts.extra.isNotEmpty()) facts.copy(console = null) else HomeFacts(facts.console)
     Layout(content = { HomeFactsWords(facts, ink, size); HomeFactsWords(short, ink, size) }) { ms, c ->
-        val whole = homeFactsWhole(ms[0].maxIntrinsicWidth(c.maxHeight), c.maxWidth)
+        val whole = ms[0].maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
         val shown = ms[if (whole) 0 else 1].measure(c.copy(minWidth = 0))
         layout(shown.width, shown.height) { shown.place(0, 0) }
     }
@@ -269,7 +256,7 @@ private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
     )
     val grey = LocalNxColors.current.hint
     @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
-    if (facts.console != null && facts.time == null && facts.achievements == null && facts.extra.isNotEmpty()) {
+    if (facts.console != null && facts.time == null && facts.extra.isNotEmpty()) {
         return word((listOf(facts.console) + facts.extra).joinToString(INFO_SEPARATOR), grey)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -277,11 +264,8 @@ private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
         facts.time?.let { t ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 icon(ToolKind.GAME_TIME)
-                Row { word(t, ink); facts.played?.let { word(INFO_SEPARATOR + it, grey) } }
+                word(t, ink)
             }
-        }
-        facts.achievements?.let { (n, m) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { icon(ToolKind.RETRO_ACHIEVEMENTS); word("$n", ink); word("of $m", grey) }
         }
         facts.extra.forEach { word(it, grey, Modifier.weight(1f, fill = false)) }
     }

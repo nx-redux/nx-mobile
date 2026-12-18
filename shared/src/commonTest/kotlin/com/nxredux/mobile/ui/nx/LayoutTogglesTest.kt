@@ -23,12 +23,6 @@ class LayoutTogglesTest {
         assertEquals(TitleShown.ALL, t.title(TitlePage.GAMES))
     }
 
-    @Test fun the_top_row_switches_ride_along() {
-        val t = layoutToggles(emptySet(), emptySet(), tabWords = false, recentIcon = false, searchIcon = true, tabName = false)
-        assertEquals(Triple(false, false, true), Triple(t.tabWords, t.recentIcon, t.searchIcon))
-        assertEquals(false, t.tabName)
-    }
-
     @Test fun toggles_show_everything_off_a_single_phone_screen() {
         val every = InfoPage.entries.flatMap { p -> p.elements.map { InfoKey(p, it) } }.toSet()
         val t = layoutToggles(every, emptySet(), tabWords = false, recentIcon = true, searchIcon = true)

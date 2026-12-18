@@ -8,18 +8,17 @@ class HomeRowFocusTest {
     private val full = ArtTint(1f, 1f)
 
     @Test fun rowFocusGreysOtherRowsOnly() {
-        assertEquals(full, homeArtTint(UnselectedArt.ROW_FOCUS, selected = false, inFocusRow = true, gameArt = true))
-        assertEquals(ArtTint(0f, 0.6f), homeArtTint(UnselectedArt.ROW_FOCUS, selected = false, inFocusRow = false, gameArt = true))
-        assertEquals(full, homeArtTint(UnselectedArt.ROW_FOCUS, selected = true, inFocusRow = false, gameArt = true))
+        assertEquals(full, homeArtTint(UnselectedArt.ROW_FOCUS, selected = false, inFocusRow = true))
+        assertEquals(ArtTint(0f, 0.6f), homeArtTint(UnselectedArt.ROW_FOCUS, selected = false, inFocusRow = false))
+        assertEquals(full, homeArtTint(UnselectedArt.ROW_FOCUS, selected = true, inFocusRow = false))
     }
-    @Test fun toolsAndCardsNeverGrey() {
-        for (mode in UnselectedArt.entries) for (row in listOf(true, false))
-            assertEquals(full, homeArtTint(mode, selected = false, inFocusRow = row, gameArt = false))
-    }
+
     @Test fun greyscaleModeIs45() =
-        assertEquals(ArtTint(0f, 0.45f), homeArtTint(UnselectedArt.GREYSCALE, selected = false, inFocusRow = true, gameArt = true))
+        assertEquals(ArtTint(0f, 0.45f), homeArtTint(UnselectedArt.GREYSCALE, selected = false, inFocusRow = true))
+
     @Test fun fullColourNeverGreys() =
-        assertEquals(full, homeArtTint(UnselectedArt.FULL_COLOUR, selected = false, inFocusRow = false, gameArt = true))
+        assertEquals(full, homeArtTint(UnselectedArt.FULL_COLOUR, selected = false, inFocusRow = false))
+
     @Test fun storedUnknownReadsRowFocus() {
         assertEquals(UnselectedArt.ROW_FOCUS, UnselectedArt.fromStored(null))
         assertEquals(UnselectedArt.ROW_FOCUS, UnselectedArt.fromStored("SEPIA"))

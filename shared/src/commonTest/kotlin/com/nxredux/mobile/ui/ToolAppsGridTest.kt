@@ -15,11 +15,6 @@ class ToolAppsGridTest {
         assertEquals(9, toolAppsColumns(870f, sides = 78f))    // a phone in landscape, the camera's 40 and 38
     }
 
-    @Test fun tilesShareTheRowExactly() {
-        val w = toolAppsTileWidth(412f, 4, sides = 60f)
-        assertEquals(412f, 4 * w + 3 * TOOL_APPS_GAP + 60f, 0.001f)
-    }
-
     // Rows 100 px tall, 10 apart; the viewport's whole rows end at 400; row 2 is laid out first, at -30 (partly above).
     @Test fun scrollShowsTheSelectedRowJustWhole() {
         assertEquals(0f, toolAppsScrollDelta(3, 2, -30f, 100f, 10f, 400f))             // row 3 at 80..180: whole

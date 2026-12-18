@@ -105,20 +105,6 @@ class TopDetailsTest {
         assertNull(detailsAchievements(DetailsBody.None, null))
     }
 
-    @Test fun the_picture_is_the_resume_then_the_screenshot_then_the_box() {
-        assertEquals(ShelfImage.Shot("resume"), detailsImage("resume", "shot", "box"))
-        assertEquals(ShelfImage.Shot("shot"), detailsImage(null, "shot", "box"))
-        assertEquals(ShelfImage.Box("box"), detailsImage(null, null, "box"))
-        assertEquals(ShelfImage.Placeholder, detailsImage(null, null, null))
-    }
-
-    @Test fun only_a_resume_picture_has_a_caption() {
-        assertEquals("Continue · yesterday", resumeCaption(ShelfImage.Shot("resume"), "resume", now - day, now))
-        assertEquals("Continue", resumeCaption(ShelfImage.Shot("resume"), "resume", null, now))
-        assertNull(resumeCaption(ShelfImage.Shot("shot"), null, null, now))
-        assertNull(resumeCaption(ShelfImage.Box("box"), null, null, now))
-    }
-
     // A small top screen (inside its padding) gives the text the width first, then drops the next goal.
     @Test fun a_small_top_screen_drops_the_picture_then_the_next_goal() {
         assertEquals(DetailsFit(picture = true, next = true), detailsFit(560.dp, 320.dp))
@@ -139,29 +125,21 @@ class TopDetailsTest {
     }
 
     @Test fun a_picture_keeps_its_own_aspect() {
-        val shot = ShelfImage.Shot("/x.png")
-        assertEquals(4f / 3f, detailsPictureRatio(shot, 640f, 480f))
-        assertEquals(1.5f, detailsPictureRatio(shot, 240f, 160f))   // GBA
-        assertEquals(16f / 9f, detailsPictureRatio(shot, 1920f, 1080f))
+        assertEquals(4f / 3f, detailsPictureRatio(640f, 480f))
+        assertEquals(1.5f, detailsPictureRatio(240f, 160f))
+        assertEquals(16f / 9f, detailsPictureRatio(1920f, 1080f))
     }
 
     @Test fun a_picture_is_16_9_until_its_size_is_known() {
-        val shot = ShelfImage.Shot("/x.png")
-        assertEquals(16f / 9f, detailsPictureRatio(shot, null, null))
-        assertEquals(16f / 9f, detailsPictureRatio(shot, 0f, 480f))
-        assertEquals(16f / 9f, detailsPictureRatio(shot, Float.NaN, 480f))
-        assertEquals(16f / 9f, detailsPictureRatio(shot, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY))
+        assertEquals(16f / 9f, detailsPictureRatio(null, null))
+        assertEquals(16f / 9f, detailsPictureRatio(0f, 480f))
+        assertEquals(16f / 9f, detailsPictureRatio(Float.NaN, 480f))
+        assertEquals(16f / 9f, detailsPictureRatio(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY))
     }
 
     @Test fun a_portrait_or_very_wide_picture_is_clamped() {
-        val shot = ShelfImage.Shot("/x.png")
-        assertEquals(1f, detailsPictureRatio(shot, 256f, 384f))   // a DS stack
-        assertEquals(2f, detailsPictureRatio(shot, 800f, 240f))
-    }
-
-    @Test fun box_art_and_the_placeholder_stay_16_9() {
-        assertEquals(16f / 9f, detailsPictureRatio(ShelfImage.Box("/b.png"), 300f, 420f))
-        assertEquals(16f / 9f, detailsPictureRatio(ShelfImage.Placeholder, null, null))
+        assertEquals(1f, detailsPictureRatio(256f, 384f))
+        assertEquals(2f, detailsPictureRatio(800f, 240f))
     }
 
     @Test fun a_versioned_picture_is_cached_by_its_versioned_ref() {

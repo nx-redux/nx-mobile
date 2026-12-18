@@ -19,8 +19,6 @@ class HomeLayoutsModelTest {
     private val cont = MainRow.Continue(listed("Kirby"), ResumeInfo(9, "file:///shot.png"))
     private val a = listed("A"); private val b = listed("B"); private val c = listed("C")
     private val t1 = ToolRow(ToolKind.SETTINGS, "Settings", null)
-    private val t2 = ToolRow(ToolKind.CHEAT_DB, "Cheats & Patches", null)
-    private val t3 = ToolRow(ToolKind.GAME_TIME, "Game Tracker", null)
     private val stats = HomeStats(playedMs = 7_200_000, unlocks = 4, signedIn = true, top = zelda, computed = true)
 
     private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", "app.$it") }
@@ -114,11 +112,5 @@ class HomeLayoutsModelTest {
         assertEquals(listOf<MainRow>(g[3], g[1], cont, g[0], g[2], g[4]), homeBalanced(listOf<MainRow>(cont) + g))
         assertEquals(listOf<MainRow>(g[1], cont, g[0]), homeBalanced(listOf<MainRow>(cont) + g.take(2)))
         assertEquals(listOf<MainRow>(cont, g[0]), homeBalanced(listOf(cont, g[0])))
-    }
-    // The tablet's games: 2 units, six across; Art type Landscape makes them 4, three across.
-    @Test fun tvLandscapeGamesTakeFourUnits() {
-        assertEquals(2, homeItemUnits(MainRow.Pin(a), tv = true))
-        assertEquals(4, homeItemUnits(MainRow.Pin(a), tv = true, landscape = true))
-        assertEquals(4, homeItemUnits(cont, tv = true, landscape = true))
     }
 }

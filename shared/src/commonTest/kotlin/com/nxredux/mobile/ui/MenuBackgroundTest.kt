@@ -12,7 +12,6 @@ import com.nxredux.mobile.ui.nx.HomeShelf
 import com.nxredux.mobile.ui.nx.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class MenuBackgroundTest {
     private val md = SystemFolder("Sega Genesis", "MD", null, emptyList(), null, null, "Sega Genesis (MD)", false)
@@ -25,11 +24,14 @@ class MenuBackgroundTest {
     private val cont = MainRow.Continue(Listed(md, game), ResumeInfo(1, "frame.png"))
     private val tool = MainRow.PinnedTool(ToolRow(ToolKind.SETTINGS, "Settings", null))
 
-    // Grid and Carousel Home are plain black, whatever is selected: no backdrop art or tint behind the dashboard.
-    @Test fun gridAndCarouselHomeArePlainBlack() {
-        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) for (row in listOf(cont, MainRow.Pin(Listed(md, game)), tool)) {
-            assertEquals(MenuBackground.Plain, menuBackground(style, MenuCategory.HOME, row), "$style $row")
+    @Test fun gridHomeIsPlainAndCarouselHomeFollowsHomeBackdrop() {
+        val pin = MainRow.Pin(Listed(md, game))
+        for (row in listOf(cont, pin, tool)) {
+            assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.GRID, MenuCategory.HOME, row, homeBackdrop = true), "$row")
+            assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.CAROUSEL, MenuCategory.HOME, row, homeBackdrop = false), "$row")
         }
+        assertEquals(MenuBackground.Backdrop("shot"), menuBackground(MenuStyle.CAROUSEL, MenuCategory.HOME, pin, homeBackdrop = true))
+        assertEquals(MenuBackground.Plain, menuBackground(MenuStyle.CAROUSEL, MenuCategory.HOME, tool, homeBackdrop = true))
     }
 
     // List Home's background is the selected game's, as the Games tab's List shows it; Continue's resume frame stands in

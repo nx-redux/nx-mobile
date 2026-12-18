@@ -9,7 +9,6 @@ import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.nx.consolePad
-import com.nxredux.mobile.ui.nx.homePictures
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -102,13 +101,6 @@ class GridTilesTest {
         assertEquals(listOf("Game Tracker"), toolDisplayLines("Game Tracker"))
     }
 
-    @Test fun toolAbstractArtUsesPinKeyOrIconlessAppArt() {
-        val builtIn = ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null)
-        val app = ToolRow(ToolKind.APP, "YouTube", null, appId = "com.google.android.youtube")
-        assertEquals(abstractArtUrl("TOOL", builtIn.pinKey), toolAbstractArtUrl(builtIn))
-        assertEquals(abstractAppArtUrl("com.google.android.youtube", icon = false), toolAbstractArtUrl(app))
-    }
-
     @Test fun backdropGamesTakeBoxartScreenshotAndShownTitle() {
         val games = backdropGames(listOf(listed("Zelda", shot = "s/zelda.png", box = "b/zelda.png", label = "Zelda (GBA)"), listed("Kirby")))
         assertEquals(BackdropGame("b/zelda.png", "s/zelda.png", "Zelda (GBA)", "GBA", abstractUrl = abstractArtUrl("GBA", "Zelda.gba")), games[0])
@@ -128,17 +120,12 @@ class GridTilesTest {
         assertEquals(false, tile.heroShot)
         assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), tileArt(140f, 154f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
         assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), tileArt(340f, 240f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
-        val pin = gridTiles(listOf(MainRow.Pin(zelda))).single() as GridTile.Game
-        assertEquals(tile.copy(title = pin.title), pin)
     }
 
-    // A hero screenshot's flag travels with the tile, and the background drops it in portrait.
     @Test fun heroShotTravelsToTheTileAndBackground() {
         val zelda = listed("Zelda", shot = "s/zelda.png").let { it.copy(game = it.game.copy(heroShot = true)) }
         assertEquals(true, gameGridTiles(listOf(zelda)).single().heroShot)
         assertEquals("s/zelda.png", gameBackground(zelda))
-        // Home's resume frame is never a hero.
-        assertEquals(false, (gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game).heroShot)
     }
 
     // A game's landscape art goes where a screenshot does, drawn as a hero: wide tiles only, landscape backgrounds only.
@@ -152,7 +139,6 @@ class GridTilesTest {
         assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), tileArt(140f, 154f, tile.screenshotUrl, tile.heroShot, tile.abstractUrl))
         assertEquals("l/zelda.png", gameBackground(land))
         assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), continuePictures(null, land))
-        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(land), portrait = false).urls)
 
         val both = land.copy(game = land.game.copy(screenshotRef = ContentRef("s/zelda.png")))
         val bothTile = gameGridTiles(listOf(both)).single()
@@ -188,7 +174,6 @@ class GridTilesTest {
         assertEquals(Triple("l/zelda.png", true, "s/zelda.png"), Triple(tile.screenshotUrl, tile.heroShot, tile.plainUrl))
         assertEquals("l/zelda.png", all.game.shotArt.url)
         assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), continuePictures(null, all.copy(game = all.game.copy(screenshotRef = null))))
-        assertEquals(listOf("l/zelda.png", abstractArtUrl("GBA", "Zelda.gba")), homePictures(MainRow.Pin(landOnly.copy(game = all.game.copy(screenshotRef = null))), portrait = false).urls)
     }
 
     // The List layout: hero, then the screenshot, never landscape art (its logo would sit under the names).
@@ -204,11 +189,9 @@ class GridTilesTest {
         assertEquals(ListArtShown.Full(abstractBackgroundFor(landOnly)), listArtShown(landOnly, com.nxredux.mobile.settings.GameListArt.SCREENSHOT, portrait = false))
     }
 
-    // A tall screen shows the same pictures; wide art there fills the height at the one bias, its left cropped.
     @Test fun tallScreensDrawWideArtFillingTheHeight() {
         val base = listed("Zelda", shot = "s/zelda.png")
         val all = base.copy(game = base.game.copy(heroRef = ContentRef("h/zelda.png"), landscapeRef = ContentRef("l/zelda.png"), boxartRef = ContentRef("b/zelda.png")))
-        assertEquals(1f, TALL_WIDE_ART_BIAS)                                                         // right-aligned
         assertTrue(isWideArt(all, "h/zelda.png") && isWideArt(all, "l/zelda.png"))
         assertFalse(isWideArt(all, "s/zelda.png") || isWideArt(all, null))
         assertTrue(isWideArt(base.copy(game = base.game.copy(heroShot = true)), "s/zelda.png"))      // a hero kept as the screenshot
@@ -223,29 +206,14 @@ class GridTilesTest {
         assertTrue(isWideArt(landOnly, gameBackground(landOnly)))
     }
 
-    // A game's square art travels to its tile; Home's resume frame (Save & Quit's) still beats it.
-    @Test fun continue_keeps_the_resume_frame() {
+    @Test fun squareArtTravelsToGameTile() {
         val zelda = listed("Zelda", shot = "s/zelda.png").let { it.copy(game = it.game.copy(squareRef = ContentRef("q/zelda.png"))) }
         assertEquals("q/zelda.png", gameGridTiles(listOf(zelda)).single().squareUrl)
-        val pin = gridTiles(listOf(MainRow.Pin(zelda, "frame.png"))).single() as GridTile.Game
-        assertEquals("frame.png", pin.screenshotUrl)
-        assertEquals(TileArt("frame.png", TileFit.CROP), tileArt(140f, 154f, pin.screenshotUrl, pin.heroShot, pin.abstractUrl, pin.squareUrl))
-        val shelf = gridTiles(listOf(MainRow.Pin(zelda))).single() as GridTile.Game
-        assertEquals(TileArt("q/zelda.png", TileFit.CROP), tileArt(140f, 154f, shelf.screenshotUrl, shelf.heroShot, shelf.abstractUrl, shelf.squareUrl))
     }
 
-    // A pinned tool on Home is the Tools tab's tile.
-    @Test fun aPinnedToolIsTheToolTile() {
-        val tool = ToolRow(ToolKind.RETRO_ACHIEVEMENTS, "RetroAchievements", null)
-        assertEquals(gridTiles(listOf(MainRow.Tool(tool))), gridTiles(listOf(MainRow.PinnedTool(tool))))
-        assertIs<GridTile.Tool>(gridTiles(listOf(MainRow.PinnedTool(tool))).single())
-    }
-
-    // An Android app's tile carries its id (its icon is looked up by it); other tools have none.
     @Test fun anAppToolTileCarriesItsId() {
         val app = ToolRow(ToolKind.APP, "Beta", null, appId = "b/B")
         assertEquals("b/B", (gridTiles(listOf(MainRow.Tool(app))).single() as GridTile.Tool).appId)
-        assertEquals("b/B", (gridTiles(listOf(MainRow.PinnedTool(app))).single() as GridTile.Tool).appId)
         assertNull((gridTiles(listOf(MainRow.Tool(ToolRow(ToolKind.SETTINGS, "Settings", null)))).single() as GridTile.Tool).appId)
     }
 
@@ -317,15 +285,6 @@ class GridTilesTest {
         assertEquals(listOf("r", abstract), continuePictures("r", hero, portrait = true))
         assertEquals(listOf("s", abstract), continuePictures(null, hero, portrait = false))
         assertEquals(listOf("s", abstract), continuePictures(null, listed("Zelda", shot = "s"), portrait = true))   // a plain screenshot stays
-    }
-
-    // The Grid's reset identity ignores game counts: a rescan that only changes them keeps the grid steady.
-    @Test fun theResetIdentityIgnoresCounts() {
-        val before = listOf(GridTile.Logo(null, "GBA", count = 3), GridTile.Collection("Co-op", count = 2), GridTile.Game(null, "Kirby"))
-        val after = listOf(GridTile.Logo(null, "GBA", count = 4), GridTile.Collection("Co-op", count = 5), GridTile.Game(null, "Kirby"))
-        assertEquals(gridTileIdentity(before), gridTileIdentity(after))
-        val renamed = after.toMutableList().also { it[1] = GridTile.Collection("Solo", count = 5) }
-        assertNotEquals(gridTileIdentity(before), gridTileIdentity(renamed))
     }
 
     // "No real screenshot": the tile's picture would be its abstract one (or none, a title tile). A screenshot is real

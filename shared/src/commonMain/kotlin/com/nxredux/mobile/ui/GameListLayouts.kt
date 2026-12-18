@@ -152,34 +152,12 @@ object GameListLayouts {
             it.style == style && (style != MenuStyle.CAROUSEL || it.orientation == orientation && (it.alignment == null || it.alignment == alignment))
         }.coerceAtLeast(0)
 
-    val arts: List<CarouselArt> = CarouselArt.entries
     val gridArts: List<GridArt> = GridArt.entries
-    val listArts: List<GameListArt> = GameListArt.entries
-
-    fun cell(index: Int, look: GameListLook, dual: Boolean): GameListLayout =
-        PageLayoutSpec.GAME_LIST.cells(look, dual)[index]
-
-    fun values(section: LayoutSection, look: GameListLook): List<String> =
-        PageLayoutSpec.GAME_LIST.values(section, look)
-
-    fun sections(style: MenuStyle, dual: Boolean): List<LayoutSection> =
-        PageLayoutSpec.GAME_LIST.sections(style, dual)
-
-    fun shows(item: LayoutPanelItem, style: MenuStyle, dual: Boolean): Boolean =
-        PageLayoutSpec.GAME_LIST.shows(item, style, dual)
-
-    fun inUse(section: LayoutSection, look: GameListLook): Int =
-        PageLayoutSpec.GAME_LIST.inUse(section, look)
-
-    fun stepped(section: LayoutSection, look: GameListLook, delta: Int): Int =
-        PageLayoutSpec.GAME_LIST.stepped(section, look, delta)
 
     fun styleIndex(style: MenuStyle): Int = all.indexOfFirst { it.style == style }.coerceAtLeast(0)
 
     fun orientationIndex(orientation: MenuOrientation, alignment: VerticalListAlignment): Int =
         PageLayoutSpec.GAME_LIST.orientationIndex(orientation, alignment)
-
-    fun artIndex(art: CarouselArt): Int = arts.indexOf(art)
 
     fun inUse(style: MenuStyle, art: CarouselArt, orientation: MenuOrientation, alignment: VerticalListAlignment, dual: Boolean): GameListLayout {
         val (st, stored) = if (dual) MenuStyles.dualGameListLayout(style, orientation) else style to orientation
@@ -235,20 +213,6 @@ object MenuTabLayouts {
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.HORIZONTAL, "Horizontal"),
         GameListLayout(MenuStyle.CAROUSEL, MenuOrientation.VERTICAL, "Vertical"),
     )
-
-    fun orientationsOf(category: MenuCategory): List<GameListLayout> =
-        PageLayoutSpec.of(category).orientations
-
-    fun orientationIndex(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment): Int =
-        PageLayoutSpec.of(category).orientationIndex(orientation, alignment)
-
-    fun cells(category: MenuCategory, orientation: MenuOrientation, alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT): List<GameListLayout> =
-        PageLayoutSpec.of(category).cells(GameListLook(MenuStyle.CAROUSEL, orientation, alignment), dual = false)
-
-    fun sections(category: MenuCategory, style: MenuStyle, dual: Boolean = false): List<LayoutSection> =
-        PageLayoutSpec.of(category).sections(style, dual)
-
-    fun styleIndex(style: MenuStyle): Int = GameListLayouts.styleIndex(style)
 
     fun indexOf(category: MenuCategory, style: MenuStyle, orientation: MenuOrientation, alignment: VerticalListAlignment = VerticalListAlignment.DEFAULT): Int {
         val o = if (!MenuStyles.tabTurns(category)) MenuOrientation.HORIZONTAL else MenuStyles.effectiveOrientation(style, orientation)

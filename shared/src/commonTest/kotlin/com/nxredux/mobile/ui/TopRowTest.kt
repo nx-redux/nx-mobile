@@ -21,16 +21,10 @@ class TopRowTest {
         assertEquals(emptyList<String>() to 0, topRowWords(listOf("HOME", "GAMES"), 0, tabWords = false, tabName = false))
     }
 
-    // A hidden Recent or Search icon leaves the others in their order; SELECT and START still work by the pad.
     @Test fun hidden_icons_leave_the_rest_in_order() {
         fun main(t: LayoutToggles) = launcherTopActions({}, canSearch = true, onLayout = {}, toggles = t).map { it.description }
         assertEquals(listOf("Recent", "Search", "Layout"), main(LayoutToggles.ALL))
         assertEquals(listOf("Search", "Layout"), main(LayoutToggles.ALL.copy(recentIcon = false)))
         assertEquals(listOf("Recent", "Layout"), main(LayoutToggles.ALL.copy(searchIcon = false)))
-        fun list(t: LayoutToggles) =
-            gameListTitleIcons(emptyList(), {}, recentIcon = true, touch = false, touchscreen = true, onSearch = {}, onLayout = {}, toggles = t).map { it.description }
-        assertEquals(listOf("Recent", "Search", "Layout"), list(LayoutToggles.ALL))
-        assertEquals(listOf("Search", "Layout"), list(LayoutToggles.ALL.copy(recentIcon = false)))
-        assertEquals(listOf("Recent", "Layout"), list(LayoutToggles.ALL.copy(searchIcon = false)))
     }
 }

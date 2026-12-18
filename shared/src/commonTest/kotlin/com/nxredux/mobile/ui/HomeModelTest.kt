@@ -17,7 +17,6 @@ class HomeModelTest {
     private fun listed(name: String) = Listed(gba, GameEntry(ContentRef("r/$name"), "$name.gba", name, folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/Game Boy Advance (GBA)"))
     private val zelda = GameTotal(1, "Zelda", "GBA", "Roms/Game Boy Advance (GBA)/Zelda.gba", totalMs = 5_400_000, plays = 3, lastPlayedAt = 10)
     private val cont = MainRow.Continue(listed("Kirby"), ResumeInfo(9, "file:///shot.png"))
-
     private val stats = HomeStats(playedMs = 7_200_000, unlocks = 4, signedIn = true, top = zelda, computed = true)
 
     private val g1 = listed("G1"); private val g2 = listed("G2"); private val g3 = listed("G3")
@@ -28,40 +27,38 @@ class HomeModelTest {
     private val t5 = ToolRow(ToolKind.ARTWORK, "Artwork", null)
     private fun contOf(g: Listed) = MainRow.Continue(g, ResumeInfo.NONE)
 
-    // Every pinned game is a row game; the top section is Continue, and every pinned tool lives in [Home.tools].
-    @Test fun squaresComeFirstAndEveryGameIsARowGame() {
-        val h = buildHome(cont, listOf(g1, g2, g3), listOf(t1, t2, t3, t4, t5), stats)
+    @Test fun buildHomePreservesTopPinsToolsOrderAndStrip() {
+        val h = buildHome(cont, listOf(g3, g1, g2), listOf(t2, t1, t3, t4, t5), stats)
+        assertFalse(h.freshInstall)
         assertEquals(listOf<MainRow>(cont), h.top)
-        assertEquals(listOf(MainRow.Pin(g1), MainRow.Pin(g2), MainRow.Pin(g3)), h.pins)
-        assertEquals(listOf(t1, t2, t3, t4, t5).map { MainRow.PinnedTool(it) }, h.tools)
+        assertEquals(listOf(MainRow.Pin(g3), MainRow.Pin(g1), MainRow.Pin(g2)), h.pins)
+        assertEquals(listOf(t2, t1, t3, t4, t5).map { MainRow.PinnedTool(it) }, h.tools)
+        assertEquals(homeStrip(stats), h.strip)
     }
-    @Test fun toolsWithinSlotsAllShow() {
-        val h = buildHome(cont, listOf(g1), listOf(t1, t2, t3), stats)
-        assertEquals(listOf<MainRow>(cont), h.top)
-        assertEquals(listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3)), h.tools)
-        assertEquals(listOf(MainRow.Pin(g1)), h.pins)
-    }
+
     @Test fun continueGameIsNotARowGame() {
         val h = buildHome(contOf(g1), listOf(g1, g2), emptyList(), stats)
         assertEquals(listOf<MainRow>(contOf(g1)), h.top)
         assertEquals(listOf(MainRow.Pin(g2)), h.pins)
     }
-    @Test fun freshInstallHasNoStrip() {
-        val h = buildHome(null, emptyList(), emptyList(), stats)
-        assertEquals(listOf(MainRow.PickAGame), h.top); assertNull(h.strip); assertTrue(h.freshInstall)
+
+    @Test fun freshInstallShowsPickAGameWithoutStripOrStats() {
+        for (s in listOf(
+            stats,
+            HomeStats(playedMs = 0, unlocks = 0, signedIn = true, top = null, computed = true),
+            HomeStats(null, null, signedIn = false, top = null, computed = false),
+        )) {
+            val h = buildHome(null, emptyList(), emptyList(), s)
+            assertTrue(h.freshInstall)
+            assertEquals(listOf<MainRow>(MainRow.PickAGame), h.top)
+            assertNull(h.strip)
+            assertEquals(emptyList(), h.pins)
+        }
     }
+
     @Test fun viewCounts() {
         val h = buildHome(cont, listOf(g1, g2, g3), listOf(t1, t2, t3, t4, t5), stats)
         assertEquals(HomeView(homeStrip(stats), tools = 5, games = 3), homeView(h, homeRows(h, MenuStyle.GRID, toolsFit = 5, cards = false)))
-    }
-
-    @Test fun normal() {
-        val home = buildHome(cont, listOf(listed("Zelda")), listOf(t1), stats)
-        assertFalse(home.freshInstall)
-        assertEquals(listOf<MainRow>(cont), home.top)
-        assertEquals(listOf(MainRow.PinnedTool(t1)), home.tools)
-        assertEquals(homeStrip(stats), home.strip)
-        assertEquals(listOf(MainRow.Pin(listed("Zelda"))), home.pins)
     }
 
     @Test fun lastGameWithoutResumeStateIsStillContinue() {
@@ -69,26 +66,6 @@ class HomeModelTest {
         val home = buildHome(noResume, emptyList(), emptyList(), stats)
         assertEquals(noResume, home.top.first())
         assertFalse(home.freshInstall)
-    }
-
-    @Test fun freshInstallIsPickAGameAloneWithNoStatsOrPins() {
-        val home = buildHome(null, emptyList(), emptyList(), HomeStats(playedMs = 0, unlocks = 0, signedIn = true, top = null, computed = true))
-        assertTrue(home.freshInstall)
-        assertEquals(listOf<MainRow>(MainRow.PickAGame), home.top)
-        assertEquals(emptyList(), home.pins)
-    }
-
-    @Test fun freshInstallHidesStatsEvenBeforeTheyAreComputed() {
-        val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, signedIn = false, top = null, computed = false))
-        assertEquals(listOf<MainRow>(MainRow.PickAGame), home.top)
-    }
-
-    @Test fun returningUserWithNoPlayInTheWindow() {
-        val none = HomeStats(playedMs = 0, unlocks = 0, signedIn = true, top = null, computed = true)
-        val home = buildHome(cont, emptyList(), emptyList(), none)
-        assertFalse(home.freshInstall)
-        assertEquals(HomeStrip(NO_PLAY_YET, true, "0", null), home.strip)   // one line: "No play yet", 0 achievements
-        assertEquals(emptyList(), home.pins)
     }
 
     @Test fun pinsWithOnlyToolsAreNotAFreshInstall() {
@@ -103,18 +80,11 @@ class HomeModelTest {
         val home = buildHome(null, listOf(listed("Zelda")), emptyList(), stats)
         assertFalse(home.freshInstall)
         assertEquals(MainRow.PickAGame, home.top.first())
-        assertEquals(listOf<MainRow>(MainRow.Pin(listed("Zelda"))), home.pins)
-    }
-
-    @Test fun gamesAndToolsKeepTheirOwnOrder() {
-        val home = buildHome(cont, listOf(listed("B"), listed("A")), listOf(t1, t2), stats)
-        assertEquals(listOf<MainRow>(cont), home.top)
-        assertEquals(listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2)), home.tools)
-        assertEquals(listOf(MainRow.Pin(listed("B")), MainRow.Pin(listed("A"))), home.pins)
+        assertEquals(listOf(MainRow.Pin(listed("Zelda"))), home.pins)
     }
 
     @Test fun unavailableToolIsSkipped() {
-        val available = listOf(t2, t1)   // no RetroAchievements, Game Tracker or Artwork on this platform
+        val available = listOf(t2, t1)
         val rows = pinnedToolRows(listOf("GAME_TIME", "SETTINGS", "RETRO_ACHIEVEMENTS", "CHEAT_DB"), available)
         assertEquals(listOf(t1, t2), rows)
     }

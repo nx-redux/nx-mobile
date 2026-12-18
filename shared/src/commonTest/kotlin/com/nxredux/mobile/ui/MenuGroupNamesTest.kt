@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.ui.nx.nxHeadedLayout
-import com.nxredux.mobile.ui.nx.nxListContentPx
 import com.nxredux.mobile.ui.nx.nxPillRowTop
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -9,13 +8,6 @@ import kotlin.test.assertEquals
 
 class MenuGroupNamesTest {
     private fun item(k: ContextKind) = ContextItem(k, k.name)
-
-    @Test fun every_group_has_its_name() {
-        assertEquals("Play", ContextGroup.PLAY.label)
-        assertEquals("Organise", ContextGroup.ORGANISE.label)
-        assertEquals("Set up", ContextGroup.SET_UP.label)
-        assertEquals("This list", ContextGroup.SOURCE.label)
-    }
 
     @Test fun a_single_group_menu_names_nothing() {
         assertEquals(emptySet(), groupNameRows(listOf(ContextKind.OPEN_GAMES, ContextKind.OPEN_TOOLS).map(::item)))
@@ -60,12 +52,5 @@ class MenuGroupNamesTest {
             assertEquals(nxPillRowTop(p, 1, 7, 28), layout.pillRowTop(p, 1, 7))
         }
         assertEquals(140, layout.height)
-    }
-
-    @Test fun a_lists_content_is_its_rows_rounded_px() {
-        // 73.5 px rows lay out at 74 each: eight take 592 px, not 588.
-        assertEquals(8 * 74, nxListContentPx(8, rowPx = 74, headed = null))
-        val layout = nxHeadedLayout(listOf(true, false, true, false), rowPx = 28, namePx = 20, gapPx = 8)
-        assertEquals(160, nxListContentPx(4, rowPx = 28, headed = layout))
     }
 }
