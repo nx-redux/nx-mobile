@@ -135,7 +135,6 @@ import com.nxredux.mobile.ui.nx.HomeSheetUi
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.storage.ResumeInfo
@@ -171,8 +170,6 @@ import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.rememberCarouselEnds
-import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.NxTextPrompt
 import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.ui.nx.PadVibrationProvider
@@ -978,13 +975,11 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             MenuTopRow(words.labels, words.selected, { state.selectTab(words.tabOf(it)) }, tabBarTitle(bar), state::openTabMenu.takeIf { bar.hidden.isNotEmpty() }, icons)
         }
     }
-    // A finger's swipe: List, Minimal, Grid and the vertical stacks scroll vertically, so a sideways swipe moves between the
-    // tabs, as on the main menu's pages ([MainMenuScreen]); a horizontal Carousel or Backdrop keeps it for its own row.
-    val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID || orientation == MenuOrientation.VERTICAL
-    // A horizontal Carousel or Backdrop: a swipe on past its end, settled there, moves to the tab that way.
-    val rowEnds = rememberCarouselEnds({ selection.value.index }) { s.entries.size }
-    val ends = rowEnds.takeIf { !swipeable }
-    val swipe = Modifier.tabSwipe(bar != null && pagedTabs(s) != null && s.menu == null && s.search == null && s.layoutMenu == null, state::swipeTab, ends)
+    val swipe = Modifier.menuTabSwipe(
+        enabled = bar != null && pagedTabs(s) != null && s.menu == null && s.search == null && s.layoutMenu == null,
+        style = style, orientation = orientation, selection = { selection.value.index },
+        itemCount = { s.entries.size }, onTabSwipe = state::swipeTab,
+    )
     // The Games tab's title: the highlighted game's console, read where the title is drawn.
     val titleFor: (() -> String)? = if (s.isTab) remember(s.entries, selection) { { gamesTabTitle(s.entries, selection.value.index) } } else null
     CompositionLocalProvider(LocalLauncherChrome provides chrome) {

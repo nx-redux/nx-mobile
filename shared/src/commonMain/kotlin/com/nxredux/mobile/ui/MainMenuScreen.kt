@@ -27,6 +27,7 @@ import com.nxredux.mobile.ui.nx.Hint
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import org.jetbrains.compose.resources.painterResource
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.launcherTopActions
@@ -168,24 +170,21 @@ fun MainMenuScreen(
     // A Minimal tab's selected name as last laid out: where B's morph lands.
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
-    // List, Minimal, Grid and a Carousel stood on end scroll vertically: a sideways swipe moves between the tabs
-    // ([tabSwipe]). Home's Carousel and a horizontal one keep the swipe for their row, but one on past its end,
-    // settled there, moves to the tab that way ([rememberCarouselEnds]); Home's row ends where its tools strip starts.
-    val swipeable = style == MenuStyle.LIST || style == MenuStyle.MINIMAL || style == MenuStyle.GRID ||
-        (style == MenuStyle.CAROUSEL && orientation == MenuOrientation.VERTICAL && !home)
     val tablet = settingsTablet(splitWindow())
-    val rowEnds = rememberCarouselEnds(selection) { if (home) homeGridEnd(rows, tablet) else rows.size }
-    val ends = rowEnds.takeIf { !swipeable && style == MenuStyle.CAROUSEL }
-    Box(modifier.fillMaxSize().tabSwipe((swipeable || ends != null) && screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null, onTabSwipe, ends)) {
-        val layoutIcon = onLayout.takeIf { LocalHasTouchscreen.current }
+    val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
+        enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
+        style = style, orientation = orientation, selection = selection,
+        itemCount = { if (home) homeGridEnd(rows, tablet) else rows.size },
+        onTabSwipe = onTabSwipe, allowVerticalSwipe = !home,
+    )
+    Box(swipeModifier) {
         val touchscreen = LocalHasTouchscreen.current
-        // Without a touchscreen only the Kids Parent icon draws: a play window has no other way to the PIN.
-        val topIcons = if (touchscreen) launcherTopActions(
-            onHint, canSearch, onKidsLock = onKidsLock, onLayout = layoutIcon, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
-            layoutOnly = topIconsLayoutOnly(smallScreen(), heldUpright()), onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
-            panelDual = dual, toggles = shown.toggles,
+        val topIcons = launcherTopActions(
+            onHint, canSearch = canSearch, onKidsLock = onKidsLock, onLayout = onLayout, layoutOpen = layoutOpen,
+            layoutGlyph = layoutGlyph, layoutOnly = topIconsLayoutOnly(smallScreen(), heldUpright()),
+            onPanel = onPanel?.takeIf { home }, panelOpen = panelOpen, panelLabel = panelLabel,
+            panelDual = dual, toggles = shown.toggles, touchscreen = touchscreen,
         )
-            else launcherTopActions(onHint, canSearch = false, recent = false, onKidsLock = onKidsLock)
         val words = remember(screen.tabs, screen.tab) { tabBarWords(screen.tabs.map { it.category }, screen.tab) }   // the tab words in capitals
         val onWord = remember(words, onTab) { { i: Int -> onTab(words.tabOf(i)) } }
         // One tab: no tab to switch to, so NX Redux's title stands in the words' place.
@@ -283,12 +282,7 @@ fun MainMenuScreen(
         }
         hintsRow(Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()))
         MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
-        NxTopIcons(
-            topIcons,
-            Modifier.align(Alignment.TopEnd)
-                .pageFixed()   // still while the page slides between tabs, as the tab row is
-                .offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
-        )
+        MenuTopIcons(topIcons)
         // Over everything, the tab row too: a tap outside it closes it.
         // Its tools take two taps, as the same tools in the strip do: the first selects.
         if (home) NxOverlayExit(homeSheet) { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
@@ -480,22 +474,41 @@ internal val MENU_ICONS_ROW = 56.dp
  */
 internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 
-/**
- * What stands where the tab row is: null for the tab row (two worded tabs or more: the Widgets page has no word); a
- * pushed tab's label; else (one tab) the app's name.
- */
-internal fun mainMenuTitle(screen: Screen.Systems): String? = when {
-    screen.pushed -> screen.category?.label
-    screen.tabs.count { it.category != MenuCategory.WIDGETS } < 2 -> APP_NAME
+@Composable
+internal fun BoxScope.MenuTopIcons(actions: List<TopIconAction>) = NxTopIcons(
+    actions,
+    Modifier.align(Alignment.TopEnd).pageFixed().offset(y = -menuTopLift())
+        .padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = nxPageInset().end - TOP_ICON_INSET),
+)
+
+@Composable
+internal fun Modifier.menuTabSwipe(
+    enabled: Boolean,
+    style: MenuStyle,
+    orientation: MenuOrientation,
+    selection: () -> Int,
+    itemCount: () -> Int,
+    onTabSwipe: (Int) -> Unit,
+    allowVerticalSwipe: Boolean = true,
+): Modifier {
+    val carousel = MenuStyles.isCarousel(style)
+    val swipeable = !carousel || (orientation == MenuOrientation.VERTICAL && allowVerticalSwipe)
+    val rowEnds = rememberCarouselEnds(selection, itemCount)
+    val ends = rowEnds.takeIf { !swipeable && carousel }
+    return tabSwipe((swipeable || ends != null) && enabled, onTabSwipe, ends)
+}
+
+private fun tabTitle(categories: List<MenuCategory>, index: Int, pushed: Boolean): String? = when {
+    pushed -> categories.getOrNull(index)?.label
+    categories.count { it != MenuCategory.WIDGETS } < 2 -> APP_NAME
     else -> null
 }
 
-/** [mainMenuTitle] for the Games tab's bar ([TabBar]): a pushed tab's label, one tab's app name, else null (the tab row). */
-internal fun tabBarTitle(bar: TabBar): String? = when {
-    bar.pushed -> bar.categories.getOrNull(bar.index)?.label
-    bar.categories.count { it != MenuCategory.WIDGETS } < 2 -> APP_NAME
-    else -> null
-}
+internal fun mainMenuTitle(screen: Screen.Systems): String? =
+    tabTitle(screen.tabs.map { it.category }, screen.tab, screen.pushed)
+
+internal fun tabBarTitle(bar: TabBar): String? =
+    tabTitle(bar.categories, bar.index, bar.pushed)
 
 /** A Minimal tab's names: each row's name alone (a console's, a collection's, a tool's), no tag, count or art. */
 internal fun minimalTabRows(rows: List<MainRow>): List<NxRow> = rows.map { NxRow(mainRowName(it)) }

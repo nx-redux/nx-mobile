@@ -20,7 +20,6 @@ import com.nxredux.mobile.ui.nx.FramedMinimalScreen
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.homeFrameHere
 import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.pageFixed
 import com.nxredux.mobile.ui.nx.GamesGridScreen
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -37,11 +36,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,19 +63,11 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.nx.LauncherChrome
 import com.nxredux.mobile.ui.nx.LayoutToggles
-import com.nxredux.mobile.ui.nx.NxTopIcons
-import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
 import com.nxredux.mobile.ui.nx.LocalCaptionTap
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
-import com.nxredux.mobile.shared.res.Res
-import com.nxredux.mobile.shared.res.nav_icon_layout
-import com.nxredux.mobile.shared.res.menu_icon_achievements
-import com.nxredux.mobile.shared.res.menu_icon_lock
-import com.nxredux.mobile.shared.res.nav_icon_info
-import com.nxredux.mobile.shared.res.nav_icon_recent
-import com.nxredux.mobile.shared.res.nav_icon_search
+import com.nxredux.mobile.ui.nx.launcherTopActions
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.settings.TitlePage
@@ -401,10 +392,7 @@ internal fun GameListFrame(
                 )
             }
             if (topTabs != null) WithIconCount(titleIcons, topTabs)
-            TitleIcons(
-                titleIcons,
-                Modifier.align(Alignment.TopEnd).pageFixed().offset(y = -menuTopLift()).padding(top = MENU_ICONS_TOP).height(MENU_ICONS_ROW).padding(end = inset.end - TOP_ICON_INSET),
-            )
+            TitleIcons(titleIcons)
             emptyText?.let {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(it, color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontSize = nxModalText())
@@ -418,43 +406,26 @@ internal fun GameListFrame(
     }
 }
 
-/**
- * The icons a game list's page holds, at the top right. None without
- * [onHint]. With a touchscreen ([touchscreen]): Recent (unless [recentIcon] is false, as inside Recent itself), Search
- * ([onSearch]), Layout ([onLayout], lit while its dropdown is open, drawn as [layoutGlyph]) and the panel's
- * ([onPanel], lit while it is open: the info icon, or on two screens [panelDual] the trophy, named [panelLabel]), whatever
- * the bar shows. Without one those hide: SELECT, START, X and Settings → Layouts stand in. The Kids Parent icon ([onKidsLock]) draws either way, as a
- * Kids play window's only way to the PIN. Last, touch only ([touch]), the [hints]' own ([HintTouch.Icon], the switcher's trash).
- */
 internal fun gameListTitleIcons(
     hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
     touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
-    onKidsLock: (() -> Unit)? = null,   // the Games tab in a Kids play window: the Parent icon, after the rest
+    onKidsLock: (() -> Unit)? = null,
     layoutGlyph: LayoutGlyphSpec? = null,
-    panelDual: Boolean = false,   // two screens: the panel holds the achievements alone
-    layoutOnly: Boolean = false,   // a small screen ([smallScreen]): no Recent or Search (the pad's SELECT and START), the title gets the width
-    toggles: LayoutToggles = LayoutToggles.ALL,   // Layouts → Top row: Recent icon and Search icon
-): List<TopIconAction> {
-    if (onHint == null) return emptyList()
-    val launcher = if (touchscreen) buildList {
-        if (recentIcon && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { onHint(NxButton.SELECT) })
-        if (!layoutOnly && toggles.searchIcon) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
-        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
-        onPanel?.let {
-            val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
-            add(TopIconAction(art, panelLabel(panelDual), lit = panelOpen, onClick = it))
-        }
-    } else emptyList()
-    val lock = onKidsLock?.let { listOf(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }.orEmpty()
-    return launcher + lock + if (touch) hints.touchIcons(onHint) else emptyList()
-}
+    panelDual: Boolean = false,
+    layoutOnly: Boolean = false,
+    toggles: LayoutToggles = LayoutToggles.ALL,
+): List<TopIconAction> = launcherTopActions(
+    onHint = onHint, recent = recentIcon, onKidsLock = onKidsLock, onLayout = onLayout, layoutOpen = layoutOpen,
+    layoutGlyph = layoutGlyph, layoutOnly = layoutOnly, onPanel = onPanel, panelOpen = panelOpen,
+    panelLabel = panelLabel(panelDual), panelDual = panelDual, toggles = toggles, touchscreen = touchscreen,
+    onSearch = onSearch, extraIcons = if (touch && onHint != null) hints.touchIcons(onHint) else emptyList(),
+)
 
-/** No page title line: a horizontal row's caption keeps the rows that rank first ([com.nxredux.mobile.ui.nx.gameCaptionRows]). */
 private val NoCaptionLine: () -> List<InfoLine> = { emptyList() }
 
 @Composable
-private fun TitleIcons(titleIcons: State<List<TopIconAction>>, modifier: Modifier) = NxTopIcons(titleIcons.value, modifier)
+private fun BoxScope.TitleIcons(titleIcons: State<List<TopIconAction>>) = MenuTopIcons(titleIcons.value)
 
 @Composable
 private fun WithIconCount(titleIcons: State<List<TopIconAction>>, content: @Composable (Int) -> Unit) = content(titleIcons.value.size)

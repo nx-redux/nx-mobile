@@ -118,37 +118,37 @@ private fun TopIcon(action: TopIconAction) {
     }
 }
 
-/**
- * The launcher's Recent, Search (only with games to search, [canSearch]) and optional Layout ([onLayout], lit while its
- * dropdown is open, [layoutOpen], drawn as [layoutGlyph] when given) icons; none without [onHint]. [recent] false: no Recent icon (inside Recent, the
- * switcher). They are always icons, never hints in a bar. [onKidsLock]: Kids Mode's lock last, the parent's way in
- * while games are open (the main menu's pages only).
- */
 fun launcherTopActions(
     onHint: ((NxButton) -> Unit)?,
-    canSearch: Boolean,
+    canSearch: Boolean = false,
     recent: Boolean = true,
     onKidsLock: (() -> Unit)? = null,
     onLayout: (() -> Unit)? = null,
     layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
-    layoutOnly: Boolean = false,   // a small screen: no Recent or Search (the pad's SELECT and START), the title gets the width
+    layoutOnly: Boolean = false,
     onPanel: (() -> Unit)? = null,
     panelOpen: Boolean = false,
     panelLabel: String = "Details",
     panelDual: Boolean = false,
     toggles: LayoutToggles = LayoutToggles.ALL,
+    touchscreen: Boolean = true,
+    onSearch: (() -> Unit)? = if (canSearch && onHint != null) ({ onHint(NxButton.START) }) else null,
+    extraIcons: List<TopIconAction> = emptyList(),
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
-        if (recent && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
-        if (canSearch && toggles.searchIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_search, "Search") { hint(NxButton.START) })
-        onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
-        onPanel?.let {
-            val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
-            add(TopIconAction(art, panelLabel, lit = panelOpen, onClick = it))
+        if (touchscreen) {
+            if (recent && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
+            if (!layoutOnly && toggles.searchIcon) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
+            onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
+            onPanel?.let {
+                val art = if (panelDual) Res.drawable.menu_icon_achievements else Res.drawable.nav_icon_info
+                add(TopIconAction(art, panelLabel, lit = panelOpen, onClick = it))
+            }
         }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
+        addAll(extraIcons)
     }
 }
 
