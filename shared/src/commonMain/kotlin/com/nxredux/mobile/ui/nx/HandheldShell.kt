@@ -152,7 +152,7 @@ fun HandheldShell(
             val cutoutBelow = WindowInsets.displayCutout.getBottom(density) > 0
             val below = if (cutoutBelow) nxScreenInsets().getBottom(density) else 0
             val canTwo = top != null && tablet && twoScreens && (portrait || hingeY != null)
-            // App already folds the controller into [showPad] (it needs that for the keyboard's docking too); checked here
+            // App already folds the controller into [showPad] (it needs that for the keyboard's place too); checked here
             // again so the shell's own rule ([menuSkinShown]) holds for any caller that passes the pad alone.
             val skinPlaced = if (skin != null && menuSkinShown(skinPicked = true, showPad, controllerConnected, canTwo, tabletop = posture is Posture.Tabletop, phoneUpright = portrait && !tablet)) {
                 val w = constraints.maxWidth

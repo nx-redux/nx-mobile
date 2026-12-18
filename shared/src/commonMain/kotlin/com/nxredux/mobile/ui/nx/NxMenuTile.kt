@@ -535,9 +535,9 @@ internal val NX_DRAIN_EDGE = 2.dp
 
 /**
  * How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes. A game tile's
- * name, subtitle and badge read it at draw time; a mark tile and a tile showing info lines read it in composition, so
- * they recompose through the ease. A tile holds no animation until [lit] first changes: most tiles in a scrolling list are never selected, and each
- * would otherwise start an animation and its coroutine as it scrolls in.
+ * name, subtitle and badge and a mark tile's mark read it at draw time; a tile showing info lines reads it in
+ * composition, so it recomposes through the ease. A tile holds no animation until [lit] first changes: most tiles in
+ * a scrolling list are never selected, and each would otherwise start an animation and its coroutine as it scrolls in.
  */
 @Composable
 internal fun nxLitness(lit: Boolean): () -> Float {

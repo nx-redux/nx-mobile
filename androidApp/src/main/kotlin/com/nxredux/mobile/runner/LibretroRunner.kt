@@ -115,18 +115,18 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
     /**
      * The game's open animation, given with the start: the game runs in its own process ([GameActivity] in `:game`), so
      * the system picks the animation while that process is still starting, before GameActivity.onCreate could override
-     * it, and falls back to the default slide. A cross-fade; null in launcher mode: Android ignores an app's animation
-     * for a task change.
+     * it, and falls back to the default slide. The game fades in over the menu, which holds still under it; null in
+     * launcher mode: Android ignores an app's animation for a task change.
      */
     private fun gameOpenAnimation(): android.os.Bundle? =
-        if (ownTask()) null else ActivityOptions.makeCustomAnimation(context, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
+        if (ownTask()) null else ActivityOptions.makeCustomAnimation(context, R.anim.game_open_in, R.anim.game_open_out).toBundle()
 }
 
 /**
  * The game's own task only in launcher mode. There Home brings the home task forward and leaves the game
  * suspended in its own task; a new launch replaces a suspended game (its auto-state was written on stop). Otherwise
- * the game shares the menu's task (no NEW_TASK, so the manifest taskAffinity is ignored), the only way GameActivity's
- * cross-fade can run: Android ignores an app's custom animation (ActivityOptions or overrideActivityTransition) for a
+ * the game shares the menu's task (no NEW_TASK, so the manifest taskAffinity is ignored), the only way the game's
+ * fade in can run: Android ignores an app's custom animation (ActivityOptions or overrideActivityTransition) for a
  * task change. Android does animate that task change (a slide), so it opens with NO_ANIMATION, the one switch it honours
  * there: the menu stays up until the game screen's first frame covers it (the pad sits on the same pixels in both, so only
  * the top changes).

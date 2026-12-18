@@ -94,8 +94,8 @@ import kotlin.math.roundToInt
  * B drops the title back into its row as the other names fade in.
  */
 
-/** The glide of the names to a new selection (the d-pad's; a swipe settles on its own spring). */
-private const val MINIMAL_MOVE_MS = 340
+/** The selected name's solid fill and grow, easing in or out as the list takes or gives up the selection. */
+private const val MINIMAL_LIT_MS = 340
 
 /** A jump of more than this many names (a wrap from the last to the first) snaps instead of gliding through them all. */
 internal const val MINIMAL_SNAP_STEPS = 8
@@ -406,7 +406,7 @@ private fun MinimalNames(
     LaunchedEffect(pos, sel) {
         // A wrap (or any far jump) snaps: gliding through every name between would race past hundreds of them.
         if (abs(sel - pos.targetValue) > MINIMAL_SNAP_STEPS) pos.snapTo(sel.toFloat())
-        else pos.easeUnlessSettling(sel.toFloat(), tween(MINIMAL_MOVE_MS, easing = NxMenuEasing))
+        else pos.easeUnlessSettling(sel.toFloat(), tween(NX_FOLLOW_MS, easing = NxMenuEasing))
     }
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
@@ -422,7 +422,7 @@ private fun MinimalNames(
     val near by remember(count) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
     // Unlit, the solid fill and the grow ease out: the selection outlined in its place as the others.
     // Read where drawn, so the ease redraws the names without recomposing them.
-    val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_MOVE_MS), label = "minimal-lit")
+    val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_LIT_MS), label = "minimal-lit")
     val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) * litness.value }
     // The selection solid in the accent (Appearance → Accent); the others outlined in the ink.
     val solid = minimalNameStyle(size)
@@ -492,7 +492,7 @@ private fun MinimalNames(
         Modifier.fillMaxSize()
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / pitch,
-                lo = 0f, hi = (count - 1).toFloat(), give = .5f, ms = MINIMAL_MOVE_MS,
+                lo = 0f, hi = (count - 1).toFloat(), give = .5f, ms = NX_FOLLOW_MS,
                 target = { start, drag, velocity ->
                     val i = (start - (drag + velocity * MINIMAL_THROW_S) / pitch).roundToInt().coerceIn(0, count - 1)
                     i to i.toFloat()

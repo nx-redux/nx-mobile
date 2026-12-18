@@ -48,12 +48,10 @@ import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.isStat
 
-private const val STACK_SLIDE_MS = 300   // the stack's slide and scale, as the horizontal row's
-
 /**
  * A vertical stack (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end ([stackItem] on
  * [StackGeometry.asRow]). The selection full size with its centre at ([StackGeometry.centreX], [StackGeometry.centreY]),
- * the others above and below it, smaller and receding as [style]'s row does, out past both edges ([stackSteps]). It slides (0.3 s,
+ * the others above and below it, smaller and receding as [style]'s row does, out past both edges ([stackSteps]). It slides ([NX_FOLLOW_MS],
  * [NxMenuEasing]) to keep the selection there; a vertical drag moves it live by its items' positions ([rowSwipeDelta])
  * and, on release, settles on the item nearest where it would rest ([rowSwipeTarget]), the same as the row's on X.
  * A tap on a neighbour selects it, a tap on the selection opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
@@ -85,7 +83,7 @@ internal fun NxStack(
     // The selection is read only by FollowSelection and the item loop ([StackItems]): a step recomposes those and the
     // two items whose lit state changed, not the stack.
     val pos = remember(layoutKey, dataKey) { Animatable(selectionNow(selectedIndex, count).toFloat()) }
-    FollowSelection(pos, selectedIndex, count, STACK_SLIDE_MS)
+    FollowSelection(pos, selectedIndex, count, NX_FOLLOW_MS)
     // While a finger drags the stack: the position it shows (NaN otherwise, the animated one).
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
@@ -101,7 +99,7 @@ internal fun NxStack(
             .nxStackEdgeFade()
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(row),
-                lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = STACK_SLIDE_MS,
+                lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = NX_FOLLOW_MS,
                 target = { start, drag, velocity ->
                     val i = rowSwipeTarget(start, drag, velocity, count, geometry.asRow())
                     i to i.toFloat()

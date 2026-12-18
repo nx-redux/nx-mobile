@@ -1,6 +1,20 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -320,21 +334,31 @@ internal fun NxPickerValue(text: String, size: TextUnit, onLongPress: (() -> Uni
 /**
  * An on/off switch: on, the Secondary accent track with the accent knob right; off, a dim track with the knob left (on
  * a [lit] row, the accent pill, a dark track, as the dim one vanishes on it). [onClick] null: it takes no taps. The touch
- * rows' and the game panel's Cheats rows'.
+ * rows' and the game panel's Cheats rows'. [id]: what the row is, so another row arriving in its place shows its value
+ * at once, with no glide.
  */
 @Composable
-internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false, onLongPress: (() -> Unit)? = null) {
+internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false, onLongPress: (() -> Unit)? = null, id: Any? = null) {
     val colors = LocalNxColors.current
+    // 0 off, 1 on. It starts on its value, and again for another row in its place ([id]): only a flip glides.
+    val at = remember(id) { Animatable(if (on) 1f else 0f) }
+    LaunchedEffect(at, on) { at.animateTo(if (on) 1f else 0f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing)) }
+    val offTrack = if (lit) colors.background.copy(alpha = 0.35f) else colors.main.copy(alpha = 0.22f)   // role: a switch's off track, lit and unlit
+    val onTrack = colors.secondaryAccent
+    val offKnob = colors.main
+    val onKnob = colors.accent
+    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
         Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape)
-            .background(if (on) colors.secondaryAccent else if (lit) colors.background.copy(alpha = 0.35f) else colors.main.copy(alpha = 0.22f))   // role: a switch's off track, lit and unlit
+            .drawBehind { drawRect(lerp(offTrack, onTrack, at.value)) }
             .nxTapOrHold(onClick, onLongPress).padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val knob = SwitchHeight - 6.dp
         Box(
-            Modifier.offset(x = if (on) SwitchWidth - 6.dp - knob else 0.dp).size(knob).clip(CircleShape)
-                .background(if (on) colors.accent else colors.main),
+            Modifier.size(knob)
+                .graphicsLayer { translationX = (SwitchWidth - 6.dp - knob).toPx() * at.value * towardsEnd }
+                .drawBehind { drawCircle(lerp(offKnob, onKnob, at.value)) },
         )
     }
 }
@@ -345,20 +369,35 @@ private val PickerTapRoom = 6.dp
 private val SwitchWidth = 44.dp
 private val SwitchHeight = 24.dp
 
-/** A segmented button: one pill per choice in an outlined track, the [selected] one on the accent; a tap picks it ([onPick], null none), a long press is [onLongPress]. */
+/**
+ * A segmented button: its choices in an outlined track, the [selected] one on the accent pill, which glides to a new
+ * choice; a tap picks one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row
+ * arriving in its place shows its value at once, with no glide.
+ */
 @Composable
-internal fun NxSegments(choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, onPick: ((Int) -> Unit)?) {
+internal fun NxSegments(choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, id: Any? = null, onPick: ((Int) -> Unit)?) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
-    Row(Modifier.clip(shape).border(1.dp, colors.inkRing, shape).padding(2.dp)) {
+    // The segments' places outlive the glide: another row with the same choices is not laid out again.
+    val spans = remember { mutableStateMapOf<Int, SegmentSpan>() }
+    val glide = remember(id, choices) { SegmentGlide(selected, spans) }
+    LaunchedEffect(glide, selected) { glide.moveTo(selected) }
+    val accent = colors.accent
+    Row(
+        Modifier.clip(shape).border(1.dp, colors.inkRing, shape).padding(2.dp)
+            // One pill behind the segments, so it can sit between two of them.
+            .drawBehind {
+                val pill = glide.pill() ?: return@drawBehind
+                drawRoundRect(accent, Offset(pill.left, 0f), Size(pill.width, this.size.height), CornerRadius(this.size.height / 2f))
+            },
+    ) {
         choices.forEachIndexed { i, label ->
-            val lit = i == selected
             Box(
-                Modifier.clip(shape).then(if (lit) Modifier.background(colors.accent, shape) else Modifier)
+                Modifier.onPlaced { glide.place(i, it.positionInParent().x, it.size.width.toFloat()) }.clip(shape)
                     .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress).padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                NxValueText(label, size * 0.9f, if (lit) colors.onAccent else colors.listText)
+                NxValueText(label, size * 0.9f, if (i == glide.lit) colors.onAccent else colors.listText)
             }
         }
     }
@@ -383,20 +422,32 @@ private val SwatchGap = 10.dp
 /**
  * A colour row's control ([NxSettingControl.SWATCHES]): one circle per value in [swatches] (0xAARRGGBB; [NX_SWATCH_AUTO]
  * draws [auto] with an "A"), the [selected] one ringed in the ink; as large as fits the width, up to [SwatchMax]. A tap
- * picks one ([onPick], null none), a long press is [onLongPress].
+ * picks one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row arriving in
+ * its place shows its ring at once.
  */
 @Composable
-internal fun NxSwatches(swatches: List<Int>, selected: Int, auto: Color, onLongPress: (() -> Unit)? = null, onPick: ((Int) -> Unit)?) {
+internal fun NxSwatches(swatches: List<Int>, selected: Int, auto: Color, onLongPress: (() -> Unit)? = null, id: Any? = null, onPick: ((Int) -> Unit)?) {
     val colors = LocalNxColors.current
+    val ink = colors.main
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val n = swatches.size.coerceAtLeast(1)
         val d = minOf(SwatchMax, (maxWidth - SwatchGap * (n - 1)) / n)
         Row(horizontalArrangement = Arrangement.spacedBy(SwatchGap), verticalAlignment = Alignment.CenterVertically) {
             swatches.forEachIndexed { i, argb ->
                 val fill = if (argb == NX_SWATCH_AUTO) auto else Color(argb)
+                // The ring's strength, 0 to 1. It starts on its value, and again for another row in its place ([id]).
+                val ring = remember(id, argb) { Animatable(if (i == selected) 1f else 0f) }
+                LaunchedEffect(ring, i == selected) { ring.animateTo(if (i == selected) 1f else 0f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing)) }
                 Box(
                     Modifier.size(d).clip(CircleShape)
-                        .then(if (i == selected) Modifier.border(2.dp, colors.main, CircleShape) else Modifier)
+                        // Over the disc, as a border draws: 2 dp wide, inside the swatch's edge.
+                        .drawWithContent {
+                            drawContent()
+                            if (ring.value > 0f) {
+                                val w = 2.dp.toPx()
+                                drawCircle(ink, radius = this.size.minDimension / 2f - w / 2f, style = Stroke(w), alpha = ring.value)
+                            }
+                        }
                         .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress)
                         .padding(if (i == selected) 4.dp else 0.dp)
                         .clip(CircleShape).background(fill).border(1.dp, colors.inkEdge, CircleShape),   // the edge: a dark colour on black
@@ -443,12 +494,13 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     val rowH = PickerRow
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
+    val enter = rememberOverlayEnter()
     Box(
-        Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } },
+        Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } },
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
                 .padding(8.dp),
         ) {

@@ -81,6 +81,8 @@ internal interface OnboardingHost {
     fun rebuildHomeTab()
     suspend fun rebuildMainRows()
     fun showSystemsNow(category: MenuCategory)
+    /** The page change about to be shown moves as [motion]; called just before its screen is set. */
+    fun navStep(motion: NavMotion)
     fun gameListLayout(): Pair<MenuStyle, MenuOrientation>
     fun gameListTurns(style: MenuStyle): Boolean
     fun systems(): List<SystemFolder>
@@ -718,7 +720,10 @@ internal class OnboardingScreensController(
         host.resetFolderSummaries()
     }
 
-    /** Onboarding done: the menu on Home, its tabs rebuilt for the layout and options picked. */
+    /**
+     * Onboarding done: the menu on Home, its tabs rebuilt for the layout and options picked, arriving in setup's own
+     * handover ([NavMotion.SETUP_DONE]).
+     */
     fun finishOnboarding() {
         kidsUi.kidsInOnboarding = false
         onboarding.finish()
@@ -730,6 +735,8 @@ internal class OnboardingScreensController(
         deps.storageUpgrade?.markIfEmpty()
         scope.launch {
             host.rebuildMainRows()
+            // Once an install: the last page fades away and Home comes in after it.
+            host.navStep(NavMotion.SETUP_DONE)
             host.showSystemsNow(MenuCategory.HOME)
         }
     }

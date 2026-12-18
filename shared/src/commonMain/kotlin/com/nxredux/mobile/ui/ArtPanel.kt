@@ -187,6 +187,23 @@ data class ArtPanel(
     fun isCurrent(t: ArtTile): Boolean = currentKeys[t.option.slot.fileSlot] == t.option.key
 }
 
+/**
+ * The line [p] says beside the game's name: its message once the shown tab has its list. None while that tab is still
+ * looked for, and never [ArtPanelController.STILL_LOOKING], which the spinner tile after the found ones says.
+ */
+internal fun artPanelNote(p: ArtPanel): String? {
+    val tab = p.current ?: return null
+    val ready = p.phase == ArtPanelPhase.READY
+    val looking = tab.tiles.isEmpty() && (!ready || p.searching)
+    return p.message?.takeIf { ready && !looking && it != ArtPanelController.STILL_LOOKING }
+}
+
+/**
+ * Where a tile's picture starts its fade: whole when the tile is first drawn with it ([hasPicture]: a saved list, a
+ * tile scrolled back), clear when the tile waits for it, so only a picture that arrives under the eye fades in.
+ */
+internal fun artPictureFadeStart(hasPicture: Boolean): Float = if (hasPicture) 1f else 0f
+
 /** A source's name as the panel shows it. */
 internal fun artSourceName(source: String): String = when (source) {
     SourceId.SS -> "ScreenScraper"

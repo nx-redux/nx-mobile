@@ -484,8 +484,8 @@ private fun NxSettingTouchRow(
         editing = editing,
         below = when {
             !sizes.segmentsBelow(row) -> null
-            row.control == NxSettingControl.SWATCHES -> { { NxEditArrows(editing, sizes.value) { NxSwatches(row.swatches.orEmpty(), row.index, nxAutoSecondary(), hold, choose) } } }
-            else -> { { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, hold, choose) } } }
+            row.control == NxSettingControl.SWATCHES -> { { NxEditArrows(editing, sizes.value) { NxSwatches(row.swatches.orEmpty(), row.index, nxAutoSecondary(), hold, id = row.label, onPick = choose) } } }
+            else -> { { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, hold, id = row.label, onPick = choose) } } }
         },
     ) {
         NxEditArrows(editing, sizes.value) {
@@ -507,9 +507,9 @@ private fun SettingControlView(
     val current = row.choices.getOrNull(row.index) ?: row.value
     when {
         row.enabled && row.control == NxSettingControl.SWITCH ->
-            NxSwitch(on = row.index == nxSwitchOnIndex(row.choices), onClick = choose?.let { c -> { c(row.flipped) } }, onLongPress = onLongPress)
+            NxSwitch(on = row.index == nxSwitchOnIndex(row.choices), onClick = choose?.let { c -> { c(row.flipped) } }, onLongPress = onLongPress, id = row.label)
         // Short choices that fit on the right ([NxTouchRowSizes.segmentsRight]); longer ones draw under the text.
-        row.enabled && row.control == NxSettingControl.SEGMENTED -> NxSegments(row.choices, row.index, sizes.value, onLongPress, choose)
+        row.enabled && row.control == NxSettingControl.SEGMENTED -> NxSegments(row.choices, row.index, sizes.value, onLongPress, id = row.label, onPick = choose)
         row.enabled && row.control == NxSettingControl.PICKER -> NxPickerValue(current.orEmpty(), sizes.value, onLongPress, openPicker)
         row.button != null -> Box(
             Modifier.clip(RoundedCornerShape(50)).border(1.dp, colors.inkRing, RoundedCornerShape(50))

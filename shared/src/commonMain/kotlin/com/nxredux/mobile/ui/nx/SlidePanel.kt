@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +29,9 @@ private const val PANEL_SHARE_LANDSCAPE = 0.45f
 /** Room for a tab row's two words, a count and the shoulder glyphs after them. */
 private const val PANEL_MIN_DP = 360f
 private const val PANEL_MAX_SHARE = 0.8f
-private const val SLIDE_MS = 220
+private const val SLIDE_IN_MS = 220
+/** Leaving is the system's answer to a close: quicker than the arrival. */
+private const val SLIDE_OUT_MS = 160
 
 /** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 80% of the page (the cap wins). */
 internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
@@ -44,21 +47,26 @@ internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
 @Composable
 fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // The modals' scrim over the list behind; a tap on it closes the panel, as on a modal.
-    AnimatedVisibility(visible, modifier = Modifier.fillMaxSize(), enter = fadeIn(tween(SLIDE_MS)), exit = fadeOut(tween(SLIDE_MS))) {
-        Box(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } })
-    }
     AnimatedVisibility(
         visible, modifier = Modifier.fillMaxSize(),
-        enter = slideInHorizontally(tween(SLIDE_MS)) { it }, exit = slideOutHorizontally(tween(SLIDE_MS)) { it },
+        enter = fadeIn(tween(NX_OVERLAY_SCRIM_MS, easing = LinearEasing)), exit = fadeOut(tween(SLIDE_OUT_MS, easing = LinearEasing)),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            // The device's orientation, not this box's shape: a portrait page above the menu pad (or on a near-square
-            // screen) is wide and short, yet a portrait one.
-            val share = if (LocalPortrait.current) PANEL_SHARE_PORTRAIT else PANEL_SHARE_LANDSCAPE
-            val width = if (fullWidth) maxWidth else slidePanelWidthDp(maxWidth.value, share).dp
-            val corner = if (fullWidth) 0.dp else 16.dp
+        Box(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } })
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The device's orientation, not this box's shape: a portrait page above the menu pad (or on a near-square
+        // screen) is wide and short, yet a portrait one.
+        val share = if (LocalPortrait.current) PANEL_SHARE_PORTRAIT else PANEL_SHARE_LANDSCAPE
+        val width = if (fullWidth) maxWidth else slidePanelWidthDp(maxWidth.value, share).dp
+        val corner = if (fullWidth) 0.dp else 16.dp
+        // The panel alone slides, by its own width: it is on screen from the first frame.
+        AnimatedVisibility(
+            visible, modifier = Modifier.align(Alignment.TopEnd),
+            enter = slideInHorizontally(tween(SLIDE_IN_MS, easing = NxMenuEasing)) { it },
+            exit = slideOutHorizontally(tween(SLIDE_OUT_MS, easing = NxMenuEasing)) { it },
+        ) {
             Column(
-                Modifier.align(Alignment.TopEnd).width(width).fillMaxHeight()
+                Modifier.width(width).fillMaxHeight()
                     .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = corner, bottomStart = corner))
                     .pointerInput(Unit) { detectTapGestures { } },   // taps inside stay inside
                 content = content,

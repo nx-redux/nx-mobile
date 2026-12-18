@@ -125,7 +125,7 @@ private fun OptionTouchRow(
         onTap = onTap, onInfo = { onOption(OptionEvent.Info(index)) }, onTruncated = onTruncated,
         enabled = (row as? MenuRow.Option)?.enabled ?: true, editing = editing,
         below = if (row is MenuRow.Option && sizes.segmentsBelow(row)) {
-            { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value) { onOption(OptionEvent.Choose(index, it)) } } }
+            { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, id = row.label) { onOption(OptionEvent.Choose(index, it)) } } }
         } else null,
     ) {
         when (row) {
@@ -174,8 +174,9 @@ private fun OptionControlView(row: MenuRow.Option, index: Int, valueSize: TextUn
             on = row.index == nxSwitchOnIndex(row.choices),
             // Its own tap (a visual row's body enters adjust mode instead).
             onClick = { onOption(OptionEvent.Choose(index, 1 - row.index.coerceIn(0, 1))) },
+            id = row.label,
         )
-        NxSettingControl.SEGMENTED -> NxSegments(row.choices, row.index, valueSize) { onOption(OptionEvent.Choose(index, it)) }
+        NxSettingControl.SEGMENTED -> NxSegments(row.choices, row.index, valueSize, id = row.label) { onOption(OptionEvent.Choose(index, it)) }
         NxSettingControl.PICKER -> NxPickerValue(row.valueLabel, valueSize) { onOption(OptionEvent.OpenPicker(index)) }
         NxSettingControl.VALUE, NxSettingControl.SWATCHES -> NxValueText(row.valueLabel, valueSize, LocalNxColors.current.listText, Modifier.widthIn(max = 180.dp))
     }

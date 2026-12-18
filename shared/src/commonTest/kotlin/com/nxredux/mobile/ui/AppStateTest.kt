@@ -836,6 +836,16 @@ class AppStateTest {
         assertIs<Screen.Systems>(state.screen.value)
     }
 
+    @Test fun setups_last_page_hands_over_to_home_in_its_own_motion_once() = runTest {
+        val (state, _) = atOnboardingStep(OnboardingStep.DONE)
+        assertEquals(NavStep(), state.nav.value)                         // setup's own pages swap in place
+        state.onButton(NxButton.START)
+        assertIs<Screen.Systems>(state.screen.value)
+        assertEquals(NavStep(1, NavMotion.SETUP_DONE), state.nav.value)
+        state.onButton(NxButton.R1); state.onButton(NxButton.L1)         // away from Home and back: no second handover
+        assertEquals(1, state.nav.value.seq)
+    }
+
     /** Onboarding at "Customise the layout?" on a device in [portrait] with or without a [controller]; Yes when [yes]. */
     private fun TestScope.atCustomise(portrait: Boolean = true, controller: Boolean = false, yes: Boolean = true): Pair<AppState, MemorySettings> {
         val (state, settings) = atOnboardingStep(OnboardingStep.CUSTOMISE)

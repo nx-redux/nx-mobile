@@ -205,6 +205,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
+        /** How long a chosen Save & Quit may take before the frozen menu says it is saving: a quick one shows nothing. */
+        private const val QUIT_SAVING_NOTICE_MS = 300L
+        /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
+        private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
         /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself. */
@@ -648,14 +652,14 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true) }
             testAwake = true
         }
-        // Cross-fade in from the menu instead of the default slide-from-right: the bottom pad is
-        // identical and in the same position in both screens, so a fade keeps it visually steady while
-        // only the top (game) area changes (LibretroRunner gives the same with the start: the :game process starts too
-        // late for this alone). Back to the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
+        // The game fades in over the menu instead of the default slide-from-right, the menu holding still under it:
+        // the bottom pad is identical and in the same position in both screens, so only the top (game) area changes
+        // (LibretroRunner gives the same with the start: the :game process starts too late for this alone). Back to
+        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
         // Only while the game shares the menu's task (launcher mode off); in launcher mode it has its own task, where
         // Android ignores these overrides, and opens with no animation at all (LibretroRunner's gameLaunchFlags).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, android.R.anim.fade_in, android.R.anim.fade_out)
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.game_open_in, R.anim.game_open_out)
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, R.anim.launch_return_out)
         }
         // The game's own Recents entry (launcher mode) carries its title; sharing the menu's task, the entry stays the app's.
@@ -2118,6 +2122,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
         quitting = true
+        val chosenAt = SystemClock.elapsedRealtime()
         syncDsMenuCap()   // the cap must not leave the room mid-quit
         markClosing()
         GameHeartbeat.start(this)   // the menu may be waiting for this process to end: its saves can take a while
@@ -2139,7 +2144,11 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         lifecycleScope.launch {
             withContext(NonCancellable) {
                 val keep = SaveSession.readFresh(QUIT_SETTINGS_REFRESH_MS, refresh = { CoroutineScope(Dispatchers.IO).async { Prefs.refreshGame() }.await() }) { settings.saveOnQuit }
-                saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = ::finish)
+                // A large state takes seconds to write: past the wait the frozen menu says so. Stopped at the finish, so it
+                // never comes up over a screen already leaving; one already up stays to the end.
+                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
+                val saving = wait?.let { lifecycleScope.launch { delay(it); menu.showQuitSaving() } }
+                saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = { saving?.cancel(); finish() })
             }
         }
     }
@@ -2422,9 +2431,18 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         findViewById<FrameLayout>(R.id.root).addView(view, menu.menuLayoutParams(resources.configuration.orientation))
     }
 
-    /** Shows [msg] briefly; returns the toast so a caller can take it down early. */
-    override fun toast(msg: String): android.widget.Toast =
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    /**
+     * Shows [msg] briefly: the in-game notice over the game, or Android's toast where that would not be seen
+     * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
+     */
+    override fun toast(msg: String): android.widget.Toast? {
+        if (noticeInGame(overlayUp = notificationsView != null, shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), menuOpen = menuOpen, leaving = quitting || isFinishing)) {
+            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
+            publishNotifications()
+            return null
+        }
+        return android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    }
 
     // ------------------------------------------------------------------ input (GameInputRouter), layout (PadLayoutController), picture (FrontendRenderer), second display (DualScreenController),
     // in-game menu (InGameMenuController)
@@ -2877,3 +2895,16 @@ internal fun focusPauseStep(focusPaused: Boolean, topResumed: Boolean, pauseWhen
 /** The game held in a room, by the menu or another window's focus: the others wait, so the cap counts ([DsMenuCap]). */
 internal fun dsHeldInRoom(menuOpen: Boolean, focusPaused: Boolean, quitting: Boolean, inRoom: Boolean): Boolean =
     (menuOpen || focusPaused) && !quitting && inRoom
+
+/**
+ * How long from now until a quit's frozen menu says it is saving, [sinceChosenMs] after the quit began; null: never
+ * (not the player's own quit from the open menu, or no save state is written). A wait already over is 0.
+ */
+internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
+    if (chosen && menuOpen && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
+
+/**
+ * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the screen is
+ * in view ([shown]), the menu is not over it ([menuOpen]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
+ */
+internal fun noticeInGame(overlayUp: Boolean, shown: Boolean, menuOpen: Boolean, leaving: Boolean): Boolean = overlayUp && shown && !menuOpen && !leaving

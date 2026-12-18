@@ -404,10 +404,11 @@ data class SwitcherEntry(val system: SystemFolder, val game: GameEntry, val resu
 /**
  * How a page change moves on screen: NextUI's folder slides (A in, B out) and its game switcher slide (up, down). Between
  * two Minimal pages a folder morphs instead ([MINIMAL_FORWARD]: the name flies into the new list's title as its names
- * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]).
+ * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]). Setup's
+ * last page hands over to Home in a fade ([SETUP_DONE]).
  */
 enum class NavMotion {
-    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK;
+    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK, SETUP_DONE;
 
     /** The slide a Minimal morph falls back to. */
     val slide: NavMotion get() = when (this) { MINIMAL_FORWARD -> FORWARD; MINIMAL_BACK -> BACK; else -> this }
@@ -501,6 +502,8 @@ class AppState(
     val loading: StateFlow<Boolean> = loader.visible
     /** The overlay's line while [loading]. */
     val loadingMessage: StateFlow<String> = loader.message
+    /** A game launch has run past its grace period ([LaunchController.waiting]): the loading overlay shows and input waits; it cannot be cancelled. */
+    val launchWaiting: StateFlow<Boolean> get() = launches.waiting
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()   // one line, dismissed by the next button or by itself after three seconds
     private var noticeJob: Job? = null   // the pending auto-clear of the notice
@@ -1017,6 +1020,7 @@ class AppState(
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override fun showSystemsNow(category: MenuCategory) = this@AppState.showSystemsNow(category)
+            override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun systems(): List<SystemFolder> = systemsCache
@@ -1866,12 +1870,19 @@ class AppState(
     fun launchFromShortcut(path: String, name: String? = null, wheel: String? = null) {
         if (pendingShortcut != null || launches.inFlight) return   // the first tap's game is on its way
         val shown = name ?: GamePath.split(path)?.fileName?.substringBeforeLast('.') ?: path
-        if (_launchCover.value?.launched != true) _launchCover.value = LaunchCover(shown, wheel)
+        // A game on its way keeps its cover; one already back gives way to this tap's.
+        if (_launchCover.value?.let { it.launched && !it.returned } != true) _launchCover.value = LaunchCover(shown, wheel)
         if (libraryShown) startShortcut(path) else pendingShortcut = path
     }
 
     /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
     fun endLaunchCover() { _launchCover.value = null }
+
+    /** The cover's game is back: the cover stays, black alone, until the menu takes it down. The cover as it is now. */
+    fun launchCoverReturned(): LaunchCover? {
+        _launchCover.value?.let { if (!it.returned) _launchCover.value = it.copy(returned = true) }
+        return _launchCover.value   // the instance the flow holds: a caller compares it by identity
+    }
 
     private fun dropShortcut() {
         pendingShortcut = null
@@ -3358,7 +3369,7 @@ class AppState(
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
             _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active ||
+            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The game list's Layout panel closes, an edit in it with it (a tap outside it, its B hint). */
@@ -3847,8 +3858,12 @@ class AppState(
     }
 
     /** UP/DOWN move over the action rows; A runs the highlighted one (Remove asks first); B cancels a running job, closes the confirm, or goes back. */
+    /** The Cheats & Patches page is still drawing a finished job's bar: its result is not on screen yet, so nothing there answers. */
+    var cheatDbEnding = false
+
     private fun onCheatDbButton(s: Screen.CheatDb, button: NxButton) {
         val c = deps.cheatDb ?: run { showTools(); return }
+        if (cheatDbEnding) return
         if (s.confirmRemove) {
             when (button) {
                 NxButton.A -> { _screen.value = Screen.CheatDb(); c.remove() }
@@ -5015,6 +5030,7 @@ class AppState(
             return
         }
         if (loader.active) { if (button == NxButton.B) loader.cancel(); return }   // a screen is loading: B abandons it, the rest waits
+        if (launches.waiting.value) return   // a launch on its way, said on screen: every press waits, B too (it cannot be abandoned)
         dismissNoticeOnPress()
         (_screen.value as? Screen.Onboarding)?.let { onboardingUi.onOnboardingButton(it, button); return }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(button); return }   // the Netplay sheet over a game list
@@ -5238,6 +5254,7 @@ class AppState(
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
         if (loader.cancel()) return true   // likewise a screen load (the overlay): the screen underneath stays
+        if (launches.waiting.value) return true   // a launch on its way: Back waits with the pad
         return when (val s = _screen.value) {
             // Kids Mode: Back never leaves the tiles screen (the app never closes under a kid); the PIN and the sheet go back to it.
             Screen.KidsHome -> true

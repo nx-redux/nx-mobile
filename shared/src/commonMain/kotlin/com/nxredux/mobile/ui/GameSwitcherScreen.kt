@@ -2,13 +2,14 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.shared.res.nav_icon_delete
 import com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT
+import com.nxredux.mobile.ui.nx.detectStepSwipe
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.HintTouch
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,15 +23,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +49,7 @@ import com.nxredux.mobile.ui.nx.homeCoverTrim
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.BoxCover
 import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.KeepUntilLoaded
 import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
@@ -160,22 +163,6 @@ private fun GameSwitcherListScreen(
     }
 }
 
-/**
- * [content] for [model], with the picture last drawn kept under it until [model] has loaded (or failed): back from a
- * game the switcher's resume frame is read again under a new version (the same scene), and a game's picture after
- * another's, with no blank frame between. [content] gets the model to draw and the callback for its load's end.
- */
-@Composable
-private fun KeepUntilLoaded(model: String, content: @Composable (shown: String, done: () -> Unit) -> Unit) {
-    var drawn by remember { mutableStateOf(model) }
-    Box(Modifier.fillMaxSize()) {
-        // One keyed loop: the picture drawn keeps its own composition (and its loaded image) as it moves under the new one.
-        for (m in if (drawn != model) listOf(drawn, model) else listOf(model)) key(m) {
-            content(m) { if (m == model) drawn = model }
-        }
-    }
-}
-
 /** [url] fitted in [modifier]'s box; a failed load reports it to [onFailed]. */
 @Composable
 private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Unit) = AsyncImage(
@@ -192,7 +179,9 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
 /**
  * nx-redux's Game Switcher: one recent game at a time — its resume screenshot (or box art) filling the
  * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row, and
- * B Back · Y Remove · A Resume. LEFT/RIGHT (or a horizontal swipe) moves.
+ * B Back · Y Remove · A Resume. LEFT/RIGHT moves at once; a horizontal swipe carries the picture with the finger
+ * (resisted past the first and last game), and past [SWIPE_THRESHOLD] or on a fling moves too, the game arriving
+ * in a short slide from the side the finger was heading for.
  * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows its Info group
  * (the caller's [info]), and with Button hints hidden (where they can be) it moves into the bar's row, over its scrim.
  */
@@ -203,15 +192,21 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
     val font = LocalNxFont.current
     val entry = screen.entries.getOrNull(screen.index)
     val inset = nxPageInset()
+    // The picture's shift under a swipe, px: the finger's while it drags, then a settle to rest.
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    // Read at the finger's release, which can come many moves after the gesture's handler was built.
+    val at by rememberUpdatedState(screen.index)
+    val count by rememberUpdatedState(screen.entries.size)
+    val asking by rememberUpdatedState(screen.confirmRemove)
+    val press by rememberUpdatedState(onButton)
     Box(
         modifier.fillMaxSize().background(Color.Black)
             .pointerInput(screen.entries.size) {
-                var dx = 0f
-                val swipe = SWIPE_THRESHOLD.toPx()   // the same finger travel on every screen density
-                detectHorizontalDragGestures(
-                    onDragStart = { dx = 0f },
-                    onDragEnd = { if (dx < -swipe) onButton(NxButton.RIGHT) else if (dx > swipe) onButton(NxButton.LEFT) },
-                ) { _, amount -> dx += amount }
+                // No game to move to while Remove asks: LEFT and RIGHT do nothing then.
+                detectStepSwipe(offset, scope, SWIPE_THRESHOLD, hasPrevious = { !asking && at > 0 }, hasNext = { !asking && at < count - 1 }) { step ->
+                    press(if (step > 0) NxButton.RIGHT else NxButton.LEFT)
+                }
             },
     ) {
         if (entry == null) {
@@ -230,23 +225,26 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             val preview = switcherCardPicture(entry.resume.previewPath, g.shotArt.url, failed)
             val box = boxShown(backdropArt, g.boxartRef?.value, g.box2dRef?.value, g.wheelRef?.value, failed, g.portraitRef?.value)
             val androidShot = g.androidShot?.takeIf { it !in failed }
-            when {
-                preview != null -> KeepUntilLoaded(preview) { shown, done ->
-                    AsyncImage(
-                        model = shown, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                        onState = {
-                            if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done()
-                            if (it is AsyncImagePainter.State.Error && shown != entry.resume.previewPath) failed = failed + shown
-                        },
-                    )
+            // The picture alone follows the finger: the title above and the bar below stay put.
+            Box(Modifier.fillMaxSize().graphicsLayer { translationX = offset.value }) {
+                when {
+                    preview != null -> KeepUntilLoaded(preview) { shown, done ->
+                        AsyncImage(
+                            model = shown, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                            onState = {
+                                if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done()
+                                if (it is AsyncImagePainter.State.Error && shown != entry.resume.previewPath) failed = failed + shown
+                            },
+                        )
+                    }
+                    box is BoxShown.Art3d -> FitPicture(box.url, Modifier.fillMaxSize()) { failed = failed + it }
+                    box is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        BoxCover(box.url, maxWidth.value, maxHeight.value * 0.8f, null) { failed = failed + box.url }
+                    }
+                    box is BoxShown.Wheel -> FitPicture(box.url, Modifier.fillMaxSize(0.6f).align(Alignment.Center)) { failed = failed + it }
+                    androidShot != null -> FitPicture(androidShot, Modifier.fillMaxSize()) { failed = failed + it }
+                    else -> Text("No Preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
                 }
-                box is BoxShown.Art3d -> FitPicture(box.url, Modifier.fillMaxSize()) { failed = failed + it }
-                box is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    BoxCover(box.url, maxWidth.value, maxHeight.value * 0.8f, null) { failed = failed + box.url }
-                }
-                box is BoxShown.Wheel -> FitPicture(box.url, Modifier.fillMaxSize(0.6f).align(Alignment.Center)) { failed = failed + it }
-                androidShot != null -> FitPicture(androidShot, Modifier.fillMaxSize()) { failed = failed + it }
-                else -> Text("No Preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
             }
             // The title, and under it the game's system and its place among the recents, on a full-width fade mirroring the
             // bottom row's: the switcher bar's alpha at the top edge, easing to clear [NX_EASED_FADE_REACH] below the

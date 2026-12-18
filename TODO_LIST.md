@@ -1,5 +1,28 @@
 # TODO list
 
+## Menu and game motion, second pass (feat/motion-pass-2): checks and docs owed
+
+Fades, glides and finger-following swipes across the menu and the game screen: overlays fade out, in-game toasts and
+the Game Switcher and save slot swipes, the 200 ms game open, "Starting…" on a slow launch, the keyboard as an overlay
+that slides, widgets settling where dropped, the art panel's pick and search. Each part tried by hand on the Nova
+(2026-12-18), before the last review's fixes.
+
+- [ ] Setup's finish (needs a fresh install or cleared data): the last page fades out, Home fades in rising; a first
+      tip or the Android games question opening at the same moment does not look broken; with Kids Mode chosen too.
+- [ ] Fold (touch): the press on setup, Widgets and Kids buttons; a widget dropped and resized on the cover screen; the
+      keyboard over a page on the cover and inner screens, the prompt above the keys.
+- [ ] A dual-screen handheld with the menu below: what the top screen shows while "Starting…" is up; a prompt's
+      keyboard there.
+- [ ] Android 10 or older: opening a game keeps the menu drawn until the game covers it (no empty screen).
+- [ ] Game Switcher: a slow resume frame after a swipe (a heavy console's): the old picture must not show at the
+      arrival side for more than a frame.
+- [ ] Home screen icon: quit a game, step through a recording: no frame of logo and spinner on the way home.
+- [ ] Cheats & Patches: a download that ends well shows the bar full for a moment; a press in that moment does nothing
+      unexpected. RetroAchievements sync and Device Sync still swap at once (not covered).
+- [ ] A short landscape window (nx_333): the typed prompt above the overlaid keyboard still fits.
+- [ ] Docs (nx-redux-docs): none needed for motion; release note ("smoother menus: fades, a faster game open, swipes
+      that follow the finger").
+
 ## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
 
 C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
@@ -33,8 +56,8 @@ Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's 
 icons and button hints shrink under the finger. Each part tried by hand on the Nova (2026-12-18), before two review
 fixes: the Layout panel's ground now takes the travelling height, and the press reads its taps without redrawing the row.
 
-- [ ] Nova: Layout panel, Carousel → List → Minimal → Grid: the grey panel's bottom edge glides both ways with its
-      corners round; a tap just under the shrinking panel does not close it early.
+- [x] Nova: Layout panel, Carousel → List → Minimal → Grid: the grey panel's bottom edge glides both ways with its
+      corners round; a tap just under the shrinking panel does not close it early. (checked 2026-12-18)
 - [ ] Fold (touch): the press on dialog buttons, top icons and bottom-row hints; a hint does not nudge its neighbours.
 - [ ] A short window where the Layout panel scrolls (nx_333): the highlighted row still comes into view after a pick.
 - [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed

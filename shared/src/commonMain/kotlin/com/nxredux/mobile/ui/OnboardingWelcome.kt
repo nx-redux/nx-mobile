@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +29,7 @@ import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.nxHighlight
+import com.nxredux.mobile.ui.nx.nxPress
 import org.jetbrains.compose.resources.painterResource
 
 /** The welcome's button: its share of the page's width, up to a cap. */
@@ -60,7 +60,7 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
             screen.rows.firstOrNull()?.let { row ->
                 val shape = RoundedCornerShape(50)
                 Box(
-                    Modifier.width(buttonW).height(52.dp).clip(shape).background(nxHighlight(), shape).clickable { onPick(0) },
+                    Modifier.width(buttonW).height(52.dp).clip(shape).nxPress { onPick(0) }.background(nxHighlight(), shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(row.label, color = colors.listTextSelected, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)

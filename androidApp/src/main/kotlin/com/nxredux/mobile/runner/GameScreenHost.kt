@@ -12,5 +12,6 @@ internal interface GameScreenHost : LifecycleOwner {
     val activity: ComponentActivity
     val retroView: GLRetroView?
     val quitting: Boolean
-    fun toast(msg: String): android.widget.Toast
+    /** A brief notice. Android's toast when it used one (a caller may cancel it early); null when it went on the in-game overlay. */
+    fun toast(msg: String): android.widget.Toast?
 }

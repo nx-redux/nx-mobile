@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStrip
 import com.nxredux.mobile.ui.homeMonthAchievements
@@ -84,7 +86,8 @@ internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): Home
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 
 /**
- * [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed.
+ * [pictures] cropped to the box, the next one shown when one will not load; a save's frame trimmed and zoomed, its
+ * last version kept under a new one until that has loaded ([KeepUntilLoaded]).
  * [colorFilter] tints the picture as it draws ([rememberArtFade]).
  */
 @Composable
@@ -92,22 +95,31 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier, 
     val failed = remember(pictures) { mutableIntStateOf(0) }
     val url = pictures.urls.getOrNull(failed.intValue) ?: return
     val context = LocalPlatformContext.current
-    val frame = url == pictures.trimmed
-    val model: Any = remember(url, frame, context) {
-        if (frame) ImageRequest.Builder(context).data(url).transformations(homeCoverTrim()).memoryCacheKey("$url#trim").build() else url
-    }
+    // The save's frame by its file: the version kept under a new one is the frame too, trimmed and zoomed alike.
+    val frameFile = pictures.trimmed?.let(FileRefs::unversioned)
     InView {
-        AsyncImage(
-            model, null, contentScale = ContentScale.Crop,
-            alignment = if (url in pictures.tallWide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else BiasAlignment(0f, PICTURE_BIAS),
-            modifier = modifier.then(
-                if (frame) Modifier.graphicsLayer {
-                    scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
-                    transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
-                } else Modifier,
-            ),
-            onError = { failed.intValue++ }, colorFilter = colorFilter,
-        )
+        // By file: a save's frame written again keeps its last version under the new one until that has loaded, and
+        // another game's picture never stands in for this one.
+        key(FileRefs.unversioned(url)) {
+            KeepUntilLoaded(url) { shown, done ->
+                val frame = FileRefs.unversioned(shown) == frameFile
+                val model: Any = remember(shown, frame, context) {
+                    if (frame) ImageRequest.Builder(context).data(shown).transformations(homeCoverTrim()).memoryCacheKey("$shown#trim").build() else shown
+                }
+                AsyncImage(
+                    model, null, contentScale = ContentScale.Crop,
+                    alignment = if (shown in pictures.tallWide) BiasAlignment(TALL_WIDE_ART_BIAS, 0f) else BiasAlignment(0f, PICTURE_BIAS),
+                    modifier = modifier.then(
+                        if (frame) Modifier.graphicsLayer {
+                            scaleX = HOME_CONTINUE_ZOOM; scaleY = HOME_CONTINUE_ZOOM
+                            transformOrigin = TransformOrigin(HOME_CONTINUE_PIVOT_X, HOME_CONTINUE_PIVOT_Y)
+                        } else Modifier,
+                    ),
+                    onSuccess = { done() },
+                    onError = { done(); if (shown == url) failed.intValue++ }, colorFilter = colorFilter,
+                )
+            }
+        }
     }
 }
 

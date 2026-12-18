@@ -5,9 +5,12 @@ import com.nxredux.mobile.cheats.db.CheatDbManifest
 import com.nxredux.mobile.cheats.db.CheatDbSource
 import com.nxredux.mobile.cheats.db.CheatDbState
 import com.nxredux.mobile.scraper.ScrapeState
+import com.nxredux.mobile.ui.nx.NxJobProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ToolsTest {
     private val manifest = CheatDbManifest("s", 1758750000000L, listOf("Cheats/GB/a.cht", "Cheats/GB/b.cht", "Cheats/FC/c.cht"))
@@ -142,5 +145,33 @@ class ToolsTest {
         val text = formatInstallDate(1790286000000L)   // 2026-09-25 (UTC+8) / 2026-09-24 (UTC)
         // Month names depend on the device locale, so only the year is pinned.
         assertEquals(true, text.isNotBlank() && text.contains("2026"), text)
+    }
+
+    @Test fun an_install_that_leaves_a_new_manifest_ended_well() {
+        val newer = manifest.copy(installedAt = manifest.installedAt + 1)
+        assertTrue(cheatDbEndedWell(CheatDbState.Installing("GB", 41, 41, manifest), CheatDbState.Installed(newer)))
+        assertTrue(cheatDbEndedWell(CheatDbState.Installing("GB", 41, 41, null), CheatDbState.Installed(manifest)))
+        assertTrue(cheatDbEndedWell(CheatDbState.Downloading(5, 5, null), CheatDbState.Installed(manifest)))
+    }
+
+    @Test fun an_install_that_shows_what_was_there_before_did_not_end_well() {
+        assertFalse(cheatDbEndedWell(CheatDbState.Installing("GB", 3, 41, manifest), CheatDbState.Installed(manifest)))
+        assertFalse(cheatDbEndedWell(CheatDbState.Downloading(1, 5, null), CheatDbState.NotInstalled))
+        assertFalse(cheatDbEndedWell(CheatDbState.Cancelling(manifest, 3, 9), CheatDbState.Installed(manifest)))
+        assertFalse(cheatDbEndedWell(CheatDbState.Cancelling(null), CheatDbState.NotInstalled))
+    }
+
+    @Test fun a_removal_ends_well_with_nothing_left() {
+        assertTrue(cheatDbEndedWell(CheatDbState.Removing(manifest, 9, 9), CheatDbState.NotInstalled))
+        assertFalse(cheatDbEndedWell(CheatDbState.Removing(manifest, 3, 9), CheatDbState.Installed(manifest)))
+    }
+
+    @Test fun an_update_check_has_no_end_to_show() {
+        assertFalse(cheatDbEndedWell(CheatDbState.Checking(manifest), CheatDbState.Installed(manifest)))
+    }
+
+    @Test fun the_progress_page_is_the_line_and_the_bar() {
+        assertEquals(NxJobProgress("Installing GB (1/4)", 0.25f), cheatDbProgress(CheatDbState.Installing("GB", 1, 4, null)))
+        assertNull(cheatDbProgress(CheatDbState.Installed(manifest)))
     }
 }

@@ -39,6 +39,9 @@ import com.nxredux.mobile.ui.nx.fileRefMapper
 import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.nxredux.mobile.ui.nx.abstractArtKeyer
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.nxredux.mobile.ui.nx.LocalPageSlide
 import com.nxredux.mobile.ui.nx.LocalPageView
 import com.nxredux.mobile.ui.nx.InView
@@ -56,6 +59,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -95,6 +99,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -158,6 +163,8 @@ import com.nxredux.mobile.ui.nx.NxSettingInfoPopup
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxLoadingOverlay
+import com.nxredux.mobile.ui.nx.NxOverlayExit
+import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.NxScreenBackground
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.NxColors
@@ -217,6 +224,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val notice by state.notice.collectAsState()
     val loading by state.loading.collectAsState()
     val loadingMessage by state.loadingMessage.collectAsState()
+    val launchWaiting by state.launchWaiting.collectAsState()
     val nav by state.nav.collectAsState()
     val gameInfo = state.gameInfo.collectAsState()   // read in each page ([PageContent]): a refresh recomposes the pages, not the shell
     val netplayPage = state.netplay?.page?.collectAsState()   // the Netplay sheet's page (null: closed); no controller, no sheet
@@ -244,7 +252,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val look = rememberMenuLook(state, screen)   // the accents and the launcher chrome's settings, likewise
     LaunchedEffect(controllerConnected) { state.onControllerConnected(controllerConnected) }   // a Shortcuts bind row's line
     val touchscreen = rememberHasTouchscreen()   // for a game list's Recent, Search and Layout icons
-    // Bars and the cutout above and below only (the side cutout is in each page's inset: [nxPageInset]), never the IME: the shell must not shrink for the keyboard (NxModal pads for it where needed).
+    // Bars and the cutout above and below only (the side cutout is in each page's inset: [nxPageInset]), never the IME: the shell must not shrink for a keyboard, Android's or NX's (NxModal pads for it where needed).
     Box(Modifier.fillMaxSize().background(NxDefaults.colors.background).onAnyTouch(state::onTouch).windowInsetsPadding(nxScreenInsets())) {
         HandheldShell(
             controllerConnected = controllerConnected,
@@ -268,7 +276,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                     MenuLocals(state, look, footer, touchscreen, controllerConnected) {
                         // A parent with the full menu while Kids Mode is on: the bar above every page, its button back to Kids Mode.
                         val kidsMode by state.kidsModeState.collectAsState()
-                        Column(m) {
+                        Box(m) {
+                        Column(Modifier.fillMaxSize()) {
                         if (kidsMode == KidsMode.Parent) KidsParentBar(state::kidsEndParent)
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             // The window decides whether Settings splits; AppState needs it for RIGHT on a category.
@@ -280,8 +289,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
                             val minimalMorph = remember { MinimalMorph() }   // where a Minimal morph to the next page starts
                             val tabSwipe = remember { TabSwipe() }   // a main menu page dragged between tabs ([tabSwipe])
+                            val setupRise = with(LocalDensity.current) { SETUP_DONE_RISE.roundToPx() }
                             AnimatedContent(
-                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion) },
+                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion, setupRise) },
                                 modifier = Modifier.fillMaxSize().clipToBounds(), label = "page",
                             ) { seq ->
                                 val live = seq == nav.seq
@@ -303,7 +313,10 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             ScreenEdges()
                             // The Netplay sheet over the game list it was opened on; it takes every press while it shows.
                             netplayPage?.value?.let { p -> NetplayOverlay(state, p) }
-                            if (loading) NxLoadingOverlay(loadingMessage)
+                            // Kept for its fade once the load is over ([NxOverlayExit]), the last message with it. The wait for a
+                            // game's start ends as the game comes up over the menu, which holds still under it: no fade.
+                            NxOverlayExit(loadingMessage.takeIf { loading }) { NxLoadingOverlay(it) }
+                            if (!loading && launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
                             // An installed library's Android games question over the menu (first setup asks it as a step). A one-time
                             // answer: a scrim tap does not give it, and AppState ignores answers in its first moments.
                             androidGamesAsk?.let { ask ->
@@ -328,8 +341,10 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             }
                             PageOverlays(state, chooser, error, notice)
                         }
-                        // This window is in the hands: the NX keyboard docks under the pages (over the drawn pad when one shows, below).
-                        if (keyboard && !menuPad) NxKeyboardBar(state)
+                        }
+                        // This window is in the hands: the NX keyboard lies over the pages' bottom (over the drawn pad when one
+                        // shows, below), so the page under a prompt keeps its size and place while it types.
+                        if (keyboard && !menuPad) NxKeyboardBar(state, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -470,17 +485,30 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
 
 /**
  * NextUI's page slides (nextui.c, GFX_animateSlidePages): 250 ms, ease-out cubic, both pages moving together. A folder
- * pushes left on A and right on B; the game switcher pushes up on open and down on exit.
+ * pushes left on A and right on B; the game switcher pushes up on open and down on exit. Setup's end is its own: a fade
+ * out, then Home's fade in ([NavMotion.SETUP_DONE]).
  */
 private const val NX_PAGE_SLIDE_MS = 250
+private const val NOTICE_IN_MS = 160
+private const val NOTICE_OUT_MS = 120
+private val NOTICE_RISE = 8.dp
+/** Setup's last page fading away, then Home fading in as it rises into place. */
+private const val SETUP_DONE_OUT_MS = 160
+private const val SETUP_DONE_IN_MS = 300
+private val SETUP_DONE_RISE = 8.dp
 
-private fun pageTransition(motion: NavMotion): ContentTransform {
+private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform {
     val spec = tween<IntOffset>(NX_PAGE_SLIDE_MS, easing = EaseOutCubic)
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
         NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
+        // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
+        NavMotion.SETUP_DONE ->
+            (fadeIn(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) +
+                slideInVertically(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) { setupRise }) togetherWith
+                fadeOut(tween(SETUP_DONE_OUT_MS, easing = LinearEasing))
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
@@ -604,22 +632,31 @@ private fun updateText(r: AppRelease): String = "NX Redux ${r.version}" + if (r.
 @Composable
 internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, error: String?, notice: String?) {
     // A touch value row's picker (the in-game menu's).
-    chooser?.let { c -> NxSettingPicker(c.title, c.labels, c.current, c.selected, onPick = state::chooseValue, onDismiss = state::closeChooser) }
+    NxOverlayExit(chooser) { c -> NxSettingPicker(c.title, c.labels, c.current, c.selected, onPick = state::chooseValue, onDismiss = state::closeChooser) }
     val settingInfo by state.settingInfo.collectAsState()   // a Settings row's full description
     NxSettingInfoPopup(settingInfo?.let { p -> NxHelpText(p.title, p.text, p.scrollSeq, p.scrollDir) }, onClose = state::closeSettingInfo)
     // About's Update to: here, so it shows on whichever screen Settings is on.
     val updateConfirm by state.updateConfirm.collectAsState()
-    updateConfirm?.let { r ->
+    NxOverlayExit(updateConfirm) { r ->
         NxDialog("Update to ${r.version}", updateText(r), onConfirm = { state.answerUpdateConfirm(true) }, confirmLabel = "Update",
             onCancel = { state.answerUpdateConfirm(false) }, cancelLabel = "Cancel", scrimDismisses = false, scrollSteps = state.updateScroll)
     }
-    error?.let { NxDialog("Problem", it, onConfirm = state::dismissError) }
+    NxOverlayExit(error) { NxDialog("Problem", it, onConfirm = state::dismissError) }
     val pageMessage by state.message.collectAsState()
-    pageMessage?.let { (title, text) -> NxDialog(title, text, onConfirm = state::dismissMessage) }
-    notice?.let {
+    NxOverlayExit(pageMessage) { (title, text) -> NxDialog(title, text, onConfirm = state::dismissMessage) }
+    // The source is null by the time it fades out: the words it last showed are kept for that.
+    val noticeKept = remember { arrayOfNulls<String>(1) }
+    if (notice != null) noticeKept[0] = notice
+    val risePx = with(LocalDensity.current) { NOTICE_RISE.roundToPx() }
+    AnimatedVisibility(
+        notice != null, modifier = Modifier.align(Alignment.TopCenter),
+        enter = fadeIn(tween(NOTICE_IN_MS, easing = NxMenuEasing)) +
+            slideInVertically(tween(NOTICE_IN_MS, easing = NxMenuEasing)) { -risePx },
+        exit = fadeOut(tween(NOTICE_OUT_MS, easing = NxMenuEasing)),
+    ) {
         Text(
-            it, color = LocalNxColors.current.main, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.TopCenter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontSize = 12.sp,
+            modifier = Modifier.background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }
@@ -756,7 +793,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         layoutOpen = s.layoutMenu != null,
                         layoutGlyph = layoutInUse?.takeIf { canLayout }?.let { layoutChoices[it].glyph },
                     )
-                    s.layoutMenu?.let { at ->
+                    NxOverlayExit(s.layoutMenu) { at ->
                         if (category != null && layoutInUse != null) {
                             MenuTabLayoutPanel(
                                 category, MenuStyles.styleOf(state.settings.menuStyles, category),
@@ -810,7 +847,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         (s as? Screen.Settings)?.nameDraft?.let { NxTextPrompt("Player name", it, state::playerNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                     }
                 // Cheats & Patches and RetroAchievements: the Settings root's look, so the Settings hint bar rules too.
-                is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton) } } } ?: Box(Modifier.fillMaxSize())
+                is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton, onEnding = { e -> state.cheatDbEnding = e }) } } } ?: Box(Modifier.fillMaxSize())
                 Screen.DeviceSync -> state.deviceSync?.let {
                     val setup by state.syncSetup.collectAsState()
                     // The Settings root's look: its hints start at the words' edge.
@@ -995,7 +1032,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     artNameDraft?.takeIf { artPanel != null }?.let {
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
     }
-    s.layoutMenu?.let { at ->
+    NxOverlayExit(s.layoutMenu) { at ->
         GameListLayoutPanel(
             look = GameListLook.of(state.settings), dual = dual || state.gameListsAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,

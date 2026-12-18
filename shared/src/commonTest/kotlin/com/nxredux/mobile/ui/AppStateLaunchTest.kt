@@ -20,10 +20,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -102,6 +105,30 @@ class AppStateLaunchTest {
         advanceUntilIdle()
         assertEquals("Tetris.gb", r.runner.launched.single().fileName)
         assertNull(r.state.minimalOpening.value)   // no fade
+    }
+
+    @Test fun a_launch_that_waits_says_so_after_its_grace() = runTest {
+        val r = rig()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
+        r.state.selectRow { it is MainRow.Continue }
+        r.state.onButton(NxButton.A)
+        runCurrent()
+        assertEquals(1, r.runner.launched.size)
+        advanceTimeBy(299); runCurrent()
+        assertFalse(r.state.launchWaiting.value)   // inside the grace: nothing shows
+        advanceTimeBy(2); runCurrent()
+        assertTrue(r.state.launchWaiting.value)
+        gate.complete(Unit); runCurrent()
+        assertFalse(r.state.launchWaiting.value)   // the start was reached
+    }
+
+    @Test fun a_quick_launch_never_says_it_waits() = runTest {
+        val r = rig()
+        r.state.selectRow { it is MainRow.Continue }
+        r.state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertEquals(1, r.runner.launched.size)
+        assertFalse(r.state.launchWaiting.value)
     }
 
     @Test fun a_second_pick_is_refused_while_the_runner_still_waits() = runTest {

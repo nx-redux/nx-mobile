@@ -2,11 +2,15 @@ package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.layout.DeviceTraits
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableFloatStateOf
@@ -230,6 +234,9 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private var overlayHeight = 0
     /** Shows the pads that waited for the picture once [reveal]'s timeout has passed; one pending at a time. */
     private val revealTimeout = Runnable { updatePadVisibility() }
+    /** The bare buttons' fade in at their reveal, 0 to 1, a factor of their alpha ([syncBareAlpha]); 1 at any other time. */
+    private var bareReveal = 1f
+    private var bareRevealRun: ValueAnimator? = null
     /** The picture clears the bare buttons: they are drawn solid ([syncBareAlpha]). */
     val overlayClear = mutableStateOf(false)
 
@@ -600,9 +607,36 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         overlayPadShown.value = true   // the notifications move top-centre
     }
 
-    /** The bare buttons' opacity, in landscape and portrait: solid while the picture clears them ([overlayClear]), else Pad Opacity. */
+    /**
+     * The bare buttons' opacity, in landscape and portrait: solid while the picture clears them ([overlayClear]), else
+     * Pad Opacity; times their reveal's fade ([bareReveal]). The only place it is set, so the fade never works against
+     * a change of either.
+     */
     private fun syncBareAlpha() {
-        bareView?.bareAlpha = if (overlayClear.value) 1f else padLandscapeAlpha.floatValue
+        bareView?.bareAlpha = bareAlphaAt(overlayClear.value, padLandscapeAlpha.floatValue, bareReveal)
+    }
+
+    /** The bare buttons, shown this moment after waiting for the picture, fade in from nothing. */
+    private fun startBareReveal() {
+        bareRevealRun?.cancel()
+        bareReveal = 0f
+        bareRevealRun = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = BARE_REVEAL_MS
+            interpolator = LinearInterpolator()
+            addUpdateListener { bareReveal = it.animatedValue as Float; syncBareAlpha() }
+            // Also the end with animations off, where no step may be reported.
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { bareReveal = 1f; syncBareAlpha() }
+            })
+            start()
+        }
+    }
+
+    /** No fade from here on: buttons shown next are at their full opacity. */
+    private fun endBareReveal() {
+        bareRevealRun?.cancel()
+        bareRevealRun = null
+        bareReveal = 1f
     }
 
     /** The bare view changed size: placed again for it, or laid out again whole if nothing fits now. */
@@ -901,12 +935,18 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         cornerView?.visibility = if (hide) View.GONE else View.VISIBLE
         // Waiting for the picture ([reveal]): invisible, not gone, so they are still laid out.
         val waiting = !reveal.shouldShow(SystemClock.uptimeMillis())
-        // at the Pad Opacity the menu may have changed too
-        bareView?.visibility = when {
+        val bare = bareView
+        val was = bare?.visibility
+        val now = when {
             hide -> View.GONE
             waiting -> View.INVISIBLE
             else -> View.VISIBLE
         }
+        bare?.visibility = now
+        // Only the reveal fades: the menu closing is a key press, and comes often. Hidden, a fade under way is over.
+        if (was != null && bareRevealFades(was, now)) startBareReveal()
+        else if (bare == null || now != View.VISIBLE) endBareReveal()
+        // at the Pad Opacity the menu may have changed too
         syncBareAlpha()
     }
 
@@ -938,6 +978,18 @@ internal fun cutoutNeedsRelayout(sdk: Int, portrait: Boolean, builtBandPx: Int, 
 
 /** The smallest a pad control's hit box may be shrunk to, dp: the game holds it as the layout editor does. */
 internal const val MIN_TOUCH_DP = 32f
+
+/** The bare buttons' fade in when the picture is placed. */
+private const val BARE_REVEAL_MS = 150L
+
+/**
+ * The bare buttons fade in only at their reveal: they waited for the picture ([View.INVISIBLE]) and show now. Back
+ * from under the in-game menu or a panel ([View.GONE]) they are simply there again.
+ */
+internal fun bareRevealFades(was: Int, now: Int): Boolean = was == View.INVISIBLE && now == View.VISIBLE
+
+/** The bare buttons' alpha: solid while the picture clears them ([clear]), else Pad Opacity ([opacity]); times the [reveal] fade (0 to 1). */
+internal fun bareAlphaAt(clear: Boolean, opacity: Float, reveal: Float): Float = (if (clear) 1f else opacity) * reveal
 
 /** The band [p]'s buttons take at the bottom of a window [windowH] tall: from the highest piece or hit area down, px. */
 internal fun skinBandHeight(p: SkinPlacement, windowH: Int): Int {

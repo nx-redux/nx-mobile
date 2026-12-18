@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.nxPress
 
 /** The bar's button: ends the parent's access, back to what the schedule gives the kid. */
 internal const val KIDS_BAR_BUTTON = "Back to Kids Mode"
@@ -44,8 +44,8 @@ internal fun KidsParentBar(onClose: () -> Unit, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).border(1.5.dp, ink, RoundedCornerShape(18.dp))
-                .clickable(onClick = onClose).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).nxPress(onClose).border(1.5.dp, ink, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(KIDS_BAR_BUTTON, color = ink, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)

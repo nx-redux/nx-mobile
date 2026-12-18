@@ -691,7 +691,7 @@ private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bott
                     // The file it came from, when several were merged (two can name a cheat alike).
                     if (c.source.isNotEmpty()) RowSubText(c.source, selected)
                 }
-                NxSwitch(c.on, onClick = flip, lit = selected)
+                NxSwitch(c.on, onClick = flip, lit = selected, id = c.name)
             }
         }
     }
@@ -720,7 +720,7 @@ private fun PatchesTab(
                     RowText(p.name, selected)
                     if (p.note.isNotEmpty()) RowSubText(p.note, selected)
                 }
-                NxSwitch(p.on, onClick = flip, lit = selected)
+                NxSwitch(p.on, onClick = flip, lit = selected, id = p.name)
             }
         }
         if (reset) item {

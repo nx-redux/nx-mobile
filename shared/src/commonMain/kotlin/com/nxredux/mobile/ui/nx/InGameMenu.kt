@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +32,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.SETTINGS_SECTION_SIZE
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
@@ -286,7 +291,9 @@ private fun InGameMenuContent(
         // The tab row across the menu on the root: the Menu tab is the words (beside the slot card or the Options
         // preview); another tab takes the whole width.
         if (tabsAbove) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
-        CompositionLocalProvider(LocalMenuTabsAbove provides tabsAbove, LocalMenuEditing provides state.editing) {
+        val slotScope = rememberCoroutineScope()
+        val slotSwipe = remember(slots.size, slotScope) { SlotSwipe(slots.size, slotScope) }
+        CompositionLocalProvider(LocalMenuTabsAbove provides tabsAbove, LocalMenuEditing provides state.editing, LocalSlotSwipe provides slotSwipe) {
             if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
@@ -547,7 +554,7 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
  * Words as Settings' sections, no pill ([menuWordInk]): the rest in inkDim, the selected one in the accent while
  * [focused], else the main ink (the controller in the panel, or a page beside it has the focus; a tap still brings it
  * back). Save, Load and the plain Quit take two taps ([inGameRowTakesTwoTaps]); while Save or Load is highlighted a
- * sideways swipe on the list steps the slot, as on the slot card ([slotSwipe]).
+ * sideways swipe on the list steps the slot and moves the slot card, as one on the card does ([slotSwipe]).
  */
 @Composable
 private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
@@ -750,26 +757,31 @@ private fun RowsBody(
 internal fun inGameRowTakesTwoTaps(row: MenuRow?): Boolean =
     row is MenuRow.Slot || (row as? MenuRow.Action)?.action == MenuAction.QUIT_ONLY
 
-/** The slot step of a sideways swipe [drag] px long: one slot past [threshold] (finger left: the next), however far. */
-internal fun slotSwipeStep(drag: Float, threshold: Float): Int = when {
-    drag <= -threshold -> 1
-    drag >= threshold -> -1
-    else -> 0
-}
-
-/** How far a swipe must go to step the slot. */
+/** This finger's travel past which a released swipe steps the slot. */
 private val SlotSwipeDistance = 40.dp
 
-/** A sideways swipe steps the save slot ([slotSwipeStep]) through [onChange], +1 the next slot, as RIGHT. */
+/**
+ * The slot card's swipe: its [shift] under the finger (px), which the card draws, and how many slots there are
+ * ([count]). One for the menu, so a swipe on the root list moves the same card as one on the card itself; its settles
+ * run in the menu's [scope], so a card left mid-settle (another row highlighted) is at rest when it shows again.
+ */
+@Stable
+private class SlotSwipe(val count: Int, val scope: CoroutineScope?) { val shift = Animatable(0f) }
+
+private val LocalSlotSwipe = compositionLocalOf { SlotSwipe(0, null) }
+
+/**
+ * A sideways swipe steps the save slot through [onChange], +1 the next slot, as RIGHT: the slot card follows the
+ * finger ([LocalSlotSwipe], [detectStepSwipe]). The slots go round, so there is a slot either way and no resistance;
+ * a slot alone resists both ways.
+ */
 @Composable
 private fun Modifier.slotSwipe(onChange: (Int) -> Unit): Modifier {
     val change by rememberUpdatedState(onChange)
-    return pointerInput(Unit) {
-        var drag = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { drag = 0f },
-            onDragEnd = { slotSwipeStep(drag, SlotSwipeDistance.toPx()).takeIf { it != 0 }?.let { change(it) } },
-        ) { c, dx -> c.consume(); drag += dx }
+    val swipe = LocalSlotSwipe.current
+    val scope = swipe.scope ?: return this
+    return pointerInput(swipe) {
+        detectStepSwipe(swipe.shift, scope, SlotSwipeDistance, hasPrevious = { swipe.count > 1 }, hasNext = { swipe.count > 1 }) { change(it) }
     }
 }
 
@@ -1030,7 +1042,8 @@ private val MessageScrollStep = 66.dp
 
 /**
  * Screenshot preview of the chosen slot + a dot pager + the slot's label/timestamp. A sideways swipe steps the slot
- * ([slotSwipe], [onChange]); a tap saves or loads it ([onTap]), as a second tap on the highlighted Save / Load row.
+ * ([slotSwipe], [onChange]), the whole card (its date, picture and dots) following the finger from where it rests;
+ * LEFT and RIGHT step it at once. A tap saves or loads it ([onTap]), as a second tap on the highlighted Save / Load row.
  * Top-left in its box (level with the list's first row), at most [SlotCardMax] wide; the screenshot shrinks to fit the
  * height, so the date and the dots always show.
  */
@@ -1045,6 +1058,7 @@ private fun SlotPreview(
     modifier: Modifier = Modifier,
 ) {
     val tap by rememberUpdatedState(onTap)
+    val shift = LocalSlotSwipe.current.shift
     val thumb = slot?.thumbPath
     val aspect = slot?.aspect ?: (4f / 3f)
     val small = NxTextSizes.secondary(textSize)
@@ -1062,7 +1076,9 @@ private fun SlotPreview(
             photoW = photoH * aspect
         }
         Column(
+            // The gestures before the layer: the finger is read where the card rests, not on the card it is moving.
             Modifier.width(photoW + SlotCardPadSide * 2).slotSwipe(onChange).pointerInput(Unit) { detectTapGestures { tap() } }
+                .graphicsLayer { translationX = shift.value }
                 .clip(RoundedCornerShape(12.dp)).background(LocalNxColors.current.main)
                 .padding(start = SlotCardPadSide, end = SlotCardPadSide, top = SlotCardPadTop, bottom = SlotCardPadBottom),
         ) {
@@ -1088,12 +1104,19 @@ private fun SlotPreview(
             ) {
                 if (thumb != null) {
                     val context = coil3.compose.LocalPlatformContext.current
-                    AsyncImage(
-                        model = remember(thumb, context) { coil3.request.ImageRequest.Builder(context).data(thumb).memoryCacheKey(thumb).build() },
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    // By slot: a save over this slot keeps its last picture under the new one until that has loaded;
+                    // another slot's picture never stands in for this one.
+                    key(slotIndex) {
+                        KeepUntilLoaded(thumb) { shown, done ->
+                            AsyncImage(
+                                model = remember(shown, context) { coil3.request.ImageRequest.Builder(context).data(shown).memoryCacheKey(shown).build() },
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                                onState = { if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done() },
+                            )
+                        }
+                    }
                 } else {
                     Text(
                         text = "Empty Slot",
