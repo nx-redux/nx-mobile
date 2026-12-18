@@ -1879,7 +1879,10 @@ class AppState(
     fun endLaunchCover() { _launchCover.value = null }
 
     /** The cover's game is back: the cover stays, black alone, until the menu takes it down. The cover as it is now. */
-    fun launchCoverReturned(): LaunchCover? = _launchCover.value?.copy(returned = true)?.also { _launchCover.value = it }
+    fun launchCoverReturned(): LaunchCover? {
+        _launchCover.value?.let { if (!it.returned) _launchCover.value = it.copy(returned = true) }
+        return _launchCover.value   // the instance the flow holds: a caller compares it by identity
+    }
 
     private fun dropShortcut() {
         pendingShortcut = null
@@ -3855,8 +3858,12 @@ class AppState(
     }
 
     /** UP/DOWN move over the action rows; A runs the highlighted one (Remove asks first); B cancels a running job, closes the confirm, or goes back. */
+    /** The Cheats & Patches page is still drawing a finished job's bar: its result is not on screen yet, so nothing there answers. */
+    var cheatDbEnding = false
+
     private fun onCheatDbButton(s: Screen.CheatDb, button: NxButton) {
         val c = deps.cheatDb ?: run { showTools(); return }
+        if (cheatDbEnding) return
         if (s.confirmRemove) {
             when (button) {
                 NxButton.A -> { _screen.value = Screen.CheatDb(); c.remove() }

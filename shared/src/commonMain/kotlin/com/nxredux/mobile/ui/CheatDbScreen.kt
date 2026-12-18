@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -26,12 +27,15 @@ import com.nxredux.mobile.ui.nx.jobProgressShown
 fun CheatDbScreen(
     screen: Screen.CheatDb, controller: CheatDbController, selectedIndex: Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier,
-    onHint: ((NxButton) -> Unit)? = null,
+    onHint: ((NxButton) -> Unit)? = null, onEnding: (Boolean) -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
     Box(modifier.fillMaxSize()) {
         // The job's progress, or once it has ended well its bar running to full before the result shows ([jobProgressShown]).
         val progress = jobProgressShown(state, ::cheatDbProgress, ::cheatDbEndedWell)
+        // A job over with its bar still running: presses wait for the result page ([onEnding]).
+        val ending = progress != null && cheatDbProgressLine(state) == null
+        DisposableEffect(ending) { onEnding(ending); onDispose { onEnding(false) } }
         if (progress != null) {
             // Removing and an unwinding cancel can't be cancelled (the controller ignores it), so they offer no B hint;
             // nor does a job already over.

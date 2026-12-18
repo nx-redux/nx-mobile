@@ -847,7 +847,7 @@ internal fun PageContent(state: AppState, page: Screen, pageSelection: State<Lis
                         (s as? Screen.Settings)?.nameDraft?.let { NxTextPrompt("Player name", it, state::playerNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                     }
                 // Cheats & Patches and RetroAchievements: the Settings root's look, so the Settings hint bar rules too.
-                is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton) } } } ?: Box(Modifier.fillMaxSize())
+                is Screen.CheatDb -> state.cheatDb?.let { c -> SettingsHintBar { WithIndex(selection) { CheatDbScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton, onEnding = { e -> state.cheatDbEnding = e }) } } } ?: Box(Modifier.fillMaxSize())
                 Screen.DeviceSync -> state.deviceSync?.let {
                     val setup by state.syncSetup.collectAsState()
                     // The Settings root's look: its hints start at the words' edge.
