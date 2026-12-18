@@ -59,6 +59,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -287,8 +288,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
                             val minimalMorph = remember { MinimalMorph() }   // where a Minimal morph to the next page starts
                             val tabSwipe = remember { TabSwipe() }   // a main menu page dragged between tabs ([tabSwipe])
+                            val setupRise = with(LocalDensity.current) { SETUP_DONE_RISE.roundToPx() }
                             AnimatedContent(
-                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion) },
+                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion, setupRise) },
                                 modifier = Modifier.fillMaxSize().clipToBounds(), label = "page",
                             ) { seq ->
                                 val live = seq == nav.seq
@@ -480,20 +482,30 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
 
 /**
  * NextUI's page slides (nextui.c, GFX_animateSlidePages): 250 ms, ease-out cubic, both pages moving together. A folder
- * pushes left on A and right on B; the game switcher pushes up on open and down on exit.
+ * pushes left on A and right on B; the game switcher pushes up on open and down on exit. Setup's end is its own: a fade
+ * out, then Home's fade in ([NavMotion.SETUP_DONE]).
  */
 private const val NX_PAGE_SLIDE_MS = 250
 private const val NOTICE_IN_MS = 160
 private const val NOTICE_OUT_MS = 120
 private val NOTICE_RISE = 8.dp
+/** Setup's last page fading away, then Home fading in as it rises into place. */
+private const val SETUP_DONE_OUT_MS = 160
+private const val SETUP_DONE_IN_MS = 300
+private val SETUP_DONE_RISE = 8.dp
 
-private fun pageTransition(motion: NavMotion): ContentTransform {
+private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform {
     val spec = tween<IntOffset>(NX_PAGE_SLIDE_MS, easing = EaseOutCubic)
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
         NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
+        // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
+        NavMotion.SETUP_DONE ->
+            (fadeIn(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) +
+                slideInVertically(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) { setupRise }) togetherWith
+                fadeOut(tween(SETUP_DONE_OUT_MS, easing = LinearEasing))
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }

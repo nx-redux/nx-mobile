@@ -404,10 +404,11 @@ data class SwitcherEntry(val system: SystemFolder, val game: GameEntry, val resu
 /**
  * How a page change moves on screen: NextUI's folder slides (A in, B out) and its game switcher slide (up, down). Between
  * two Minimal pages a folder morphs instead ([MINIMAL_FORWARD]: the name flies into the new list's title as its names
- * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]).
+ * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]). Setup's
+ * last page hands over to Home in a fade ([SETUP_DONE]).
  */
 enum class NavMotion {
-    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK;
+    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK, SETUP_DONE;
 
     /** The slide a Minimal morph falls back to. */
     val slide: NavMotion get() = when (this) { MINIMAL_FORWARD -> FORWARD; MINIMAL_BACK -> BACK; else -> this }
@@ -1019,6 +1020,7 @@ class AppState(
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override fun showSystemsNow(category: MenuCategory) = this@AppState.showSystemsNow(category)
+            override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun systems(): List<SystemFolder> = systemsCache
