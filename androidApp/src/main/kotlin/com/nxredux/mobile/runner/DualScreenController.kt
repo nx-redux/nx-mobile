@@ -562,7 +562,7 @@ internal class DualScreenController(
             if (surface != null) findViewById<View>(R.id.root).post { recheckPictureOn() }   // the display may have turned or resized
         }
         p.theme = panelTheme()
-        p.onPanelPill = { panelUp = true; syncDual() }
+        p.onPanelPill = ::flipPanelUp
         p.onInput = { owner.careInput() }
         p.onTouch = { x, y, down ->
             owner.retroView?.let { view ->
@@ -666,7 +666,6 @@ internal class DualScreenController(
             shown = spot == PanelSpot.SKIN_GLASS || spot == PanelSpot.WINDOW,
             pill = p != null && dualMode == DualMode.SPLIT && onMain, glass = glass.takeIf { spot == PanelSpot.SKIN_GLASS },
         )
-        placeMainPanelPill()
         syncBoardPill(board != null)
         val inGlass = mainPanelGlass.value
         // The panel's shortcuts stand in for the skin's strip under it (a one-screen game on the fold board).
@@ -734,36 +733,23 @@ internal class DualScreenController(
                 override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, g.corner)
             }
         } ?: android.view.ViewOutlineProvider.BACKGROUND
-        host.layoutParams = if (inGlass != null) {
-            FrameLayout.LayoutParams(inGlass.rect.width.roundToInt(), inGlass.rect.height.roundToInt(), Gravity.TOP or Gravity.START).apply {
-                leftMargin = inGlass.rect.x.roundToInt(); topMargin = inGlass.rect.y.roundToInt()
+        host.layoutParams = when {
+            inGlass != null -> inGlass.rect.toFrameLayoutParams()
+            shown -> FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            else -> {
+                val root = findViewById<View>(R.id.root)
+                val main = DualScreen.splitMain(splitPicture(), pictureOn)
+                val g = SkinDual.splitGlass(padLayout.skinPlacement()?.takeIf { padLayout.skinShown }, main)
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                    if (g != null && root.width > 0) {
+                        rightMargin = (root.width - (g.x + g.width)).roundToInt().coerceAtLeast(0)
+                        bottomMargin = (root.height - (g.y + g.height)).roundToInt().coerceAtLeast(0)
+                    }
+                }
             }
-        } else if (shown) {
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        } else {
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
         }
         placeMainPanelHost()
         syncMainPanelHost()
-    }
-
-    /**
-     * The Panel pill alone under a pad skin (a DS split, its touch screen in the skin's screen): at that screen's
-     * bottom-right corner, not the window's (over the skin's right-hand buttons); else the window's, as without a skin.
-     */
-    private fun placeMainPanelPill() {
-        val host = mainPanelHost ?: return
-        if (mainPanelShown.value || !mainPanelPill.value) return
-        val root = findViewById<View>(R.id.root)
-        val main = DualScreen.splitMain(splitPicture(), pictureOn)
-        val g = SkinDual.splitGlass(padLayout.skinPlacement()?.takeIf { padLayout.skinShown }, main)
-        host.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            if (g != null && root.width > 0) {
-                rightMargin = (root.width - (g.x + g.width)).roundToInt().coerceAtLeast(0)
-                bottomMargin = (root.height - (g.y + g.height)).roundToInt().coerceAtLeast(0)
-            }
-        }
-        placeMainPanelHost()
     }
 
     /**
@@ -776,19 +762,9 @@ internal class DualScreenController(
         val root = findViewById<FrameLayout>(R.id.root)
         val pillOnly = !mainPanelShown.value && mainPanelPill.value
         val inGlass = mainPanelShown.value && mainPanelGlass.value != null
-        val current = root.indexOfChild(host)
-        // The other children's places as if the host were out of the root.
-        fun without(i: Int) = if (current in 0 until i) i - 1 else i
-        val game = without(root.indexOfChild(findViewById(R.id.gameContainer)))
-        // in a skin's glass: right above the skin's view (which would take its touches), under the menu and the notifications
-        val skin = padLayout.skinView?.let { without(root.indexOfChild(it)) } ?: -1
-        val target = when {
-            inGlass || pillOnly -> maxOf(game, skin) + 1
-            else -> game + 1
-        }
-        if (current == target) return
-        if (current >= 0) root.removeView(host)
-        root.addView(host, target)
+        val game: View = findViewById(R.id.gameContainer)
+        if (inGlass || pillOnly) placeChildAbove(root, host, game, padLayout.skinView)
+        else placeChildAbove(root, host, game)
     }
 
     /**
@@ -848,13 +824,7 @@ internal class DualScreenController(
      */
     private fun placeBoardPill(root: FrameLayout) {
         val pill = boardPillHost ?: return
-        val current = root.indexOfChild(pill)
-        fun without(i: Int) = if (current in 0 until i) i - 1 else i
-        val under = listOfNotNull(padLayout.skinView, mainPanelHost).map { root.indexOfChild(it) }.filter { it >= 0 }.maxOrNull()?.let { without(it) } ?: return
-        val target = under + 1
-        if (current == target) return
-        if (current >= 0) root.removeView(pill)
-        root.addView(pill, target)
+        placeChildAbove(root, pill, padLayout.skinView, mainPanelHost)
     }
 
     /**
@@ -1062,22 +1032,28 @@ internal class DualScreenController(
     }
 
     /**
-     * The panel's Swap disc: the next disc through the same core call as the menu's Disc row (on the emulation thread),
-     * a "Disc N of M" toast on the picture's display, and the menu's Disc row (if open) following.
+     * Switches the running multi-disc core to [index] on IO, updates both the dual-screen panel and any open menu,
+     * and optionally shows the "Disc N of M" toast on the picture display.
      */
-    private fun swapDisc() {
+    fun changeDisc(index: Int, toast: Boolean) {
         val view = owner.retroView ?: return
+        discs = discs?.let { index to it.second }
+        discs?.let { (current, count) ->
+            if (toast) discToast(current, count)
+            owner.withMenu { it.setDiscs(current, count) }
+        }
+        refreshDualPanel()
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { view.changeDisk(index) }.onFailure { NxLog.w(TAG_LOG, "disc change failed", it) }
+        }
+    }
+
+    /** The panel's Swap disc: advances to the next disc and toasts on the picture display. */
+    private fun swapDisc() {
         if (!owner.gameReady || owner.resumePending || owner.netplayNow != null) return
         val (current, count) = discs ?: return
         if (count < 2) return
-        val next = GamePanelModel.nextDisc(current, count)
-        discs = next to count
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { view.changeDisk(next) }.onFailure { NxLog.w(TAG_LOG, "disc change failed", it) }
-        }
-        discToast(next, count)
-        owner.withMenu { it.setDiscs(next, count) }
-        refreshDualPanel()
+        changeDisc(GamePanelModel.nextDisc(current, count), toast = true)
     }
 
     /** The Swap disc toast ("Disc N of M") on the picture's display. */

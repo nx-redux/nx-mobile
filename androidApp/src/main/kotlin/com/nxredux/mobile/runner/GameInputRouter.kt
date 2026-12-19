@@ -617,12 +617,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
         when (action) {
             is N3dsAction.CycleLayout -> {
                 if (host.layoutSetByDual()) return
-                // The row in use (orientation, controller), as the DS's; applyFrontend sets the core's layout from it.
-                val (key, value) = N3dsOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, host.screenClass())
-                if (key in host.lockedOptions) return
-                host.applyFrontend(host.frontendValues + (key to value))   // Azahar re-lays its screens out on its next frame
-                showNdsLabel(N3dsOptions.layoutLabel(value))
-                host.persistGameKey(key, value, "Could not save the screen layout")
+                val change = N3dsOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, host.screenClass())
+                setNdsKey(change, N3dsOptions.layoutLabel(change.second))
             }
             is N3dsAction.Stylus -> {
                 n3dsStylusOn.value = action.on
@@ -846,13 +842,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
         p0.startHeld = false
         for (p in 1 until inputs.count) releasePort(p)
         val view = host.retroView ?: return
-        RELEASED_BUTTONS.forEach { b -> PadKeymap.keyCodeFor(b)?.let { view.sendKeyEvent(KeyEvent.ACTION_UP, it) } }
-        RELEASED_THUMB_KEYS.forEach { view.sendKeyEvent(KeyEvent.ACTION_UP, it) }
-        releaseDirections(view)
-        // An analog trigger value wins over the keys in the runner and the menu swallows the release axis: zero it.
-        if (host.isDc || gcPad) view.sendTriggers(0, 0f, 0f)
+        releaseCoreInputs(view, port = 0)
         if (gcPad) gcClearTriggers()
-        if (host.isWii) view.setPointerVelocity(0, 0f, 0f)   // the menu swallows the stick's return to rest: the pointer stops
         ndsHotkeys.releaseAll()
         ndsHatX = 0
         ndsHatY = 0
@@ -893,11 +884,15 @@ internal class GameInputRouter(private val host: GameInputHost) {
         heldSent.keys.removeAll { it.first == port }
         if (port == 0) releaseShortcuts()   // P1's pad went: a SELECT or Hold FF held on it must not stay held
         val view = host.retroView ?: return
+        releaseCoreInputs(view, port)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f, port)
+    }
+
+    private fun releaseCoreInputs(view: GLRetroView, port: Int) {
         RELEASED_BUTTONS.forEach { b -> PadKeymap.keyCodeFor(b)?.let { view.sendKeyEvent(KeyEvent.ACTION_UP, it, port) } }
         RELEASED_THUMB_KEYS.forEach { view.sendKeyEvent(KeyEvent.ACTION_UP, it, port) }
         releaseDirections(view, port)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f, port)
-        if (host.isWii) view.setPointerVelocity(port, 0f, 0f)   // an unplugged pad's tilted stick must not keep moving the pointer
+        if (host.isWii) view.setPointerVelocity(port, 0f, 0f)
         if (host.isDc || gcPad) view.sendTriggers(port, 0f, 0f)
     }
 
@@ -988,107 +983,75 @@ internal class GameInputRouter(private val host: GameInputHost) {
     }
 
     fun onGenericMotionEvent(event: MotionEvent?): Boolean {
-        // The rumble follows the pad in use, on its own port (a one-player core: port 0); a pad with no slot yet claims below.
-        // One lookup per event: this is the hot path.
         val joystick = event != null && event.isFromSource(InputDevice.SOURCE_JOYSTICK)
         val padPort = if (joystick) portFor(event.device, claim = false)?.also { noteRumbleDevice(event.device, it) } else null
         if (host.menuOpen) { event?.let { routeMenuMotion(it) }; return true }
         val view = host.retroView ?: return host.superGenericMotionEvent(event)
-        if (event != null && host.isN3ds) {
-            if (event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
-                routeN3dsHat(view, event)
-                routeTriggerAxes(event)     // L2/R2 are ZL/ZR: an axis-only trigger presses them too
-                val sx = event.getAxisValue(MotionEvent.AXIS_X)
-                val sy = event.getAxisValue(MotionEvent.AXIS_Y)
-                if (!n3dsHotkeys.onStick(sx, sy)) view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, 0)
-                val rx = event.getAxisValue(MotionEvent.AXIS_Z)
-                val ry = event.getAxisValue(MotionEvent.AXIS_RZ)
-                if (rx != n3dsHwRight.first || ry != n3dsHwRight.second) n3dsHwRight = rx to ry
-                syncN3dsCursor()
-                return true   // consumed, as for the DS: no synthesised d-pad keys passing routeN3ds twice
-            }
-            return host.superGenericMotionEvent(event)
-        }
-        if (event != null && host.isNds) {
-            // Joystick events only: a mouse or hover event reads its hat, trigger and stick axes as 0, which would
-            // release a held hat, re-fire a trigger or move the pen.
-            if (event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
-                routeNdsHat(view, event)
-                routeTriggerAxes(event)
-                val sx = event.getAxisValue(MotionEvent.AXIS_X)
-                val sy = event.getAxisValue(MotionEvent.AXIS_Y)
-                if (ndsHotkeys.onStick(sx, sy)) wakePen() else view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, 0)
-                val rx = event.getAxisValue(MotionEvent.AXIS_Z)
-                val ry = event.getAxisValue(MotionEvent.AXIS_RZ)
-                if (ndsHotkeys.onRightStick(rx, ry)) wakePen() else view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, 0)
-                // Consumed: unhandled, Android would synthesise d-pad keys from the hat and stick, and they would pass
-                // routeNds a second time (a SELECT chord firing twice). routeNdsHat sends those directions itself.
-                return true
-            }
-            return host.superGenericMotionEvent(event)
-        }
-        // Joystick events only, and consumed. Unhandled, Android would synthesise d-pad keys from the hat and the left
-        // stick, which would reach the core through onKeyDown as a second d-pad (a stick tilt also pressing the d-pad).
-        // The hat goes as MOTION_SOURCE_DPAD here, and on a core without an analog stick the stick too (folded in below,
-        // coreHasStick); the open menu reads the axes itself (routeMenuMotion, above). A mouse or hover event is not a
-        // pad: its AXIS_X/Y are pointer coordinates and its hat reads 0 (it would release a held hat), so it goes to the
-        // system.
-        if (event != null && event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
-            // A pad with no player slot claims one only with an axis pushed past half (not its resting report on connect);
-            // one in a slot (or any pad on a one-player core: port 0) already has its port from the lookup above.
-            val port = padPort ?: run {
-                if (slots == null || !axesClaim(claimAxes(event))) return true   // no slot: dropped
-                portFor(event.device, claim = true)?.also { noteRumbleDevice(event.device, it) } ?: return true
-            }
-            val inp = inputs[port]
-            // Dreamcast triggers are analog (flycast reads RETRO_DEVICE_INDEX_ANALOG_BUTTON).
-            if (host.isDc || gcPad) {   // GameCube triggers too: Dolphin reads them as analog buttons
-                val t = inp.triggers
-                t.analog(leftTrigger(event), rightTrigger(event))
-                view.sendTriggers(port, t.analogLeft, t.analogRight)   // a shortcut's pull reads at rest
-            } else {
-                routeTriggerAxes(event, port)   // a digital L2/R2 from a pad that reports its triggers only as axes
-            }
-            var hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-            var hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-            if (port == 0) {   // shortcuts are P1's, as on the keys
-                hatShortcut(event)
-                hatX = hatShortcuts.x(hatX)
-                hatY = hatShortcuts.y(hatY)
-            }
-            val sx = event.getAxisValue(MotionEvent.AXIS_X)
-            val sy = event.getAxisValue(MotionEvent.AXIS_Y)
-            if (!coreHasStick) {
-                // The runner's JOYPAD d-pad is the hat axes and keys only, and consuming the event drops the d-pad keys
-                // Android would make from the stick, so a digital core's stick is folded in here.
-                inp.stickDpadX = stickDpadStep(sx, inp.stickDpadX)
-                inp.stickDpadY = stickDpadStep(sy, inp.stickDpadY)
-            }
-            if (isWiiu && port == 0) {
-                // P1's hat edges through the SELECT chords; the forwarded ones reach the core as its d-pad. Cemu has
-                // the stick as analog (STICK_CORES), so no stick step is folded in and a tilt never makes a chord.
-                val x = hatOrStick(hatX, 0)
-                val y = hatOrStick(hatY, 0)
-                routeHat(view, wiiuHatX, wiiuHatY, x, y)
-                wiiuHatX = x
-                wiiuHatY = y
-            } else if (coreHasStick) {
-                view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, hatX, hatY, port)
-            } else {
-                view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, hatOrStick(hatX, inp.stickDpadX).toFloat(), hatOrStick(hatY, inp.stickDpadY).toFloat(), port)
-            }
-            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, port)
-            val rx = event.getAxisValue(MotionEvent.AXIS_Z)
-            val ry = event.getAxisValue(MotionEvent.AXIS_RZ)
-            if (host.isWii && host.wiiPad != null && host.wiiPad != WiiPad.CLASSIC) {
-                // Wiimote types: the right stick aims the IR pointer (Dolphin's pointer reads POINTER, ir_mode 2).
-                view.setPointerVelocity(port, WiiPointer.velocity(rx), WiiPointer.velocity(ry))
-            } else {
-                view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, port)
-            }
+        // Joystick events only (mouse/hover reads hat, trigger and stick axes as 0), and consumed so Android
+        // does not synthesise duplicate d-pad keys from the hat or stick.
+        if (event == null || !joystick) return host.superGenericMotionEvent(event)
+        val sx = event.getAxisValue(MotionEvent.AXIS_X)
+        val sy = event.getAxisValue(MotionEvent.AXIS_Y)
+        val rx = event.getAxisValue(MotionEvent.AXIS_Z)
+        val ry = event.getAxisValue(MotionEvent.AXIS_RZ)
+        if (host.isN3ds) {
+            routeN3dsHat(view, event)
+            routeTriggerAxes(event)
+            if (!n3dsHotkeys.onStick(sx, sy)) view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, 0)
+            if (rx != n3dsHwRight.first || ry != n3dsHwRight.second) n3dsHwRight = rx to ry
+            syncN3dsCursor()
             return true
         }
-        return host.superGenericMotionEvent(event)
+        if (host.isNds) {
+            routeNdsHat(view, event)
+            routeTriggerAxes(event)
+            if (ndsHotkeys.onStick(sx, sy)) wakePen() else view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, 0)
+            if (ndsHotkeys.onRightStick(rx, ry)) wakePen() else view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, 0)
+            return true
+        }
+        // A pad with no player slot claims one only with an axis pushed past half (not its resting report on connect).
+        val port = padPort ?: run {
+            if (slots == null || !axesClaim(claimAxes(event))) return true
+            portFor(event.device, claim = true)?.also { noteRumbleDevice(event.device, it) } ?: return true
+        }
+        val inp = inputs[port]
+        if (host.isDc || gcPad) {
+            val t = inp.triggers
+            t.analog(leftTrigger(event), rightTrigger(event))
+            view.sendTriggers(port, t.analogLeft, t.analogRight)
+        } else {
+            routeTriggerAxes(event, port)
+        }
+        var hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        var hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        if (port == 0) {
+            hatShortcut(event)
+            hatX = hatShortcuts.x(hatX)
+            hatY = hatShortcuts.y(hatY)
+        }
+        if (!coreHasStick) {
+            // Consuming the event drops Android's synthesised d-pad keys, so a digital core's stick is folded in here.
+            inp.stickDpadX = stickDpadStep(sx, inp.stickDpadX)
+            inp.stickDpadY = stickDpadStep(sy, inp.stickDpadY)
+        }
+        if (isWiiu && port == 0) {
+            val x = hatOrStick(hatX, 0)
+            val y = hatOrStick(hatY, 0)
+            routeHat(view, wiiuHatX, wiiuHatY, x, y)
+            wiiuHatX = x
+            wiiuHatY = y
+        } else if (coreHasStick) {
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, hatX, hatY, port)
+        } else {
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, hatOrStick(hatX, inp.stickDpadX).toFloat(), hatOrStick(hatY, inp.stickDpadY).toFloat(), port)
+        }
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, sx, sy, port)
+        if (host.isWii && host.wiiPad != null && host.wiiPad != WiiPad.CLASSIC) {
+            view.setPointerVelocity(port, WiiPointer.velocity(rx), WiiPointer.velocity(ry))
+        } else {
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, rx, ry, port)
+        }
+        return true
     }
 
     // Volume keys are never pad buttons (PadKeymap has none): they go to the system, not the core or the menu.
@@ -1167,115 +1130,69 @@ internal class GameInputRouter(private val host: GameInputHost) {
         is KeyVerdict.Fire -> { takeTrigger(keyCode, port, verdict.down); host.onShortcut(verdict.action, verdict.down); true }
     }
 
-    fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (isVolumeKey(keyCode)) return host.superKeyDown(keyCode, event)
-        // The rumble follows the pad in use, on its own port (a one-player core: port 0); a pad with no slot yet claims below.
-        portFor(event.device, claim = false)?.let { noteRumbleDevice(event.device, it) }
+    fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = onKey(keyCode, event, down = true)
+
+    fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = onKey(keyCode, event, down = false)
+
+    private fun onKey(keyCode: Int, event: KeyEvent, down: Boolean): Boolean {
+        if (isVolumeKey(keyCode)) return if (down) host.superKeyDown(keyCode, event) else host.superKeyUp(keyCode, event)
+        if (down) portFor(event.device, claim = false)?.let { noteRumbleDevice(event.device, it) }
+        val repeat = down && event.repeatCount > 0
+        val first = !down || !repeat
+        val button = PadKeymap.buttonFor(keyCode)
         if (host.menuOpen) {
-            // Press to bind first, on the raw code (as [ShortcutKeys] matches it in game), Back too: it cancels.
-            if (host.menuCaptureKey(keyCode, down = true, repeat = event.repeatCount > 0)) return true
-            if (keyCode == KeyEvent.KEYCODE_BACK) { if (event.repeatCount == 0) host.backPressed(); return true }
-            if (event.repeatCount == 0) PadKeymap.buttonFor(keyCode)?.let { host.menuRouter.onEvent(PadEvent.Down(it)) }
+            if (host.menuCaptureKey(keyCode, down = down, repeat = repeat)) return true
+            if (down && keyCode == KeyEvent.KEYCODE_BACK) { if (!repeat) host.backPressed(); return true }
+            if (first) button?.let { host.menuRouter.onEvent(if (down) PadEvent.Down(it) else PadEvent.Up(it)) }
             return true
         }
-        if (keyCode == KeyEvent.KEYCODE_BACK) { if (event.repeatCount == 0) host.backPressed(); return true }
-        val first = event.repeatCount == 0
-        val button = PadKeymap.buttonFor(keyCode)
-        // Any pad can pause, before the slot lookup: also one with no slot (table full) or benched. It claims nothing. With a
-        // MENU combo bound, MENU is a modifier first: the menu opens on its release if no combo fired ([ShortcutKeys]).
+        if (keyCode == KeyEvent.KEYCODE_BACK) { if (down && !repeat) host.backPressed(); return true }
+        // Any pad can pause, before the slot lookup: with a MENU combo bound, MENU opens on release if no combo fired.
         if (button == NxButton.MENU) {
             val keys = host.shortcutKeys
-            if (keys?.holdsMenu == true) keys.onDown(keyCode, repeat = !first) else if (first) host.toggleMenu()
-            return true
+            if (down) {
+                if (keys?.holdsMenu == true) keys.onDown(keyCode, repeat = repeat) else if (!repeat) host.toggleMenu()
+                return true
+            }
+            keys?.takeIf { it.holdsMenu }?.let { shortcut(it.onUp(keyCode)); return true }
         }
-        val port = portFor(event.device, claim = true) ?: return true   // no slot: dropped
-        // From here a physical key acts as the key whose job the button mapping gives it; the menu chord and the shortcuts
-        // match the raw key, and the L2/R2 axis dedupe goes by the physical trigger, as its axes do.
+        val port = portFor(event.device, claim = down) ?: return true   // no slot: dropped
         val mapped = mappedKey(buttonMap, keyCode, isPhysical(event))
         val trigger = physicalTrigger(keyCode)
-        // Wii: the left-stick click recentres the phone's motion, the right-stick click is HOME ([GameInputHost.pressWiiHome]); neither
-        // reaches the core as itself. 3DS split: the left-stick click is SWAP between the displays. Elsewhere (the PS2's
-        // L3 / R3) they go on to the core.
         val thumb = thumbKeyRoute(mapped, host.isWii, host.isN3ds)
         val earlyDedupe = dedupesBeforeThumb(thumb, trigger)
-        if (earlyDedupe && first && !routeTriggerKey(trigger!!, down = true, port)) return true   // its axis pressed it
+        if (earlyDedupe && first && !routeTriggerKey(trigger!!, down = down, port)) return true
         when (thumb) {
-            ThumbKeyRoute.WII_RECENTER -> { if (first) host.recenterWiiMotion(); return true }
-            ThumbKeyRoute.WII_HOME -> { if (first) host.pressWiiHome(); return true }
-            ThumbKeyRoute.N3DS_SWAP -> if (n3dsSwapKey.down(repeat = !first) { host.onN3dsSwapPressed(down = true) }) return true
+            ThumbKeyRoute.WII_RECENTER -> { if (down && !repeat) host.recenterWiiMotion(); return true }
+            ThumbKeyRoute.WII_HOME -> { if (down && !repeat) host.pressWiiHome(); return true }
+            ThumbKeyRoute.N3DS_SWAP -> {
+                val handled = if (down) n3dsSwapKey.down(repeat = repeat) { host.onN3dsSwapPressed(down = true) } else host.onN3dsSwapPressed(down = false)
+                if (handled) return true
+            }
             ThumbKeyRoute.CORE -> {}
         }
-        noteRumbleDevice(event.device, port)
-        // SELECT + START opens the menu: P1's (port 0's) only. Held state follows every down, repeats too.
-        if (button != null && inputs.menuChord(port, button, down = true) && first) { host.toggleMenu(); return true }
-        // Shortcuts, P1's (port 0's) only, as the menu chord: after the built-in hotkeys above, which they can't bind
-        // ([com.nxredux.mobile.shortcuts.EffectiveShortcuts.blocked]), before the DS / 3DS routing and the core.
-        if (port == 0) host.shortcutKeys?.let { keys -> if (shortcut(keys.onDown(keyCode, repeat = !first), keyCode, port)) return true }
-        // The hotkeys and stylus see the console button the key is (its letter on DS/3DS), as the core will.
+        if (down) noteRumbleDevice(event.device, port)
+        // SELECT + START opens the menu (P1 only).
+        if (button != null && inputs.menuChord(port, button, down = down) && down && !repeat) { host.toggleMenu(); return true }
+        if (port == 0) host.shortcutKeys?.let { keys ->
+            val verdict = if (down) keys.onDown(keyCode, repeat = repeat) else keys.onUp(keyCode)
+            if (shortcut(verdict, keyCode, port)) return true
+        }
         val placed = PadKeymap.buttonFor(positionOf(event, mapped))
         if (host.isNds) {
-            if (first && trigger != null && !routeTriggerKey(trigger, down = true)) return true   // its axis pressed it
+            if (first && trigger != null && !routeTriggerKey(trigger, down = down)) return true
             (placed ?: ndsThumbButton(mapped))?.let { b ->
-                if (b == NxButton.L2 || b == NxButton.R2) { if (first) routeNds(b, down = true); return true }
-                if (!routeNds(b, down = true, repeat = !first)) return true
-            }
-        }
-        // A GameCube trigger's key, which the mapping never moves ([buttonMap]), is dropped while its axis drives it.
-        if (gcPad && trigger != null && gcAnalogTriggerKey(trigger, event.device)) return true
-        if (!host.isNds && !host.isDc && !earlyDedupe && first && trigger != null && !routeTriggerKey(trigger, down = true, port)) return true   // its axis pressed it
-        if (host.isN3ds) placed?.let { b ->
-            if (!routeN3ds(b, down = true, repeat = !first)) return true
-        }
-        if (isWiiu && port == 0) placed?.let { b ->
-            if (!routeWiiu(b, down = true, repeat = !first)) return true
-        }
-        // By letter (or by position on positional consoles) through the console's pad map; N64 by name ([runnerKey]).
-        // Turbo goes by the physical button, whatever job the mapping gives it.
-        runnerKey(event, keyCode, mapped, port)?.let { sendHeld(port, it, KeyHold(event.deviceId, keyCode), down = true, turboPress(button, port)) }
-        return true
-    }
-
-    fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (isVolumeKey(keyCode)) return host.superKeyUp(keyCode, event)
-        if (host.menuOpen) {
-            if (host.menuCaptureKey(keyCode, down = false, repeat = false)) return true
-            PadKeymap.buttonFor(keyCode)?.let { host.menuRouter.onEvent(PadEvent.Up(it)) }
-            return true
-        }
-        if (keyCode == KeyEvent.KEYCODE_BACK) return true
-        // A held-back MENU (a MENU combo is bound): its release opens the menu if no combo fired, from any pad as its press.
-        if (PadKeymap.buttonFor(keyCode) == NxButton.MENU) host.shortcutKeys?.takeIf { it.holdsMenu }?.let { shortcut(it.onUp(keyCode)); return true }
-        val port = portFor(event.device, claim = false) ?: return true
-        val mapped = mappedKey(buttonMap, keyCode, isPhysical(event))
-        val trigger = physicalTrigger(keyCode)
-        val thumb = thumbKeyRoute(mapped, host.isWii, host.isN3ds)
-        val earlyDedupe = dedupesBeforeThumb(thumb, trigger)
-        if (earlyDedupe && !routeTriggerKey(trigger!!, down = false, port)) return true   // not held
-        when (thumb) {
-            ThumbKeyRoute.WII_RECENTER, ThumbKeyRoute.WII_HOME -> return true
-            ThumbKeyRoute.N3DS_SWAP -> if (host.onN3dsSwapPressed(down = false)) return true
-            ThumbKeyRoute.CORE -> {}
-        }
-        PadKeymap.buttonFor(keyCode)?.let { inputs.menuChord(port, it, down = false) }
-        if (port == 0) host.shortcutKeys?.let { keys -> if (shortcut(keys.onUp(keyCode), keyCode, port)) return true }
-        val placed = PadKeymap.buttonFor(positionOf(event, mapped))   // as on the down
-        if (host.isNds) {
-            if (trigger != null && !routeTriggerKey(trigger, down = false)) return true   // not held
-            (placed ?: ndsThumbButton(mapped))?.let { b ->
-                if (b == NxButton.L2 || b == NxButton.R2) { routeNds(b, down = false); return true }
-                if (!routeNds(b, down = false)) return true
+                if (b == NxButton.L2 || b == NxButton.R2) { if (first) routeNds(b, down = down); return true }
+                if (!routeNds(b, down = down, repeat = repeat)) return true
             }
         }
         if (gcPad && trigger != null && gcAnalogTriggerKey(trigger, event.device)) return true
-        if (!host.isNds && !host.isDc && !earlyDedupe && trigger != null && !routeTriggerKey(trigger, down = false, port)) return true   // not held
-        if (host.isN3ds) placed?.let { b ->
-            if (!routeN3ds(b, down = false)) return true
+        if (!host.isNds && !host.isDc && !earlyDedupe && first && trigger != null && !routeTriggerKey(trigger, down = down, port)) return true
+        if (host.isN3ds) placed?.let { b -> if (!routeN3ds(b, down = down, repeat = repeat)) return true }
+        if (isWiiu && port == 0) placed?.let { b -> if (!routeWiiu(b, down = down, repeat = repeat)) return true }
+        runnerKey(event, keyCode, mapped, port)?.let {
+            sendHeld(port, it, KeyHold(event.deviceId, keyCode), down = down, turbo = if (down) turboPress(button, port) else false)
         }
-        if (isWiiu && port == 0) placed?.let { b ->
-            if (!routeWiiu(b, down = false)) return true
-        }
-        // By letter (or by position on positional consoles) through the console's pad map; N64 by name ([runnerKey]).
-        runnerKey(event, keyCode, mapped, port)?.let { sendHeld(port, it, KeyHold(event.deviceId, keyCode), down = false) }
         return true
     }
 }

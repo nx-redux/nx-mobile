@@ -278,64 +278,21 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         /** Test-hook builds only (BuildConfig.TEST_HOOKS): the latest game screen, for the adb GAME_STOP hook ([debugQuit]). Main thread. */
         private var debugGame: java.lang.ref.WeakReference<GameActivity>? = null
 
-        /**
-         * Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_STOP hook, NxGameStopReceiver): the live game quits as the menu's Quit does, so
-         * its battery save and auto state are written. False when there is none (or without test hooks). Main thread.
-         */
-        internal fun debugQuit(): Boolean {
+        private inline fun withDebugGame(block: (GameActivity) -> Unit): Boolean {
             if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.quitWithAutoState(chosen = true)
+            block(game)
             return true
         }
 
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_FF hook): fast forward on or off, as the panel's tile sets it. Main thread. */
-        internal fun debugFastForward(on: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.SetSpeed(ff = on, rewind = if (on) false else null))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_DISC hook): changes to disc [index], as the menu's Disc row does. Main thread. */
-        internal fun debugDisc(index: Int): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.ChangeDisc(index, toast = true))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_RESET hook): resets the game, as the menu's Reset does. Main thread. */
-        internal fun debugReset(): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.ResetGame)
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_PATCH hook): the Patches tab's switch for [name], as the panel sets it. Main thread. */
-        internal fun debugPatch(name: String, on: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.SetPatch(name, on))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SAVE_OPTIONS hook): Save Changes for the game or the console, as the menu does. Main thread. */
-        internal fun debugSaveOptions(game: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val screen = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            screen.handleMenuEffect(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole)
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SLOT hook): saves to or loads [slot], as the menu does. Main thread. */
-        internal fun debugSlot(slot: Int, save: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(if (save) MenuEffect.SaveSlot(slot) else MenuEffect.LoadSlot(slot))
-            return true
-        }
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS): adb GAME_STOP, GAME_FF, GAME_DISC, GAME_RESET, GAME_PATCH, GAME_SAVE_OPTIONS, GAME_SLOT. Main thread. */
+        internal fun debugQuit(): Boolean = withDebugGame { it.quitWithAutoState(chosen = true) }
+        internal fun debugFastForward(on: Boolean): Boolean = withDebugGame { it.handleMenuEffect(MenuEffect.SetSpeed(ff = on, rewind = if (on) false else null)) }
+        internal fun debugDisc(index: Int): Boolean = withDebugGame { it.handleMenuEffect(MenuEffect.ChangeDisc(index, toast = true)) }
+        internal fun debugReset(): Boolean = withDebugGame { it.handleMenuEffect(MenuEffect.ResetGame) }
+        internal fun debugPatch(name: String, on: Boolean): Boolean = withDebugGame { it.handleMenuEffect(MenuEffect.SetPatch(name, on)) }
+        internal fun debugSaveOptions(game: Boolean): Boolean = withDebugGame { it.handleMenuEffect(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole) }
+        internal fun debugSlot(slot: Int, save: Boolean): Boolean = withDebugGame { it.handleMenuEffect(if (save) MenuEffect.SaveSlot(slot) else MenuEffect.LoadSlot(slot)) }
 
         // The runner's native session is process-wide: one game screen owns it at a time (main thread only). A screen
         // created while another is alive (a second launcher stacked over a stopped game) makes that one quit and waits for
@@ -2643,16 +2600,14 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * The second-screen panel's All options: the in-game menu on its Options page (opened for it when closed). Not while
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.
      */
-    override fun openOptions() {
+    private fun openMenuPage(block: (InGameMenuModel) -> Unit) {
         if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
         if (!menuOpen) toggleMenu()
-        withMenu { it.openOptions() }
+        withMenu(block)
     }
-    override fun openShaderPicker() {
-        if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
-        if (!menuOpen) toggleMenu()
-        withMenu { it.openShaderPicker() }
-    }
+
+    override fun openOptions() = openMenuPage { it.openOptions() }
+    override fun openShaderPicker() = openMenuPage { it.openShaderPicker() }
     override fun onPanelTouch(action: ShortcutAction, down: Boolean, slot: Int?) = shortcuts.onPanelTouch(action, down, slot)
     override fun placeMenu() = menu.placeMenu()
     override fun relayoutPad() = padLayout.applyLayout(resources.configuration.orientation)
@@ -2668,12 +2623,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             relayoutPad()
         }
     }
-    override fun withMenu(block: (InGameMenuModel) -> Unit) { menu.menuModel?.let { block(it); menu.menuState.value = it.state } }
+    override fun withMenu(block: (InGameMenuModel) -> Unit) = menu.updateModel(block)
     override fun withMenuIf(pred: (InGameMenuModel) -> Boolean, block: (InGameMenuModel) -> Unit) { menu.menuModel?.takeIf(pred)?.let { block(it); menu.menuState.value = it.state } }
 
-    override fun publishMenuShaders() {
-        withMenu { it.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams) }
-    }
+    override fun publishMenuShaders() = menu.updateModel(menu::publishShaders)
 
     override val shaderNative: Boolean get() = ShaderOptions.usesNative(renderer.shaderValues)
 
@@ -2688,11 +2641,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 appliedCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE] ?: launchCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE])
         }
 
-    override fun publishMenuFrontend() {
-        withMenu {
-            it.setFrontend(frontendValues, renderer.overlayNames(), menuLocked(), gameTag, overlayAvailable = !renderer.ndsSplit)
-        }
-    }
+    override fun publishMenuFrontend() = menu.updateModel(menu::publishFrontend)
     override fun publishMenuButtonMap() = withMenu(menu::publishButtonMap)
     override val gameContainer: FrameLayout get() = findViewById(R.id.gameContainer)
 
