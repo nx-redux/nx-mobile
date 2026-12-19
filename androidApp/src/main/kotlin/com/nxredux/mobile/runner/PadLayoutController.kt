@@ -105,8 +105,6 @@ internal interface PadLayoutHost {
     fun onSkinPlaced()
     fun menuLayoutParams(orientation: Int, overPanel: Boolean = false, glass: Boolean = false): FrameLayout.LayoutParams
     fun relayoutFrontend()
-    /** Saves [key] = [value] for the console (off the main thread, in order with the other config writes); [failure] toasts. */
-    fun persistConsoleKey(key: String, value: String, failure: String)
 }
 
 /**

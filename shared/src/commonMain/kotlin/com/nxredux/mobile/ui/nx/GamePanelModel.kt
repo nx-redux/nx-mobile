@@ -141,8 +141,6 @@ data class GamePanelState(
      * Locked only filter left none).
      */
     val achievementDetail: RaAchievement? = null,
-    /** A tap on an achievement row asks for its details ([GamePanelEvent.OpenAchievement]). */
-    val achievementsOpen: Boolean = false,
     /** The details carry a Back button ([GamePanelEvent.CloseAchievement]): a panel only touch reaches, with no B to press. */
     val achievementBack: Boolean = false,
     val mutedAchievements: Set<Int> = emptySet(),

@@ -2,7 +2,6 @@ package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.layout.CoreFrame
 import com.nxredux.mobile.options.BRICK_HEIGHT
-import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.options.NdsSettings
 import com.nxredux.mobile.options.PxRect

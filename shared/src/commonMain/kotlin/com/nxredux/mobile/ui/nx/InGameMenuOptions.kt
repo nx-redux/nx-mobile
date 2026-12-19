@@ -6,11 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,7 +139,7 @@ private fun OptionTouchRow(
 /**
  * An action in the options list (Reset Parameters, Save Changes' saves) as setup's buttons draw one: the word alone in
  * inkDim, or on the accent pill in its on-accent ink while [selected], in the Options page's words' size and weight
- * ([menuWordSize], regular); no plate, no `›`. The word stays on the rows'
+ * ([menuWordSize], SemiBold); no plate, no `›`. The word stays on the rows'
  * text edge ([NxOptionsInnerPad]), the pill from the list's edge as a row's plate; the row the pill and
  * [ACTION_ROW_AIR] above and below, so actions in a run (Save Changes') sit close, a pill's height apart.
  */

@@ -46,7 +46,6 @@ import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TITLE
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.Shortcuts
-import com.nxredux.mobile.ui.nx.GamePanelEvent
 import com.nxredux.mobile.ui.nx.HintGlyphs
 import com.nxredux.mobile.ui.nx.InGameMenu
 import com.nxredux.mobile.ui.nx.LocalInGameTouchOnly
@@ -147,8 +146,6 @@ internal interface InGameMenuHost : GameScreenHost {
     /** A Save Changes or restore changed the saved patch and cheat lines a fresh start reads (null: none). */
     fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?)
     var patchSet: Ps2PatchSet
-    /** Sends the wanted patch states to the core (the emulation thread): PS2 replaces the last set, Dolphin switches each listed patch. */
-    fun applyPatches(view: GLRetroView)
     /** Turns one patch group on or off in the core, the others left as they are. */
     fun applyPatch(view: GLRetroView, name: String, on: Boolean)
     /** Reads the core's list of the game's patch groups when its file changed; publishes it once read. */
@@ -196,12 +193,8 @@ internal interface InGameMenuHost : GameScreenHost {
      * console's hotkeys, whether the core rewinds.
      */
     fun publishShortcuts(model: InGameMenuModel)
-    /** The panel's Fast forward / Rewind tiles: running now, and rewinding (null: no Rewind tile) ([SpeedController.tiles]). */
-    fun speedTiles(): Pair<Boolean, Boolean?>
     /** A Fast forward / Rewind tile's toggles ([SpeedController.setToggle]). */
     fun setSpeedToggle(ff: Boolean?, rewind: Boolean?)
-    /** The panel's Mic tile: null where this isn't a mic console or a session is on, else whether the pad's mic button shows. */
-    fun micTile(): Boolean?
     /** The Mic tile's toggle: the pad's mic button [shown] or hidden. */
     fun setMicButton(shown: Boolean)
     /** The Reset dialog's Reset: the game restarts ([GLRetroView.reset]); a toggled rewind ends, a toggled FF stays. */
@@ -262,14 +255,6 @@ internal class InGameMenuController(
         menuState.value = model.state
     }
 
-    /** The panel's Fast forward and Rewind tiles show the live state (a shortcut's toggle, the buffer running out). */
-    fun publishSpeed(model: InGameMenuModel) {
-        val (ff, rewind) = host.speedTiles()
-        model.setSpeedTiles(ff, rewind)
-        model.setMicTile(host.micTile())
-        menuState.value = model.state
-    }
-
     /** Back (the key's press, the gesture): the open in-game menu reads it as B, else it opens. */
     fun backPressed() { if (host.menuOpen) onMenuPress(NxButton.B) else toggleMenu() }
 
@@ -289,7 +274,7 @@ internal class InGameMenuController(
             // one-line file, and the model takes its slot only at construction.
             initialSlot = (host.lastSlotCache ?: host.saveStates?.lastSlot()?.also { host.lastSlotCache = it } ?: 1) - 1,
         ).also {
-            it.setStatus(host.configSource); it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
+            it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
             it.dolphinPatchCodes = host.dolphinPatchCodes; it.launchNotes = host.launchNotes
             it.saveOnQuit = host.settings.saveOnQuit; it.saveStates = host.canSaveStates; it.refresh()
             it.screen = activity.screenClass()   // the DS / 3DS layout rows: this window's values and defaults
@@ -352,11 +337,8 @@ internal class InGameMenuController(
         model.setControllerConnected(padLayout.controllerConnected.value)
         publishPlayers(model)
         publishSecondScreen(model)
-        publishSpeed(model)
         host.applyAchievements(model)
         model.setPanelHeader(dual.panelHeader())
-        // Over the dual-screen panel: the menu's panel opens on the tab it showed (a tab change has no effect to handle).
-        if (dual.mainPanelShown()) model.panelEvent(GamePanelEvent.SelectTab(dual.dualPanelTab))
         menuModel = model
         // Multi-disc content (an m3u, a multi-disc PBP): the core reports its discs through the disk-control interface.
         dual.refreshDiscs()
@@ -427,7 +409,7 @@ internal class InGameMenuController(
                         // Not in netplay: the header over Continue / Leave only.
                         panelBeside = menuModel?.panelBeside ?: true,
                         // In the dual-screen panel's place: opaque, as the panel it replaces.
-                        opaque = menuModel?.inPanel == true || (!onSecond && dual.mainPanel.value != null),
+                        opaque = menuModel?.inPanel == true,
                         // An options row's switch, segment, picker or info icon, and the popup over it.
                         onOption = { ev -> act { it.optionEvent(ev) } },
                     )
@@ -503,8 +485,8 @@ internal class InGameMenuController(
 
     /**
      * Portrait: confine the modal to the top game area so the bottom controls stay visible and can drive
-     * the menu (the whole height when the band is dropped). Landscape: cover the whole screen. Re-applied by
-     * [applyLayout] (rotation, controller change) while the menu is open. [overPanel]: the menu takes the place of the
+     * the menu (the whole height when the band is dropped). Landscape: cover the whole screen. Re-applied on
+     * layout changes (rotation, controller change) while the menu is open. [overPanel]: the menu takes the place of the
      * dual-screen panel, which fills the window (no pad below): the whole window too. [glass]: the menu's own (not the
      * notifications'): over a pad skin it sits in the skin's screen glass, the frame and the pad round it ([PadLayoutController.skinMenuRoom]).
      */
@@ -526,7 +508,7 @@ internal class InGameMenuController(
     private fun padDrawn(): Boolean = padLayout.skinShown || padLayout.bareShown
 
     private fun lockedLayoutRows(): Set<String> = padLayout.dsSkinWanted().let { on ->
-        com.nxredux.mobile.options.N3dsOptions.lockedLayoutRows(on, activity.screenClass()) + com.nxredux.mobile.options.NdsOptions.lockedLayoutRows(on, activity.screenClass()) +
+        N3dsOptions.lockedLayoutRows(on, activity.screenClass()) + com.nxredux.mobile.options.NdsOptions.lockedLayoutRows(on, activity.screenClass()) +
             com.nxredux.mobile.options.WiiuOptions.lockedLayoutRows(on, activity.screenClass())
     }
 
@@ -544,8 +526,6 @@ internal class InGameMenuController(
         host.menuOpen = false
         menuRouter.releaseAll()
         input.stickRouter.onMenuToggled()
-        // The dual-screen panel comes back on the tab the menu's panel left.
-        menuState.value?.panelTab?.takeIf { dual.mainPanelShown() && it != dual.dualPanelTab }?.let { dual.dualPanelTab = it; dual.refreshDualPanel() }
         menuView?.let { findViewById<FrameLayout>(R.id.root).removeView(it) }
         menuView = null
         menuCoverView?.let { findViewById<FrameLayout>(R.id.root).removeView(it) }
@@ -708,7 +688,7 @@ internal class InGameMenuController(
     /** The 3DS options the second-screen split or the video views hold for the session: a save keeps their stored values. */
     private fun dualForcedOptions(): Set<String> =
         if (!host.isN3ds) emptySet()
-        else DualScreen.n3dsForcedOptions(dual.dualMode, halfFolded = false)?.keys.orEmpty() +
+        else DualScreen.n3dsCoreOptions(dual.dualMode)?.keys.orEmpty() +
             if (renderer.n3dsViews) DualScreen.N3DS_VIEWS_CORE.keys else emptySet()
 
     /**
@@ -782,7 +762,6 @@ internal class InGameMenuController(
                 }
                 val model = menuModel ?: return@launch
                 if (written != null) {
-                    model.setStatus(host.configSource)
                     model.showMessage("Save Changes", if (game) "Saved for game." else "Saved for console.")
                 }
                 menuState.value = model.state
@@ -844,7 +823,6 @@ internal class InGameMenuController(
                 if (next != null) {
                     model.setFrontend(host.frontendValues, renderer.overlayNames(), host.menuLocked(), host.gameTag, overlayAvailable = !renderer.ndsSplit)
                     model.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams)
-                    model.setStatus(host.configSource)
                     model.showMessage("Save Changes", if (next.source == ConfigSource.CONSOLE) "Restored console config." else "Restored defaults.")
                 }
                 menuState.value = model.state

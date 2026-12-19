@@ -379,12 +379,11 @@ internal class ShortcutsMicController(
         host.retroView?.microphoneSource = (if (run) m.source else MicSource.SILENCE).native
     }
 
-    /** The Mic toggle changed (or its permission or session): the source, the pad's button and both panels' tiles. */
+    /** The Mic toggle changed (or its permission or session): the source, the pad's button and the panel's tile. */
     fun applyMic() {
         val m = mic ?: return
         pushMicSource()
         padMicState.value = if (m.shown && buttonShown()) PadMic(m.on, ::toggleMic) else null
-        menu.menuModel?.let(menu::publishSpeed)
         dual.refreshDualPanel()
     }
 

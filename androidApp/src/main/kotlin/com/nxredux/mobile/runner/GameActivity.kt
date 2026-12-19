@@ -540,7 +540,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override val speed by lazy {
         // The panels' Fast forward / Rewind tiles follow whatever changed them (a shortcut, a tile, the buffer running out).
         // So do the touch shortcut buttons' toggled look and their Rewind rows.
-        SpeedController(lifecycleScope, lifecycle, onTiles = { dual.refreshDualPanel(); menu.menuModel?.let(menu::publishSpeed); shortcuts.refreshTouchShortcuts() }) { retroView }
+        SpeedController(lifecycleScope, lifecycle, onTiles = { dual.refreshDualPanel(); shortcuts.refreshTouchShortcuts() }) { retroView }
     }
     // Settings → Controls → Game rumble, read once per game: each port's rumble on its own pad; port 0 falls back to the phone.
     private val gameRumble by lazy { settings.gameRumble }
@@ -1243,7 +1243,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         gameTime?.pause()   // the session ends here: a kill in the background loses nothing, a return opens a new one
         gameTimeTicker?.cancel()
         gameTimeTicker = null
-        dual.panelClockJob?.cancel(); dual.panelClockJob = null   // onResume's syncDual starts it again
         // Leaving via Home/recents: the process may be killed in the background, so keep the spot. Also when
         // finishing without a quit: sharing the menu's task, a launch of the singleTask menu (app icon, notification)
         // clears this screen. A quit writes its own; a game that never got ready writes nothing (writeAutoStateOnStop);
@@ -1257,8 +1256,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (isFinishing) { input.gcClearTriggers(); stopAchievements() }
         input.onStop()   // the pen and 3DS hotkey ticks stop; onStart restarts them
         // A Presentation stays up while its activity is stopped: no second screen in the background.
-        dual.secondScreens.stop()
-        dual.syncDual()
+        dual.onStop()
         super.onStop()
         finishIfWaiting()   // a quit behind the menu now ([finish])
     }
@@ -1977,9 +1975,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override fun relayoutFrontend() = renderer.relayoutFrontend()
 
-    override fun persistConsoleKey(key: String, value: String, failure: String) =
-        persistKey(key, failure, ConfigSource.CONSOLE) { it.saveConsoleKey(key, value) }
-
     override fun persistGameKey(key: String, value: String, failure: String) =
         persistKey(key, failure, ConfigSource.GAME) { it.saveGameKey(key, value) }
 
@@ -2043,7 +2038,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      */
     // The PS2 reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
     // cheats = false), so applyCheats never resets it after this.
-    override fun applyPatches(view: GLRetroView) {
+    fun applyPatches(view: GLRetroView) {
         if (isDolphin) {
             val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
             view.queueEvent {

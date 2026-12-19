@@ -102,25 +102,24 @@ class SecondScreenPresentation(private val activity: ComponentActivity, display:
             // Under the panel the game gets no touches (taps on the panel's empty parts fall through to here).
             setOnTouchListener { v, e -> if (panel == null && menu == null) touch(v.width, v.height, e); true }
         }
+        // A big monitor would lay out thousands of dp wide: scale up so its short side is 720 dp (handhelds unchanged).
+        // The presentation is re-created when the display's metrics change, so this is read once per window.
+        // Deprecated for app windows; this is another display's whole size, which nothing else gives on API 26-29.
+        @Suppress("DEPRECATION")
+        val realSize = Point().also { display.getRealSize(it) }
+        val scaledDensity = SecondScreenScale.density(realSize.x, realSize.y, context.resources.displayMetrics.density)
         val composeView = ComposeView(context).apply {
             setContent {
-                // A big monitor would lay out thousands of dp wide: scale up so its short side is 720 dp (handhelds unchanged).
-                // The presentation is re-created when the display's metrics change, so this is read once per window.
-                // Deprecated for app windows; this is another display's whole size, which nothing else gives on API 26-29.
-                @Suppress("DEPRECATION")
-                val size = Point().also { this@SecondScreenPresentation.display.getRealSize(it) }
-                val scaled = SecondScreenScale.density(size.x, size.y, context.resources.displayMetrics.density)
                 val current = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(scaled, fontScale = current.fontScale)) {
-                    theme {
-                        Box(Modifier.fillMaxSize()) {
-                            val content = panel
-                            val inGameMenu = menu
-                            when {
-                                inGameMenu != null -> inGameMenu()
-                                content != null -> content()
-                                panelPill -> PanelPill("Panel", Modifier.align(Alignment.BottomEnd).padding(10.dp)) { onPanelPill() }
-                            }
+                CompositionLocalProvider(LocalDensity provides Density(scaledDensity, fontScale = current.fontScale)) {
+                    Box(Modifier.fillMaxSize()) {
+                        val content = panel
+                        val inGameMenu = menu
+                        when {
+                            // In-game menu already wraps itself in NxTheme; avoid double-wrapping.
+                            inGameMenu != null -> inGameMenu()
+                            content != null -> theme { content() }
+                            panelPill -> theme { PanelPill("Panel", Modifier.align(Alignment.BottomEnd).padding(10.dp)) { onPanelPill() } }
                         }
                     }
                 }

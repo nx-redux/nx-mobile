@@ -424,13 +424,16 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
     val scroll = rememberScrollState()
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val widestByKey = remember(rows, font, density) {
+        val style = TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE)
+        rows.filterIsInstance<QuickSetting.Choice>().associate { c ->
+            val px = c.labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
+            c.key to with(density) { px.toDp() }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val width = maxWidth
     val labelWidth = quickLabelFor(width)
-    // a choice's widest value as its segment draws it
-    fun widest(c: QuickSetting.Choice): Dp = with(density) {
-        c.labels.maxOfOrNull { measurer.measure(it, TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE), maxLines = 1).size.width }?.toDp() ?: 0.dp
-    }
     Column(
         Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
             .padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom),
@@ -452,7 +455,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
                         )
                         Text("${((drag ?: row.value) * 100).roundToInt()}%", Modifier.width(44.dp), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1, textAlign = TextAlign.End)
                     }
-                    is QuickSetting.Choice -> if (row.segments && quickSegmentsFit(width, widest(row), row.values.size)) QuickSegments(row, Modifier.weight(1f), onEvent)
+                    is QuickSetting.Choice -> if (row.segments && quickSegmentsFit(width, widestByKey[row.key] ?: 0.dp, row.values.size)) QuickSegments(row, Modifier.weight(1f), onEvent)
                         else QuickStepper(row, Modifier.weight(1f), onEvent)
                     is QuickSetting.Shader -> QuickOpen(row.value, Modifier.weight(1f)) { onEvent(GamePanelEvent.OpenShaders) }
                 }
@@ -565,7 +568,6 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
     }
 }
 
-/** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
 /**
  * A tab with no rows: its [text] in the empty box ([NxEmptyBox]) filling the tab, the first line its title and the rest
  * under it (how to get some); [loading]: the rows are still coming, a spinner over the title.
@@ -598,6 +600,7 @@ private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
     }
 }
 
+/** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
 @Composable
 private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     val colors = LocalNxColors.current
@@ -617,8 +620,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
 }
 
 /**
- * The achievements as [AchievementRow]s, a tap asking for one's details where they open ([GamePanelState.achievementsOpen],
- * [GamePanelEvent.OpenAchievement]); while
+ * The achievements as [AchievementRow]s, a tap asking for one's details ([GamePanelEvent.OpenAchievement]); while
  * [GamePanelState.achievementDetail] is set, that one in full ([AchievementDetail]) in place of the list. No rows:
  * [GamePanelState.achievementsEmptyText], centred.
  */
@@ -640,7 +642,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
         itemsIndexed(state.achievements, key = { _, a -> a.id }) { i, a ->
             AchievementRow(
                 a, raBadgeModel(state.badges, a), focused == i,
-                if (state.achievementsOpen) Modifier.clickable { onEvent(GamePanelEvent.OpenAchievement(a.id)) } else Modifier,
+                Modifier.clickable { onEvent(GamePanelEvent.OpenAchievement(a.id)) },
                 muted = a.id in state.mutedAchievements,
             )
         }

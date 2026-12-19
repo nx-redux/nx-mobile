@@ -48,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -66,11 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import com.nxredux.mobile.ui.SETTINGS_SECTION_SIZE
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
 import com.nxredux.mobile.ui.SplitPanes
-import com.nxredux.mobile.ui.UNFOCUSED_ALPHA
 import com.nxredux.mobile.ui.settingsSplit
 
 /** One save-state slot as shown in the preview. [thumbPath] is a coil-loadable model (e.g. a file:// URI). */
@@ -1017,8 +1014,8 @@ private fun optionHints(row: MenuRow.Option, infoTruncated: Boolean, inPanel: Bo
         row.visual && !inPanel -> add(Hint(NxButton.A, "Adjust"))   // its live strip
         row.control == NxSettingControl.SWITCH -> add(Hint(NxButton.A, "Toggle"))
         row.control == NxSettingControl.PICKER -> add(Hint(NxButton.A, "Choose"))
-        // A starts changing segments or swatches ([MenuState.editing]).
-        (row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.SWATCHES) -> add(Hint(NxButton.A, "Change"))
+        // A starts changing segments ([MenuState.editing]).
+        row.control == NxSettingControl.SEGMENTED -> add(Hint(NxButton.A, "Change"))
     }
     if (infoTruncated && row.fullInfo.isNotBlank()) add(Hint(NxButton.X, "Info"))
     add(Hint(NxButton.B, "Back"))
