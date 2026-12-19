@@ -64,5 +64,8 @@ class ShortcutCapture(private val reserved: List<ClaimedInput> = ConsoleHotkeys.
     companion object {
         /** HOME, VOLUME_UP, VOLUME_DOWN, POWER, VOLUME_MUTE: the system's, never a binding. */
         val SYSTEM = setOf(3, 24, 25, 26, 164)
+        const val CAPTURE_LINE = "Hold MENU for a combo"
+        const val UNAVAILABLE = "Unavailable"
+        const val DEFAULT_SUFFIX = " (default)"
     }
 }

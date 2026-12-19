@@ -9,6 +9,7 @@ import com.nxredux.mobile.ui.nx.NxButton
  * ([TurboValues]), and applied live. Compact rows, as [SpeedOptions].
  */
 object TurboOptions {
+    const val LABEL = "Turbo"
     const val BUTTON = "nx_turbo_button"
     const val PERIOD = "nx_turbo_period"
     const val DUTY_CYCLE = "nx_turbo_duty_cycle"

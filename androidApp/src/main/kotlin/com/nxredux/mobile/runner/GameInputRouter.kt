@@ -6,21 +6,15 @@ import android.view.InputDevice
 import com.nxredux.mobile.ui.nx.isController
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.widget.FrameLayout
 import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.shortcuts.HatKeys
-import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.ui.nx.AxisDirections
 import com.nxredux.mobile.ui.nx.DpadHat
-import com.nxredux.mobile.ui.nx.InputRouter
-import com.nxredux.mobile.ui.nx.NotificationQueue
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.ui.nx.PadProfile
@@ -34,88 +28,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * What [GameInputRouter] needs from [GameActivity]: the game's identity and view, the menu and quit flags, and the
- * actions input triggers elsewhere (the menu, the Wii HOME, the layout, the config). Nothing here is a copy: the activity
- * owns each of these.
- */
-internal interface GameInputHost : LifecycleOwner {
-    val retroView: GLRetroView?
-    val menuOpen: Boolean
-    val gameTag: String
-    val gameCoreId: String
-    val frontendValues: Map<String, String>
-    val lockedOptions: Set<String>
-    /** The pad table for this game ([GameActivity] resolves it at launch and on a Controller Type change). */
-    val padMap: PadMap
-    /** The console's button mapping: which job each physical key does ([GameActivity] reads it at launch). */
-    val buttonMap: ButtonMap
-    val wiiPad: WiiPad?
-    val isN64: Boolean
-    val isDc: Boolean
-    val isNds: Boolean
-    val isN3ds: Boolean
-    val isWii: Boolean
-    val isDolphin: Boolean
-    val rumbles: Array<RumbleMotor>
-    val inputManager: InputManager?
-    val notifications: NotificationQueue
-    val menuRouter: InputRouter
-    val gameContainer: FrameLayout
-    /** The DS screens as laid out now on main, and on the second display (px of it); empty = none. */
-    val ndsRegions: List<NdsRegion>
-    val secondNdsRegions: List<NdsRegion>
-    val presentation: SecondScreenPresentation?
-    /** The game's controller shortcuts (fast forward, rewind, reset); null before the launch has read them. */
-    val shortcutKeys: ShortcutKeys?
-    /** Whether a press of the pad button [button] fires turbo now: pressed and released in turn while held. */
-    fun isTurbo(button: NxButton): Boolean
-    /** The pad button Hold Turbo fires now. */
-    val turboButton: NxButton
-    /** Keycodes the core reads as its own turbo buttons that go as the app's turbo of another keycode instead. */
-    val appTurboCodes: Map<Int, Int>
-    fun padProfile(): PadProfile
-    fun publishNotifications()
-    fun toggleMenu()
-    /** A bound shortcut's press or release ([ShortcutKeys]). */
-    fun onShortcut(action: ShortcutAction, down: Boolean)
-    /** The buttons were taken (the menu, the focus): held shortcuts end, toggled ones stay ([SpeedController.releaseHolds]). */
-    fun releaseShortcutHolds()
-    /**
-     * A raw key while the in-game menu is open: true when its Shortcuts or Button Mapping page's press to bind took it
-     * ([InGameMenuModel.takesKey]), so the menu never sees it (MENU, B, Back included).
-     */
-    fun menuCaptureKey(keyCode: Int, down: Boolean, repeat: Boolean): Boolean
-    fun backPressed()
-    fun pressWiiHome()
-    fun recenterWiiMotion()
-    fun onN3dsSwapPressed(down: Boolean): Boolean
-    fun connectClaimedPorts()
-    fun onInputDevicesChanged()
-    /** A pad took or came back to a player slot: the Players rows shown (the open menu's, the second-screen panel's) are stale. */
-    fun onPlayersChanged()
-    fun applyFrontend(values: Map<String, String>)
-    fun persistGameKey(key: String, value: String, failure: String)
-    fun syncN3dsCore()
-    fun isLandscape(): Boolean
-    fun ndsControllerMode(): Boolean
-    /** The game window's screen class ([windowShape]): the DS and 3DS layout cycles skip what it does not offer. */
-    fun screenClass(): ScreenClass
-    /** The game window is a wide one ([WindowShape.wide]): the Wii U's layout cycle starts from that window's default. */
-    fun wideWindow(): Boolean
-    /** A second display places the DS / 3DS screens: the layout cycle does nothing, silently. */
-    fun layoutSetByDual(): Boolean
-    /** The activity's own handling (super) of an event the router leaves to the system. */
-    fun superGenericMotionEvent(event: MotionEvent?): Boolean
-    fun superKeyDown(keyCode: Int, event: KeyEvent): Boolean
-    fun superKeyUp(keyCode: Int, event: KeyEvent): Boolean
-}
-
-/**
  * The game's input: hardware keys and axes (onKeyDown / onKeyUp / onGenericMotionEvent, which the activity forwards
  * here), the on-screen pad, which port each pad drives ([slots], [inputs]), the trigger axes, the GameCube triggers, the
  * DS / 3DS hotkeys and stylus pen, the menu chord, and releasing what a pad held ([releaseAllGameInput], [releasePort]).
  */
-internal class GameInputRouter(private val host: GameInputHost) {
+internal class GameInputRouter(private val host: GameActivity) {
 
     companion object {
         private const val NDS_LABEL_MS = 1500L   // a DS hotkey's label ("Bottom screen", "Stylus on")
@@ -174,7 +91,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
 
     /**
      * [code] pressed or released on [port] by [holder], through [keyHolds]. A core turbo button the app fires
-     * ([GameInputHost.appTurboCodes]) goes as a turbo press of the button it pulses.
+     * ([ShortcutsMicController.appTurboCodes]) goes as a turbo press of the button it pulses.
      */
     private fun sendHeld(port: Int, code: Int, holder: Any, down: Boolean, turbo: Boolean = false) {
         val view = host.retroView ?: return
@@ -182,7 +99,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
         val hold = Triple(port, code, holder)
         val sent: Int
         val sends = if (down) {
-            val pulsed = host.appTurboCodes[code]
+            val pulsed = host.shortcuts.appTurboCodes[code]
             sent = pulsed ?: code
             heldSent[hold] = sent
             keyHolds.press(port, sent, holder, turbo || pulsed != null)
@@ -229,13 +146,13 @@ internal class GameInputRouter(private val host: GameInputHost) {
     private fun isPhysical(event: KeyEvent): Boolean =
         physicalPads.getOrPut(event.deviceId) { event.deviceId >= 0 && event.device?.isVirtual == false }
 
-    val menuAxes = AxisDirections { host.menuRouter.onEvent(it) }   // the hat / left stick as held menu directions
+    val menuAxes = AxisDirections { host.menu.menuRouter.onEvent(it) }   // the hat / left stick as held menu directions
     val menuHat = HatKeys()   // the hat as d-pad keys for the Shortcuts page's press to bind
     private val hatShortcuts = HatShortcuts { verdict, code -> shortcut(verdict, code) }
 
     /** P1's (port 0's) hat through the shortcuts, as its d-pad keys; read [HatShortcuts.x] / [HatShortcuts.y] after. */
     private fun hatShortcut(event: MotionEvent) {
-        val keys = host.shortcutKeys ?: return
+        val keys = host.shortcuts.shortcutKeys ?: return
         hatShortcuts.update(event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), keys)
     }
 
@@ -246,7 +163,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
             else if (host.isNds && ndsHotkeys.onStick(x, y)) wakePen()
             else host.retroView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, x, y, 0)
         },
-        onMenu = { host.menuRouter.onEvent(it) },
+        onMenu = { host.menu.menuRouter.onEvent(it) },
     )
 
     /**
@@ -408,10 +325,10 @@ internal class GameInputRouter(private val host: GameInputHost) {
         when (action) {
             NdsAction.SwapScreens -> setNdsKey(NdsOptions.swapBigScreen(host.frontendValues))
             is NdsAction.CycleLayout -> {
-                if (host.layoutSetByDual()) return
+                if (!DualScreen.layoutCycles(host.dual.dualMode)) return
                 // From the layout showing on this screen (an unset row steps from its default).
                 setNdsKey(NdsOptions.cycleLayout(
-                    host.frontendValues, landscape, host.ndsControllerMode(), action.delta, host.screenClass(),
+                    host.frontendValues, landscape, host.renderer.ndsControllerMode(), action.delta, host.windowShape().screenClass,
                 ))
             }
             is NdsAction.CycleCorner -> NdsOptions.cycleCorner(host.frontendValues, action.delta).let { (key, value) ->
@@ -524,16 +441,16 @@ internal class GameInputRouter(private val host: GameInputHost) {
      * on the second display when the bottom screen is drawn there; hidden on the other display, and without stylus mode.
      */
     fun positionPen() {
-        val on = if (ndsHotkeys.stylus) DualScreen.penOn(host.ndsRegions, host.secondNdsRegions) else null
+        val on = if (ndsHotkeys.stylus) DualScreen.penOn(host.renderer.ndsRegions, host.renderer.secondNdsRegions) else null
         val pen = ndsHotkeys.pen
-        val mainRegion = host.ndsRegions.firstOrNull { it.screen == NdsScreen.BOTTOM }.takeIf { on == PictureOn.MAIN }
+        val mainRegion = host.renderer.ndsRegions.firstOrNull { it.screen == NdsScreen.BOTTOM }.takeIf { on == PictureOn.MAIN }
         if (mainRegion == null) penDot?.hide() else {
             val (cx, cy) = NdsLayout.pointIn(mainRegion, pen.x, pen.y)
             // Above the GL surface in the game container.
             (penDot ?: PenDot(host.gameContainer).also { penDot = it }).show(cx, cy, pen.pressed)
         }
-        val secondRegion = host.secondNdsRegions.firstOrNull { it.screen == NdsScreen.BOTTOM }.takeIf { on == PictureOn.SECOND }
-        host.presentation?.let { p ->
+        val secondRegion = host.renderer.secondNdsRegions.firstOrNull { it.screen == NdsScreen.BOTTOM }.takeIf { on == PictureOn.SECOND }
+        host.dual.presentation?.let { p ->
             if (secondRegion == null) p.hidePen() else {
                 val (cx, cy) = NdsLayout.pointIn(secondRegion, pen.x, pen.y)
                 p.showPen(cx, cy, pen.pressed)
@@ -616,8 +533,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
     private fun applyN3dsAction(action: N3dsAction) {
         when (action) {
             is N3dsAction.CycleLayout -> {
-                if (host.layoutSetByDual()) return
-                val change = N3dsOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, host.screenClass())
+                if (!DualScreen.layoutCycles(host.dual.dualMode)) return
+                val change = N3dsOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.renderer.ndsControllerMode(), action.delta, host.windowShape().screenClass)
                 setNdsKey(change, N3dsOptions.layoutLabel(change.second))
             }
             is N3dsAction.Stylus -> {
@@ -670,8 +587,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
         if (repeat) return !wiiuHotkeys.consumes(button)
         val decision = wiiuHotkeys.onButton(button, down)
         when (val action = decision.action) {
-            is N3dsAction.CycleLayout -> if (!host.layoutSetByDual()) {
-                setNdsKey(WiiuOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.ndsControllerMode(), action.delta, host.wideWindow()))
+            is N3dsAction.CycleLayout -> if (!!DualScreen.layoutCycles(host.dual.dualMode)) {
+                setNdsKey(WiiuOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.renderer.ndsControllerMode(), action.delta, host.windowShape().wide))
             }
             N3dsAction.SwapScreens -> swapWiiuScreens()
             is N3dsAction.Stylus, null -> Unit
@@ -801,7 +718,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     fun holdTurbo(down: Boolean) {
         if (down) {
             if (heldTurbo != null) return
-            val button = host.turboButton
+            val button = host.shortcuts.holdTurboButton
             heldTurbo = button
             sendJobKey(button, down = true, HoldTurbo, turbo = true)
         } else {
@@ -811,7 +728,7 @@ internal class GameInputRouter(private val host: GameInputHost) {
     }
 
     /** Whether a press of the physical or on-screen [button] on [port] goes as turbo: P1's only, as the shortcuts are. */
-    private fun turboPress(button: NxButton?, port: Int): Boolean = port == 0 && button != null && host.isTurbo(button)
+    private fun turboPress(button: NxButton?, port: Int): Boolean = port == 0 && button != null && host.shortcuts.isTurbo(button)
 
     /** The activity's onStop: no pen or 3DS hotkey tick in the background; onStart restarts them ([syncPen], [syncN3dsCursor]). */
     fun onStop() {
@@ -871,10 +788,10 @@ internal class GameInputRouter(private val host: GameInputHost) {
      */
     private fun releaseShortcuts() {
         holdTurbo(down = false)
-        host.shortcutKeys?.releaseAll()
+        host.shortcuts.shortcutKeys?.releaseAll()
         hatShortcuts.releaseAll()
         inputs[0].triggers.untakeAll()   // a bound L2/R2's pull ends with it: its analog must not stay at rest
-        host.releaseShortcutHolds()
+        host.speed.releaseHolds()
     }
 
     /** Lets go of everything [port] held in the core: its keys, directions, sticks and DC or GameCube analog triggers. */
@@ -913,12 +830,12 @@ internal class GameInputRouter(private val host: GameInputHost) {
 
     /**
      * Drives the open menu from a hardware hat / left-stick (vertical = item, horizontal = slot). The hat's directions go
-     * to press to bind first, as d-pad keys ([GameInputHost.menuCaptureKey]): one it takes never moves the menu.
+     * to press to bind first, as d-pad keys ([InGameMenuController.captureKey]): one it takes never moves the menu.
      */
     private fun routeMenuMotion(event: MotionEvent) {
         var taken = false
         menuHat.update(event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y)) { code, down ->
-            if (host.menuCaptureKey(code, down, repeat = false)) taken = true
+            if (host.menu.captureKey(code, down, repeat = false)) taken = true
         }
         if (taken) return
         menuAxes.update(
@@ -941,21 +858,21 @@ internal class GameInputRouter(private val host: GameInputHost) {
         // The menus follow the letter the on-screen pad shows (Dreamcast draws "A" on NxButton.B); the game gets the raw button.
         host.rumbles.firstOrNull()?.useDevice(null)   // the on-screen pad: the phone in the player's hands takes the rumble
         if (host.menuOpen) {
-            host.menuRouter.onEvent(event.map { host.padProfile().menuButton(openMenuButton(it, isWiiu)) })
+            host.menu.menuRouter.onEvent(event.map { host.padProfile().menuButton(openMenuButton(it, isWiiu)) })
             return
         }
         val btn = event.button
         val down = event is PadEvent.Down
         // MENU opens the pause menu (not forwarded to the core).
-        if (btn == NxButton.MENU) { if (down) host.toggleMenu(); return }
-        // The Wii's HOME: a resume point first, then a tap of the core's Home ([GameInputHost.pressWiiHome]); the release is the tap's.
+        if (btn == NxButton.MENU) { if (down) host.menu.toggleMenu(); return }
+        // The Wii's HOME: a resume point first, then a tap of the core's Home ([GameActivity.pressWiiHome]); the release is the tap's.
         // Cemu has no GamePad HOME: the Wii U's HOME opens the pause menu as MENU does.
         if (btn == NxButton.HOME) {
-            if (down && host.isWii) host.pressWiiHome() else if (down && isWiiu) host.toggleMenu()
+            if (down && host.isWii) host.pressWiiHome() else if (down && isWiiu) host.menu.toggleMenu()
             return
         }
         // SELECT + START held together also opens it (the on-screen pad is P1, port 0).
-        if (inputs.menuChord(0, btn, down)) { host.toggleMenu(); return }
+        if (inputs.menuChord(0, btn, down)) { host.menu.toggleMenu(); return }
         if (host.isNds && !routeNds(btn, down)) return   // L3, L2, R2, the SELECT chords and the stylus inputs stay out of the core
         if (host.isN3ds && !routeN3ds(btn, down)) return  // SELECT (held back for chords), its chords and the stylus inputs: routeN3ds sends what they become
         if (isWiiu && !routeWiiu(btn, down)) return       // SELECT is held back so its chords can be told from a tap
@@ -1126,8 +1043,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
     private fun shortcut(verdict: KeyVerdict, keyCode: Int = 0, port: Int = 0): Boolean = when (verdict) {
         KeyVerdict.Pass -> false
         KeyVerdict.Swallow -> true
-        KeyVerdict.OpenMenu -> { host.toggleMenu(); true }
-        is KeyVerdict.Fire -> { takeTrigger(keyCode, port, verdict.down); host.onShortcut(verdict.action, verdict.down); true }
+        KeyVerdict.OpenMenu -> { host.menu.toggleMenu(); true }
+        is KeyVerdict.Fire -> { takeTrigger(keyCode, port, verdict.down); host.shortcuts.onShortcut(verdict.action, verdict.down); true }
     }
 
     fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = onKey(keyCode, event, down = true)
@@ -1141,17 +1058,17 @@ internal class GameInputRouter(private val host: GameInputHost) {
         val first = !down || !repeat
         val button = PadKeymap.buttonFor(keyCode)
         if (host.menuOpen) {
-            if (host.menuCaptureKey(keyCode, down = down, repeat = repeat)) return true
+            if (host.menu.captureKey(keyCode, down = down, repeat = repeat)) return true
             if (down && keyCode == KeyEvent.KEYCODE_BACK) { if (!repeat) host.backPressed(); return true }
-            if (first) button?.let { host.menuRouter.onEvent(if (down) PadEvent.Down(it) else PadEvent.Up(it)) }
+            if (first) button?.let { host.menu.menuRouter.onEvent(if (down) PadEvent.Down(it) else PadEvent.Up(it)) }
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) { if (down && !repeat) host.backPressed(); return true }
         // Any pad can pause, before the slot lookup: with a MENU combo bound, MENU opens on release if no combo fired.
         if (button == NxButton.MENU) {
-            val keys = host.shortcutKeys
+            val keys = host.shortcuts.shortcutKeys
             if (down) {
-                if (keys?.holdsMenu == true) keys.onDown(keyCode, repeat = repeat) else if (!repeat) host.toggleMenu()
+                if (keys?.holdsMenu == true) keys.onDown(keyCode, repeat = repeat) else if (!repeat) host.menu.toggleMenu()
                 return true
             }
             keys?.takeIf { it.holdsMenu }?.let { shortcut(it.onUp(keyCode)); return true }
@@ -1173,8 +1090,8 @@ internal class GameInputRouter(private val host: GameInputHost) {
         }
         if (down) noteRumbleDevice(event.device, port)
         // SELECT + START opens the menu (P1 only).
-        if (button != null && inputs.menuChord(port, button, down = down) && down && !repeat) { host.toggleMenu(); return true }
-        if (port == 0) host.shortcutKeys?.let { keys ->
+        if (button != null && inputs.menuChord(port, button, down = down) && down && !repeat) { host.menu.toggleMenu(); return true }
+        if (port == 0) host.shortcuts.shortcutKeys?.let { keys ->
             val verdict = if (down) keys.onDown(keyCode, repeat = repeat) else keys.onUp(keyCode)
             if (shortcut(verdict, keyCode, port)) return true
         }

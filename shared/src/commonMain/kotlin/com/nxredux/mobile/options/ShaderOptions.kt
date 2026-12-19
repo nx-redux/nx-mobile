@@ -110,7 +110,7 @@ object ShaderOptions {
             else numbers.indexOfLast { it < number }.takeIf { it >= 0 } ?: values.lastIndex
             return values[i]
         }
-        return CoreOptionFilter.cycle(CoreOption(key, current, values = values), delta)
+        return CoreOptionFilter.cycle(values, current, delta)
     }
 
     /**

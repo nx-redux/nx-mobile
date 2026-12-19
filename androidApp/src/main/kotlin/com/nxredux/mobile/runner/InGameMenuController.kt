@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
@@ -33,7 +32,6 @@ import com.nxredux.mobile.cheats.CheatSet
 import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
-import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.options.ConfigSource
 import com.nxredux.mobile.options.CoreConfig
 import com.nxredux.mobile.options.CoreOption
@@ -43,8 +41,6 @@ import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.ShaderOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TITLE
-import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.ui.nx.HintGlyphs
 import com.nxredux.mobile.ui.nx.InGameMenu
@@ -64,167 +60,32 @@ import com.nxredux.mobile.ui.nx.NxLoadingOverlay
 import com.nxredux.mobile.ui.nx.NxTheme
 import com.nxredux.mobile.ui.nx.PadProfile
 import com.nxredux.mobile.ui.nx.PausedPictureCover
-import com.nxredux.mobile.ui.nx.SlotUi
 import com.nxredux.mobile.ui.nx.livePreviewRow
 import com.nxredux.mobile.ui.nx.nxColorsFor
-import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.NxLog
 import com.swordfish.libretrodroid.Variable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-
-/**
- * What [InGameMenuController] needs from [GameActivity]. The flags ([menuOpen], [quitting], [gameReady]...), the game's
- * config state (the store, its source and locks, the stored values), the cheats, the save slots and the quit stay
- * owned there; the menu reads and sets them through this, and pausing or resuming the game around the menu (which the
- * focus pause shares) is the activity's ([pauseForMenu], [resumeAfterMenu]).
- */
-internal interface InGameMenuHost : GameScreenHost {
-    val settings: AndroidAppSettings
-    var menuOpen: Boolean
-    /** Kids Mode hides the game's settings from a kid ([InGameMenuModel.setKidsLocked]); [refreshKidsSettings] asks again. */
-    val kidsSettingsHidden: Boolean
-    fun refreshKidsSettings()
-    val gameReady: Boolean
-    val gameTag: String
-    val isN3ds: Boolean
-    /** Overlays and shaders: app-private ([com.nxredux.mobile.storage.DataRoot.private]). */
-    val privateRoot: File
-    /** Where shader presets are listed from: the bundled set and the home's own ([Shaders.Roots]). */
-    val shaderRoots: Shaders.Roots
-    val frontendValues: Map<String, String>
-    val rumbles: Array<RumbleMotor>
-    val padProfileRevision: State<Int>
-    // The save slots' strip and last-used slot, read on IO by the activity ([refreshSlots]).
-    val slotsUi: State<List<SlotUi>>
-    var lastSlotCache: Int?
-    val saveStates: SaveStates?
-    /** The core saves states ([CoreDescriptor.saveStates]): without, the root has no Save / Load and Quit only quits. */
-    val canSaveStates: Boolean
-    // netplay
-    val netplay: NetplaySession?
-    val netplayNow: NetplaySession?
-    val netplayEnded: Boolean
-    /** netplay: an ended Cable Link session: the menu stays open with Quit alone. */
-    val netplayQuitOnly: Boolean
-    /** DS local wireless on the automatic route: the game's radio is up, so the root is Continue, Disconnect, Quit. */
-    val dsWireless: Boolean
-    /** Where local wireless stands, beside an On Local Wireless row ([InGameMenuModel.setLocalWirelessNow]); null: nothing. */
-    val localWirelessNow: String?
-    /** Seconds until a menu left open in a DS room leaves it by itself; null when nothing counts down. */
-    val dsIdleSeconds: Int?
-    // The game's config: the store in use, which layer it is, what is locked, forced or hidden, and its resolved values.
-    val configStore: CoreConfigStore?
-    var configSource: ConfigSource
-    var lockedOptions: Set<String>
-    val forcedOptions: Set<String>
-    val restartOnlyOptions: Set<String>
-    val graphicsForcedOptions: Set<String>
-    val hiddenValues: Map<String, Set<String>>
-    val descriptorDefaults: Map<String, String>
-    var storedValues: Map<String, String>
-    /** Hotkey and menu config saves land in order under this lock. */
-    val configWrites: Mutex
-    // cheats
-    val cheatsSupported: Boolean
-    var cheatSet: CheatSet
-    val cheatsFolder: String
-    val cheatsLoad: Job?
-    // PS2 and Dolphin patches
-    val patchesSupported: Boolean
-    /** A GameCube / Wii game with the Patches tab: its 60 FPS and widescreen codes are there, not in Cheats. */
-    val dolphinPatchCodes: Boolean
-    /** When a GameCube / Wii game's widescreen switches show: a Wii game's launch shape, or [gameCubeSwitches]. */
-    val launchNotes: DolphinPatches.LaunchNotes?
-    /** A GameCube game's widescreen rows before their first switch this session, recorded by the panels' switches. */
-    var gameCubeSwitches: DolphinPatches.GameCubeSwitches
-    /** A Save Changes or restore changed the saved patch and cheat lines a fresh start reads (null: none). */
-    fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?)
-    var patchSet: Ps2PatchSet
-    /** Turns one patch group on or off in the core, the others left as they are. */
-    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
-    /** Reads the core's list of the game's patch groups when its file changed; publishes it once read. */
-    suspend fun refreshPatchList()
-    /** The game's button mapping ([MenuEffect.SetButtonMap] changes it while the menu is open). */
-    var buttonMap: ButtonMap
-    fun padProfile(): PadProfile
-    fun menuLocked(): Set<String>
-    fun applyFrontend(values: Map<String, String>)
-    /** The DS or 3DS Download Play row runs (its client, then the game it received): no Reset. */
-    val downloadPlayRow: Boolean
-    /** A Download Play client is showing: the menu is Continue / Quit until the game it receives starts. */
-    val downloadPlayClientShowing: Boolean
-    /** The frontend values a save writes: the player's layout, not a Download Play client's single screen. */
-    fun frontendValuesToSave(): Map<String, String>
-    fun applyOptions(vars: List<Variable>)
-    fun applyCheats(view: GLRetroView)
-    fun applyAchievements(model: InGameMenuModel)
-    fun toggleMute(id: Int)
-    fun refreshSlots()
-    fun saveToSlot(slot: Int)
-    fun loadFromSlot(slot: Int)
-    /** The activity's quit ([GameActivity.quitWithAutoState]): the battery save, the auto state when [autoState], then finish. */
-    fun quitGame(chosen: Boolean, autoState: Boolean)
-    /** The menu's Leave: a link session ends and plays on; any other session disconnects and quits. */
-    fun leaveNetplay()
-    /** The menu's Disconnect: this phone leaves the DS room; the game runs on and the menu stays open. */
-    fun disconnectDs()
-    fun connectClaimedPorts()
-    fun onInputDevicesChanged()
-    /** The game holds under the opening menu: core, sound, rumble, motion; the battery save is written. */
-    fun pauseForMenu()
-    /** The menu closed: the game plays on (unless the focus pause holds it, or a failed netplay start). */
-    fun resumeAfterMenu()
-    /** This console's or game's shortcut overrides in effect (the Shortcuts page's live edits included): what Save Changes writes. */
-    val shortcutOverrides: ShortcutOverrides
-    /** The overrides changed (the Shortcuts page, Restore defaults): the bound keys follow now. */
-    fun applyShortcuts(overrides: ShortcutOverrides)
-    /** This console's or game's turbo values in effect, live edits included. */
-    val turboOverrides: TurboValues
-    /** This console's or game's turbo values replaced by [values]: the game fires with them now. */
-    fun applyTurbo(values: TurboValues)
-    /**
-     * The Shortcuts and Turbo pages' inputs: Controls → Shortcuts and Turbo, [shortcutOverrides], [turboOverrides], the
-     * console's hotkeys, whether the core rewinds.
-     */
-    fun publishShortcuts(model: InGameMenuModel)
-    /** A Fast forward / Rewind tile's toggles ([SpeedController.setToggle]). */
-    fun setSpeedToggle(ff: Boolean?, rewind: Boolean?)
-    /** The Mic tile's toggle: the pad's mic button [shown] or hidden. */
-    fun setMicButton(shown: Boolean)
-    /** The Reset dialog's Reset: the game restarts ([GLRetroView.reset]); a toggled rewind ends, a toggled FF stays. */
-    fun resetGame()
-    /** The menu's Adjust buttons: the skin layout editor over the paused game, back to the menu as it was after. */
-    fun adjustButtons()
-    /** The biggest DS / 3DS 3D scale the displays in use reach (null: unknown, neither): the 3D Resolution rows' scales. */
-    val nds3dDisplayMax: Int?
-    /** How the running DS or 3DS game is shown (null: neither): Console Settings lists only the layout rows in use. */
-    val ndsView: com.nxredux.mobile.options.NdsView?
-    /** The DS / 3DS 3D Resolution rows' live state ([InGameMenuModel.setNds3d]): the scale in use, software rendering. */
-    fun publishNds3d(model: InGameMenuModel)
-}
 
 /**
  * The in-game pause menu: opening and closing it over the game, its view, model and input ([menuRouter]), the effects
- * its rows ask for ([handle]), and Core Options: the live read ([withCoreOptions]), Save Changes and Restore Defaults.
+ * its rows ask for ([handle]), and Core Options: live reads ([readCoreOptions]), Save Changes and Restore Defaults.
  */
 internal class InGameMenuController(
-    private val host: InGameMenuHost,
+    private val host: GameActivity,
     private val input: GameInputRouter,
     private val padLayout: PadLayoutController,
     private val renderer: FrontendRenderer,
     private val dual: DualScreenController,
 ) {
 
-    private val activity get() = host.activity
-    private val resources get() = host.activity.resources
-    private val intent get() = host.activity.intent
-    private fun <T : android.view.View> findViewById(id: Int): T = host.activity.findViewById(id)
+    private val activity get() = host
+    private val resources get() = host.resources
+    private val intent get() = host.intent
+    private fun <T : android.view.View> findViewById(id: Int): T = host.findViewById(id)
     private val lifecycleScope get() = host.lifecycleScope
 
     var menuView: ComposeView? = null
@@ -300,8 +161,7 @@ internal class InGameMenuController(
             // with one the rows apply
             it.layoutLocked = lockedLayoutRows()
             // netplay: the root is "Leave netplay?" only (a link session's: Continue / Disconnect / Quit); Continue / Quit
-            // once the session has ended. An ended link
-            // session's game is a local one ([InGameMenuHost.netplayNow] null): the normal root.
+            // once the session has ended. An ended link session's game is a local one (netplayNow null): the normal root.
             if (host.netplayNow != null) {
                 it.netplay = true; it.netplayLink = host.netplay?.endsAsLocalGame == true; it.netplayEnded = host.netplayEnded; it.netplayQuitOnly = host.netplayQuitOnly; it.refresh()
             }
@@ -343,7 +203,7 @@ internal class InGameMenuController(
         model.setPatches(host.patchSet)
         // The core lists the patches once the game itself has booted, after the BIOS, and again for another disc.
         if (host.patchesSupported) lifecycleScope.launch { host.refreshPatchList() }
-        host.publishShortcuts(model)
+        host.shortcuts.publishShortcuts(model)
         publishButtonMap(model)
         model.setPadDrawn(padDrawn())   // Adjust buttons: only over a drawn skin or its bare buttons
         model.setControllerConnected(padLayout.controllerConnected.value)
@@ -586,14 +446,14 @@ internal class InGameMenuController(
         when (effect) {
             null -> Unit
             MenuEffect.Close -> closeMenu()
-            MenuEffect.Quit -> host.quitGame(chosen = true, autoState = true)
+            MenuEffect.Quit -> host.quitWithAutoState(chosen = true, autoState = true)
             // Quit's "Quit": the battery save as ever, the resume point on disk left as it is.
             MenuEffect.QuitWithoutResume -> {
                 // A live link session's Quit: the other side is told now, as Disconnect would, not left to time out.
-                if (host.netplayNow != null && host.netplay?.endsAsLocalGame == true && !host.netplayEnded) host.leaveNetplay()
-                host.quitGame(chosen = true, autoState = false)
+                if (host.netplayNow != null && host.netplay?.endsAsLocalGame == true && !host.netplayEnded) host.gameNetplay.leave()
+                host.quitWithAutoState(chosen = true, autoState = false)
             }
-            MenuEffect.LeaveNetplay -> host.leaveNetplay()
+            MenuEffect.LeaveNetplay -> host.gameNetplay.leave()
             MenuEffect.DisconnectDs -> host.disconnectDs()
             is MenuEffect.SaveSlot -> host.saveToSlot(effect.slot)
             is MenuEffect.LoadSlot -> host.loadFromSlot(effect.slot)
@@ -656,13 +516,13 @@ internal class InGameMenuController(
             MenuEffect.SaveForConsole -> saveOptions(game = false)
             MenuEffect.SaveForGame -> saveOptions(game = true)
             MenuEffect.RestoreDefaults -> restoreOptions()
-            is MenuEffect.ShortcutsChanged -> host.applyShortcuts(effect.overrides)
-            is MenuEffect.TurboChanged -> host.applyTurbo(effect.values)
+            is MenuEffect.ShortcutsChanged -> host.shortcuts.applyShortcuts(effect.overrides)
+            is MenuEffect.TurboChanged -> host.shortcuts.applyTurbo(effect.values)
             // The menu released every held game input on opening, so nothing is held under the old map.
             is MenuEffect.SetButtonMap -> host.buttonMap = effect.map
             // A tile: the game runs with it on, so the menu closes.
-            is MenuEffect.SetSpeed -> { host.setSpeedToggle(effect.ff, effect.rewind); closeMenu() }
-            is MenuEffect.SetMicButton -> { host.setMicButton(effect.shown); closeMenu() }
+            is MenuEffect.SetSpeed -> { host.speed.setToggle(effect.ff, effect.rewind); closeMenu() }
+            is MenuEffect.SetMicButton -> { host.shortcuts.setMicButton(effect.shown); closeMenu() }
             MenuEffect.ResetGame -> { host.resetGame(); closeMenu() }
             MenuEffect.AdjustButtons -> host.adjustButtons()
             MenuEffect.UseTopScreen -> { dual.useTakenScreen(); closeMenu() }
@@ -719,8 +579,8 @@ internal class InGameMenuController(
                 // default loses its line ([Shortcuts.droppedOnSave]). The button mapping likewise: a game writes its own
                 // lines only while it differs from the console file's ([ButtonMap.gameConfig]).
                 // The turbo values as the shortcuts: only those set here ([TurboValues.droppedOnSave]).
-                val overrides = host.shortcutOverrides
-                val turbo = host.turboOverrides
+                val overrides = host.shortcuts.shortcutOverrides
+                val turbo = host.shortcuts.turboOverrides
                 val edited = host.buttonMap
                 val playedAs = if (host.padProfile().kind == PadProfile.Kind.GC) "GC" else host.gameTag
                 val running = all.map { it.key to it.value }.let { if (host.patchesSupported) Ps2Patches.withoutRetired(it) else it }
@@ -798,8 +658,8 @@ internal class InGameMenuController(
                 input.n3dsCoreValues(mapOf(N3dsOptions.DEADZONE to (next.values[N3dsOptions.DEADZONE] ?: "")))
                 host.applyFrontend(FrontendOptions.fromConfig(next.values, host.gameTag))
                 renderer.applyShader(ShaderOptions.fromConfig(next.values))
-                host.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
-                host.applyTurbo(TurboValues.fromConfig(next.values))
+                host.shortcuts.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
+                host.shortcuts.applyTurbo(TurboValues.fromConfig(next.values))
                 host.buttonMap = restored.second
                 if (host.dolphinPatchCodes) rowsSaved(Ps2Patches.savedFrom(next.values, next.source) to CheatSet.savedFrom(next.values, next.source))
             }
@@ -822,7 +682,7 @@ internal class InGameMenuController(
     }
 
     private fun republishEdits(model: InGameMenuModel) {
-        host.publishShortcuts(model)
+        host.shortcuts.publishShortcuts(model)
         publishButtonMap(model)
     }
 
