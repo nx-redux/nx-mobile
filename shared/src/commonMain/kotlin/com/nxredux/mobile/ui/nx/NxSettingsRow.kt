@@ -497,6 +497,29 @@ private fun NxSettingTouchRow(
     }
 }
 
+/** Interactive option control (switch, segments, picker, or plain value) shared by Settings and in-game Options rows. */
+@Composable
+internal fun NxOptionControl(
+    control: NxSettingControl,
+    label: String,
+    choices: List<String>,
+    index: Int,
+    valueLabel: String,
+    valueSize: TextUnit,
+    enabled: Boolean,
+    onChoose: ((Int) -> Unit)?,
+    onOpenPicker: (() -> Unit)?,
+    onLongPress: (() -> Unit)? = null,
+) {
+    when {
+        enabled && control == NxSettingControl.SWITCH ->
+            NxSwitch(on = index == nxSwitchOnIndex(choices), onClick = onChoose?.let { c -> { c(1 - index.coerceIn(0, 1)) } }, onLongPress = onLongPress, id = label)
+        enabled && control == NxSettingControl.SEGMENTED -> NxSegments(choices, index, valueSize, onLongPress, id = label, onPick = onChoose)
+        enabled && control == NxSettingControl.PICKER -> NxPickerValue(valueLabel, valueSize, onLongPress, onOpenPicker)
+        else -> NxValueText(valueLabel, valueSize, LocalNxColors.current.listText, Modifier.widthIn(max = 180.dp))
+    }
+}
+
 /** The right side of a row: its control by [NxSettingControl], else its button, or its value and a page's `›`. */
 @Composable
 private fun SettingControlView(
@@ -506,11 +529,8 @@ private fun SettingControlView(
     val colors = LocalNxColors.current
     val current = row.choices.getOrNull(row.index) ?: row.value
     when {
-        row.enabled && row.control == NxSettingControl.SWITCH ->
-            NxSwitch(on = row.index == nxSwitchOnIndex(row.choices), onClick = choose?.let { c -> { c(row.flipped) } }, onLongPress = onLongPress, id = row.label)
-        // Short choices that fit on the right ([NxTouchRowSizes.segmentsRight]); longer ones draw under the text.
-        row.enabled && row.control == NxSettingControl.SEGMENTED -> NxSegments(row.choices, row.index, sizes.value, onLongPress, id = row.label, onPick = choose)
-        row.enabled && row.control == NxSettingControl.PICKER -> NxPickerValue(current.orEmpty(), sizes.value, onLongPress, openPicker)
+        row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
+            NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), sizes.value, enabled = true, choose, openPicker, onLongPress)
         row.button != null -> Box(
             Modifier.clip(RoundedCornerShape(50)).border(1.dp, colors.inkRing, RoundedCornerShape(50))
                 .nxTapOrHold(onButton, onLongPress).padding(horizontal = 14.dp, vertical = 6.dp),

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -527,9 +528,9 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
     }
 }
 
-/** A button's grey ring (Continue), so it reads as one: the pictures' grey, round as the pill. Lit, the pill takes its place. */
-internal fun Modifier.nxButtonRing(colors: NxColors): Modifier =
-    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), RoundedCornerShape(50))   // role: a button's grey ring
+/** A button's grey ring, [NX_BUTTON_RING] wide round [shape]. Lit, the pill takes its place. */
+internal fun Modifier.nxButtonRing(colors: NxColors, shape: Shape = RoundedCornerShape(50)): Modifier =
+    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), shape)   // role: a button's grey ring
 
 /** [nxButtonRing]'s width. */
 private val NX_BUTTON_RING = 1.5.dp

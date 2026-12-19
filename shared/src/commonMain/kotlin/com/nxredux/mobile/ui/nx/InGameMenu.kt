@@ -186,13 +186,10 @@ private fun MenuGamePanel(panel: PanelUi, modifier: Modifier) {
 /** The menu's tab row under the header ([menuTabsShown]): the panel's tabs, Shortcuts as Menu ([menuLabel]). */
 @Composable
 private fun MenuTabs(panel: PanelUi, focused: Boolean) {
-    val tabs = panel.state.tabs.ifEmpty { listOf(GamePanelTab.SHORTCUTS) }
-    val tab = GamePanelModel.resolveTab(panel.state.tab, tabs)
-    MenuTabRow(
-        tabs.map { it.menuLabel }, tabs.indexOf(tab).coerceAtLeast(0), onTab = { panel.onEvent(GamePanelEvent.SelectTab(tabs[it])) },
-        // Its words where the root's words start ([nxListInset]): the row pads by the page inset itself, which the
-        // menu's column already has.
-        modifier = Modifier.offset(x = nxListInset() - nxPageInset().start), focused = focused,
+    PanelTabRow(
+        tabs = panel.state.tabs, active = panel.state.tab, labelOf = { it.menuLabel },
+        focused = focused, menuInset = true,
+        onSelect = { panel.onEvent(GamePanelEvent.SelectTab(it)) },
     )
 }
 
@@ -294,9 +291,9 @@ private fun InGameMenuContent(
             if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
-                SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption, Modifier.weight(1f))
+                SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else if (split != null) {
-                RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption, Modifier.weight(1f))
+                RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else when (page.kind) {
                 PageKind.Message -> MessageBody(page, onDismiss, Modifier.weight(1f))
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
@@ -351,8 +348,6 @@ private fun RootBody(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    onInfoTruncated: (String, Boolean) -> Unit,
-    onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
 ) {
     val panes = split.panes
@@ -378,7 +373,7 @@ private fun RootBody(
             Column(Modifier.fillMaxSize()) {
                 // The words keep [StackedRightMin] clear under them (they scroll past it), so the slot card or the page still shows.
                 list(Modifier.fillMaxWidth().heightIn(max = wordsMax))
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
+                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
                     Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
             }
         } else {
@@ -386,7 +381,7 @@ private fun RootBody(
                 list(Modifier.width(words).fillMaxHeight())
                 // Always reserve the right column so the list keeps a fixed width and doesn't shift
                 // when Save/Load (which shows the slot preview in place of the panel) is selected.
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
+                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
                     Modifier.weight(1f).fillMaxHeight().padding(start = RootColumnGap))
             }
         }
@@ -460,9 +455,8 @@ private fun rememberWordListWidth(page: MenuPage, size: TextUnit, opened: Boolea
 }
 
 /**
- * The right pane (the root's columns: beside or below the words): empty in the panel's place, the slot card ([slotModifier]; full
- * brightness, unlike a page preview: the card is swiped and tapped itself), or a page (the Options preview, or the
- * focused page: touch rows, the dimmed parent on the left keeping its pills).
+ * The right pane (beside or below the root words): empty in the panel's place, the slot card ([slotModifier]), or
+ * the Options page (its unfocused preview beside the focused root, or focused when Options is opened).
  */
 @Composable
 private fun MenuRightPane(
@@ -474,8 +468,6 @@ private fun MenuRightPane(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    onInfoTruncated: (String, Boolean) -> Unit,
-    onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
     slotModifier: Modifier = modifier,
 ) {
@@ -491,36 +483,11 @@ private fun MenuRightPane(
             modifier = slotModifier,
         )
         // The Menu tab's panel body would be its shortcut grid, which the menu's own panel never has (its words stand in for it).
-        MenuPaneContent.Panel, MenuPaneContent.Empty -> Spacer(modifier)
-        is MenuPaneContent.Page -> PagePane(content.page, !panes.focusLeft, split, rowHeight, onSelect, onActivate, onInfoTruncated, onOption, modifier)
-    }
-}
-
-/**
- * A page in the right pane: focused, the page itself (touch rows); beside the focused root the
- * Options preview ([MenuState.preview], the only page shown unfocused there), no row highlighted, a tap on a row opening
- * it there ([SplitUi.onPreviewTap]).
- */
-@Composable
-private fun PagePane(
-    page: MenuPage,
-    focused: Boolean,
-    split: SplitUi,
-    rowHeight: Dp,
-    onSelect: (Int) -> Unit,
-    onActivate: (Int) -> Unit,
-    onInfoTruncated: (String, Boolean) -> Unit,
-    onOption: (OptionEvent) -> Unit,
-    modifier: Modifier,
-) {
-    when {
-        // The Options page (its rows the setting pages) as Settings' section words ([RowsBody]); beside the root, its
-        // preview with none selected, every word in inkDim.
-        page.kind == PageKind.Options -> key(page.kind) {
-            if (focused) RowsBody(page, rowHeight, onSelect, onActivate, modifier, focused = true)
-            else RowsBody(page.copy(selected = -1), rowHeight, split.onPreviewTap, split.onPreviewTap, modifier)
+        MenuPaneContent.Panel -> Spacer(modifier)
+        is MenuPaneContent.Page -> key(content.page.kind) {
+            if (!panes.focusLeft) RowsBody(content.page, rowHeight, onSelect, onActivate, modifier, focused = true)
+            else RowsBody(content.page.copy(selected = -1), rowHeight, split.onPreviewTap, split.onPreviewTap, modifier)
         }
-        else -> key(page.kind) { OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, modifier) }
     }
 }
 
@@ -645,9 +612,8 @@ internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned()
 private val MENU_WORD_SIZE = 22.sp
 
 /**
- * The two panes between the title and the hint bar ([SplitPanes], the Settings frame): the focused one takes the
- * input callbacks; the dimmed one ([UNFOCUSED_ALPHA]) sends its taps to [SplitUi]. The root's right is the game panel
- * (full brightness: it is tapped itself) or the slot card.
+ * The two panes between the title and the hint bar ([SplitPanes], the Settings frame): the root list on the left,
+ * and the slot card, Options preview, or focused Options page on the right.
  */
 @Composable
 private fun SplitBody(
@@ -659,52 +625,28 @@ private fun SplitBody(
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
-    onInfoTruncated: (String, Boolean) -> Unit,
-    onOption: (OptionEvent) -> Unit,
     modifier: Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // The root's words' pane grows for a row longer than its usual share holds (Disconnect with its countdown).
         val wordsNeed = rememberWordListWidth(split.panes.left, menuWordSize(), opened = true) + (nxListInset() - MenuPillPadding) + 12.dp
-        val grows = split.panes.left.kind == PageKind.Root
         SplitPanes(
-            leftShare = if (grows) maxOf(SETTINGS_SPLIT_LEFT, wordsNeed / maxWidth).coerceAtMost(WORDS_PANE_MAX_SHARE) else SETTINGS_SPLIT_LEFT,
+            leftShare = maxOf(SETTINGS_SPLIT_LEFT, wordsNeed / maxWidth).coerceAtMost(WORDS_PANE_MAX_SHARE),
             left = {
                 val l = leftPane(state, split, onSelect, onActivate, onChange)
-                PaneBody(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, l.focused, l.opened)
+                Box(
+                    Modifier.fillMaxSize().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.TopStart,
+                ) { RootList(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, l.focused, l.opened) }
             },
             right = {
                 MenuRightPane(
-                    state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, onInfoTruncated, onOption,
+                    state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
                     Modifier.fillMaxSize(),
                     slotModifier = Modifier.fillMaxSize().padding(start = 16.dp, end = nxListInset(), top = 8.dp, bottom = 8.dp),   // its end on the page inset
                 )
             },
         )
-    }
-}
-
-/**
- * The left pane's page: the root list, or a page of word rows (the parent of the page on the right). The word lists
- * mark [focused] by their selected word's ink ([menuWordInk]).
- */
-@Composable
-private fun PaneBody(
-    page: MenuPage,
-    rowHeight: Dp,
-    onSelect: (Int) -> Unit,
-    onActivate: (Int) -> Unit,
-    onChange: (Int) -> Unit,
-    focused: Boolean,
-    opened: Boolean = false,   // the page beside it is this one's selected row, opened: its word ends in [OPENED_MARK]
-) {
-    when (page.kind) {
-        // At the top, its first row beside the panel's tab row.
-        PageKind.Root -> Box(
-            Modifier.fillMaxSize().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, bottom = 8.dp),
-            contentAlignment = Alignment.TopStart,
-        ) { RootList(page, rowHeight, onSelect, onActivate, onChange, focused, opened) }
-        else -> key(page.kind) { RowsBody(page, rowHeight, onSelect, onActivate, Modifier.fillMaxSize(), focused, opened) }
     }
 }
 
@@ -714,11 +656,8 @@ private const val WORDS_PANE_MAX_SHARE = 0.6f
 /** Horizontal padding inside a label pill on the root list and the adjust strip (the rows pages use [NxOptionsRow]). */
 private val MenuPillPadding = 10.dp
 
-
 /**
- * A page of words: the Options page ([PagePane]). Its rows as
- * Settings' section words (the labels alone at [menuWordSize]; the selected one's ink by [focused], [menuWordInk]), from
- * the top level with the root list. A tap goes to [onSelect] / [onActivate] (the parent tap).
+ * The Options word list in the right pane: its rows as Settings' section words at [menuWordSize], level with the root list.
  */
 @Composable
 private fun RowsBody(
@@ -728,7 +667,6 @@ private fun RowsBody(
     onActivate: (Int) -> Unit,
     modifier: Modifier,
     focused: Boolean = false,
-    opened: Boolean = false,
 ) {
     val itemHeight = menuWordPitch(rowHeight)
     Box(
@@ -736,7 +674,7 @@ private fun RowsBody(
         contentAlignment = Alignment.TopStart,
     ) {
         MenuWordList(
-            rows = page.rows.mapIndexed { i, row -> NxRow(openedLabel(row.label, opened && i == page.selected)) },
+            rows = page.rows.map { NxRow(it.label) },
             selected = page.selected, rowHeight = itemHeight,
             // All its rows, as the root list beside it: the pane clips the box, so a row past its foot peeks under the
             // fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
@@ -1100,20 +1038,7 @@ private fun SlotPreview(
                 contentAlignment = Alignment.Center,
             ) {
                 if (thumb != null) {
-                    val context = coil3.compose.LocalPlatformContext.current
-                    // By slot: a save over this slot keeps its last picture under the new one until that has loaded;
-                    // another slot's picture never stands in for this one.
-                    key(slotIndex) {
-                        KeepUntilLoaded(thumb) { shown, done ->
-                            AsyncImage(
-                                model = remember(shown, context) { coil3.request.ImageRequest.Builder(context).data(shown).memoryCacheKey(shown).build() },
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                                onState = { if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done() },
-                            )
-                        }
-                    }
+                    SlotThumbImage(thumb, slotIndex, Modifier.fillMaxSize())
                 } else {
                     Text(
                         text = "Empty Slot",
@@ -1139,6 +1064,23 @@ private fun SlotPreview(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Save-state thumbnail keyed by [slotKey], holding the prior picture until a newly saved one decodes. */
+@Composable
+internal fun SlotThumbImage(thumb: String, slotKey: Int, modifier: Modifier = Modifier) {
+    val context = coil3.compose.LocalPlatformContext.current
+    key(slotKey) {
+        KeepUntilLoaded(thumb) { shown, done ->
+            AsyncImage(
+                model = remember(shown, context) { coil3.request.ImageRequest.Builder(context).data(shown).memoryCacheKey(shown).build() },
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = modifier,
+                onState = { if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done() },
+            )
         }
     }
 }

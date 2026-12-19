@@ -1,11 +1,10 @@
 package com.nxredux.mobile.ui.nx
 
-/** What a pane of the two-pane in-game menu shows: a page's rows, the save-slot preview, the game panel, or nothing. */
+/** What a pane of the two-pane in-game menu shows: a page's rows, the save-slot preview, or the game panel. */
 sealed interface MenuPaneContent {
     data class Page(val page: MenuPage) : MenuPaneContent
     data object Slots : MenuPaneContent
     data object Panel : MenuPaneContent
-    data object Empty : MenuPaneContent
 }
 
 /** The two panes: [left] (a page), [right], and which one has the focus (the other is dimmed; a [MenuPaneContent.Page] on the right beside a focused left is a preview). */
@@ -28,7 +27,6 @@ fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = 
     if (underOptions(state)) return null
     if (state.stack.size == 1) {
         val right = when (top.rows.getOrNull(top.selected)) {
-            null -> MenuPaneContent.Empty
             is MenuRow.Slot -> MenuPaneContent.Slots
             // The Options preview only where its words fit beside the root's ([optionsBeside]); else the panel stays.
             else -> state.preview?.takeIf { split || optionsBeside }?.let { MenuPaneContent.Page(it) } ?: MenuPaneContent.Panel
@@ -36,7 +34,6 @@ fun menuPanes(state: MenuState, split: Boolean = true, optionsBeside: Boolean = 
         return MenuPanes(top, right, focusLeft = true)
     }
     val parent = state.stack[state.stack.size - 2]
-    if (parent.kind is PageKind.Adjust || parent.kind == PageKind.Message) return null
     if (!split && !(state.stack.size == 2 && top.kind == PageKind.Options && optionsBeside)) return null
     return MenuPanes(parent, MenuPaneContent.Page(top), focusLeft = false)
 }

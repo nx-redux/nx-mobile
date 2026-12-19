@@ -39,10 +39,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -57,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -68,7 +65,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -99,7 +95,6 @@ fun GamePanel(
 ) {
     val colors = LocalNxColors.current
     val tab = GamePanelModel.resolveTab(state.tab, state.tabs)
-    val tabs = state.tabs.ifEmpty { listOf(GamePanelTab.SHORTCUTS) }
     val focused = (state.focus as? PanelFocus.Item)?.index
     // The lists' bottom room: clear of the Game pill when it is drawn.
     val bottom = if (state.showGamePill) GP_LIST_BOTTOM else GP_LIST_END
@@ -117,13 +112,11 @@ fun GamePanel(
                 GamePanelHeaderStyle.ONE_LINE -> GamePanelCompactHeader(state.header)
                 else -> {}
             }
-            if (showTabs) MenuTabRow(
-                tabs.map { it.label }, tabs.indexOf(tab).coerceAtLeast(0), onTab = { onEvent(GamePanelEvent.SelectTab(tabs[it])) },
-                // The row pads by the page inset itself, which the column already has: its words where the menu's start.
-                // On the panel's own page, its words on the panel's gutter, in line with the header and the rows.
-                modifier = if (menuInset) Modifier.offset(x = nxListInset() - inset.start) else Modifier,
-                focused = state.focus == PanelFocus.Tabs, gutter = if (menuInset) null else GP_GUTTER,
+            if (showTabs) PanelTabRow(
+                tabs = state.tabs, active = state.tab, labelOf = { it.label },
+                focused = state.focus == PanelFocus.Tabs, menuInset = menuInset,
                 hints = if (header == GamePanelHeaderStyle.NONE) { _ -> GamePanelStatus(state.header) } else null,
+                onSelect = { onEvent(GamePanelEvent.SelectTab(it)) },
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
@@ -138,6 +131,27 @@ fun GamePanel(
         }
         if (state.showGamePill) GamePillCorner(corner = state.gamePillCorner) { onEvent(GamePanelEvent.ShowGame) }
     }
+}
+
+/** Shared tab row for [GamePanel] and the in-game menu's header bar. */
+@Composable
+internal fun PanelTabRow(
+    tabs: List<GamePanelTab>,
+    active: GamePanelTab,
+    labelOf: (GamePanelTab) -> String,
+    focused: Boolean,
+    menuInset: Boolean,
+    hints: (@Composable (Dp) -> Unit)? = null,
+    onSelect: (GamePanelTab) -> Unit,
+) {
+    val shown = tabs.ifEmpty { listOf(GamePanelTab.SHORTCUTS) }
+    val current = GamePanelModel.resolveTab(active, shown)
+    MenuTabRow(
+        shown.map(labelOf), shown.indexOf(current).coerceAtLeast(0),
+        onTab = { onSelect(shown[it]) },
+        modifier = if (menuInset) Modifier.offset(x = nxListInset() - nxPageInset().start) else Modifier,
+        focused = focused, gutter = if (menuInset) null else GP_GUTTER, hints = hints,
+    )
 }
 
 /**
@@ -299,11 +313,7 @@ private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
                     ) {
                         val thumb = s.thumbPath
                         if (thumb != null) {
-                            val context = coil3.compose.LocalPlatformContext.current
-                            AsyncImage(
-                                model = remember(thumb, context) { coil3.request.ImageRequest.Builder(context).data(thumb).memoryCacheKey(thumb).build() },
-                                contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(GP_SLOT_PICK),
-                            )
+                            SlotThumbImage(thumb, i, Modifier.fillMaxSize().padding(GP_SLOT_PICK))
                         } else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
                     }
                     Text(
@@ -332,7 +342,7 @@ internal fun gamePanelColumns(width: Dp, widest: Dp): Int {
 
 /** [gamePanelColumns] for [shortcuts] in [width]: their labels' words and values measured as the tiles draw them. */
 @Composable
-internal fun rememberGamePanelColumns(width: Dp, shortcuts: List<ShortcutState>): Int = gamePanelColumns(width, rememberWidestShortcut(shortcuts))
+private fun rememberGamePanelColumns(width: Dp, shortcuts: List<ShortcutState>): Int = gamePanelColumns(width, rememberWidestShortcut(shortcuts))
 
 /** The widest of [shortcuts]' label words (a label wraps to two lines) and values, measured as the tiles draw them. */
 @Composable
@@ -386,7 +396,7 @@ private fun ShortcutTile(s: ShortcutState, selected: Boolean, modifier: Modifier
             .then(
                 if (filled) Modifier.background(colors.listText)
                 else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent)   // role: a pressed tile's shade
-                    .gpRing(colors, shape),
+                    .nxButtonRing(colors, shape),
             )
             .then(press)
             .padding(horizontal = GP_PILL_PAD, vertical = 8.dp),
@@ -523,12 +533,15 @@ private fun QuickVolumeBar(value: Float, onChange: (Float) -> Unit, onDone: () -
     }
 }
 
+private fun Modifier.quickPillFrame(colors: NxColors): Modifier =
+    height(GP_QUICK_CONTROL).clip(RoundedCornerShape(50)).nxButtonRing(colors)
+
 /** A [QuickSetting.Choice]'s values side by side in one ring, the one in use filled; a tap on another sets it. */
 @Composable
 private fun QuickSegments(c: QuickSetting.Choice, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
-    Row(modifier.height(GP_QUICK_CONTROL).clip(shape).gpRing(colors, shape)) {
+    Row(modifier.quickPillFrame(colors)) {
         c.values.forEachIndexed { i, v ->
             val on = i == c.index
             Box(
@@ -550,9 +563,8 @@ private fun QuickSegments(c: QuickSetting.Choice, modifier: Modifier, onEvent: (
 private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(50)
     val step = { delta: Int -> GamePanelModel.quickStep(c, delta)?.let { onEvent(GamePanelEvent.SetQuick(c.key, it)) } }
-    Box(modifier.height(GP_QUICK_CONTROL).clip(shape).gpRing(colors, shape)) {
+    Box(modifier.quickPillFrame(colors)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(-1) } else Modifier))
             Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(1) } else Modifier))
@@ -590,9 +602,8 @@ private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
 @Composable
 private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
     val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(50)
     Row(
-        modifier.height(GP_QUICK_CONTROL).clip(shape).gpRing(colors, shape).clickable(onClick = onBack).padding(horizontal = 16.dp),
+        modifier.quickPillFrame(colors).clickable(onClick = onBack).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("\u2039", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_TITLE_SIZE, maxLines = 1)
@@ -605,10 +616,8 @@ private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
 private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(50)
     Row(
-        modifier.height(GP_QUICK_CONTROL).clip(shape).gpRing(colors, shape)
-            .clickable(onClick = onOpen).padding(horizontal = 16.dp),
+        modifier.quickPillFrame(colors).clickable(onClick = onOpen).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -638,7 +647,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
         PanelEmptyBox(state.achievementsEmptyText, bottom)
         return
     }
-    PanelLazyList(focused, bottom) {
+    PanelLazyList(focused, state.achievements.size, bottom) {
         itemsIndexed(state.achievements, key = { _, a -> a.id }) { i, a ->
             AchievementRow(
                 a, raBadgeModel(state.badges, a), focused == i,
@@ -672,6 +681,17 @@ private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, 
     }
 }
 
+@Composable
+private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, selected: Boolean, onToggle: () -> Unit) {
+    PanelListRow(selected, Modifier.clickable(onClick = onToggle)) {
+        Column(Modifier.weight(1f)) {
+            RowText(title, selected)
+            if (subtitle.isNotEmpty()) RowSubText(subtitle, selected)
+        }
+        NxSwitch(checked, onClick = onToggle, lit = selected, id = title)
+    }
+}
+
 /**
  * The game's cheats, each with its switch ([NxSwitch]); a tap anywhere on a row flips it ([GamePanelModel.cheatEvent]),
  * live, as A on the controller's row does. None: [empty] (how to add some), centred.
@@ -682,19 +702,9 @@ private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bott
         PanelEmptyBox(empty, bottom)
         return
     }
-    // Item indices are the focus indices and the cheats' own (no header item).
-    PanelLazyList(focused, bottom) {
+    PanelLazyList(focused, cheats.size, bottom) {
         itemsIndexed(cheats) { i, c ->
-            val flip = { GamePanelModel.cheatEvent(i, cheats)?.let(onEvent); Unit }
-            val selected = focused == i
-            PanelListRow(selected, Modifier.clickable(onClick = flip)) {
-                Column(Modifier.weight(1f)) {
-                    RowText(c.name, selected)
-                    // The file it came from, when several were merged (two can name a cheat alike).
-                    if (c.source.isNotEmpty()) RowSubText(c.source, selected)
-                }
-                NxSwitch(c.on, onClick = flip, lit = selected, id = c.name)
-            }
+            PanelSwitchRow(c.name, c.source, c.on, focused == i) { GamePanelModel.cheatEvent(i, cheats)?.let(onEvent) }
         }
     }
 }
@@ -712,18 +722,9 @@ private fun PatchesTab(
         PanelEmptyBox(empty, bottom, loading = empty == GamePanelModel.LOADING_PATCHES)
         return
     }
-    // Item indices are the focus indices: the rows, then the Reset game row.
-    PanelLazyList(focused, bottom) {
+    PanelLazyList(focused, patches.size + if (reset) 1 else 0, bottom) {
         itemsIndexed(patches) { i, p ->
-            val flip = { GamePanelModel.patchEvent(i, patches)?.let(onEvent); Unit }
-            val selected = focused == i
-            PanelListRow(selected, Modifier.clickable(onClick = flip)) {
-                Column(Modifier.weight(1f)) {
-                    RowText(p.name, selected)
-                    if (p.note.isNotEmpty()) RowSubText(p.note, selected)
-                }
-                NxSwitch(p.on, onClick = flip, lit = selected, id = p.name)
-            }
+            PanelSwitchRow(p.name, p.note, p.on, focused == i) { GamePanelModel.patchEvent(i, patches)?.let(onEvent) }
         }
         if (reset) item {
             val selected = focused == patches.size
@@ -740,8 +741,7 @@ private fun PatchesTab(
  */
 @Composable
 private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
-    // Item indices are the focus indices: the slots (no header item), the note after them.
-    PanelLazyList(focused, bottom) {
+    PanelLazyList(focused, players.size + if (note.isNotEmpty()) 1 else 0, bottom) {
         itemsIndexed(players) { i, s ->
             PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), focused == i, Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
         }
@@ -754,51 +754,19 @@ private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, n
     }
 }
 
-/**
- * A panel list following the controller's [focused] item ([rememberFocusedListState]): the rows fade where more scrolls
- * in (the lists' cue), the focus an item clear of the fades. By default the panel tabs' frame, its end [bottom] clear.
- */
+/** A panel list following the controller's [focused] item, fading at the scroll edges. */
 @Composable
-internal fun PanelLazyList(
+private fun PanelLazyList(
     focused: Int?,
+    count: Int,
     bottom: Dp = GP_LIST_END,
     modifier: Modifier = Modifier.fillMaxSize(),
     contentPadding: PaddingValues = PaddingValues(start = GP_LIST_GUTTER, end = GP_LIST_GUTTER, top = 6.dp, bottom = bottom),
     content: LazyListScope.() -> Unit,
 ) {
-    val state = rememberFocusedListState(focused, margin = 1)
-    LazyColumn(modifier.nxScrollFade(state), state = state, contentPadding = contentPadding, content = content)
-}
-
-/**
- * A list's state that follows the controller's [focused] item (its LazyColumn index): the least scroll that shows it
- * whole, or a jump to it when it is off screen. [margin]: items kept in view past it on both sides (clamped to the
- * list), so it never rests under a scroll fade while more is that way: the item below first, else the one above.
- */
-@Composable
-internal fun rememberFocusedListState(focused: Int?, margin: Int = 0): LazyListState {
     val state = rememberLazyListState()
-    LaunchedEffect(focused) {
-        val i = focused ?: return@LaunchedEffect
-        // Not laid out yet (the tab's first frame): wait for it, so the focus is measured against real rows.
-        if (state.layoutInfo.visibleItemsInfo.isEmpty()) withFrameNanos { }
-        val info = state.layoutInfo
-        val top = info.viewportStartOffset + info.beforeContentPadding
-        val bottom = info.viewportEndOffset - info.afterContentPadding
-        val below = minOf(info.totalItemsCount - 1, i + margin)
-        val above = maxOf(0, i - margin)
-        val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-        val b = info.visibleItemsInfo.firstOrNull { it.index == below }
-        val a = info.visibleItemsInfo.firstOrNull { it.index == above }
-        when {
-            // Past the bottom: the item below lands on the last line.
-            b == null && below > last -> state.animateScrollToItem(below, -(bottom - top - (info.visibleItemsInfo.lastOrNull()?.size ?: 0)))
-            b != null && b.offset + b.size > bottom -> state.animateScrollBy((b.offset + b.size - bottom).toFloat())
-            a == null -> state.animateScrollToItem(above)
-            a.offset < top -> state.animateScrollBy((a.offset - top).toFloat())
-        }
-    }
-    return state
+    NxKeepSelectedInView(state, focused ?: -1, count, margin = 1)
+    LazyColumn(modifier.nxScrollFade(state), state = state, contentPadding = contentPadding, content = content)
 }
 
 @Composable
@@ -839,10 +807,6 @@ private fun RowSubText(text: String, selected: Boolean, maxLines: Int = 1) {
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
     )
 }
-
-/** A panel control's grey ring, [GP_TILE_RING] wide round [shape]. */
-private fun Modifier.gpRing(colors: NxColors, shape: Shape): Modifier =
-    border(GP_TILE_RING, colors.hint.copy(alpha = 0.6f), shape)   // role: a button's grey ring
 
 /** A small hollow pill ([nxButtonRing]) on black: the panel's Game pill, and the Panel pill over the DS/3DS screen. */
 @Composable
