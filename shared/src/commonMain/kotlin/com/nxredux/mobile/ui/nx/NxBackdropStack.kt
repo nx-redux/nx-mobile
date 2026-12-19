@@ -54,7 +54,9 @@ fun NxBackdropStack(
     rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current
-    val grey = unselectedGreys(LocalUnselectedArt.current, rowFocused())
+    val focused = rowFocused()
+    val grey = unselectedGreys(LocalUnselectedArt.current, focused)
+    val focus = nxLitness(focused)
     val window = LocalWindowSize.current
     // The geometry is laid out for the left and mirrored for the right: the deeper side's inset, so it clears the camera either way.
     val gutter = nxPageInset().let { maxOf(it.start, it.end).value }
@@ -91,6 +93,7 @@ fun NxBackdropStack(
                 onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                 layoutKey = layoutKey, dataKey = games,
                 overSlot = { i -> statCardH != null && itemOverride?.invoke(i) != null },
+                focus = focus,
                 reach = { i ->
                     if (statCardH != null && itemOverride?.invoke(i) != null) StackReach(statCardH / 2, statCardH / 2)
                     else cutOutStackReach(g, aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] })
@@ -106,7 +109,7 @@ fun NxBackdropStack(
                         }
                         return@NxStack
                     }
-                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropSaturation(distance()) else 1f }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(distance(), focus()) else 1f }, contentAlignment = Alignment.Center) {
                         if (override != null) Box(Modifier.fillMaxHeight().aspectRatio(1f)) { override() } else BoxArt(games[i]) { onAspect(i, it) }
                     }
                 },

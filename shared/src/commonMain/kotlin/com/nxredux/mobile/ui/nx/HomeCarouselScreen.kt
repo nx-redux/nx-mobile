@@ -146,22 +146,28 @@ internal fun HomeCarouselScreen(
         val portrait = ctx.frame.portrait
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        val title = remember(items, stats) { { items.getOrNull(focus())?.let { homeTopName(it, stats) } } }
-        val console = remember(items, view.top) {
-            { items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } } }
+        val pinned = remember(rows, ctx.end, tv, selection) { { homeCarouselPinned(rows, selection(), ctx.end, tv) } }
+        val title = remember(items, stats, pinned) { { (pinned() ?: items.getOrNull(focus()))?.let { homeTopName(it, stats) } } }
+        val console = remember(items, view.top, pinned) {
+            {
+                if (pinned() != null) PINNED_APP_LABEL
+                else items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } }
+            }
         }
-        val reason = remember(items, stats) {
+        val gameReason = remember(items, stats) {
             { items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
         }
         val shown = LocalLauncherChrome.current.toggles.home
-        val allInfo = remember(items, stats, reason, facts) {
+        val allInfo = remember(items, stats, gameReason, facts) {
             {
                 val r = items.getOrNull(focus())
                 val more = r?.let(facts).orEmpty().filterNot { it.kind == InfoKind.TIME && homeReasonHasTime(r) }
-                reason() + more
+                gameReason() + more
             }
         }
-        val info = remember(allInfo, shown) { { shownInfo(allInfo(), shown) } }
+        val gameInfoLines = remember(allInfo, shown) { { shownInfo(allInfo(), shown) } }
+        val reason = remember(gameReason, pinned) { { if (pinned() != null) emptyList() else gameReason() } }
+        val info = remember(gameInfoLines, pinned) { { if (pinned() != null) emptyList() else gameInfoLines() } }
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode) {
             { i ->
                 when (items.getOrNull(i)) {
@@ -182,10 +188,11 @@ internal fun HomeCarouselScreen(
             }
         }
         val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-        val caption = remember(console, synopsis, tv, shown, info, homeTitle) {
+        val caption = remember(console, synopsis, tv, shown, gameInfoLines, homeTitle, pinned) {
             GameCaption(
-                console.takeIf { homeTitle.console }, oneRow = false, synopsis = { items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
-                synopsisShown = shown.description, layoutInfo = info, nameShown = homeTitle.name,
+                console.takeIf { homeTitle.console }, oneRow = false,
+                synopsis = { if (pinned() != null) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
+                synopsisShown = shown.description, layoutInfo = gameInfoLines, nameShown = homeTitle.name,
             )
         }
         val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u, ctx.hasTools)
@@ -238,6 +245,11 @@ internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean,
     if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, hasTools, fade = vertical && i < count - 1)
 }
+
+internal const val PINNED_APP_LABEL = "Pinned App"
+
+internal fun homeCarouselPinned(rows: List<MainRow>, selection: Int, end: Int, tv: Boolean): MainRow? =
+    if (!tv && selection >= end) rows.getOrNull(selection) else null
 
 internal fun homeReasonHasTime(row: MainRow?): Boolean =
     row is MainRow.Shelf && (row.shelf == HomeShelf.MOST_PLAYED || row.shelf == HomeShelf.PICK_UP)

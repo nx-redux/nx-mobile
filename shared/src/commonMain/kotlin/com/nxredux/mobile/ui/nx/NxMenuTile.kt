@@ -596,6 +596,12 @@ internal fun Modifier.nxSaturation(reach: Dp = 0.dp, alpha: () -> Float = { 1f }
 /** A Backdrop game's colour at [distance] (items) from the row's position: full on the selection, grey a step out. */
 internal fun backdropSaturation(distance: Float): Float = (1f - abs(distance)).coerceIn(0f, 1f)
 
+internal fun backdropFocusSaturation(distance: Float, focus: Float): Float =
+    minOf(backdropSaturation(distance), focus.coerceIn(0f, 1f))
+
+internal fun backdropFocusAlpha(alpha: Float, focus: Float, sideAlpha: Float = 0.5f): Float =
+    minOf(alpha, sideAlpha + (1f - sideAlpha) * focus.coerceIn(0f, 1f))
+
 /** An art-less tile's ink opacity at [litness]: [DRAIN_INK_ALPHA] unlit, full lit. */
 internal fun nxDimInk(litness: Float): Float = DRAIN_INK_ALPHA + (1f - DRAIN_INK_ALPHA) * litness
 
