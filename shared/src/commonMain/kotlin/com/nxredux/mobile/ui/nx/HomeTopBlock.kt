@@ -195,28 +195,54 @@ internal fun HomeNameText(
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
+internal data class DetailsLineFit(val nameMax: Int, val dropConsole: Boolean)
+
+internal fun fitDetailsLine(
+    room: Int, nameWant: Int, fullFactsWant: Int, shortFactsWant: Int, hasConsole: Boolean,
+): DetailsLineFit {
+    if (nameWant + fullFactsWant <= room) return DetailsLineFit(nameWant.coerceIn(0, room), dropConsole = false)
+    val factsWant = if (hasConsole) shortFactsWant else fullFactsWant
+    val nameMax = if (nameWant + factsWant <= room) nameWant else maxOf(room - factsWant, room / 2).coerceAtMost(nameWant)
+    return DetailsLineFit(nameMax.coerceIn(0, room), dropConsole = hasConsole)
+}
+
 @Composable
 internal fun HomeDetailsLine(
     name: String, facts: HomeFacts, modifier: Modifier = Modifier,
     shown: TitleShown = TitleShown.ALL,
 ) {
     val colors = LocalNxColors.current
+    val showFacts = !facts.isEmpty() && shown.count
+    val hasConsole = showFacts && facts.console != null
+    val shortFacts = if (hasConsole) facts.copy(console = null) else facts
+    @Composable
+    fun factsSlot(value: HomeFacts) {
+        if (value.isEmpty()) Box(Modifier)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+            HomeFactsWords(value, colors.listText, size = 16f)
+        }
+    }
     Layout(
         modifier = modifier,
         content = {
             if (shown.name) HomeNameText(name, colors.accent) else Box(Modifier)
-            if (!facts.isEmpty() && shown.count) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
-                HomeFactsRow(facts, colors.listText, size = 16f)
-            }
+            if (showFacts) factsSlot(facts)
+            if (hasConsole) factsSlot(shortFacts)
         },
     ) { ms, c ->
         val room = c.maxWidth
         val nameWant = ms[0].maxIntrinsicWidth(c.maxHeight)
-        val factsWant = ms.getOrNull(1)?.maxIntrinsicWidth(c.maxHeight) ?: 0
-        val nameMax = if (nameWant + factsWant <= room) nameWant else maxOf(room - factsWant, room / 2).coerceAtMost(nameWant)
-        val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = nameMax.coerceAtLeast(0)))
-        val f = ms.getOrNull(1)?.measure(c.copy(minWidth = 0, maxWidth = (room - n.width).coerceAtLeast(0)))
+        val fullFactsWant = if (showFacts) ms[1].maxIntrinsicWidth(c.maxHeight) else 0
+        val shortFactsWant = if (hasConsole) ms[2].maxIntrinsicWidth(c.maxHeight) else fullFactsWant
+        val fit = fitDetailsLine(room, nameWant, fullFactsWant, shortFactsWant, hasConsole)
+        val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = fit.nameMax))
+        val factsMeasurable = when {
+            !showFacts -> null
+            fit.dropConsole -> ms[2].takeUnless { shortFacts.isEmpty() }
+            else -> ms[1]
+        }
+        val f = factsMeasurable?.measure(c.copy(minWidth = 0, maxWidth = (room - n.width).coerceAtLeast(0)))
         val h = maxOf(n.height, f?.height ?: 0)
         layout(n.width + (f?.width ?: 0), h) {
             n.place(0, (h - n.height) / 2)
