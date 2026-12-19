@@ -31,9 +31,8 @@ data class NxColors(
     val listText: Color = Color(0xFFD8D8D8),
     val listTextSelected: Color = Color(0xFF000000),
     val hint: Color = Color(0xFF999999),        // header title, hint labels, dim text
-    // NX Redux THEME_COLOR2 (NX teal, the Teal Secondary accent), where the Secondary accent does not reach (ToolAppsScreen's unlit
-    // badge); NxOptionsRow's bar (the Settings value pages, the in-game menu) draws [secondaryAccent] instead.
-    val optionBar: Color = Color(SecondaryPreset.TEAL.argb),
+    // NX Redux THEME_COLOR2 (NX teal), where the Secondary accent does not reach (ToolAppsScreen's unlit badge).
+    val optionBar: Color = Color(0xFF006666),
     val success: Color = Color(0xFF82DC82),     // a good state line (unlocked): NX Redux {130,220,130}
     val warning: Color = Color(0xFFFFC850),     // an attention state line (pending): NX Redux {255,200,80}
     // Darker so they read on the accent (every accent is light, its text black).
@@ -56,7 +55,7 @@ data class NxColors(
      * menu's options rows and adjust strip: the Secondary accent setting ([nxColorsFor]), default Teal (NX teal,
      * the [optionBar]). [onSecondaryAccent] is the value's text on it.
      */
-    val secondaryAccent: Color = Color(SecondaryPreset.TEAL.argb),
+    val secondaryAccent: Color = Color(SecondaryPreset.GRAPHITE.argb),
     val onSecondaryAccent: Color = Color(0xFF000000 or SECONDARY_TEXT.toLong()),
 ) {
     // In the body, not a constructor default: it follows [onAccent] and cannot drift from it.

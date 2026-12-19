@@ -40,19 +40,19 @@ enum class AccentPreset(val id: String, val label: String, val rgb: Int) {
 }
 
 /**
- * The Secondary accent's own colours: every one dark, its text [SECONDARY_TEXT] (#DCDCDC). NX teal and NX red are the NX
- * Redux handheld's; the rest Tailwind CSS -900 tokens (Graphite zinc-700). [id] is what is stored; [rgb] is 0xRRGGBB.
+ * The Secondary accent's own colours: each preset is its matching [AccentPreset] dimmed to [SecondaryAccent.AUTO_BRIGHTNESS],
+ * so every manual secondary choice matches what [SecondaryAccent.Auto] produces for that accent.
  */
 enum class SecondaryPreset(val id: String, val label: String, val rgb: Int) {
-    TEAL("teal", "Teal", 0x006666),        // NX teal (NX Redux THEME_COLOR2), text 5.0:1
-    RED("red", "Red", 0x660000),           // NX red, 9.8:1
-    RUST("rust", "Rust", 0x7C2D12),        // orange-900, 6.8:1
-    BRONZE("bronze", "Bronze", 0x78350F),  // amber-900, 6.6:1
-    MOSS("moss", "Moss", 0x365314),        // lime-900, 6.4:1
-    NAVY("navy", "Navy", 0x0C4A6E),        // sky-900, 6.9:1
-    PLUM("plum", "Plum", 0x4C1D95),        // violet-900, 8.0:1
-    WINE("wine", "Wine", 0x831843),        // pink-900, 7.0:1
-    GRAPHITE("graphite", "Graphite", 0x3F3F46);   // zinc-700, 7.6:1
+    TEAL("teal", "Teal", SecondaryAccent.autoRgb(AccentPreset.TEAL)),
+    RED("red", "Red", SecondaryAccent.autoRgb(AccentPreset.RED)),
+    RUST("rust", "Rust", SecondaryAccent.autoRgb(AccentPreset.ORANGE)),
+    BRONZE("bronze", "Bronze", SecondaryAccent.autoRgb(AccentPreset.AMBER)),
+    MOSS("moss", "Moss", SecondaryAccent.autoRgb(AccentPreset.LIME)),
+    NAVY("navy", "Navy", SecondaryAccent.autoRgb(AccentPreset.SKY)),
+    PLUM("plum", "Plum", SecondaryAccent.autoRgb(AccentPreset.VIOLET)),
+    WINE("wine", "Wine", SecondaryAccent.autoRgb(AccentPreset.PINK)),
+    GRAPHITE("graphite", "Graphite", SecondaryAccent.autoRgb(AccentPreset.WHITE));
 
     /** 0xFFRRGGBB. */
     val argb: Int get() = (0xFF shl 24) or rgb
@@ -71,11 +71,9 @@ sealed class SecondaryAccent(val id: String, val label: String) {
     abstract fun rgb(accent: AccentPreset): Int
     fun onRgb(): Int = SECONDARY_TEXT
 
-    /** The accent at [AUTO_BRIGHTNESS] (each channel, rounded to the nearest): always dark, so light text. White gives NX teal. */
+    /** The accent at [AUTO_BRIGHTNESS] (each channel, rounded to the nearest): always dark, so light text. */
     data object Auto : SecondaryAccent("auto", "Auto") {
-        override fun rgb(accent: AccentPreset): Int =
-            if (accent == AccentPreset.WHITE) SecondaryPreset.TEAL.rgb
-            else (0..2).fold(0) { acc, i -> acc or (((accent.rgb shr (8 * i)) and 0xFF) * AUTO_BRIGHTNESS).roundToInt().shl(8 * i) }
+        override fun rgb(accent: AccentPreset): Int = autoRgb(accent)
     }
 
     /** [preset]'s own colour, whatever the accent. */
@@ -87,7 +85,10 @@ sealed class SecondaryAccent(val id: String, val label: String) {
     fun step(step: Int): SecondaryAccent = entries.stepFrom(this, step)
 
     companion object {
-        private const val AUTO_BRIGHTNESS = 0.45
+        internal const val AUTO_BRIGHTNESS = 0.15
+
+        internal fun autoRgb(accent: AccentPreset): Int =
+            (0..2).fold(0) { acc, i -> acc or (((accent.rgb shr (8 * i)) and 0xFF) * AUTO_BRIGHTNESS).roundToInt().shl(8 * i) }
 
         /** Auto, then the [SecondaryPreset]s in their order. */
         val entries: List<SecondaryAccent> by lazy { listOf(Auto) + SecondaryPreset.entries.map(::Preset) }

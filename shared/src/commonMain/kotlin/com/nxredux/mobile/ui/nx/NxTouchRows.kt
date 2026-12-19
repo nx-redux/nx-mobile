@@ -198,8 +198,8 @@ private val SEGMENTS_GAP = 6.dp
 /** Whether a touch row draws its info icon: only while [selected], and only when its line is [truncated] or [moreInfo]. */
 internal fun nxInfoIconShown(selected: Boolean, truncated: Boolean, moreInfo: Boolean): Boolean = selected && (truncated || moreInfo)
 
-/** The selected row's plate: the accent, faint, so the row's own colours read on it. */
-private const val SOFT_SELECTION_ALPHA = 0.16f
+/** The rounded plate shape shared by touch rows, panel rows, and rich list rows. */
+internal val NX_SOFT_ROW_SHAPE = RoundedCornerShape(14.dp)
 
 /**
  * One touch row, as tall as its text ([NxTouchRowSizes.height]: the name's line, the description's own lines, the same
@@ -225,7 +225,7 @@ internal fun NxTouchRow(
     control: @Composable () -> Unit,
 ) {
     val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = NX_SOFT_ROW_SHAPE
     var truncated by remember(info) { mutableStateOf(false) }
     LaunchedEffect(selected, truncated, info) { if (selected && info.isNotBlank()) onTruncated(info, truncated) }
     LaunchedEffect(truncated, info) { onFits?.invoke(!truncated) }
@@ -234,7 +234,7 @@ internal fun NxTouchRow(
             // The selected row's plate, where the help note leaves it lit ([NxSettingInfoPopup]).
             .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), sizes.desc) } else Modifier)
             .clip(shape)
-            .then(if (selected) Modifier.background(colors.accent.copy(alpha = SOFT_SELECTION_ALPHA), shape) else Modifier)   // role: a touch row's soft selection
+            .then(if (selected) Modifier.background(colors.secondaryAccent, shape) else Modifier)
             .then(if (editing) Modifier.border(EDIT_RING, colors.accent, shape) else Modifier)
             .nxTapOrHold(onTap, onLongPress).padding(horizontal = NxOptionsInnerPad, vertical = TOUCH_ROW_AIR - TOUCH_ROW_GAP)
             .alpha(if (enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
@@ -248,7 +248,7 @@ internal fun NxTouchRow(
                 // The name's line exactly (the info icon, a touch taller, overflows it rather than growing the row when it shows).
                 Row(Modifier.height(sizes.labelLineDp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        label, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold,
+                        label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold,
                         fontSize = sizes.label, lineHeight = sizes.label * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
@@ -344,9 +344,9 @@ internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false,
     val at = remember(id) { Animatable(if (on) 1f else 0f) }
     LaunchedEffect(at, on) { at.animateTo(if (on) 1f else 0f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing)) }
     val offTrack = if (lit) colors.background.copy(alpha = 0.35f) else colors.main.copy(alpha = 0.22f)   // role: a switch's off track, lit and unlit
-    val onTrack = colors.secondaryAccent
+    val onTrack = colors.accent
     val offKnob = colors.main
-    val onKnob = colors.accent
+    val onKnob = colors.onAccent
     val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
         Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape)
@@ -450,7 +450,7 @@ internal fun NxSwatches(swatches: List<Int>, selected: Int, auto: Color, onLongP
                         }
                         .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress)
                         .padding(if (i == selected) 4.dp else 0.dp)
-                        .clip(CircleShape).background(fill).border(1.dp, colors.inkEdge, CircleShape),   // the edge: a dark colour on black
+                        .clip(CircleShape).background(fill).border(1.dp, colors.inkRing, CircleShape),   // visible edge for dark secondary swatches on black or the row plate
                     contentAlignment = Alignment.Center,
                 ) {
                     if (argb == NX_SWATCH_AUTO) Text("A", color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { (d * 0.4f).toSp() })

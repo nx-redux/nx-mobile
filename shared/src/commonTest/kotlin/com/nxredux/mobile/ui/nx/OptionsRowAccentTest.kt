@@ -14,33 +14,33 @@ import kotlin.test.assertEquals
  * on White, light text).
  */
 class OptionsRowAccentTest {
-    private val teal = Color(0xFF006666)
+    private val graphite = Color(0xFF222223)
     private val light = Color(0xFFDCDCDC)
 
     @Test fun aSelectedOptionsRowTakesTheAccentAndItsText() {
         val red = nxColorsFor(AccentPreset.RED)
-        // The default Secondary accent is Auto: each accent's own dark pair (White's is NX teal).
-        assertEquals(NxOptionsSelection(Color(0xFFF87171), Color.Black, Color(0xFF703333), light), nxOptionsSelection(red))
+        // The default Secondary accent is Auto: each accent's own dark plate pair (White's is Graphite).
+        assertEquals(NxOptionsSelection(Color(0xFFF87171), Color.Black, Color(0xFF251111), light), nxOptionsSelection(red))
         val sky = nxColorsFor(AccentPreset.SKY)
-        assertEquals(NxOptionsSelection(Color(0xFF38BDF8), Color.Black, Color(0xFF195570), light), nxOptionsSelection(sky))
-        assertEquals(teal, nxOptionsSelection(nxColorsFor(AccentPreset.WHITE)).bar)
+        assertEquals(NxOptionsSelection(Color(0xFF38BDF8), Color.Black, Color(0xFF081C25), light), nxOptionsSelection(sky))
+        assertEquals(graphite, nxOptionsSelection(nxColorsFor(AccentPreset.WHITE)).bar)
     }
 
     @Test fun theBarTakesTheSecondaryAccentAndItsText() {
         val moss = nxColorsFor(AccentPreset.SKY, SecondaryAccent.Preset(SecondaryPreset.MOSS))
         val s = nxOptionsSelection(moss)
-        assertEquals(Color(0xFF365314) to light, s.bar to s.barText)
+        assertEquals(Color(0xFF182308) to light, s.bar to s.barText)
         val red = nxOptionsSelection(nxColorsFor(AccentPreset.SKY, SecondaryAccent.Preset(SecondaryPreset.RED)))
-        assertEquals(Color(0xFF660000) to Color(0xFFDCDCDC), red.bar to red.barText)
+        assertEquals(Color(0xFF251111) to Color(0xFFDCDCDC), red.bar to red.barText)
         val auto = nxOptionsSelection(nxColorsFor(AccentPreset.SKY, SecondaryAccent.Auto))
-        assertEquals(Color(0xFF195570) to Color(0xFFDCDCDC), auto.bar to auto.barText)
+        assertEquals(Color(0xFF081C25) to Color(0xFFDCDCDC), auto.bar to auto.barText)
         val autoOnWhite = nxOptionsSelection(nxColorsFor(AccentPreset.WHITE, SecondaryAccent.Auto))
-        assertEquals(teal to Color(0xFFDCDCDC), autoOnWhite.bar to autoOnWhite.barText)
+        assertEquals(graphite to Color(0xFFDCDCDC), autoOnWhite.bar to autoOnWhite.barText)
     }
 
     @Test fun theInGameMenuTakesTheAccentAndTheSecondaryAccentLikeSettings() {
         // GameActivity builds the in-game colours from both settings; its options rows and adjust strip resolve through here.
         val red = nxColorsFor(AccentPreset.RED, SecondaryAccent.Preset(SecondaryPreset.MOSS))
-        assertEquals(NxOptionsSelection(Color(0xFFF87171), Color.Black, Color(0xFF365314), light), nxOptionsSelection(red))
+        assertEquals(NxOptionsSelection(Color(0xFFF87171), Color.Black, Color(0xFF182308), light), nxOptionsSelection(red))
     }
 }

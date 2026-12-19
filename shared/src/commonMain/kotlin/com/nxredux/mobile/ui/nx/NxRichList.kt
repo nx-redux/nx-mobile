@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -82,12 +81,14 @@ data class NxRichRow(
     val titleBadge: String? = null,
 )
 
-/** A short count ([text]) in a small hollow pill ([nxButtonRing]), dim, or on the accent's muted colour while [lit]. */
+/** A short count ([text]) in a small hollow pill, muted at rest and tinted in the accent while [lit]. */
 @Composable
 internal fun NxCountPill(text: String, lit: Boolean, fontSize: TextUnit) {
     val colors = LocalNxColors.current
-    Box(Modifier.clip(RoundedCornerShape(50)).nxButtonRing(colors).padding(horizontal = 7.dp, vertical = 1.dp)) {
-        Text(text, color = if (lit) colors.onAccentMuted else colors.hint, fontFamily = LocalNxFont.current, fontSize = fontSize, lineHeight = fontSize, maxLines = 1)
+    val pillShape = RoundedCornerShape(50)
+    val ring = if (lit) Modifier.border(1.dp, colors.accent.copy(alpha = 0.50f), pillShape) else Modifier.nxButtonRing(colors)   // role: selected count pill border
+    Box(Modifier.clip(pillShape).then(ring).padding(horizontal = 7.dp, vertical = 1.dp)) {
+        Text(text, color = if (lit) colors.accent else colors.hint, fontFamily = LocalNxFont.current, fontSize = fontSize, lineHeight = fontSize, maxLines = 1)
     }
 }
 
@@ -155,36 +156,30 @@ fun NxRichList(
         val titleSize = if (label.value > cap.value) cap else label
         val subtitleSize = NxTextSizes.secondary(titleSize)
         val lineStyle = LocalTextStyle.current.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-        // The capsule fills the row; the thumbnail sits concentric in its left end, [gap] from the edge on the left, top and
-        // bottom (NX Redux's 4px image padding). The text starts the plain list's text padding ([nxListInset]) after it and
-        // stops where the right end's semicircle starts (half the row), mirroring the thumbnail in the left one.
         val gap = NxRichThumbGap
-        // In whole pixels, so the gaps above and below the thumbnail match its left gap exactly (no odd pixel below it).
-        val thumb = with(density) { (rowHeight.roundToPx() - gap.roundToPx() * 2).toDp() }
-        val sidePad = maxWidth * NX_LIST_END_SHARE
-        val identity = remember(rows) { nxPillListIdentity(rows) }
-        val glide = rememberNxPillGlide(identity, { selectedIndex }, rows.size, count)
-        val pitch = with(density) { rowHeight.roundToPx() }
+        val plateGap = 2.dp
+        val thumb = with(density) { (rowHeight.roundToPx() - (gap.roundToPx() + plateGap.roundToPx()) * 2).coerceAtLeast(1).toDp() }
+        val plateShape = NX_SOFT_ROW_SHAPE
         LazyColumn(
-            state = listState, modifier = Modifier.fillMaxWidth().height(listHeight).nxPillGlide(glide, listState, pitch, nxHighlight()),
+            state = listState, modifier = Modifier.fillMaxWidth().height(listHeight),
             flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected = i == selectedIndex
-                val lit = i == glide.litIndex   // on-pill colours follow the gliding pill
                 Box(
                     Modifier.fillMaxWidth().height(rowHeight)
+                        .padding(vertical = plateGap)
+                        .clip(plateShape)
+                        .then(if (selected) Modifier.background(colors.secondaryAccent, plateShape) else Modifier)
                         .combinedClickable(
                             onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                             onLongClick = onLongPress?.let { lp -> { lp(i) } },
-                        )
-                        .padding(end = sidePad),
+                        ),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    // The capsule is drawn once behind the list (nxPillGlide); the row reports its capsule-content size.
                     Row(
-                        Modifier.onSizeChanged { glide.sizes[i] = it }
-                            .padding(start = gap, end = rowHeight / 2)
+                        Modifier.fillMaxWidth()
+                            .padding(start = gap, end = nxListInset())
                             .fillMaxHeight()
                             .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
                         verticalAlignment = Alignment.CenterVertically,
@@ -208,17 +203,17 @@ fun NxRichList(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     row.title,
-                                    color = if (lit) colors.onAccent else colors.listText,
+                                    color = if (selected) colors.accent else colors.listText,
                                     style = lineStyle, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = titleSize, lineHeight = NxTextSizes.line(titleSize),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee() else Modifier),
                                 )
                                 row.titleBadge?.let {
                                     Spacer(Modifier.width(6.dp))
-                                    NxCountPill(it, lit, subtitleSize * 0.85f)
+                                    NxCountPill(it, selected, subtitleSize * 0.85f)
                                 }
                             }
-                            val toneColor = colors.toneColor(row.subtitleTone, lit)
+                            val toneColor = colors.toneColor(row.subtitleTone, selected = false)
                             val spans = row.subtitleSpans
                             if (spans != null) {
                                 val styled = buildAnnotatedString {

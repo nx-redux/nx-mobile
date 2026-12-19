@@ -661,7 +661,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
 /**
  * One achievement row: the [badge] (its locked variant while locked, [raBadgeModel]: the badge alone says unlocked or
  * not), then its title with the points in a small pill ([GamePanelModel.pointsBadge]) and, while its notifications are
- * [muted], a Muted pill, over the description (2 lines at most); on the accent pill while [selected].
+ * [muted], a Muted pill, over the description (2 lines at most); on the soft accent plate while [selected].
  */
 @Composable
 private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, modifier: Modifier, muted: Boolean = false) {
@@ -673,10 +673,10 @@ private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RowText(a.title, selected, Modifier.weight(1f, fill = false))
-                GamePanelModel.pointsBadge(a)?.let { NxCountPill(it, selected, GP_BADGE_TEXT_SIZE) }
-                if (muted) NxCountPill(MUTED_PILL, selected, GP_BADGE_TEXT_SIZE)
+                GamePanelModel.pointsBadge(a)?.let { NxCountPill(it, lit = selected, GP_BADGE_TEXT_SIZE) }
+                if (muted) NxCountPill(MUTED_PILL, lit = selected, GP_BADGE_TEXT_SIZE)
             }
-            if (a.description.isNotEmpty()) RowSubText(a.description, selected, maxLines = 2)
+            if (a.description.isNotEmpty()) RowSubText(a.description, maxLines = 2)
         }
     }
 }
@@ -686,9 +686,9 @@ private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, se
     PanelListRow(selected, Modifier.clickable(onClick = onToggle)) {
         Column(Modifier.weight(1f)) {
             RowText(title, selected)
-            if (subtitle.isNotEmpty()) RowSubText(subtitle, selected)
+            if (subtitle.isNotEmpty()) RowSubText(subtitle)
         }
-        NxSwitch(checked, onClick = onToggle, lit = selected, id = title)
+        NxSwitch(checked, onClick = onToggle, lit = false, id = title)
     }
 }
 
@@ -773,17 +773,18 @@ private fun PanelLazyList(
 private fun PlayerRow(label: String, value: String, selected: Boolean, modifier: Modifier) {
     PanelListRow(selected, modifier) {
         RowText(label, selected, Modifier.weight(1f))
-        RowSubText(value, selected)
+        RowSubText(value)
     }
 }
 
-/** A list row's frame: at least [GP_ROW_HEIGHT] high, on the accent pill while [selected]. */
+/** A list row's frame: at least [GP_ROW_HEIGHT] high, on the Secondary accent plate while [selected]. */
 @Composable
 private fun PanelListRow(selected: Boolean, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     val colors = LocalNxColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = GP_ROW_HEIGHT).clip(RoundedCornerShape(GP_ROW_HEIGHT / 2))
-            .then(if (selected) Modifier.background(colors.accent) else Modifier).then(modifier).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = GP_ROW_HEIGHT).clip(NX_SOFT_ROW_SHAPE)
+            .then(if (selected) Modifier.background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE) else Modifier)
+            .then(modifier).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
@@ -794,16 +795,15 @@ private fun RowText(text: String, selected: Boolean, modifier: Modifier = Modifi
     val colors = LocalNxColors.current
     Text(
         text, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE,
-        color = if (selected) colors.onAccent else colors.listText,
+        color = if (selected) colors.accent else colors.listText,
     )
 }
 
-/** A row's second line or value, small, muted on the accent pill while [selected]. */
+/** A row's second line or value, small and muted. */
 @Composable
-private fun RowSubText(text: String, selected: Boolean, maxLines: Int = 1) {
-    val colors = LocalNxColors.current
+private fun RowSubText(text: String, maxLines: Int = 1) {
     Text(
-        text, color = if (selected) colors.onAccentMuted else colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
+        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
     )
 }
