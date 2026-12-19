@@ -193,8 +193,43 @@ private fun MenuTabs(panel: PanelUi, focused: Boolean) {
     )
 }
 
-/** The tab row is drawn over the menu's body ([menuTabsShown]): the lists start right under it, not level with its words. */
-private val LocalMenuTabsAbove = compositionLocalOf { false }
+/** Breadcrumb row in the tab slot for whole-width pages under the game header (same font size and alignment as [MenuTabs]). */
+@Composable
+private fun MenuBreadcrumb(segments: List<String>) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val size = NxTextSizes.pageTitle.pinned()
+    val lead = if (segments.size > 1) segments.dropLast(1).joinToString(" › ") + " › " else ""
+    val current = segments.last()
+    Row(
+        Modifier.fillMaxWidth().height(MENU_TAB_ROW_HEIGHT).padding(horizontal = nxListInset()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (lead.isNotEmpty()) {
+            Text(
+                lead,
+                color = colors.inkDim,
+                fontFamily = font,
+                fontSize = size,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        Text(
+            current,
+            color = colors.listText,
+            fontFamily = font,
+            fontSize = size,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A tab or breadcrumb row is drawn over the menu's body: the lists start right under it, not level with its words. */
+internal val LocalMenuTabsAbove = compositionLocalOf { false }
 
 /**
  * No controller and no pad on screen (a game without a skin: the menu over the whole picture): the hint bar shows only
@@ -282,12 +317,13 @@ private fun InGameMenuContent(
         if (panel != null) {
             if (LocalWindowSize.current.height < GP_COMPACT_BELOW) GamePanelCompactHeader(panel.state.header) else GamePanelHeaderBar(panel.state.header)
         } else NxPageTitle(page.title)
-        // The tab row across the menu on the root: the Menu tab is the words (beside the slot card or the Options
-        // preview); another tab takes the whole width.
+        // The tab row across the menu on the root/Options, or a breadcrumb row on deeper whole-width pages.
+        val breadcrumb = if (panel != null && !tabsAbove) menuBreadcrumb(state, hasPanes = split != null) else emptyList()
         if (tabsAbove) MenuTabs(beside, focused = state.panelFocus == PanelFocus.Tabs)
+        else if (breadcrumb.isNotEmpty()) MenuBreadcrumb(breadcrumb)
         val slotScope = rememberCoroutineScope()
         val slotSwipe = remember(slots.size, slotScope) { SlotSwipe(slots.size, slotScope) }
-        CompositionLocalProvider(LocalMenuTabsAbove provides tabsAbove, LocalMenuEditing provides state.editing, LocalSlotSwipe provides slotSwipe) {
+        CompositionLocalProvider(LocalMenuTabsAbove provides (tabsAbove || breadcrumb.isNotEmpty()), LocalMenuEditing provides state.editing, LocalSlotSwipe provides slotSwipe) {
             if (offMenuTab) {
                 MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {

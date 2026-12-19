@@ -49,8 +49,9 @@ internal fun OptionsBody(
     val listState = rememberLazyListState()
     val tapOpens = LocalNxTapOpens.current
     val editing = LocalMenuEditing.current
+    val topPad = if (LocalMenuTabsAbove.current) 0.dp else rootListTopPad(rowHeight)
     BoxWithConstraints(
-        modifier.fillMaxWidth().padding(start = NxOptionsSidePad, end = NxOptionsSidePad, top = rootListTopPad(rowHeight)),
+        modifier.fillMaxWidth().padding(start = NxOptionsSidePad, end = NxOptionsSidePad, top = topPad),
         contentAlignment = Alignment.TopCenter,
     ) {
         val sizes = nxTouchRowSizes(rowHeight, maxWidth, DESC_OF_LABEL)

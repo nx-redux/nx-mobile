@@ -50,3 +50,14 @@ fun menuTabsShown(state: MenuState, panelBeside: Boolean = true): Boolean {
     if (!panelBeside || state.stack.firstOrNull()?.kind != PageKind.Root) return false
     return state.stack.size == 1 || (state.stack.size == 2 && state.page.kind == PageKind.Options)
 }
+
+/**
+ * Breadcrumb segments for a whole-width in-game menu page under the game header (the stack titles after Root,
+ * e.g. ["Options", "Display"]). Empty on the root, when two panes are shown, and on Message / Adjust pages.
+ */
+fun menuBreadcrumb(state: MenuState, hasPanes: Boolean): List<String> {
+    if (hasPanes || state.stack.size <= 1) return emptyList()
+    val kind = state.page.kind
+    if (kind is PageKind.Adjust || kind == PageKind.Message) return emptyList()
+    return state.stack.drop(1).map { it.title }.filter { it.isNotEmpty() }
+}
