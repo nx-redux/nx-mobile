@@ -18,11 +18,11 @@ class InfoTogglesTest {
         assertEquals(allKeys.toSet(), InfoToggles.hiddenAfterExtraInfo(false, achievements = false))
     }
 
-    // Turning the onboarding's title row off or on changes only what the old Page title covered; the rest stays.
+    // Turning the onboarding's title row off or on changes only the page titles; other choices and default-off counts stay.
     @Test fun the_page_title_flip_keeps_other_choices() {
         val own = setOf(TitleKey(TitlePage.HOME, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE))
         assertEquals(own + InfoToggles.titleHiddenAfterPageTitle(false), InfoToggles.titleHiddenWithPageTitle(own, pageTitle = false))
-        assertEquals(own, InfoToggles.titleHiddenWithPageTitle(own + InfoToggles.titleHiddenAfterPageTitle(false), pageTitle = true))
+        assertEquals(own + InfoToggles.DEFAULT_TITLE_HIDDEN, InfoToggles.titleHiddenWithPageTitle(own + InfoToggles.titleHiddenAfterPageTitle(false), pageTitle = true))
     }
 
     @Test fun extra_info_hidden_hides_every_toggle() {
@@ -57,7 +57,7 @@ class InfoTogglesTest {
         all.forEach { assertEquals(it, TitleKey.fromStored(it.stored)) }
         assertEquals("TOOLS.COUNT", TitleKey(TitlePage.TOOLS, TitleElement.COUNT).stored)
         assertEquals(listOf("Console", "Name", "Count"), TitleElement.entries.map { it.label })
-        assertEquals(emptySet(), InfoToggles.titleHiddenAfterPageTitle(true))
+        assertEquals(InfoToggles.DEFAULT_TITLE_HIDDEN, InfoToggles.titleHiddenAfterPageTitle(true))
         // The old Page title hid a list's title and place and a tab Grid's name and count, never a game's name.
         assertEquals(
             all.toSet() - TitleKey(TitlePage.GAMES, TitleElement.NAME) - TitleKey(TitlePage.GAMES, TitleElement.CONSOLE) -
@@ -65,7 +65,12 @@ class InfoTogglesTest {
             InfoToggles.titleHiddenAfterPageTitle(false),
         )
         val s = FakeAppSettings()
-        assertTrue(s.titleHidden.isEmpty() && s.menuRecentIcon && s.menuSearchIcon)
+        assertEquals(InfoToggles.DEFAULT_TITLE_HIDDEN, s.titleHidden)
+        assertTrue(s.menuRecentIcon && s.menuSearchIcon)
+        assertFalse(s.titleShown(TitleKey(TitlePage.GAMES, TitleElement.COUNT)))
+        assertFalse(s.titleShown(TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)))
+        assertFalse(s.titleShown(TitleKey(TitlePage.COLLECTIONS, TitleElement.COUNT)))
+        assertFalse(s.titleShown(TitleKey(TitlePage.TOOLS, TitleElement.COUNT)))
         s.setTitleShown(TitleKey(TitlePage.TOOLS, TitleElement.NAME), false)
         assertFalse(s.titleShown(TitleKey(TitlePage.TOOLS, TitleElement.NAME)))
         assertTrue(s.titleShown(TitleKey(TitlePage.CONSOLES, TitleElement.NAME)))

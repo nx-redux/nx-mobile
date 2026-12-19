@@ -67,7 +67,7 @@ open class FakeAppSettings(
     override var infoHidden: Set<InfoKey> = emptySet()
     override var menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
     override var menuTabName = true
-    override var titleHidden: Set<TitleKey> = emptySet()
+    override var titleHidden: Set<TitleKey> = InfoToggles.DEFAULT_TITLE_HIDDEN
     override var menuRecentIcon = true
     override var menuSearchIcon = true
     override var gameListLayoutOptions = true
