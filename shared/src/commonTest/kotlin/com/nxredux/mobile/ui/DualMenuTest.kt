@@ -67,4 +67,28 @@ class DualMenuTest {
         assertEquals(TopContent.GameDetails(listed), DualMenu.top(home, 0, mostPlayed = listed))
         assertEquals(TopContent.Backdrop, DualMenu.top(home, 0))
     }
+
+    @Test fun browse_neighbors_returns_two_before_and_two_after_nearest_first() {
+        val entries = (0..6).map { i ->
+            Listed(system, GameEntry(ContentRef("r/g$i.rom"), "g$i.rom", "G$i", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/x"))
+        }
+        val games = Screen.Games(source, entries)
+        assertEquals(
+            listOf(entries[4], entries[2], entries[5], entries[1]),
+            DualMenu.browseNeighbors(games, 3, radius = 2),
+        )
+        assertEquals(
+            listOf(entries[1], entries[2]),
+            DualMenu.browseNeighbors(games, 0, radius = 2),
+        )
+        assertEquals(
+            listOf(entries[5], entries[4]),
+            DualMenu.browseNeighbors(games, 6, radius = 2),
+        )
+        // Filtered-out rows are skipped when counting 2 before and 2 after.
+        assertEquals(
+            listOf(entries[5], entries[2], entries[6], entries[1]),
+            DualMenu.browseNeighbors(games, 3, radius = 2) { it != entries[4] },
+        )
+    }
 }

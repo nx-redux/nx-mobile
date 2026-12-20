@@ -1,7 +1,12 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.scraper.ArtChain
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.settings.MenuStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -73,10 +78,11 @@ class ArtChoiceTest {
         assertNull(tileArt(0f, 0f, "h", true, "a"))   // a hero waits for the tile's shape
     }
 
-    @Test fun portrait_falls_back_to_2d_box_then_placeholder() {
+    @Test fun portrait_falls_back_to_2d_box_then_screenshot_then_placeholder() {
         assertEquals(TileArt("p", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, "s", "l", "h", "p", "b2", "shot"))
         assertEquals(TileArt("b2", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, "b2", "shot"))
-        assertNull(cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, null, "shot"))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, null, "shot"))
+        assertNull(cardArt(CarouselArt.PORTRAIT, "s", "l", "h", null, null, null))
     }
 
     @Test fun landscape_falls_back_to_hero_then_screenshot() {
@@ -94,10 +100,11 @@ class ArtChoiceTest {
         assertEquals(TileFit.CROP, cardArt(CarouselArt.LANDSCAPE, null, null, null, null, null, "shot")?.fit)
     }
 
-    @Test fun square_falls_back_to_screenshot() {
+    @Test fun square_falls_back_to_2d_box_then_screenshot() {
         assertEquals(TileArt("s", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", "l", "h", "p", "b2", "shot"))
-        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, null, "l", "h", "p", "b2", "shot"))
-        assertNull(cardArt(CarouselArt.SQUARE, null, "l", "h", "p", "b2", null))
+        assertEquals(TileArt("b2", TileFit.CROP), cardArt(CarouselArt.SQUARE, null, "l", "h", "p", "b2", "shot"))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, null, "l", "h", "p", null, "shot"))
+        assertNull(cardArt(CarouselArt.SQUARE, null, "l", "h", "p", null, null))
     }
 
     @Test fun cut_out_types_have_no_card() = assertNull(cardArt(CarouselArt.BOX3D, "s", "l", "h", "p", "b2", "shot"))
@@ -127,8 +134,43 @@ class ArtChoiceTest {
 
     // A card whose picture does not load falls to the next link of its chain, as a cut-out does.
     @Test fun a_card_whose_picture_failed_takes_the_next_link() {
-        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", null, null, null, null, "shot", failed = setOf("s")))
+        assertEquals(TileArt("b2", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", null, null, null, "b2", "shot", failed = setOf("s")))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.SQUARE, "s", null, null, null, "b2", "shot", failed = setOf("s", "b2")))
         assertEquals(TileArt("h", TileFit.CROP), cardArt(CarouselArt.LANDSCAPE, null, "l", "h", null, null, "shot", failed = setOf("l")))
+        assertEquals(TileArt("shot", TileFit.CROP), cardArt(CarouselArt.PORTRAIT, null, null, null, "p", "b2", "shot", failed = setOf("p", "b2")))
         assertNull(cardArt(CarouselArt.PORTRAIT, null, null, null, "p", "b2", null, failed = setOf("p", "b2")))
+    }
+
+    @Test fun browse_art_chains_match_each_layout() {
+        // Minimal and List without art need no artwork (details only).
+        assertEquals(emptyList(), styleBrowseChains(MenuStyle.MINIMAL, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.SQUARE, true))
+        assertEquals(emptyList(), styleBrowseChains(MenuStyle.LIST, GameListArt.NONE, GridArt.SQUARE, CarouselArt.SQUARE, true))
+        // List with background artwork only downloads screenshot (satisfied if hero already exists).
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO))),
+            styleBrowseChains(MenuStyle.LIST, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.SQUARE, true),
+        )
+        // Carousel with card art downloads only that card chain (no extra backdrop download).
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))),
+            styleBrowseChains(MenuStyle.CAROUSEL, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.SQUARE, backdrop = true),
+        )
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.PORTRAIT, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))),
+            styleBrowseChains(MenuStyle.CAROUSEL, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.PORTRAIT, backdrop = true),
+        )
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT))),
+            styleBrowseChains(MenuStyle.CAROUSEL, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.LANDSCAPE, backdrop = true),
+        )
+        // Grid follows square / landscape chains.
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))),
+            styleBrowseChains(MenuStyle.GRID, GameListArt.SCREENSHOT, GridArt.SQUARE, CarouselArt.BOX3D, backdrop = true),
+        )
+        assertEquals(
+            listOf(ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT))),
+            styleBrowseChains(MenuStyle.GRID, GameListArt.SCREENSHOT, GridArt.LANDSCAPE, CarouselArt.BOX3D, backdrop = true),
+        )
     }
 }

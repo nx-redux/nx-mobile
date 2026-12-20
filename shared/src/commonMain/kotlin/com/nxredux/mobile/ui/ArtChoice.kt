@@ -1,8 +1,17 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.scraper.ArtChain
+import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
+import com.nxredux.mobile.settings.SwitcherLayout
 
 /**
  * What a game's box slot draws: the 3D box art (or portrait art, drawn the same way: fitted whole over its shadow, as a
@@ -66,10 +75,10 @@ internal fun cutOutShown(
 }
 
 /**
- * A card [art] type's picture (a cut-out type has none: [cutOutShown]), or null for the placeholder: Square, then the
- * screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box. Landscape art is
- * [TileFit.HERO]; a hero, far wider than a Landscape card, is centre-cropped so both its ends lose the same.
- * [failed]: urls that did not load, skipped as [cutOutShown] skips them.
+ * A card [art] type's picture (a cut-out type has none: [cutOutShown]), or null for the placeholder: Square, then
+ * the 2D box, then the screenshot; Landscape, then the hero, then the screenshot; Portrait, then the 2D box, then the
+ * screenshot. Landscape art is [TileFit.HERO]; a hero, far wider than a Landscape card, is centre-cropped so both its
+ * ends lose the same. [failed]: urls that did not load, skipped as [cutOutShown] skips them.
  */
 internal fun cardArt(
     art: CarouselArt, square: String?, landscape: String?, hero: String?, portrait: String?, box2d: String?, screenshot: String?,
@@ -78,9 +87,9 @@ internal fun cardArt(
     fun crop(url: String?) = url?.takeIf { it !in failed }?.let { TileArt(it, TileFit.CROP) }
     fun wide(url: String?) = url?.takeIf { it !in failed }?.let { TileArt(it, TileFit.HERO) }
     return when (art) {
-        CarouselArt.SQUARE -> crop(square) ?: crop(screenshot)
+        CarouselArt.SQUARE -> crop(square) ?: crop(box2d) ?: crop(screenshot)
         CarouselArt.LANDSCAPE -> wide(landscape) ?: crop(hero) ?: crop(screenshot)
-        CarouselArt.PORTRAIT -> crop(portrait) ?: crop(box2d)
+        CarouselArt.PORTRAIT -> crop(portrait) ?: crop(box2d) ?: crop(screenshot)
         else -> null
     }
 }
@@ -177,3 +186,68 @@ internal fun tileArt(
 /** A Backdrop row's box: [cutOutShown] by the Art type ([BackdropGame.art]); [failed]: files that did not load. */
 internal fun backdropBoxShown(game: BackdropGame, failed: Set<String> = emptySet()): BoxShown =
     cutOutShown(game.art, game.boxartUrl, game.box2dUrl, game.wheelUrl, game.mixUrl, game.portraitUrl, failed)
+
+/**
+ * The artwork fallback chains relevant to the active [screen] and layout [settings] for background browse fetching:
+ * empty for layouts that draw no game artwork (Minimal, List with art off), so only game details are fetched there.
+ */
+internal fun browseArtChains(screen: Screen, settings: AppSettings): List<ArtChain> = when (screen) {
+    is Screen.Games -> styleBrowseChains(
+        settings.gameListStyle, settings.gameListArt, settings.gameListGridArt, settings.carouselArt, settings.gameListBackdrop,
+    )
+    is Screen.Systems -> styleBrowseChains(
+        MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME), settings.homeListArt, settings.homeGridArt,
+        settings.homeCarouselArt, settings.homeCarouselBackdrop,
+    )
+    is Screen.Switcher -> when (settings.switcherLayout) {
+        SwitcherLayout.LIST -> listOf(ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO)))
+        SwitcherLayout.FULL -> listOf(
+            boxBrowseChain(settings.boxKind),
+            ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO, ArtSlot.LANDSCAPE)),
+        )
+    }
+    else -> emptyList()
+}
+
+internal fun styleBrowseChains(
+    style: MenuStyle, listArt: GameListArt, gridArt: GridArt, carouselArt: CarouselArt, backdrop: Boolean,
+): List<ArtChain> = when (style) {
+    MenuStyle.MINIMAL -> emptyList()
+    MenuStyle.LIST -> listBrowseChains(listArt)
+    MenuStyle.GRID -> gridBrowseChains(gridArt)
+    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> carouselBrowseChains(carouselArt, backdrop)
+}
+
+internal fun listBrowseChains(art: GameListArt): List<ArtChain> = when (art) {
+    GameListArt.NONE -> emptyList()
+    GameListArt.SCREENSHOT -> listOf(ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO)))
+    GameListArt.BOX3D -> listOf(ArtChain(listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL, ArtSlot.SCREENSHOT)))
+    GameListArt.BOX2D -> listOf(ArtChain(listOf(ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.WHEEL, ArtSlot.SCREENSHOT)))
+    GameListArt.WHEEL -> listOf(ArtChain(listOf(ArtSlot.WHEEL, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+    GameListArt.MIX -> listOf(ArtChain(listOf(ArtSlot.MIX, ArtSlot.SCREENSHOT)))
+}
+
+internal fun gridBrowseChains(art: GridArt): List<ArtChain> = when (art) {
+    GridArt.SQUARE -> listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+    GridArt.LANDSCAPE -> listOf(ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT)))
+}
+
+internal fun carouselBrowseChains(art: CarouselArt, backdrop: Boolean): List<ArtChain> {
+    val main = when (art) {
+        CarouselArt.SQUARE -> ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
+        CarouselArt.PORTRAIT -> ArtChain(listOf(ArtSlot.PORTRAIT, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT))
+        CarouselArt.LANDSCAPE -> ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT))
+        CarouselArt.BOX3D -> ArtChain(listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+        CarouselArt.BOX2D -> ArtChain(listOf(ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+        CarouselArt.WHEEL -> ArtChain(listOf(ArtSlot.WHEEL, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.PORTRAIT))
+        CarouselArt.MIX -> ArtChain(listOf(ArtSlot.MIX, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.PORTRAIT))
+    }
+    val back = if (!art.card && backdrop) ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO, ArtSlot.LANDSCAPE)) else null
+    return listOfNotNull(main, back)
+}
+
+private fun boxBrowseChain(prefer: BackdropArt): ArtChain = when (prefer) {
+    BackdropArt.BOX3D -> ArtChain(listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+    BackdropArt.BOX2D -> ArtChain(listOf(ArtSlot.BOX_2D, ArtSlot.BOX_3D, ArtSlot.PORTRAIT, ArtSlot.WHEEL))
+    BackdropArt.WHEEL -> ArtChain(listOf(ArtSlot.WHEEL, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.PORTRAIT))
+}

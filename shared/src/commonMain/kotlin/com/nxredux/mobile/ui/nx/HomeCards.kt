@@ -66,9 +66,9 @@ internal fun tilePictures(row: MainRow, portrait: Boolean): HomePictures = when 
     else -> HomePictures(emptyList(), null)
 }
 
-/** [gamePictures] with [e]'s square art after the save frame [shot]: made for square tiles, where a screenshot is cropped. */
+/** [gamePictures] with [e]'s square art and 2D box art after the save frame [shot]: made for square tiles. */
 internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
-    HomePictures(listOfNotNull(shot, e.game.squareRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+    HomePictures(listOfNotNull(shot, e.game.squareRef?.value, e.game.box2dRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
 
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 

@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.gametime.FixedOffsetCalendar
+import com.nxredux.mobile.scraper.ArtChain
+import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.GameInfoFiles
 import com.nxredux.mobile.scraper.GameInfoStore
 import com.nxredux.mobile.scraper.GameMatch
@@ -59,8 +61,8 @@ class InfoFetcherTest {
         val fetcher = InfoFetcher(
             CoroutineScope(StandardTestDispatcher(scope.testScheduler)), store,
             lookup = { ref -> asked += ref.gamePath; answer(ref) },
-            wantsArt = { it.gamePath in artless },
-            fetchArt = { ref -> artAsked += ref.gamePath; artAnswer(ref) },
+            wantsArt = { ref, _ -> ref.gamePath in artless },
+            fetchArt = { ref, _ -> artAsked += ref.gamePath; artAnswer(ref) },
             enabled = { enabled }, runActive = { runActive }, quotaRead = { quota }, now = now,
             calendar = FixedOffsetCalendar(),
         ).also { f -> scope.backgroundScope.launch(StandardTestDispatcher(scope.testScheduler)) { f.fetched.collect { fetched += it } } }
@@ -179,7 +181,7 @@ class InfoFetcherTest {
         assertTrue(rig.asked.isEmpty())
         // Turned off during the rest: still nothing.
         rig.enabled = true
-        rig.fetcher.follow(game(1)); advanceTimeBy(300); rig.enabled = false; advanceUntilIdle()
+        rig.fetcher.follow(game(1)); advanceTimeBy(150); rig.enabled = false; advanceUntilIdle()
         assertTrue(rig.asked.isEmpty())
     }
 
@@ -188,7 +190,7 @@ class InfoFetcherTest {
         rig.fetcher.follow(game(1)); advanceUntilIdle()
         assertEquals("Blocks fall.", rig.store.read(game(1))?.synopsis)
         assertEquals("42", rig.store.read(game(1))?.ssId)
-        assertEquals(10 * HOUR + 600, rig.store.read(game(1))?.fetchedAt)   // stored when the rest ended
+        assertEquals(10 * HOUR + InfoFetcher.DEFAULT_REST_MS, rig.store.read(game(1))?.fetchedAt)   // stored when the rest ended
         assertEquals(listOf(game(1).gamePath), rig.fetched)
         rig.fetcher.follow(game(1)); advanceUntilIdle()
         assertEquals(1, rig.asked.size)   // stored: not asked again
@@ -221,13 +223,17 @@ class InfoFetcherTest {
         assertEquals(listOf(game(1).gamePath), rig.asked)
     }
 
-    // Art no source has (a game left partial) is not asked for on every highlight: once per game, then the info rule.
+    // When an art run finishes without ScreenScraper facts (e.g. SteamGridDB satisfied Square art), info lookup runs
+    // immediately; on a later highlight, neither art nor stored info is asked again.
     @Test fun the_art_run_is_made_once_per_game_then_the_info_rule_applies() = runTest {
         val rig = Rig(this)
         rig.artless += game(1).gamePath
-        rig.artAnswer = { QuietArt.DONE }   // finished without info (no ScreenScraper lookup: a local mix, another source)
+        rig.artAnswer = { QuietArt.DONE }   // finished without info (e.g. SteamGridDB-only art)
         rig.fetcher.follow(game(1)); advanceUntilIdle()
-        assertTrue(rig.fetched.isEmpty())
+        assertEquals(listOf(game(1).gamePath), rig.artAsked)
+        assertEquals(listOf(game(1).gamePath), rig.asked)
+        assertEquals("Blocks fall.", rig.store.read(game(1))?.synopsis)
+        assertEquals(listOf(game(1).gamePath), rig.fetched)
         rig.fetcher.follow(null); rig.fetcher.follow(game(1)); advanceUntilIdle()
         assertEquals(listOf(game(1).gamePath), rig.artAsked)
         assertEquals(listOf(game(1).gamePath), rig.asked)
@@ -300,6 +306,50 @@ class InfoFetcherTest {
             rig.fetcher.follow(g); advanceUntilIdle()
             assertEquals(n + 2, rig.artAsked.size)
         }
+    }
+
+    @Test fun idle_delay_is_300ms_and_queues_selected_then_four_neighbors() = runTest {
+        val rig = Rig(this)
+        val neighbors = listOf(game(6), game(4), game(7), game(3))
+        rig.fetcher.follow(game(5), neighbors)
+        advanceTimeBy(250)
+        assertTrue(rig.asked.isEmpty())
+        advanceTimeBy(50)
+        advanceUntilIdle()
+        assertEquals(
+            listOf(game(5), game(6), game(4), game(7), game(3)).map { it.gamePath },
+            rig.asked,
+        )
+    }
+
+    @Test fun neighbors_already_in_flight_or_queued_are_not_fetched_twice() = runTest {
+        val rig = Rig(this)
+        rig.answer = { delay(1_000); InfoResult.Found(SsGameInfo("Info", null, "1990", null, "en"), "1") }
+        // Idle on game 5 -> queues [5, 6, 4, 7, 3]; game 5 enters flight at t=300ms.
+        rig.fetcher.follow(game(5), listOf(game(6), game(4), game(7), game(3)))
+        advanceTimeBy(400)
+        assertTrue(rig.fetcher.isQueued(game(5).gamePath))
+        assertTrue(rig.fetcher.isQueued(game(6).gamePath))
+        // Move to game 6 while game 5 is still in flight -> window [6, 7, 5, 8, 4]; game 5 is in flight and must not be fetched twice.
+        rig.fetcher.follow(game(6), listOf(game(7), game(5), game(8), game(4)))
+        advanceUntilIdle()
+        assertEquals(
+            listOf(game(5), game(6), game(7), game(8), game(4)).map { it.gamePath },
+            rig.asked,
+        )
+        assertEquals(rig.asked.distinct(), rig.asked)
+    }
+
+    @Test fun switching_layout_chains_allows_fetching_new_art_for_same_game() = runTest {
+        val rig = Rig(this)
+        rig.artless += game(1).gamePath
+        val listShot = listOf(ArtChain(listOf(ArtSlot.SCREENSHOT)))
+        val square = listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+        rig.fetcher.follow(game(1), chains = listShot); advanceUntilIdle()
+        rig.fetcher.follow(game(1), chains = listShot); advanceUntilIdle()
+        assertEquals(1, rig.artAsked.size)
+        rig.fetcher.follow(game(1), chains = square); advanceUntilIdle()
+        assertEquals(2, rig.artAsked.size)
     }
 
     private companion object { const val HOUR = 3_600_000L }

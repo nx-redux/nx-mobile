@@ -133,3 +133,13 @@ object ArtFit {
 
 /** Where a written file came from (the written-art log's origin): the source id, its game id and its asset id. */
 data class ArtOrigin(val source: String, val gameId: String? = null, val assetId: String? = null)
+
+/**
+ * One artwork slot the active layout displays, with its ordered fallback slots ([slots], best first).
+ * [satisfiedBy]: any slot already on disk/index that also satisfies this display slot without downloading
+ * (e.g. a Hero already on file satisfies a List background that only downloads a Screenshot).
+ */
+data class ArtChain(
+    val slots: List<ArtSlot>,
+    val satisfiedBy: Set<ArtSlot> = emptySet(),
+)
