@@ -441,6 +441,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             refreshFrontendPages()
         }
 
+    /** A pad skin is drawn around the game (host-set): Screen Scaling and Overlay stay visible as unavailable with a note. */
+    var padSkinShown: Boolean = false
+        set(value) {
+            if (value == field) return
+            field = value
+            refreshFrontendPages()
+        }
+
     private var nds3dNow: Int? = null            // the DS 3D scale in use (null: unknown / not DS)
     private var nds3dSoftware = false            // the core renders in software: the 3D Resolution rows take no effect
     private var localWirelessNow: String? = null
@@ -915,9 +923,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     /**
-     * A on row [index] of the top page starts changing it with LEFT / RIGHT ([MenuState.editing]): an option row of
-     * segments or swatches, off the root, not a visual row (A adjusts it: its strip, in the panel in
-     * place) nor a Shortcuts row that binds.
+     * A on row [index] of the top page starts changing it with LEFT / RIGHT ([MenuState.editing]): a segmented option
+     * row, off the root, not a visual row (A adjusts it: its strip, in the panel in place) nor a Shortcuts row that binds.
      */
     private fun editsOnA(index: Int): Boolean {
         val row = state.page.rows.getOrNull(index) as? MenuRow.Option ?: return false
@@ -1616,7 +1623,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             val current = shaderValue(key) ?: return null
             return ShaderOptions.cycle(key, current, delta, presets, params)?.let { setFrontendValue(key, it) }
         }
-        if (key in layoutLocked) return null
+        if (key in layoutLocked || (padSkinShown && key in SKIN_UNAVAILABLE_DISPLAY)) return null
         if (softwareLocked(key)) return null
         if (optionFor(key)?.atLaunch == true) return null
         // An unset DS layout row (no stored value) cycles from its shown default, like frontendRow shows it.
@@ -1648,7 +1655,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The raw values a frontend or shader row offers, in [MenuRow.Option.choices]' order; null for an unknown key. */
     private fun settingValues(key: String): List<String>? = when {
         ShaderOptions.isShaderKey(key) -> ShaderOptions.choices(key, presets, params)
-        key in layoutLocked -> emptyList()
+        key in layoutLocked || (padSkinShown && key in SKIN_UNAVAILABLE_DISPLAY) -> emptyList()
         key == FrontendOptions.OVERLAY -> FrontendOptions.choices(key, overlays)
         else -> optionFor(key)?.values
     }
@@ -2005,7 +2012,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private fun frontendRow(o: FrontendOption): MenuRow.Option =
-        if (o.key in layoutLocked) {
+        if (padSkinShown && o.key == FrontendOptions.SCALING) {
+            MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, SCALING_SKIN_LINE, detail = SCALING_SKIN_INFO, enabled = false)
+        } else if (padSkinShown && o.key == FrontendOptions.OVERLAY) {
+            MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, OVERLAY_SKIN_LINE, detail = OVERLAY_SKIN_INFO, enabled = false)
+        } else if (o.key in layoutLocked) {
             MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, LAYOUT_SKIN_LINE, detail = LAYOUT_SKIN_INFO)
         } else if (softwareLocked(o.key)) {
             val value = ConsoleSettings.fitted(o, frontend[o.key] ?: o.default).second
@@ -2391,6 +2402,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val AT_LAUNCH_INFO = "The game reads this when it starts, so it can't change here. Set it for this game in " +
             "Game Settings (MENU on the game in the list), or for the console in Emulator Settings."
         const val LAYOUT_SKIN_INFO = "The pad skin lays the two screens out here.\nTurn Pad skin off to use this layout."
+        const val SCALING_SKIN_LINE = "Turn Pad skin off to change scaling"
+        const val SCALING_SKIN_INFO = "The pad skin sizes the screen to its frame.\nTurn Pad skin off in Appearance settings to change scaling."
+        const val OVERLAY_SKIN_LINE = "Turn Pad skin off to use overlays"
+        const val OVERLAY_SKIN_INFO = "The pad skin already frames the game.\nTurn Pad skin off in Appearance settings to use overlays."
+        private val SKIN_UNAVAILABLE_DISPLAY = setOf(FrontendOptions.SCALING, FrontendOptions.OVERLAY)
         private const val RESET_TEXT = "Progress since your last save will be lost."
         private const val QUIT_TEXT = "Save & Quit keeps your place for next time. Quit keeps the last resume point."
         private val PLACED_SCREENS_HIDE = setOf(FrontendOptions.OVERLAY, FrontendOptions.OFFSET_X, FrontendOptions.OFFSET_Y)

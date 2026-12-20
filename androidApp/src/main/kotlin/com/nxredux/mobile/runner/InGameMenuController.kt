@@ -110,17 +110,14 @@ internal class InGameMenuController(
     // NdsRenderer.APPLY_ON_RESTART values set in the menu: kept from the running core, shown and saved (next launch).
     private val pendingRestartOptions = mutableMapOf<String, String>()
 
-    /** Runs [block] on the open menu model, if any, and publishes its updated state. */
     fun updateModel(block: (InGameMenuModel) -> Unit) {
         menuModel?.let { block(it); menuState.value = it.state }
     }
 
-    /** Publishes current frontend options and overlays into [model]. */
     fun publishFrontend(model: InGameMenuModel) {
         model.setFrontend(host.frontendValues, renderer.overlayNames(), host.menuLocked(), host.gameTag, overlayAvailable = !renderer.ndsSplit)
     }
 
-    /** Publishes current shader values, preset names, and params into [model]. */
     fun publishShaders(model: InGameMenuModel) {
         model.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams)
     }
@@ -146,9 +143,8 @@ internal class InGameMenuController(
         val model = InGameMenuModel(
             gameTitle = intent.getStringExtra(EXTRA_TITLE) ?: "Paused",
             slotCount = SaveStates.SLOT_COUNT,
-            // The cached pointer. Only a menu opened before the launch's first read lands reads it here: a
-            // one-line file, and the model takes its slot only at construction.
-            initialSlot = (host.lastSlotCache ?: host.saveStates?.lastSlot()?.also { host.lastSlotCache = it } ?: 1) - 1,
+            // Cached from the post-first-frame warm-up; if still null, refreshSlots below moves to the real slot off-main.
+            initialSlot = (host.lastSlotCache ?: 1) - 1,
         ).also {
             it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
             it.dolphinPatchCodes = host.dolphinPatchCodes; it.launchNotes = host.launchNotes
@@ -160,6 +156,7 @@ internal class InGameMenuController(
             // the DS / 3DS layout rows a shown pad skin ignores here, shown unavailable; a controller hides the skin, so
             // with one the rows apply
             it.layoutLocked = lockedLayoutRows()
+            it.padSkinShown = padLayout.skinShown
             // netplay: the root is "Leave netplay?" only (a link session's: Continue / Disconnect / Quit); Continue / Quit
             // once the session has ended. An ended link session's game is a local one (netplayNow null): the normal root.
             if (host.netplayNow != null) {
@@ -181,12 +178,14 @@ internal class InGameMenuController(
             menuListingJob?.cancel()
             menuListingJob = lifecycleScope.launch {
                 val (found, presets) = withContext(Dispatchers.IO) {
-                    runCatching { Overlays.sets(host.privateRoot, tag) }.getOrNull() to runCatching { Shaders.presets(host.shaderRoots) }.getOrNull()
+                    runCatching { Overlays.sets(host.overlayRoots, tag) }.getOrNull() to runCatching { Shaders.presets(host.shaderRoots) }.getOrNull()
                 }
                 if (found != null && found != renderer.overlaySets) {
-                    // The shown overlay may have been added/removed on disk: re-resolve it against the new list.
                     renderer.overlaySets = found   // the Overlay value is unchanged (its default is None whatever the files)
-                    host.applyFrontend(host.frontendValues)
+                    // Only re-apply when an overlay is actually selected (avoids unnecessary relayout when Overlay is None).
+                    if (com.nxredux.mobile.options.FrontendSettings.parse(host.frontendValues).overlay != null) {
+                        host.applyFrontend(host.frontendValues)
+                    }
                     if (menuModel === model) updateModel(::publishFrontend)
                 }
                 if (presets != null && presets != renderer.presetNames) {
@@ -199,6 +198,7 @@ internal class InGameMenuController(
         publishFrontend(model)
         host.publishNds3d(model)
         publishShaders(model)
+        host.ensureCheatsLoaded()
         model.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected)
         model.setPatches(host.patchSet)
         // The core lists the patches once the game itself has booted, after the BIOS, and again for another disc.
@@ -219,7 +219,7 @@ internal class InGameMenuController(
         input.menuAxes.reset()
         input.menuHat.reset()
         input.stickRouter.onMenuToggled()
-        host.refreshSlots()
+        host.refreshSlots(if (host.lastSlotCache == null) { slot -> updateModel { it.showSlot(slot - 1) } } else null)
         input.releaseAllGameInput()
         host.pauseForMenu()   // the core, its sound, rumble and motion hold; the battery save is written
         // The accent and the Secondary accent, as the Settings pages; read on every open, so a change made since launch shows.
@@ -232,8 +232,11 @@ internal class InGameMenuController(
                 val hintGlyphs = remember(connected, host.padProfileRevision.value) {
                     if (connected) HintGlyphs.STANDARD else HintGlyphs.forPad(host.padProfile())
                 }
-                // Shortcuts' bind rows and Adjust buttons come and go with a controller (the on-screen pad binds nothing).
-                LaunchedEffect(connected) { menuModel?.let { it.setPadDrawn(padDrawn()); it.setControllerConnected(connected); menuState.value = it.state } }
+                // Controller connect/disconnect flips the pad skin, Adjust buttons, and bind rows live.
+                LaunchedEffect(connected) {
+                    onPadLayoutChanged()
+                    menuModel?.let { it.setControllerConnected(connected); menuState.value = it.state }
+                }
                 // In a pad skin's glass (here, not on the second display): laid out for the glass's shape, as the main menu
                 // in the skin (HandheldShell). The page title's gutter follows the app's: the narrow one in portrait; a
                 // clip-on controller's empty room below the game counts as a pad below.
@@ -387,6 +390,7 @@ internal class InGameMenuController(
     /** The pad came or went under the open menu (Touch Controls): the rows a skin leaves out or ignores, and Adjust buttons, follow it. */
     fun onPadLayoutChanged() = updateModel { model ->
         model.layoutLocked = lockedLayoutRows()
+        model.padSkinShown = padLayout.skinShown
         publishFrontend(model)
         model.setPadDrawn(padDrawn())
     }

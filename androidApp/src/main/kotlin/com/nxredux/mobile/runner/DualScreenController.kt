@@ -602,7 +602,11 @@ internal class DualScreenController(
             refreshDiscs()
         }
         panelWasShown = shown
-        if (shown) refreshDualPanel() else dualPanel.value = null
+        if (shown) {
+            owner.ensureCheatsLoaded()
+            if (owner.slotsUi.value.isEmpty()) owner.refreshSlots()
+            refreshDualPanel()
+        } else dualPanel.value = null
         syncPanelClock()
         owner.menu.placeMenu()   // an open menu follows the skin's bottom and top screens (a relayout, the board gone)
     }
@@ -827,11 +831,15 @@ internal class DualScreenController(
      * Sharpness), each as in effect now and applied through the in-game menu's own effects (a key the game's layout
      * holds is dimmed), and the shader in use, which opens the in-game menu's picker.
      */
+    /** Keys the dual-screen panel disables: locked options plus Screen Scaling while a pad skin owns the frame. */
+    private fun quickLocked(): Set<String> =
+        if (padLayout.skinShown) owner.menuLocked() + FrontendOptions.SCALING else owner.menuLocked()
+
     private fun quickSettings(): List<QuickSetting> = buildList {
         val audio = activity.getSystemService(AudioManager::class.java)
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         add(QuickSetting.Volume("Volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max))
-        val locked = owner.menuLocked()
+        val locked = quickLocked()
         for (key in listOf(FrontendOptions.SCALING, FrontendOptions.SHARPNESS)) {
             val o = FrontendOptions.table.firstOrNull { it.key == key } ?: continue
             val labels = o.valueLabels.ifEmpty { o.values.map { v -> v.lowercase().replaceFirstChar { it.uppercase() } } }
@@ -916,7 +924,7 @@ internal class DualScreenController(
                 refreshDualPanel()
             }
             // A held key never changes (a stale tap on its dimmed row).
-            is GamePanelEvent.SetQuick -> if (e.key !in owner.menuLocked()) {
+            is GamePanelEvent.SetQuick -> if (e.key !in quickLocked()) {
                 owner.menu.handle(MenuEffect.SetFrontend(e.key, e.value))
                 refreshDualPanel()
             }
@@ -1072,7 +1080,6 @@ internal class DualScreenController(
         }
     }
 
-    /** Stops second-screen tracking and cancels the panel clock after syncing. */
     fun onStop() {
         secondScreens.stop()
         syncDual()

@@ -587,7 +587,7 @@ internal class GameInputRouter(private val host: GameActivity) {
         if (repeat) return !wiiuHotkeys.consumes(button)
         val decision = wiiuHotkeys.onButton(button, down)
         when (val action = decision.action) {
-            is N3dsAction.CycleLayout -> if (!!DualScreen.layoutCycles(host.dual.dualMode)) {
+            is N3dsAction.CycleLayout -> if (DualScreen.layoutCycles(host.dual.dualMode)) {
                 setNdsKey(WiiuOptions.cycleLayout(host.frontendValues, host.isLandscape(), host.renderer.ndsControllerMode(), action.delta, host.windowShape().wide))
             }
             N3dsAction.SwapScreens -> swapWiiuScreens()

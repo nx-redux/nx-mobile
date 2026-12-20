@@ -208,9 +208,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
-        /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself. */
+        /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself (Scaling & Overlay stay shown unavailable). */
         private val SKIN_HIDDEN_OPTIONS = setOf(
-            com.nxredux.mobile.options.FrontendOptions.SCALING, com.nxredux.mobile.options.FrontendOptions.OVERLAY,
             com.nxredux.mobile.options.FrontendOptions.OFFSET_X, com.nxredux.mobile.options.FrontendOptions.OFFSET_Y,
             com.nxredux.mobile.options.FrontendOptions.PAD_LANDSCAPE_OPACITY,
             NdsOptions.LAYOUT_PORTRAIT, NdsOptions.LAYOUT_LANDSCAPE, NdsOptions.PIP_CORNER, NdsOptions.PIP_SIZE, NdsOptions.PIP_OPACITY,
@@ -423,8 +422,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private lateinit var dataRoot: File
     /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
     private var usingData = false
-    /** Overlays and shaders: app-private for good ([DataRoot.private]). */
-    override lateinit var privateRoot: File
+    /** Bundled overlays and shaders: app-private for good ([DataRoot.private]). */
+    private lateinit var privateRoot: File
+    override lateinit var overlayRoots: Overlays.Roots
         private set
     override lateinit var shaderRoots: Shaders.Roots
         private set
@@ -543,8 +543,16 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private var dolphinBuiltInPath: String? = null     // named after the ROM-cache copy Dolphin loads
     internal var cheatsLoad: Job? = null               // done once cheatSet holds the resolved (and saved-state-applied) set
         private set
+    private var pendingCheatsLoad: (() -> Job)? = null // deferred when no cheats are saved until menu or dual panel opens
     internal var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
         private set
+
+    /** Starts the deferred cheat scan (no saved active cheats at launch) once the in-game menu or dual panel needs it. */
+    internal fun ensureCheatsLoaded() {
+        val load = pendingCheatsLoad ?: return
+        pendingCheatsLoad = null
+        cheatsLoad = load()
+    }
 
     // ---- PS2 and GameCube / Wii patches ----
     internal var patchesSupported = false   // the panels' Patches tab; set at launch
@@ -1609,7 +1617,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         wii.onConfigurationChanged()
         wiiuMotion.onConfigurationChanged()
         if (retroView != null) {
-            // The overlay set follows the orientation (768p portrait, 720p landscape); the size change re-lays out.
+            // The overlay set follows the window's aspect ratio (768p 4:3 / portrait, 720p wide); the size change re-lays out.
             renderer.updateOverlay(FrontendSettings.parse(frontendValues))
             findViewById<FrameLayout>(R.id.gameContainer).post { renderer.relayoutFrontend() }
         }
@@ -1901,7 +1909,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      */
     internal fun menuLocked(): Set<String> {
         val noRewind = if (!canRewind) SpeedOptions.REWIND_KEYS else emptySet()
-        // A pad skin sets the screens' size and place: its scaling, offsets, overlay and screen layouts are not offered.
+        // A pad skin sizes and frames the screen: offsets, pad opacity, and DS layouts are hidden; Scaling & Overlay show unavailable.
         val skinned = if (padLayout.skinShown) SKIN_HIDDEN_OPTIONS else emptySet()
         return noRewind + skinned + when {
             wii.gameCube -> lockedOptions + WiiOptions.table.map { it.key }
@@ -2100,7 +2108,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    internal fun refreshSlots() = saves.refreshSlots()
+    internal fun refreshSlots(onLast: ((Int) -> Unit)? = null) = saves.refreshSlots(onLast)
 
     override fun saveToSlot(slot: Int) = saves.saveToSlot(slot)
 
@@ -2658,6 +2666,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override val netplay get() = game.netplay
         override val achievements get() = game.achievements
         override val focusPaused get() = game.focusPaused
+        override val gameReady get() = game.gameReady
+        override val menuOpen get() = game.menuOpen
         override val quitting get() = game.quitting
         override val isDolphin get() = game.isDolphin
         override val isDc get() = game.isDc
@@ -2667,6 +2677,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var usingData by game::usingData
         override var dataRoot by game::dataRoot
         override var privateRoot by game::privateRoot
+        override var overlayRoots by game::overlayRoots
         override var shaderRoots by game::shaderRoots
         override var paths by game::paths
         override var gameTag by game::gameTag
@@ -2706,6 +2717,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var cheatsFolder by game::cheatsFolder
         override var cheatSet by game::cheatSet
         override var cheatsLoad by game::cheatsLoad
+        override var pendingCheatsLoad by game::pendingCheatsLoad
         override var dolphinPlayerCheats by game::dolphinPlayerCheats
         override var dolphinSavedCheats by game::dolphinSavedCheats
         override var dolphinBuiltInPath by game::dolphinBuiltInPath
@@ -2746,6 +2758,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun sendSegaPad(setting: String) = game.sendSegaPad(setting)
         override fun offerLayoutTip() = game.offerLayoutTip()
         override fun ensureNotificationsView() = game.ensureNotificationsView()
+        override fun publishMenuFrontend() = game.publishMenuFrontend()
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)

@@ -2131,6 +2131,33 @@ class InGameMenuModelTest {
         assertEquals("Unavailable", m.optionRow(i).valueLabel)
     }
 
+    @Test fun scalingAndOverlayAreUnavailableWhileAPadSkinIsShown() {
+        val m = model().openFrontend(overlays = listOf("Aspect.png", "Native.png"))
+        m.padSkinShown = true
+        for ((label, expectedInfo) in listOf(
+            "Screen Scaling" to InGameMenuModel.SCALING_SKIN_LINE,
+            "Overlay" to InGameMenuModel.OVERLAY_SKIN_LINE,
+        )) {
+            val i = m.rowIndex(label)
+            val row = m.optionRow(i)
+            assertEquals("Unavailable", row.valueLabel, label)
+            assertEquals(expectedInfo, row.info, label)
+            assertFalse(row.enabled, label)
+            assertFalse(row.visual, label)
+            assertTrue(row.choices.isEmpty(), label)
+            m.select(i)
+            assertNull(m.press(NxButton.A), label)
+            assertNull(m.press(NxButton.RIGHT), label)
+            assertEquals(DISPLAY, m.state.page.kind, label)
+        }
+        m.padSkinShown = false
+        for (label in listOf("Screen Scaling", "Overlay")) {
+            val row = m.optionRow(m.rowIndex(label))
+            assertTrue(row.enabled, label)
+            assertTrue(row.visual, label)
+        }
+    }
+
     // The 3DS layout rows are not visual (Azahar draws the layout, so the paused frame can't show it): A does not open a strip,
     // and LEFT/RIGHT changes the row in place.
     @Test fun n3dsLayoutRowChangesInPlaceWithoutAnAdjustStrip() {

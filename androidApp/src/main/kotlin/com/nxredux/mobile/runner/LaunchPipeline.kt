@@ -6,7 +6,6 @@ import com.nxredux.mobile.layout.DeviceTraits
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.widget.FrameLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,6 +61,7 @@ import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.options.NdsOptions
 import com.nxredux.mobile.options.OverlayResolver
+import com.nxredux.mobile.options.OverlaySets
 import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.options.Ps2Options
@@ -158,6 +158,8 @@ internal interface LaunchHost : GameScreenHost {
     val netplay: NetplaySession?
     val achievements: AchievementsBridge?
     val focusPaused: Boolean
+    val gameReady: Boolean
+    val menuOpen: Boolean
     val isDolphin: Boolean
     val isDc: Boolean
     val isN3ds: Boolean
@@ -165,6 +167,7 @@ internal interface LaunchHost : GameScreenHost {
     var usingData: Boolean
     var dataRoot: File
     var privateRoot: File
+    var overlayRoots: Overlays.Roots
     var shaderRoots: Shaders.Roots
     var paths: NxPaths
     var gameTag: String
@@ -208,6 +211,7 @@ internal interface LaunchHost : GameScreenHost {
     var cheatsFolder: String
     var cheatSet: CheatSet
     var cheatsLoad: Job?
+    var pendingCheatsLoad: (() -> Job)?
     var dolphinPlayerCheats: CheatSet?
     var dolphinSavedCheats: List<String>
     var dolphinBuiltInPath: String?
@@ -252,6 +256,7 @@ internal interface LaunchHost : GameScreenHost {
     fun sendSegaPad(setting: String)
     fun offerLayoutTip()
     fun ensureNotificationsView()
+    fun publishMenuFrontend()
     fun publishMenuShaders()
     fun withMenu(block: (InGameMenuModel) -> Unit)
     fun publishNds3d(model: InGameMenuModel)
@@ -653,6 +658,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 }.onFailure { NxLog.w(TAG_LOG, "data root unavailable", it) }.getOrNull()
             } ?: return refuse("The game's storage could not be reached. Try again.")
             privateRoot = DataRoot.private(activity)
+            overlayRoots = Overlays.Roots.of(privateRoot, dataRoot)
             shaderRoots = Shaders.Roots.of(privateRoot, dataRoot)
             cheatsFolder = CheatFolders.primary(tag, romFileName)
             // The battery-save, clock and state names follow the handheld's save settings. The save setup waits
@@ -692,7 +698,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 DeviceTraits.gpu = AndroidDeviceInfo.gpu()
             }
             val store = CoreConfigStore(File(dataRoot, paths.consoleConfig), File(dataRoot, paths.gameConfig)).also { configStore = it }
-            val (resolved, storedMap) = withContext(Dispatchers.IO) {
+            val (resolvedPair, rawConfigs) = withContext(Dispatchers.IO) {
                 // fceumm's turbo default (Player 1): a cfg saved before it holds the old None as if picked ([FceummTurbo])
                 if (coreId == "fceumm") store.migrateFceummTurbo(fceummTurboSince())
                 val (console, perGame) = store.read()
@@ -704,8 +710,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     n3dsDownloadPlayConfigs(rowDefaults, console, perGame)
                 }
                 // The mapping reads both files: a game file without its own lines keeps the console's.
-                CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues) to ButtonMap.fromFiles(perGame, console, tag)
+                (CoreConfig.resolve(descriptorDefaults, consoleFile, gameFile, forcedOptions, hiddenValues) to ButtonMap.fromFiles(perGame, console, tag)) to (console to perGame)
             }
+            val (resolved, storedMap) = resolvedPair
+            val (rawConsole, rawGame) = rawConfigs
             configSource = resolved.source
             lockedOptions = resolved.locked
             storedValues = resolved.values
@@ -714,20 +722,21 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val savedCheats = CheatSet.savedFrom(resolved.values, resolved.source)
             if (descriptor?.patches == PatchSource.PS2_CARD && patchesSupported) {
                 // The retired Widescreen / No-Interlacing options' stored values: the resolve drops locked keys.
-                val raw = withContext(Dispatchers.IO) { store.read() }.let { (console, perGame) -> Ps2Patches.layered(console?.values, perGame?.values) }
+                val raw = Ps2Patches.layered(rawConsole?.values, rawGame?.values)
                 patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
             } else if (patchesSupported) {
                 patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
             }
             val dolphinContent = CompletableDeferred<String>()
-            // Off the critical path: the menu shows the set once it lands, the first-frame apply waits for it.
+            // Off the critical path: deferred when the game explicitly saved all cheats off (and no dual panel is up);
+            // when savedCheats is null, .cht files may still have cheatN_enable = true defaults to apply on first frame.
             val loadCheats = { lifecycleScope.launch {
                 val extensions = descriptor?.extensions.orEmpty()
                 val resolvedSet = withContext(Dispatchers.IO) {
-                    // PSP cheat files are named by serial ("[ULUS-10466]"), which the disc knows and the file name rarely does.
-                    val serial = if (descriptor?.id == "ppsspp" && PspSerial.readable(romFileName)) PspSerialReader.read(refs, content, romFileName) else null
-                    Cheats.resolve(CheatsRoot.of(host.activity), tag, romFileName, title, extensions, serial)
-                        .let { if (descriptor?.cheats == false) it.ramPatchesOnly() else it }   // its codes would do nothing
+                    Cheats.resolve(CheatsRoot.of(host.activity), tag, romFileName, title, extensions) {
+                        // PSP cheat files are named by serial ("[ULUS-10466]"), read only when Cheats/PSP has .cht files.
+                        if (descriptor?.id == "ppsspp" && PspSerial.readable(romFileName)) PspSerialReader.read(refs, content, romFileName) else null
+                    }.let { if (descriptor?.cheats == false) it.ramPatchesOnly() else it }   // its codes would do nothing
                 }
                 val combined = if (isDolphin) {
                     dolphinBuiltInPath = DolphinCheats.builtInFile(activity.filesDir.absolutePath, CoreRegistry.contentName(tag, dolphinContent.await()))
@@ -738,21 +747,34 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 } else resolvedSet
                 cheatSet = savedCheats?.let(combined::withSaved) ?: combined
                 publishCheats()
+                // A lazy load that finishes after first frame must stay in sync with the core.
+                if (gameReady && !quitting && cheatSet.hasEnabled()) retroView?.let(::applyCheats)
             } }
-            cheatsLoad = if (np != null) null else loadCheats()   // netplay: no cheats (a saved nx_cheats set included)
+            if (np == null) {
+                if (savedCheats != null && savedCheats.isEmpty() && !dual.panelShown()) {
+                    pendingCheatsLoad = loadCheats
+                } else {
+                    cheatsLoad = loadCheats()
+                }
+            }
             // netplay link: the cheats come once the session has ended and the game is a local one.
             if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheatsSupported = cheatsOk; loadCheats() }
             // Resolved and decoded before the view exists, so the first frame already has its overlay (the configured one;
             // with none stored the default is None).
             // A DS or Wii U game starts split (every layout draws its screens as regions), which shows no overlay: none is
             // preloaded, and it counts as split until its first frame says otherwise, so the configured one never flashes.
-            val landscape = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val shape = activity.windowShape()
+            val wide = OverlayResolver.preferWide(shape.widthPx, shape.heightPx)
             val ndsAtStart = NdsOptions.appliesTo(tag) || WiiuOptions.appliesTo(tag)
-            val (sets, preloaded) = withContext(Dispatchers.IO) {
-                val found = Overlays.sets(privateRoot, tag)
-                val overlay = FrontendSettings.parse(FrontendOptions.fromConfig(resolved.values)).overlay
-                val file = if (ndsAtStart) null else OverlayResolver.resolve(tag, found, overlay, landscape)
-                found to file?.let { f -> renderer.decodeOverlay(f)?.let { f.path to it } }
+            // Skip scanning overlay directories at launch: check & decode only the configured overlay (none by default);
+            // the full list is scanned asynchronously when the in-game menu opens.
+            val configuredOverlay = if (ndsAtStart) null else FrontendSettings.parse(FrontendOptions.fromConfig(resolved.values)).overlay
+            val (sets, preloaded) = if (configuredOverlay == null) {
+                OverlaySets() to null
+            } else withContext(Dispatchers.IO) {
+                val found = Overlays.setsForName(overlayRoots, tag, configuredOverlay)
+                val file = OverlayResolver.resolve(tag, found, configuredOverlay, wide)
+                found to file?.let(renderer::decodeOverlay)
             }
             renderer.overlaySets = sets
             renderer.overlayBitmap = preloaded
@@ -781,7 +803,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             buttonMap = storedMap
             val netplayPad = if (np != null) NetplayPads.forSession(tag, descriptor?.id, sessionPad) else null
             renderer.shaderValues = ShaderOptions.fromConfig(resolved.values)
-            renderer.presetNames = withContext(Dispatchers.IO) { Shaders.presets(shaderRoots) }
+            renderer.presetNames = emptyList()   // listed lazily when the in-game menu opens
             // 3DS with a second display: Azahar starts in the split's fixed layout, which replaces the rows' values below; launched
             // half-folded, its swap is pinned likewise ([DualScreen.n3dsForcedOptions]). The core never runs the user's swap
             // values then, so leaving split (or unfolding) puts back the stored ones. Not under netplay: a session changes no
@@ -972,7 +994,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // netplay, or a launch without save states: no save states, no auto-resume
             saves.open(if (cfg.np == null && canSaveStates) SaveStates(dataRoot, paths) else null)
             if (!settings.saveOnQuit) saves.unlinkAuto()
-            saves.refreshSlots()   // warm for the first menu open
+            // Single-screen launches defer scanning save-state slots until the in-game menu opens; dual-screen needs the strip now.
+            if (dual.panelShown()) saves.refreshSlots()
             cfg.np?.let { gameNetplay.prepareSaves(it, cfg.tag, cfg.romFileName, dataRoot, paths) }
             // netplay: on a copy the battery save is the session folder's (read only: writeBatterySave skips it), under the
             // default names (the folder is mobile's own), with no clock file.
@@ -1529,18 +1552,26 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // copy and swap rather than fail or read the tree mid-swap.
             if (ShaderOptions.preset(renderer.shaderValues) != null) cfg.shaderExtraction.join()
             renderer.applyShader(renderer.shaderValues)
-            // First run or after an update: the bundled sets may still be copying; pick them up once swapped in.
+            // First run or after an update: only re-check overlays if the bundled copy just swapped in while an
+            // overlay is selected (or the in-game menu is open); never walk the overlay/shader trees eagerly.
             lifecycleScope.launch {
                 val synced = cfg.extraction.await()
-                val found = withContext(Dispatchers.IO) { Overlays.sets(privateRoot, cfg.tag) }
-                // After a sync, re-apply even with the same names: an overlay decoded mid-swap may have failed.
-                if (synced || found != renderer.overlaySets) {
-                    renderer.overlaySets = found   // the Overlay value is unchanged (its default is None whatever the files)
+                if (!synced) return@launch
+                val active = FrontendSettings.parse(frontendValues).overlay
+                if (menuOpen) {
+                    val found = withContext(Dispatchers.IO) { Overlays.sets(overlayRoots, cfg.tag) }
+                    renderer.overlaySets = found
+                    applyFrontend(frontendValues)
+                    publishMenuFrontend()
+                } else if (active != null) {
+                    val found = withContext(Dispatchers.IO) { Overlays.setsForName(overlayRoots, cfg.tag, active) }
+                    renderer.overlaySets = found
                     applyFrontend(frontendValues)
                 }
             }
             lifecycleScope.launch {
                 cfg.shaderExtraction.join()
+                if (!menuOpen) return@launch
                 renderer.presetNames = withContext(Dispatchers.IO) { Shaders.presets(shaderRoots) }
                 publishMenuShaders()
             }
@@ -1627,6 +1658,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (patchesSupported) applyPatches(view)
             saves.resumeAtFirstFrame(view, dataRoot, paths)
             dropResumeCover(view)
+            // Single-screen launches warm the 9 save slots only after the first frame is on screen, never competing with ROM load.
+            if (!dual.panelShown() && saves.slotsUi.value.isEmpty()) saves.refreshSlots()
             // Cheats sit on top of the resumed state, as minarch applies them after load.
             cheatsLoad?.join()
             refreshDolphinCheats()
