@@ -376,20 +376,23 @@ class GridTilesTest {
         assertEquals(TileArt("h", TileFit.CROP), art(carded(shot = "shot", hero = "h"), CarouselArt.LANDSCAPE))
     }
 
-    // Square and Landscape fall to the real screenshot, never the landscape art held in its place or a hero kept as one.
+    // Square, Portrait and Landscape fall back to the real screenshot last, never the landscape art held in its place or a hero kept as one.
     @Test fun card_fallbacks_take_the_real_screenshot() {
+        assertEquals(TileArt("b2", TileFit.CROP), art(carded(shot = "shot", box2d = "b2", landscape = "l"), CarouselArt.SQUARE))
         assertEquals(TileArt("shot", TileFit.CROP), art(carded(shot = "shot", landscape = "l"), CarouselArt.SQUARE))
+        assertEquals(TileArt("shot", TileFit.CROP), art(carded(shot = "shot", landscape = "l"), CarouselArt.PORTRAIT))
         assertEquals(TileArt("shot", TileFit.CROP), art(carded(shot = "shot"), CarouselArt.LANDSCAPE))
         val heroAsShot = carded(shot = "hs", heroShot = true)
         assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), art(heroAsShot, CarouselArt.SQUARE))
+        assertEquals(TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP), art(heroAsShot, CarouselArt.PORTRAIT))
     }
 
     // No picture of the chain (or none that loads): the placeholder, the game's abstract picture, as every tile's last.
     @Test fun a_card_without_its_art_is_the_placeholder() {
         val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
-        assertEquals(abstract, art(carded(shot = "shot", landscape = "l"), CarouselArt.PORTRAIT))
+        assertEquals(abstract, art(carded(landscape = "l"), CarouselArt.PORTRAIT))
         assertEquals(abstract, art(carded(square = "sq"), CarouselArt.SQUARE, failed = setOf("sq")))
-        assertTrue(gameGridTiles(listOf(carded(shot = "shot", landscape = "l")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
+        assertTrue(gameGridTiles(listOf(carded(landscape = "l")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
         assertFalse(gameGridTiles(listOf(carded(portrait = "p")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
     }
 

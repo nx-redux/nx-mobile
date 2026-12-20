@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.SystemRows
+import com.nxredux.mobile.scraper.ArtChain
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.TopDetails
@@ -38,6 +39,8 @@ internal interface TopScreenHost {
     /** Home's Most played card's game ([HomeView.top]), whose details the card shows. */
     fun mostPlayed(): Listed?
     fun artworkRef(tag: String, g: GameEntry): LibraryGameRef
+    /** The artwork fallback chains relevant to the active layout on [screen]. */
+    fun browseArtChains(screen: Screen): List<ArtChain>
 }
 
 /**
@@ -59,6 +62,7 @@ internal class TopScreenController(
     /** Stored ScreenScraper info by game path, for the games highlighted so far ([followGameMeta]): a caption's genre and release. */
     val gameMeta: StateFlow<Map<String, StoredGameInfo>> = _gameMeta.asStateFlow()
     private var metaFor: String? = null   // the game path [followGameMeta] last followed
+    private var metaChains: List<ArtChain>? = null   // the layout chains [followGameMeta] last followed
 
     private val _topDetails = MutableStateFlow<TopDetails?>(null)
     /** The top screen's game details page ([followTopDetails]); null while the top screen shows no game. */
@@ -178,25 +182,36 @@ internal class TopScreenController(
     }
 
     /**
-     * The highlighted game's stored ScreenScraper info into [gameMeta], for its caption, and the info fetch on it
-     * ([InfoFetcher.follow]: a game rested on with none stored is looked up). On one screen or two: the game is the one
-     * the top screen's details would show ([DualMenu.top]).
+     * The highlighted game's stored ScreenScraper info into [gameMeta], for its caption, and the info/art fetch on it
+     * and its nearest 2 neighbors on each side ([InfoFetcher.follow]). On one screen or two: the game is the one
+     * the top screen's details would show ([DualMenu.top]). [force]: re-notify [InfoFetcher] even for the same game
+     * (e.g. after a layout change).
      */
-    fun followGameMeta() {
-        val entry = (DualMenu.top(screen.value, selection.value.index, host.mostPlayed()) as? TopContent.GameDetails)?.entry
+    fun followGameMeta(force: Boolean = false) {
+        val currentScreen = screen.value
+        val index = selection.value.index
+        val mostPlayed = host.mostPlayed()
+        val entry = (DualMenu.top(currentScreen, index, mostPlayed) as? TopContent.GameDetails)?.entry
         val rowInfo = entry?.let { SystemRows.info(it.game.ref.value) }
         if (entry != null && rowInfo != null) {
             val menuPath = entry.game.path
             if (menuPath !in _gameMeta.value) keepGameMeta(menuPath, rowInfo)
             metaFor = menuPath
+            metaChains = null
             host.infoFetcher()?.follow(null)
             return
         }
         val ref = entry?.let(::infoRef)
         val path = ref?.gamePath
-        if (path == metaFor) return
+        val chains = if (ref != null) host.browseArtChains(currentScreen) else null
+        if (!force && path == metaFor && chains == metaChains) return
         metaFor = path
-        host.infoFetcher()?.follow(ref)
+        metaChains = chains
+        val neighbors = if (ref != null) {
+            DualMenu.browseNeighbors(currentScreen, index, radius = BROWSE_NEIGHBOR_RADIUS, mostPlayed = mostPlayed) { infoRef(it) != null }
+                .mapNotNull(::infoRef)
+        } else emptyList()
+        host.infoFetcher()?.follow(ref, neighbors, chains)
         if (ref == null || path == null || path in _gameMeta.value) return
         scope.launch { host.gameInfoStore()?.read(ref)?.let { keepGameMeta(path, it) } }
     }
@@ -243,7 +258,7 @@ internal class TopScreenController(
     }
 
     /** Game info files may have changed on disk: every highlighted game's info is read again. */
-    fun forgetGameMeta() { _gameMeta.value = emptyMap(); metaFor = null }
+    fun forgetGameMeta() { _gameMeta.value = emptyMap(); metaFor = null; metaChains = null }
 
     /** [stale]'s stats (null: every target's) hold games that changed: computed again, shown in place meanwhile. */
     fun invalidateStats(stale: String?) {
@@ -257,3 +272,6 @@ internal class TopScreenController(
 
 /** The games whose stored info [TopScreenController.gameMeta] holds at most: the highlighted one and those lately browsed. */
 internal const val GAME_META_KEPT = 64
+
+/** Nearest neighbors before and after the highlighted game prefetched after it (2 before + 2 after = 4 extra, 5 total). */
+internal const val BROWSE_NEIGHBOR_RADIUS = 2

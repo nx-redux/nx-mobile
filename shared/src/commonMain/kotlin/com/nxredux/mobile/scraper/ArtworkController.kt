@@ -264,10 +264,15 @@ class ArtworkController(
     }
 
     /**
-     * [ref] lacks a box, a screenshot or its mix: the top screen's quiet fetch. A game lacking only SteamGridDB's kinds
-     * waits for Fetch missing details, so browsing never spends requests on them.
+     * Whether [ref] lacks art for the top screen's quiet browse fetch: with [chains] (the active layout's fallback
+     * chains), true only when at least one chain lacks a fetchable slot; without [chains] (legacy default), true when
+     * it lacks a box, screenshot or mix ([ArtHave.complete]).
      */
-    fun wantsArt(ref: LibraryGameRef): Boolean = fetchable(ref) && !ref.have.complete
+    fun wantsArt(ref: LibraryGameRef, chains: List<ArtChain>? = null): Boolean {
+        if (chains == null) return fetchable(ref) && !ref.have.complete
+        if (chains.isEmpty() || !fetchable(ref)) return false
+        return engine.wantsBrowseArt(ref, chains, picksSeen[ref.gamePath].orEmpty(), info?.knownSgdbNone(ref).orEmpty())
+    }
 
     /**
      * Running: appends the games not already queued. Paused: merges them in and resumes. Otherwise a new job. Before any
@@ -523,20 +528,34 @@ class ArtworkController(
     }
 
     /**
-     * The top screen's art fetch for [ref], lacking art ([wantsArt]): the single-game flow (only the slots it lacks, its
-     * info kept from ScreenScraper's same answer) with nothing shown, so outside [state], keep-alive and [busy]. See
-     * [QuietArt] for what it did; a library folder that can't be written is [QuietArt.DONE], as asking again would not
-     * help. ScreenScraper stopping in it throws its [SourceStop], no connection a [JobPause], as [lookupInfo] does. Under
-     * [singleLock] as [lookupInfo], the game read after its wait.
+     * The top screen's art fetch for [ref], lacking art ([wantsArt]): with [chains], only the active layout's relevant
+     * slots and fallback chains are fetched ([ScrapeEngine.scrapeBrowse]); without [chains], the legacy single-game
+     * flow runs. Outside [state], keep-alive and [busy]. ScreenScraper stopping throws [SourceStop], no connection a
+     * [JobPause], as [lookupInfo] does. Under [singleLock] as [lookupInfo], the game read after its wait.
      */
-    internal suspend fun fetchArtQuietly(ref: LibraryGameRef): QuietArt = withContext(work) {
+    internal suspend fun fetchArtQuietly(ref: LibraryGameRef, chains: List<ArtChain>? = null): QuietArt = withContext(work) {
         if (!available) return@withContext QuietArt.NOT_WANTED
+        if (chains != null && chains.isEmpty()) return@withContext QuietArt.NOT_WANTED
         singleLock.withLock {
             if (haltLock.withLock { lock.withLock { job != null || single != null } }) return@withLock QuietArt.BUSY
             singleRuns++
             refreshSharing()
             // Read after the wait: a user's fetch of this game that held the lock has written its art by now.
-            val now = host.libraryGames().firstOrNull { it.gamePath == ref.gamePath }?.takeIf(::wantsArt) ?: return@withLock QuietArt.NOT_WANTED
+            val now = host.libraryGames().firstOrNull { it.gamePath == ref.gamePath }
+                ?.takeIf { wantsArt(it, chains) } ?: return@withLock QuietArt.NOT_WANTED
+            if (chains != null) {
+                val res = try {
+                    engine.scrapeBrowse(now, chains).also { r ->
+                        r.quota?.let { q -> _state.update { it.copy(quota = q) } }
+                    }
+                } finally {
+                    withContext(NonCancellable) { for (src in engine.sources) src.endJob() }
+                    flushArt()
+                }
+                res.ssStop?.let { throw SourceStop(it) }
+                if (res.offline) throw JobPause(ScrapeEngine.NO_CONNECTION)
+                return@withLock if (res.ran) QuietArt.DONE else QuietArt.NOT_WANTED
+            }
             val one = ScrapeState(items = listOf(ScrapeItem(now.gamePath, now.tag, now.name)))
             // Not starting the sources: ScreenScraper's start reads the quota, a request beyond the lookup.
             val end = try {

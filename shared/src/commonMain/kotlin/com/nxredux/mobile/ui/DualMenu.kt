@@ -34,6 +34,52 @@ object DualMenu {
         screen is Screen.Switcher -> screen.entries.getOrNull(screen.index)?.let { TopContent.GameDetails(Listed(it.system, it.game)) } ?: TopContent.Backdrop
         else -> TopContent.Backdrop
     }
+
+    /**
+     * Up to [radius] games after and [radius] games before [index] on [screen] matching [include], ordered
+     * nearest-first (+1, -1, +2, -2, ...), for background prefetching queued after the selected game.
+     */
+    fun browseNeighbors(
+        screen: Screen, index: Int, radius: Int = 2, mostPlayed: Listed? = null, include: (Listed) -> Boolean = { true },
+    ): List<Listed> {
+        if (radius <= 0 || isKidsScreen(screen)) return emptyList()
+        fun gameAt(i: Int): Listed? = when (screen) {
+            is Screen.Games -> screen.entries.getOrNull(i)
+            is Screen.Systems -> when (val row = screen.rows.getOrNull(i)) {
+                is MainRow.Pin, is MainRow.Shelf, is MainRow.Continue -> row.listed()
+                MainRow.MostPlayedCard -> mostPlayed
+                else -> null
+            }
+            is Screen.Switcher -> screen.entries.getOrNull(i)?.let { Listed(it.system, it.game) }
+            else -> null
+        }
+        val count = when (screen) {
+            is Screen.Games -> screen.entries.size
+            is Screen.Systems -> screen.rows.size
+            is Screen.Switcher -> screen.entries.size
+            else -> 0
+        }
+        val center = if (screen is Screen.Switcher) screen.index else index
+        if (center !in 0 until count) return emptyList()
+        val after = ArrayList<Listed>(radius)
+        var i = center + 1
+        while (i < count && after.size < radius) {
+            gameAt(i)?.takeIf(include)?.let { after += it }
+            i++
+        }
+        val before = ArrayList<Listed>(radius)
+        i = center - 1
+        while (i >= 0 && before.size < radius) {
+            gameAt(i)?.takeIf(include)?.let { before += it }
+            i--
+        }
+        val out = ArrayList<Listed>(after.size + before.size)
+        for (k in 0 until maxOf(after.size, before.size)) {
+            after.getOrNull(k)?.let { out += it }
+            before.getOrNull(k)?.let { out += it }
+        }
+        return out
+    }
 }
 
 /**

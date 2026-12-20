@@ -24,6 +24,8 @@ class HomeCardsTest {
         assertEquals(listOf("frame.png", "sq.png", "shot.png", abstractArtFor(sq)), pin.urls)
         assertEquals("frame.png", pin.trimmed)
         assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), gameTilePictures(sq, null, portrait = true).urls)
+        val withBox2d = sq.copy(game = sq.game.copy(box2dRef = ContentRef("b2.png")))
+        assertEquals(listOf("sq.png", "b2.png", "shot.png", abstractArtFor(withBox2d)), gameTilePictures(withBox2d, null, portrait = true).urls)
         assertEquals(listOf("shot.png", abstractArtFor(game)), tilePictures(MainRow.Shelf(game, HomeShelf.NEW), portrait = false).urls)
     }
 

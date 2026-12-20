@@ -2118,6 +2118,107 @@ class ArtworkControllerTest {
         assertEquals(0, rig.http.count("jeuInfos"))
     }
 
+    @Test fun layout_scoped_browse_list_screenshot_downloads_only_screenshot_and_info() = runTest {
+        val sgHttp = FakeHttp()
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris), creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}))
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-3D" to "https://m/b3.png", "box-2D" to "https://m/b2.png", "wheel" to "https://m/w.png"))
+        rig.http.on("https://m/", OK_PNG)
+        val listShot = listOf(ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO)))
+        assertTrue(rig.controller.wantsArt(tetris, listShot))
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, listShot))
+        assertEquals(1, rig.http.count("jeuInfos"))
+        assertEquals(1, rig.http.count("https://m/s.png"))
+        assertEquals(0, rig.http.count("https://m/b3.png"))
+        assertEquals(0, rig.http.count("https://m/b2.png"))
+        assertEquals(0, rig.http.count("https://m/w.png"))
+        assertEquals(0, sgHttp.count("steamgriddb.com"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
+        assertEquals("Blocks fall.", rig.controller.info!!.read(tetris)?.synopsis)
+    }
+
+    @Test fun layout_scoped_browse_minimal_downloads_no_artwork() = runTest {
+        val rig = Rig(this, listOf(tetris))
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png"))
+        rig.http.on("https://m/", OK_PNG)
+        assertFalse(rig.controller.wantsArt(tetris, emptyList()))
+        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris, emptyList()))
+        assertEquals(0, rig.http.count("jeuInfos"))
+        assertEquals(0, rig.http.count("https://m/"))
+    }
+
+    @Test fun layout_scoped_browse_square_uses_steamgriddb_first_and_skips_screenscraper() = runTest {
+        val sgHttp = FakeHttp()
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris), creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}))
+        sgHttp.on("search/autocomplete", HttpResult(200, """{"success":true,"data":[{"id":7,"name":"Tetris","verified":true}]}""".encodeToByteArray()))
+        sgHttp.on("dimensions=512x512", HttpResult(200, """{"success":true,"data":[{"id":101,"url":"https://sg/sq.png","width":512,"height":512,"mime":"image/png"}]}""".encodeToByteArray()))
+        rig.http.on("https://sg/sq.png", OK_PNG)
+        rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b2.png"))
+        val squareChain = listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+        assertTrue(rig.controller.wantsArt(tetris, squareChain))
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, squareChain))
+        assertEquals(1, rig.http.count("https://sg/sq.png"))
+        assertEquals(0, rig.http.count("jeuInfos"))
+        assertEquals(0, rig.http.count("https://m/b2.png"))
+        assertEquals(0, rig.http.count("https://m/s.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/square/Tetris.png"))
+    }
+
+    @Test fun layout_scoped_browse_square_and_portrait_fallback_to_2d_box_then_screenshot() = runTest {
+        val sgHttp = FakeHttp()
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris, zelda), creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}))
+        sgHttp.on("search/autocomplete", HttpResult(200, """{"success":true,"data":[]}""".encodeToByteArray()))
+        rig.http.on("romnom=Tetris.gb", withInfo("box-2D" to "https://m/b2.png", "ss" to "https://m/s.png"))
+        rig.http.on("romnom=Zelda.gb", withInfo("ss" to "https://m/zs.png"))
+        rig.http.on("https://m/", OK_PNG)
+
+        // Square missing on SteamGridDB -> falls back to 2D box art only (not screenshot).
+        val squareChain = listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, squareChain))
+        assertEquals(1, rig.http.count("https://m/b2.png"))
+        assertEquals(0, rig.http.count("https://m/s.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
+        assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
+
+        // Portrait missing on SteamGridDB and no 2D box -> falls back to screenshot (last option) in one ScreenScraper lookup.
+        val portraitChain = listOf(ArtChain(listOf(ArtSlot.PORTRAIT, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(zelda, portraitChain))
+        assertEquals(1, rig.http.count("romnom=Zelda.gb"))
+        assertEquals(1, rig.http.count("https://m/zs.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Zelda.png"))
+    }
+
+    @Test fun layout_scoped_browse_landscape_tries_steamgriddb_landscape_then_hero_then_screenscraper() = runTest {
+        val sgHttp = FakeHttp()
+        val creds = FakeCredentials().apply { sgdbKey = "KEY" }
+        val rig = Rig(this, listOf(tetris, zelda), creds, more = listOf(SteamGridDbSource(sgHttp, { creds.sgdbKey }, { 0L }) {}))
+        sgHttp.on("search/autocomplete/Tetris", HttpResult(200, """{"success":true,"data":[{"id":7,"name":"Tetris","verified":true}]}""".encodeToByteArray()))
+        sgHttp.on("grids/game/7?dimensions=920x430", HttpResult(200, """{"success":true,"data":[]}""".encodeToByteArray()))
+        sgHttp.on("heroes/game/7", HttpResult(200, """{"success":true,"data":[{"id":201,"url":"https://sg/hero.png","width":1920,"height":620,"mime":"image/png"}]}""".encodeToByteArray()))
+        sgHttp.on("search/autocomplete/Zelda", HttpResult(200, """{"success":true,"data":[]}""".encodeToByteArray()))
+        rig.http.on("https://sg/hero.png", OK_PNG)
+        rig.http.on("romnom=Zelda.gb", withInfo("ss" to "https://m/zs.png"))
+        rig.http.on("https://m/zs.png", OK_PNG)
+
+        val landscapeChain = listOf(ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT)))
+        // Tetris: SteamGridDB landscape missing -> SteamGridDB hero succeeds -> ScreenScraper never called!
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, landscapeChain))
+        assertEquals(1, sgHttp.count("search/autocomplete/Tetris"))   // cached across landscape -> hero fallback
+        assertEquals(1, rig.http.count("https://sg/hero.png"))
+        assertEquals(0, rig.http.count("romnom=Tetris.gb"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.png"))
+
+        // Zelda: SteamGridDB has neither landscape nor hero -> falls back to ScreenScraper screenshot!
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(zelda, landscapeChain))
+        assertEquals(1, rig.http.count("romnom=Zelda.gb"))
+        assertEquals(1, rig.http.count("https://m/zs.png"))
+        assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Zelda.png"))
+    }
+
     // "Which game is this?", quiet matches and per-kind delete.
 
     /** A rig with SteamGridDB itself on [sgHttp] (ScreenScraper off), its key [key]. */

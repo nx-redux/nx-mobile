@@ -860,6 +860,7 @@ class AppState(
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
             override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
+            override fun browseArtChains(screen: Screen) = browseArtChains(screen, deps.settings)
         },
     )
     /** The top screen's game details page; null while the top screen shows no game. */
@@ -4365,7 +4366,7 @@ class AppState(
         val store = gameInfoStore ?: return@let null
         InfoFetcher(
             scope, store, lookup = c::lookupInfo, wantsArt = c::wantsArt, fetchArt = c::fetchArtQuietly,
-            enabled = { deps.settings.fetchGameInfo && c.ssAvailable }, runActive = { c.busy },
+            enabled = { deps.settings.fetchGameInfo && c.available }, runActive = { c.busy },
             quotaRead = { c.ssQuotaRead }, now = ::clockNow, calendar = deps.calendar,
         ).also { f -> scope.launch { f.fetched.collect { topScreen.showFetchedInfo(it) } } }
     }
@@ -4415,7 +4416,10 @@ class AppState(
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
     private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
-    private fun syncArtLayout() { _artLayout.value = artLayoutNow() }
+    private fun syncArtLayout() {
+        _artLayout.value = artLayoutNow()
+        topScreen.followGameMeta(force = true)
+    }
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
 
