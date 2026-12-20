@@ -9,6 +9,7 @@ import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GameRumble
+import com.nxredux.mobile.settings.InfoToggles
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.PadVibration
@@ -400,7 +401,7 @@ internal class SettingsController(
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
             s.menuTabName = true
             s.infoHidden = emptySet()
-            s.titleHidden = emptySet()
+            s.titleHidden = InfoToggles.DEFAULT_TITLE_HIDDEN
             s.menuRecentIcon = true; s.menuSearchIcon = true
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true

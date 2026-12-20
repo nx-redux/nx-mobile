@@ -21,15 +21,10 @@ internal fun appearanceResetScope(padShown: Boolean): String =
     if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Unselected art and Button layout"
     else "Accent, Secondary accent and Unselected art"
 
-/** Reset to defaults' line on each page that has one, and the fuller text behind its info icon. */
-private fun resetText(section: SettingsSection?, scope: String?): SettingText = when (section) {
-    SettingsSection.APPEARANCE -> SettingText("Resets every setting on this page", "Put ${scope ?: appearanceResetScope(true)} back")
-    SettingsSection.MAIN_MENU -> SettingText("Resets every setting on this page", "Put every Layouts page, its Info groups included, back to its defaults")
-    SettingsSection.CONTROLS -> SettingText("Resets every setting on this page", "Put Pad vibration and Game rumble back to their defaults")
-    SettingsSection.SHORTCUTS -> SettingText("Sets every shortcut to None", "Unbind every action and take both touch buttons off the pad")
-    SettingsSection.TURBO -> SettingText("Resets every setting on this page", "Unbind every turbo shortcut and put Hold Turbo Button, Turbo Period and Turbo Duty Cycle back to their defaults")
-    SettingsSection.SYSTEM_BUTTONS -> SettingText("Back to this controller's own buttons", "SELECT, START and MENU go back to the buttons that send them; other controllers keep theirs")
-    else -> SettingText("Put this page back to its defaults")
+/** Reset buttons explain their scope in the confirmation dialog, so the row carries no extra info text. */
+private fun resetText(section: SettingsSection?): SettingText = when (section) {
+    SettingsSection.SYSTEM_BUTTONS -> SettingText("Back to this controller's own buttons")
+    else -> SettingText("")
 }
 
 /**
@@ -142,7 +137,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "their white outline, as the built-in apps. Original: their own colours, the selected one ringed in the accent. " +
             "Y in Apps → App Drawer switches it too.",
     )
-    SettingsKind.RESET_DEFAULTS -> resetText(section, row.note)
+    SettingsKind.RESET_DEFAULTS -> resetText(section)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
     SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")

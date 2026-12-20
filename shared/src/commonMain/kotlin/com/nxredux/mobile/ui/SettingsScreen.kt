@@ -135,6 +135,9 @@ private fun SettingsTouchPage(
                     header = when {
                         screen.banner != null -> ({ NxBanner(screen.banner) })
                         screen.details.isNotEmpty() -> ({ SettingsDetailLines(screen.details) })
+                        screen.section in BIND_PAGES && screen.rows.any { it.kind == SettingsKind.SHORTCUT_BIND } -> ({
+                            SettingsDetailLines(listOf("Press A to bind, X to clear"))
+                        })
                         else -> null
                     },
                 )
@@ -233,6 +236,7 @@ internal fun settingsTouchRow(row: SettingsRow, choices: SettingChoices?, sectio
         segmented = row.kind in SEGMENTED_KINDS,
         warning = row.warning,
         button = "Rescan".takeIf { row.kind == SettingsKind.RESCAN },   // Library's counts row: the button on their right
+        pillButton = row.kind == SettingsKind.RESET_DEFAULTS || row.kind == SettingsKind.BUTTON_LAYOUT_RESET,
         action = settingsRowAction(row, section),
         swatches = when (row.kind) {   // the accents: a circle per colour
             SettingsKind.ACCENT -> AccentPreset.entries.map { it.argb }

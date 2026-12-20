@@ -271,13 +271,31 @@ class AppStateTest {
 
     private fun menuKinds(state: AppState) = state.screen.value.contextMenu?.items?.map { it.kind } ?: emptyList()
 
+    /** Steps an already-open context menu (across tabs when tabbed) to [kind] and presses A. */
+    private fun pickOpenMenu(state: AppState, kind: ContextKind) {
+        val menu = assertNotNull(state.screen.value.contextMenu)
+        val at = menu.items.indexOfFirst { it.kind == kind }
+        assertTrue(at >= 0, "no $kind in ${menu.items.map { it.kind }}")
+        val tabs = contextMenuTabs(menu.items)
+        if (tabs.size > 1) {
+            val targetTab = tabs.indexOfFirst { at in it.indices }
+            val startTab = tabs.indexOfFirst { menu.index in it.indices }.coerceAtLeast(0)
+            repeat((targetTab - startTab + tabs.size) % tabs.size) { state.onButton(NxButton.RIGHT) }
+            val inTab = tabs[targetTab].indices
+            val startLocal = inTab.indexOf(state.screen.value.contextMenu!!.index)
+            val targetLocal = inTab.indexOf(at)
+            repeat((targetLocal - startLocal + inTab.size) % inTab.size) { state.onButton(NxButton.DOWN) }
+        } else {
+            val start = menu.index
+            repeat((at - start + menu.items.size) % menu.items.size) { state.onButton(NxButton.DOWN) }
+        }
+        state.onButton(NxButton.A)
+    }
+
     /** Opens the context menu on the highlighted row and presses A on [kind]. */
     private fun choose(state: AppState, kind: ContextKind) {
         state.onButton(NxButton.MENU)
-        val kinds = menuKinds(state)
-        val at = kinds.indexOf(kind); assertTrue(at >= 0, "no $kind in $kinds")
-        repeat(at) { state.onButton(NxButton.DOWN) }
-        state.onButton(NxButton.A)
+        pickOpenMenu(state, kind)
     }
 
     /** Tools -> Settings -> Library -> Unassigned games: a list the main menu does not carry. */
@@ -895,7 +913,7 @@ class AppStateTest {
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue
         assertEquals(OnboardingStep.ACCENT, step(state))
         assertEquals(true, settings.padSkin); assertEquals(PadTheme.NX_OBSIDIAN, settings.padTheme)
-        assertEquals(emptySet(), settings.titleHidden); assertTrue(settings.menuTabName)   // left as they were
+        assertEquals(com.nxredux.mobile.settings.InfoToggles.DEFAULT_TITLE_HIDDEN, settings.titleHidden); assertTrue(settings.menuTabName)   // left as they were
         for ((_, c) in tabs) assertEquals(MenuStyle.LIST, MenuStyles.styleOf(settings.menuStyles, c))
         assertEquals(MenuStyle.BACKDROP, MenuStyles.drawnGameListStyle(settings.gameListStyle, settings.carouselArt))
     }
@@ -1755,7 +1773,8 @@ class AppStateTest {
         state.load(); advanceUntilIdle()
         state.selectHome { it is MainRow.Continue }
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.PIN), menuKinds(state))
+        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.PIN), menuKinds(state).take(2))
+        assertTrue(ContextKind.GAME_SETTINGS in menuKinds(state))
         state.onButton(NxButton.A); advanceUntilIdle()
         assertNull(runner.launched.single().resumeSlot)
     }
@@ -1778,7 +1797,9 @@ class AppStateTest {
             return menuKinds(state)
         }
         for (configure in listOf<MemorySettings.() -> Unit>({}, { menuButtonHints = false }, { menuButtonHints = true }, { showNetplayHint = false })) {
-            assertEquals(listOf(ContextKind.NETPLAY, ContextKind.PIN), homeMenu(configure))
+            val kinds = homeMenu(configure)
+            assertEquals(listOf(ContextKind.NETPLAY, ContextKind.PIN), kinds.take(2))
+            assertEquals(1, kinds.count { it == ContextKind.NETPLAY })
         }
     }
 
@@ -3531,7 +3552,7 @@ class AppStateTest {
         assertEquals(listOf("thing"), games.games.map { it.shownName })
     }
 
-    @Test fun a_two_column_collection_picker_steps_across_with_left_and_right() = runTest {
+    @Test fun context_menu_tabs_switch_with_left_right_and_shoulders_and_submenus_stay_one_column() = runTest {
         val names = (1..9).map { "C$it" }
         val src = FakeRomsSource(
             dirs = mapOf(
@@ -3546,19 +3567,23 @@ class AppStateTest {
         state.load()
         state.selectTab(assertIs<Screen.Systems>(state.screen.value).tabs.indexOfFirst { it.category == MenuCategory.CONSOLES })
         state.select(0); state.onButton(NxButton.A)
+        state.onButton(NxButton.MENU)
+        val menu = assertNotNull(assertIs<Screen.Games>(state.screen.value).menu)
+        val tabs = contextMenuTabs(menu.items)
+        assertEquals(listOf("Quick", "More"), tabs.map { it.label })
+        assertEquals(tabs[0].indices.first(), menu.index)
+        state.onButton(NxButton.UP)
+        assertEquals(tabs[0].indices.last(), assertIs<Screen.Games>(state.screen.value).menu!!.index)   // UP loops within Quick
+        state.onButton(NxButton.R1)
+        assertEquals(tabs[1].indices.first(), assertIs<Screen.Games>(state.screen.value).menu!!.index)  // R1 switches to More
+        state.onButton(NxButton.LEFT)
+        assertEquals(tabs[0].indices.first(), assertIs<Screen.Games>(state.screen.value).menu!!.index)  // LEFT returns to Quick
+        state.onButton(NxButton.B)
         choose(state, ContextKind.ADD_TO_COLLECTION)
         fun sub() = assertIs<Screen.Games>(state.screen.value).menu!!.sub!!
         assertTrue(sub().values.size in 9..16, "picker: ${sub().values.size}")
         state.onButton(NxButton.RIGHT)
-        assertEquals(0, sub().index)                 // one column: LEFT/RIGHT do nothing
-        state.onMenuLayout(2)
-        val perColumn = (sub().values.size + 1) / 2   // the columns balance ([menuColumnRows])
-        state.onButton(NxButton.RIGHT)
-        assertEquals(perColumn, sub().index)
-        state.onButton(NxButton.UP)
-        assertEquals(perColumn - 1, sub().index)     // the right column's top: on to the left column's foot
-        state.onButton(NxButton.DOWN); state.onButton(NxButton.LEFT)
-        assertEquals(0, sub().index)
+        assertEquals(0, sub().index)                 // single-column drawer submenu: LEFT/RIGHT do nothing
         repeat(20) { state.onButton(NxButton.DOWN) }
         assertEquals(20 % sub().values.size, sub().index)   // DOWN loops round the picker
     }
@@ -6511,7 +6536,7 @@ class AppStateTest {
         settings.showToolsTab = false
         assertEquals(listOf("Visible", "App icons"), state.openLayoutsPage(SettingsSection.LAYOUT_TOOLS).map { it.label })
         settings.showGamesTab = false
-        assertEquals(listOf("Visible" to "Hide", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
+        assertEquals(listOf("Visible" to "Hide", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Hide", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label to it.secondary })
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals("Also every console's and collection's game list.", page.banner)
@@ -6818,10 +6843,10 @@ class AppStateTest {
         )
         fun group(section: SettingsSection) = state.openLayoutsPage(section).map { it.label to it.secondary }
         assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Page title" to null, "Console" to "Show", "Name" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show", "Stats" to "Show"), group(SettingsSection.LAYOUT_HOME))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "Background" to settings.consoleArt.label, "Page title" to null, "Name" to "Show", "Count" to "Show"), group(SettingsSection.LAYOUT_CONSOLES))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Show"), group(SettingsSection.LAYOUT_COLLECTIONS))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Original"), group(SettingsSection.LAYOUT_TOOLS))
-        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "List art" to "Screenshot", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"), group(SettingsSection.LAYOUT_GAMES_TAB))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "Background" to settings.consoleArt.label, "Page title" to null, "Name" to "Show", "Count" to "Hide"), group(SettingsSection.LAYOUT_CONSOLES))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Hide"), group(SettingsSection.LAYOUT_COLLECTIONS))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "Page title" to null, "Name" to "Show", "Count" to "Hide", "App icons" to "Original"), group(SettingsSection.LAYOUT_TOOLS))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "List", "List" to null, "List art" to "Screenshot", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Hide", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"), group(SettingsSection.LAYOUT_GAMES_TAB))
         assertEquals(
             listOf("Tabs" to "Show", "Tab name" to "Show", "Recent icon" to "Show", "Search icon" to "Show", "Layout icon" to "Show", "Details icon" to "Show"),
             group(SettingsSection.LAYOUT_TOP_ROW),
@@ -11313,8 +11338,9 @@ class AppStateTest {
 
     @Test fun menu_offers_hidden_tabs_after_the_items_own() = runTest {
         val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
-        state.select(0); state.onButton(NxButton.MENU)                        // Continue: Pin, then the hidden tab
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES), menuKinds(state))
+        state.select(0); state.onButton(NxButton.MENU)                        // Continue: game items, then the hidden tab
+        assertEquals(ContextKind.PIN, menuKinds(state).first())
+        assertEquals(ContextKind.OPEN_CONSOLES, menuKinds(state).last())
         state.onButton(NxButton.B)
         choose(state, ContextKind.OPEN_CONSOLES)
         assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).also { assertTrue(it.pushed) }.category)
@@ -11335,7 +11361,7 @@ class AppStateTest {
         state.topScreenAction = { ran += it; null }
         state.onScreenApps("Video", null)
         state.select(0); state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state))
+        assertEquals(listOf(ContextKind.OPEN_CONSOLES, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.CLOSE_TOP_APP), menuKinds(state).takeLast(3))
         val menu = assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
         assertEquals(listOf("Move Video to bottom screen", "Close Video"), menu.items.takeLast(2).map { it.label })
         state.onButton(NxButton.B)
@@ -11344,7 +11370,7 @@ class AppStateTest {
         assertNull(assertIs<Screen.Systems>(state.screen.value).menu)
         state.onScreenApps(null, null)
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES), menuKinds(state))
+        assertEquals(ContextKind.OPEN_CONSOLES, menuKinds(state).last())
         state.onButton(NxButton.B)
         state.onScreenApps("Video", null)
         state.selectTab(1); state.gamesTab()                                  // the Games tab: its game's menu ends with them too
@@ -11383,7 +11409,7 @@ class AppStateTest {
         val state = hiddenTabsState(MenuCategory.CONSOLES, data = FakeUserData(recents = listOf(Recent(tetris))))
         state.onScreenApps(null, "Racer")
         state.select(0); state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_CONSOLES, ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state))
+        assertEquals(listOf(ContextKind.OPEN_CONSOLES, ContextKind.MOVE_BOTTOM_APP_UP), menuKinds(state).takeLast(2))
     }
 
     @Test fun each_action_kind_runs_its_action() = runTest {
@@ -11543,8 +11569,9 @@ class AppStateTest {
         val s = assertIs<Screen.Systems>(state.screen.value)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.TOOLS), s.tabs.map { it.category })
         assertEquals(listOf(MenuCategory.GAMES), s.hidden)
-        state.select(0); state.onButton(NxButton.MENU)                        // Continue: Pin, then Games
-        assertEquals(listOf(ContextKind.PIN, ContextKind.OPEN_GAMES), menuKinds(state))
+        state.select(0); state.onButton(NxButton.MENU)                        // Continue: game items, then Games
+        assertEquals(ContextKind.PIN, menuKinds(state).first())
+        assertEquals(ContextKind.OPEN_GAMES, menuKinds(state).last())
         assertEquals("Games", state.screen.value.contextMenu?.items?.last()?.label)
         state.onButton(NxButton.B)
         state.openTabMenu()                                                   // the long press on the tab row
@@ -11749,12 +11776,13 @@ class AppStateTest {
         val state = state(MemorySettings(ContentRef("Home")), data = data)
         state.load(); advanceUntilIdle()
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN), menuKinds(state))
+        assertEquals(ContextKind.PIN, menuKinds(state).first())
+        assertTrue(ContextKind.GAME_SETTINGS in menuKinds(state))
         state.onButton(NxButton.A)
         assertEquals(listOf(tetris), data.pins.map { it.path })
         assertEquals(0, state.screen.value.homeRows.count { it is MainRow.Pin })   // Continue's game is the only pin: no pin row
         state.select(0); state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN), menuKinds(state))       // a pinned game row's own menu
+        assertEquals(ContextKind.UNPIN, menuKinds(state).first())       // pinned now: Unpin leads the full game menu
     }
 
     // No pins: the shelves follow Continue and the cards on the grid; RIGHT walks from Continue to them.
@@ -11893,8 +11921,8 @@ class AppStateTest {
         assertEquals(1, rows.count { it.kind == SettingsKind.GAME_LIST_STYLE })
         assertEquals(
             listOf("Show", "Minimal", null, "Show", "Show", "Show", "Show", null, "Show", "Show", null, "Show", "Show", "Show", "Show", "Show") +   // Home
-                listOf("Show", "List", null, "Screenshot", null, "Show", "Show", "Show", null, "Show", "Show", "Show", "Show") +   // Games
-                listOf("Show", "Grid", null, "Show", "Show", "Show", "Minimal", null, "Show", "Show", "Show", "Grid", null, "Show", "Show", "Original") +   // Consoles, Collections, Tools
+                listOf("Show", "List", null, "Screenshot", null, "Show", "Show", "Hide", null, "Show", "Show", "Show", "Show") +   // Games
+                listOf("Show", "Grid", null, "Show", "Hide", "Show", "Minimal", null, "Show", "Hide", "Show", "Grid", null, "Show", "Hide", "Original") +   // Consoles, Collections, Tools
                 listOf("Show", "Show", "Show", "Show", "Show", "Show", "Show", "Full screen", null, "Show", "Show", "Show"),   // Top row, hints, Game Switcher
             rows.map { it.secondary },
         )
@@ -12211,7 +12239,7 @@ class AppStateTest {
         assertEquals(CarouselArt.BOX3D, settings.carouselArt)
         assertTrue(settings.gameListBackdrop)
         assertEquals(listOf(true, true, true, true), listOf(settings.showHomeTab, settings.showConsolesTab, settings.showCollectionsTab, settings.showToolsTab))
-        assertEquals(emptySet(), settings.titleHidden)
+        assertEquals(com.nxredux.mobile.settings.InfoToggles.DEFAULT_TITLE_HIDDEN, settings.titleHidden)
         assertEquals(true, settings.menuButtonHints)
         assertEquals(emptySet(), settings.infoHidden)
         assertEquals(true, settings.menuHomeStats)
@@ -12238,14 +12266,14 @@ class AppStateTest {
             listOf("Visible" to "Show", "Layout" to "Minimal", "Shelves" to null, "New" to "Show", "Not started" to "Show", "Most played" to "Show", "Pick up again" to "Show", "Page title" to null, "Console" to "Show", "Name" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show", "Stats" to "Show"),
             page(SettingsSection.LAYOUT_HOME),
         )
-        assertEquals(listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Background" to "Controller", "Page title" to null, "Name" to "Show", "Count" to "Show"), page(SettingsSection.LAYOUT_CONSOLES))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Background" to "Controller", "Page title" to null, "Name" to "Show", "Count" to "Hide"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Minimal", "Page title" to null, "Name" to "Show", "Count" to "Show"),
+            listOf("Visible" to "Show", "Layout" to "Minimal", "Page title" to null, "Name" to "Show", "Count" to "Hide"),
             page(SettingsSection.LAYOUT_COLLECTIONS),
         )
-        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Page title" to null, "Name" to "Show", "Count" to "Show", "App icons" to "Original"), page(SettingsSection.LAYOUT_TOOLS))
+        assertEquals(listOf("Visible" to "Show", "Layout" to "Grid", "Page title" to null, "Name" to "Show", "Count" to "Hide", "App icons" to "Original"), page(SettingsSection.LAYOUT_TOOLS))
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
+            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Hide", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             page(SettingsSection.LAYOUT_GAMES_TAB),
         )
         assertEquals(
@@ -13872,13 +13900,20 @@ class AppStateTest {
         assertNull(runner.launched[1].resumeSlot)                        // played
     }
 
-    @Test fun the_shelf_menu_offers_pin() = runTest {
+    @Test fun the_shelf_menu_offers_full_game_options() = runTest {
         val state = state(MemorySettings(ContentRef("Home")))
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
         val at = state.screen.value.homeRows.indexOfFirst { it is MainRow.Shelf }
-        state.openContextMenu(at)                                        // a long-press on the shelf game
-        assertEquals(ContextMenus.homeGameItems(pinned = false), state.screen.value.contextMenu?.items)
+        val entry = assertIs<MainRow.Shelf>(state.screen.value.homeRows[at]).entry
+        state.openContextMenu(at); advanceUntilIdle()                    // a long-press on the shelf game
+        assertEquals(ContextMenus.itemsFor(ListSource.AllGames, entry, pinned = false), state.screen.value.contextMenu?.items)
+        // Game Settings opens from Home and B returns to Home on the same row.
+        pickOpenMenu(state, ContextKind.GAME_SETTINGS); advanceUntilIdle()
+        assertIs<Screen.EmulatorOptions>(state.screen.value)
+        state.onButton(NxButton.B); advanceUntilIdle()
+        assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
+        assertEquals(at, state.selection.value.index)
     }
 
     // A cold start on the Fold: no shelves until play time is read, then they come once, by it (Tetris, played 100 days
@@ -15294,7 +15329,7 @@ class AppStateTest {
         assertTrue(runner.launched.isEmpty())
         assertEquals(listOf(Recent(tetris)), data.recents)                     // no recent
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(emptyList(), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)
@@ -16038,7 +16073,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
+            listOf("Visible" to "Show", "Layout" to "Carousel", "Carousel" to null, "Orientation" to "Horizontal", "Art type" to "3D box art", "Backdrop" to "On", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Hide", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             layoutsLabels(state),
         )
         settings.carouselArt = CarouselArt.SQUARE   // a card type: still a Carousel
@@ -16057,7 +16092,7 @@ class AppStateTest {
         val state = state(settings)
         state.load()
         assertEquals(
-            listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Show", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
+            listOf("Visible" to "Show", "Layout" to "Grid", "Grid" to null, "Art type" to "Square art", "Page title" to null, "Console" to "Show", "Name" to "Show", "Count" to "Hide", "Info" to null, "Details" to "Show", "Description" to "Show", "Achievements" to "Show", "Play time" to "Show"),
             layoutsLabels(state),
         )
         state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)

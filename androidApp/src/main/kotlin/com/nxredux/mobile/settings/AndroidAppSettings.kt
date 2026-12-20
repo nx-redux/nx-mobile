@@ -242,7 +242,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var menuTabWords: Boolean by bool(KEY_MENU_TAB_WORDS, MenuStyles.DEFAULT_TAB_WORDS)
     override var menuTabName: Boolean by bool(KEY_MENU_TAB_NAME, true)
     override var titleHidden: Set<TitleKey>
-        get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: emptySet()
+        get() = prefs.getStringSet(KEY_TITLE_HIDDEN, null)?.mapNotNullTo(LinkedHashSet(), TitleKey::fromStored) ?: InfoToggles.DEFAULT_TITLE_HIDDEN
         set(value) = prefs.edit { putStringSet(KEY_TITLE_HIDDEN, value.mapTo(HashSet()) { it.stored }) }
     override var menuRecentIcon: Boolean by bool(KEY_MENU_RECENT_ICON, true)
     override var menuSearchIcon: Boolean by bool(KEY_MENU_SEARCH_ICON, true)

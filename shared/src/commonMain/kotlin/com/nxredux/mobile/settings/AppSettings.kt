@@ -447,9 +447,9 @@ interface AppSettings {
     var infoHidden: Set<InfoKey>
         get() = emptySet()
         set(@Suppress("UNUSED_PARAMETER") value) {}
-    /** Layouts → each page's Page title group: the names and counts hidden there ([TitleKey]); empty, everything shows. */
+    /** Layouts → each page's Page title group: the names and counts hidden there ([TitleKey]); Count is hidden by default. */
     var titleHidden: Set<TitleKey>
-        get() = emptySet()
+        get() = InfoToggles.DEFAULT_TITLE_HIDDEN
         set(@Suppress("UNUSED_PARAMETER") value) {}
     /** Layouts → Top row → Recent icon; hidden, SELECT still opens Recent. */
     var menuRecentIcon: Boolean

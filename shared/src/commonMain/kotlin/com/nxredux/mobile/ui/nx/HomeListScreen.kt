@@ -35,7 +35,7 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
     when (r) {
         is MainRow.Continue -> NxRow(r.entry.game.shownName, tag = CONTINUE_TAG)
         MainRow.PickAGame -> NxRow(PICK_A_GAME)
-        is MainRow.Pin -> NxRow(r.entry.game.shownName)
+        is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge)
         is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = when (r.shelf) {
             HomeShelf.NEW, HomeShelf.NOT_STARTED -> r.shelf.label
             HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP -> r.tag   // its play time, or when it was last played, so each shelf reads apart

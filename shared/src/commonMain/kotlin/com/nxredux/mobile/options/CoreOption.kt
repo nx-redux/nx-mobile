@@ -69,6 +69,19 @@ object CoreOptionFilter {
         return if (i >= 0) o.valueLabels.getOrNull(i)?.ifEmpty { null } ?: o.value else o.value
     }
 
+    const val EMULATOR_LABEL = "Emulator"
+
+    /**
+     * The next value [delta] steps away in [values] (wrapping); from an unknown value, the first/last choice.
+     * Null when [values] is empty.
+     */
+    fun cycle(values: List<String>, current: String, delta: Int): String? {
+        if (values.isEmpty()) return null
+        val i = values.indexOf(current)
+        if (i >= 0) return values[(i + delta).mod(values.size)]
+        return if (delta >= 0) values.first() else values.last()
+    }
+
     /**
      * The next visible value [delta] steps away (wrapping), skipping [CoreOption.hiddenValues]; from a hidden current value
      * (the core's own default), its visible neighbour that way; from an unknown value, the first/last choice. Null
@@ -77,14 +90,11 @@ object CoreOptionFilter {
     fun cycle(o: CoreOption, delta: Int): String? {
         val visible = visibleValues(o)
         if (visible.isEmpty()) return null
-        val n = visible.size
-        val i = visible.indexOf(o.value)
-        if (i >= 0) return visible[((i + delta) % n + n) % n]
+        if (o.value in visible) return cycle(visible, o.value, delta)
         val at = o.values.indexOf(o.value)
         if (at < 0 || delta == 0) return if (delta >= 0) visible.first() else visible.last()
-        // A hidden value: walk the full list from it, wrapping, to the first visible value that way.
         val step = if (delta > 0) 1 else -1
         val size = o.values.size
-        return (1 until size).map { o.values[((at + it * step) % size + size) % size] }.first { it !in o.hiddenValues }
+        return (1 until size).map { o.values[(at + it * step).mod(size)] }.first { it !in o.hiddenValues }
     }
 }

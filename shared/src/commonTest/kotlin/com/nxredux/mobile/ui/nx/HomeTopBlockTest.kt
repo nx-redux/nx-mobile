@@ -100,4 +100,12 @@ class HomeTopBlockTest {
         assertEquals(HomeFacts("Game Boy Advance", extra = listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null), null, small = false))
         assertEquals(HomeFacts(null, extra = listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null), null, small = false, console = false))
     }
+
+    @Test fun detailsLineDropsConsoleBeforeTruncatingLongName() {
+        assertEquals(DetailsLineFit(200, dropConsole = false), fitDetailsLine(room = 1000, nameWant = 200, fullFactsWant = 400, shortFactsWant = 180, hasConsole = true))
+        assertEquals(DetailsLineFit(620, dropConsole = true), fitDetailsLine(room = 1000, nameWant = 620, fullFactsWant = 480, shortFactsWant = 220, hasConsole = true))
+        assertEquals(DetailsLineFit(780, dropConsole = true), fitDetailsLine(room = 1000, nameWant = 900, fullFactsWant = 480, shortFactsWant = 220, hasConsole = true))
+        assertEquals(DetailsLineFit(850, dropConsole = true), fitDetailsLine(room = 1000, nameWant = 850, fullFactsWant = 250, shortFactsWant = 0, hasConsole = true))
+        assertEquals(DetailsLineFit(600, dropConsole = false), fitDetailsLine(room = 1000, nameWant = 700, fullFactsWant = 400, shortFactsWant = 400, hasConsole = false))
+    }
 }

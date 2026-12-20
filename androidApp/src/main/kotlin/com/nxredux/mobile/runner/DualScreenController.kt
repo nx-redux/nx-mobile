@@ -35,11 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
 import com.nxredux.mobile.achievements.sortedBy
-import com.nxredux.mobile.cheats.CheatSet
-import com.nxredux.mobile.cheats.DolphinPatches
-import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.gametime.GameTimeService
-import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.layout.CoreFrame
 import com.nxredux.mobile.launcher.TopScreenCover
 import com.nxredux.mobile.launcher.TopScreenTaken
@@ -54,7 +50,6 @@ import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_ART_PATH
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_GAME_PATH
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TITLE
-import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.skin.PanelSpot
 import com.nxredux.mobile.skin.PlacedGlass
 import com.nxredux.mobile.skin.SkinDual
@@ -65,7 +60,6 @@ import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.ui.nx.GamePanelModel
 import com.nxredux.mobile.ui.nx.GamePanelState
 import com.nxredux.mobile.ui.nx.GamePanelTab
-import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalInSkin
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -97,106 +91,28 @@ import com.nxredux.mobile.ui.nx.Shortcut
 import kotlin.math.roundToInt
 
 /**
- * What [DualScreenController] needs from [GameActivity]: the activity (the presentation, the panel's window, the
- * orientation lock), the game's state and flags (owned there: read, never copied), and the in-game menu, which the panel
- * shares its effects and data with.
- */
-internal interface DualScreenHost : GameScreenHost {
-    val settings: AndroidAppSettings
-    val frontendValues: Map<String, String>
-    /** The config's resolved values (launch, or the last restore): the 3DS swap values leaving split puts back. */
-    val storedValues: Map<String, String>
-    val gameReady: Boolean
-    val resumePending: Boolean
-    val menuOpen: Boolean
-    val isNds: Boolean
-    val isN3ds: Boolean
-    val netplayNow: NetplaySession?
-    /** The netplay session ended and the game plays on alone (or, Cable Link, stopped on Quit). */
-    val netplayEnded: Boolean
-    /** A DS or 3DS game's wireless, or PSP's ad hoc, on the automatic route: played as a session. */
-    val dsWireless: Boolean
-    /** Where a DS or 3DS game's wireless stands ("linked with 1 device"); null where it says nothing. */
-    val localWirelessNow: String?
-    /** A netplay session or a DS game's wireless: the panel hides what would break it (touch, speed, Reset, slots, Cheats, Players). */
-    val sessionLocked: Boolean
-    /** Kids Mode hides the game's settings from a kid: no Settings tab. */
-    val kidsSettingsHidden: Boolean
-    val achievements: AchievementsBridge?
-    /** The game's cheats (toggled through [handleMenuEffect]), whether the core takes any, and their folder: the Cheats tab. */
-    val cheatsSupported: Boolean
-    val cheatSet: CheatSet
-    val cheatsFolder: String
-    /** The game's patch switches (toggled through [handleMenuEffect]) and whether it has the Patches tab. */
-    val patchesSupported: Boolean
-    val patchSet: Ps2PatchSet
-    /** A GameCube / Wii game's 60 FPS and widescreen codes are in the Patches tab, not Cheats ([InGameMenuHost.dolphinPatchCodes]). */
-    val dolphinPatchCodes: Boolean
-    val launchNotes: DolphinPatches.LaunchNotes?
-    /** The in-game menu's view while it is open (the panel on main takes its place). */
-    val menuView: ComposeView?
-    fun layoutTag(): String
-    fun menuLayoutParams(orientation: Int, overPanel: Boolean, glass: Boolean): FrameLayout.LayoutParams
-    fun isLandscape(): Boolean
-    fun syncN3dsCore()
-    /** The panel's Players and Cheats rows act as the in-game menu's own effects ([MenuEffect]). */
-    fun handleMenuEffect(effect: MenuEffect)
-    /** The touch buttons the panel shows a tile for ([GamePanelModel.panelTouchActions]). */
-    fun panelTouchActions(): List<ShortcutAction>
-    /** A touch button's tile pressed or let go; Save and Load on [slot] (null: the last used one). */
-    fun onPanelTouch(action: ShortcutAction, down: Boolean, slot: Int?)
-    /** The save-state slot last saved to or loaded; null until read. */
-    val lastSlotCache: Int?
-    /** The frontend keys the game's layout holds (the in-game menu shows them locked). */
-    fun menuLocked(): Set<String>
-    /** The panel's All options: the in-game menu, on its Options page. */
-    fun openOptions()
-    /** The Settings tab's Shader row: the in-game menu opens on its shader picker. */
-    fun openShaderPicker()
-    /** The save-state slots as the in-game menu shows them; empty where the game has none. */
-    val slotsUi: androidx.compose.runtime.State<List<com.nxredux.mobile.ui.nx.SlotUi>>
-    /** Runs [block] on the open in-game menu, if any, and redraws it. */
-    fun withMenu(block: (InGameMenuModel) -> Unit)
-    /** The open in-game menu moves to the display it belongs on now ([menuOnSecond]). */
-    fun placeMenu()
-    /** The Fast forward / Rewind tiles' live state ([SpeedController.tiles]); null rewind: no Rewind tile. */
-    fun speedTiles(): Pair<Boolean, Boolean?>
-    /** The fast-forward speed (its Max fast forward option), shown on the Fast forward tile. */
-    fun ffSpeed(): Int
-    /** The Mic tile's state (the pad's mic button shown): null where this isn't a mic console. */
-    fun micTile(): Boolean?
-    /** The Reset tile: reset always asks first, so the in-game menu opens on its Reset dialog. */
-    fun askReset()
-    /** Screen care: a touch on the second display. */
-    fun careInput()
-    /** Screen care: the second display's window came; it takes the current offset and dim. */
-    fun careAdopt(layer: CareLayer)
-}
-
-/**
  * The second display (DualScreen): its presentation and surface, which display the picture is on, the landscape lock,
  * the 3DS core's split options, and the game panel (on the second display, or on main while the picture is on the
  * second one) with the data it shares with the in-game menu's panel: the discs, the play time and the header's clock.
  */
 internal class DualScreenController(
-    private val owner: DualScreenHost,
+    private val owner: GameActivity,
     private val input: GameInputRouter,
     private val padLayout: PadLayoutController,
     private val renderer: FrontendRenderer,
 ) {
 
-    private val activity get() = owner.activity
-    private val resources get() = owner.activity.resources
-    private val intent get() = owner.activity.intent
-    private val isFinishing get() = owner.activity.isFinishing
-    private val isDestroyed get() = owner.activity.isDestroyed
+    private val activity get() = owner
+    private val resources get() = owner.resources
+    private val intent get() = owner.intent
+    private val isFinishing get() = owner.isFinishing
+    private val isDestroyed get() = owner.isDestroyed
     private var requestedOrientation: Int
-        get() = owner.activity.requestedOrientation
-        set(value) { owner.activity.requestedOrientation = value }
-    private fun <T : View> findViewById(id: Int): T = owner.activity.findViewById(id)
+        get() = owner.requestedOrientation
+        set(value) { owner.requestedOrientation = value }
+    private fun <T : View> findViewById(id: Int): T = owner.findViewById(id)
     private val lifecycle get() = owner.lifecycle
     private val lifecycleScope get() = owner.lifecycleScope
-    private fun menuLayoutParams(orientation: Int, overPanel: Boolean = false, glass: Boolean = false) = owner.menuLayoutParams(orientation, overPanel, glass)
 
     /** The display an app the player opened holds ([GameActivity.EXTRA_LEAVE_DISPLAY]); let go of by [useTakenScreen]. */
     private var leave = Display.INVALID_DISPLAY
@@ -264,14 +180,16 @@ internal class DualScreenController(
     // The game panel's data, shared by the in-game menu's panel and the dual-screen one.
     var discs: Pair<Int, Int>? = null    // the core's (current disc 0-based, count), once asked ([refreshDiscs])
     private var playTotalMs = 0L                 // this game's total play time before this launch ([readPlayTotal], once)
-    var panelClockJob: Job? = null       // the header's minute tick while a panel shows ([syncPanelClock])
+    private var panelClockJob: Job? = null       // the header's minute tick while a panel shows ([syncPanelClock])
     // The header's clock text and battery level, read once a minute (the first header of each minute) for every refresh.
     private var panelClockMinute = -1L
     private var panelClock = ""
     private var panelBattery: Int? = null
     // The panel (or the Panel pill) in the game's own window, while the picture is on the second display.
     private var mainPanelHost: FrameLayout? = null
-    val mainPanel = mutableStateOf<(@Composable () -> Unit)?>(null)
+    private val mainPanelShown = mutableStateOf(false)
+    private val panelMenuPage = mutableStateOf(false)
+    private val secondPanelContent: @Composable () -> Unit = { PanelView(onSecond = true) }
     private val mainPanelPill = mutableStateOf(false)
     // Where the panel is ([SkinDual.panelSpot]), and the skin glass it fills on main ([PanelSpot.SKIN_GLASS]).
     private var panelSpot = PanelSpot.NONE
@@ -323,15 +241,14 @@ internal class DualScreenController(
     /** Where the open in-game menu draws: in the panel while it is up on the other display from the picture ([DualMenu]). */
     fun menuHost(): MenuHost = DualMenu.menuHost(dualMode, panelShown())
 
-    /**
-     * The in-game menu draws on the second display: in the panel there (the picture here), or over the picture there
-     * (the DS / 3DS picture screen while split).
-     */
     /** The second display's size while the whole picture is drawn there, before any frame (the launch's 3D scale); else null. */
     fun secondPictureDisplay(): Pair<Int, Int>? =
         presentationShape?.takeIf { dualMode != DualMode.OFF && pictureOn == PictureOn.SECOND }?.let { it.width to it.height }
 
-    // A shader preview over the touch screen ([previewOnTouch]): its strip on this display, over the touch screen it shades.
+    /**
+     * The in-game menu draws on the second display: in the panel there (the picture here), or over the picture there
+     * (the DS / 3DS picture screen while split). A shader preview over the touch screen stays on this display.
+     */
     fun menuOnSecond(): Boolean = !previewLowered && DualMenu.menuOnSecond(menuHost(), dualMode, pictureOn, presentation != null)
 
     /** Shows [content] as the in-game menu on the second display; null takes it away. */
@@ -340,11 +257,8 @@ internal class DualScreenController(
     /** The second display's surface while the GL thread draws on it (split, or the picture there); else null. */
     fun drawnSecondSurface(): SecondSurface? = pushedSecondSurface?.takeIf { it == secondSurface && secondDraws() }
 
-    /** The panel fills the game's window on main (the picture is on the second display). */
-    fun mainPanelShown(): Boolean = mainPanel.value != null
-
     /** The panel fills the game's whole window on main (not a skin's glass): it hides the pad, the menu opens over it. */
-    fun mainPanelCoversWindow(): Boolean = mainPanel.value != null && mainPanelGlass.value == null
+    fun mainPanelCoversWindow(): Boolean = mainPanelShown.value && mainPanelGlass.value == null
 
     /** Main shows no game picture: the panel modes with the picture on the second display. */
     fun mainShowsNoPicture(): Boolean =
@@ -519,7 +433,7 @@ internal class DualScreenController(
         // A new mode builds the pad again too: the skin comes or goes with it ([SkinDual.skinAllowed]).
         if (changed) padLayout.applyLayout(activity.resources.configuration.orientation)
         renderer.relayoutFrontend(geometry)
-        owner.placeMenu()
+        owner.menu.placeMenu()
         onSecondChanged?.invoke()
     }
 
@@ -568,8 +482,8 @@ internal class DualScreenController(
             if (surface != null) findViewById<View>(R.id.root).post { recheckPictureOn() }   // the display may have turned or resized
         }
         p.theme = panelTheme()
-        p.onPanelPill = { panelUp = true; syncDual() }
-        p.onInput = { owner.careInput() }
+        p.onPanelPill = ::flipPanelUp
+        p.onInput = { owner.care.input() }
         p.onTouch = { x, y, down ->
             owner.retroView?.let { view ->
                 val point = view.mapSecondaryTouch(x, y)
@@ -587,7 +501,7 @@ internal class DualScreenController(
             presentationShape = shapeOf(display)
             presentation = p
             p.show()
-            p.careLayer?.let { owner.careAdopt(it) }
+            p.careLayer?.let { owner.care.adopt(it) }
         } catch (e: WindowManager.InvalidDisplayException) {
             NxLog.w(TAG_LOG, "second screen ${display.displayId} went before its window showed", e)
             presentation = null
@@ -638,14 +552,13 @@ internal class DualScreenController(
         presentationShape = null
         dropSecondSurface()
         p.releaseTouch()
-        owner.placeMenu()   // a menu that was on that display comes back here
+        owner.menu.placeMenu()   // a menu that was on that display comes back here
         onSecondChanged?.invoke()
     }
 
     /** The app's theme (accent) for the panel, on either display. */
-    private fun panelTheme(): @Composable (@Composable () -> Unit) -> Unit {
-        val colors = nxColorsFor(owner.settings.accent, owner.settings.secondaryAccent)
-        return { content -> NxTheme(colors) { content() } }
+    private fun panelTheme(): @Composable (@Composable () -> Unit) -> Unit = { content ->
+        NxTheme(nxColorsFor(owner.settings.accent, owner.settings.secondaryAccent)) { content() }
     }
 
     /**
@@ -664,17 +577,15 @@ internal class DualScreenController(
         val spot = SkinDual.panelSpot(dualMode, pictureOn, p != null, glass)
         panelSpot = spot
         val shown = panelShown()
-        // the board's Game pill is its own, at the window's corner ([syncBoardPill]), not in the panel
-        val content = if (shown) panelContent(gamePill = dualMode == DualMode.PANEL_UP, onSecond = spot == PanelSpot.SECOND_DISPLAY) else null
+        panelMenuPage.value = menuHost() == MenuHost.PANEL
         p?.showPanelPill(dualMode == DualMode.SPLIT && !onMain)
-        p?.showPanel(content.takeIf { spot == PanelSpot.SECOND_DISPLAY })
+        p?.showPanel(secondPanelContent.takeIf { spot == PanelSpot.SECOND_DISPLAY })
         val wasCovering = mainPanelCoversWindow()
         val oldGlass = mainPanelGlass.value
         showMainPanel(
-            content.takeIf { spot == PanelSpot.SKIN_GLASS || spot == PanelSpot.WINDOW },
+            shown = spot == PanelSpot.SKIN_GLASS || spot == PanelSpot.WINDOW,
             pill = p != null && dualMode == DualMode.SPLIT && onMain, glass = glass.takeIf { spot == PanelSpot.SKIN_GLASS },
         )
-        placeMainPanelPill()
         syncBoardPill(board != null)
         val inGlass = mainPanelGlass.value
         // The panel's shortcuts stand in for the skin's strip under it (a one-screen game on the fold board).
@@ -684,7 +595,6 @@ internal class DualScreenController(
         if ((mainPanelCoversWindow() && !wasCovering) || (inGlass != null && inGlass.rect != oldGlass?.rect)) input.releaseAllGameInput()
         if (wasCovering != mainPanelCoversWindow()) {
             padLayout.updatePadVisibility()
-            owner.menuView?.layoutParams = menuLayoutParams(resources.configuration.orientation, overPanel = mainPanelCoversWindow(), glass = true)
             renderer.relayoutFrontend()   // the main picture stops or starts drawing; the 3D Resolution follows
         }
         // Re-read as it comes up; while up, each RA event, player, disc and setting change refreshes it.
@@ -692,37 +602,40 @@ internal class DualScreenController(
             refreshDiscs()
         }
         panelWasShown = shown
-        if (shown) refreshDualPanel() else dualPanel.value = null
+        if (shown) {
+            owner.ensureCheatsLoaded()
+            if (owner.slotsUi.value.isEmpty()) owner.refreshSlots()
+            refreshDualPanel()
+        } else dualPanel.value = null
         syncPanelClock()
-        owner.placeMenu()   // an open menu follows the skin's bottom and top screens (a relayout, the board gone)
+        owner.menu.placeMenu()   // an open menu follows the skin's bottom and top screens (a relayout, the board gone)
     }
 
     /** The panel is up, on either display (PANEL, PANEL_UP). */
     fun panelShown(): Boolean = panelSpot != PanelSpot.NONE
 
     /**
-     * The panel ([content]) over the whole game window on main, opaque and taking every touch there; or only the Panel
+     * The panel ([shown]) over the whole game window on main, opaque and taking every touch there; or only the Panel
      * [pill] at the top, the game's touches passing it by. Above the game and the pad, below the in-game menu and the
      * notifications.
      */
-    private fun showMainPanel(content: (@Composable () -> Unit)?, pill: Boolean, glass: PlacedGlass? = null) {
-        mainPanel.value = content
-        mainPanelGlass.value = glass.takeIf { content != null }
-        mainPanelPill.value = pill && content == null
-        if (content == null && !pill) { mainPanelHost?.visibility = View.GONE; return }
+    private fun showMainPanel(shown: Boolean, pill: Boolean, glass: PlacedGlass? = null) {
+        mainPanelShown.value = shown
+        mainPanelGlass.value = glass.takeIf { shown }
+        mainPanelPill.value = pill && !shown
+        if (!shown && !pill) { mainPanelHost?.visibility = View.GONE; return }
         val host = mainPanelHost ?: FrameLayout(activity).also { host ->
             val theme = panelTheme()
             host.addView(ComposeView(activity).apply {
                 setContent {
                     theme {
-                        val panel = mainPanel.value
                         when {
                             // in a skin's glass: no cutout to keep clear of (the skin's frame does that)
-                            panel != null && mainPanelGlass.value != null ->
-                                Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) { panel() }
+                            mainPanelShown.value && mainPanelGlass.value != null ->
+                                Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)) { PanelView(onSecond = false) }
                             // a side cutout is in the panel's page inset, as the in-game menu's that takes its place
-                            panel != null -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)
-                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Vertical))) { panel() }
+                            mainPanelShown.value -> Box(Modifier.fillMaxSize().background(LocalNxColors.current.background)
+                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Vertical))) { PanelView(onSecond = false) }
                             // Bottom-right, where the panel's Game pill sits (clear of a cutout on those sides): the
                             // two switch pills land on one spot.
                             // Not beside the corner buttons: their row carries it ([cornerPanel]).
@@ -735,7 +648,7 @@ internal class DualScreenController(
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             mainPanelHost = host
         }
-        host.isClickable = content != null   // the panel's empty parts swallow touches; the pill alone lets them through
+        host.isClickable = shown   // the panel's empty parts swallow touches; the pill alone lets them through
         val inGlass = mainPanelGlass.value
         // a skin's glass: the panel fills it, clipped to its rounded corners
         host.clipToOutline = inGlass != null
@@ -744,36 +657,23 @@ internal class DualScreenController(
                 override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, g.corner)
             }
         } ?: android.view.ViewOutlineProvider.BACKGROUND
-        host.layoutParams = if (inGlass != null) {
-            FrameLayout.LayoutParams(inGlass.rect.width.roundToInt(), inGlass.rect.height.roundToInt(), Gravity.TOP or Gravity.START).apply {
-                leftMargin = inGlass.rect.x.roundToInt(); topMargin = inGlass.rect.y.roundToInt()
+        host.layoutParams = when {
+            inGlass != null -> inGlass.rect.toFrameLayoutParams()
+            shown -> FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            else -> {
+                val root = findViewById<View>(R.id.root)
+                val main = DualScreen.splitMain(splitPicture(), pictureOn)
+                val g = SkinDual.splitGlass(padLayout.skinPlacement()?.takeIf { padLayout.skinShown }, main)
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                    if (g != null && root.width > 0) {
+                        rightMargin = (root.width - (g.x + g.width)).roundToInt().coerceAtLeast(0)
+                        bottomMargin = (root.height - (g.y + g.height)).roundToInt().coerceAtLeast(0)
+                    }
+                }
             }
-        } else if (content != null) {
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        } else {
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
         }
         placeMainPanelHost()
         syncMainPanelHost()
-    }
-
-    /**
-     * The Panel pill alone under a pad skin (a DS split, its touch screen in the skin's screen): at that screen's
-     * bottom-right corner, not the window's (over the skin's right-hand buttons); else the window's, as without a skin.
-     */
-    private fun placeMainPanelPill() {
-        val host = mainPanelHost ?: return
-        if (mainPanel.value != null || !mainPanelPill.value) return
-        val root = findViewById<View>(R.id.root)
-        val main = DualScreen.splitMain(splitPicture(), pictureOn)
-        val g = SkinDual.splitGlass(padLayout.skinPlacement()?.takeIf { padLayout.skinShown }, main)
-        host.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            if (g != null && root.width > 0) {
-                rightMargin = (root.width - (g.x + g.width)).roundToInt().coerceAtLeast(0)
-                bottomMargin = (root.height - (g.y + g.height)).roundToInt().coerceAtLeast(0)
-            }
-        }
-        placeMainPanelHost()
     }
 
     /**
@@ -784,21 +684,11 @@ internal class DualScreenController(
     fun placeMainPanelHost() {
         val host = mainPanelHost ?: return
         val root = findViewById<FrameLayout>(R.id.root)
-        val pillOnly = mainPanel.value == null && mainPanelPill.value
-        val inGlass = mainPanel.value != null && mainPanelGlass.value != null
-        val current = root.indexOfChild(host)
-        // The other children's places as if the host were out of the root.
-        fun without(i: Int) = if (current in 0 until i) i - 1 else i
-        val game = without(root.indexOfChild(findViewById(R.id.gameContainer)))
-        // in a skin's glass: right above the skin's view (which would take its touches), under the menu and the notifications
-        val skin = padLayout.skinView?.let { without(root.indexOfChild(it)) } ?: -1
-        val target = when {
-            inGlass || pillOnly -> maxOf(game, skin) + 1
-            else -> game + 1
-        }
-        if (current == target) return
-        if (current >= 0) root.removeView(host)
-        root.addView(host, target)
+        val pillOnly = !mainPanelShown.value && mainPanelPill.value
+        val inGlass = mainPanelShown.value && mainPanelGlass.value != null
+        val game: View = findViewById(R.id.gameContainer)
+        if (inGlass || pillOnly) placeChildAbove(root, host, game, padLayout.skinView)
+        else placeChildAbove(root, host, game)
     }
 
     /**
@@ -808,7 +698,7 @@ internal class DualScreenController(
     fun syncMainPanelHost() {
         boardPillHost?.visibility = if (owner.menuOpen) View.GONE else View.VISIBLE   // the board's pill under no open menu
         val host = mainPanelHost ?: return
-        val shown = if (mainPanel.value != null) !owner.menuOpen || menuOnSecond() else mainPanelPill.value
+        val shown = if (mainPanelShown.value) !owner.menuOpen || menuOnSecond() else mainPanelPill.value
         host.visibility = if (shown) View.VISIBLE else View.GONE
     }
 
@@ -858,36 +748,27 @@ internal class DualScreenController(
      */
     private fun placeBoardPill(root: FrameLayout) {
         val pill = boardPillHost ?: return
-        val current = root.indexOfChild(pill)
-        fun without(i: Int) = if (current in 0 until i) i - 1 else i
-        val under = listOfNotNull(padLayout.skinView, mainPanelHost).map { root.indexOfChild(it) }.filter { it >= 0 }.maxOrNull()?.let { without(it) } ?: return
-        val target = under + 1
-        if (current == target) return
-        if (current >= 0) root.removeView(pill)
-        root.addView(pill, target)
+        placeChildAbove(root, pill, padLayout.skinView, mainPanelHost)
     }
 
     /**
-     * The game panel, live on [dualPanel], touch-only; [gamePill]: the DS/3DS Game pill; [onSecond]: on the second
-     * display's window. Where the in-game menu opens in its place ([MenuHost.PANEL]), on the menu's page inset, with the
-     * window, orientation and skin the menu reads ([menuFrame]); else (one screen's skin glass) without them.
+     * The game panel, live on [dualPanel], touch-only; [onSecond]: on the second display's window. Where the in-game
+     * menu opens in its place ([MenuHost.PANEL]), on the menu's page inset, with the window, orientation and skin the
+     * menu reads ([menuFrame]); else (one screen's skin glass) without them.
      */
-    private fun panelContent(gamePill: Boolean, onSecond: Boolean): @Composable () -> Unit {
-        val menuPage = menuHost() == MenuHost.PANEL
-        return {
-            dualPanel.value?.let { state ->
-                if (!menuPage) {
-                    GamePanel(state.copy(showGamePill = gamePill), ::onGamePanelEvent)
-                } else BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val frame = menuFrame(padLayout, onSecond, DpSize(maxWidth, maxHeight))
-                    // The menu's controller flag too: it picks the page inset ([nxPageInset]), so the panel's sides are the menu's.
-                    CompositionLocalProvider(
-                        LocalWindowSize provides frame.window, LocalPortrait provides frame.portrait, LocalInSkin provides (frame.skinGlass != null),
-                        LocalControllerConnected provides padLayout.controllerConnected.value,
-                    ) {
-                        GamePanel(state.copy(showGamePill = gamePill), ::onGamePanelEvent, menuInset = true)
-                    }
-                }
+    @Composable
+    private fun PanelView(onSecond: Boolean) {
+        val state = dualPanel.value ?: return
+        if (!panelMenuPage.value) {
+            GamePanel(state, ::onGamePanelEvent)
+        } else BoxWithConstraints(Modifier.fillMaxSize()) {
+            val frame = menuFrame(padLayout, onSecond, DpSize(maxWidth, maxHeight))
+            // The menu's controller flag too: it picks the page inset ([nxPageInset]), so the panel's sides are the menu's.
+            CompositionLocalProvider(
+                LocalWindowSize provides frame.window, LocalPortrait provides frame.portrait, LocalInSkin provides (frame.skinGlass != null),
+                LocalControllerConnected provides padLayout.controllerConnected.value,
+            ) {
+                GamePanel(state, ::onGamePanelEvent, menuInset = true)
             }
         }
     }
@@ -911,15 +792,15 @@ internal class DualScreenController(
         )
         val cheats = owner.cheatSet
         val (disc, count) = discs ?: (0 to 0)
-        val (ff, rewind) = owner.speedTiles()
+        val (ff, rewind) = owner.speed.tiles()
         return GamePanelState(
             header = panelHeader().copy(ra = summary.takeIf { GamePanelTab.ACHIEVEMENTS in tabs }),
             tabs = tabs,
             // A tab that went away (Players, with the second pad gone) leaves Shortcuts shown when it comes back.
             tab = GamePanelModel.resolveTab(dualPanelTab, tabs).also { dualPanelTab = it },
             shortcuts = GamePanelModel.shortcuts(
-                count, disc, owner.netplayNow != null, ff, rewind, owner.micTile(),
-                touch = owner.panelTouchActions(), slot = panelSlotNow(), ffSpeed = owner.ffSpeed(),
+                count, disc, owner.netplayNow != null, ff, rewind, owner.shortcuts.micTile(),
+                touch = owner.shortcuts.panelTouchActions(), slot = panelSlotNow(), ffSpeed = owner.speed.ffSpeed,
             ).filter { !owner.sessionLocked || it.shortcut == Shortcut.SWAP_DISC || it.shortcut == Shortcut.MIC },   // the DS wireless keeps the mic
             slots = if (!owner.sessionLocked) owner.slotsUi.value else emptyList(),
             session = GamePanelModel.session(owner.netplayNow, owner.netplayEnded, owner.dsWireless, owner.localWirelessNow),
@@ -930,7 +811,7 @@ internal class DualScreenController(
             // Touch is the only way in here: a tap opens one in full, a Back button on it comes back (no B to press).
             achievementDetail = dualAchievement?.let { id -> list.firstOrNull { it.id == id } },
             mutedAchievements = b?.muted.orEmpty(),
-            achievementsOpen = true, achievementBack = true,
+            achievementBack = true,
             players = players?.first.orEmpty(),
             playerPads = players?.second.orEmpty(),
             cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.dolphinPatchCodes),
@@ -950,11 +831,15 @@ internal class DualScreenController(
      * Sharpness), each as in effect now and applied through the in-game menu's own effects (a key the game's layout
      * holds is dimmed), and the shader in use, which opens the in-game menu's picker.
      */
+    /** Keys the dual-screen panel disables: locked options plus Screen Scaling while a pad skin owns the frame. */
+    private fun quickLocked(): Set<String> =
+        if (padLayout.skinShown) owner.menuLocked() + FrontendOptions.SCALING else owner.menuLocked()
+
     private fun quickSettings(): List<QuickSetting> = buildList {
         val audio = activity.getSystemService(AudioManager::class.java)
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         add(QuickSetting.Volume("Volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max))
-        val locked = owner.menuLocked()
+        val locked = quickLocked()
         for (key in listOf(FrontendOptions.SCALING, FrontendOptions.SHARPNESS)) {
             val o = FrontendOptions.table.firstOrNull { it.key == key } ?: continue
             val labels = o.valueLabels.ifEmpty { o.values.map { v -> v.lowercase().replaceFirstChar { it.uppercase() } } }
@@ -982,7 +867,7 @@ internal class DualScreenController(
     private var previewLowered = false
 
     /**
-     * A shader preview over a DS / 3DS touch screen it shades ([InGameMenuModel.touchPreview]): a panel up over the touch
+     * A shader preview over a DS / 3DS touch screen it shades: a panel up over the touch
      * screen goes down while it shows, so the touch screen is back here with the shader, the strip over it ([menuOnSecond]:
      * [placeMenu] follows the flip); up again after it.
      */
@@ -1025,7 +910,7 @@ internal class DualScreenController(
     /**
      * A touch on the dual-screen panel: Swap disc, a touch button's tile, the Players and Cheats rows as the in-game menu's own effects
      * (the menu, if open over the game, follows), a tab, the Game pill flipping the DS/3DS screen back, a Fast forward /
-     * Rewind toggle, or Reset (the in-game menu's dialog). An achievement's row opens nothing here: this panel has no details.
+     * Rewind toggle, achievement details, or Reset (the in-game menu's dialog).
      */
     private fun onGamePanelEvent(e: GamePanelEvent) {
         if (owner.quitting) return
@@ -1038,36 +923,36 @@ internal class DualScreenController(
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, (e.value.coerceIn(0f, 1f) * max).roundToInt(), 0)
                 refreshDualPanel()
             }
-            // A held key never changes (a stale tap on its dimmed row); a shader key goes the shader's way, as in the menu.
-            is GamePanelEvent.SetQuick -> if (e.key !in owner.menuLocked()) {
-                owner.handleMenuEffect(if (ShaderOptions.isShaderKey(e.key)) MenuEffect.SetShader(e.key, e.value) else MenuEffect.SetFrontend(e.key, e.value))
+            // A held key never changes (a stale tap on its dimmed row).
+            is GamePanelEvent.SetQuick -> if (e.key !in quickLocked()) {
+                owner.menu.handle(MenuEffect.SetFrontend(e.key, e.value))
                 refreshDualPanel()
             }
             GamePanelEvent.OpenOptions -> owner.openOptions()
             GamePanelEvent.OpenShaders -> owner.openShaderPicker()
             // Hidden in a session; a stale press there does nothing, a release always lands.
             is GamePanelEvent.Touch -> if (!owner.sessionLocked || !e.down) {
-                owner.onPanelTouch(e.action, e.down, panelSlotNow())
+                owner.shortcuts.onPanelTouch(e.action, e.down, panelSlotNow())
                 // A held action runs the game: a panel flipped up over the DS/3DS screen gives the screen back, as for FF.
                 if (e.down && (panelUp || boardPanelUp) && (e.action == ShortcutAction.HOLD_FF || e.action == ShortcutAction.HOLD_REWIND)) flipPanelDown()
             }
             // A tab tap (the Achievements tab's own too) leaves an achievement's details for the list.
             is GamePanelEvent.SelectTab -> { dualPanelTab = e.tab; dualAchievement = null; refreshDualPanel() }
-            is GamePanelEvent.SetPlayer -> owner.handleMenuEffect(MenuEffect.SetPlayer(e.slot, e.key))
-            is GamePanelEvent.SetCheat -> owner.handleMenuEffect(MenuEffect.SetCheat(e.index, e.on))
+            is GamePanelEvent.SetPlayer -> owner.menu.handle(MenuEffect.SetPlayer(e.slot, e.key))
+            is GamePanelEvent.SetCheat -> owner.menu.handle(MenuEffect.SetCheat(e.index, e.on))
             is GamePanelEvent.SetPatch -> when (val t = GamePanelModel.patchTarget(e.index, owner.patchSet, owner.cheatSet.entries, owner.dolphinPatchCodes)) {
-                is GamePanelModel.PatchTarget.Group -> owner.handleMenuEffect(MenuEffect.SetPatch(t.name, e.on))
-                is GamePanelModel.PatchTarget.Code -> owner.handleMenuEffect(MenuEffect.SetCheat(t.index, e.on))
+                is GamePanelModel.PatchTarget.Group -> owner.menu.handle(MenuEffect.SetPatch(t.name, e.on))
+                is GamePanelModel.PatchTarget.Code -> owner.menu.handle(MenuEffect.SetCheat(t.index, e.on))
                 null -> Unit
             }
             GamePanelEvent.ShowGame -> flipPanelDown()
             // Hidden in netplay; a stale tap there does nothing. The tiles follow through the speed's onTiles.
             is GamePanelEvent.SetFastForward, is GamePanelEvent.SetRewind -> GamePanelModel.speedEffect(e)?.takeIf { !owner.sessionLocked }?.let {
-                owner.handleMenuEffect(it)
+                owner.menu.handle(it)
                 // The game runs with it on: a panel flipped up over the DS/3DS screen gives the screen back.
                 flipPanelDown()
             }
-            is GamePanelEvent.SetMicButton -> if (owner.micTile() != null) owner.handleMenuEffect(MenuEffect.SetMicButton(e.shown))
+            is GamePanelEvent.SetMicButton -> if (owner.shortcuts.micTile() != null) owner.menu.handle(MenuEffect.SetMicButton(e.shown))
             GamePanelEvent.Reset -> if (!owner.sessionLocked) owner.askReset()
             is GamePanelEvent.OpenAchievement -> { dualAchievement = e.id; refreshDualPanel() }
             GamePanelEvent.CloseAchievement -> { dualAchievement = null; refreshDualPanel() }
@@ -1075,22 +960,28 @@ internal class DualScreenController(
     }
 
     /**
-     * The panel's Swap disc: the next disc through the same core call as the menu's Disc row (on the emulation thread),
-     * a "Disc N of M" toast on the picture's display, and the menu's Disc row (if open) following.
+     * Switches the running multi-disc core to [index] on IO, updates both the dual-screen panel and any open menu,
+     * and optionally shows the "Disc N of M" toast on the picture display.
      */
-    private fun swapDisc() {
+    fun changeDisc(index: Int, toast: Boolean) {
         val view = owner.retroView ?: return
+        discs = discs?.let { index to it.second }
+        discs?.let { (current, count) ->
+            if (toast) discToast(current, count)
+            owner.menu.updateModel { it.setDiscs(current, count) }
+        }
+        refreshDualPanel()
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { view.changeDisk(index) }.onFailure { NxLog.w(TAG_LOG, "disc change failed", it) }
+        }
+    }
+
+    /** The panel's Swap disc: advances to the next disc and toasts on the picture display. */
+    private fun swapDisc() {
         if (!owner.gameReady || owner.resumePending || owner.netplayNow != null) return
         val (current, count) = discs ?: return
         if (count < 2) return
-        val next = GamePanelModel.nextDisc(current, count)
-        discs = next to count
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { view.changeDisk(next) }.onFailure { NxLog.w(TAG_LOG, "disc change failed", it) }
-        }
-        discToast(next, count)
-        owner.withMenu { it.setDiscs(next, count) }
-        refreshDualPanel()
+        changeDisc(GamePanelModel.nextDisc(current, count), toast = true)
     }
 
     /** The Swap disc toast ("Disc N of M") on the picture's display. */
@@ -1117,7 +1008,7 @@ internal class DualScreenController(
                     .onFailure { NxLog.w(TAG_LOG, "disc query failed", it) }.getOrNull()
             } ?: return@launch
             discs = current to count
-            owner.withMenu { it.setDiscs(current, count) }
+            owner.menu.updateModel { it.setDiscs(current, count) }
             refreshDualPanel()
         }
     }
@@ -1172,7 +1063,7 @@ internal class DualScreenController(
 
     /** The header again (clock, battery, the play total once read) in the open menu and the dual-screen panel. */
     private fun refreshPanelHeader() {
-        owner.withMenu { it.setPanelHeader(panelHeader()) }
+        owner.menu.updateModel { it.setPanelHeader(panelHeader()) }
         refreshDualPanel()
     }
 
@@ -1187,6 +1078,13 @@ internal class DualScreenController(
                 refreshPanelHeader()
             }
         }
+    }
+
+    fun onStop() {
+        secondScreens.stop()
+        syncDual()
+        panelClockJob?.cancel()
+        panelClockJob = null
     }
 
     /** Stops drawing on the second display, then closes its window. */

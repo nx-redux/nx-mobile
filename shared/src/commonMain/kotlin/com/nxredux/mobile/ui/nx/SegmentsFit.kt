@@ -48,7 +48,7 @@ internal fun rememberSegmentsFitRight(valueSize: TextUnit, labelSize: TextUnit, 
     val font = LocalNxFont.current
     return remember(valueSize, labelSize, rowWidth, measurer, density, font) {
         val style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize * 0.9f)
-        val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = labelSize)
+        val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = labelSize)
         // The info icon beside the name: its disc (1.25 × the description, ~0.9 × the name) and its padding.
         val iconRoom = with(density) { (labelSize * 1.15f).toDp() } + 12.dp
         val cache = HashMap<Pair<String, List<String>>, Boolean>()

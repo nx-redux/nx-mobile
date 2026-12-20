@@ -137,6 +137,7 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
         u, name = entry.shown, line = homeTvLine(null, stored),
         synopsis = firstParagraph(synopsisOf(stored))?.let(::breakAfterHyphens),
         stats = homeTvStats(facts.info(entry), facts.signedIn, facts.now()), centred = centred,
+        badge = entry.game.badge,
         head = {
             Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
         },
@@ -327,7 +328,7 @@ private fun GamesTopBlock(
         Column {
             val placed = place()
             if (nameShown || placed != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false))
+                if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false), badge = entry.game.badge)
                 placed?.let {
                     HomeNameText((if (nameShown) INFO_SEPARATOR else "") + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
                 }

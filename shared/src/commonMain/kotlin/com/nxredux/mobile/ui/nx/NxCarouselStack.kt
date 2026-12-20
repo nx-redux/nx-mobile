@@ -75,12 +75,15 @@ fun NxCarouselStack(
             item = { i, selected, distance ->
                 val override = itemOverride?.invoke(i)
                 if (override != null) override()
-                else CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, rowFocused())) {
-                    NxMenuTile(
-                        tiles[i], lit = selected, caption = false,
-                        info = NoTileInfo, logoInset = logoInset, portrait = portrait,
-                        modifier = Modifier.fillMaxSize(), toolSize = toolSize, drained = drained,
-                    )
+                else {
+                    val focused = rowFocused()
+                    CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, focused)) {
+                        NxMenuTile(
+                            tiles[i], lit = selected && focused, caption = false,
+                            info = NoTileInfo, logoInset = logoInset, portrait = portrait,
+                            modifier = Modifier.fillMaxSize(), toolSize = toolSize, drained = drained,
+                        )
+                    }
                 }
                 // The neighbour's black layer, on the tile's own rounded shape (the ring outside stays bright). Drained, the
                 // greyscale dims the neighbours already.

@@ -88,6 +88,7 @@ internal fun RaisedRow(
     count: Int, selectedIndex: () -> Int, g: RaisedGeometry, bodyW: Float,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     vararg keys: Any?,
+    focus: () -> Float = { 1f },
     item: @Composable BoxScope.(i: Int, lit: Boolean, distance: () -> Float) -> Unit,
 ) {
     if (count <= 0 || g.bigW <= 1f || g.bigH <= 1f) return
@@ -128,7 +129,7 @@ internal fun RaisedRow(
                         translationY = (y - g.bigH / 2).dp.toPx()
                         scaleX = s
                         scaleY = s
-                        alpha = if (abs(d) >= reach) 0f else 1f + (RAISED_STRIP_ALPHA - 1f) * min(1f, abs(d))
+                        alpha = if (abs(d) >= reach) 0f else backdropFocusAlpha(1f + (RAISED_STRIP_ALPHA - 1f) * min(1f, abs(d)), focus(), RAISED_STRIP_ALPHA)
                     }
                     .shownItemTaps(i, taps, hasLongPress) { abs(i - at()) < reach },
             ) {

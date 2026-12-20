@@ -118,7 +118,6 @@ import com.nxredux.mobile.options.PadOptions
 import com.nxredux.mobile.options.ScreenScaling
 import com.nxredux.mobile.options.SpeedOptions
 import com.nxredux.mobile.options.SpeedSettings
-import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.VulkanFallback
 import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
@@ -128,8 +127,6 @@ import com.nxredux.mobile.settings.ProviderPreferences
 import com.nxredux.mobile.settings.Prefs
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.PrefsProvider
-import com.nxredux.mobile.shortcuts.ShortcutAction
-import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.ui.nx.TouchShortcut
 import com.nxredux.mobile.storage.GamePath
@@ -198,7 +195,7 @@ import kotlin.concurrent.thread
 /** The process-wide log tag of the game screen and its controllers. */
 internal const val TAG_LOG = "NXAPP"
 
-internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost, FrontendHost, DualScreenHost, InGameMenuHost,
+internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
     SaveSessionHost {
 
@@ -211,9 +208,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
-        /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself. */
+        /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself (Scaling & Overlay stay shown unavailable). */
         private val SKIN_HIDDEN_OPTIONS = setOf(
-            com.nxredux.mobile.options.FrontendOptions.SCALING, com.nxredux.mobile.options.FrontendOptions.OVERLAY,
             com.nxredux.mobile.options.FrontendOptions.OFFSET_X, com.nxredux.mobile.options.FrontendOptions.OFFSET_Y,
             com.nxredux.mobile.options.FrontendOptions.PAD_LANDSCAPE_OPACITY,
             NdsOptions.LAYOUT_PORTRAIT, NdsOptions.LAYOUT_LANDSCAPE, NdsOptions.PIP_CORNER, NdsOptions.PIP_SIZE, NdsOptions.PIP_OPACITY,
@@ -278,64 +274,21 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         /** Test-hook builds only (BuildConfig.TEST_HOOKS): the latest game screen, for the adb GAME_STOP hook ([debugQuit]). Main thread. */
         private var debugGame: java.lang.ref.WeakReference<GameActivity>? = null
 
-        /**
-         * Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_STOP hook, NxGameStopReceiver): the live game quits as the menu's Quit does, so
-         * its battery save and auto state are written. False when there is none (or without test hooks). Main thread.
-         */
-        internal fun debugQuit(): Boolean {
+        private inline fun withDebugGame(block: (GameActivity) -> Unit): Boolean {
             if (!BuildConfig.TEST_HOOKS) return false
             val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.quitWithAutoState(chosen = true)
+            block(game)
             return true
         }
 
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_FF hook): fast forward on or off, as the panel's tile sets it. Main thread. */
-        internal fun debugFastForward(on: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.SetSpeed(ff = on, rewind = if (on) false else null))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_DISC hook): changes to disc [index], as the menu's Disc row does. Main thread. */
-        internal fun debugDisc(index: Int): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.ChangeDisc(index, toast = true))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_RESET hook): resets the game, as the menu's Reset does. Main thread. */
-        internal fun debugReset(): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.ResetGame)
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_PATCH hook): the Patches tab's switch for [name], as the panel sets it. Main thread. */
-        internal fun debugPatch(name: String, on: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(MenuEffect.SetPatch(name, on))
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SAVE_OPTIONS hook): Save Changes for the game or the console, as the menu does. Main thread. */
-        internal fun debugSaveOptions(game: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val screen = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            screen.handleMenuEffect(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole)
-            return true
-        }
-
-        /** Test-hook builds only (BuildConfig.TEST_HOOKS) (the adb GAME_SLOT hook): saves to or loads [slot], as the menu does. Main thread. */
-        internal fun debugSlot(slot: Int, save: Boolean): Boolean {
-            if (!BuildConfig.TEST_HOOKS) return false
-            val game = debugGame?.get()?.takeIf { !it.isFinishing } ?: return false
-            game.handleMenuEffect(if (save) MenuEffect.SaveSlot(slot) else MenuEffect.LoadSlot(slot))
-            return true
-        }
+        /** Test-hook builds only (BuildConfig.TEST_HOOKS): adb GAME_STOP, GAME_FF, GAME_DISC, GAME_RESET, GAME_PATCH, GAME_SAVE_OPTIONS, GAME_SLOT. Main thread. */
+        internal fun debugQuit(): Boolean = withDebugGame { it.quitWithAutoState(chosen = true) }
+        internal fun debugFastForward(on: Boolean): Boolean = withDebugGame { it.menu.handle(MenuEffect.SetSpeed(ff = on, rewind = if (on) false else null)) }
+        internal fun debugDisc(index: Int): Boolean = withDebugGame { it.menu.handle(MenuEffect.ChangeDisc(index, toast = true)) }
+        internal fun debugReset(): Boolean = withDebugGame { it.menu.handle(MenuEffect.ResetGame) }
+        internal fun debugPatch(name: String, on: Boolean): Boolean = withDebugGame { it.menu.handle(MenuEffect.SetPatch(name, on)) }
+        internal fun debugSaveOptions(game: Boolean): Boolean = withDebugGame { it.menu.handle(if (game) MenuEffect.SaveForGame else MenuEffect.SaveForConsole) }
+        internal fun debugSlot(slot: Int, save: Boolean): Boolean = withDebugGame { it.menu.handle(if (save) MenuEffect.SaveSlot(slot) else MenuEffect.LoadSlot(slot)) }
 
         // The runner's native session is process-wide: one game screen owns it at a time (main thread only). A screen
         // created while another is alive (a second launcher stacked over a stopped game) makes that one quit and waits for
@@ -373,19 +326,19 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override var retroView: GLRetroView? = null
         private set
-    private val input = GameInputRouter(this)
-    private val padLayout = PadLayoutController(this, input)
-    private val renderer = FrontendRenderer(this, input, padLayout)
-    private val dual = DualScreenController(this, input, padLayout, renderer)
-    private val menu = InGameMenuController(this, input, padLayout, renderer, dual)
-    private val shortcuts = ShortcutsMicController(this, padLayout, renderer, menu, dual)
+    internal val input = GameInputRouter(this)
+    internal val padLayout = PadLayoutController(this, input)
+    internal val renderer = FrontendRenderer(this, input, padLayout)
+    internal val dual = DualScreenController(this, input, padLayout, renderer)
+    internal val menu = InGameMenuController(this, input, padLayout, renderer, dual)
+    internal val shortcuts = ShortcutsMicController(this, padLayout, renderer, menu, dual)
     override var inputManager: InputManager? = null
         private set
 
     /** The pad table for this game (Sega pad type resolved at launch and on a Controller Type change; [PadMap.IDENTITY] for DC). */
-    override var padMap: PadMap = PadMap.IDENTITY
+    internal var padMap: PadMap = PadMap.IDENTITY
         private set
-    override var buttonMap: ButtonMap = ButtonMap.DEFAULT
+    internal var buttonMap: ButtonMap = ButtonMap.DEFAULT
     /** The resolved Sega pad (Sega pad tags only; null = unknown or another console). */
     private var segaPad: SegaPad? = null
     /** The cart header's pad type read at launch (null = none read), kept so Auto can be resolved again mid-game. */
@@ -422,15 +375,15 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * (NetplayLinkOptions, still set once the game is local): locked for the session, so hidden from Core Options, never
      * applied by a restore, and saved with their stored value ([CoreConfig.valuesToSave]).
      */
-    @Volatile override var graphicsForcedOptions: Set<String> = emptySet()
+    @Volatile internal var graphicsForcedOptions: Set<String> = emptySet()
         private set
 
-    override fun onInputDevicesChanged() {
+    internal fun onInputDevicesChanged() {
         relayoutPad()
         onPlayersChanged()
     }
 
-    override fun onPlayersChanged() {
+    internal fun onPlayersChanged() {
         if (menuOpen) menu.menuModel?.let(menu::publishPlayers)
         dual.refreshDualPanel()
     }
@@ -458,9 +411,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private val dsCable = DsCable(this, lifecycleScope)
     // The cap is the Disconnect row pressed for the player: the automatic route leaves the room, a sheet session ends its link.
     private val dsMenuCap = DsMenuCap(lifecycleScope, onTick = { seconds -> withMenu { it.setIdleSeconds(seconds) } }) {
-        if (launchPipeline.dsAutoRoute) disconnectDs() else leaveNetplay()
+        if (launchPipeline.dsAutoRoute) disconnectDs() else gameNetplay.leave()
     }
-    override val slotsUi: androidx.compose.runtime.State<List<SlotUi>> get() = saves.slotsUi
+    internal val slotsUi: androidx.compose.runtime.State<List<SlotUi>> get() = saves.slotsUi
     override var lastSlotCache: Int?
         get() = saves.lastSlotCache
         set(value) { saves.lastSlotCache = value }
@@ -469,25 +422,26 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private lateinit var dataRoot: File
     /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
     private var usingData = false
-    /** Overlays and shaders: app-private for good ([DataRoot.private]). */
-    override lateinit var privateRoot: File
+    /** Bundled overlays and shaders: app-private for good ([DataRoot.private]). */
+    private lateinit var privateRoot: File
+    override lateinit var overlayRoots: Overlays.Roots
         private set
     override lateinit var shaderRoots: Shaders.Roots
         private set
     private lateinit var paths: NxPaths
-    override var configStore: CoreConfigStore? = null
+    internal var configStore: CoreConfigStore? = null
         private set
-    override var configSource = ConfigSource.NONE
+    internal var configSource = ConfigSource.NONE
     override var lockedOptions: Set<String> = emptySet()
-    override var restartOnlyOptions: Set<String> = emptySet()   // hidden from Core Options; applied only at game start
+    internal var restartOnlyOptions: Set<String> = emptySet()   // hidden from Core Options; applied only at game start
         private set
-    override var forcedOptions: Set<String> = emptySet()   // the descriptor's lockedOptions: defaults a .cfg cannot change
+    internal var forcedOptions: Set<String> = emptySet()   // the descriptor's lockedOptions: defaults a .cfg cannot change
         private set
-    override var hiddenValues: Map<String, Set<String>> = emptyMap()   // the descriptor's values never offered nor read from a .cfg
+    internal var hiddenValues: Map<String, Set<String>> = emptyMap()   // the descriptor's values never offered nor read from a .cfg
         private set
-    override var descriptorDefaults: Map<String, String> = emptyMap()
+    internal var descriptorDefaults: Map<String, String> = emptyMap()
         private set
-    override var storedValues: Map<String, String> = emptyMap()   // the config's resolved values (launch, or the last restore)
+    internal var storedValues: Map<String, String> = emptyMap()   // the config's resolved values (launch, or the last restore)
     var launchCoreValues: Map<String, String> = emptyMap()
         set(value) { field = value; appliedCoreValues = emptyMap() }
     private var appliedCoreValues: Map<String, String> = emptyMap()   // set mid-game ([applyOptions]), over the launch's
@@ -502,14 +456,14 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var quitting = false   // set by quitWithAutoState: quit is single-shot, the menu freezes, onStop skips its auto state
     private var finishWhenHidden = false   // a quit in launcher mode waits for the menu to cover it ([finish])
         private set
-    override val resumePending: Boolean get() = saves.resumePending
+    internal val resumePending: Boolean get() = saves.resumePending
     /** Game time for this activity's game (null until the first frame, or when the launch had no library path). */
     private var gameTime: GameTimeRecorder? = null
     private var gameTimeTicker: Job? = null
 
     // Settings → System → Screen care: both screens' layers (this window's, the second display's while it is up).
     private var mainCare: CareLayer? = null
-    private val care = ScreenCare(SystemClock::uptimeMillis, { listOfNotNull(mainCare, dual.presentation?.careLayer) }, { syncKeepScreenOn() })
+    internal val care = ScreenCare(SystemClock::uptimeMillis, { listOfNotNull(mainCare, dual.presentation?.careLayer) }, { syncKeepScreenOn() })
     private var careTicker: Job? = null
 
     // ---- frontend (display) settings ----
@@ -530,7 +484,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override var canRewind = false
         private set
     /** The core saves states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]); set when the launch resolves the core. */
-    override var canSaveStates = true
+    internal var canSaveStates = true
         private set
     /**
      * Fast forward and rewind on the view; the shortcuts drive it ([onShortcut]), the speed rows configure it ([applyFrontend]).
@@ -540,7 +494,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override val speed by lazy {
         // The panels' Fast forward / Rewind tiles follow whatever changed them (a shortcut, a tile, the buffer running out).
         // So do the touch shortcut buttons' toggled look and their Rewind rows.
-        SpeedController(lifecycleScope, lifecycle, onTiles = { dual.refreshDualPanel(); menu.menuModel?.let(menu::publishSpeed); shortcuts.refreshTouchShortcuts() }) { retroView }
+        SpeedController(lifecycleScope, lifecycle, onTiles = { dual.refreshDualPanel(); shortcuts.refreshTouchShortcuts() }) { retroView }
     }
     // Settings → Controls → Game rumble, read once per game: each port's rumble on its own pad; port 0 falls back to the phone.
     private val gameRumble by lazy { settings.gameRumble }
@@ -553,8 +507,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         private set
 
     // ---- Nintendo DS screens (NdsLayout regions) ----
-    override val ndsRegions: List<NdsRegion> get() = renderer.ndsRegions
-    override val secondNdsRegions: List<NdsRegion> get() = renderer.secondNdsRegions
     override var ndsRenderMode: String? = null              // melonds_render_mode this game started with (the notice's)
         private set
     override var ndsFellBack = false                        // OpenGL was asked for, the core draws in software ([NdsRenderer.showFallbackNotice])
@@ -565,75 +517,83 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     private val res3d = Res3dController(this, renderer)
     override val ndsView: NdsView?
         get() = if (DualScreenConsole.appliesTo(gameTag)) NdsView(isLandscape(), renderer.ndsControllerMode()) else null
-    override val nds3dDisplayMax: Int? get() = res3d.displayMax
-    override val configWrites = Mutex()           // hotkey saves land in press order
+    internal val nds3dDisplayMax: Int? get() = res3d.displayMax
+    internal val configWrites = Mutex()           // hotkey saves land in press order
     override val isNds: Boolean get() = NdsOptions.appliesTo(gameTag)
 
     // ---- Nintendo 3DS controls (N3dsHotkeys): the core draws both screens and its own touch cursor ----
     override val isN3ds: Boolean get() = N3dsOptions.appliesTo(gameTag)
 
-    override val isDc: Boolean get() = DcInput.appliesTo(gameTag)
-    override val isN64: Boolean get() = N64Input.appliesTo(gameTag)
+    internal val isDc: Boolean get() = DcInput.appliesTo(gameTag)
+    internal val isN64: Boolean get() = N64Input.appliesTo(gameTag)
 
     /** [padProfile]'s value, built once per game (and again when the resolved Sega pad changes it); null = not built yet. */
     private var padProfileCache: PadProfile? = null
     /** Bumped whenever [padProfileCache] is dropped, so Compose readers of [padProfile] (the menu's hint glyphs) redraw. */
-    override val padProfileRevision = mutableIntStateOf(0)
+    internal val padProfileRevision = mutableIntStateOf(0)
     override fun dropPadProfile() { padProfileCache = null; padProfileRevision.intValue++; input.gcClearTriggers() }
     /** The on-screen pad's profile for this game's system (its kind, face letters, hidden buttons); the intent's tag, for onCreate's layout. */
     override fun padProfile(): PadProfile =
         padProfileCache ?: PadProfile.forTag(layoutTag(), segaPad, n3dsNew, wiiPad, gameCube = wii.gameCube).also { padProfileCache = it }
 
     // ---- cheats ----
-    override var cheatSet: CheatSet = CheatSet.EMPTY   // resolved on IO after start; toggles live here until Save Changes
+    internal var cheatSet: CheatSet = CheatSet.EMPTY   // resolved on IO after start; toggles live here until Save Changes
     private var dolphinPlayerCheats: CheatSet? = null  // the player's own set; kept while Dolphin's built-in file is not written yet
     private var dolphinSavedCheats: List<String> = emptyList()
     private var dolphinBuiltInPath: String? = null     // named after the ROM-cache copy Dolphin loads
-    override var cheatsLoad: Job? = null               // done once cheatSet holds the resolved (and saved-state-applied) set
+    internal var cheatsLoad: Job? = null               // done once cheatSet holds the resolved (and saved-state-applied) set
         private set
-    override var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
+    private var pendingCheatsLoad: (() -> Job)? = null // deferred when no cheats are saved until menu or dual panel opens
+    internal var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
         private set
 
+    /** Starts the deferred cheat scan (no saved active cheats at launch) once the in-game menu or dual panel needs it. */
+    internal fun ensureCheatsLoaded() {
+        val load = pendingCheatsLoad ?: return
+        pendingCheatsLoad = null
+        cheatsLoad = load()
+    }
+
     // ---- PS2 and GameCube / Wii patches ----
-    override var patchesSupported = false   // the panels' Patches tab; set at launch
+    internal var patchesSupported = false   // the panels' Patches tab; set at launch
         private set
-    override var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
+    internal var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
     private var patchListPath: String? = null   // the core's list of the game's patches (Ps2Patches.listPath, DolphinPatches.listPath)
     // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
     // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
     private var patchListText: String? = null
     private val patchListReads = Mutex()
-    override var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
-    override fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.SavedRows(savedPatches, savedCheats))
-    override val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
-    override val launchNotes: DolphinPatches.LaunchNotes? get() = when {
+    internal var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
+    internal fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.SavedRows(savedPatches, savedCheats))
+    internal val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
+    internal val launchNotes: DolphinPatches.LaunchNotes? get() = when {
         !dolphinPatchCodes -> null
         isWii -> wii.launchShape
         else -> gameCubeSwitches
     }
 
     // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
-    private val gameNetplay = GameNetplay(this)
+    internal val gameNetplay = GameNetplay(this)
     override val netplay: NetplaySession? get() = gameNetplay.session
-    override val netplayEnded: Boolean get() = gameNetplay.ended
-    override val netplayQuitOnly: Boolean get() = gameNetplay.quitOnly
+    internal val netplayEnded: Boolean get() = gameNetplay.ended
+    internal val netplayQuitOnly: Boolean get() = gameNetplay.quitOnly
     /**
      * The automatic route plays as a session: DS or 3DS with another device in the room (alone in one plays as on its
      * own), PSP whenever it is in ad hoc (its core refuses states there anyway).
      */
-    override val dsWireless: Boolean get() = launchPipeline.dsAutoRoute &&
+    internal val dsWireless: Boolean get() = launchPipeline.dsAutoRoute &&
         if (gameCoreId == "ppsspp") dsRoom.current != DsPresence.OUT else dsRoom.current == DsPresence.ROOM
-    override val dsIdleSeconds: Int? get() = dsMenuCap.secondsLeft
+    internal val dsIdleSeconds: Int? get() = dsMenuCap.secondsLeft
     /** Beside the Local Wireless row on the automatic route (DS, 3DS); null elsewhere (PSP, a sheet session, no link). */
-    override val localWirelessNow: String? get() = if (!launchPipeline.dsAutoRoute || gameCoreId == "ppsspp") null else
+    internal val localWirelessNow: String? get() = if (!launchPipeline.dsAutoRoute || gameCoreId == "ppsspp") null else
         LocalWirelessText.now(dsRoom.current == DsPresence.ROOM, dsRoom.current == DsPresence.SEEKING, dsRoom.others)
     override fun showMenu() { if (!menuOpen) menu.toggleMenu() }
     override fun sessionChanged() = dual.refreshDualPanel()
     override val netplayNow: NetplaySession? get() = gameNetplay.now
-    override val sessionLocked: Boolean get() = netplayNow != null || dsWireless
+    internal val sessionLocked: Boolean get() = netplayNow != null || dsWireless
 
     // ---- RetroAchievements (see the "achievements" block) ----
-    override var achievements: AchievementsBridge? = null   // null: off, signed out, or a console RA does not cover
+    internal var achievements: AchievementsBridge? = null   // null: off, signed out, or a console RA does not cover
         private set
     override val notifications = NotificationQueue()
     private val unlockMoments by lazy { UnlockMoments(applicationContext) }
@@ -918,10 +878,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         }
     }
 
-    override val downloadPlayClientShowing: Boolean get() = downloadPlayLayout != null
-    override val downloadPlayRow: Boolean get() = launchPipeline.ndsDownloadPlay || launchPipeline.n3dsDownloadPlayDirs != null
+    internal val downloadPlayClientShowing: Boolean get() = downloadPlayLayout != null
+    internal val downloadPlayRow: Boolean get() = launchPipeline.ndsDownloadPlay || launchPipeline.n3dsDownloadPlayDirs != null
 
-    override fun frontendValuesToSave(): Map<String, String> = DownloadPlayScreen.toSave(frontendValues, downloadPlayLayout, n3ds = isN3ds)
+    internal fun frontendValuesToSave(): Map<String, String> = DownloadPlayScreen.toSave(frontendValues, downloadPlayLayout, n3ds = isN3ds)
 
     /** The client again (a game that did not start): its one screen and its menu, the player's layout kept aside. */
     private fun showDownloadPlayClient() {
@@ -950,7 +910,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     /** Leaves the room with the game running: on the automatic route, Local Wireless switched off (PSP has no row). */
-    override fun disconnectDs() {
+    internal fun disconnectDs() {
         val values = if (launchPipeline.dsAutoRoute) localWirelessShownOff() else null
         if (values != null) return switchLocalWireless(values)
         LibretroNetplay.dsLeaveNow()
@@ -1002,12 +962,12 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * Kids Mode hides this game's settings from a kid (the menu's Options, the second-screen Settings tab): this process's
      * stored copy at first, then the main process's answer ([refreshKidsSettings]), which alone knows Parent mode.
      */
-    override val kidsSettingsHidden: Boolean get() = kidsHidden ?: settings.kidsEnabled
+    internal val kidsSettingsHidden: Boolean get() = kidsHidden ?: settings.kidsEnabled
     private var kidsHidden: Boolean? = null
     private var kidsSettingsJob: Job? = null
 
     /** Asks the main process again (a resume, a menu opening: Parent mode or Kids Mode may have changed meanwhile). */
-    override fun refreshKidsSettings() {
+    internal fun refreshKidsSettings() {
         if (kidsSettingsJob?.isActive == true) return
         val app = applicationContext
         kidsSettingsJob = lifecycleScope.launch {
@@ -1160,7 +1120,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     /** The opening menu holds the game ([InGameMenuController.openMenu]), as [focusPause] does. */
-    override fun pauseForMenu() {
+    internal fun pauseForMenu() {
         dsRoom.check()   // the menu opened on the watcher's last poll: a presence changed since reaches the open menu now
         syncKeepScreenOn()
         syncMotionSensors()
@@ -1170,7 +1130,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     /** The menu closed ([InGameMenuController.closeMenu]): the game plays on, unless the focus pause still holds it. */
-    override fun resumeAfterMenu() {
+    internal fun resumeAfterMenu() {
         // the menu can close under the Adjust buttons editor (the second screen's panel, netplay, a state load): it goes
         // with it, unsaved, so the game never plays on under it and a menu opened again is not drawn beneath it
         closeSkinEdit()
@@ -1185,7 +1145,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override fun onNds3dLayout(current: Int?, displayMax: Int, sizeChange: Boolean) = res3d.onLayout(current, displayMax, sizeChange)
 
-    override fun publishNds3d(model: InGameMenuModel) = res3d.publish(model)
+    internal fun publishNds3d(model: InGameMenuModel) = res3d.publish(model)
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -1243,7 +1203,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         gameTime?.pause()   // the session ends here: a kill in the background loses nothing, a return opens a new one
         gameTimeTicker?.cancel()
         gameTimeTicker = null
-        dual.panelClockJob?.cancel(); dual.panelClockJob = null   // onResume's syncDual starts it again
         // Leaving via Home/recents: the process may be killed in the background, so keep the spot. Also when
         // finishing without a quit: sharing the menu's task, a launch of the singleTask menu (app icon, notification)
         // clears this screen. A quit writes its own; a game that never got ready writes nothing (writeAutoStateOnStop);
@@ -1257,8 +1216,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         if (isFinishing) { input.gcClearTriggers(); stopAchievements() }
         input.onStop()   // the pen and 3DS hotkey ticks stop; onStart restarts them
         // A Presentation stays up while its activity is stopped: no second screen in the background.
-        dual.secondScreens.stop()
-        dual.syncDual()
+        dual.onStop()
         super.onStop()
         finishIfWaiting()   // a quit behind the menu now ([finish])
     }
@@ -1659,7 +1617,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         wii.onConfigurationChanged()
         wiiuMotion.onConfigurationChanged()
         if (retroView != null) {
-            // The overlay set follows the orientation (768p portrait, 720p landscape); the size change re-lays out.
+            // The overlay set follows the window's aspect ratio (768p 4:3 / portrait, 720p wide); the size change re-lays out.
             renderer.updateOverlay(FrontendSettings.parse(frontendValues))
             findViewById<FrameLayout>(R.id.gameContainer).post { renderer.relayoutFrontend() }
         }
@@ -1930,11 +1888,11 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         relayoutPadAfterPress()
     }
 
-    override fun connectClaimedPorts() = wii.connectClaimedPorts()
+    internal fun connectClaimedPorts() = wii.connectClaimedPorts()
 
-    override fun recenterWiiMotion() = wii.recenterMotion()
+    internal fun recenterWiiMotion() = wii.recenterMotion()
 
-    override fun pressWiiHome() = wii.pressHome()
+    internal fun pressWiiHome() = wii.pressHome()
 
     override fun padMotion(): PadMotion? = wii.padMotion()
 
@@ -1949,9 +1907,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * for a GameCube disc under the WII tag, and the Rewind rows unless the core can rewind ([canRewind]: an unknown core
      * can't, as the shortcuts have it).
      */
-    override fun menuLocked(): Set<String> {
+    internal fun menuLocked(): Set<String> {
         val noRewind = if (!canRewind) SpeedOptions.REWIND_KEYS else emptySet()
-        // A pad skin sets the screens' size and place: its scaling, offsets, overlay and screen layouts are not offered.
+        // A pad skin sizes and frames the screen: offsets, pad opacity, and DS layouts are hidden; Scaling & Overlay show unavailable.
         val skinned = if (padLayout.skinShown) SKIN_HIDDEN_OPTIONS else emptySet()
         return noRewind + skinned + when {
             wii.gameCube -> lockedOptions + WiiOptions.table.map { it.key }
@@ -1976,9 +1934,6 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     override fun relayoutFrontend() = renderer.relayoutFrontend()
-
-    override fun persistConsoleKey(key: String, value: String, failure: String) =
-        persistKey(key, failure, ConfigSource.CONSOLE) { it.saveConsoleKey(key, value) }
 
     override fun persistGameKey(key: String, value: String, failure: String) =
         persistKey(key, failure, ConfigSource.GAME) { it.saveGameKey(key, value) }
@@ -2043,7 +1998,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      */
     // The PS2 reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
     // cheats = false), so applyCheats never resets it after this.
-    override fun applyPatches(view: GLRetroView) {
+    fun applyPatches(view: GLRetroView) {
         if (isDolphin) {
             val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
             view.queueEvent {
@@ -2062,7 +2017,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         }
     }
 
-    override suspend fun refreshPatchList() {
+    internal suspend fun refreshPatchList() {
         val path = patchListPath ?: return
         patchListReads.withLock { readPatchList(path) }
     }
@@ -2085,7 +2040,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         dual.refreshDualPanel()
     }
 
-    override fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
+    internal fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
         val code = Ps2Patches.code(name)
         view.queueEvent {
             runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
@@ -2102,7 +2057,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * libretro issue #116), and the enabled RAM patches, which replace the last set. Caught so a JNI failure never kills
      * the GL thread.
      */
-    override fun applyCheats(view: GLRetroView) {
+    internal fun applyCheats(view: GLRetroView) {
         val codes = cheatSet.enabledCodes()
         // RetroArch RAM patches: the native side writes them before every frame (none outside a netplay session either).
         val patches = cheatSet.enabledPatches().flatMap { it.packed().asList() }.toIntArray()
@@ -2119,7 +2074,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * Quit: single-shot, then the quit's saves ([SaveSession.writeOnQuit]) and finish. [chosen]: the player picked Quit
      * (the slot file then points at the auto state); [autoState] false keeps the resume point as is.
      */
-    private fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
+    internal fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
         quitting = true
         val chosenAt = SystemClock.elapsedRealtime()
@@ -2153,7 +2108,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         }
     }
 
-    override fun refreshSlots() = saves.refreshSlots()
+    internal fun refreshSlots(onLast: ((Int) -> Unit)? = null) = saves.refreshSlots(onLast)
 
     override fun saveToSlot(slot: Int) = saves.saveToSlot(slot)
 
@@ -2254,7 +2209,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     }
 
     /** The panel's Achievements tab: hidden without a session, "Not recognised" while there is no set. */
-    override fun applyAchievements(model: InGameMenuModel) {
+    internal fun applyAchievements(model: InGameMenuModel) {
         val b = achievements?.takeIf { it.available } ?: return model.setAchievementsAvailable(false)
         val summary = b.summary()
         model.setAchievements(if (summary != null) b.list() else null, summary, settings.raSortOrder, b.muted, b.badges)
@@ -2265,7 +2220,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         dual.refreshDualPanel()
     }
 
-    override fun toggleMute(id: Int) {
+    internal fun toggleMute(id: Int) {
         val b = achievements ?: return
         lifecycleScope.launch {
             runCatching { b.toggleMute(id) }.onFailure { NxLog.w(TAG_LOG, "mute toggle failed", it) }
@@ -2448,21 +2403,16 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     // in-game menu (InGameMenuController)
 
     override val activity: ComponentActivity get() = this
-    override fun ndsControllerMode(): Boolean = renderer.ndsControllerMode()
-    override fun screenClass(): ScreenClass = windowShape().screenClass
-    override fun wideWindow(): Boolean = windowShape().wide
-    // Half-folded (no second screen's mode, which places the screens itself) the screens follow the fold.
-    override fun layoutSetByDual(): Boolean = !DualScreen.layoutCycles(dual.dualMode)
+    internal fun screenClass(): ScreenClass = windowShape().screenClass
 
-    // The second display's state, owned by [dual]: read by the input, layout and picture code.
-    override val presentation: SecondScreenPresentation? get() = dual.presentation
+    // The second display's state, owned by [dual]: read by the layout and picture code.
     override val dualMode: DualMode get() = dual.dualMode
     override val pictureOn: PictureOn get() = dual.pictureOn
     override val n3dsPicture: NdsScreen get() = dual.n3dsPicture
     override fun secondDsRegions(g: FloatArray, map: ScreenMap?): List<NdsRegion>? = dual.secondDsRegions(g, map)
     override fun secondWholeFrame(g: FloatArray): com.nxredux.mobile.options.PxRect? = dual.secondWholeFrame(g)
     override fun secondRegions(g: FloatArray, ds: List<NdsRegion>?): List<ScreenRegion> = dual.secondRegions(g, ds)
-    override fun onN3dsSwapPressed(down: Boolean): Boolean =
+    internal fun onN3dsSwapPressed(down: Boolean): Boolean =
         dual.onN3dsSwapPressed(down) || renderer.onSkinN3dsSwap(down) || renderer.onN3dsViewsSwap(down, n3dsSwapMode)
     override fun mainPanelCoversWindow(): Boolean = dual.mainPanelCoversWindow()
     override fun mainShowsNoPicture(): Boolean = dual.mainShowsNoPicture()
@@ -2481,14 +2431,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     // The in-game menu's view, input and layout, owned by [menu].
     override val menuView: ComposeView? get() = menu.menuView
-    override val menuRouter: InputRouter get() = menu.menuRouter
     override fun menuLayoutParams(orientation: Int, overPanel: Boolean, glass: Boolean): FrameLayout.LayoutParams = menu.menuLayoutParams(orientation, overPanel, glass)
-    override fun toggleMenu() = menu.toggleMenu()
-    override fun backPressed() = if (skinEditView != null) skinEditBack() else menu.backPressed()
-
-    override fun onShortcut(action: ShortcutAction, down: Boolean) = shortcuts.onShortcut(action, down)
-
-    override fun releaseShortcutHolds() = speed.releaseHolds()
+    internal fun backPressed() = if (skinEditView != null) skinEditBack() else menu.backPressed()
 
     override val padShortcuts: Map<TouchSlot, TouchShortcut> get() = shortcuts.padShortcuts
 
@@ -2499,37 +2443,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun onPadShortcut(slot: TouchSlot, down: Boolean) = shortcuts.onPadShortcut(slot, down)
     override fun cornerPanel(): (() -> Unit)? = dual.cornerPanel()
 
-    override val shortcutKeys: ShortcutKeys? get() = shortcuts.shortcutKeys
-
-    override fun isTurbo(button: NxButton): Boolean = shortcuts.isTurbo(button)
-
     override fun showNotice(text: String, ms: Long) { input.showNotice(text, ms) }
 
     override fun holdTurbo(down: Boolean) = input.holdTurbo(down)
-
-    override val turboButton: NxButton get() = shortcuts.holdTurboButton
-
-    override val appTurboCodes: Map<Int, Int> get() = shortcuts.appTurboCodes
-
-    override val turboOverrides: TurboValues get() = shortcuts.turboOverrides
-
-    override fun applyTurbo(values: TurboValues) = shortcuts.applyTurbo(values)
-
-    override val shortcutOverrides: ShortcutOverrides get() = shortcuts.shortcutOverrides
-
-    override fun applyShortcuts(overrides: ShortcutOverrides) = shortcuts.applyShortcuts(overrides)
-
-    override fun publishShortcuts(model: InGameMenuModel) = shortcuts.publishShortcuts(model)
-
-    override fun menuCaptureKey(keyCode: Int, down: Boolean, repeat: Boolean): Boolean = menu.captureKey(keyCode, down, repeat)
-
-    override fun speedTiles(): Pair<Boolean, Boolean?> = speed.tiles()
-    override fun ffSpeed(): Int = speed.ffSpeed
-
-    override fun setSpeedToggle(ff: Boolean?, rewind: Boolean?) = speed.setToggle(ff, rewind)
-    override fun micTile(): Boolean? = shortcuts.micTile()
-
-    override fun setMicButton(shown: Boolean) = shortcuts.setMicButton(shown)
 
     /**
      * A Reset shortcut or the dual-screen panel's Reset tile: reset always asks first, so the in-game menu opens on its
@@ -2539,7 +2455,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun askReset() {
         if (quitting || !gameReady || sessionLocked) return
         val opened = !menuOpen
-        if (opened) toggleMenu()
+        if (opened) menu.toggleMenu()
         withMenu { it.openResetDialog(closesOnCancel = opened) }
     }
 
@@ -2548,7 +2464,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * timer with it), waited for off main as a disc change is. A toggled rewind would only run back to the reset
      * point: it ends first; a toggled FF stays.
      */
-    override fun resetGame() {
+    internal fun resetGame() {
         if (quitting || !gameReady || netplayNow != null) return
         val view = retroView ?: return
         speed.setToggle(rewind = false)
@@ -2573,7 +2489,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
      * The menu's Adjust buttons: the paused frame grabbed, then the skin layout editor for the layout being played over
      * everything, the menu hidden under it. The game stays paused; Save and Cancel both come back to the menu as it was.
      */
-    override fun adjustButtons() {
+    internal fun adjustButtons() {
         if (!menuOpen || quitting || skinEditView != null) return
         val edit = padLayout.skinEdit() ?: run { toast("No button layout fits this screen"); return }
         // the menu closed, or the game quit, while the frame was read: nothing to edit over ([showSkinEdit] refuses)
@@ -2639,27 +2555,18 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
 
-    override fun leaveNetplay() = gameNetplay.leave()
-
-    override fun handleMenuEffect(effect: MenuEffect) = menu.handle(effect)
-    override fun panelTouchActions() = shortcuts.panelTouchActions()
-
     /**
      * The second-screen panel's All options: the in-game menu on its Options page (opened for it when closed). Not while
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.
      */
-    override fun openOptions() {
+    private fun openMenuPage(block: (InGameMenuModel) -> Unit) {
         if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
-        if (!menuOpen) toggleMenu()
-        withMenu { it.openOptions() }
+        if (!menuOpen) menu.toggleMenu()
+        withMenu(block)
     }
-    override fun openShaderPicker() {
-        if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
-        if (!menuOpen) toggleMenu()
-        withMenu { it.openShaderPicker() }
-    }
-    override fun onPanelTouch(action: ShortcutAction, down: Boolean, slot: Int?) = shortcuts.onPanelTouch(action, down, slot)
-    override fun placeMenu() = menu.placeMenu()
+
+    internal fun openOptions() = openMenuPage { it.openOptions() }
+    internal fun openShaderPicker() = openMenuPage { it.openShaderPicker() }
     override fun relayoutPad() = padLayout.applyLayout(resources.configuration.orientation)
 
     /**
@@ -2673,12 +2580,10 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
             relayoutPad()
         }
     }
-    override fun withMenu(block: (InGameMenuModel) -> Unit) { menu.menuModel?.let { block(it); menu.menuState.value = it.state } }
+    override fun withMenu(block: (InGameMenuModel) -> Unit) = menu.updateModel(block)
     override fun withMenuIf(pred: (InGameMenuModel) -> Boolean, block: (InGameMenuModel) -> Unit) { menu.menuModel?.takeIf(pred)?.let { block(it); menu.menuState.value = it.state } }
 
-    override fun publishMenuShaders() {
-        withMenu { it.setShaders(renderer.shaderValues, renderer.presetNames, renderer.shaderParams) }
-    }
+    override fun publishMenuShaders() = menu.updateModel(menu::publishShaders)
 
     override val shaderNative: Boolean get() = ShaderOptions.usesNative(renderer.shaderValues)
 
@@ -2693,16 +2598,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
                 appliedCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE] ?: launchCoreValues[Res3dConsole.SWANSTATION_DOWNSAMPLE])
         }
 
-    override fun publishMenuFrontend() {
-        withMenu {
-            it.setFrontend(frontendValues, renderer.overlayNames(), menuLocked(), gameTag, overlayAvailable = !renderer.ndsSplit)
-        }
-    }
+    override fun publishMenuFrontend() = menu.updateModel(menu::publishFrontend)
     override fun publishMenuButtonMap() = withMenu(menu::publishButtonMap)
-    override val gameContainer: FrameLayout get() = findViewById(R.id.gameContainer)
-
-    override fun careInput() = care.input()
-    override fun careAdopt(layer: CareLayer) = care.adopt(layer)
+    internal val gameContainer: FrameLayout get() = findViewById(R.id.gameContainer)
 
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
@@ -2735,9 +2633,9 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
     override fun onGenericMotionEvent(event: MotionEvent?): Boolean = input.onGenericMotionEvent(event)
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = input.onKeyDown(keyCode, event)
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = input.onKeyUp(keyCode, event)
-    override fun superGenericMotionEvent(event: MotionEvent?): Boolean = super.onGenericMotionEvent(event)
-    override fun superKeyDown(keyCode: Int, event: KeyEvent): Boolean = super.onKeyDown(keyCode, event)
-    override fun superKeyUp(keyCode: Int, event: KeyEvent): Boolean = super.onKeyUp(keyCode, event)
+    internal fun superGenericMotionEvent(event: MotionEvent?): Boolean = super.onGenericMotionEvent(event)
+    internal fun superKeyDown(keyCode: Int, event: KeyEvent): Boolean = super.onKeyDown(keyCode, event)
+    internal fun superKeyUp(keyCode: Int, event: KeyEvent): Boolean = super.onKeyUp(keyCode, event)
 
     /**
      * [LaunchPipeline]'s view of this screen: the only way in to the state the launch settles, so those setters stay
@@ -2768,6 +2666,8 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override val netplay get() = game.netplay
         override val achievements get() = game.achievements
         override val focusPaused get() = game.focusPaused
+        override val gameReady get() = game.gameReady
+        override val menuOpen get() = game.menuOpen
         override val quitting get() = game.quitting
         override val isDolphin get() = game.isDolphin
         override val isDc get() = game.isDc
@@ -2777,6 +2677,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var usingData by game::usingData
         override var dataRoot by game::dataRoot
         override var privateRoot by game::privateRoot
+        override var overlayRoots by game::overlayRoots
         override var shaderRoots by game::shaderRoots
         override var paths by game::paths
         override var gameTag by game::gameTag
@@ -2816,6 +2717,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override var cheatsFolder by game::cheatsFolder
         override var cheatSet by game::cheatSet
         override var cheatsLoad by game::cheatsLoad
+        override var pendingCheatsLoad by game::pendingCheatsLoad
         override var dolphinPlayerCheats by game::dolphinPlayerCheats
         override var dolphinSavedCheats by game::dolphinSavedCheats
         override var dolphinBuiltInPath by game::dolphinBuiltInPath
@@ -2856,6 +2758,7 @@ internal class GameActivity : ComponentActivity(), GameInputHost, PadLayoutHost,
         override fun sendSegaPad(setting: String) = game.sendSegaPad(setting)
         override fun offerLayoutTip() = game.offerLayoutTip()
         override fun ensureNotificationsView() = game.ensureNotificationsView()
+        override fun publishMenuFrontend() = game.publishMenuFrontend()
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)

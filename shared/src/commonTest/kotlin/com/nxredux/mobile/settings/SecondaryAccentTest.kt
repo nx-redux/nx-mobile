@@ -9,18 +9,18 @@ import kotlin.test.assertEquals
  * of its hue.
  */
 class SecondaryAccentTest {
-    // Auto, which on the default White accent is NX teal.
-    @Test fun theDefaultIsAutoTealOnWhite() {
+    // Auto, which on the default White accent is dark gray (Graphite).
+    @Test fun theDefaultIsAutoGraphiteOnWhite() {
         assertEquals(SecondaryAccent.Auto, SecondaryAccent.DEFAULT)
-        assertEquals(0x006666, SecondaryAccent.DEFAULT.rgb(AccentPreset.DEFAULT))
+        assertEquals(0x222223, SecondaryAccent.DEFAULT.rgb(AccentPreset.DEFAULT))
         assertEquals(0xDCDCDC, SecondaryAccent.DEFAULT.onRgb())
     }
 
     @Test fun autoThenItsOwnPresetsInOrder() {
         assertEquals(
             listOf(
-                "Auto" to null, "Teal" to 0x006666, "Red" to 0x660000, "Rust" to 0x7C2D12, "Bronze" to 0x78350F, "Moss" to 0x365314,
-                "Navy" to 0x0C4A6E, "Plum" to 0x4C1D95, "Wine" to 0x831843, "Graphite" to 0x3F3F46,
+                "Auto" to null, "Teal" to 0x07201D, "Red" to 0x251111, "Rust" to 0x261C11, "Bronze" to 0x261D05, "Moss" to 0x182308,
+                "Navy" to 0x081C25, "Plum" to 0x1D1B26, "Wine" to 0x251920, "Graphite" to 0x222223,
             ),
             SecondaryAccent.entries.map { it.label to (it as? SecondaryAccent.Preset)?.rgb(AccentPreset.SKY) },
         )
@@ -50,11 +50,11 @@ class SecondaryAccentTest {
         assertEquals(SecondaryAccent.Preset(SecondaryPreset.GRAPHITE), SecondaryAccent.Auto.step(-1))
     }
 
-    /** Each channel times 0.45, rounded to the nearest (half up). */
-    @Test fun autoIsTheAccentAt45PercentWhiteGivesTeal() {
-        assertEquals(0x703333, SecondaryAccent.Auto.rgb(AccentPreset.RED))     // (248, 113, 113) -> (111.6, 50.85, 50.85) -> (112, 51, 51)
-        assertEquals(0x195570, SecondaryAccent.Auto.rgb(AccentPreset.SKY))     // (56, 189, 248) -> (25.2, 85.05, 111.6) -> (25, 85, 112)
-        assertEquals(0x006666, SecondaryAccent.Auto.rgb(AccentPreset.WHITE))
+    /** Each channel times 0.15, rounded to the nearest (half up), matching each preset's Auto pair. */
+    @Test fun autoIsTheAccentAt15PercentWhiteGivesGraphite() {
+        assertEquals(0x251111, SecondaryAccent.Auto.rgb(AccentPreset.RED))     // (248, 113, 113) -> (37.2, 16.95, 16.95) -> (37, 17, 17)
+        assertEquals(0x081C25, SecondaryAccent.Auto.rgb(AccentPreset.SKY))     // (56, 189, 248) -> (8.4, 28.35, 37.2) -> (8, 28, 37)
+        assertEquals(0x222223, SecondaryAccent.Auto.rgb(AccentPreset.WHITE))   // (228, 228, 231) -> (34.2, 34.2, 34.65) -> (34, 34, 35)
     }
 
     @Test fun theTextOnTheBarIsAlwaysLight() {

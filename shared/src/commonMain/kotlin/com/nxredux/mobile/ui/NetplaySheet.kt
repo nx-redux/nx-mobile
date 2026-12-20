@@ -1,49 +1,65 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxDialogBody
-import com.nxredux.mobile.ui.nx.nxModalSmall
-import com.nxredux.mobile.ui.nx.nxModalText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import com.nxredux.mobile.ui.nx.ModalActionWeight
-import com.nxredux.mobile.ui.nx.NxModalAction
-import com.nxredux.mobile.ui.nx.NxModalActionRow
-import com.nxredux.mobile.ui.nx.NxModalControlHeight
-import com.nxredux.mobile.ui.nx.NxPadRingRoom
-import com.nxredux.mobile.ui.nx.nxPadRing
-import com.nxredux.mobile.ui.nx.nxPadRings
-import com.nxredux.mobile.ui.nx.nxModalButton
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.ModalKind
+import com.nxredux.mobile.ui.nx.ModalActionWeight
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxList
-import com.nxredux.mobile.ui.nx.NxModal
+import com.nxredux.mobile.ui.nx.NxModalAction
+import com.nxredux.mobile.ui.nx.NxModalActionRow
+import com.nxredux.mobile.ui.nx.NxModalControlHeight
+import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxRow
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
+import com.nxredux.mobile.ui.nx.SlidePanel
+import com.nxredux.mobile.ui.nx.SlidePanelHeader
+import com.nxredux.mobile.ui.nx.nxDialogBody
+import com.nxredux.mobile.ui.nx.nxModalButton
+import com.nxredux.mobile.ui.nx.nxModalSmall
+import com.nxredux.mobile.ui.nx.nxModalText
+import com.nxredux.mobile.ui.nx.nxPadRing
+import com.nxredux.mobile.ui.nx.nxPadRings
+import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.pinned
 
-private val SheetRowHeight = 28.dp
+private val NETPLAY_HOST_ROW = 34.dp
+private val NETPLAY_HOST_WORD_SIZE = 20.sp
 
 private fun connectionLabel(link: NetplayLink?): String = when (link) {
     NetplayLink.USB -> NetplayText.USB_CABLE
@@ -52,108 +68,169 @@ private fun connectionLabel(link: NetplayLink?): String = when (link) {
 }
 
 /**
- * The Netplay sheet in the shared modal frame, drawn over the game list while [NetplayController.page] is set. Every tap
- * goes through [onButton] (as a pad press would), [onSelect] (a row highlight; a tap on the highlighted row is A), or
- * a tab's own [onConnection] / [onEmulator]. Role is the game's name (with its Local Wireless note), the Connection tabs,
- * the Emulator tabs under them, then Host Game and Join Game side by side; Select Host is a menu like the context menu;
- * hosting and joining are wait pages whose only action is B Cancel; Join anyway and errors are dialogs.
+ * The Netplay side panel sliding in from the right edge ([SlidePanel]), matching the context menu, Game Settings,
+ * Details, and Art panels. Kept mounted while closed so [SlidePanel] animates both in and out.
  */
 @Composable
 fun NetplaySheet(
-    page: NetplayPage, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit,
+    page: NetplayPage?, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit,
     onConnection: (NetplayLink) -> Unit = {}, onEmulator: (Int) -> Unit = {},
 ) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    when (page) {
-        is NetplayPage.Role -> {
-            val rows = page.rows
-            // The ring only where there is a pad to move it with, and only while the pad is what was last used.
-            val focus = rows.getOrNull(page.selected).takeIf { page.pad && nxPadRings() }
-            NxModal(
-                // The title is the sheet's own: brighter than the modal caption, so the labels under it read as labels.
-                caption = null, kind = ModalKind.MENU, onButton = onButton,
-                // Host and Join on the panel, apart from the card's choices.
-                below = {
-                    // Host first and filled: a join needs a host, and the sheet opens on it. The rings' own room makes the gap.
-                    val actions = listOf(NetplayRoleRow.HOST, NetplayRoleRow.JOIN)
-                    NxModalActionRow(listOf(NetplayText.HOST, NetplayText.JOIN), actions.indexOf(focus)) { i ->
-                        onSelect(rows.indexOf(actions[i])); onButton(NxButton.A)
-                    }
-                    if (NetplayRoleRow.WIFI in rows) {
-                        NxModalAction(NetplayText.WIFI_SETTINGS, ModalActionWeight.QUIET, ring = focus == NetplayRoleRow.WIFI, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
-                            onSelect(rows.indexOf(NetplayRoleRow.WIFI)); onButton(NxButton.A)
-                        }
-                    }
-                },
-            ) {
-                val tabs = NetplayRoleRow.CONNECTION in rows || NetplayRoleRow.EMULATOR in rows
-                // Everything keeps the ring's room at its sides, so it lines up with the tab tracks.
-                val inset = Modifier.padding(horizontal = NxPadRingRoom)
-                Text(page.title, inset, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                page.hint?.let {
-                    Spacer(Modifier.height(4.dp))
-                    // A paragraph to read, so the lighter weight, unlike the Connection label beside the tabs.
-                    Text(it, inset, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxModalSmall())
-                }
-                if (page.needWifi && page.connection != NetplayLink.USB) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(NetplayText.NEED_WIFI, inset, color = colors.hint, fontFamily = font, fontSize = nxDialogBody())
-                }
-                if (tabs) Spacer(Modifier.height(10.dp))
-                if (NetplayRoleRow.CONNECTION in rows) {
-                    SheetTabs(
-                        NetplayText.CONNECTION, page.connections.map(::connectionLabel), page.connections.indexOf(page.connection),
-                        ring = focus == NetplayRoleRow.CONNECTION, onPick = { i -> page.connections.getOrNull(i)?.let(onConnection) },
-                    )
-                    // Cable Link has no Emulator tabs: it says which emulator it runs instead.
-                    if (page.connection == NetplayLink.CABLE_LINK_WIFI) SheetNote(NetplayText.CABLE_LINK_NOTE)
-                    if (NetplayRoleRow.EMULATOR in rows) Spacer(Modifier.height(6.dp))
-                }
-                if (NetplayRoleRow.EMULATOR in rows) {
-                    SheetTabs(NetplayText.EMULATOR, page.emulators.orEmpty(), page.pick, ring = focus == NetplayRoleRow.EMULATOR, onPick = onEmulator)
-                    if (page.pick == 0) SheetNote(NetplayText.AUTO_NOTE)
-                }
-            }
+    var last by remember { mutableStateOf(page) }
+    if (page != null) last = page
+    val onDismiss: () -> Unit = {
+        when (page) {
+            is NetplayPage.Hosting, is NetplayPage.Progress -> Unit
+            is NetplayPage.Error -> onButton(NxButton.A)
+            is NetplayPage.Role, is NetplayPage.Hosts, is NetplayPage.JoinAnyway -> onButton(NxButton.B)
+            null -> Unit
         }
-        is NetplayPage.Hosting -> NxModal(caption = page.title, kind = ModalKind.WAIT, onButton = onButton, scrimDismisses = false) {
-            // The handheld's three tiers: this device (large), the Wi-Fi or cable reminder (medium), the status (small).
-            Text(page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxModalText() * 1.25f,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            Spacer(Modifier.height(12.dp))
-            Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(12.dp))
-            Text(page.status, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    }
+    SlidePanel(visible = page != null, onDismiss = onDismiss) {
+        last?.let { p ->
+            NetplayDrawerBody(
+                p,
+                onButton = { if (page != null) onButton(it) },
+                onSelect = { if (page != null) onSelect(it) },
+                onConnection = { if (page != null) onConnection(it) },
+                onEmulator = { if (page != null) onEmulator(it) },
+            )
         }
-        is NetplayPage.Hosts -> NxModal(caption = NetplayText.SELECT_HOST, kind = ModalKind.MENU, onButton = onButton) {
-            if (page.hosts.isEmpty()) {
-                Text(page.empty, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-            } else {
-                SheetList(page.hosts.map { NxRow("${it.game} (${it.ip})") }, page.selected, onButton, onSelect)
-            }
-        }
-        is NetplayPage.JoinAnyway -> NxDialog(
-            NetplayText.TITLE, page.text, onConfirm = { onButton(NxButton.A) }, confirmLabel = "Join",
-            onCancel = { onButton(NxButton.B) }, cancelLabel = "Back",
-        )
-        // "Starting game" cannot be cancelled (the controller ignores B there): no Cancel hint.
-        is NetplayPage.Progress -> NxModal(caption = page.title, kind = if (page.line == NetplayText.STARTING) ModalKind.BUSY else ModalKind.WAIT, onButton = onButton, scrimDismisses = false) {
-            Text(page.line, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-        }
-        is NetplayPage.Error -> NxDialog(NetplayText.TITLE, page.text, onConfirm = { onButton(NxButton.A) })
     }
 }
 
-/** The sheet's row list, as the context menu's: a tap highlights a row, a tap on the highlighted row presses A. */
 @Composable
-private fun SheetList(rows: List<NxRow>, selected: Int, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit) {
-    NxList(
-        rows, selected, onSelect = onSelect, onOpen = { i -> onSelect(i); onButton(NxButton.A) },
-        modifier = Modifier.height(SheetRowHeight * minOf(rows.size, MODAL_ROWS)),
-        rowHeightOverride = SheetRowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
-    )
+private fun ColumnScope.NetplayDrawerBody(
+    page: NetplayPage, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit,
+    onConnection: (NetplayLink) -> Unit, onEmulator: (Int) -> Unit,
+) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val title = when (page) {
+        is NetplayPage.Role -> page.title
+        is NetplayPage.Hosting -> page.title
+        is NetplayPage.Hosts -> NetplayText.SELECT_HOST
+        is NetplayPage.JoinAnyway -> NetplayText.TITLE
+        is NetplayPage.Progress -> page.title
+        is NetplayPage.Error -> NetplayText.TITLE
+    }
+    val subtitle = NetplayText.TITLE.takeIf { title != NetplayText.TITLE }
+    val ringPad = (SLIDE_PANEL_GUTTER - NxPadRingRoom).coerceAtLeast(0.dp)
+    val contentInset = Modifier.padding(horizontal = NxPadRingRoom)
+
+    SlidePanelHeader(title = title, subtitle = subtitle)
+
+    Column(Modifier.weight(1f).fillMaxWidth().padding(start = ringPad, end = ringPad, bottom = SLIDE_PANEL_EDGE)) {
+        when (page) {
+            is NetplayPage.Role -> {
+                val rows = page.rows
+                val focus = rows.getOrNull(page.selected).takeIf { page.pad && nxPadRings() }
+                val scroll = rememberScrollState()
+                Column(Modifier.weight(1f).fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll).padding(top = 12.dp)) {
+                    page.hint?.let {
+                        Text(it, contentInset, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxModalSmall())
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (page.needWifi && page.connection != NetplayLink.USB) {
+                        Text(NetplayText.NEED_WIFI, contentInset, color = colors.hint, fontFamily = font, fontSize = nxDialogBody())
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (NetplayRoleRow.CONNECTION in rows) {
+                        SheetTabs(
+                            NetplayText.CONNECTION, page.connections.map(::connectionLabel), page.connections.indexOf(page.connection),
+                            ring = focus == NetplayRoleRow.CONNECTION, onPick = { i -> page.connections.getOrNull(i)?.let(onConnection) },
+                        )
+                        if (page.connection == NetplayLink.CABLE_LINK_WIFI) SheetNote(NetplayText.CABLE_LINK_NOTE)
+                        if (NetplayRoleRow.EMULATOR in rows) Spacer(Modifier.height(10.dp))
+                    }
+                    if (NetplayRoleRow.EMULATOR in rows) {
+                        SheetTabs(NetplayText.EMULATOR, page.emulators.orEmpty(), page.pick, ring = focus == NetplayRoleRow.EMULATOR, onPick = onEmulator)
+                        if (page.pick == 0) SheetNote(NetplayText.AUTO_NOTE)
+                    }
+                }
+                val actions = listOf(NetplayRoleRow.HOST, NetplayRoleRow.JOIN)
+                NxModalActionRow(listOf(NetplayText.HOST, NetplayText.JOIN), actions.indexOf(focus)) { i ->
+                    onSelect(rows.indexOf(actions[i])); onButton(NxButton.A)
+                }
+                if (NetplayRoleRow.WIFI in rows) {
+                    NxModalAction(
+                        NetplayText.WIFI_SETTINGS, ModalActionWeight.QUIET, ring = focus == NetplayRoleRow.WIFI,
+                        modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth(),
+                    ) {
+                        onSelect(rows.indexOf(NetplayRoleRow.WIFI)); onButton(NxButton.A)
+                    }
+                }
+            }
+            is NetplayPage.Hosting -> {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().then(contentInset),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
+                        fontSize = nxModalText() * 1.25f, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(12.dp))
+                    Text(page.status, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
+                }
+                NxModalAction("Cancel", ModalActionWeight.SECOND, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
+                    onButton(NxButton.B)
+                }
+            }
+            is NetplayPage.Hosts -> {
+                if (page.hosts.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(contentInset), contentAlignment = Alignment.Center) {
+                        Text(page.empty, color = colors.hint, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
+                    }
+                } else {
+                    val listState = rememberLazyListState()
+                    Box(Modifier.weight(1f).fillMaxWidth().then(contentInset).padding(top = 10.dp)) {
+                        NxList(
+                            page.hosts.map { NxRow("${it.game} (${it.ip})") }, page.selected,
+                            onSelect = onSelect, onOpen = { i -> onSelect(i); onButton(NxButton.A) },
+                            modifier = Modifier.fillMaxSize(),
+                            listState = listState,
+                            rowHeightOverride = NETPLAY_HOST_ROW,
+                            pillPaddingOverride = 0.dp,
+                            endPadOverride = 0.dp,
+                            textSizeOverride = NETPLAY_HOST_WORD_SIZE.pinned(),
+                            restInk = colors.inkDim,
+                            wordInk = colors.accent,
+                            scrollFade = true,
+                        )
+                    }
+                }
+            }
+            is NetplayPage.JoinAnyway -> {
+                val scroll = rememberScrollState()
+                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxScrollFade(scroll).verticalScroll(scroll).padding(top = 14.dp)) {
+                    Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
+                }
+                NxModalActionRow(listOf("Join", "Back"), focus = -1) { onButton(if (it == 0) NxButton.A else NxButton.B) }
+            }
+            is NetplayPage.Progress -> {
+                Box(Modifier.weight(1f).fillMaxWidth().then(contentInset), contentAlignment = Alignment.Center) {
+                    Text(page.line, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
+                }
+                if (page.line != NetplayText.STARTING) {
+                    NxModalAction("Cancel", ModalActionWeight.SECOND, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
+                        onButton(NxButton.B)
+                    }
+                }
+            }
+            is NetplayPage.Error -> {
+                val scroll = rememberScrollState()
+                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxScrollFade(scroll).verticalScroll(scroll).padding(top = 14.dp)) {
+                    Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
+                }
+                NxModalAction("OK", ModalActionWeight.MAIN, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
+                    onButton(NxButton.A)
+                }
+            }
+        }
+    }
 }
 
 /** A tab track's corners, and its plate's inside the track's 4 dp. */
@@ -161,9 +238,8 @@ private val SheetTrackCorner = 12.dp
 private val SheetPlateCorner = 8.dp
 
 /**
- * One choice of a few, as a segmented control under its [caption]: a sunken track, the picked one ([picked]) a raised
- * plate in the ink, never the accent (that is the sheet's one action's). [ring]: the pad is on it (LEFT / RIGHT move the
- * plate). A tap picks.
+ * One choice of a few, as a segmented control under its [caption]: a raised track ([modalCard] over the drawer's
+ * [modalPanel]), the picked one ([picked]) highlighted in [inkFaint]. [ring]: the pad is on it (LEFT / RIGHT move).
  */
 @Composable
 private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: Boolean, onPick: (Int) -> Unit) {
@@ -171,8 +247,9 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
     val font = LocalNxFont.current
     val plate = RoundedCornerShape(SheetPlateCorner)
     Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = font, fontSize = nxModalSmall())
+    Spacer(Modifier.height(4.dp))
     Row(
-        Modifier.fillMaxWidth().nxPadRing(ring, SheetTrackCorner).background(colors.modalPanel, RoundedCornerShape(SheetTrackCorner)).padding(4.dp),
+        Modifier.fillMaxWidth().nxPadRing(ring, SheetTrackCorner).background(colors.modalCard, RoundedCornerShape(SheetTrackCorner)).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { i, label ->
@@ -195,7 +272,7 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
 @Composable
 private fun SheetNote(text: String) {
     val colors = LocalNxColors.current
-    Spacer(Modifier.height(2.dp))
+    Spacer(Modifier.height(4.dp))
     Text(
         text, Modifier.padding(horizontal = NxPadRingRoom).fillMaxWidth().border(1.dp, colors.inkLine, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(),

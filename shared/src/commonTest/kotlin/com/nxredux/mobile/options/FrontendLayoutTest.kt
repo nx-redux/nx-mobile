@@ -72,6 +72,24 @@ class FrontendLayoutTest {
     @Test fun empty_area_gives_an_empty_layout() {
         val l = frontendLayout(0f, 1440f, 160, 144, gb, ScreenScaling.NATIVE, 10, 10, 4f / 3f)
         val zero = PxRect(0f, 0f, 0f, 0f)
-        assertEquals(FrontendLayout(zero, zero, 0f, 0f), l)
+        assertEquals(FrontendLayout(zero, zero, 0f, 0f, zero), l)
+    }
+
+    @Test fun overlay_cutout_fits_the_picture_inside_the_bezel_opening() {
+        // GBA 768p Native bezel (32..992, 64..704 in 1024x768) on Nova 1280x960 -> 1200x800 (exact 5x).
+        val cutout = OverlayCutout(32f / 1024f, 64f / 768f, 992f / 1024f, 704f / 768f)
+        val l = frontendLayout(1280f, 960f, 240, 160, 1.5f, ScreenScaling.ASPECT, 0, 0, 4f / 3f, cutout)
+        assertRect(PxRect(0f, 0f, 1280f, 960f), l.box)
+        assertRect(PxRect(40f, 80f, 1200f, 800f), l.viewport)
+        assertRect(PxRect(40f, 80f, 1200f, 800f), l.content)
+    }
+
+    @Test fun overlay_cutout_native_keeps_exact_integer_scale_at_1080p() {
+        // GBA 720p Native bezel (160..1120, 40..680 in 1280x720) on 2400x1080 -> 1440x960 (exact 6x).
+        val cutout = OverlayCutout(160f / 1280f, 40f / 720f, 1120f / 1280f, 680f / 720f)
+        val l = frontendLayout(2400f, 1080f, 240, 160, 1.5f, ScreenScaling.NATIVE, 0, 0, 16f / 9f, cutout)
+        assertRect(PxRect(240f, 0f, 1920f, 1080f), l.box)
+        assertRect(PxRect(480f, 60f, 1440f, 960f), l.viewport)
+        assertRect(PxRect(480f, 60f, 1440f, 960f), l.content)
     }
 }

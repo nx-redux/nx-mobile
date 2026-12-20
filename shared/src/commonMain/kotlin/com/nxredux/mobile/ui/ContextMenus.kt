@@ -23,6 +23,16 @@ val ContextGroup.label: String
 
 enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP, ADD_TO_PHONE }
 
+/** Whether picking [this] opens a submenu, prompt, sheet, or page rather than acting in place. */
+val ContextKind.opensView: Boolean
+    get() = when (this) {
+        ContextKind.NETPLAY, ContextKind.ADD_TO_COLLECTION, ContextKind.RENAME, ContextKind.GAME_SETTINGS,
+        ContextKind.FETCH_ART, ContextKind.CHANGE_ART, ContextKind.EMULATOR, ContextKind.CONSOLE,
+        ContextKind.RENAME_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES,
+        ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS -> true
+        else -> false
+    }
+
 /** The group [this] row belongs to. */
 val ContextKind.group: ContextGroup
     get() = when (this) {
@@ -102,7 +112,7 @@ val MenuPrompt?.isTextEntry: Boolean
 data class ContextMenu(
     val entry: Listed?,
     val items: List<ContextItem>,
-    val index: Int = 0,
+    val index: Int = contextMenuStartIndex(items),
     val sub: SubMenu? = null,
     val prompt: MenuPrompt? = null,
     val busy: Boolean = false,
@@ -114,6 +124,65 @@ data class ContextMenu(
 ) {
     /** The modal's caption: the game's shown name, the tool's label, the collection's name, or [title]. */
     val caption: String get() = entry?.shown ?: tool?.label ?: collection ?: title.orEmpty()
+}
+
+/** One tab of a tabbed context menu drawer: its [label] and the indices into [ContextMenu.items] it displays. */
+data class ContextTab(val label: String, val indices: List<Int>)
+
+private const val QUICK_TAB_LIMIT = 4
+
+/**
+ * Splits a context menu of 5+ items into Quick (everyday actions: Play/Resume, Netplay, Pin, Game Settings, Art) and
+ * More (everything else). Short menus (<= 4 items) or single-bucket menus return emptyList (plain list without tabs).
+ */
+internal fun contextMenuTabs(items: List<ContextItem>): List<ContextTab> {
+    if (items.size <= QUICK_TAB_LIMIT) return emptyList()
+    fun firstOf(vararg kinds: ContextKind): Int? = items.indexOfFirst { it.kind in kinds }.takeIf { it >= 0 }
+    val quick = mutableListOf<Int>()
+    firstOf(ContextKind.PLAY_FROM_START, ContextKind.RESUME)?.let(quick::add)
+    firstOf(ContextKind.NETPLAY)?.let(quick::add)
+    firstOf(ContextKind.PIN, ContextKind.UNPIN)?.let(quick::add)
+    val collection = firstOf(ContextKind.ADD_TO_COLLECTION)
+    firstOf(ContextKind.GAME_SETTINGS)?.let(quick::add)
+    firstOf(ContextKind.CHANGE_ART, ContextKind.FETCH_ART)?.let(quick::add)
+    if (quick.size < QUICK_TAB_LIMIT && collection != null && collection !in quick) {
+        val afterPin = quick.indexOfFirst { items[it].kind == ContextKind.PIN || items[it].kind == ContextKind.UNPIN }
+        quick.add(if (afterPin >= 0) afterPin + 1 else quick.size, collection)
+    }
+    val quickSet = quick.toSet()
+    val more = items.indices.filter { it !in quickSet }
+    if (quick.isEmpty() || more.isEmpty()) return emptyList()
+    return listOf(ContextTab("Quick", quick), ContextTab("More", more))
+}
+
+internal fun contextMenuStartIndex(items: List<ContextItem>): Int =
+    contextMenuTabs(items).firstOrNull()?.indices?.firstOrNull() ?: 0
+
+internal fun contextMenuStep(items: List<ContextItem>, index: Int, button: NxButton): Int {
+    if (items.isEmpty()) return index
+    val tabs = contextMenuTabs(items)
+    if (tabs.isEmpty()) {
+        return when (button) {
+            NxButton.UP -> (index - 1).mod(items.size)
+            NxButton.DOWN -> (index + 1).mod(items.size)
+            else -> index
+        }
+    }
+    val tabIdx = tabs.indexOfFirst { index in it.indices }.coerceAtLeast(0)
+    val tab = tabs[tabIdx]
+    return when (button) {
+        NxButton.UP -> {
+            val at = tab.indices.indexOf(index).coerceAtLeast(0)
+            tab.indices[(at - 1).mod(tab.indices.size)]
+        }
+        NxButton.DOWN -> {
+            val at = tab.indices.indexOf(index).coerceAtLeast(0)
+            tab.indices[(at + 1).mod(tab.indices.size)]
+        }
+        NxButton.LEFT, NxButton.L1 -> tabs[(tabIdx - 1).mod(tabs.size)].indices.first()
+        NxButton.RIGHT, NxButton.R1 -> tabs[(tabIdx + 1).mod(tabs.size)].indices.first()
+        else -> index
+    }
 }
 
 object ContextMenus {
@@ -270,22 +339,6 @@ object ContextMenus {
     /** Netplay (the context menu item, Y on a game list): the game's own tag has netplay cores and the game can launch. */
     fun hasNetplay(entry: Listed): Boolean =
         hasCore(entry) && !entry.system.android && !SystemRows.isRow(entry.game.ref.value) && NetplayCores.supported(entry.system.tag)
-
-    /**
-     * MENU on a pinned game row (Home's Pinned row, the All pinned list); [fromStart]: the game has a save state (A
-     * resumes it), so Play from start leads; [netplay]: hidden hints put Netplay next.
-     */
-    fun pinRowItems(netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
-        homeLead(netplay, fromStart, aResumes) + unpin
-
-    /** MENU on Home's Continue card or a shelf game: a pinned game row's menu (Unpin from Home), or Pin to Home when its game is not pinned. */
-    fun homeGameItems(pinned: Boolean, netplay: Boolean = false, fromStart: Boolean = false, aResumes: Boolean = true): List<ContextItem> =
-        if (pinned) pinRowItems(netplay, fromStart, aResumes) else homeLead(netplay, fromStart, aResumes) + pin
-
-    private fun homeLead(netplay: Boolean, fromStart: Boolean, aResumes: Boolean): List<ContextItem> = buildList {
-        if (fromStart) add(saveItem(aResumes))
-        if (netplay) add(netplayItem)
-    }
 
     /**
      * MENU on a tool row: Pin to Home, or Unpin from Home when [pinned] (tool pins live in the app-private

@@ -62,19 +62,23 @@ object InfoToggles {
         else if (!achievements) InfoPage.entries.mapTo(LinkedHashSet()) { InfoKey(it, InfoElement.ACHIEVEMENTS) }
         else emptySet()
 
+    /** Every page's Count is off by default; names and console titles stay on. */
+    val DEFAULT_TITLE_HIDDEN: Set<TitleKey> =
+        TitlePage.entries.filter { TitleElement.COUNT in it.elements }.mapTo(LinkedHashSet()) { TitleKey(it, TitleElement.COUNT) }
+
     /**
-     * What a player's old Page title leaves hidden: with it off, the tabs' names and counts and the game lists' place;
-     * never a game's name or the Games tab's console, which it never hid.
+     * What a player's old Page title leaves hidden: with it on, only the default-off counts ([DEFAULT_TITLE_HIDDEN]);
+     * with it off, the tabs' names and counts and the game lists' place (never a game's name or console).
      */
     fun titleHiddenAfterPageTitle(pageTitle: Boolean): Set<TitleKey> =
-        if (pageTitle) emptySet()
+        if (pageTitle) DEFAULT_TITLE_HIDDEN
         else TitlePage.entries.flatMapTo(LinkedHashSet()) { p -> p.elements.map { TitleKey(p, it) } } -
             setOf(TitleKey(TitlePage.GAMES, TitleElement.NAME), TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)) -
             TitlePage.HOME.elements.map { TitleKey(TitlePage.HOME, it) }.toSet()
 
-    /** [hidden] with the onboarding's title row set to [pageTitle]: only what the old Page title covered changes. */
+    /** [hidden] with the onboarding's title row set to [pageTitle]: toggles only the page titles without turning default-off counts on. */
     fun titleHiddenWithPageTitle(hidden: Set<TitleKey>, pageTitle: Boolean): Set<TitleKey> =
-        if (pageTitle) hidden - titleHiddenAfterPageTitle(false) else hidden + titleHiddenAfterPageTitle(false)
+        if (pageTitle) hidden - (titleHiddenAfterPageTitle(false) - DEFAULT_TITLE_HIDDEN) else hidden + titleHiddenAfterPageTitle(false)
 }
 
 fun AppSettings.infoShown(key: InfoKey): Boolean = key !in infoHidden

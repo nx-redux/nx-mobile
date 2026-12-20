@@ -8,7 +8,6 @@ import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchGroup
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
-import com.nxredux.mobile.options.ConfigSource
 import com.nxredux.mobile.options.BottomScreenOptions
 import com.nxredux.mobile.options.ConsoleSettings
 import com.nxredux.mobile.options.CoreOption
@@ -264,15 +263,12 @@ class InGameMenuModelTest {
         assertFalse(inGameRowTakesTwoTaps(null))
     }
 
-    @Test fun options_page_shows_core_options_save_changes_and_status() {
+    @Test fun options_page_shows_core_options_and_save_changes() {
         val m = model()
         m.select(4)
         assertNull(m.activate(4))
         assertEquals(PageKind.Options, m.state.page.kind)
         assertEquals(PLAIN_OPTIONS, m.state.page.rows.map { it.label })
-        assertEquals("Using defaults.", m.state.page.footer)
-        m.setStatus(ConfigSource.GAME)
-        assertEquals("Using game config.", m.state.page.footer)
         assertNull(m.press(NxButton.B))
         assertEquals(PageKind.Root, m.state.page.kind)
     }
@@ -1388,17 +1384,8 @@ class InGameMenuModelTest {
         assertEquals(MenuEffect.Close, m.press(NxButton.B))   // B again closes the menu, as ever
     }
 
-    @Test fun micTileEffect() {
-        val m = model()
-        m.setMicTile(false)
-        assertEquals(MenuEffect.SetMicButton(true), m.panelEvent(GamePanelEvent.SetMicButton(shown = true)))
-        m.setMicTile(null)
-        assertNull(m.panelEvent(GamePanelEvent.SetMicButton(shown = true)))
-    }
-
     @Test fun resetTileOpensDialog() {
         val m = model()
-        m.setSpeedTiles(ff = false, rewind = false)
         assertNull(m.panelEvent(GamePanelEvent.Reset))
         assertEquals(PageKind.ResetGame, m.state.page.kind)
         assertEquals("Reset game?", m.state.page.title)
@@ -1461,20 +1448,18 @@ class InGameMenuModelTest {
     @Test fun netplay_has_no_reset_or_speed() {
         val m = model()
         m.netplay = true; m.refresh()
-        m.setSpeedTiles(ff = false, rewind = false)
-        assertTrue(m.panelState().shortcuts.none { it.shortcut in listOf(Shortcut.FAST_FORWARD, Shortcut.REWIND, Shortcut.RESET) })
+        assertTrue(m.panelState().shortcuts.isEmpty())
         m.openResetDialog()
         assertEquals(PageKind.Root, m.state.page.kind)
         assertNull(m.panelEvent(GamePanelEvent.Reset))
         assertEquals(PageKind.Root, m.state.page.kind)
-        assertNull(m.panelEvent(GamePanelEvent.SetFastForward(on = true)))
-        assertNull(m.panelEvent(GamePanelEvent.SetRewind(on = true)))
     }
 
     @Test fun a_tap_on_the_panel_leaves_the_focus_on_the_list() {
         val m = model()
-        m.setDiscs(current = 0, count = 3)
-        m.panelEvent(GamePanelEvent.SwapDisc)
+        m.cheatsAvailable = true
+        m.setCheats(listOf(lives), "Cheats/GB", "Tetris.gb.cht")
+        m.panelEvent(GamePanelEvent.SelectTab(GamePanelTab.CHEATS))
         assertNull(m.state.panelFocus)
     }
 
@@ -2144,6 +2129,33 @@ class InGameMenuModelTest {
         m.select(i)
         assertNull(m.press(NxButton.RIGHT))
         assertEquals("Unavailable", m.optionRow(i).valueLabel)
+    }
+
+    @Test fun scalingAndOverlayAreUnavailableWhileAPadSkinIsShown() {
+        val m = model().openFrontend(overlays = listOf("Aspect.png", "Native.png"))
+        m.padSkinShown = true
+        for ((label, expectedInfo) in listOf(
+            "Screen Scaling" to InGameMenuModel.SCALING_SKIN_LINE,
+            "Overlay" to InGameMenuModel.OVERLAY_SKIN_LINE,
+        )) {
+            val i = m.rowIndex(label)
+            val row = m.optionRow(i)
+            assertEquals("Unavailable", row.valueLabel, label)
+            assertEquals(expectedInfo, row.info, label)
+            assertFalse(row.enabled, label)
+            assertFalse(row.visual, label)
+            assertTrue(row.choices.isEmpty(), label)
+            m.select(i)
+            assertNull(m.press(NxButton.A), label)
+            assertNull(m.press(NxButton.RIGHT), label)
+            assertEquals(DISPLAY, m.state.page.kind, label)
+        }
+        m.padSkinShown = false
+        for (label in listOf("Screen Scaling", "Overlay")) {
+            val row = m.optionRow(m.rowIndex(label))
+            assertTrue(row.enabled, label)
+            assertTrue(row.visual, label)
+        }
     }
 
     // The 3DS layout rows are not visual (Azahar draws the layout, so the paused frame can't show it): A does not open a strip,
@@ -3203,7 +3215,6 @@ class InGameMenuModelTest {
         assertEquals("R1 (default)", m.row("Toggle FF").valueLabel)
         assertEquals("None (default)", m.row("Hold FF").valueLabel)
         assertEquals("None (default)", m.row("Touch button 1").valueLabel)
-        assertEquals("Changes here apply to this console or game. Save them with Save Changes.", m.state.page.footer)
     }
 
     @Test fun overrideShowsValue() {
@@ -3395,7 +3406,6 @@ class InGameMenuModelTest {
         assertEquals("B (default)", m.row("Hold Turbo Button").valueLabel)
         assertEquals("6 frames (default)", m.row("Turbo Period").valueLabel)        // Controls → Turbo's
         assertEquals("None (default)", m.row("Toggle Turbo A").valueLabel)
-        assertEquals("Changes here apply to this console or game. Save them with Save Changes.", m.state.page.footer)
     }
 
     @Test fun aCoreWithItsOwnTurboAsksWhoFiresItAndDropsItsButtons() {

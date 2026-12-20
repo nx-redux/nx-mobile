@@ -76,6 +76,7 @@ internal fun NxStack(
     reach: ((Int) -> StackReach)? = null,
     sideAlpha: ((distance: Float) -> Float)? = null,
     overSlot: (Int) -> Boolean = { false },   // item i draws past its slot: dimmed per draw, as [marks], so it is not cut
+    focus: () -> Float = { 1f },
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -108,7 +109,7 @@ internal fun NxStack(
                 toValue = { rowSwipeDelta(it, geometry.asRow()) }, slope = { rowSwipeSlope(it, geometry.asRow()) },
             ),
     ) {
-        StackItems(count, selectedIndex, at, g, style, marks, overSlot, reach, sideAlpha, taps, hasLongPress, bodyH, item)
+        StackItems(count, selectedIndex, at, g, style, marks, overSlot, reach, sideAlpha, focus, taps, hasLongPress, bodyH, item)
         Box(Modifier.fillMaxSize()) { overlay() }   // in body coordinates
     }
 }
@@ -123,7 +124,7 @@ internal fun NxStack(
 private fun StackItems(
     count: Int, selectedIndex: () -> Int, at: () -> Float, g: StackGeometry, style: RowStyle, marks: Boolean,
     overSlot: (Int) -> Boolean,
-    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, taps: ItemTaps, hasLongPress: Boolean,
+    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, focus: () -> Float, taps: ItemTaps, hasLongPress: Boolean,
     bodyH: Float,
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
 ) {
@@ -132,7 +133,7 @@ private fun StackItems(
     val window by remember(at, count) { derivedStateOf { rowComposeWindow(at(), count, steps) } }
     val slots = remember { ItemSlots() }.of(window)
     for (i in window) {
-        key(slots.getValue(i)) { StackItem(i, i == sel, count, g, style, marks || overSlot(i), reach, sideAlpha, at, { steps }, taps, hasLongPress, item) }
+        key(slots.getValue(i)) { StackItem(i, i == sel, count, g, style, marks || overSlot(i), reach, sideAlpha, focus, at, { steps }, taps, hasLongPress, item) }
     }
 }
 
@@ -140,7 +141,7 @@ private fun StackItems(
 @Composable
 private fun StackItem(
     i: Int, selected: Boolean, count: Int, g: StackGeometry, style: RowStyle, marks: Boolean,
-    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, at: () -> Float, steps: () -> Float,
+    reach: ((Int) -> StackReach)?, sideAlpha: ((distance: Float) -> Float)?, focus: () -> Float, at: () -> Float, steps: () -> Float,
     taps: ItemTaps, hasLongPress: Boolean,
     item: @Composable BoxScope.(i: Int, selected: Boolean, distance: () -> Float) -> Unit,
 ) {
@@ -156,7 +157,7 @@ private fun StackItem(
                 translationY = (if (reach != null) stackReachDy(i, at(), count, g, reach) else r.dx).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
-                val a = sideAlpha?.invoke(i - at()) ?: r.alpha
+                val a = sideAlpha?.invoke(i - at()) ?: if (style == RowStyle.BACKDROP) backdropFocusAlpha(r.alpha, focus()) else r.alpha
                 alpha = if (r.visible) a.coerceIn(0f, 1f) else 0f
                 compositingStrategy = itemCompositing(marks)
             }

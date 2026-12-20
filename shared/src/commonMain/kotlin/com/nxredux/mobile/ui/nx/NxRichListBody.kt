@@ -86,7 +86,7 @@ fun NxRichListBody(
                                 // capsule keeps its padding around it, so its edge lies that padding left of the image.
                                 NxRichList(
                                     rows, selectedIndex, onSelect, onOpen,
-                                    Modifier.fillMaxSize().nxScrollFade(listState).padding(start = inset - NxRichThumbGap),
+                                    Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = inset - NxRichThumbGap),
                                     listState = listState, onLongPress = onLongPress, labelSize = label, edgeMargin = 1,
                                 )
                             }

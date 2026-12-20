@@ -2,7 +2,6 @@ package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.layout.CoreFrame
 import com.nxredux.mobile.options.BRICK_HEIGHT
-import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.options.NdsSettings
 import com.nxredux.mobile.options.PxRect
@@ -129,9 +128,12 @@ object DualScreen {
      */
     fun ndsScreen(areaW: Float, areaH: Float, which: NdsScreen): List<NdsRegion> = single(areaW, areaH, which, NdsLayout.src(which), DS_ASPECT)
 
+    private fun List<NdsRegion>.offsetBy(area: PxRect): List<NdsRegion> =
+        map { it.copy(dst = it.dst.copy(x = it.dst.x + area.x, y = it.dst.y + area.y)) }
+
     /** [ndsScreen] in [area] (game-view px) instead of the whole view: a pad skin's screen (its glass) holds it. */
     fun ndsScreenIn(area: PxRect, which: NdsScreen): List<NdsRegion> =
-        ndsScreen(area.width, area.height, which).map { it.copy(dst = it.dst.copy(x = it.dst.x + area.x, y = it.dst.y + area.y)) }
+        ndsScreen(area.width, area.height, which).offsetBy(area)
 
     /**
      * Panel up, the picture display's DS screen: the one it shows split ([settings]' big screen), alone. The panel covers
@@ -154,7 +156,7 @@ object DualScreen {
 
     /** [n3dsScreen] in [area] (game-view px) instead of the whole view: a pad skin's screen (its glass) holds it. */
     fun n3dsScreenIn(area: PxRect, which: NdsScreen): List<NdsRegion> =
-        n3dsScreen(area.width, area.height, which).map { it.copy(dst = it.dst.copy(x = it.dst.x + area.x, y = it.dst.y + area.y)) }
+        n3dsScreen(area.width, area.height, which).offsetBy(area)
 
     /**
      * Split, Wii U screen [which] alone on a display's area: the TV or the GamePad fitted 16:9 and centred; touch only on
@@ -165,17 +167,14 @@ object DualScreen {
 
     /** [wiiuScreen] in [area] (game-view px) instead of the whole view. */
     fun wiiuScreenIn(area: PxRect, which: NdsScreen): List<NdsRegion> =
-        wiiuScreen(area.width, area.height, which).map { it.copy(dst = it.dst.copy(x = it.dst.x + area.x, y = it.dst.y + area.y)) }
+        wiiuScreen(area.width, area.height, which).offsetBy(area)
 
     /**
      * The Azahar options a mode needs, or null to put back the usual ones ([DualMode.OFF], [DualMode.PANEL]: the caller
      * re-applies its layout and the user's stored swap values).
      */
     fun n3dsCoreOptions(mode: DualMode): Map<String, String>? = when (mode) {
-        DualMode.SPLIT -> mapOf(
-            "citra_layout_option" to "default", "citra_stacked_small_proportion" to "1",
-            SWAP_SCREEN to "Top", SWAP_SCREEN_MODE to "Hold",
-        )
+        DualMode.SPLIT -> N3DS_VIEWS_CORE
         // Panel up, the picture screen alone as split ([n3dsPanelUp]) and SWAP is Azahar's own key again: Toggle.
         DualMode.PANEL_UP -> mapOf(
             "citra_layout_option" to N3DS_PANEL_UP_LAYOUT,

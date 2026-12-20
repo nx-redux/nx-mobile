@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,10 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,9 +49,13 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxBadgeGlyph
 import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxRichList
+import com.nxredux.mobile.ui.nx.NxRichThumbGap
 import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxListLabelSize
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
+import com.nxredux.mobile.ui.nx.SlidePanelHeader
+import com.nxredux.mobile.ui.nx.nxListLabelSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -78,13 +77,10 @@ import com.nxredux.mobile.ui.nx.boxDropShadow
 import coil3.size.Size as CoilSize
 
 /** The room above the panel's header and under its list. */
-private val PANEL_EDGE = 20.dp
+private val PANEL_EDGE = SLIDE_PANEL_EDGE
 
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
-private val PANEL_GUTTER = 24.dp
-
-/** How far the achievement rows' pill reaches out of the gutter, each side. */
-private val PANEL_ROW_REACH = 8.dp
+private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
 
 /** How far one press scrolls the Details tab: three synopsis lines. */
 private val PANEL_SCROLL_STEP = 60.dp
@@ -124,24 +120,18 @@ fun RaPanelOverlay(
 private fun ColumnScope.RaPanelBody(
     p: RaPanel, onRow: (Int) -> Unit, onTab: (PanelTab) -> Unit, scroll: Flow<PanelScroll>,
 ) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
     val tabs = panelTabs(p)
     val tab = panelShownTab(p)
     val tabRow = tabs.size > 1
-    // The header: the game, and its progress where the achievements are the panel's only tab (with a tab row the
-    // Achievements tab carries it). B or the system back leave a details view; a tap beside the panel, B or X close it.
-    Row(Modifier.fillMaxWidth().padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = PANEL_EDGE, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        // "Alleyway  0 of 16": a long name wraps, the progress after it in the hint grey, kept with the last word.
-        val heading = buildAnnotatedString {
-            append(p.title)
-            panelHeadingCount(p)?.let { withStyle(SpanStyle(color = colors.hint)) { append(it) } }
-        }
-        Text(heading, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = nxModalButton(), fontWeight = FontWeight.SemiBold)
-    }
-    if (tabRow) PanelTabRow(p, tabs, tab, onTab) else Spacer(Modifier.height(4.dp))
+    SlidePanelHeader(
+        title = p.title,
+        subtitle = p.console,
+        badge = p.badge,
+        titleNote = panelHeadingCount(p),
+        tabs = if (tabRow) ({ PanelTabRow(p, tabs, tab, onTab) }) else null,
+    )
     // The same room under the list as above the header.
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = PANEL_EDGE), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp, bottom = PANEL_EDGE), contentAlignment = Alignment.Center) {
         val label = nxListLabelSize()   // the tool's own sizes
         val c = p.content
         val a = (c as? RaPanelContent.Game)?.achievements?.getOrNull(p.row)
@@ -156,7 +146,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - NxRichThumbGap),
                 )
             }
         }
@@ -169,24 +159,30 @@ private fun ColumnScope.RaPanelBody(
  */
 @Composable
 private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: (PanelTab) -> Unit) {
-    val colors = LocalNxColors.current
-    val glyph = HINT_GLYPH_SIZE
-    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
         tabs.map { gameInfoLabel(it == PanelTab.ACHIEVEMENTS) }, tabs.indexOf(tab), onTab = { onTab(tabs[it]) },
         gutter = PANEL_GUTTER, notes = tabs.map { if (it == PanelTab.ACHIEVEMENTS) p.progress else null },
-        hints = { room ->
-            if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
-                if (shoulders == PanelShoulders.CONTROLLER) {
-                    NxButtonGlyph(NxButton.L1, glyph, tint = colors.inkDim)
-                    NxButtonGlyph(NxButton.R1, glyph, tint = colors.inkDim)
-                } else {
-                    NxBadgeGlyph("L", glyph, tint = colors.inkDim)
-                    NxBadgeGlyph("R", glyph, tint = colors.inkDim)
-                }
-            }
-        },
+        hints = { room -> DrawerShoulderHints(room) },
     )
+}
+
+/** L1/R1 (or skin L/R) shoulder glyphs for right-edge panel tab rows when [room] allows them. */
+@Composable
+internal fun DrawerShoulderHints(room: androidx.compose.ui.unit.Dp) {
+    val colors = LocalNxColors.current
+    val glyph = HINT_GLYPH_SIZE
+    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
+    if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
+            if (shoulders == PanelShoulders.CONTROLLER) {
+                NxButtonGlyph(NxButton.L1, glyph, tint = colors.inkDim)
+                NxButtonGlyph(NxButton.R1, glyph, tint = colors.inkDim)
+            } else {
+                NxBadgeGlyph("L", glyph, tint = colors.inkDim)
+                NxBadgeGlyph("R", glyph, tint = colors.inkDim)
+            }
+        }
+    }
 }
 
 /**

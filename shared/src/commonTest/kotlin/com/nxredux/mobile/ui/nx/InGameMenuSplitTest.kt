@@ -221,4 +221,18 @@ class InGameMenuSplitTest {
         assertEquals(minOf(own, land), menuRowHeight(400.dp, 360.dp))
         assertTrue(menuRowHeight(400.dp, 360.dp) <= own)
     }
+
+    @Test fun breadcrumb_shows_path_on_whole_width_submenus_only() {
+        val m = model()
+        assertEquals(emptyList(), menuBreadcrumb(m.state, hasPanes = true))
+        m.onRow("Options"); m.press(NxButton.A)
+        assertEquals(emptyList(), menuBreadcrumb(m.state, hasPanes = true))
+        assertEquals(listOf("Options"), menuBreadcrumb(m.state, hasPanes = false))
+        m.onRow("Display"); m.press(NxButton.A)
+        assertEquals(listOf("Options", "Display"), menuBreadcrumb(m.state, hasPanes = false))
+        m.onRow("Shaders"); m.press(NxButton.A)
+        assertEquals(listOf("Options", "Display", "Shaders"), menuBreadcrumb(m.state, hasPanes = false))
+        m.showMessage("Hello", "World")
+        assertEquals(emptyList(), menuBreadcrumb(m.state, hasPanes = false))
+    }
 }

@@ -6,8 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.nxredux.mobile.options.CoreOptionFilter
+import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.runner.ButtonMapCapture
 import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.shortcuts.ShortcutCapture
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxRow
@@ -101,8 +103,8 @@ internal val NxSettingEvent.row: Int get() = when (this) {
  */
 internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
     is EmulatorRow.Header -> NxSettingRow(row.label, section = true)
-    EmulatorRow.UseEmulatorSettings -> NxSettingRow("Use emulator settings", info = USE_EMULATOR_SETTINGS_INFO, detail = USE_EMULATOR_SETTINGS_DETAIL)
-    EmulatorRow.ResetDefaults -> NxSettingRow(RESET_DEFAULTS_LABEL, info = EMULATOR_RESET_INFO, detail = EMULATOR_RESET_DETAIL)
+    EmulatorRow.UseEmulatorSettings -> NxSettingRow("Use emulator settings", pillButton = true)
+    EmulatorRow.ResetDefaults -> NxSettingRow(RESET_DEFAULTS_LABEL, pillButton = true)
     is EmulatorRow.Console -> row.row.option.let { o ->
         val note = row.row.disabledNote
         if (note != null) NxSettingRow(o.label, info = note, enabled = false)
@@ -122,17 +124,17 @@ internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
     is EmulatorRow.Notice -> NxSettingRow(row.text)
     EmulatorRow.Gap -> NxSettingRow("", spacer = true)
     is EmulatorRow.App -> settingsTouchRow(row.row, row.choices, SettingsSection.EMULATORS)
-    EmulatorRow.ButtonMapping -> NxSettingRow(InGameMenuModel.BUTTON_MAPPING_LABEL, opens = true)
+    EmulatorRow.ButtonMapping -> NxSettingRow(ButtonMapCapture.LABEL, opens = true)
     is EmulatorRow.MapBind ->
         if (row.locked) NxSettingRow(row.label, value = row.key.label, enabled = false)
         else if (row.waiting) NxSettingRow(row.label, info = row.waitLine, value = SHORTCUT_PROMPT)
         else NxSettingRow(row.label, value = row.key.label)
     is EmulatorRow.MapCombo -> NxSettingRow(row.label, value = row.keys, enabled = false)
-    EmulatorRow.ResetButtonMap -> NxSettingRow(InGameMenuModel.RESET_BUTTON_MAP_LABEL)
-    EmulatorRow.Turbo -> NxSettingRow(InGameMenuModel.TURBO_LABEL, opens = true)
+    EmulatorRow.ResetButtonMap -> NxSettingRow(ButtonMapCapture.RESET_LABEL, pillButton = true)
+    EmulatorRow.Turbo -> NxSettingRow(TurboOptions.LABEL, opens = true)
     is EmulatorRow.TurboBind -> when {
-        row.waiting -> NxSettingRow(row.action.label, info = InGameMenuModel.CAPTURE_LINE, value = SHORTCUT_PROMPT)
-        row.blockedNote != null -> NxSettingRow(row.action.label, info = row.blockedNote, value = InGameMenuModel.UNAVAILABLE)
+        row.waiting -> NxSettingRow(row.action.label, info = ShortcutCapture.CAPTURE_LINE, value = SHORTCUT_PROMPT)
+        row.blockedNote != null -> NxSettingRow(row.action.label, info = row.blockedNote, value = ShortcutCapture.UNAVAILABLE)
         else -> NxSettingRow(row.action.label, value = inherited(row.value, row.inherited))
     }
     // The picker shows [NxSettingRow.value] with no current choice: the value with its default mark.
@@ -142,20 +144,12 @@ internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
 }
 
 /** A Turbo list's [value], marked while [inherited] from Controls → Shortcuts or Turbo. */
-private fun inherited(value: String, inherited: Boolean) = if (inherited) value + InGameMenuModel.DEFAULT_SUFFIX else value
-
-/** Reset to defaults' line on the emulator's page (as every Settings page's) and its fuller text. */
-internal const val EMULATOR_RESET_INFO = "Resets every setting on this page"
-internal const val EMULATOR_RESET_DETAIL = "Put this console's settings, its in-game shortcuts and its button mapping back to their defaults; games with their own settings keep them"
+private fun inherited(value: String, inherited: Boolean) = if (inherited) value + ShortcutCapture.DEFAULT_SUFFIX else value
 
 /** Reset to defaults' question on the emulator's page ([Screen.EmulatorOptions.confirmReset]). */
 internal val EMULATOR_RESET_ASK = SettingsResetAsk(
     "Reset to defaults?", "Every setting saved for this console, its in-game shortcuts and button mapping included, goes back to its default. Games with their own settings keep them.", "Reset",
 )
-
-/** Use emulator settings' line (what A does) and its fuller text. */
-internal const val USE_EMULATOR_SETTINGS_INFO = "Deletes this game's own settings"
-internal const val USE_EMULATOR_SETTINGS_DETAIL = "Delete this game's settings, so it follows the emulator's again"
 
 /**
  * "<emulator> — <console> (<TAG>)", or the game's name for Game Settings; an open category is appended. Button Mapping
@@ -164,8 +158,8 @@ internal const val USE_EMULATOR_SETTINGS_DETAIL = "Delete this game's settings, 
 internal fun emulatorOptionsTitle(s: Screen.EmulatorOptions): String {
     val p = s.page
     val console = "${CoreRegistry.consoleOf(p.tag)?.displayName ?: p.tag} (${CoreRegistry.handheldTag(p.tag)})"
-    if (s.buttonMapping) return "${s.game?.game?.shownName ?: console} › ${InGameMenuModel.BUTTON_MAPPING_LABEL}"
-    if (s.turbo) return "${s.game?.game?.shownName ?: console} › ${InGameMenuModel.TURBO_LABEL}"
+    if (s.buttonMapping) return "${s.game?.game?.shownName ?: console} › ${ButtonMapCapture.LABEL}"
+    if (s.turbo) return "${s.game?.game?.shownName ?: console} › ${TurboOptions.LABEL}"
     val base = s.game?.game?.shownName ?: "${p.emulator} — $console"
     val category = s.category?.let { key -> p.core.orEmpty().firstOrNull { it.category == key }?.categoryLabel?.ifEmpty { null } ?: key }
     return if (category == null) base else "$base › $category"

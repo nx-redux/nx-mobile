@@ -77,7 +77,7 @@ fun NxCarousel(
     rowFocused: () -> Boolean = { true },
 ) {
     CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, rowFocused())) {
-        GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect, itemOverride)
+        GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect, itemOverride, rowFocused)
     }
 }
 
@@ -95,6 +95,7 @@ private fun GameListCarousel(
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
     captionBadge: () -> String?, modifier: Modifier, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -118,7 +119,7 @@ private fun GameListCarousel(
                 val override = itemOverride?.invoke(i)
                 if (override != null) override()
                 else NxMenuTile(
-                    tiles[i], lit = lit, caption = false, info = NoTileInfo, logoInset = logoInset, portrait = portrait,
+                    tiles[i], lit = lit && rowFocused(), caption = false, info = NoTileInfo, logoInset = logoInset, portrait = portrait,
                     modifier = Modifier.fillMaxSize(), toolSize = toolSize, statsSize = 13.sp, drained = drained,
                 )
             }
@@ -131,7 +132,7 @@ private fun GameListCarousel(
             val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle.copy(fontSize = leftInfoSize))
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, leftInfoSize, leftNameH, leftRowH, constraints.maxWidth, itemOverride,
+                layoutKey, drained, cardAspect, area, bodyW, leftNameSize, leftInfoSize, leftNameH, leftRowH, constraints.maxWidth, itemOverride, rowFocused,
             )
             return@BoxWithConstraints
         }
@@ -181,7 +182,7 @@ private fun GameListCarousel(
 
         Box(Modifier.fillMaxSize().rowEdgeFade(screenFrame())) {
             // The band, with its cards and the swipe over them, follows the caption the selection draws as it glides.
-            NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach, bandShift = shift) { i, isLit, at, taps ->
+            NxRow(count, selectedIndex, pos, g, bandTop, bandH, onSelect, onOpen, onLongPress, litSelection = rowFocused, reach = reach, bandShift = shift) { i, isLit, at, taps ->
                 CarouselItem(tiles[i], i, isLit, at, g, nbTop, bandTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, drained, reach, place, override = itemOverride?.invoke(i))
             }
         }
@@ -213,6 +214,7 @@ private fun BoxScope.LeftGameListCarousel(
     captionBadge: () -> String?, layoutKey: Any?, drained: Boolean, cardAspect: Float?,
     area: Float, bodyW: Float, nameSize: TextUnit, infoSize: TextUnit, nameH: Float, rowH: Float, maxWidthPx: Int,
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
+    rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
@@ -240,7 +242,7 @@ private fun BoxScope.LeftGameListCarousel(
     val toolSize = carouselToolSize(g)
 
     Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.moreBefore(pos.value, count) }) { place.moreAfter(pos.value, count) }) {
-        NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = { true }, reach = reach) { i, isLit, at, taps ->
+        NxRow(count, selectedIndex, pos, g, place.selTop, place.selH, onSelect, onOpen, onLongPress, litSelection = rowFocused, reach = reach) { i, isLit, at, taps ->
             CarouselItem(tiles[i], i, isLit, at, g, place.selTop, place.selTop, selTop, logoInset, toolSize, portrait, taps, hasLongPress, drained, reach, left = place, override = itemOverride?.invoke(i))
         }
     }

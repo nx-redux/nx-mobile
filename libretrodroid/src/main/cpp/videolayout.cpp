@@ -65,7 +65,8 @@ void VideoLayout::updateForegroundVertices() {
     float pixelH = (float) (sideways ? contentWidth : contentHeight);
     float integerScale = 0.0F;
     if (scaleMode == SCALE_MODE_INTEGER && pixelW > 0.0F && pixelH > 0.0F && screenW > 0.0F && screenH > 0.0F) {
-        integerScale = std::floor(std::min(screenW / pixelW, screenH / pixelH));
+        // Tiny epsilon guards exact-fit normalized viewports (e.g. 959.99994 / 160 = 5.9999996) from snapping down.
+        integerScale = std::floor(std::min(screenW / pixelW, screenH / pixelH) + 1e-4F);
     }
 
     if (scaleMode == SCALE_MODE_STRETCH) {

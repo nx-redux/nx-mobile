@@ -9,7 +9,6 @@ import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.netplay.NetplayText
-import com.nxredux.mobile.options.ConfigSource
 import com.nxredux.mobile.options.BottomScreenOptions
 import com.nxredux.mobile.options.ConsoleSettings
 import com.nxredux.mobile.options.OptionGroup
@@ -27,7 +26,9 @@ import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.shownFor
 import com.nxredux.mobile.runner.ButtonMap
+import com.nxredux.mobile.runner.ButtonMapCapture
 import com.nxredux.mobile.runner.ButtonMapRows
+import com.nxredux.mobile.runner.MapCaptureResult
 import com.nxredux.mobile.runner.MapKey
 import com.nxredux.mobile.runner.Nds3dMode
 import com.nxredux.mobile.runner.Res3dConsole
@@ -38,7 +39,6 @@ import com.nxredux.mobile.shortcuts.CaptureResult
 import com.nxredux.mobile.shortcuts.ClaimedInput
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
 import com.nxredux.mobile.shortcuts.EffectiveShortcuts
-import com.nxredux.mobile.shortcuts.KeyCodes
 import com.nxredux.mobile.shortcuts.KeyLabels
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutCapture
@@ -333,11 +333,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private var secondConnected = false
     /** From [setSecondScreen]: an app holds the second display, so Use top screen shows on the root. */
     private var screenTaken = false
-    /** From [setSpeedTiles]: the panel's Fast forward and Rewind tiles' live state; [speedRewind] null: no Rewind tile. */
-    private var speedFf = false
-    private var speedRewind: Boolean? = null
-    /** From [setMicTile]: the panel's Mic tile's state (the pad's mic button shown); null: no tile (not a mic console). */
-    private var micTile: Boolean? = null
     /** The Reset dialog up was opened with the menu for it ([openResetDialog]): Cancel and B resume the game. */
     private var resetClosesOnCancel = false
     /** From [setPlayers]; the panel shows its Players tab as [GamePanelModel.playersShown] says. */
@@ -348,6 +343,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /** The Options page [optionsPreview] last built, and the inputs it was built from. */
     private var previewPage: Pair<OptionsPreviewInputs, MenuPage>? = null
+
+    /**
+     * Settings → Emulation → Save on quit: off, leaving writes no hidden save state, so the root's Quit is the plain
+     * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then [refresh].
+     */
+    var saveOnQuit: Boolean = true
+
+    /**
+     * The core can save states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]): without, the root has no Save /
+     * Load and its Quit is the plain [MenuAction.QUIT_ONLY], as no resume point is written. Set before the menu shows, then [refresh].
+     */
+    var saveStates: Boolean = true
 
     var state: MenuState = MenuState(listOf(rootPage()), initialSlot.coerceIn(0, slotCount - 1))
         private set(value) { field = withPreview(keptEdit(value)).let { if (it.inPanel != inPanel) it.copy(inPanel = inPanel) else it } }
@@ -362,8 +369,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun keptEdit(s: MenuState): MenuState {
         if (!s.editing) return s
         val row = s.page.rows.getOrNull(s.page.selected) as? MenuRow.Option
-        // Still the row A started on, and still segments or swatches (a rebuild can turn it into a picker or one value).
-        val kept = row != null && row.key == editKey && (row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.SWATCHES)
+        // Still the row A started on, and still segmented (a rebuild can turn it into a picker or one value).
+        val kept = row != null && row.key == editKey && row.control == NxSettingControl.SEGMENTED
         return if (kept) s else s.copy(editing = false)
     }
 
@@ -375,19 +382,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         return if (preview == s.preview) s else s.copy(preview = preview)
     }
 
-    /** What [optionsPage] reads: the group rows' inputs ([consoleRows]) and the footer's [status]. */
-    private data class OptionsPreviewInputs(val tag: String, val locked: Set<String>, val second: Boolean, val status: ConfigSource, val screen: ScreenClass?)
+    /** What [optionsPage] reads: the group rows' inputs ([consoleRows]). */
+    private data class OptionsPreviewInputs(val tag: String, val locked: Set<String>, val second: Boolean, val screen: ScreenClass?)
 
     /** [optionsPage], rebuilt only when one of its inputs has changed since the last call. */
     private fun optionsPreview(): MenuPage {
-        val inputs = OptionsPreviewInputs(frontendTag, frontendLocked, secondConnected, status, screen)
+        val inputs = OptionsPreviewInputs(frontendTag, frontendLocked, secondConnected, screen)
         previewPage?.let { (key, page) -> if (key == inputs) return page }
         return optionsPage().also { previewPage = inputs to it }
     }
 
     private var options: List<CoreOption> = emptyList()
     private var locked: Set<String> = emptySet()
-    private var status: ConfigSource = ConfigSource.NONE
 
     private var frontend: Map<String, String> = FrontendOptions.defaults()
     private var overlays: List<String> = emptyList()
@@ -429,6 +435,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /** The 3DS layout rows the pad skin ignores here (N3dsOptions.lockedLayoutRows, host-set): shown unavailable. */
     var layoutLocked: Set<String> = emptySet()
+        set(value) {
+            if (value == field) return
+            field = value
+            refreshFrontendPages()
+        }
+
+    /** A pad skin is drawn around the game (host-set): Screen Scaling and Overlay stay visible as unavailable with a note. */
+    var padSkinShown: Boolean = false
         set(value) {
             if (value == field) return
             field = value
@@ -492,11 +506,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private var mapWiiPad: WiiPad? = null
     private var mapNewControls = false
     private var mapGameCube = false
-    /** The job whose Button Mapping row waits for a physical key ([captureKey]). */
-    private var mapping: MapKey? = null
-    private var mapRefused = false   // the wait took a key that can't bind: its row says which can
-    /** Keys pressed since a Button Mapping row started waiting: their releases stay the page's ([takesKey]). */
-    private val mapHeld = HashSet<Int>()
+    private val mapCapture = ButtonMapCapture()
 
     private var shaders: Map<String, String> = ShaderOptions.fromConfig(emptyMap())
     private var presets: List<String> = emptyList()
@@ -514,28 +524,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * plain [MenuAction.QUIT_ONLY], with no Save & Quit.
      */
     var netplayEnded: Boolean = false
-
-    /**
-     * Settings → Emulation → Save on quit: off, leaving writes no hidden save state, so the root's Quit is the plain
-     * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then [refresh].
-     */
-    var saveOnQuit: Boolean
-        get() = !quitSaveOff
-        set(value) { quitSaveOff = !value }
-
-    // Inverted so the root built during construction, before this line's initializer runs, already reads it as on.
-    private var quitSaveOff = false
-
-    /**
-     * The core can save states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]): without, the root has no Save /
-     * Load and its Quit is the plain [MenuAction.QUIT_ONLY], as no resume point is written. Set before the menu shows, then [refresh].
-     */
-    var saveStates: Boolean
-        get() = !statesOff
-        set(value) { statesOff = !value }
-
-    // Inverted as [quitSaveOff] is.
-    private var statesOff = false
 
     /** Quitting writes a resume point: Save on quit is on and the core has save states. */
     private val quitSaves: Boolean get() = saveOnQuit && saveStates
@@ -729,7 +717,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
         }
         // B is a key to bind here: a pad's reaches [captureKey], so only a touch B cancels.
-        if (mapping != null) { if (button == NxButton.B) cancelCapture(); return null }
+        if (mapCapture.waiting != null) { if (button == NxButton.B) cancelCapture(); return null }
         // Another tab than Menu hides the words: the input is the tab's (its tab row while nothing in it has the focus).
         if (state.panelFocus != null || offMenuTab()) return pressPanel(button)
         if ((button == NxButton.L1 || button == NxButton.R1) && tabsShown()) { stepTab(if (button == NxButton.L1) -1 else 1); return null }
@@ -902,8 +890,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         if (index in state.page.rows.indices) {
             if (waiting() && index != state.page.selected) cancelCapture()   // another row: the wait ends
             val editing = state.editing && index == state.page.selected   // another row ends a change
-            replaceTop(state.page.copy(selected = index))
-            state = state.copy(panelFocus = null, editing = editing)
+            val top = state.page.copy(selected = index)
+            state = state.copy(stack = state.stack.dropLast(1) + top, panelFocus = null, editing = editing)
         }
     }
 
@@ -927,17 +915,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                 else -> when (row.control) {
                     NxSettingControl.SWITCH -> setChoice(index, 1 - row.index.coerceIn(0, 1))
                     NxSettingControl.PICKER -> { openPicker(index); null }
-                    NxSettingControl.SEGMENTED, NxSettingControl.SWATCHES -> change(1)
-                    NxSettingControl.VALUE -> null
+                    NxSettingControl.SEGMENTED -> change(1)
+                    NxSettingControl.VALUE, NxSettingControl.SWATCHES -> null
                 }
             }
         }
     }
 
     /**
-     * A on row [index] of the top page starts changing it with LEFT / RIGHT ([MenuState.editing]): an option row of
-     * segments or swatches, off the root, not a visual row (A adjusts it: its strip, in the panel in
-     * place) nor a Shortcuts row that binds.
+     * A on row [index] of the top page starts changing it with LEFT / RIGHT ([MenuState.editing]): a segmented option
+     * row, off the root, not a visual row (A adjusts it: its strip, in the panel in place) nor a Shortcuts row that binds.
      */
     private fun editsOnA(index: Int): Boolean {
         val row = state.page.rows.getOrNull(index) as? MenuRow.Option ?: return false
@@ -945,7 +932,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         // A visual row opens its live strip instead, except in the panel (no strip there: it changes as any other).
         if (kind == PageKind.Root || visualRow(index) != null) return false
         if (bindsShortcuts(kind) && row.choices.isEmpty()) return false
-        return row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.SWATCHES
+        return row.control == NxSettingControl.SEGMENTED
     }
 
     /**
@@ -1000,7 +987,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         options = all
         this.locked = locked
         val page = coreOptionsPage()
-        push(if (page.rows.isEmpty()) message(EMULATOR_LABEL, NO_LIVE_OPTIONS) else page)
+        push(if (page.rows.isEmpty()) message(CoreOptionFilter.EMULATOR_LABEL, NO_LIVE_OPTIONS) else page)
     }
 
     /** Refreshes option pages after values or visibility changed, keeping selections in range. */
@@ -1094,13 +1081,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     fun isMuted(id: Int): Boolean = id in muted
 
-    fun setStatus(source: ConfigSource) {
-        status = source
-        state = state.copy(stack = state.stack.map {
-            if (it.kind == PageKind.Options || it.kind == PageKind.SaveChanges) it.copy(footer = statusText()) else it
-        })
-    }
-
     fun showMessage(title: String, text: String) = push(message(title, text))
 
     /**
@@ -1123,22 +1103,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         screenTaken = taken
         refreshRoot()
         if (changed) refreshFrontendPages()
-    }
-
-    /** The session's mic is on ([on]) or off; null where this isn't a mic console (DS/3DS): no Mic tile. */
-    fun setMicTile(on: Boolean?) {
-        micTile = on
-        fixPanel()
-    }
-
-    /**
-     * Fast forward runs now ([ff]) and rewinding does ([rewind]; null where this game can't rewind: the core or its Rewind
-     * row): the panel's tiles show it, so a toggle a binding left on (or one removed live) can be turned off here.
-     */
-    fun setSpeedTiles(ff: Boolean, rewind: Boolean?) {
-        speedFf = ff
-        speedRewind = rewind
-        fixPanel()
     }
 
     /** The second-screen panel's All options: the menu on its Options page. Nothing in netplay (its root has no Options). */
@@ -1181,10 +1145,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         return if (close) MenuEffect.Close else null
     }
 
-    /** Open Options pages built again (the groups offered or not), keeping the selected row and the status footer. */
+    /** Open Options pages built again (the groups offered or not), keeping the selected row. */
     private fun rebuildOptions() {
         state = state.copy(stack = state.stack.map { p ->
-            if (p.kind == PageKind.Options) rebuilt(p, optionsPage()).copy(footer = statusText()) else p
+            if (p.kind == PageKind.Options) rebuilt(p, optionsPage()) else p
         })
     }
 
@@ -1240,19 +1204,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * ([visibleAchievements]) with the one open in full and the muted ones, the cheats, the player slots with how a new
      * controller joins ([PLAYERS_FOOTER]), and the controller's [MenuState.panelFocus].
      */
+    private data class PanelCacheKey(val version: Int, val tab: GamePanelTab, val focus: PanelFocus?, val detail: Int?)
+
     fun panelState(): GamePanelState {
-        // Asked on every recomposition of the menu: rebuilt (the achievements sorted again) only when an input changed.
-        val key = listOf(
-            state.panelTab, state.panelFocus, panelHeader, achievements, achievementsAvailable, achievementSummary, achievementOrder,
-            achievementsLockedOnly, muted, state.achievementDetail, badges, playerSlots, playerPads, sessionLocked, frontendTag,
-            cheats, cheatsAvailable, cheatsFolder, cheatsExpected,
-            patches, patchesAvailable, dolphinPatchCodes, launchNotes,
-        )
+        // Every panel data mutation bumps [MenuState.panelVersion] via [fixPanel], so cache lookup is O(1).
+        val key = PanelCacheKey(state.panelVersion, state.panelTab, state.panelFocus, state.achievementDetail)
         panelCache?.takeIf { it.first == key }?.let { return it.second }
         return buildPanelState().also { panelCache = key to it }
     }
 
-    private var panelCache: Pair<List<Any?>, GamePanelState>? = null
+    private var panelCache: Pair<PanelCacheKey, GamePanelState>? = null
 
     private fun buildPanelState(): GamePanelState {
         val tabs = panelTabs()
@@ -1267,15 +1228,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             GamePanelModel.noCheatsText(cheatsFolder, cheatsExpected),
             patches = panelPatches(), patchesText = GamePanelModel.patchesText(patches, patchCodeEntries(), dolphinPatchCodes).orEmpty(), patchesReset = patches.needsReset(),
             focus = state.panelFocus,
-            achievementDetail = state.achievementDetail?.let(::achievementWithId), mutedAchievements = muted, achievementsEmptyText = NO_LOCKED, achievementsOpen = true,
+            achievementDetail = state.achievementDetail?.let(::achievementWithId), mutedAchievements = muted, achievementsEmptyText = NO_LOCKED,
             playersNote = PLAYERS_FOOTER,
         )
     }
 
     /**
-     * A tap on the panel (or A on its focused item): Swap disc and Second screen as the menu's own effects, an
-     * achievement's details in place of the tab's list, a player slot set to a pad, a cheat switched, a tab shown, a
-     * Fast forward / Rewind toggle ([MenuEffect.SetSpeed]: the host closes the menu), or the Reset dialog pushed.
+     * A tap on the panel (or A on its focused item): an achievement's details in place of the tab's list, a player slot
+     * set to a pad, a cheat or patch switched, a tab shown, or the Reset dialog pushed (from the Patches tab).
      */
     fun panelEvent(event: GamePanelEvent): MenuEffect? {
         // A tap moves the controller's focus (while it is in the panel) to the item tapped; A's own item is already there.
@@ -1284,9 +1244,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private fun panelEffect(event: GamePanelEvent): MenuEffect? = when (event) {
-        GamePanelEvent.SwapDisc -> (changeDisc(1) as? MenuEffect.ChangeDisc)?.copy(toast = true)
-        // The second-screen panel's own: this menu's panel has none of them.
-        is GamePanelEvent.Touch, is GamePanelEvent.SelectSlot, is GamePanelEvent.SetVolume, is GamePanelEvent.SetQuick, GamePanelEvent.OpenOptions, GamePanelEvent.OpenShaders -> null
+        // The second-screen panel's own: this menu's panel has no Shortcuts or Settings tiles.
+        GamePanelEvent.SwapDisc, GamePanelEvent.ShowGame,
+        is GamePanelEvent.Touch, is GamePanelEvent.SelectSlot, is GamePanelEvent.SetVolume, is GamePanelEvent.SetQuick,
+        GamePanelEvent.OpenOptions, GamePanelEvent.OpenShaders,
+        is GamePanelEvent.SetFastForward, is GamePanelEvent.SetRewind, is GamePanelEvent.SetMicButton -> null
         is GamePanelEvent.SelectTab -> {
             // A tap leaves a touch player's focus nowhere: off the Menu tab that reads as the tab row ([pressPanel]). The
             // tab row also shows over the Options page beside the root ([menuTabsShown]): a tab there goes back to the root.
@@ -1307,11 +1269,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         is GamePanelEvent.SetPlayer -> MenuEffect.SetPlayer(event.slot, event.key)
         is GamePanelEvent.SetCheat -> setCheat(event.index, event.on)
         is GamePanelEvent.SetPatch -> setPatch(event.index, event.on)
-        GamePanelEvent.ShowGame -> null
-        // The tiles are hidden in netplay; a stale tap there does nothing.
-        is GamePanelEvent.SetFastForward -> if (sessionLocked) null else GamePanelModel.speedEffect(event)
-        is GamePanelEvent.SetRewind -> if (sessionLocked || speedRewind == null) null else GamePanelModel.speedEffect(event)
-        is GamePanelEvent.SetMicButton -> if (netplay || micTile == null) null else MenuEffect.SetMicButton(event.shown)
         GamePanelEvent.Reset -> { if (!sessionLocked) { push(resetPage()); resetClosesOnCancel = false }; null }
     }
 
@@ -1331,12 +1288,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      */
     fun setInPanel(on: Boolean) {
         inPanel = on
-        state = state.copy()   // the state carries it ([MenuState.inPanel])
+        var next = state
         if (on) {
-            val i = state.stack.indexOfLast { it.kind !is PageKind.Adjust }
-            if (i >= 0 && i < state.stack.size - 1) state = state.copy(stack = state.stack.take(i + 1), editing = false)
-            if (state.panelFocus != null) state = state.copy(panelFocus = null)
+            val i = next.stack.indexOfLast { it.kind !is PageKind.Adjust }
+            if (i >= 0 && i < next.stack.size - 1) next = next.copy(stack = next.stack.take(i + 1), editing = false)
+            if (next.panelFocus != null) next = next.copy(panelFocus = null)
         }
+        state = next
         fixPanel()
     }
 
@@ -1521,7 +1479,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * item focus stays in range, and an achievement's details close once the tab no longer lists it.
      */
     private fun fixPanel() {
-        state = state.copy(panelVersion = state.panelVersion + 1)
         val tab = panelTab()
         val focus = when (val f = state.panelFocus) {
             is PanelFocus.Item -> panelItemCount(tab).let { n -> if (n == 0) PanelFocus.Tabs else PanelFocus.Item(f.index.coerceAtMost(n - 1)) }
@@ -1530,9 +1487,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val detail = state.achievementDetail?.takeIf { id ->
             offMenuTab() && tab == GamePanelTab.ACHIEVEMENTS && visibleAchievements().any { it.id == id }
         }
-        if (tab != state.panelTab || focus != state.panelFocus || detail != state.achievementDetail) {
-            state = state.copy(panelTab = tab, panelFocus = focus, achievementDetail = detail)
-        }
+        state = state.copy(panelVersion = state.panelVersion + 1, panelTab = tab, panelFocus = focus, achievementDetail = detail)
     }
 
     /** Row [index] of the top page when it is a visual option (it changes the picture) on a page that isn't its strip. */
@@ -1668,14 +1623,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             val current = shaderValue(key) ?: return null
             return ShaderOptions.cycle(key, current, delta, presets, params)?.let { setFrontendValue(key, it) }
         }
-        if (key in layoutLocked) return null
+        if (key in layoutLocked || (padSkinShown && key in SKIN_UNAVAILABLE_DISPLAY)) return null
         if (softwareLocked(key)) return null
         if (optionFor(key)?.atLaunch == true) return null
         // An unset DS layout row (no stored value) cycles from its shown default, like frontendRow shows it.
         val option = optionFor(key)
         val current = ConsoleSettings.fitted(option ?: return null, frontend[key] ?: option.default).second
         val values = settingValues(key) ?: return null
-        return CoreOptionFilter.cycle(CoreOption(key, current, values = values), delta)?.let { setFrontendValue(key, it) }
+        return CoreOptionFilter.cycle(values, current, delta)?.let { setFrontendValue(key, it) }
     }
 
     /** A shader key's value: stored, else (an unstored Shader Input or parameter) its default, which it cycles from too. */
@@ -1700,7 +1655,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** The raw values a frontend or shader row offers, in [MenuRow.Option.choices]' order; null for an unknown key. */
     private fun settingValues(key: String): List<String>? = when {
         ShaderOptions.isShaderKey(key) -> ShaderOptions.choices(key, presets, params)
-        key in layoutLocked -> emptyList()
+        key in layoutLocked || (padSkinShown && key in SKIN_UNAVAILABLE_DISPLAY) -> emptyList()
         key == FrontendOptions.OVERLAY -> FrontendOptions.choices(key, overlays)
         else -> optionFor(key)?.values
     }
@@ -1800,8 +1755,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun move(delta: Int) {
         val p = state.page
         if (p.rows.isEmpty()) return
-        replaceTop(p.copy(selected = (p.selected + delta).mod(p.rows.size)))
-        state = state.copy(editing = false)
+        val top = p.copy(selected = (p.selected + delta).mod(p.rows.size))
+        state = state.copy(stack = state.stack.dropLast(1) + top, editing = false)
     }
 
     // A push or pop leaves the panel: back on the root, the focus is on the list.
@@ -1892,10 +1847,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         buildList {
             // The app's settings by what they are for (Display, Controls, Gameplay, Audio), each only with rows to show.
             shownGroups().forEach { add(MenuRow.Submenu(it.label, PageKind.Settings(it))) }
-            add(MenuRow.Submenu(EMULATOR_LABEL, PageKind.CoreOptions))   // the core's own options
+            add(MenuRow.Submenu(CoreOptionFilter.EMULATOR_LABEL, PageKind.CoreOptions))   // the core's own options
             add(MenuRow.Submenu("Save Changes", PageKind.SaveChanges))
         },
-        footer = statusText(),
     )
 
     /**
@@ -1907,7 +1861,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         PageKind.Settings(group), group.label,
         settingRows().filter { OptionGroup.of(it.key) == group && it.key != NdsOptions.SHADER_SCREENS }.map(::frontendRow)
             .let { rows -> if (group == OptionGroup.DISPLAY) withShaders(rows) else rows } +
-            (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts), MenuRow.Submenu(TURBO_LABEL, PageKind.Turbo), MenuRow.Submenu(BUTTON_MAPPING_LABEL, PageKind.ButtonMapping)) else emptyList()) +
+            (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts), MenuRow.Submenu(TurboOptions.LABEL, PageKind.Turbo), MenuRow.Submenu(ButtonMapCapture.LABEL, PageKind.ButtonMapping)) else emptyList()) +
             // Controls ends with Adjust buttons, only while the pad skin's buttons are drawn (a controller draws none)
             (if (group == OptionGroup.CONTROLS && adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
     )
@@ -2058,8 +2012,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private fun frontendRow(o: FrontendOption): MenuRow.Option =
-        if (o.key in layoutLocked) {
-            MenuRow.Option(o.label, o.key, UNAVAILABLE, LAYOUT_SKIN_LINE, detail = LAYOUT_SKIN_INFO)
+        if (padSkinShown && o.key == FrontendOptions.SCALING) {
+            MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, SCALING_SKIN_LINE, detail = SCALING_SKIN_INFO, enabled = false)
+        } else if (padSkinShown && o.key == FrontendOptions.OVERLAY) {
+            MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, OVERLAY_SKIN_LINE, detail = OVERLAY_SKIN_INFO, enabled = false)
+        } else if (o.key in layoutLocked) {
+            MenuRow.Option(o.label, o.key, ShortcutCapture.UNAVAILABLE, LAYOUT_SKIN_LINE, detail = LAYOUT_SKIN_INFO)
         } else if (softwareLocked(o.key)) {
             val value = ConsoleSettings.fitted(o, frontend[o.key] ?: o.default).second
             MenuRow.Option(o.label, o.key, o.labelOf(value), NdsOptions.SOFTWARE_NOTE)
@@ -2138,10 +2096,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * key while a row waits, and the release of one pressed since ([ShortcutCapture.takes]), so MENU's release after
      * MENU+R1 or B's after a cancel never reach the menu. A key repeat it takes the host drops.
      */
-    fun takesKey(keyCode: Int, down: Boolean): Boolean = capture.takes(keyCode, down) || takesMapKey(keyCode, down)
-
-    private fun takesMapKey(keyCode: Int, down: Boolean): Boolean =
-        keyCode !in ShortcutCapture.SYSTEM && (keyCode in mapHeld || (down && mapping != null))
+    fun takesKey(keyCode: Int, down: Boolean): Boolean = capture.takes(keyCode, down) || mapCapture.takes(keyCode, down)
 
     /**
      * A raw key the host gave press to bind ([takesKey]): [MenuEffect.ShortcutsChanged] when it bound the waiting row. A
@@ -2151,7 +2106,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * refused, and Back cancels (B is a key to bind there).
      */
     fun captureKey(keyCode: Int, down: Boolean): MenuEffect? {
-        if (takesMapKey(keyCode, down)) return captureMapKey(keyCode, down)
+        if (mapCapture.takes(keyCode, down)) return captureMapKey(keyCode, down)
         val result = capture.onKey(keyCode, down) ?: return null
         val action = capturing ?: return null
         capturing = null
@@ -2174,12 +2129,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         refreshButtonMappingPage()
     }
 
-    private fun waiting() = capturing != null || mapping != null
+    private fun waiting() = capturing != null || mapCapture.waiting != null
 
     /** Ends a wait without a binding; the keys already down keep their releases swallowed ([takesKey]). */
     private fun endWait() {
-        mapping = null
-        mapRefused = false
+        mapCapture.cancel()
         if (capturing == null) return
         capture.cancel()
         capturing = null
@@ -2252,8 +2206,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun refreshShortcutsPage() {
         state = state.copy(stack = state.stack.map { p ->
             when (p.kind) {
-                PageKind.Shortcuts -> rebuilt(p, shortcutsPage()).copy(footer = SHORTCUTS_FOOTER)
-                PageKind.Turbo -> rebuilt(p, turboPage()).copy(footer = SHORTCUTS_FOOTER)
+                PageKind.Shortcuts -> rebuilt(p, shortcutsPage())
+                PageKind.Turbo -> rebuilt(p, turboPage())
                 else -> p
             }
         })
@@ -2261,7 +2215,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun effectiveShortcuts() = Shortcuts.effective(shortcutBase, shortcutOverrides, shortcutClaimed, shortcutRewind, shortcutMic, shortcutStates)
 
-    private fun shown(value: String, inherited: Boolean) = if (inherited) "$value$DEFAULT_SUFFIX" else value
+    private fun shown(value: String, inherited: Boolean) = if (inherited) "$value${ShortcutCapture.DEFAULT_SUFFIX}" else value
 
     /**
      * [a]'s bind row: what fires here, marked "(default)" while it inherits Controls → Shortcuts; on a button the
@@ -2271,8 +2225,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val key = BIND_KEY_PREFIX + a.key
         val blocked = effective.blocked[a]
         return when {
-            a == capturing -> MenuRow.Option(a.label(quitSaves), key, SHORTCUT_PROMPT, CAPTURE_LINE)
-            blocked != null -> MenuRow.Option(a.label(quitSaves), key, UNAVAILABLE, blocked.note)
+            a == capturing -> MenuRow.Option(a.label(quitSaves), key, SHORTCUT_PROMPT, ShortcutCapture.CAPTURE_LINE)
+            blocked != null -> MenuRow.Option(a.label(quitSaves), key, ShortcutCapture.UNAVAILABLE, blocked.note)
             else -> MenuRow.Option(a.label(quitSaves), key, shown(effective.bindings[a]?.let(KeyLabels::label) ?: NONE_LABEL, a !in shortcutOverrides.bindings))
         }
     }
@@ -2294,7 +2248,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                 choices = choices.map { it?.label ?: NONE_LABEL }, index = choices.indexOf(action),
             )
         }
-        return MenuPage(PageKind.Shortcuts, SHORTCUTS_LABEL, binds + touch, footer = SHORTCUTS_FOOTER, intro = if (controllerConnected) "" else SHORTCUTS_NO_CONTROLLER)
+        return MenuPage(PageKind.Shortcuts, SHORTCUTS_LABEL, binds + touch, intro = if (controllerConnected) "" else SHORTCUTS_NO_CONTROLLER)
     }
 
     /**
@@ -2312,7 +2266,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             )
         }
         val rows = binds(listOf(ShortcutAction.HOLD_TURBO)) + values + binds(ShortcutAction.turboToggles(frontendTag))
-        return MenuPage(PageKind.Turbo, TURBO_LABEL, rows, footer = SHORTCUTS_FOOTER, intro = if (controllerConnected) "" else TURBO_NO_CONTROLLER)
+        return MenuPage(PageKind.Turbo, TurboOptions.LABEL, rows, intro = if (controllerConnected) "" else TURBO_NO_CONTROLLER)
     }
 
     // ------------------------------------------------------------------ Options → Controls → Button Mapping
@@ -2331,21 +2285,14 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private fun startMapping(job: MapKey) {
-        mapping = job
-        mapRefused = false
+        mapCapture.start(job)
         refreshButtonMappingPage()
     }
 
-    private fun captureMapKey(keyCode: Int, down: Boolean): MenuEffect? {
-        if (!down) { mapHeld -= keyCode; return null }
-        mapHeld += keyCode
-        val job = mapping ?: return null
-        if (keyCode == KeyCodes.BACK) { endWait(); refreshButtonMappingPage(); return null }
-        val physical = MapKey.ofKeyCode(keyCode)?.takeIf { ButtonMap.binds(mapTag(), it) }
-        if (physical == null) { mapRefused = true; refreshButtonMappingPage(); return null }
-        mapping = null
-        mapRefused = false
-        return setMap(buttonMap.bind(job, physical)) ?: run { refreshButtonMappingPage(); null }
+    private fun captureMapKey(keyCode: Int, down: Boolean): MenuEffect? = when (val result = mapCapture.onKey(keyCode, down, mapTag())) {
+        null -> null
+        MapCaptureResult.Cancelled, MapCaptureResult.Refused -> { refreshButtonMappingPage(); null }
+        is MapCaptureResult.Bound -> setMap(buttonMap.bind(result.job, result.key)) ?: run { refreshButtonMappingPage(); null }
     }
 
     private fun setMap(next: ButtonMap): MenuEffect? {
@@ -2363,7 +2310,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun mapRows() = ButtonMapRows.rowsFor(mapTag(), mapWiiPad, mapNewControls)
 
     private fun refreshButtonMappingPage() {
-        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.ButtonMapping) rebuilt(p, buttonMappingPage()).copy(footer = SHORTCUTS_FOOTER) else p })
+        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.ButtonMapping) rebuilt(p, buttonMappingPage()) else p })
     }
 
     /**
@@ -2373,16 +2320,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun buttonMappingPage(): MenuPage {
         val rows = mapRows().map { r ->
             val key = MAP_KEY_PREFIX + r.job.name
-            if (r.job == mapping) MenuRow.Option(r.label, key, SHORTCUT_PROMPT, if (mapRefused) mapRefusedLine(mapTag()) else MAP_CAPTURE_LINE)
-            else MenuRow.Option(r.label, key, buttonMap.keyFor(r.job).label, enabled = !r.locked)
+            if (r.job == mapCapture.waiting) {
+                MenuRow.Option(r.label, key, SHORTCUT_PROMPT, if (mapCapture.refused) ButtonMapCapture.refusedLine(mapTag()) else ButtonMapCapture.CAPTURE_LINE)
+            } else {
+                MenuRow.Option(r.label, key, buttonMap.keyFor(r.job).label, enabled = !r.locked)
+            }
         }
         val combos = ButtonMapRows.combos(mapTag()).mapIndexed { i, c ->
             MenuRow.Option(c.label, MAP_COMBO_KEY_PREFIX + i, c.keys(buttonMap), enabled = false)
         }
         return MenuPage(
-            PageKind.ButtonMapping, BUTTON_MAPPING_LABEL,
-            rows + combos + MenuRow.Action(RESET_BUTTON_MAP_LABEL, MenuAction.RESET_BUTTON_MAP),
-            footer = SHORTCUTS_FOOTER,
+            PageKind.ButtonMapping, ButtonMapCapture.LABEL,
+            rows + combos + MenuRow.Action(ButtonMapCapture.RESET_LABEL, MenuAction.RESET_BUTTON_MAP),
         )
     }
 
@@ -2393,7 +2342,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             MenuRow.Action("Save for game", MenuAction.SAVE_FOR_GAME),
             MenuRow.Action("Restore defaults", MenuAction.RESTORE_DEFAULTS),
         ),
-        footer = statusText(),
     )
 
     private fun quitPage() = MenuPage(
@@ -2415,7 +2363,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val live = CoreOptionFilter.live(options, locked)
         val rows = CoreOptionFilter.categories(live).map { MenuRow.Submenu(it.label, PageKind.Category(it.key), detail = it.info) } +
             CoreOptionFilter.uncategorized(live).map { optionRow(it, inCategory = false) }
-        return MenuPage(PageKind.CoreOptions, EMULATOR_LABEL, rows, intro = CORE_OPTIONS_INTRO)
+        return MenuPage(PageKind.CoreOptions, CoreOptionFilter.EMULATOR_LABEL, rows, intro = CORE_OPTIONS_INTRO)
     }
 
     private fun categoryPage(key: String): MenuPage {
@@ -2434,62 +2382,36 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun message(title: String, text: String) = MenuPage(PageKind.Message, title, emptyList(), footer = text)
 
-    private fun statusText() = when (status) {
-        ConfigSource.NONE -> "Using defaults."
-        ConfigSource.CONSOLE -> "Using console config."
-        ConfigSource.GAME -> "Using game config."
-    }
-
     companion object {
         const val SHORTCUTS_LABEL = "Shortcuts"
-        const val TURBO_LABEL = "Turbo"
         const val USE_TOP_SCREEN_LABEL = "Use top screen"
-        const val SHORTCUTS_FOOTER = "Changes here apply to this console or game. Save them with Save Changes."
         const val BIND_KEY_PREFIX = "nx:bind:"
         const val TOUCH_KEY_PREFIX = "nx:touch:"
-        const val BUTTON_MAPPING_LABEL = "Button Mapping"
         const val MAP_KEY_PREFIX = "nx:map:"
-        /** A built-in combo's row on the Button Mapping page: shown, never bound. */
         const val MAP_COMBO_KEY_PREFIX = "nx:combo:"
-        const val RESET_BUTTON_MAP_LABEL = "Reset to default"
-        /** The waiting Button Mapping row's line: B binds there, so Back cancels. */
-        const val MAP_CAPTURE_LINE = "Press Back to cancel"
-        /** The refusal of a key the Button Mapping page can't bind: the keys [tag]'s page binds ([ButtonMap.binds]). */
-        fun mapPickNote(tag: String): String {
-            val keys = MapKey.PHYSICAL.filter { ButtonMap.binds(tag, it) }.map { it.label }
-            return "Pick ${keys.dropLast(1).joinToString(", ")} or ${keys.last()}"
-        }
-        /** The waiting row's line after a key that can't bind: the wait goes on. */
-        fun mapRefusedLine(tag: String): String = "${mapPickNote(tag)}. Back cancels."
-        /** A Shortcuts or Turbo row inheriting Controls → Shortcuts or Controls → Turbo. */
-        const val DEFAULT_SUFFIX = " (default)"
         private val LOCAL_WIRELESS_KEYS = setOf(NdsOptions.LOCAL_WIRELESS, N3dsOptions.LOCAL_WIRELESS)
         private const val NONE_LABEL = "None"
-        const val UNAVAILABLE = "Unavailable"
-        /** The waiting bind row's line: B cancels (the hint says so). */
-        const val CAPTURE_LINE = "Hold MENU for a combo"
         const val DISC_KEY = "nx:disc"
         const val DISC_LABEL = "Disc"
         const val DISC_INFO = "Left and right change the disc in the drive,\nas opening the lid and swapping it would."
-        // Presses while the menu is open never claim a slot.
         const val PLAYERS_FOOTER = "Close the menu, then press a button\non a new controller to join."
         const val ADJUST_BUTTONS_LABEL = "Adjust buttons"
         const val NO_LOCKED = "Everything unlocked.\nTurn off Locked only to see them all."
-        /** A layout row the pad skin ignores ([layoutLocked]): its line and its info. */
         const val LAYOUT_SKIN_LINE = "The pad skin places the screens"
         const val AT_LAUNCH_LINE = "Change in Game Settings: applies the next time the game starts"
         const val AT_LAUNCH_INFO = "The game reads this when it starts, so it can't change here. Set it for this game in " +
             "Game Settings (MENU on the game in the list), or for the console in Emulator Settings."
         const val LAYOUT_SKIN_INFO = "The pad skin lays the two screens out here.\nTurn Pad skin off to use this layout."
+        const val SCALING_SKIN_LINE = "Turn Pad skin off to change scaling"
+        const val SCALING_SKIN_INFO = "The pad skin sizes the screen to its frame.\nTurn Pad skin off in Appearance settings to change scaling."
+        const val OVERLAY_SKIN_LINE = "Turn Pad skin off to use overlays"
+        const val OVERLAY_SKIN_INFO = "The pad skin already frames the game.\nTurn Pad skin off in Appearance settings to use overlays."
+        private val SKIN_UNAVAILABLE_DISPLAY = setOf(FrontendOptions.SCALING, FrontendOptions.OVERLAY)
         private const val RESET_TEXT = "Progress since your last save will be lost."
         private const val QUIT_TEXT = "Save & Quit keeps your place for next time. Quit keeps the last resume point."
         private val PLACED_SCREENS_HIDE = setOf(FrontendOptions.OVERLAY, FrontendOptions.OFFSET_X, FrontendOptions.OFFSET_Y)
         private const val NO_LIVE_OPTIONS = "This emulator has no options that\ncan be changed while running."
 
-        /** The core's options, on the Options page and outside the game: "Emulator" (the app's word for a core). */
-        const val EMULATOR_LABEL = "Emulator"
-
-        /** The Emulator page's line (the core's options): only live options are here, and where the ones read at start are. */
         internal const val CORE_OPTIONS_INTRO = "Only options that change while you play are listed. For the rest, which apply when a " +
             "game starts, use Game Settings in the game's context menu, or Apps → Settings → Emulation → Default settings."
         private const val NO_CATEGORY_OPTIONS = "This category has no options."

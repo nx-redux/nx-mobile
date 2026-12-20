@@ -41,6 +41,7 @@ import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.options.NdsScreen
 import com.nxredux.mobile.options.NdsSettings
+import com.nxredux.mobile.options.OverlayCutout
 import com.nxredux.mobile.options.OverlayFile
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.options.OverlayResolver
@@ -90,8 +91,8 @@ internal interface FrontendHost : LifecycleOwner {
     val menuOpen: Boolean
     val isNds: Boolean
     val isN3ds: Boolean
-    /** Overlays and shaders: app-private for good ([com.nxredux.mobile.storage.DataRoot.private]); set at launch, before any of this runs. */
-    val privateRoot: File
+    /** Where overlays are read from: the bundled set and the home's own ([Overlays.Roots]); set at launch. */
+    val overlayRoots: Overlays.Roots
     /** Where shader presets are read from: the bundled set and the home's own ([Shaders.Roots]); set at launch. */
     val shaderRoots: Shaders.Roots
     val dualMode: DualMode
@@ -179,9 +180,19 @@ internal class FrontendRenderer(
 
     var overlaySets = OverlaySets()
     private var overlayView: ImageView? = null
-    private var overlayFile: OverlayFile? = null            // resolved for the current orientation; null = none
-    var overlayBitmap: Pair<String, Bitmap>? = null // decoded overlay (its path) shown in overlayView
+    private var overlayFile: OverlayFile? = null            // resolved for the current window shape; null = none
+    var overlayBitmap: DecodedOverlay? = null               // decoded overlay (path, bitmap, cutout) shown in overlayView
     private var overlayGen = 0                              // drops decodes overtaken by a newer overlay change
+
+    /** The active decoded overlay once ready; null without an overlay or while decoding. */
+    private fun activeOverlay(): DecodedOverlay? =
+        overlayFile?.let { file -> overlayBitmap?.takeIf { it.file.path == file.path && it.file.user == file.user } }
+
+    /** The overlay's aspect ratio: the decoded bitmap's true ratio when ready (supports any custom PNG), else the set's. */
+    private fun activeOverlayAspect(): Float? = activeOverlay()?.aspect ?: overlayFile?.aspect
+
+    /** The transparent cutout of the active overlay once decoded; null without an overlay or a bezel opening. */
+    private fun activeOverlayCutout(): OverlayCutout? = activeOverlay()?.cutout
 
     var ndsRegions: List<NdsRegion> = emptyList()   // the DS screens as laid out now; empty = one picture
         private set
@@ -479,11 +490,12 @@ internal class FrontendRenderer(
         return data
     }
 
-    /** Resolves the overlay for the current orientation and shows it; an unreadable file counts as None. */
+    /** Resolves the overlay for the current window shape and shows it; an unreadable file counts as None. */
     fun updateOverlay(s: FrontendSettings) {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val shape = activity.windowShape()
+        val wide = OverlayResolver.preferWide(shape.widthPx, shape.heightPx)
         // Split DS screens have no single picture to frame: no overlay (the menu shows the row as unavailable).
-        val file = if (ndsSplit) null else OverlayResolver.resolve(host.gameTag, overlaySets, s.overlay, landscape)
+        val file = if (ndsSplit) null else OverlayResolver.resolve(host.gameTag, overlaySets, s.overlay, wide)
         if (!ndsSplit && s.overlay != null && file == null) NxLog.w(TAG_LOG, "overlay '${s.overlay}' not found in any overlay set; showing none")
         overlayFile = file
         val iv = ensureOverlayView()
@@ -491,20 +503,21 @@ internal class FrontendRenderer(
         val cached = overlayBitmap
         when {
             file == null -> { iv.setImageDrawable(null); iv.visibility = View.GONE }
-            cached != null && cached.first == file.path -> { iv.setImageBitmap(cached.second); iv.visibility = View.VISIBLE }
+            cached != null && cached.file.path == file.path && cached.file.user == file.user -> { iv.setImageBitmap(cached.bitmap); iv.visibility = View.VISIBLE }
             else -> {
                 // Hide the old art until the new one is decoded, so it is never stretched into the new box.
                 iv.setImageDrawable(null)
                 iv.visibility = View.GONE
                 lifecycleScope.launch {
-                    val bmp = withContext(Dispatchers.IO) { decodeOverlay(file) }
+                    val decoded = withContext(Dispatchers.IO) { decodeOverlay(file) }
                     if (gen != overlayGen) return@launch
-                    if (bmp == null) {
+                    if (decoded == null) {
                         overlayFile = null
                         relayoutFrontend()
                     } else {
-                        overlayBitmap = file.path to bmp
-                        iv.setImageBitmap(bmp)
+                        overlayBitmap = decoded
+                        iv.setImageBitmap(decoded.bitmap)
+                        relayoutFrontend()
                         iv.visibility = View.VISIBLE
                     }
                 }
@@ -512,10 +525,15 @@ internal class FrontendRenderer(
         }
     }
 
-    /** Decodes an overlay PNG; null (logged) when missing or unreadable. */
-    fun decodeOverlay(file: OverlayFile): Bitmap? =
-        runCatching { BitmapFactory.decodeFile(File(host.privateRoot, file.path).absolutePath) }.getOrNull()
-            .also { if (it == null) NxLog.w(TAG_LOG, "overlay not readable: ${file.path}") }
+    /** Decodes an overlay PNG and measures its aspect ratio and transparent opening; null (logged) when unreadable. */
+    fun decodeOverlay(file: OverlayFile): DecodedOverlay? =
+        Overlays.file(host.overlayRoots, file)?.let { disk ->
+            runCatching { BitmapFactory.decodeFile(disk.absolutePath) }.getOrNull()
+        }?.let { bmp ->
+            val aspect = if (bmp.width > 0 && bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else file.aspect
+            val cutout = OverlayResolver.findCutout(bmp.width, bmp.height) { x, y -> bmp.getPixel(x, y) ushr 24 }
+            DecodedOverlay(file, bmp, aspect, cutout)
+        }.also { if (it == null) NxLog.w(TAG_LOG, "overlay not readable: ${file.path}") }
 
     /** The overlay image: inside the game container above the GLRetroView, so pads and the menu stay above it. */
     fun ensureOverlayView(): ImageView = overlayView ?: ImageView(activity).also { iv ->
@@ -751,53 +769,59 @@ internal class FrontendRenderer(
             return
         }
         if (view.screenRegions.isNotEmpty()) view.screenRegions = emptyList()
-        val overlayAspect = overlayFile?.aspect
+        val overlayAspect = activeOverlayAspect()
+        val overlayCutout = activeOverlayCutout()
         val skinGlass = if (padLayout.skinShown) padLayout.skinPlacement()?.glass(GlassScreen.PICTURE)?.rect else null
         if (host.isN3ds) {
             val auto = s.scaling == ScreenScaling.AUTO && frame != null
             n3dsPictureSpace = space.takeIf { auto && (host.dualMode == DualMode.OFF || host.pictureOn == PictureOn.MAIN) }
         }
-        val (box, offset, shown) = placePicture(w, h, g, frame, s, space, room, overlayH, overlayAspect, skinGlass)
-        val viewport = RectF(box.x / w, box.y / h, (box.x + box.width) / w, (box.y + box.height) / h)
-        pictureBox.value = windowRect(origin, if (s.scaling == ScreenScaling.AUTO) shown else box)
-        shownPicture = shown
+        val placed = placePicture(w, h, g, frame, s, space, room, overlayH, overlayAspect, overlayCutout, skinGlass)
+        val viewport = RectF(
+            placed.viewportBox.x / w,
+            placed.viewportBox.y / h,
+            (placed.viewportBox.x + placed.viewportBox.width) / w,
+            (placed.viewportBox.y + placed.viewportBox.height) / h,
+        )
+        pictureBox.value = windowRect(origin, if (s.scaling == ScreenScaling.AUTO) placed.shown else placed.viewportBox)
+        shownPicture = placed.shown
         pictureKnown = frame != null
         if (host.isN3ds) {
-            reportN3ds3d(w, h, screen, halfFolded = false, g, flat = shown, secondDs)
+            reportN3ds3d(w, h, screen, halfFolded = false, g, flat = placed.shown, secondDs)
             host.onN3dsPictureSpace()   // after the report: it read this frame against the proportion it was drawn at
             // It laid out again with a new proportion (the app's own 3DS frame): that layout stands, not this stale one.
             if (generation != layoutGeneration) return
         }
         when (Res3dConsole.forTag(host.gameTag)) {
-            Res3dConsole.PS2 -> reportFlat3d(w, h, screen, shown, g, Ps2Resolution::shownScales, Ps2Resolution::displayMax)
-            Res3dConsole.PSP -> reportFlat3d(w, h, screen, shown, g, PspResolution::shownScales, PspResolution::displayMax)
+            Res3dConsole.PS2 -> reportFlat3d(w, h, screen, placed.shown, g, Ps2Resolution::shownScales, Ps2Resolution::displayMax)
+            Res3dConsole.PSP -> reportFlat3d(w, h, screen, placed.shown, g, PspResolution::shownScales, PspResolution::displayMax)
             Res3dConsole.DOLPHIN ->
-                reportFlat3d(w, h, screen, shown, g, DolphinResolution::shownScales, DolphinResolution::displayMax)
+                reportFlat3d(w, h, screen, placed.shown, g, DolphinResolution::shownScales, DolphinResolution::displayMax)
             Res3dConsole.PS1, Res3dConsole.PCSX ->
-                reportFlat3d(w, h, screen, shown, g, Ps1Resolution::shownScales, Ps1Resolution::displayMax)
-            Res3dConsole.DC -> reportFlat3d(w, h, screen, shown, g, DcResolution::shownScales, DcResolution::displayMax)
-            Res3dConsole.N64 -> reportFlat3d(w, h, screen, shown, g, N64Resolution::shownScales, N64Resolution::displayMax)
-            Res3dConsole.SATURN -> reportFlat3d(w, h, screen, shown, g, SaturnResolution::shownScales, SaturnResolution::displayMax)
-            Res3dConsole.CEMU -> reportFlat3d(w, h, screen, shown, g, CemuResolution::shownScales, CemuResolution::displayMax)
+                reportFlat3d(w, h, screen, placed.shown, g, Ps1Resolution::shownScales, Ps1Resolution::displayMax)
+            Res3dConsole.DC -> reportFlat3d(w, h, screen, placed.shown, g, DcResolution::shownScales, DcResolution::displayMax)
+            Res3dConsole.N64 -> reportFlat3d(w, h, screen, placed.shown, g, N64Resolution::shownScales, N64Resolution::displayMax)
+            Res3dConsole.SATURN -> reportFlat3d(w, h, screen, placed.shown, g, SaturnResolution::shownScales, SaturnResolution::displayMax)
+            Res3dConsole.CEMU -> reportFlat3d(w, h, screen, placed.shown, g, CemuResolution::shownScales, CemuResolution::displayMax)
             else -> Unit
         }
         if (viewport != lastViewport) {
             lastViewport = viewport
             view.viewport = viewport
         }
-        view.screenOffset = offset
-        overlayView?.layoutParams = FrameLayout.LayoutParams(box.width.roundToInt(), box.height.roundToInt()).apply {
+        view.screenOffset = placed.offset
+        overlayView?.layoutParams = FrameLayout.LayoutParams(placed.overlayBox.width.roundToInt(), placed.overlayBox.height.roundToInt()).apply {
             gravity = Gravity.TOP or Gravity.START
-            leftMargin = box.x.roundToInt()
-            topMargin = box.y.roundToInt()
+            leftMargin = placed.overlayBox.x.roundToInt()
+            topMargin = placed.overlayBox.y.roundToInt()
         }
-        // A bezel counts as picture: the pad over its border is see-through. Under Auto the shown rect is that box (offset).
-        val covered = if (s.scaling != ScreenScaling.AUTO && overlayAspect != null && overlayAspect > 0f) box else shown
+        // A bezel counts as picture: the pad over its border is see-through.
+        val covered = if (overlayAspect != null && overlayAspect > 0f) placed.overlayBox else placed.shown
         fitPad(room, covered, frameKnown = frame != null, h, overlayH)
         onPictureLaidOut?.invoke()
-        val scale = frame?.let { shown.height / (if (it.rotated) it.width else it.height) }
+        val scale = frame?.let { placed.shown.height / (if (it.rotated) it.width else it.height) }
         val n3ds = if (host.isN3ds) " 3ds views=${composition != null} proportion=$n3dsProportion" else ""
-        logLayout(w, h, shape, room.name, spaceAndPicture(space, shown), "${s.scaling} frame=${frame?.let { "${it.width.roundToInt()}x${it.height.roundToInt()}" }} scale=${scale?.let { "%.2f".format(java.util.Locale.US, it) }}$n3ds")
+        logLayout(w, h, shape, room.name, spaceAndPicture(space, placed.shown), "${s.scaling} frame=${frame?.let { "${it.width.roundToInt()}x${it.height.roundToInt()}" }} scale=${scale?.let { "%.2f".format(java.util.Locale.US, it) }}$n3ds")
     }
 
     /**
@@ -915,13 +939,16 @@ internal class FrontendRenderer(
     }
 
     /**
-     * The one picture's place for a [g] frame ([frame]: null before the first one) in the [w] x [h] area: its GL box, the
-     * screen offset, and where it shows (the box moved by the offset).
+     * The one picture's place for a [g] frame ([frame]: null before the first one) in the [w] x [h] area:
+     * [PlacedPicture.overlayBox] for the overlay PNG, [PlacedPicture.viewportBox] for the GL viewport (the overlay's
+     * transparent opening when present, else the box), the screen offset, and where the picture shows.
      */
+    private class PlacedPicture(val overlayBox: PxRect, val viewportBox: PxRect, val offset: PointF, val shown: PxRect)
+
     private fun placePicture(
         w: Float, h: Float, g: FloatArray, frame: CoreFrame?, s: FrontendSettings, space: PxRect, room: PadRoom,
-        overlayH: Float, overlayAspect: Float?, skinGlass: PxRect?,
-    ): Triple<PxRect, PointF, PxRect> {
+        overlayH: Float, overlayAspect: Float?, overlayCutout: OverlayCutout?, skinGlass: PxRect?,
+    ): PlacedPicture {
         if (skinGlass != null) {
             // A pad skin: the picture fills its glass at its shape (Auto, Aspect; drawn sharp bilinear, [shaderFor]),
             // at the biggest whole multiple that fits (Native), or stretched over it (Fullscreen).
@@ -930,18 +957,26 @@ internal class FrontendRenderer(
                 ScreenScaling.FULLSCREEN -> skinGlass
                 else -> fitAspect(skinGlass, g[2])
             }
-            return Triple(box, PointF(0f, 0f), box)
+            return PlacedPicture(box, box, PointF(0f, 0f), box)
         }
         if (s.scaling == ScreenScaling.AUTO && frame != null) {
-            val placed = placedFor(room, picture(space, frame, overlayAspect), h, overlayH)
+            val hasOverlay = overlayAspect != null && overlayAspect > 0f
+            val overlayBox = placedFor(room, picture(space, frame, overlayAspect), h, overlayH)
+            val viewportBox = if (hasOverlay && overlayCutout != null) overlayCutout.inBox(overlayBox) else overlayBox
             // The offsets as Native / Aspect / Fullscreen scale them: to the overlay's box, else the game area.
-            val unit = (if (overlayAspect != null && overlayAspect > 0f) placed.height else h) / BRICK_HEIGHT
+            val unit = (if (hasOverlay) overlayBox.height else h) / BRICK_HEIGHT
             val offset = PointF(s.offsetX * unit, s.offsetY * unit)
-            return Triple(placed, offset, placed.copy(x = placed.x + offset.x, y = placed.y + offset.y))
+            val contentAspect = when {
+                frame.aspect > 0f -> frame.aspect
+                frame.rotated -> frame.height / frame.width
+                else -> frame.width / frame.height
+            }
+            val fitted = if (hasOverlay) fitAspect(viewportBox, contentAspect) else viewportBox
+            return PlacedPicture(overlayBox, viewportBox, offset, fitted.copy(x = fitted.x + offset.x, y = fitted.y + offset.y))
         }
         // The overrides (Native, Aspect, Fullscreen); Auto too before the first frame, which has nothing to place yet.
-        val layout = frontendLayout(w, h, g[0].toInt(), g[1].toInt(), g[2], s.scaling, s.offsetX, s.offsetY, overlayAspect)
-        return Triple(layout.box, PointF(layout.offsetX, layout.offsetY), layout.content)
+        val layout = frontendLayout(w, h, g[0].toInt(), g[1].toInt(), g[2], s.scaling, s.offsetX, s.offsetY, overlayAspect, overlayCutout)
+        return PlacedPicture(layout.box, layout.viewport, PointF(layout.offsetX, layout.offsetY), layout.content)
     }
 
     /**
@@ -971,7 +1006,7 @@ internal class FrontendRenderer(
         if (!host.isN3ds || padLayout.skinShown) return null
         val composition = n3dsComposition(ScreenMap.N3DS_START) ?: return null
         val g = floatArrayOf(composition.width.toFloat(), composition.height.toFloat(), composition.width / composition.height.toFloat(), 0f)
-        val (_, _, shown) = placePicture(w, h, g, coreFrame(g), s, space, room, overlayH, overlayFile?.aspect, null)
+        val shown = placePicture(w, h, g, coreFrame(g), s, space, room, overlayH, activeOverlayAspect(), activeOverlayCutout(), null).shown
         return pictureScreens(composition, null).placedIn(shown).thumbnailPicture()
     }
 
@@ -1263,7 +1298,7 @@ internal class FrontendRenderer(
             ndsRegions.sortedBy { it.inset }.joinToString(" + ") { "${it.screen.value} ${it.dst.width.roundToInt()}x${it.dst.height.roundToInt()}" }
         } else {
             val out = shownPicture ?: FrontendSettings.parse(host.frontendValues).let { s ->
-                frontendLayout(game.width.toFloat(), game.height.toFloat(), coreW, coreH, g[2], s.scaling, s.offsetX, s.offsetY, overlayFile?.aspect).content
+                frontendLayout(game.width.toFloat(), game.height.toFloat(), coreW, coreH, g[2], s.scaling, s.offsetX, s.offsetY, activeOverlayAspect(), activeOverlayCutout()).content
             }
             "${out.width.roundToInt()}x${out.height.roundToInt()}"
         }
@@ -1271,6 +1306,9 @@ internal class FrontendRenderer(
         return String.format(java.util.Locale.US, "%s  %s  %dx%d → %s", rate, host.gameCoreId, coreW, coreH, shown)
     }
 }
+
+/** A decoded overlay PNG with its resolved [file], true [aspect] ratio, and detected transparent screen [cutout]. */
+internal class DecodedOverlay(val file: OverlayFile, val bitmap: Bitmap, val aspect: Float, val cutout: OverlayCutout?)
 
 /** The rect as 0..1 of a [w] x [h] area. */
 internal fun PxRect.normalisedIn(w: Float, h: Float) = ScreenRect(x / w, y / h, (x + width) / w, (y + height) / h)

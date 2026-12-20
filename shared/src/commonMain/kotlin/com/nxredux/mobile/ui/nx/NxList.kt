@@ -18,16 +18,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +79,8 @@ data class NxRow(
     val header: String? = null,
     /** [tag] after the label and its secondary instead of before (a game list's "MATCHED"). */
     val tagAfter: Boolean = false,
+    /** Trailing `›` inside the row pill (context-menu items that open a submenu, prompt, or screen). */
+    val chevron: Boolean = false,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -239,13 +244,30 @@ private fun NxListRow(
             .padding(horizontal = style.pillPad, vertical = style.rowHeight * NX_PILL_PAD)
         val tag = row.tag
         val icon = row.icon
-        if (tag == null && icon == null) NxListRowLabel(row, selected, lit, style, textModifier)
-        else Row(textModifier.alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA), verticalAlignment = Alignment.CenterVertically) {   // role: a disabled row
+        if (tag == null && icon == null && !row.chevron) NxListRowLabel(row, selected, lit, style, textModifier)
+        else Row(
+            textModifier.then(if (style.word != null && row.chevron) Modifier.fillMaxWidth() else Modifier)
+                .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (icon != null) NxRowIcon(icon, lit, style)
             if (tag != null && !row.tagAfter) NxRowTag(tag, lit, style)
-            // The pill wraps the icon, the tag and the label; the label alone scrolls (marquee) or ellipsizes in what's left.
-            NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = false))
+            // The pill wraps the icon, the tag, the label and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
+            NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = style.word != null && row.chevron))
             if (tag != null && row.tagAfter) NxRowTag(tag, lit, style, after = true)
+            if (row.chevron) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "›",
+                    color = when {
+                        lit -> style.colors.onAccent
+                        selected && style.word != null -> style.word
+                        else -> style.colors.inkDim
+                    },
+                    fontFamily = style.font, fontWeight = FontWeight.SemiBold,
+                    fontSize = style.listFont, lineHeight = style.listFont, maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -346,7 +368,11 @@ private fun NxListRowLabel(row: NxRow, selected: Boolean, lit: Boolean, style: N
             row.secondary?.let {
                 append("  ")
                 // Secondary text (a folder, a tag, a count) is muted and smaller than the label.
-                val muted = if (lit) colors.onAccentMuted else colors.hint
+                val muted = when {
+                    lit -> colors.onAccentMuted
+                    selected && style.word != null -> style.word
+                    else -> colors.hint
+                }
                 withStyle(SpanStyle(color = muted, fontSize = NxTextSizes.secondary(listFont))) { append(it) }
             }
         },
@@ -527,9 +553,9 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
     }
 }
 
-/** A button's grey ring (Continue), so it reads as one: the pictures' grey, round as the pill. Lit, the pill takes its place. */
-internal fun Modifier.nxButtonRing(colors: NxColors): Modifier =
-    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), RoundedCornerShape(50))   // role: a button's grey ring
+/** A button's grey ring, [NX_BUTTON_RING] wide round [shape]. Lit, the pill takes its place. */
+internal fun Modifier.nxButtonRing(colors: NxColors, shape: Shape = RoundedCornerShape(50)): Modifier =
+    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), shape)   // role: a button's grey ring
 
 /** [nxButtonRing]'s width. */
 private val NX_BUTTON_RING = 1.5.dp

@@ -61,6 +61,7 @@ class InfoTogglesMigrationTest {
             AndroidAppSettings.moveExtraInfoToInfoToggles(p)
             assertTrue(p.contains("info_hidden"))
             assertEquals(emptySet<String>(), p.hidden())
+            assertEquals(InfoToggles.DEFAULT_TITLE_HIDDEN.map { it.stored }.toSet(), p.getStringSet("title_hidden", null))
         }
     }
 }

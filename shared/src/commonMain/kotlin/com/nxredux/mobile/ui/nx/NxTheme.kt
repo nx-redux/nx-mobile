@@ -31,9 +31,8 @@ data class NxColors(
     val listText: Color = Color(0xFFD8D8D8),
     val listTextSelected: Color = Color(0xFF000000),
     val hint: Color = Color(0xFF999999),        // header title, hint labels, dim text
-    // NX Redux THEME_COLOR2 (NX teal, the Teal Secondary accent), where the Secondary accent does not reach (ToolAppsScreen's unlit
-    // badge); NxOptionsRow's bar (the Settings value pages, the in-game menu) draws [secondaryAccent] instead.
-    val optionBar: Color = Color(SecondaryPreset.TEAL.argb),
+    // NX Redux THEME_COLOR2 (NX teal), where the Secondary accent does not reach (ToolAppsScreen's unlit badge).
+    val optionBar: Color = Color(0xFF006666),
     val success: Color = Color(0xFF82DC82),     // a good state line (unlocked): NX Redux {130,220,130}
     val warning: Color = Color(0xFFFFC850),     // an attention state line (pending): NX Redux {255,200,80}
     // Darker so they read on the accent (every accent is light, its text black).
@@ -52,11 +51,10 @@ data class NxColors(
     /** Text, glyphs and lit icons on the [accent]: black, as every accent preset is light. */
     val onAccent: Color = Color(0xFF000000),
     /**
-     * The bar behind a selected option's value on the Settings value pages, the Game Settings modal and the in-game
-     * menu's options rows and adjust strip: the Secondary accent setting ([nxColorsFor]), default Teal (NX teal,
-     * the [optionBar]). [onSecondaryAccent] is the value's text on it.
+     * Plate fill behind an actively edited option row and the in-game adjust strip: the Secondary accent setting
+     * ([nxColorsFor]), default Graphite. [onSecondaryAccent] is the value's text on it.
      */
-    val secondaryAccent: Color = Color(SecondaryPreset.TEAL.argb),
+    val secondaryAccent: Color = Color(SecondaryPreset.GRAPHITE.argb),
     val onSecondaryAccent: Color = Color(0xFF000000 or SECONDARY_TEXT.toLong()),
 ) {
     // In the body, not a constructor default: it follows [onAccent] and cannot drift from it.
@@ -84,6 +82,9 @@ data class NxColors(
     val inkRing: Color = main.copy(alpha = 0.30f)
     /** A Layout panel glyph not in use and the edge of the art pill in use: the [main] ink at 42%. */
     val inkIdle: Color = main.copy(alpha = 0.42f)
+    /** Uppercase section headers in options lists: quieter on pure black, slightly lifted on lighter side panels. */
+    val sectionHeader: Color = main.copy(alpha = 0.30f)
+    val sectionHeaderOnPanel: Color = main.copy(alpha = 0.36f)
     /** Hairlines: a tile's edge, a placeholder spine, a sheet's edge. The [main] ink at 8%. */
     val inkEdge: Color = main.copy(alpha = 0.08f)
     /** The small NX mark on the top screen (SettingsMark): the [main] ink at 9%. */

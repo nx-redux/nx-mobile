@@ -8,6 +8,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.DsMenu
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.GamePath
+import com.nxredux.mobile.ui.nx.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,8 +55,6 @@ class ContextMenusTest {
         // No pin row (Home tab hidden): after the lead items, here the first row.
         val noPin = ContextMenus.withPhoneShortcut(ContextMenus.withoutPins(ContextMenus.itemsFor(ListSource.Console(gb.system), gb, false, canResume = true)))
         assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.ADD_TO_PHONE, ContextKind.ADD_TO_COLLECTION), noPin.map { it.kind }.take(3))
-        // Home's pinned row: after Unpin.
-        assertEquals(ContextKind.ADD_TO_PHONE, ContextMenus.withPhoneShortcut(ContextMenus.pinRowItems()).last().kind)
     }
 
     @Test fun phoneItemNotForKids() {
@@ -70,19 +69,13 @@ class ContextMenusTest {
         assertEquals(listOf(ContextKind.HIDE, ContextKind.RENAME, ContextKind.CONSOLE), kinds(ListSource.Console(u.system), u, pinned = true))
     }
 
-    @Test fun recent_collection_hidden_and_pin_rows_have_their_own_tables() {
+    @Test fun recent_collection_and_hidden_lists_have_their_own_tables() {
         val gba = entry("MGBA")
         assertEquals(listOf(ContextKind.REMOVE_RECENT), kinds(ListSource.Recent, gba))
         assertEquals("Remove from recents", ContextMenus.itemsFor(ListSource.Recent, gba, false)[0].label)
         assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR, ContextKind.REMOVE_FROM_COLLECTION), kinds(ListSource.Collection("RPGs"), gba))
         assertEquals("Remove from collection", ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false).last().label)
         assertEquals(emptyList(), kinds(ListSource.Hidden, gba))            // Hidden: no menu, A unhides
-        assertEquals(listOf(ContextItem(ContextKind.UNPIN, "Unpin from Home")), ContextMenus.pinRowItems())
-    }
-
-    @Test fun the_continue_card_offers_pin_or_unpin_when_its_game_is_pinned() {
-        assertEquals(listOf(ContextItem(ContextKind.PIN, "Pin to Home")), ContextMenus.homeGameItems(pinned = false))
-        assertEquals(ContextMenus.pinRowItems(), ContextMenus.homeGameItems(pinned = true))   // a pinned game row's own menu
     }
 
     @Test fun a_tool_row_offers_pin_or_unpin_when_pinned() {
@@ -287,24 +280,10 @@ class ContextMenusTest {
         assertEquals(listOf(ContextKind.REMOVE_RECENT), lead(ListSource.Recent, e, canResume = false, netplay = false).map { it.kind })
     }
 
-    @Test fun home_game_menus_lead_with_play_from_start_when_the_game_has_a_save() {
-        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.UNPIN), ContextMenus.pinRowItems(fromStart = true).map { it.kind })
-        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN), ContextMenus.homeGameItems(pinned = false, netplay = true, fromStart = true).map { it.kind })
-        assertEquals(listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.UNPIN), ContextMenus.homeGameItems(pinned = true, netplay = true, fromStart = true).map { it.kind })
-    }
-
     @Test fun unassigned_and_hidden_lists_get_no_lead_items() {
         val u = entry("", unassigned = true, file = "x.7z")
         assertEquals(ContextMenus.itemsFor(ListSource.Console(u.system), u, false), lead(ListSource.Console(u.system), u))
         assertTrue(lead(ListSource.Hidden, u).isEmpty())
-    }
-
-    @Test fun home_game_menus_lead_with_netplay_when_hints_are_hidden() {
-        assertEquals(listOf(ContextKind.NETPLAY, ContextKind.PIN), ContextMenus.homeGameItems(pinned = false, netplay = true).map { it.kind })
-        assertEquals(listOf(ContextKind.NETPLAY, ContextKind.UNPIN), ContextMenus.homeGameItems(pinned = true, netplay = true).map { it.kind })
-        assertEquals(listOf(ContextKind.NETPLAY, ContextKind.UNPIN), ContextMenus.pinRowItems(netplay = true).map { it.kind })
-        assertEquals(listOf(ContextKind.PIN), ContextMenus.homeGameItems(pinned = false, netplay = false).map { it.kind })
-        assertEquals(listOf(ContextKind.UNPIN), ContextMenus.pinRowItems().map { it.kind })
     }
 
     @Test fun aHiddenGamesTabIsOfferedFirst() {
@@ -333,8 +312,6 @@ class ContextMenusTest {
         assertTrue(ContextKind.PLAY_FROM_START !in off)
         assertEquals(ContextKind.PLAY_FROM_START, ContextMenus.itemsFor(src, e, pinned = false, canResume = true).first().kind)
         assertTrue(ContextKind.RESUME !in ContextMenus.itemsFor(src, e, pinned = false, canResume = false, aResumes = false).map { it.kind })
-        assertEquals(listOf(ContextKind.RESUME, ContextKind.PIN), ContextMenus.homeGameItems(pinned = false, fromStart = true, aResumes = false).map { it.kind })
-        assertEquals(listOf(ContextKind.RESUME, ContextKind.UNPIN), ContextMenus.pinRowItems(fromStart = true, aResumes = false).map { it.kind })
         assertTrue(ContextMenus.kidsMayPick(ContextKind.RESUME))
     }
 
@@ -460,5 +437,55 @@ class ContextMenusTest {
         assertEquals("Hidden, and taken out of Apps", hiddenNotice(inTools = true, pinned = false))
         assertEquals("Hidden, and taken out of Home", hiddenNotice(inTools = false, pinned = true))
         assertEquals("Hidden, and taken out of Apps and Home", hiddenNotice(inTools = true, pinned = true))
+    }
+
+    @Test fun short_menus_stay_untabbed_and_full_game_menus_split_into_quick_and_more() {
+        assertEquals(emptyList(), contextMenuTabs(ContextMenus.drawerItems(inTools = false, pinned = false)))
+        assertEquals(emptyList(), contextMenuTabs(ContextMenus.collectionItems()))
+
+        val gba = entry("MGBA")
+        val full = ContextMenus.withPanel(
+            ContextMenus.itemsFor(ListSource.Collection("RPGs"), gba, false, art = ArtMenuItem.CHANGE, netplay = true, canResume = true, netplayLeads = true),
+            "Details",
+        )
+        val tabs = contextMenuTabs(full)
+        assertEquals(listOf("Quick", "More"), tabs.map { it.label })
+        assertEquals(
+            listOf(ContextKind.PLAY_FROM_START, ContextKind.NETPLAY, ContextKind.PIN, ContextKind.GAME_SETTINGS, ContextKind.CHANGE_ART),
+            tabs[0].indices.map { full[it].kind },
+        )
+        assertEquals(
+            listOf(ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.EMULATOR, ContextKind.ACHIEVEMENTS, ContextKind.REMOVE_FROM_COLLECTION),
+            tabs[1].indices.map { full[it].kind },
+        )
+        assertEquals(tabs[0].indices.first(), contextMenuStartIndex(full))
+
+        // Without Play from start, Netplay leads Quick.
+        val netplayFirst = ContextMenus.itemsFor(ListSource.AllGames, gba, false, art = ArtMenuItem.FETCH, netplay = true, canResume = false, netplayLeads = true)
+        assertEquals(ContextKind.NETPLAY, netplayFirst.first().kind)
+        val nfTabs = contextMenuTabs(netplayFirst)
+        assertEquals(nfTabs[0].indices.first(), contextMenuStartIndex(netplayFirst))
+        assertEquals(ContextKind.NETPLAY, netplayFirst[contextMenuStartIndex(netplayFirst)].kind)
+    }
+
+    @Test fun tabbed_step_loops_within_the_active_tab_and_switches_tabs_on_horizontal_or_shoulders() {
+        val gba = entry("MGBA")
+        val items = ContextMenus.itemsFor(ListSource.AllGames, gba, false, art = ArtMenuItem.CHANGE, canResume = true)
+        val tabs = contextMenuTabs(items)
+        val quick = tabs[0].indices
+        val more = tabs[1].indices
+        assertEquals(quick[1], contextMenuStep(items, quick[0], NxButton.DOWN))
+        assertEquals(quick.last(), contextMenuStep(items, quick[0], NxButton.UP))
+        assertEquals(quick.first(), contextMenuStep(items, quick.last(), NxButton.DOWN))
+        for (switch in listOf(NxButton.RIGHT, NxButton.LEFT, NxButton.R1, NxButton.L1)) {
+            assertEquals(more.first(), contextMenuStep(items, quick[2], switch), "$switch from Quick")
+            assertEquals(quick.first(), contextMenuStep(items, more.last(), switch), "$switch from More")
+        }
+        // Short untabbed menu: horizontal and shoulder buttons do nothing; UP/DOWN loop.
+        val short = ContextMenus.drawerItems(inTools = false, pinned = false)
+        assertEquals(2, contextMenuStep(short, 0, NxButton.UP))
+        assertEquals(1, contextMenuStep(short, 0, NxButton.DOWN))
+        assertEquals(1, contextMenuStep(short, 1, NxButton.RIGHT))
+        assertEquals(1, contextMenuStep(short, 1, NxButton.R1))
     }
 }

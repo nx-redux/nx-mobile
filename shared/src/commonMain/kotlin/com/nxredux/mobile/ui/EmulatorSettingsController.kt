@@ -27,14 +27,15 @@ import com.nxredux.mobile.options.Ps2Options
 import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.ButtonMap
+import com.nxredux.mobile.runner.ButtonMapCapture
 import com.nxredux.mobile.runner.ButtonMapRows
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.runner.MapCaptureResult
 import com.nxredux.mobile.runner.MapKey
 import com.nxredux.mobile.runner.Res3dConsole
 import com.nxredux.mobile.shortcuts.CaptureResult
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
-import com.nxredux.mobile.shortcuts.KeyCodes
 import com.nxredux.mobile.shortcuts.KeyLabels
 import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutCapture
@@ -42,7 +43,6 @@ import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.storage.EmulatorConfigStore
-import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
@@ -83,7 +83,7 @@ sealed interface EmulatorRow {
      */
     data class MapBind(
         val job: MapKey, val label: String, val key: MapKey, val waiting: Boolean = false, val locked: Boolean = false,
-        val waitLine: String = InGameMenuModel.MAP_CAPTURE_LINE,
+        val waitLine: String = ButtonMapCapture.CAPTURE_LINE,
     ) : EmulatorRow
     /** A built-in combo on the Button Mapping list ([ButtonMapRows.combos]): what it does and its [keys], dimmed. */
     data class MapCombo(val label: String, val keys: String) : EmulatorRow
@@ -150,13 +150,13 @@ object EmulatorRows {
             }
             val coreRows = buildList {
                 if (core == null) {
-                    add(EmulatorRow.Header(InGameMenuModel.EMULATOR_LABEL))
+                    add(EmulatorRow.Header(CoreOptionFilter.EMULATOR_LABEL))
                     add(EmulatorRow.Notice(NO_TABLE))
                 } else {
                     val loose = CoreOptionFilter.uncategorized(core).map { EmulatorRow.Core(it, inCategory = false) }
                     val categories = CoreOptionFilter.categories(core).map { EmulatorRow.Category(it.key, it.label) }
                     if (loose.isNotEmpty() || categories.isNotEmpty()) {
-                        add(EmulatorRow.Header(InGameMenuModel.EMULATOR_LABEL))
+                        add(EmulatorRow.Header(CoreOptionFilter.EMULATOR_LABEL))
                         addAll(loose)
                         addAll(categories)
                     }
@@ -182,7 +182,7 @@ object EmulatorRows {
      */
     fun buttonMapping(page: EmulatorPage, waiting: MapKey?, refused: Boolean = false): List<EmulatorRow> =
         page.mapRows.map {
-            val line = if (refused) InGameMenuModel.mapRefusedLine(page.tag) else InGameMenuModel.MAP_CAPTURE_LINE
+            val line = if (refused) ButtonMapCapture.refusedLine(page.tag) else ButtonMapCapture.CAPTURE_LINE
             EmulatorRow.MapBind(it.job, it.label, page.buttonMap.keyFor(it.job), it.job == waiting, it.locked, line)
         } +
             ButtonMapRows.combos(page.tag).map { EmulatorRow.MapCombo(it.label, it.keys(page.buttonMap)) } +
@@ -331,9 +331,7 @@ internal class EmulatorSettingsController(
     private var listRow: EmulatorListRow? = null          // the core whose picker or page is open
     private var fromPicker = false                       // the emulator page was opened from the console picker
     private var gameReturn: Pair<Screen, ListSelection>? = null   // the game list Game Settings came from
-    private var mapping: MapKey? = null                  // the job whose Button Mapping row waits for a press ([captureKey])
-    private var mapRefused = false                       // the wait took a key that can't bind: its row says which can
-    private val mapHeld = HashSet<Int>()                 // keys pressed since a wait began: their releases stay the wait's
+    private val mapCapture = ButtonMapCapture()          // press-to-bind for Button Mapping ([captureKey])
     private var binding: ShortcutAction? = null          // the Turbo list's action waiting for a press ([captureKey])
     private var bindCapture = ShortcutCapture()          // press to bind for it, refusing the console's hotkeys
     private var bindTag: String? = null                  // the tag [bindCapture] refuses the hotkeys of
@@ -369,14 +367,18 @@ internal class EmulatorSettingsController(
         if (entry.system.unassigned) return
         val descriptor = entry.system.core ?: CoreRegistry.forTag(entry.system.tag) ?: return
         val from = screen.value
-        val back = (from as? Screen.Games)?.copy(menu = null) ?: from
+        val back = base(from)
         val at = selection.value
-        openPage(entry.system.tag, descriptor, entry, still = { base(screen.value) == base(from) }) {
+        openPage(entry.system.tag, descriptor, entry, still = { base(screen.value) == back }) {
             gameReturn = back to at
         }
     }
 
-    private fun base(s: Screen): Screen = (s as? Screen.Games)?.copy(menu = null) ?: s
+    private fun base(s: Screen): Screen = when (s) {
+        is Screen.Games -> s.copy(menu = null)
+        is Screen.Systems -> s.copy(menu = null)
+        else -> s
+    }
 
     /** The game list (and its selection) the open Game Settings came from and is drawn over. */
     val gameUnder: Pair<Screen, ListSelection>? get() = gameReturn
@@ -418,7 +420,7 @@ internal class EmulatorSettingsController(
             is Screen.EmulatorOptions -> when {
                 s.confirmReset -> screen.value = s.copy(confirmReset = false)   // B on the question keeps everything
                 s.buttonMapping -> {
-                    mapping = null
+                    mapCapture.cancel()
                     val rows = rows(s.page, null, s.game)
                     screen.value = s.copy(rows = rows, buttonMapping = false)
                     selection.value = ListSelection(rows.indexOf(EmulatorRow.ButtonMapping).coerceAtLeast(0), rows.size)
@@ -473,7 +475,7 @@ internal class EmulatorSettingsController(
 
     /** [s]'s rows for [page]: its Button Mapping or Turbo list while one is open, else [rows]. */
     private fun rowsOf(s: Screen.EmulatorOptions, page: EmulatorPage): List<EmulatorRow> = when {
-        s.buttonMapping -> EmulatorRows.buttonMapping(page, mapping, mapRefused)
+        s.buttonMapping -> EmulatorRows.buttonMapping(page, mapCapture.waiting, mapCapture.refused)
         s.turbo -> turboRows(page)
         else -> rows(page, s.category, s.game)
     }
@@ -546,7 +548,7 @@ internal class EmulatorSettingsController(
             return
         }
         // A pad's keys are the wait's ([captureKey]), so a press here is a touch: it ends the wait, and B does nothing more.
-        if (mapping != null) { endMapping(); if (button == NxButton.B) return }
+        if (mapCapture.waiting != null) { endMapping(); if (button == NxButton.B) return }
         if (binding != null) { endBind(); if (button == NxButton.B) return }
         val row = s.rows.getOrNull(selection.value.index)
         when (button) {
@@ -574,15 +576,14 @@ internal class EmulatorSettingsController(
                 EmulatorRow.UseEmulatorSettings -> useEmulatorSettings(s)
                 EmulatorRow.ResetDefaults -> screen.value = s.copy(confirmReset = true)   // asks first
                 EmulatorRow.ButtonMapping -> {
-                    mapping = null
-                    mapHeld.clear()
+                    mapCapture.reset()
                     val rows = EmulatorRows.buttonMapping(s.page, null)
                     val open = s.copy(rows = rows, buttonMapping = true)
                     screen.value = open
                     selection.value = ListSelection(0, rows.size)
                     reload(open)
                 }
-                is EmulatorRow.MapBind -> if (!row.locked) { mapping = row.job; mapRefused = false; refreshMapping() }
+                is EmulatorRow.MapBind -> if (!row.locked) { mapCapture.start(row.job); refreshMapping() }
                 EmulatorRow.ResetButtonMap -> writeMap(s) { ButtonMap.DEFAULT }
                 EmulatorRow.Turbo -> {
                     val rows = turboRows(s.page)
@@ -802,28 +803,23 @@ internal class EmulatorSettingsController(
     }
 
     /** A Button Mapping row waits for a press: the platform hands raw keys to [captureKey] first. */
-    val mappingWaits: Boolean get() = mapping != null && (screen.value as? Screen.EmulatorOptions)?.buttonMapping == true
+    val mappingWaits: Boolean get() = mapCapture.waiting != null && (screen.value as? Screen.EmulatorOptions)?.buttonMapping == true
 
     /**
      * A raw key from the platform while a Turbo bind row ([captureBindKey]) or a Button Mapping row waits, and the release
-     * of any key pressed since (system keys never): true when the wait took it. On Button Mapping a pad key ([MapKey])
-     * binds the waiting row, swapping with the key that had the job ([ButtonMap.bind]); Back cancels, since B is a key to
-     * bind there; any other key (START, SELECT, MENU, the d-pad, and the keys the console keeps: [ButtonMap.binds]) is
-     * refused and the wait goes on, its row saying which keys bind.
+     * of any key pressed since (system keys never): true when the wait took it.
      */
     fun captureKey(keyCode: Int, down: Boolean): Boolean {
         if (captureBindKey(keyCode, down)) return true
         val s = screen.value as? Screen.EmulatorOptions
-        if (mapping != null && s?.buttonMapping != true) mapping = null   // a stale wait: never another page's keys
-        if (keyCode in ShortcutCapture.SYSTEM || !(keyCode in mapHeld || (down && mapping != null))) return false
-        if (!down) { mapHeld -= keyCode; return true }
-        mapHeld += keyCode
-        val job = mapping ?: return true
-        if (keyCode == KeyCodes.BACK || s == null) { endMapping(); return true }
-        val physical = MapKey.ofKeyCode(keyCode)?.takeIf { ButtonMap.binds(s.page.tag, it) }
-        if (physical == null) { mapRefused = true; refreshMapping(); return true }
-        endMapping()
-        writeMap(s) { it.bind(job, physical) }
+        if (mapCapture.waiting != null && s?.buttonMapping != true) mapCapture.cancel()   // a stale wait: never another page's keys
+        if (!mapCapture.takes(keyCode, down)) return false
+        if (s == null) { endMapping(); return true }
+        when (val result = mapCapture.onKey(keyCode, down, s.page.tag)) {
+            null -> return true
+            MapCaptureResult.Cancelled, MapCaptureResult.Refused -> refreshMapping()
+            is MapCaptureResult.Bound -> { refreshMapping(); writeMap(s) { it.bind(result.job, result.key) } }
+        }
         return true
     }
 
@@ -835,15 +831,14 @@ internal class EmulatorSettingsController(
     }
 
     private fun endMapping() {
-        mapping = null
-        mapRefused = false
+        mapCapture.cancel()
         refreshMapping()
     }
 
     /** The open Button Mapping list redrawn for the wait starting or ending; nothing is read. */
     private fun refreshMapping() {
         val cur = screen.value as? Screen.EmulatorOptions ?: return
-        if (cur.buttonMapping) screen.value = cur.copy(rows = EmulatorRows.buttonMapping(cur.page, mapping, mapRefused))
+        if (cur.buttonMapping) screen.value = cur.copy(rows = EmulatorRows.buttonMapping(cur.page, mapCapture.waiting, mapCapture.refused))
     }
 
     /**
