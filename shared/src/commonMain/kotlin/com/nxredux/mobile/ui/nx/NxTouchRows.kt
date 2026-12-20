@@ -56,7 +56,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -160,7 +162,7 @@ internal class NxTouchRowSizes(
 }
 
 /** The room above and below a touch row's text, the same on every row (its 2 dp gap to its neighbours, outside its plate, included). */
-internal val TOUCH_ROW_AIR = 12.dp
+internal val TOUCH_ROW_AIR = 7.dp
 
 /** A touch row's gap to its neighbours, outside its plate (part of [TOUCH_ROW_AIR]). */
 private val TOUCH_ROW_GAP = 2.dp
@@ -198,18 +200,14 @@ private val SEGMENTS_GAP = 6.dp
 /** Whether a touch row draws its info icon: only while [selected], and only when its line is [truncated] or [moreInfo]. */
 internal fun nxInfoIconShown(selected: Boolean, truncated: Boolean, moreInfo: Boolean): Boolean = selected && (truncated || moreInfo)
 
-/** The rounded plate shape shared by touch rows, panel rows, and rich list rows. */
-internal val NX_SOFT_ROW_SHAPE = RoundedCornerShape(14.dp)
+private val NX_SOFT_ROW_SHAPE = RoundedCornerShape(14.dp)
 
-/** Hairline border width for selected and editing plates (and context-menu capsules). */
-internal val NX_PLATE_RING = 1.dp
+private val NX_PLATE_RING = 1.dp
 
-/** Shared Secondary-accent plate: 22% accent hairline when [selected], full accent hairline when [editing]. */
-internal fun Modifier.nxSelectedPlate(colors: NxColors, selected: Boolean, editing: Boolean = false): Modifier = when {
-    editing -> background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE).border(NX_PLATE_RING, colors.accent, NX_SOFT_ROW_SHAPE)
-    selected -> background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE).border(NX_PLATE_RING, colors.accentRing, NX_SOFT_ROW_SHAPE)
-    else -> this
-}
+/** Secondary-accent plate with hairline accent border while a row is actively being edited with the controller. */
+private fun Modifier.nxEditingPlate(colors: NxColors, editing: Boolean): Modifier =
+    if (editing) background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE).border(NX_PLATE_RING, colors.accent, NX_SOFT_ROW_SHAPE)
+    else this
 
 /**
  * One touch row, as tall as its text ([NxTouchRowSizes.height]: the name's line, the description's own lines, the same
@@ -231,7 +229,8 @@ internal fun NxTouchRow(
     action: String? = null,
     below: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,   // before the name and description (an add row's "+")
-    editing: Boolean = false,   // the pad is changing it ([NxSettingRow.editing]): an accent ring round the plate
+    editing: Boolean = false,   // the pad is changing it ([NxSettingRow.editing]): secondary plate + accent border
+    dimmed: Boolean = false,    // another row (or sibling pane) has focus: softly dim unselected rows
     control: @Composable () -> Unit,
 ) {
     val colors = LocalNxColors.current
@@ -239,14 +238,19 @@ internal fun NxTouchRow(
     var truncated by remember(info) { mutableStateOf(false) }
     LaunchedEffect(selected, truncated, info) { if (selected && info.isNotBlank()) onTruncated(info, truncated) }
     LaunchedEffect(truncated, info) { onFits?.invoke(!truncated) }
+    val rowAlpha = when {
+        !enabled -> NX_DISABLED_ALPHA
+        dimmed -> NX_RICH_DIM_ALPHA
+        else -> 1f
+    }
     Column(
         Modifier.fillMaxWidth().padding(vertical = TOUCH_ROW_GAP)
-            // The selected row's plate, where the help note leaves it lit ([NxSettingInfoPopup]).
+            // The selected row's bounds, where the help note leaves it lit ([NxSettingInfoPopup]).
             .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), sizes.desc) } else Modifier)
             .clip(shape)
-            .nxSelectedPlate(colors, selected, editing)
+            .nxEditingPlate(colors, editing)
             .nxTapOrHold(onTap, onLongPress).padding(horizontal = NxOptionsInnerPad, vertical = TOUCH_ROW_AIR - TOUCH_ROW_GAP)
-            .alpha(if (enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
+            .alpha(rowAlpha),   // role: a disabled or unselected row
         verticalArrangement = Arrangement.Center,
     ) {
         // At least the tallest control's line ([NxTouchRowSizes.controlMin]): every one-line row one height, whatever its
@@ -317,10 +321,16 @@ internal fun NxEditArrows(editing: Boolean, size: TextUnit, content: @Composable
 /** The room between an editing control and its arrows ([NxEditArrows]). */
 private val EDIT_ARROW_GAP = 6.dp
 
-/** A touch row's value text: one line, Semibold. */
+private val VALUE_CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
+
+/** A touch row's value text: one line, Semibold, vertically centred inside pills and controls. */
 @Composable
 internal fun NxValueText(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Text(
+        text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+        fontSize = size, lineHeight = size * 1.2f, style = VALUE_CENTRED_LINES,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
+    )
 }
 
 /** A picker row's control: the current value and a `›`; a tap ([onClick], null none) opens the picker, a long press is [onLongPress]. */

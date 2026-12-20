@@ -65,6 +65,7 @@ internal fun OptionsBody(
                 page.intro, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = sizes.desc, lineHeight = sizes.descLine,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
             )
+            val dimUnselected = page.selected >= 0
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState),
                 state = listState, flingBehavior = rememberNxRowSnapFling(listState),
@@ -75,6 +76,7 @@ internal fun OptionsBody(
                     val default = { nxTap(i, selected, tapOpens(i), onSelect, onActivate) }
                     OptionTouchRow(
                         row, selected, sizes, editing = selected && editing,
+                        dimmed = dimUnselected && !selected,
                         onTap = optionRowTap(row, i, onSelect, onOption) ?: default,
                         onOption = { onOption(it) }, index = i,
                         onTruncated = { info, t -> if (selected) onInfoTruncated(info, t) },
@@ -111,13 +113,14 @@ private fun OptionTouchRow(
     row: MenuRow, selected: Boolean, sizes: NxTouchRowSizes,
     onTap: () -> Unit, onOption: (OptionEvent) -> Unit, index: Int,
     onTruncated: (String, Boolean) -> Unit,
-    editing: Boolean = false,   // the pad is changing it: a ring round its plate, `<` `>` round its control ([NxEditArrows])
+    editing: Boolean = false,   // the pad is changing it: secondary plate + accent border, `<` `>` round its control ([NxEditArrows])
+    dimmed: Boolean = false,
 ) {
     if (row is MenuRow.Action) return ActionWordRow(row.label, selected, onTap)
     NxTouchRow(
         row.label, row.info, row.hasMoreInfo, selected, sizes,
         onTap = onTap, onInfo = { onOption(OptionEvent.Info(index)) }, onTruncated = onTruncated,
-        enabled = (row as? MenuRow.Option)?.enabled ?: true, editing = editing,
+        enabled = (row as? MenuRow.Option)?.enabled ?: true, editing = editing, dimmed = dimmed,
         below = if (row is MenuRow.Option && sizes.segmentsBelow(row)) {
             { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, id = row.label) { onOption(OptionEvent.Choose(index, it)) } } }
         } else null,

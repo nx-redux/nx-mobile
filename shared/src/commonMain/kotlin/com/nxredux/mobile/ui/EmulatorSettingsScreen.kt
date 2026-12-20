@@ -103,8 +103,8 @@ internal val NxSettingEvent.row: Int get() = when (this) {
  */
 internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
     is EmulatorRow.Header -> NxSettingRow(row.label, section = true)
-    EmulatorRow.UseEmulatorSettings -> NxSettingRow("Use emulator settings", info = USE_EMULATOR_SETTINGS_INFO, detail = USE_EMULATOR_SETTINGS_DETAIL)
-    EmulatorRow.ResetDefaults -> NxSettingRow(RESET_DEFAULTS_LABEL, info = EMULATOR_RESET_INFO, detail = EMULATOR_RESET_DETAIL)
+    EmulatorRow.UseEmulatorSettings -> NxSettingRow("Use emulator settings", pillButton = true)
+    EmulatorRow.ResetDefaults -> NxSettingRow(RESET_DEFAULTS_LABEL, pillButton = true)
     is EmulatorRow.Console -> row.row.option.let { o ->
         val note = row.row.disabledNote
         if (note != null) NxSettingRow(o.label, info = note, enabled = false)
@@ -130,7 +130,7 @@ internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
         else if (row.waiting) NxSettingRow(row.label, info = row.waitLine, value = SHORTCUT_PROMPT)
         else NxSettingRow(row.label, value = row.key.label)
     is EmulatorRow.MapCombo -> NxSettingRow(row.label, value = row.keys, enabled = false)
-    EmulatorRow.ResetButtonMap -> NxSettingRow(ButtonMapCapture.RESET_LABEL)
+    EmulatorRow.ResetButtonMap -> NxSettingRow(ButtonMapCapture.RESET_LABEL, pillButton = true)
     EmulatorRow.Turbo -> NxSettingRow(TurboOptions.LABEL, opens = true)
     is EmulatorRow.TurboBind -> when {
         row.waiting -> NxSettingRow(row.action.label, info = ShortcutCapture.CAPTURE_LINE, value = SHORTCUT_PROMPT)
@@ -146,18 +146,10 @@ internal fun emulatorTouchRow(row: EmulatorRow): NxSettingRow = when (row) {
 /** A Turbo list's [value], marked while [inherited] from Controls → Shortcuts or Turbo. */
 private fun inherited(value: String, inherited: Boolean) = if (inherited) value + ShortcutCapture.DEFAULT_SUFFIX else value
 
-/** Reset to defaults' line on the emulator's page (as every Settings page's) and its fuller text. */
-internal const val EMULATOR_RESET_INFO = "Resets every setting on this page"
-internal const val EMULATOR_RESET_DETAIL = "Put this console's settings, its in-game shortcuts and its button mapping back to their defaults; games with their own settings keep them"
-
 /** Reset to defaults' question on the emulator's page ([Screen.EmulatorOptions.confirmReset]). */
 internal val EMULATOR_RESET_ASK = SettingsResetAsk(
     "Reset to defaults?", "Every setting saved for this console, its in-game shortcuts and button mapping included, goes back to its default. Games with their own settings keep them.", "Reset",
 )
-
-/** Use emulator settings' line (what A does) and its fuller text. */
-internal const val USE_EMULATOR_SETTINGS_INFO = "Deletes this game's own settings"
-internal const val USE_EMULATOR_SETTINGS_DETAIL = "Delete this game's settings, so it follows the emulator's again"
 
 /**
  * "<emulator> — <console> (<TAG>)", or the game's name for Game Settings; an open category is appended. Button Mapping

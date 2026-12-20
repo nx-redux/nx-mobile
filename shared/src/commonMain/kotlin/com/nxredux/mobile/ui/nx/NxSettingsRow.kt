@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,16 +32,18 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import com.nxredux.mobile.ui.SettingsRowsBlock
-import androidx.compose.ui.unit.TextUnit
 
 /*
  * The app's touch settings rows (Settings' value pages, Emulator Settings, Game Settings), drawn as the in-game menu's
@@ -80,6 +83,8 @@ data class NxSettingRow(
     val warning: Boolean = false,
     /** A button's label on the row's right (Library's Rescan): the row's tap (or A) is its press. */
     val button: String? = null,
+    /** Standalone outlined pill button row whose [label] is the button text (Reset to defaults, Clear all, etc.). */
+    val pillButton: Boolean = false,
     /** [label] as a plain paragraph (System's licences): the hint colour across the row, wrapping; never selected or tapped. */
     val paragraph: Boolean = false,
     /** Its values as a segmented button however many or long they are (they go under the text when they don't fit beside it). */
@@ -342,6 +347,7 @@ fun NxSettingsList(
             listState.animateScrollToItem(selectedIndex)
             listState.animateScrollBy(-abovePx[0].toFloat())
         }
+        val dimUnselected = selectedIndex >= 0 || (preview && nxPadRings())
         LazyColumn(
             // The edges fade by pixel, the next row peeking.
             Modifier.nxBleed(outStart, outEnd).heightIn(max = maxHeight).nxScrollFade(listState),
@@ -357,6 +363,8 @@ fun NxSettingsList(
                         onEvent = if (preview) null else onEvent,
                         onButton = { nxTap(i, selected = false, opens = true, onSelect, onOpen) },
                         onTruncated = { info, t -> if (selected) onTruncated(info, t) },
+                        dimmed = dimUnselected && !selected,
+                        precededByGap = i > 0 && rows[i - 1].spacer,
                     )
                 }
             }
@@ -452,13 +460,19 @@ private fun NxSettingTouchRow(
     row: NxSettingRow, selected: Boolean, sizes: NxTouchRowSizes, index: Int,
     onTap: () -> Unit, onEvent: ((NxSettingEvent) -> Unit)?, onTruncated: (String, Boolean) -> Unit,
     onButton: () -> Unit,
+    dimmed: Boolean = false,
+    precededByGap: Boolean = false,
 ) {
     val colors = LocalNxColors.current
     if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(sizes.heightOf(row))); return }
     if (row.section) {
-        // A group's label ("Console settings") in the hint grey, [SECTION_GAP] over its first row.
+        val sectionSize = 11.sp.pinned()
+        val sectionColor = if (LocalOnPanel.current) colors.sectionHeaderOnPanel else colors.sectionHeader
         Box(Modifier.fillMaxWidth().height(sizes.heightOf(row)).padding(start = NxOptionsInnerPad, end = NxOptionsInnerPad, bottom = SECTION_GAP), contentAlignment = Alignment.BottomStart) {
-            Text(row.label, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = sizes.desc, lineHeight = sizes.desc, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                row.label.uppercase(), color = sectionColor, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+                fontSize = sectionSize, lineHeight = sectionSize, letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         return
     }
@@ -475,13 +489,40 @@ private fun NxSettingTouchRow(
     // it); elsewhere it only focuses the row, so a control never acts on it either.
     var cut by remember(row.info) { mutableStateOf(false) }
     val hold = info?.let { if (row.hasMoreInfo || cut) it else onTap }
+    if (row.pillButton) {
+        val rowAlpha = when {
+            !row.enabled -> NX_DISABLED_ALPHA
+            dimmed -> NX_RICH_DIM_ALPHA
+            else -> 1f
+        }
+        val pillShape = RoundedCornerShape(50)
+        val pillFrame = if (selected) Modifier.background(colors.accent, pillShape) else Modifier.border(1.dp, colors.inkRing, pillShape)
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(top = if (precededByGap) 4.dp else 20.dp, bottom = TOUCH_ROW_AIR)
+                .alpha(rowAlpha),   // role: a disabled or unselected button row
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.heightIn(min = 42.dp).clip(pillShape).then(pillFrame)
+                    .nxTapOrHold(onButton.takeIf { onEvent != null && row.enabled } ?: onTap, hold)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                NxValueText(row.label, sizes.label, if (selected) colors.onAccent else colors.listText)
+            }
+        }
+        return
+    }
     val editing = selected && row.editing
     NxTouchRow(
         row.label, row.info, row.hasMoreInfo, selected, sizes,
         onTap = onTap, onInfo = info, onTruncated = onTruncated,
-        enabled = row.enabled, warning = row.warning, onLongPress = hold, onFits = { cut = !it }, action = row.action,
+        enabled = row.enabled, warning = row.warning, onLongPress = hold, onFits = { cut = !it },
+        action = row.action.takeIf { row.button == null },
         leading = if (row.adds) { { NxAddGlyph(sizes.label) } } else null,
         editing = editing,
+        dimmed = dimmed,
         below = when {
             !sizes.segmentsBelow(row) -> null
             row.control == NxSettingControl.SWATCHES -> { { NxEditArrows(editing, sizes.value) { NxSwatches(row.swatches.orEmpty(), row.index, nxAutoSecondary(), hold, id = row.label, onPick = choose) } } }
@@ -490,7 +531,7 @@ private fun NxSettingTouchRow(
     ) {
         NxEditArrows(editing, sizes.value) {
             SettingControlView(
-                row, sizes, choose, onEvent?.let { e -> { e(NxSettingEvent.OpenPicker(index)) } },
+                row, selected, sizes, choose, onEvent?.let { e -> { e(NxSettingEvent.OpenPicker(index)) } },
                 onButton.takeIf { onEvent != null && row.enabled }, hold,
             )
         }
@@ -523,7 +564,7 @@ internal fun NxOptionControl(
 /** The right side of a row: its control by [NxSettingControl], else its button, or its value and a page's `›`. */
 @Composable
 private fun SettingControlView(
-    row: NxSettingRow, sizes: NxTouchRowSizes, choose: ((Int) -> Unit)?, openPicker: (() -> Unit)?,
+    row: NxSettingRow, selected: Boolean, sizes: NxTouchRowSizes, choose: ((Int) -> Unit)?, openPicker: (() -> Unit)?,
     onButton: (() -> Unit)?, onLongPress: (() -> Unit)?,
 ) {
     val colors = LocalNxColors.current
@@ -531,10 +572,15 @@ private fun SettingControlView(
     when {
         row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
             NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), sizes.value, enabled = true, choose, openPicker, onLongPress)
-        row.button != null -> Box(
-            Modifier.clip(RoundedCornerShape(50)).border(1.dp, colors.inkRing, RoundedCornerShape(50))
-                .nxTapOrHold(onButton, onLongPress).padding(horizontal = 14.dp, vertical = 6.dp),
-        ) { NxValueText(row.button, sizes.value, colors.listText) }
+        row.button != null -> {
+            val pillShape = RoundedCornerShape(50)
+            val pillFrame = if (selected) Modifier.background(colors.accent, pillShape) else Modifier.border(1.dp, colors.inkRing, pillShape)
+            Box(
+                Modifier.heightIn(min = 38.dp).clip(pillShape).then(pillFrame)
+                    .nxTapOrHold(onButton, onLongPress).padding(horizontal = 18.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { NxValueText(row.button, sizes.value, if (selected) colors.onAccent else colors.listText) }
+        }
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             if (current != null) NxValueText(current, sizes.value, colors.listText, Modifier.widthIn(max = 180.dp))
             if (row.opens) {

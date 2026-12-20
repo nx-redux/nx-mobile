@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -11,15 +12,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import com.nxredux.mobile.ui.nx.NxSettingsList
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.nxListInset
+import com.nxredux.mobile.ui.nx.pinned
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -52,11 +58,24 @@ internal fun GameSettingsModal(
             subtitle = "Game Settings",
             badge = current.game?.game?.badge,
         )
+        val guide = when {
+            current.turbo -> "Press A to bind, X for None, Y for default"
+            current.buttonMapping -> "Press A on a button to rebind it"
+            else -> null
+        }
+        if (guide != null) {
+            Text(
+                guide, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
+                fontSize = NxTextSizes.menuInfo.pinned(), lineHeight = NxTextSizes.menuInfoLine.pinned(),
+                modifier = Modifier.fillMaxWidth().padding(start = SLIDE_PANEL_GUTTER, end = SLIDE_PANEL_GUTTER, top = 10.dp, bottom = 2.dp),
+            )
+        }
         NxSettingsList(
             rows, selected,
-            onSelect = { i -> if (current.rows.getOrNull(i)?.selectable == true) onSelect(i) },   // headers and notices take no tap
-            onOpen = { i -> if (current.rows.getOrNull(i)?.selectable == true) onOpen(i) },
-            onEvent = { e -> if (current.rows.getOrNull(e.row)?.selectable == true) onSetting(e) },
+            // Ignore taps on headers/notices and while sliding out (screen == null).
+            onSelect = { i -> if (screen != null && current.rows.getOrNull(i)?.selectable == true) onSelect(i) },
+            onOpen = { i -> if (screen != null && current.rows.getOrNull(i)?.selectable == true) onOpen(i) },
+            onEvent = { e -> if (screen != null && current.rows.getOrNull(e.row)?.selectable == true) onSetting(e) },
             modifier = Modifier.weight(1f).fillMaxWidth().padding(start = listSide, end = listSide, top = 8.dp, bottom = SLIDE_PANEL_EDGE),
             onTruncated = onTruncated,
         )

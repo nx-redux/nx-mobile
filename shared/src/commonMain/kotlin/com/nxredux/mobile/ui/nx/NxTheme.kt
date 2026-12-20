@@ -51,9 +51,8 @@ data class NxColors(
     /** Text, glyphs and lit icons on the [accent]: black, as every accent preset is light. */
     val onAccent: Color = Color(0xFF000000),
     /**
-     * The bar behind a selected option's value on the Settings value pages, the Game Settings modal and the in-game
-     * menu's options rows and adjust strip: the Secondary accent setting ([nxColorsFor]), default Teal (NX teal,
-     * the [optionBar]). [onSecondaryAccent] is the value's text on it.
+     * Plate fill behind an actively edited option row and the in-game adjust strip: the Secondary accent setting
+     * ([nxColorsFor]), default Graphite. [onSecondaryAccent] is the value's text on it.
      */
     val secondaryAccent: Color = Color(SecondaryPreset.GRAPHITE.argb),
     val onSecondaryAccent: Color = Color(0xFF000000 or SECONDARY_TEXT.toLong()),
@@ -83,6 +82,9 @@ data class NxColors(
     val inkRing: Color = main.copy(alpha = 0.30f)
     /** A Layout panel glyph not in use and the edge of the art pill in use: the [main] ink at 42%. */
     val inkIdle: Color = main.copy(alpha = 0.42f)
+    /** Uppercase section headers in options lists: quieter on pure black, slightly lifted on lighter side panels. */
+    val sectionHeader: Color = main.copy(alpha = 0.30f)
+    val sectionHeaderOnPanel: Color = main.copy(alpha = 0.36f)
     /** Hairlines: a tile's edge, a placeholder spine, a sheet's edge. The [main] ink at 8%. */
     val inkEdge: Color = main.copy(alpha = 0.08f)
     /** The small NX mark on the top screen (SettingsMark): the [main] ink at 9%. */
@@ -91,8 +93,6 @@ data class NxColors(
     val inkLine: Color = main.copy(alpha = 0.10f)
     /** The Settings help note's outer sheet (NxSettingInfoPopup): the [accent] at 14% over black, opaque. */
     val accentFaint: Color = accent.copy(alpha = 0.14f).compositeOver(Color(0xFF000000))
-    /** Hairline ring on selected Secondary-accent plates and context-menu capsules: the [accent] at 32%. */
-    val accentRing: Color = accent.copy(alpha = 0.32f)
     /**
      * The hint bar over art: NxHintBar's ground. Its alpha is [NX_HINT_BAR_ALPHA].
      */

@@ -4596,9 +4596,6 @@ class AppState(
 
     fun menuOpen() = contextMenus.menuOpen()
 
-    /** The context menu overlay reports how many columns it draws (1 or 2); the d-pad steps by them. */
-    fun onMenuLayout(columns: Int) = contextMenus.onMenuLayout(columns)
-
     /** The text prompt's live text (the composable reports every change), so A can confirm with it. */
     fun menuDraft(text: String) = contextMenus.menuDraft(text)
 

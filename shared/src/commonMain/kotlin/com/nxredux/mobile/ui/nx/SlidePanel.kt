@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,6 +55,9 @@ internal val SLIDE_PANEL_GUTTER = 24.dp
 internal val SLIDE_PANEL_EDGE = 20.dp
 private val SLIDE_PANEL_TITLE_SIZE = 16.sp
 
+/** True inside a [SlidePanel] (drawn on the lighter [NxColors.modalPanel] surface rather than pure black). */
+internal val LocalOnPanel = staticCompositionLocalOf { false }
+
 /** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 80% of the page (the cap wins). */
 internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
     minOf(maxOf(pageDp * share, PANEL_MIN_DP), pageDp * PANEL_MAX_SHARE)
@@ -67,12 +74,17 @@ fun SlidePanel(
     visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val currentVisible by rememberUpdatedState(visible)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     // The modals' scrim over the list behind; a tap on it closes the panel, as on a modal.
     AnimatedVisibility(
         visible, modifier = Modifier.fillMaxSize(),
         enter = fadeIn(tween(NX_OVERLAY_SCRIM_MS, easing = LinearEasing)), exit = fadeOut(tween(SLIDE_OUT_MS, easing = LinearEasing)),
     ) {
-        Box(Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal).pointerInput(Unit) { detectTapGestures { onDismiss() } })
+        Box(
+            Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal)
+                .pointerInput(Unit) { detectTapGestures { if (currentVisible) currentOnDismiss() } },
+        )
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The device's orientation, not this box's shape: a portrait page above the menu pad (or on a near-square
@@ -90,8 +102,9 @@ fun SlidePanel(
                 Modifier.width(width).fillMaxHeight()
                     .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = corner, bottomStart = corner))
                     .pointerInput(Unit) { detectTapGestures { } },   // taps inside stay inside
-                content = content,
-            )
+            ) {
+                CompositionLocalProvider(LocalOnPanel provides true) { content() }
+            }
         }
     }
 }

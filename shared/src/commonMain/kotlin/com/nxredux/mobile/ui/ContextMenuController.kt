@@ -368,12 +368,6 @@ internal class ContextMenuController(
 
     fun closeContextMenu() = setMenu(null)
 
-    /** Columns the open menu (or sub-menu) is drawn in, reported by the overlay; 1 until it lays out. */
-    var menuColumns = 1
-        private set
-
-    fun onMenuLayout(columns: Int) { menuColumns = columns.coerceIn(1, 2) }
-
     /** Tap on a menu row: highlight it (a second tap on the highlighted row is [menuOpen]). */
     fun menuSelect(i: Int) {
         val m = _screen.value.contextMenu?.takeIf { !it.busy } ?: return

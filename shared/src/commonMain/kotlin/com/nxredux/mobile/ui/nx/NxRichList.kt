@@ -81,6 +81,9 @@ data class NxRichRow(
     val titleBadge: String? = null,
 )
 
+/** How far an unselected rich row's thumbnail and tones are dimmed against the focused row. */
+internal const val NX_RICH_DIM_ALPHA = 0.55f
+
 /** A short count ([text]) in a small hollow pill, muted at rest and tinted in the accent while [lit]. */
 @Composable
 internal fun NxCountPill(text: String, lit: Boolean, fontSize: TextUnit) {
@@ -88,7 +91,7 @@ internal fun NxCountPill(text: String, lit: Boolean, fontSize: TextUnit) {
     val pillShape = RoundedCornerShape(50)
     val ring = if (lit) Modifier.border(1.dp, colors.accent.copy(alpha = 0.50f), pillShape) else Modifier.nxButtonRing(colors)   // role: selected count pill border
     Box(Modifier.clip(pillShape).then(ring).padding(horizontal = 7.dp, vertical = 1.dp)) {
-        Text(text, color = if (lit) colors.accent else colors.hint, fontFamily = LocalNxFont.current, fontSize = fontSize, lineHeight = fontSize, maxLines = 1)
+        Text(text, color = if (lit) colors.accent else colors.inkDim, fontFamily = LocalNxFont.current, fontSize = fontSize, lineHeight = fontSize, maxLines = 1)
     }
 }
 
@@ -157,9 +160,7 @@ fun NxRichList(
         val subtitleSize = NxTextSizes.secondary(titleSize)
         val lineStyle = LocalTextStyle.current.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
         val gap = NxRichThumbGap
-        val plateGap = 2.dp
-        val thumb = with(density) { (rowHeight.roundToPx() - (gap.roundToPx() + plateGap.roundToPx()) * 2).coerceAtLeast(1).toDp() }
-        val plateShape = NX_SOFT_ROW_SHAPE
+        val thumb = with(density) { (rowHeight.roundToPx() - (gap.roundToPx() + 2.dp.roundToPx()) * 2).coerceAtLeast(1).toDp() }
         LazyColumn(
             state = listState, modifier = Modifier.fillMaxWidth().height(listHeight),
             flingBehavior = rememberNxRowSnapFling(listState),
@@ -168,9 +169,6 @@ fun NxRichList(
                 val selected = i == selectedIndex
                 Box(
                     Modifier.fillMaxWidth().height(rowHeight)
-                        .padding(vertical = plateGap)
-                        .clip(plateShape)
-                        .nxSelectedPlate(colors, selected)
                         .combinedClickable(
                             onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                             onLongClick = onLongPress?.let { lp -> { lp(i) } },
@@ -186,7 +184,9 @@ fun NxRichList(
                     ) {
                         val shape = CircleShape
                         Box(
-                            Modifier.size(thumb).clip(shape).background(LocalNxColors.current.pictureGround, shape),
+                            Modifier.size(thumb)
+                                .alpha(if (selected) 1f else NX_RICH_DIM_ALPHA)   // role: unselected rich-row thumbnail
+                                .clip(shape).background(LocalNxColors.current.pictureGround, shape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (row.thumbnail != null) {
@@ -194,7 +194,7 @@ fun NxRichList(
                             } else {
                                 Image(
                                     painterResource(row.placeholder), contentDescription = null,
-                                    colorFilter = ColorFilter.tint(colors.hint), modifier = Modifier.size(thumb * 0.6f),
+                                    colorFilter = ColorFilter.tint(if (selected) colors.hint else colors.inkDim), modifier = Modifier.size(thumb * 0.6f),
                                 )
                             }
                         }
@@ -203,7 +203,7 @@ fun NxRichList(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     row.title,
-                                    color = if (selected) colors.accent else colors.listText,
+                                    color = if (selected) colors.accent else colors.inkDim,
                                     style = lineStyle, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = titleSize, lineHeight = NxTextSizes.line(titleSize),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee() else Modifier),
@@ -213,12 +213,17 @@ fun NxRichList(
                                     NxCountPill(it, selected, subtitleSize * 0.85f)
                                 }
                             }
-                            val toneColor = colors.toneColor(row.subtitleTone, selected = false)
+                            val baseTone = colors.toneColor(row.subtitleTone, selected = false)
+                            val toneColor = when {
+                                selected -> baseTone
+                                row.subtitleTone == NxTone.DIM -> colors.inkDim
+                                else -> baseTone.copy(alpha = baseTone.alpha * NX_RICH_DIM_ALPHA)   // role: unselected rich-row subtitle tone
+                            }
                             val spans = row.subtitleSpans
                             if (spans != null) {
                                 val styled = buildAnnotatedString {
                                     spans.forEach { span ->
-                                        val style = if (span.emphasis) SpanStyle(color = toneColor, fontWeight = FontWeight.Bold)
+                                        val style = if (span.emphasis) SpanStyle(color = toneColor, fontWeight = FontWeight.SemiBold)
                                         else SpanStyle(color = toneColor.copy(alpha = toneColor.alpha * NX_SUBTITLE_DIM_ALPHA), fontFamily = weights, fontWeight = FontWeight.Normal)   // role: a subtitle span's plain text, its tone dimmed
                                         withStyle(style) { append(span.text) }
                                     }

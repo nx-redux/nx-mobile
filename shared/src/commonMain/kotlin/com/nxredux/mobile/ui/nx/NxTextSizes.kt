@@ -58,7 +58,7 @@ object NxTextSizes {
     val gameInfo: TextUnit = 14.sp
     /** A modal's body text: a text field, a popup list's rows. */
     val modalText: TextUnit = 16.sp
-    /** A modal's small text: its caption, a field's label, its key hints, the Game Settings subtitle. */
+    /** A modal's small text: its caption, a field's label, its key hints. */
     val modalSmall: TextUnit = 12.sp
     /** A modal's pill button. */
     val modalButton: TextUnit = 14.sp

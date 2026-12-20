@@ -96,6 +96,7 @@ fun GamePanel(
     val colors = LocalNxColors.current
     val tab = GamePanelModel.resolveTab(state.tab, state.tabs)
     val focused = (state.focus as? PanelFocus.Item)?.index
+    val dimUnselected = state.focus != null
     // The lists' bottom room: clear of the Game pill when it is drawn.
     val bottom = if (state.showGamePill) GP_LIST_BOTTOM else GP_LIST_END
     // [menuInset]: on the in-game menu's page inset, so the header and what follows sit where the menu puts them when it
@@ -122,10 +123,10 @@ fun GamePanel(
                 when (tab) {
                     GamePanelTab.SHORTCUTS -> ShortcutsTab(state.shortcuts, state.slots, state.slot, state.session, focused, bottom, onEvent)
                     GamePanelTab.SETTINGS -> SettingsTab(state.quick, bottom, onEvent)
-                    GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, bottom, onEvent)
-                    GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, bottom, onEvent)
-                    GamePanelTab.PATCHES -> PatchesTab(state.patches, state.patchesText, state.patchesReset, focused, bottom, onEvent)
-                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, bottom, onEvent)
+                    GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.PATCHES -> PatchesTab(state.patches, state.patchesText, state.patchesReset, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, dimUnselected, bottom, onEvent)
                 }
             }
         }
@@ -634,7 +635,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
  * [GamePanelState.achievementsEmptyText], centred.
  */
 @Composable
-private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     val detail = state.achievementDetail
     if (detail != null) {
         Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
@@ -650,7 +651,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
     PanelLazyList(focused, state.achievements.size, bottom) {
         itemsIndexed(state.achievements, key = { _, a -> a.id }) { i, a ->
             AchievementRow(
-                a, raBadgeModel(state.badges, a), focused == i,
+                a, raBadgeModel(state.badges, a), selected = focused == i, dimmed = dimUnselected && focused != i,
                 Modifier.clickable { onEvent(GamePanelEvent.OpenAchievement(a.id)) },
                 muted = a.id in state.mutedAchievements,
             )
@@ -661,32 +662,36 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, bottom: Dp, on
 /**
  * One achievement row: the [badge] (its locked variant while locked, [raBadgeModel]: the badge alone says unlocked or
  * not), then its title with the points in a small pill ([GamePanelModel.pointsBadge]) and, while its notifications are
- * [muted], a Muted pill, over the description (2 lines at most); on the soft accent plate while [selected].
+ * [muted], a Muted pill, over the description (2 lines at most); accent while [selected], dimmed when another row has focus.
  */
 @Composable
-private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, modifier: Modifier, muted: Boolean = false) {
+private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, dimmed: Boolean, modifier: Modifier, muted: Boolean = false) {
     val colors = LocalNxColors.current
-    PanelListRow(selected, modifier) {
-        Box(Modifier.size(GP_BADGE).clip(RoundedCornerShape(3.dp)).background(colors.inkFaint)) {
+    PanelListRow(modifier) {
+        Box(
+            Modifier.size(GP_BADGE)
+                .alpha(if (dimmed) NX_RICH_DIM_ALPHA else 1f)   // role: unselected achievement badge
+                .clip(RoundedCornerShape(3.dp)).background(colors.inkFaint),
+        ) {
             badge?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RowText(a.title, selected, Modifier.weight(1f, fill = false))
+                RowText(a.title, selected, dimmed, Modifier.weight(1f, fill = false))
                 GamePanelModel.pointsBadge(a)?.let { NxCountPill(it, lit = selected, GP_BADGE_TEXT_SIZE) }
                 if (muted) NxCountPill(MUTED_PILL, lit = selected, GP_BADGE_TEXT_SIZE)
             }
-            if (a.description.isNotEmpty()) RowSubText(a.description, maxLines = 2)
+            if (a.description.isNotEmpty()) RowSubText(a.description, dimmed = dimmed, maxLines = 2)
         }
     }
 }
 
 @Composable
-private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, selected: Boolean, onToggle: () -> Unit) {
-    PanelListRow(selected, Modifier.clickable(onClick = onToggle)) {
+private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, selected: Boolean, dimmed: Boolean, onToggle: () -> Unit) {
+    PanelListRow(Modifier.clickable(onClick = onToggle)) {
         Column(Modifier.weight(1f)) {
-            RowText(title, selected)
-            if (subtitle.isNotEmpty()) RowSubText(subtitle)
+            RowText(title, selected, dimmed)
+            if (subtitle.isNotEmpty()) RowSubText(subtitle, dimmed = dimmed)
         }
         NxSwitch(checked, onClick = onToggle, lit = false, id = title)
     }
@@ -697,14 +702,14 @@ private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, se
  * live, as A on the controller's row does. None: [empty] (how to add some), centred.
  */
 @Composable
-private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     if (cheats.isEmpty()) {
         PanelEmptyBox(empty, bottom)
         return
     }
     PanelLazyList(focused, cheats.size, bottom) {
         itemsIndexed(cheats) { i, c ->
-            PanelSwitchRow(c.name, c.source, c.on, focused == i) { GamePanelModel.cheatEvent(i, cheats)?.let(onEvent) }
+            PanelSwitchRow(c.name, c.source, c.on, selected = focused == i, dimmed = dimUnselected && focused != i) { GamePanelModel.cheatEvent(i, cheats)?.let(onEvent) }
         }
     }
 }
@@ -716,7 +721,7 @@ private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, bott
  */
 @Composable
 private fun PatchesTab(
-    patches: List<PatchRow>, empty: String, reset: Boolean, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit,
+    patches: List<PatchRow>, empty: String, reset: Boolean, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit,
 ) {
     if (patches.isEmpty()) {
         PanelEmptyBox(empty, bottom, loading = empty == GamePanelModel.LOADING_PATCHES)
@@ -724,12 +729,12 @@ private fun PatchesTab(
     }
     PanelLazyList(focused, patches.size + if (reset) 1 else 0, bottom) {
         itemsIndexed(patches) { i, p ->
-            PanelSwitchRow(p.name, p.note, p.on, focused == i) { GamePanelModel.patchEvent(i, patches)?.let(onEvent) }
+            PanelSwitchRow(p.name, p.note, p.on, selected = focused == i, dimmed = dimUnselected && focused != i) { GamePanelModel.patchEvent(i, patches)?.let(onEvent) }
         }
         if (reset) item {
             val selected = focused == patches.size
-            PanelListRow(selected, Modifier.clickable { onEvent(GamePanelEvent.Reset) }) {
-                RowText(GamePanelModel.RESET_GAME, selected)
+            PanelListRow(Modifier.clickable { onEvent(GamePanelEvent.Reset) }) {
+                RowText(GamePanelModel.RESET_GAME, selected, dimmed = dimUnselected && !selected)
             }
         }
     }
@@ -740,10 +745,10 @@ private fun PatchesTab(
  * Empty benches the pad that was there, a benched pad chosen plays again. Under the rows, [note] when there is one.
  */
 @Composable
-private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     PanelLazyList(focused, players.size + if (note.isNotEmpty()) 1 else 0, bottom) {
         itemsIndexed(players) { i, s ->
-            PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), focused == i, Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
+            PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), selected = focused == i, dimmed = dimUnselected && focused != i, Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
         }
         if (note.isNotEmpty()) item {
             Text(
@@ -770,20 +775,18 @@ private fun PanelLazyList(
 }
 
 @Composable
-private fun PlayerRow(label: String, value: String, selected: Boolean, modifier: Modifier) {
-    PanelListRow(selected, modifier) {
-        RowText(label, selected, Modifier.weight(1f))
-        RowSubText(value)
+private fun PlayerRow(label: String, value: String, selected: Boolean, dimmed: Boolean, modifier: Modifier) {
+    PanelListRow(modifier) {
+        RowText(label, selected, dimmed, Modifier.weight(1f))
+        RowSubText(value, dimmed = dimmed)
     }
 }
 
-/** A list row's frame: at least [GP_ROW_HEIGHT] high, on the Secondary accent plate while [selected]. */
+/** A list row's frame: at least [GP_ROW_HEIGHT] high; selection is shown by accent/dimmed text rather than a plate. */
 @Composable
-private fun PanelListRow(selected: Boolean, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    val colors = LocalNxColors.current
+private fun PanelListRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = GP_ROW_HEIGHT).clip(NX_SOFT_ROW_SHAPE)
-            .nxSelectedPlate(colors, selected)
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = GP_ROW_HEIGHT)
             .then(modifier).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -791,19 +794,24 @@ private fun PanelListRow(selected: Boolean, modifier: Modifier, content: @Compos
 }
 
 @Composable
-private fun RowText(text: String, selected: Boolean, modifier: Modifier = Modifier) {
+private fun RowText(text: String, selected: Boolean, dimmed: Boolean = false, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Text(
         text, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE,
-        color = if (selected) colors.accent else colors.listText,
+        color = when {
+            selected -> colors.accent
+            dimmed -> colors.inkDim
+            else -> colors.listText
+        },
     )
 }
 
-/** A row's second line or value, small and muted. */
+/** A row's second line or value, small and muted (further dimmed when another row holds focus). */
 @Composable
-private fun RowSubText(text: String, maxLines: Int = 1) {
+private fun RowSubText(text: String, dimmed: Boolean = false, maxLines: Int = 1) {
+    val colors = LocalNxColors.current
     Text(
-        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
+        text, color = if (dimmed) colors.inkDim else colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
     )
 }

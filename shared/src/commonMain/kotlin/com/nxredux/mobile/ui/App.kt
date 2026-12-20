@@ -1402,7 +1402,6 @@ private fun listPadBox(maxW: Dp, maxH: Dp, portrait: Boolean): DpSize =
 @Composable
 private fun MenuOverlay(state: AppState, menu: ContextMenu?) = ContextMenuOverlay(
     menu, onButton = state::onButton, onSelect = state::menuSelect, onOpen = state::menuOpen, onDraft = state::menuDraft,
-    onColumns = state::onMenuLayout,
 )
 
 /**

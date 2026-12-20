@@ -73,16 +73,16 @@ class SettingsTouchRowsTest {
         val padLayout = settingsTouchRow(SettingsRow(SettingsKind.BUTTON_LAYOUT, "Button layout", "Default"), null)
         assertTrue(padLayout.opens); assertEquals("Default", padLayout.value)
         val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL), null, SettingsSection.APPEARANCE)
-        assertFalse(reset.opens); assertEquals(null, reset.value)
-        assertEquals("Resets every setting on this page", reset.info); assertTrue("Unselected art" in reset.detail)
+        assertFalse(reset.opens); assertEquals(null, reset.value); assertTrue(reset.pillButton)
+        assertEquals("", reset.info); assertEquals("", reset.detail)
     }
 
-    // Controls' Reset to defaults puts back its two settings only (Button layout lives under Appearance).
+    // Controls' Reset to defaults is a standalone pill button without extra info text (the confirm modal explains scope).
     @Test fun controlsResetNamesItsSettings() {
         val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL), null, SettingsSection.CONTROLS)
-        assertEquals("Resets every setting on this page", reset.info)
-        assertTrue("Pad vibration" in reset.detail && "Game rumble" in reset.detail, reset.detail)
-        assertFalse("layout" in reset.info + reset.detail, reset.detail)
+        assertTrue(reset.pillButton)
+        assertEquals("", reset.info)
+        assertEquals("", reset.detail)
     }
 
     @Test fun aDroppedRowIsCompactWithItsTextBehindTheIcon() {
@@ -243,9 +243,11 @@ class SettingsTouchRowsTest {
         val console = emulatorTouchRow(EmulatorRow.Console(ConsoleRow(pad, pad.default)))
         assertEquals(pad.values.map(pad::labelOf), console.choices); assertEquals(pad.values.indexOf(pad.default), console.index)
         assertEquals("", console.info); assertEquals(pad.info, console.detail)
-        assertEquals(USE_EMULATOR_SETTINGS_INFO, emulatorTouchRow(EmulatorRow.UseEmulatorSettings).info)
-        assertEquals(EMULATOR_RESET_INFO, emulatorTouchRow(EmulatorRow.ResetDefaults).info)
-        assertEquals(EMULATOR_RESET_DETAIL, emulatorTouchRow(EmulatorRow.ResetDefaults).detail)
+        assertTrue(emulatorTouchRow(EmulatorRow.UseEmulatorSettings).pillButton)
+        assertEquals("", emulatorTouchRow(EmulatorRow.UseEmulatorSettings).info)
+        assertTrue(emulatorTouchRow(EmulatorRow.ResetDefaults).pillButton)
+        assertEquals("", emulatorTouchRow(EmulatorRow.ResetDefaults).info)
+        assertEquals("", emulatorTouchRow(EmulatorRow.ResetDefaults).detail)
     }
 
     @Test fun emulatorHintsFollowTheControl() {

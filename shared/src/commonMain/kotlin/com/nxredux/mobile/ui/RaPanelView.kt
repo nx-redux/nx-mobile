@@ -49,6 +49,7 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxBadgeGlyph
 import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxRichList
+import com.nxredux.mobile.ui.nx.NxRichThumbGap
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
@@ -80,9 +81,6 @@ private val PANEL_EDGE = SLIDE_PANEL_EDGE
 
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
 private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
-
-/** How far the achievement rows' pill reaches out of the gutter, each side. */
-private val PANEL_ROW_REACH = 8.dp
 
 /** How far one press scrolls the Details tab: three synopsis lines. */
 private val PANEL_SCROLL_STEP = 60.dp
@@ -148,7 +146,7 @@ private fun ColumnScope.RaPanelBody(
                 val listState = rememberLazyListState()
                 NxRichList(
                     rows, p.row, onSelect = onRow, onOpen = onRow, listState = listState, labelSize = label, edgeMargin = 1,
-                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - PANEL_ROW_REACH),
+                    modifier = Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = PANEL_GUTTER - NxRichThumbGap),
                 )
             }
         }

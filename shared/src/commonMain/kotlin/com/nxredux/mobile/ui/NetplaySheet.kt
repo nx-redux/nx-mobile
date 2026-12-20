@@ -87,7 +87,15 @@ fun NetplaySheet(
         }
     }
     SlidePanel(visible = page != null, onDismiss = onDismiss) {
-        last?.let { p -> NetplayDrawerBody(p, onButton, onSelect, onConnection, onEmulator) }
+        last?.let { p ->
+            NetplayDrawerBody(
+                p,
+                onButton = { if (page != null) onButton(it) },
+                onSelect = { if (page != null) onSelect(it) },
+                onConnection = { if (page != null) onConnection(it) },
+                onEmulator = { if (page != null) onEmulator(it) },
+            )
+        }
     }
 }
 

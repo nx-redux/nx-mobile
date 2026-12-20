@@ -44,7 +44,6 @@ fun ContextMenuOverlay(
     onSelect: (Int) -> Unit,
     onOpen: () -> Unit,
     onDraft: (String) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onColumns: (Int) -> Unit = {},
 ) {
     when (val p = menu?.prompt) {
         is MenuPrompt.Rename -> { NxTextPrompt("Rename", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
