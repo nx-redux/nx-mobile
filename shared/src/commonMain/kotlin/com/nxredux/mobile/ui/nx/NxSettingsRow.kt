@@ -456,9 +456,9 @@ private fun NxSettingTouchRow(
     val colors = LocalNxColors.current
     if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(sizes.heightOf(row))); return }
     if (row.section) {
-        // A group's label ("Console settings") in the accent, [SECTION_GAP] over its first row.
+        // A group's label ("Console settings") in the hint grey, [SECTION_GAP] over its first row.
         Box(Modifier.fillMaxWidth().height(sizes.heightOf(row)).padding(start = NxOptionsInnerPad, end = NxOptionsInnerPad, bottom = SECTION_GAP), contentAlignment = Alignment.BottomStart) {
-            Text(row.label, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = sizes.desc, lineHeight = sizes.desc, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.label, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = sizes.desc, lineHeight = sizes.desc, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         return
     }

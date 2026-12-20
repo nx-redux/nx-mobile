@@ -323,18 +323,22 @@ internal class ContextMenuController(
 
     /** Opens [s]'s menu on [e]; [canResume]: it has a save state, so Play from start leads. */
     private fun gameMenu(s: Screen.Games, e: Listed, canResume: Boolean) {
-        val items = ContextMenus.itemsFor(
-            s.source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
-            canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
-        ).let { if (host.homeShown) it else ContextMenus.withoutPins(it) }
-            .let { phoneItem(e, it) }
-        // The Details panel while Layouts hides its icon and hint.
-        val own = (if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items)
+        val own = gameItems(s.source, e, canResume)
             .let { if (host.kidsRestricted) ContextMenus.kidsPlayItems(it) else it }
         // The Games tab is the main menu: the hidden tabs after the game's items, as a main menu row's ([mainMenuItems]).
         val all = if (s.isTab) own + mainMenuItems(pushed = s.tabBar?.pushed == true) else own
         if (all.isEmpty()) return
         _screen.value = s.copy(menu = ContextMenu(e, all))
+    }
+
+    private fun gameItems(source: ListSource, e: Listed, canResume: Boolean): List<ContextItem> {
+        val items = ContextMenus.itemsFor(
+            source, e, pinned = pinned(e), art = host.artMenu(e), netplay = host.netplayOffered(e),
+            canResume = canResume, netplayLeads = host.netplayInMenu, aResumes = host.aResumes,
+        ).let { if (host.homeShown) it else ContextMenus.withoutPins(it) }
+            .let { phoneItem(e, it) }
+        // The Details panel while Layouts hides its icon and hint.
+        return if (host.achievementsInMenu(e)) ContextMenus.withPanel(items, host.panelName) else items
     }
 
     /** [items] with Add home screen icon when it is offered for [e]. */
@@ -345,9 +349,6 @@ internal class ContextMenuController(
     private fun pinned(e: Listed): Boolean =
         if (e.system.android) e.game.fileName in settings.androidPins else host.pins.any { it.path in e.game.lines }
 
-    /** A hidden Netplay hint (alone or with the bar) puts Y's Netplay in a Home game's menu. */
-    private fun homeNetplay(e: Listed): Boolean = host.netplayInMenu && host.netplayOffered(e) && ContextMenus.hasNetplay(e)
-
     /** [m] with only a kid's items while Kids Mode limits the menu ([ContextMenuHost.kidsRestricted]); null when none is left. */
     private fun forKids(m: ContextMenu): ContextMenu? =
         if (!host.kidsRestricted) m else ContextMenus.kidsPlayItems(m.items).takeIf { it.isNotEmpty() }?.let { m.copy(items = it) }
@@ -355,9 +356,9 @@ internal class ContextMenuController(
     /** A main-menu row's menu on [category]'s tab; null for a row without one (a console, Pick a game, Kids Mode's Apps). */
     private fun rowMenu(row: MainRow?, fromStart: Boolean, category: MenuCategory?): ContextMenu? = when (row) {
         is MainRow.Collection -> ContextMenu(null, ContextMenus.collectionItems(), collection = row.name)
-        is MainRow.Pin -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.pinRowItems(netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))
-        is MainRow.Shelf -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.homeGameItems(pinned = false, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))   // never a pinned game
-        is MainRow.Continue -> ContextMenu(row.entry, phoneItem(row.entry, ContextMenus.homeGameItems(pinned = host.pins.any { it.path in row.entry.game.lines }, netplay = homeNetplay(row.entry), fromStart = fromStart, aResumes = host.aResumes)))
+        is MainRow.Pin, is MainRow.Shelf, is MainRow.Continue -> row.listed()?.let { e ->
+            gameItems(ListSource.AllGames, e, canResume = fromStart).takeIf { it.isNotEmpty() }?.let { ContextMenu(e, it) }
+        }
         is MainRow.Tool -> if (row.row.kind == ToolKind.KIDS_LOCK || category == MenuCategory.APPS) null   // Kids Mode's Lock and Apps: no menu
             else ContextMenus.toolItems(pinned = row.row.pinKey in host.toolPins, app = row.row.kind == ToolKind.APP, pin = !host.kidsOn && host.homeShown)
                 .takeIf { it.isNotEmpty() }?.let { ContextMenu(null, it, tool = row.row) }
@@ -388,8 +389,8 @@ internal class ContextMenuController(
         m.prompt?.let { p -> onPromptButton(m, p, button); return }
         m.sub?.let { sub ->
             when (button) {
-                NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                    setMenu(m.copy(sub = sub.copy(index = menuStep(sub.index, sub.values.size, menuColumns, button))))
+                NxButton.UP, NxButton.DOWN ->
+                    setMenu(m.copy(sub = sub.copy(index = menuStep(sub.index, sub.values.size, 1, button))))
                 NxButton.A -> chooseSub(m, sub)
                 NxButton.B -> setMenu(m.copy(sub = null))
                 NxButton.MENU -> closeContextMenu()
@@ -398,8 +399,8 @@ internal class ContextMenuController(
             return
         }
         when (button) {
-            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT ->
-                setMenu(m.copy(index = menuStep(m.index, m.items.size, menuColumns, button, menuColumnBreak(m.items))))
+            NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT, NxButton.L1, NxButton.R1 ->
+                setMenu(m.copy(index = contextMenuStep(m.items, m.index, button)))
             NxButton.A -> act(m, m.items[m.index].kind)
             NxButton.B, NxButton.MENU -> closeContextMenu()
             else -> Unit

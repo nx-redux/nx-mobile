@@ -214,7 +214,9 @@ internal class RaScreenController(
             return
         }
         val path = entry?.game?.path
-        if (!force && p.path == path) return
+        val badge = entry?.game?.badge
+        val console = entry?.system?.displayName
+        if (!force && p.path == path && p.badge == badge && p.console == console) return
         if (details && !rested && path != null) {
             if (force && raDetailJob?.isActive == true && p.path == path && path !in raFetches) return   // still resting on it: keep the window
             if (p.path != path && raFetches[path] is RaGameFetch.Failed) raFetches.remove(path)   // the highlight came back: a failed download is tried once more
@@ -225,7 +227,7 @@ internal class RaScreenController(
         val gameDetails = if (details || path == null) null else panelDetailsShown(host.storedGameInfo(path), host.dualMenu())
         val gameArt = if (details) null else entry?.game?.let(::detailsArt)   // refs the list already holds: no I/O
         // The tab the player chose stays with the panel as it follows the list.
-        val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails, art = gameArt), p.chosen) }
+        val keep = { content: RaPanelContent -> withTab(RaPanel(path, title, content, details = gameDetails, art = gameArt, badge = badge, console = console), p.chosen) }
         if (entry == null) { target.value = keep(RaPanelContent.NoData); return }
         // Not signed in: no achievements to show and none fetched; the panel holds the game's details alone.
         val c = achievements?.takeIf { host.raSignedIn() } ?: run { if (!details) target.value = keep(RaPanelContent.NoData); return }
@@ -278,7 +280,7 @@ internal class RaScreenController(
             val p = _raPanel.value ?: return@launch
             val details = panelDetailsShown(stored, dual = false)?.takeUnless { it.isEmpty }
             if (details == null) { closeRaPanel(); return@launch }
-            _raPanel.value = withTab(RaPanel(path, entry.shown, RaPanelContent.NoData, details = details, art = detailsArt(entry.game)), p.chosen)
+            _raPanel.value = withTab(RaPanel(path, entry.shown, RaPanelContent.NoData, details = details, art = detailsArt(entry.game), badge = entry.game.badge, console = entry.system.displayName), p.chosen)
         }
     }
 

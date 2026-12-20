@@ -3,16 +3,20 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,10 +44,12 @@ import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.whenText
 import com.nxredux.mobile.ui.HomeStats
+import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.ToolKind
 import com.nxredux.mobile.ui.homeStrip
 import com.nxredux.mobile.ui.homeStripTitle
+import com.nxredux.mobile.ui.listed
 import org.jetbrains.compose.resources.painterResource
 
 enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME }
@@ -81,6 +87,9 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
     is MainRow.Collection -> row.name
     is MainRow.Tool -> row.row.label
 }
+
+internal fun homeTopBadge(row: MainRow, view: HomeView): String? =
+    row.listed()?.game?.badge ?: view.top?.game?.badge.takeIf { row == MainRow.MostPlayedCard }
 
 data class HomeFacts(
     val console: String?, val time: String? = null, val extra: List<String> = emptyList(),
@@ -187,11 +196,40 @@ internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
 @Composable
 internal fun HomeNameText(
     text: String, color: Color, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
-) = Text(
-    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
-    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
-    style = CENTRED_LINES,
-)
+    badge: String? = null,
+) {
+    if (badge == null) {
+        Text(
+            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
+            maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
+            style = CENTRED_LINES,
+        )
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
+                maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
+                style = CENTRED_LINES,
+            )
+            Spacer(Modifier.width(6.dp))
+            GameBadgePill(badge, color)
+        }
+    }
+}
+
+@Composable
+internal fun GameBadgePill(badge: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(50))   // role: the badge pill's outline, a little under its text
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            badge, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Medium,
+            fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
+        )
+    }
+}
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
@@ -210,6 +248,7 @@ internal fun fitDetailsLine(
 internal fun HomeDetailsLine(
     name: String, facts: HomeFacts, modifier: Modifier = Modifier,
     shown: TitleShown = TitleShown.ALL,
+    badge: String? = null,
 ) {
     val colors = LocalNxColors.current
     val showFacts = !facts.isEmpty() && shown.count
@@ -226,7 +265,7 @@ internal fun HomeDetailsLine(
     Layout(
         modifier = modifier,
         content = {
-            if (shown.name) HomeNameText(name, colors.accent) else Box(Modifier)
+            if (shown.name) HomeNameText(name, colors.accent, badge = badge) else Box(Modifier)
             if (showFacts) factsSlot(facts)
             if (hasConsole) factsSlot(shortFacts)
         },
@@ -252,10 +291,10 @@ internal fun HomeDetailsLine(
 }
 
 @Composable
-internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier, nameShown: Boolean = true) {
+internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier, nameShown: Boolean = true, badge: String? = null) {
     val colors = LocalNxColors.current
     Column(modifier) {
-        if (nameShown) HomeNameText(name, colors.accent)
+        if (nameShown) HomeNameText(name, colors.accent, badge = badge)
         if (reason != null) HomeFactsRow(reason, colors.listText)
     }
 }

@@ -117,6 +117,7 @@ internal fun HomeTvDetails(
         u, name = homeTopName(row, stats), line = line,
         synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
         stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
+        badge = homeTopBadge(row, view),
         head = {
             HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
             Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
@@ -130,6 +131,7 @@ internal fun HomeTvDetails(
 @Composable
 internal fun TvDetailsBlock(
     u: HomeUnits, name: String, line: String, synopsis: String?, stats: List<Pair<String, String>>?, centred: Boolean = false,
+    badge: String? = null,
     head: @Composable RowScope.() -> Unit, extra: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = LocalNxColors.current
@@ -138,8 +140,11 @@ internal fun TvDetailsBlock(
     val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 46.sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val nameLines = remember(name, nameStyle, textW, density) {
-        measurer.measure(name, nameStyle, constraints = Constraints(maxWidth = with(density) { textW.dp.roundToPx() })).lineCount.coerceIn(1, 2)
+    val maxWidthPx = with(density) { textW.dp.roundToPx() }
+    val badged = rememberBadgedTitle(name, badge, colors.accent, nameStyle, 2, maxWidthPx)
+    val nameLines = remember(badged, nameStyle, maxWidthPx) {
+        if (badged == null) 1
+        else measurer.measure(badged.text, nameStyle, placeholders = badged.placeholders, constraints = Constraints(maxWidth = maxWidthPx)).lineCount.coerceIn(1, 2)
     }
     val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(1)
     Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
@@ -148,8 +153,8 @@ internal fun TvDetailsBlock(
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = head)
-            Text(
-                name, color = colors.accent, style = nameStyle,
+            if (badged != null) Text(
+                badged.text, color = colors.accent, style = nameStyle, inlineContent = badged.inlineContent,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
@@ -188,12 +193,13 @@ internal fun HomeTopDetails(
     val small = smallScreen()
     val title = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
     val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)
+    val badge = homeTopBadge(row, view)
     Box(
         Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details }, nameShown = title.name)
-        else HomeDetailsLine(homeTopName(row, stats), facts, shown = TitleShown(name = title.name, count = true))
+        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details }, nameShown = title.name, badge = badge)
+        else HomeDetailsLine(homeTopName(row, stats), facts, shown = TitleShown(name = title.name, count = true), badge = badge)
     }
 }
 

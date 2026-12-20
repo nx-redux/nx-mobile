@@ -56,7 +56,7 @@ object NxTextSizes {
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
     /** The game info line (the Game Switcher's, the captions'). */
     val gameInfo: TextUnit = 14.sp
-    /** A modal's body text: a text field, a popup list's rows, the Game Settings title. */
+    /** A modal's body text: a text field, a popup list's rows. */
     val modalText: TextUnit = 16.sp
     /** A modal's small text: its caption, a field's label, its key hints, the Game Settings subtitle. */
     val modalSmall: TextUnit = 12.sp

@@ -176,7 +176,7 @@ fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit) {
             if (mark) TopMark()
             val resume = details.resume.previewPath?.takeIf { fit.picture }
             Column(Modifier.fillMaxSize().padding(top = if (mark) TOP_MARK_BAND else 0.dp), verticalArrangement = Arrangement.Bottom) {
-                TopTitle(details.entry.shown, maxLines = 3)
+                TopTitle(details.entry.shown, maxLines = 3, badge = details.entry.game.badge)
                 TopLine(genreLine(details.scraped, details.entry.system.displayName), maxLines = 2)
                 Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
                     DetailsText(details, now, fit, onAchievements, Modifier.weight(if (resume != null) TD_TEXT_SHARE else 1f))

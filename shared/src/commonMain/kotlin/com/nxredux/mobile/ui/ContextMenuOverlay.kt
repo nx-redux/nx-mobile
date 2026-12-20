@@ -1,45 +1,52 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxModalText
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.DialogCheck
-import com.nxredux.mobile.ui.nx.ModalKind
+import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxList
-import com.nxredux.mobile.ui.nx.NxModal
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTextPrompt
-import com.nxredux.mobile.ui.nx.nxListContentHeight
-import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
-import com.nxredux.mobile.ui.nx.nxModalCaptionLine
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
+import com.nxredux.mobile.ui.nx.SlidePanel
+import com.nxredux.mobile.ui.nx.SlidePanelHeader
+import com.nxredux.mobile.ui.nx.pinned
+
+private val DRAWER_ROW = 34.dp
+private val DRAWER_WORD_SIZE = 20.sp
 
 /**
- * NX Redux's context menu in the shared modal frame: the game's name (or the submenu's title) as caption, one row per action
- * (or per choice once a submenu is open), with no hints (A selects, B goes back). The options menu names its groups
- * ([groupNameRows]) in small grey over each group's first row, in each column. A prompt (Rename,
- * New collection, a collection's Rename or Delete confirm) replaces it.
+ * Context menu sliding in from the right edge ([SlidePanel]), matching the Details, Game Settings, and Netplay panels:
+ * shared [SlidePanelHeader] with optional Quick · More word tabs ([MenuTabRow]), and a minimal word-only list.
+ * Prompts (Rename, New collection, Delete confirm, Hide app confirm) replace the drawer as modals.
  */
 @Composable
-fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit, onOpen: () -> Unit, onDraft: (String) -> Unit, onColumns: (Int) -> Unit = {}) {
-    when (val p = menu.prompt) {
-        // The pad's focus ([ContextMenu.promptFocus]) lights the button it is on; a tap still answers by the button's own key.
+fun ContextMenuOverlay(
+    menu: ContextMenu?,
+    onButton: (NxButton) -> Unit,
+    onSelect: (Int) -> Unit,
+    onOpen: () -> Unit,
+    onDraft: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onColumns: (Int) -> Unit = {},
+) {
+    when (val p = menu?.prompt) {
         is MenuPrompt.Rename -> { NxTextPrompt("Rename", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         is MenuPrompt.RenameCollection -> { NxTextPrompt("Rename collection", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         is MenuPrompt.DeleteCollection -> {
@@ -60,71 +67,71 @@ fun ContextMenuOverlay(menu: ContextMenu, onButton: (NxButton) -> Unit, onSelect
         is MenuPrompt.NewCollection -> { NxTextPrompt("New collection name", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         null -> Unit
     }
-    val sub = menu.sub
-    val named = if (sub == null) groupNameRows(menu.items) else emptySet()
-    val rows = if (sub != null) {
-        sub.labels.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) }
-    } else {
-        menu.items.mapIndexed { i, item -> NxRow(item.label, header = item.kind.group.label.takeIf { i in named }) }
+    var last by remember { mutableStateOf(menu) }
+    if (menu != null) last = menu
+    SlidePanel(visible = menu != null, onDismiss = { onButton(NxButton.B) }) {
+        last?.let { m -> ContextDrawerBody(m, onSelect, onOpen) }
     }
-    val selected = sub?.index ?: menu.index
-    val rowHeight = MENU_ROW
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = menuColumns(rows.size, maxWidth >= MENU_TWO_COLUMN_MIN_SCREEN)
-        LaunchedEffect(columns) { onColumns(columns) }
-        DisposableEffect(Unit) { onDispose { onColumns(1) } }
-        // What the screen leaves the list once the modal's frame and caption are counted: a tall screen shows a long
-        // menu whole rather than scrolling it.
-        val density = LocalDensity.current
-        val overhead = nxMenuModalOverhead(nxModalCaptionLine())
-        val available = if (constraints.hasBoundedHeight) with(density) { (maxHeight - overhead).roundToPx() } else 0
-        val cap = with(density) { menuListCapPx(available, rowHeight.roundToPx()).toDp() }
-        NxModal(caption = sub?.title ?: menu.caption, kind = ModalKind.MENU, onButton = onButton, maxWidth = if (columns == 2) 640.dp else 420.dp) {
-            if (columns == 1) {
-                MenuList(rows, selected, rowHeight, cap, Modifier, onSelect, onOpen)
-            } else {
-                // Column-major, the options menu breaking between groups ([menuColumnBreak]), a submenu in half; only the
-                // column holding the selection lights a row.
-                val first = if (sub != null) menuColumnRows(rows.size, columns) else menuColumnBreak(menu.items)
-                // Outside the focus key below, so a column the selection leaves stays scrolled where it was.
-                val states = remember(sub?.title, first) { List(2) { LazyListState() } }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MENU_COLUMN_GAP)) {
-                    listOf(rows.take(first), rows.drop(first)).forEachIndexed { c, column ->
-                        val offset = c * first
-                        // A column cut inside a group (no group boundary fits) still names the group it goes on with.
-                        val part = if (named.isEmpty() || column.isEmpty() || column[0].header != null) column
-                        else listOf(column[0].copy(header = menu.items[offset].kind.group.label)) + column.drop(1)
-                        val local = (selected - offset).takeIf { it in part.indices } ?: -1
-                        // keyed on focus: NxPillGlide would glide to/from -1 through visible rows; a fresh list puts the pill in place (none when unfocused).
-                        key(local >= 0) {
-                            MenuList(part, local, rowHeight, cap, Modifier.weight(1f), { onSelect(offset + it) }, onOpen, states[c])
-                        }
-                    }
-                }
+}
+
+@Composable
+private fun ColumnScope.ContextDrawerBody(
+    menu: ContextMenu,
+    onSelect: (Int) -> Unit,
+    onOpen: () -> Unit,
+) {
+    val colors = LocalNxColors.current
+    val sub = menu.sub
+    val tabs = remember(menu.items) { contextMenuTabs(menu.items) }
+    val activeTab = if (sub == null && tabs.size > 1) tabs.indexOfFirst { menu.index in it.indices }.coerceAtLeast(0) else -1
+
+    SlidePanelHeader(
+        title = menu.caption,
+        subtitle = sub?.title ?: menu.entry?.system?.displayName,
+        badge = if (sub == null) menu.entry?.game?.badge else null,
+        tabs = if (activeTab >= 0) {
+            {
+                MenuTabRow(
+                    tabs.map { it.label }, activeTab, onTab = { onSelect(tabs[it].indices.first()) },
+                    gutter = SLIDE_PANEL_GUTTER,
+                    hints = { room -> DrawerShoulderHints(room) },
+                )
             }
+        } else null,
+    )
+
+    val shownIndices = when {
+        sub != null -> sub.labels.indices.toList()
+        activeTab >= 0 -> tabs[activeTab].indices
+        else -> menu.items.indices.toList()
+    }
+    val rows = when {
+        sub != null -> sub.labels.mapIndexed { i, l -> NxRow(l, secondary = if (i == sub.current) "•" else null) }
+        else -> shownIndices.map { i -> val item = menu.items[i]; NxRow(item.label, chevron = item.kind.opensView) }
+    }
+    val localSelected = when {
+        sub != null -> sub.index
+        activeTab >= 0 -> shownIndices.indexOf(menu.index).coerceAtLeast(0)
+        else -> menu.index
+    }
+
+    Box(Modifier.weight(1f).fillMaxWidth().padding(start = SLIDE_PANEL_GUTTER, end = SLIDE_PANEL_GUTTER, top = 10.dp, bottom = SLIDE_PANEL_EDGE)) {
+        key(sub?.title, activeTab) {
+            val listState = rememberLazyListState()
+            NxList(
+                rows, localSelected,
+                onSelect = { local -> onSelect(if (sub != null) local else shownIndices[local]) },
+                onOpen = { onOpen() },
+                modifier = Modifier.fillMaxSize(),
+                listState = listState,
+                rowHeightOverride = DRAWER_ROW,
+                pillPaddingOverride = 0.dp,
+                endPadOverride = 0.dp,
+                textSizeOverride = DRAWER_WORD_SIZE.pinned(),
+                restInk = colors.inkDim,
+                wordInk = colors.accent,
+                scrollFade = true,
+            )
         }
     }
 }
-
-/**
- * One menu list (the menu, or one of its columns): as tall as its rows and their group names, up to [cap]
- * ([menuListCapPx]). Past that it scrolls under the scroll fade, the selection (and a group's name over it) kept in
- * view clear of it.
- */
-@Composable
-private fun MenuList(
-    rows: List<NxRow>, selected: Int, rowHeight: Dp, cap: Dp, modifier: Modifier, onSelect: (Int) -> Unit, onOpen: () -> Unit,
-    listState: LazyListState = rememberLazyListState(),
-) {
-    val content = nxListContentHeight(rows, rowHeight)
-    NxList(
-        rows, selected, onSelect = onSelect, onOpen = { onOpen() }, modifier = modifier.height(minOf(content, cap)), listState = listState,
-        rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(), scrollFade = content > cap,
-    )
-}
-
-/** Narrowest a column reads well. */
-private val MENU_COLUMN_MIN = 160.dp
-private val MENU_COLUMN_GAP = 12.dp
-/** The screen width two columns need: both columns, the gap, and the modal's side margins, panel and card padding (48 + 16 + 32). */
-private val MENU_TWO_COLUMN_MIN_SCREEN = MENU_COLUMN_MIN * 2 + MENU_COLUMN_GAP + 96.dp

@@ -13,15 +13,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** The panel's base share of the page's width: 60% of a portrait screen (the list shows beside it), under half a landscape one. */
 private const val PANEL_SHARE_PORTRAIT = 0.6f
@@ -32,6 +45,11 @@ private const val PANEL_MAX_SHARE = 0.8f
 private const val SLIDE_IN_MS = 220
 /** Leaving is the system's answer to a close: quicker than the arrival. */
 private const val SLIDE_OUT_MS = 160
+
+/** Shared inset and typography tokens for right-edge [SlidePanel] drawers (Context Menu, Details, Game Settings, Netplay). */
+internal val SLIDE_PANEL_GUTTER = 24.dp
+internal val SLIDE_PANEL_EDGE = 20.dp
+private val SLIDE_PANEL_TITLE_SIZE = 16.sp
 
 /** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 80% of the page (the cap wins). */
 internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
@@ -45,7 +63,10 @@ internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
  * [fullWidth]: the panel takes the whole width it slides over (a page of pictures that wants the room).
  */
 @Composable
-fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun SlidePanel(
+    visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     // The modals' scrim over the list behind; a tap on it closes the panel, as on a modal.
     AnimatedVisibility(
         visible, modifier = Modifier.fillMaxSize(),
@@ -73,4 +94,50 @@ fun SlidePanel(visible: Boolean, onDismiss: () -> Unit, fullWidth: Boolean = fal
             )
         }
     }
+}
+
+/**
+ * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and outlined [badge] pill),
+ * optional muted [subtitle] below it, optional [tabs] row, and a 1 dp hairline divider aligned to [gutter].
+ */
+@Composable
+internal fun SlidePanelHeader(
+    title: String,
+    subtitle: String? = null,
+    badge: String? = null,
+    titleNote: String? = null,
+    gutter: Dp = SLIDE_PANEL_GUTTER,
+    tabs: (@Composable () -> Unit)? = null,
+) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Column(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = SLIDE_PANEL_EDGE, bottom = if (tabs != null) 4.dp else 0.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val heading = buildAnnotatedString {
+                append(title)
+                if (!titleNote.isNullOrEmpty()) withStyle(SpanStyle(color = colors.hint)) { append(titleNote) }
+            }
+            Text(
+                heading, Modifier.weight(1f, fill = false), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
+                fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (!badge.isNullOrEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                GameBadgePill(badge, colors.accent)
+            }
+        }
+        if (!subtitle.isNullOrEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                subtitle, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold,
+                fontSize = NxTextSizes.menuInfo.pinned(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (tabs != null) {
+        tabs()
+    } else {
+        Spacer(Modifier.height(10.dp))
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = gutter).height(1.dp).background(colors.inkEdge))
 }

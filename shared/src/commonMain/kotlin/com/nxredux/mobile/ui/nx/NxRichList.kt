@@ -170,7 +170,7 @@ fun NxRichList(
                     Modifier.fillMaxWidth().height(rowHeight)
                         .padding(vertical = plateGap)
                         .clip(plateShape)
-                        .then(if (selected) Modifier.background(colors.secondaryAccent, plateShape) else Modifier)
+                        .nxSelectedPlate(colors, selected)
                         .combinedClickable(
                             onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                             onLongClick = onLongPress?.let { lp -> { lp(i) } },

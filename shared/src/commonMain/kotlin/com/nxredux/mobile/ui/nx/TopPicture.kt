@@ -6,8 +6,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,10 +80,24 @@ private val TOP_TIGHT_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, 
 
 /** A top page's title: big and bold, two lines at most. */
 @Composable
-internal fun TopTitle(text: String, maxLines: Int = 2) = Text(
-    text, color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontSize = 40.sp, lineHeight = 42.sp,
-    fontWeight = FontWeight.Bold, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeightStyle = TOP_TIGHT_LINES),
-)
+internal fun TopTitle(text: String, maxLines: Int = 2, badge: String? = null) {
+    val colors = LocalNxColors.current
+    val style = TextStyle(
+        fontFamily = LocalNxFont.current, fontSize = 40.sp, lineHeight = 42.sp,
+        fontWeight = FontWeight.Bold, lineHeightStyle = TOP_TIGHT_LINES,
+    )
+    if (badge == null) {
+        Text(text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style)
+    } else {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val badged = rememberBadgedTitle(text, badge, colors.listText, style, maxLines, constraints.maxWidth)
+            if (badged != null) Text(
+                badged.text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+                style = style, inlineContent = badged.inlineContent,
+            )
+        }
+    }
+}
 
 /** The one grey line under a [TopTitle]. */
 @Composable

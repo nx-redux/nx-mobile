@@ -154,6 +154,9 @@ internal fun HomeCarouselScreen(
                 else items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } }
             }
         }
+        val badge = remember(items, view.top, pinned) {
+            { if (pinned() != null) null else items.getOrNull(focus())?.let { homeTopBadge(it, view) } }
+        }
         val gameReason = remember(items, stats) {
             { items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
         }
@@ -205,7 +208,7 @@ internal fun HomeCarouselScreen(
                 games = { remember(items, art) { items.map { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) } } },
                 selection = focus,
                 onSelect = onSelect, onOpen = onOpen, onLongPress = longPress,
-                captionTitle = title, captionInfo = info, captionLine = reason,
+                captionTitle = title, captionInfo = info, captionLine = reason, captionBadge = badge,
                 modifier = box, layoutKey = layoutKey, alignment = alignment,
                 cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             )

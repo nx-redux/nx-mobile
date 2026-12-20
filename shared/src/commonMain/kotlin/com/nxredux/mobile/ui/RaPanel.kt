@@ -39,6 +39,8 @@ data class RaPanel(
     val art: DetailsArt? = null,
     val tab: PanelTab? = null,
     val chosen: PanelTab? = null,
+    val badge: String? = null,
+    val console: String? = null,
 ) {
     /** The rows the panel lists: every achievement of its game. */
     val visible: List<RaAchievement>

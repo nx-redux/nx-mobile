@@ -1109,11 +1109,13 @@ class AppState(
                 topScreen.followTopDetails()
                 topScreen.followTopStats()
                 topScreen.followGameMeta()
-                // The Details panel follows its own page (a game list, or Home); another page closes it.
+                // The Details and Art panels follow their own page (a game list, or Home); another page closes them.
                 val page = panelPage(it)
                 if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
                 lastPanelPage = page
-                if (it !is Screen.Games) closeArtPanel()   // as the Details panel: only over a game list
+                val artHost = artPanelHost(it)
+                if (artHost == null || (lastArtHost != null && artHost != lastArtHost)) closeArtPanel()
+                lastArtHost = artHost
             }
         }
         deps.achievements?.let { c ->
@@ -3698,6 +3700,7 @@ class AppState(
     /** The panel's icon: opens the Details panel on the highlighted game, or closes it. */
     fun toggleRaPanel() = ra.toggleRaPanel()
     private var lastPanelPage: Any? = null   // the page the screen showed last ([panelPage])
+    private var lastArtHost: Any? = null     // stable page key for the Art panel ([artPanelHost])
     /** Whether the Details panel opens on [entry] (its icon and X hint on Home). */
     fun offersPanel(entry: Listed?): Boolean = ra.offersPanel(entry)
     /** X (or the panel's icon) on a game list: the Details panel on its highlighted game. */
@@ -5010,6 +5013,8 @@ class AppState(
         (_screen.value as? Screen.Systems)?.let { s ->
             s.search?.let { onSearchButton(s, it, button); return }
             s.layoutMenu?.let { onLayoutMenuButton(it, button); return }
+            _artNameDraft.value?.let { onArtNameButton(it, button); return }
+            if (artPanel.value != null) { artPanels?.onButton(button); return }
             // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
             // LEFT / RIGHT move Home's own way; the panel follows the game, closing on a card or tool.
             ra.raPanel.value?.let {
@@ -5244,6 +5249,9 @@ class AppState(
             is Screen.Systems -> if (s.search != null) { _screen.value = s.copy(search = null); true }
                 else if (s.layoutMenu != null) { _screen.value = s.copy(layoutMenu = null); true }
                 else if (s.menu != null) { if (!s.menu.busy) closeContextMenu(); true }
+                else if (_artNameDraft.value != null) { setArtNameDraft(null); true }
+                else if (artPanel.value != null) { artPanels?.onButton(NxButton.B); true }
+                else if (ra.backRaPanel()) true
                 else if (s.pushed) { popHiddenTab(); true }
                 else false
             // Edit's steps go back as the pad's B does: Menu, Move, Size and Handles to Browse, Browse out of Edit.
@@ -5662,6 +5670,12 @@ internal fun permissionRows(s: Screen.PermissionsStep): List<PermissionRow> = li
 /** The page [s] is for the Details panel: a game list's source, Home; null where it never shows. */
 private fun panelPage(s: Screen): Any? = when {
     s is Screen.Games -> s.source
+    s is Screen.Systems && s.category == MenuCategory.HOME -> MenuCategory.HOME
+    else -> null
+}
+
+private fun artPanelHost(s: Screen): Any? = when {
+    s is Screen.Games -> (s.source.base as? ListSource.Console)?.system?.tag ?: s.source.base
     s is Screen.Systems && s.category == MenuCategory.HOME -> MenuCategory.HOME
     else -> null
 }

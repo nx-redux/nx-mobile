@@ -201,6 +201,16 @@ internal fun nxInfoIconShown(selected: Boolean, truncated: Boolean, moreInfo: Bo
 /** The rounded plate shape shared by touch rows, panel rows, and rich list rows. */
 internal val NX_SOFT_ROW_SHAPE = RoundedCornerShape(14.dp)
 
+/** Hairline border width for selected and editing plates (and context-menu capsules). */
+internal val NX_PLATE_RING = 1.dp
+
+/** Shared Secondary-accent plate: 22% accent hairline when [selected], full accent hairline when [editing]. */
+internal fun Modifier.nxSelectedPlate(colors: NxColors, selected: Boolean, editing: Boolean = false): Modifier = when {
+    editing -> background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE).border(NX_PLATE_RING, colors.accent, NX_SOFT_ROW_SHAPE)
+    selected -> background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE).border(NX_PLATE_RING, colors.accentRing, NX_SOFT_ROW_SHAPE)
+    else -> this
+}
+
 /**
  * One touch row, as tall as its text ([NxTouchRowSizes.height]: the name's line, the description's own lines, the same
  * [TOUCH_ROW_AIR] above and below on every row): the [label] (bold) with the info icon while it is [selected] and the [info] line is cut
@@ -234,8 +244,7 @@ internal fun NxTouchRow(
             // The selected row's plate, where the help note leaves it lit ([NxSettingInfoPopup]).
             .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), sizes.desc) } else Modifier)
             .clip(shape)
-            .then(if (selected) Modifier.background(colors.secondaryAccent, shape) else Modifier)
-            .then(if (editing) Modifier.border(EDIT_RING, colors.accent, shape) else Modifier)
+            .nxSelectedPlate(colors, selected, editing)
             .nxTapOrHold(onTap, onLongPress).padding(horizontal = NxOptionsInnerPad, vertical = TOUCH_ROW_AIR - TOUCH_ROW_GAP)
             .alpha(if (enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
         verticalArrangement = Arrangement.Center,
@@ -248,7 +257,7 @@ internal fun NxTouchRow(
                 // The name's line exactly (the info icon, a touch taller, overflows it rather than growing the row when it shows).
                 Row(Modifier.height(sizes.labelLineDp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold,
+                        label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
                         fontSize = sizes.label, lineHeight = sizes.label * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
@@ -287,9 +296,6 @@ internal fun Modifier.nxTapOrHold(onTap: (() -> Unit)?, onLongPress: (() -> Unit
     onTap != null -> clickable(onClick = onTap)
     else -> this
 }
-
-/** The ring round a row's plate while the pad changes it ([NxTouchRow]'s editing). */
-private val EDIT_RING = 1.5.dp
 
 /**
  * [content] (a row's control) with `<` and `>` in the accent either side while [editing] (the pad is changing it,

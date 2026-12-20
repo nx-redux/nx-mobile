@@ -1209,9 +1209,7 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         assertEquals("A plumber.", r.state.topDetails.value?.scraped?.synopsis)
         r.state.onButton(NxButton.MENU)
-        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state)
         advanceUntilIdle()
         r.state.onButton(NxButton.Y)
         advanceUntilIdle()
@@ -1230,9 +1228,7 @@ class ArtworkScreensTest {
         r.state.openConsole("GBA")
         advanceUntilIdle()
         r.state.onButton(NxButton.MENU)
-        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        repeat(kinds.indexOfFirst { it == ContextKind.FETCH_ART || it == ContextKind.CHANGE_ART }) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state)
         advanceUntilIdle()
         r.state.onButton(NxButton.Y)
         advanceUntilIdle()
@@ -1421,9 +1417,7 @@ class ArtworkScreensTest {
         r.state.openTools()
         r.state.openConsole("GB")
         r.state.onButton(NxButton.MENU)
-        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state, ContextKind.FETCH_ART)
         advanceUntilIdle()
         assertNull(r.state.error.value)                                                    // the art panel says so itself
         assertEquals("Couldn't read the pictures", assertNotNull(r.state.artPanel.value).message)
@@ -1572,8 +1566,7 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
         assertTrue(ContextKind.FETCH_ART in kinds)
-        repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state, ContextKind.FETCH_ART)
         advanceTimeBy(300)
         assertFalse(r.state.loading.value)                                                 // no loading overlay: the panel
         assertNull(assertIs<Screen.Games>(r.state.screen.value).menu)
@@ -1593,8 +1586,7 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.MENU)                                                    // the game has art now: Change art
         val after = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
         assertTrue(ContextKind.CHANGE_ART in after && ContextKind.FETCH_ART !in after, "$after")
-        repeat(after.indexOf(ContextKind.CHANGE_ART)) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state, ContextKind.CHANGE_ART)
         advanceUntilIdle()
         assertEquals(ArtPanelPhase.READY, assertNotNull(r.state.artPanel.value).phase)   // the saved list: no search
         assertEquals(2, r.state.artPanel.value!!.tabs.sumOf { it.tiles.size })
@@ -1603,8 +1595,7 @@ class ArtworkScreensTest {
         assertNull(r.state.artPanel.value)
         assertIs<Screen.Games>(r.state.screen.value)
         r.state.onButton(NxButton.MENU)
-        repeat(after.indexOf(ContextKind.CHANGE_ART)) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state, ContextKind.CHANGE_ART)
         advanceUntilIdle()
         r.state.back(); r.state.back()                                                      // the panel, then the list: it closes off the list
         r.state.openSystem(gb)
@@ -1618,9 +1609,7 @@ class ArtworkScreensTest {
         r.http.on("https://m/", Scrape.OK_PNG)
         r.state.openConsole("GB")
         r.state.onButton(NxButton.MENU)
-        val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
-        r.state.onButton(NxButton.A)
+        pickArtMenuItem(r.state, ContextKind.FETCH_ART)
         advanceUntilIdle()
         assertEquals(ArtLayout(BackdropArt.BOX3D, GameListArt.SCREENSHOT, CarouselArt.BOX3D, true, GridArt.DEFAULT), r.state.artLayout.value)
         r.state.artPanelTab(r.state.artPanel.value!!.tabs.indexOfFirst { it.slot == ArtSlot.BOX_2D })
@@ -1633,6 +1622,26 @@ class ArtworkScreensTest {
         val games = assertIs<Screen.Games>(r.state.screen.value)
         assertEquals(games.entries.first { it.game.fileName == "Tetris.gb" }.game.box2dRef, p.current!!.inUse)
         assertNotNull(p.current!!.inUse)
+    }
+
+    /** Steps an already-open context menu to Fetch art / Change art (across tabs when tabbed) and presses A. */
+    private fun pickArtMenuItem(state: AppState, kind: ContextKind? = null) {
+        val menu = assertNotNull(assertIs<Screen.Games>(state.screen.value).menu)
+        val at = menu.items.indexOfFirst { if (kind != null) it.kind == kind else it.kind == ContextKind.FETCH_ART || it.kind == ContextKind.CHANGE_ART }
+        assertTrue(at >= 0, "no art item in ${menu.items.map { it.kind }}")
+        val tabs = contextMenuTabs(menu.items)
+        if (tabs.size > 1) {
+            val targetTab = tabs.indexOfFirst { at in it.indices }
+            val startTab = tabs.indexOfFirst { menu.index in it.indices }.coerceAtLeast(0)
+            repeat((targetTab - startTab + tabs.size) % tabs.size) { state.onButton(NxButton.RIGHT) }
+            val inTab = tabs[targetTab].indices
+            val startLocal = inTab.indexOf(assertIs<Screen.Games>(state.screen.value).menu!!.index)
+            val targetLocal = inTab.indexOf(at)
+            repeat((targetLocal - startLocal + inTab.size) % inTab.size) { state.onButton(NxButton.DOWN) }
+        } else {
+            repeat((at - menu.index + menu.items.size) % menu.items.size) { state.onButton(NxButton.DOWN) }
+        }
+        state.onButton(NxButton.A)
     }
 
     /** Opens GB, puts the row on [file] and MENU; the art item the menu offers (none, Fetch art or Change art). */

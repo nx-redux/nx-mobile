@@ -91,6 +91,8 @@ data class NxColors(
     val inkLine: Color = main.copy(alpha = 0.10f)
     /** The Settings help note's outer sheet (NxSettingInfoPopup): the [accent] at 14% over black, opaque. */
     val accentFaint: Color = accent.copy(alpha = 0.14f).compositeOver(Color(0xFF000000))
+    /** Hairline ring on selected Secondary-accent plates and context-menu capsules: the [accent] at 32%. */
+    val accentRing: Color = accent.copy(alpha = 0.32f)
     /**
      * The hint bar over art: NxHintBar's ground. Its alpha is [NX_HINT_BAR_ALPHA].
      */

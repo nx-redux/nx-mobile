@@ -367,14 +367,18 @@ internal class EmulatorSettingsController(
         if (entry.system.unassigned) return
         val descriptor = entry.system.core ?: CoreRegistry.forTag(entry.system.tag) ?: return
         val from = screen.value
-        val back = (from as? Screen.Games)?.copy(menu = null) ?: from
+        val back = base(from)
         val at = selection.value
-        openPage(entry.system.tag, descriptor, entry, still = { base(screen.value) == base(from) }) {
+        openPage(entry.system.tag, descriptor, entry, still = { base(screen.value) == back }) {
             gameReturn = back to at
         }
     }
 
-    private fun base(s: Screen): Screen = (s as? Screen.Games)?.copy(menu = null) ?: s
+    private fun base(s: Screen): Screen = when (s) {
+        is Screen.Games -> s.copy(menu = null)
+        is Screen.Systems -> s.copy(menu = null)
+        else -> s
+    }
 
     /** The game list (and its selection) the open Game Settings came from and is drawn over. */
     val gameUnder: Pair<Screen, ListSelection>? get() = gameReturn

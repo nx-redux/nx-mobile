@@ -311,8 +311,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 if (!live) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
                             }
                             ScreenEdges()
-                            // The Netplay sheet over the game list it was opened on; it takes every press while it shows.
-                            netplayPage?.value?.let { p -> NetplayOverlay(state, p) }
+                            // The Netplay side panel over the game list it was opened on; kept mounted so SlidePanel animates out.
+                            NetplayOverlay(state, netplayPage?.value)
                             // Kept for its fade once the load is over ([NxOverlayExit]), the last message with it. The wait for a
                             // game's start ends as the game comes up over the menu, which holds still under it: no fade.
                             NxOverlayExit(loadingMessage.takeIf { loading }) { NxLoadingOverlay(it) }
@@ -444,9 +444,9 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
     )
 }
 
-/** The Netplay sheet over the game list it was opened on ([page]); it takes every press while it shows. */
+/** The Netplay side panel over the game list it was opened on ([page]); it takes every press while it shows. */
 @Composable
-internal fun NetplayOverlay(state: AppState, page: NetplayPage) =
+internal fun NetplayOverlay(state: AppState, page: NetplayPage?) =
     NetplaySheet(
         page, onButton = state::onButton, onSelect = { i -> state.netplay?.select(i) },
         onConnection = { link -> state.netplay?.pickConnection(link) }, onEmulator = { i -> state.netplay?.pickEmulator(i) },
@@ -763,7 +763,8 @@ internal fun PageContent(
     // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
     // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]),
     // and from a game list's art panel name prompt, which the screen does not hold.
-    val artNaming = state.artNameDraft.collectAsState().value != null && state.artPanel.collectAsState().value != null && page is Screen.Games
+    val artNaming = state.artNameDraft.collectAsState().value != null && state.artPanel.collectAsState().value != null &&
+        (page is Screen.Games || page is Screen.Systems && page.category == MenuCategory.HOME)
     CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
@@ -883,12 +884,23 @@ internal fun PageContent(
                             )
                         }
                     }
-                    // Home's Details panel over its page, as a game list's.
-                    if (s.category == MenuCategory.HOME) RaPanelOverlay(
-                        raPanelHome.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton,
-                        onTab = state::selectRaPanelTab, scroll = state.raPanelScroll,
-                    )
-                    s.menu?.let { MenuOverlay(state, it) }
+                    // Home's Details and Art panels over its page, as a game list's.
+                    if (s.category == MenuCategory.HOME) {
+                        val artPanelHome by state.artPanel.collectAsState()
+                        val artNameDraftHome by state.artNameDraft.collectAsState()
+                        RaPanelOverlay(
+                            raPanelHome.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton,
+                            onTab = state::selectRaPanelTab, scroll = state.raPanelScroll,
+                        )
+                        ArtPanelOverlay(
+                            artPanelHome.takeIf { state.screen.value === s },
+                            onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
+                        )
+                        artNameDraftHome?.takeIf { artPanelHome != null }?.let {
+                            NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
+                        }
+                    }
+                    MenuOverlay(state, s.menu.takeIf { state.screen.value === s })
                     s.search?.let { NxTextPrompt("Search", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
                 }
                 is Screen.Games -> GamesPage(state, s, selection, resume, gameInfo, now, shows)
@@ -973,12 +985,11 @@ internal fun PageContent(
                         else NarrowArtworkPage(state, s, selection)
                     }
             }
-            (page as? Screen.EmulatorOptions)?.takeIf(::gameSettingsModal)?.let { modal ->
-                val rowEditModal by state.rowEdit.collectAsState()   // the row the pad is changing
-                WithIndex(pageSelection) {
-                    GameSettingsModal(modal, it, state::select, { state.openSelected() }, onClose = state::closeGameSettings, onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, editing = rowEditIndex(modal, rowEditModal, it))
-                }
-            }
+            GameSettingsModal(
+                (page as? Screen.EmulatorOptions)?.takeIf(::gameSettingsModal), pageSelection, state.rowEdit,
+                onSelect = state::select, onOpen = { state.openSelected() }, onClose = state::closeGameSettings,
+                onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated,
+            )
         }
     }
 }
@@ -1114,7 +1125,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     }
     // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.
     s.search?.let { NxTextPrompt(if (s.isTab) "Search" else "Search ${s.source.base.title}", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
-    s.menu?.let { MenuOverlay(state, it) }
+    MenuOverlay(state, s.menu.takeIf { state.screen.value === s })
 }
 
 /**
@@ -1171,7 +1182,7 @@ private fun SettingsPage(state: AppState, s: Screen, selection: State<ListSelect
             // Only the picker showing reports its columns (one sliding out never overwrites the count).
             val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onToolAppsLayout(columns) } }
             WithIndex(selection) { ToolAppsScreen(s, it, state::select, { state.openSelected() }, onColumns, onHint = state::onButton, onLongPress = state::openContextMenu, titled = titled) }
-            s.menu?.let { MenuOverlay(state, it) }
+            MenuOverlay(state, s.menu.takeIf { state.screen.value === s })
         }
         else -> Unit
     }
@@ -1389,7 +1400,7 @@ private fun listPadBox(maxW: Dp, maxH: Dp, portrait: Boolean): DpSize =
 
 /** The open context menu, its answers going to [state]. */
 @Composable
-private fun MenuOverlay(state: AppState, menu: ContextMenu) = ContextMenuOverlay(
+private fun MenuOverlay(state: AppState, menu: ContextMenu?) = ContextMenuOverlay(
     menu, onButton = state::onButton, onSelect = state::menuSelect, onOpen = state::menuOpen, onDraft = state::menuDraft,
     onColumns = state::onMenuLayout,
 )

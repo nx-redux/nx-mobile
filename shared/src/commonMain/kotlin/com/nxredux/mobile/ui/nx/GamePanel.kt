@@ -783,7 +783,7 @@ private fun PanelListRow(selected: Boolean, modifier: Modifier, content: @Compos
     val colors = LocalNxColors.current
     Row(
         Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = GP_ROW_HEIGHT).clip(NX_SOFT_ROW_SHAPE)
-            .then(if (selected) Modifier.background(colors.secondaryAccent, NX_SOFT_ROW_SHAPE) else Modifier)
+            .nxSelectedPlate(colors, selected)
             .then(modifier).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
