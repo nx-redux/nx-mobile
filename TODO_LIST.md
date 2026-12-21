@@ -45,6 +45,31 @@ scan checks a disc playlist's name is still free right before writing. Unit-test
 - [ ] Several cable syncs to a handheld end on Done, never "The network was lost."
 - [ ] Release note (the empty-save guard).
 
+## Game launch and input costs (perf/game-launch-and-input): checks owed
+
+The pad skin's pack is read off the main thread from the start of a launch (not at all with a controller), a game keeps
+only the skin pictures its layout draws, a multi-player game asks once per controller whether it is one, a Vulkan core's
+fast forward draws only the last frame of a step, a GLSL preset on two screens keeps its framebuffers, and smaller
+ones. Unit-tested where a fake can count; nothing measured or run on a device.
+
+- [ ] Nova, perf build: time to the first frame of a game with the on-screen pad, before and after (the main thread
+      no longer parses `skin.json`); with a controller attached the launch is no slower than with Pad skin off. Unplug the controller
+      mid-game: the pad appears (the pack is read then, once).
+- [ ] Fold: rotate, unfold and fold a game under a skin a few times: no flash or missing board on any turn, each turn
+      no slower than it was the first time; the `:game` process's memory stays at one board plus the parts.
+- [ ] Fast forward on Vulkan cores (Dolphin, a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
+      flicker, no black frame), the speed reached is higher than before, a screenshot and a save state's thumbnail
+      taken while fast forwarding show the game; with a second display its picture keeps up. A 30 fps game on Dolphin
+      at normal speed still shows no flicker. A slang preset with feedback or an interlace pass looks right during
+      fast forward (it now advances once per shown frame, as on a software core).
+- [ ] 3DS or DS with Shader Screens = Both and a GLSL preset: both screens shaded as before; the frame time is lower.
+- [ ] Two controllers in a multi-player game: each drives its player, unplug and replug one: it comes back to its
+      slot; rumble still follows the pad last pressed.
+- [ ] Step quickly through several slang presets in game: the last one picked is the one shown, no toast for the
+      ones passed over.
+- [ ] Netplay as the joiner: the game syncs and starts as before.
+- [ ] A game that fails to load still shows the core's reason (a Dreamcast game with no BIOS).
+
 ## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
 
 C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
