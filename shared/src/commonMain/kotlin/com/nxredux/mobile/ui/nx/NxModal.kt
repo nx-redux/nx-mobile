@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -185,16 +184,4 @@ private fun NxModalFooter(footer: ModalFooter, onButton: (NxButton) -> Unit, foc
     val words = footerWords(footer)
     if (words.isEmpty()) return
     NxModalActionRow(words.map { it.label }, focus) { onButton(words[it].button) }
-}
-
-/** A 36 dp pill for touch-only pages ([NxTouchButtons]): primary filled with the ink, secondary outlined. */
-@Composable
-internal fun NxModalButton(action: FooterAction, onClick: () -> Unit) {
-    val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(50)
-    val base = Modifier.height(36.dp).clip(shape).nxPress(onClick)
-    val styled = if (action.primary) base.background(colors.main, shape) else base.border(1.dp, colors.inkRing, shape)
-    Box(styled.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-        Text(action.label, color = if (action.primary) colors.listTextSelected else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalButton(), maxLines = 1)
-    }
 }
