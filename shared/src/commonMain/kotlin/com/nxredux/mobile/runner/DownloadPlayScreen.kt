@@ -8,7 +8,7 @@ import com.nxredux.mobile.options.NdsOptions
  * only that screen, then the player's own layout again.
  */
 object DownloadPlayScreen {
-    val N3DS_LAYOUT_KEYS = listOf(N3dsOptions.LAYOUT_PORTRAIT, N3dsOptions.LAYOUT_PORTRAIT_CONTROLLER, N3dsOptions.LAYOUT_LANDSCAPE)
+    internal val N3DS_LAYOUT_KEYS = listOf(N3dsOptions.LAYOUT_PORTRAIT, N3dsOptions.LAYOUT_PORTRAIT_CONTROLLER, N3dsOptions.LAYOUT_LANDSCAPE)
 
     private fun keys(n3ds: Boolean): List<String> =
         if (n3ds) N3DS_LAYOUT_KEYS else NdsOptions.LAYOUT_KEYS.toList() + NdsOptions.BIG_SCREEN

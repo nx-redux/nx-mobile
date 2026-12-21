@@ -24,9 +24,9 @@ fun BoxWhen.matches(s: DeviceShape): Boolean =
  * screen in the room they leave. Nothing inside a box moves; a box only shrinks evenly when no size of it fits.
  */
 object SkinBoxes {
-    const val EDGE_DP = 32f
+    private const val EDGE_DP = 32f
     const val GAP_DP = 16f
-    const val MIN_GAP_DP = 4f
+    private const val MIN_GAP_DP = 4f
     /** How far up a foldable's inner screen's side boxes sit from the bottom half's middle (the room over the shoulders): flat, and half-folded upright. */
     const val FLAT_LIFT_DP = 12f
     /** The longest a book foldable's inner screen is to its short side (the Fold 1.32, the Ultra 1.11; a tablet 1.6). */

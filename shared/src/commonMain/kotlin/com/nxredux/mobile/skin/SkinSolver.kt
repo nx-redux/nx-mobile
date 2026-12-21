@@ -173,8 +173,8 @@ data class SkinPlacement(
  */
 object SkinSolver {
     /** DS screen size, game px. */
-    const val DS_W = 256f
-    const val DS_H = 192f
+    private const val DS_W = 256f
+    private const val DS_H = 192f
 
     /**
      * [spec] in a [windowW] x [windowH] window at [k] window px per picture px. [picture]: a one-screen console's picture
