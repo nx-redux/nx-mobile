@@ -28,6 +28,9 @@ fun encodedSecret(name: String, value: String): Pair<String, String> {
     return javaBytes(enc) to javaBytes(if (plain.isEmpty()) ByteArray(0) else key)
 }
 
+// Longer than the 32-byte key, with multi-byte characters, so the key's repeat and the UTF-8 path are both covered.
+val secretVector = "nx-mobile secret vector: ünïcödé ✓ 日本 0123456789"
+
 // Settings -> System's About Build and Released rows: the short commit ("-dirty" with uncommitted changes) and its committer
 // date (ISO-8601), never the build time. providers.exec keeps the configuration cache valid; no git: "unknown" / "".
 fun git(vararg args: String): String? = runCatching {
@@ -107,6 +110,12 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "TEST_HOOKS", "true")
+            // A fixed, public value through the same encoder as the secrets: ScraperSecretTest decodes it, so the
+            // encoder here and the decoder in the app cannot drift apart unnoticed.
+            encodedSecret("SECRET_VECTOR", secretVector).let { (enc, key) ->
+                buildConfigField("byte[]", "SECRET_VECTOR_ENC", enc)
+                buildConfigField("byte[]", "SECRET_VECTOR_KEY", key)
+            }
             buildConfigField("String", "UPDATE_FEED", buildConfigString((findProperty("nxUpdateFeed") as String?)?.trim()?.ifEmpty { null } ?: githubUpdateFeed))
         }
         // Shrunk (unused code and resources dropped, the rest optimized) but never renamed: see proguard-rules.pro.

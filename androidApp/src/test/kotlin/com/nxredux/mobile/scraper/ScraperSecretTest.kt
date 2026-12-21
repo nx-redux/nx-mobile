@@ -9,12 +9,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScraperSecretTest {
-    /** build.gradle.kts's encodedSecret, mirrored: SHA-256("nx-mobile/<name>/<value>") as the repeated XOR key. */
+    /**
+     * build.gradle.kts's encodedSecret, written out again (SHA-256("nx-mobile/<name>/<value>") as the repeated XOR key)
+     * and never through [ScraperSecret], so a decoder that drifts from it fails here.
+     */
     private fun encode(name: String, value: String): Pair<ByteArray, ByteArray> {
         val plain = value.toByteArray(Charsets.UTF_8)
         if (plain.isEmpty()) return ByteArray(0) to ByteArray(0)
         val key = MessageDigest.getInstance("SHA-256").digest("nx-mobile/$name/$value".toByteArray(Charsets.UTF_8))
-        return ScraperSecret.xor(plain, key) to key
+        return ByteArray(plain.size) { i -> (plain[i].toInt() xor key[i % key.size].toInt()).toByte() } to key
+    }
+
+    /** The build script's own encoder against the app's decoder: the vector's plain text is public, its bytes are not ours. */
+    @Test fun decodesTheBuildScriptsVector() {
+        val plain = "nx-mobile secret vector: ünïcödé ✓ 日本 0123456789"
+        assertTrue("the vector must be longer than the key", BuildConfig.SECRET_VECTOR_ENC.size > BuildConfig.SECRET_VECTOR_KEY.size)
+        assertEquals(plain, ScraperSecret.decode(BuildConfig.SECRET_VECTOR_ENC, BuildConfig.SECRET_VECTOR_KEY))
+        val (enc, key) = encode("SECRET_VECTOR", plain)
+        assertArrayEquals(enc, BuildConfig.SECRET_VECTOR_ENC)
+        assertArrayEquals(key, BuildConfig.SECRET_VECTOR_KEY)
     }
 
     @Test fun decodeOfEncodeIsTheValue() {
