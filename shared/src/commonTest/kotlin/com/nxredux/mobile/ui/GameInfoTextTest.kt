@@ -119,12 +119,6 @@ class GameInfoTextTest {
         assertEquals(listOf(InfoLine(InfoKind.COUNT, "1 game")), consoleInfoLines(MainRow.System(system("SFC", 1))))
     }
 
-    @Test fun aCollectionRowShowsItsCountAndNothingWhenUnread() {
-        assertEquals(listOf(InfoLine(InfoKind.COUNT, "3 games")), collectionInfoLines(MainRow.Collection("RPGs", count = 3)))
-        assertEquals(listOf(InfoLine(InfoKind.COUNT, "1 game")), collectionInfoLines(MainRow.Collection("Co-op", count = 1)))
-        assertEquals(emptyList(), collectionInfoLines(MainRow.Collection("Unread", count = null)))   // an unreadable file: no count, not 0
-    }
-
     // Each Info toggle drops its own lines from a caption; a console's or collection's count is no game info and stays.
     @Test fun each_toggle_drops_its_own_lines() {
         val all = listOf(

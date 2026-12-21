@@ -181,17 +181,6 @@ internal fun settingsSectionStart(): Dp = nxPageInset().start
 internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settingsSizeClass(it.width.value, it.height.value) }
 
 /**
- * The Settings section block: [SettingsWordBlock] titled "Settings" ([SETTINGS_TITLE]) over the [sections]' labels.
- * A tap on a section calls [onTap] with its index.
- */
-@Composable
-fun SettingsSectionBlock(
-    sections: List<SettingsSection>, current: Int, rowsFocused: Boolean,
-    onTap: (Int) -> Unit, modifier: Modifier = Modifier,
-    markAll: Boolean = false,   // every word with its open mark: the size probe ([WithSettingsWordBlockWidth]), so the block is as wide open
-) = SettingsWordBlock(SETTINGS_TITLE, sections.map { it.label }, current, rowsFocused, onTap, modifier, markAll = markAll)
-
-/**
  * A block of large words, as the Settings root's: [title] in hint at 13 sp, 6 dp above the [words]; the words at
  * [SETTINGS_SECTION_SIZE], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
  * [inkOpen][com.nxredux.mobile.ui.nx.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back

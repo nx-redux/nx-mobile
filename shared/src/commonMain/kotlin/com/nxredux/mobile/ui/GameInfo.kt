@@ -131,9 +131,6 @@ internal fun consoleDownloadPlay(row: MainRow.System): String? = when {
     else -> null
 }
 
-/** A collection row's info line: the games its list shows ("1 game", "N games"); none when its file would not read. */
-internal fun collectionInfoLines(row: MainRow.Collection): List<InfoLine> = row.count?.let { listOf(InfoLine(InfoKind.COUNT, gamesLabel(it))) }.orEmpty()
-
 /** A selection's place in the list it is in ("3 / 15"); none for an empty list. */
 internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null else "${index + 1} / $count"
 

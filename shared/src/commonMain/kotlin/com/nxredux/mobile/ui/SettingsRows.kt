@@ -3,10 +3,8 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.setTitleShown
 import com.nxredux.mobile.settings.titleShown
 import com.nxredux.mobile.settings.titlePageOf
-import com.nxredux.mobile.settings.InfoToggles
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.TitleKey
-import com.nxredux.mobile.settings.TitleElement
 import com.nxredux.mobile.settings.setInfoShown
 import com.nxredux.mobile.settings.infoShown
 import com.nxredux.mobile.settings.InfoPage
@@ -35,13 +33,11 @@ import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.gpudriver.PackageCheck
 import com.nxredux.mobile.settings.PlayerName
-import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.settings.AppIconStyle
-import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -438,7 +434,6 @@ internal class SettingsRows(
             }
             // Netplay hint: the Show / Hide of Y's hint (Recent and Search are always icons).
             SettingsKind.HINT_SHOWN -> if (row.hint == NxButton.Y) flip(s.showNetplayHint, show = true) { s.showNetplayHint = it } else null
-            SettingsKind.PAGE_TITLE -> flip(s.menuTabName, show = true) { s.menuTabName = it; s.titleHidden = InfoToggles.titleHiddenWithPageTitle(s.titleHidden, it) }
             SettingsKind.BUTTON_HINTS -> flip(s.menuButtonHints, show = true) { s.menuButtonHints = it }
             SettingsKind.TAB_WORDS -> flip(s.menuTabWords, show = true) { s.menuTabWords = it }
             SettingsKind.TAB_NAME -> flip(s.menuTabName, show = true) { s.menuTabName = it }

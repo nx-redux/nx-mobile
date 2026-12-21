@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,14 +173,14 @@ class DeviceSyncToolTest {
         r.state.onButton(NxButton.DOWN)
         assertEquals(SyncLink.WIFI, assertIs<DeviceSyncPage.Ready>(r.sync.page.value).link)
         r.state.onButton(NxButton.DOWN)
-        assertTrue(r.state.syncSetup.value!!.skipSelected)
+        assertEquals(SyncFocus.SKIP, r.state.syncSetup.value!!.focus)
         r.state.onButton(NxButton.DOWN)
-        assertFalse(r.state.syncSetup.value!!.skipSelected)
+        assertNotEquals(SyncFocus.SKIP, r.state.syncSetup.value!!.focus)
         assertEquals(SyncLink.CABLE, assertIs<DeviceSyncPage.Ready>(r.sync.page.value).link)
         r.state.onButton(NxButton.UP)
-        assertTrue(r.state.syncSetup.value!!.skipSelected)
+        assertEquals(SyncFocus.SKIP, r.state.syncSetup.value!!.focus)
         r.state.syncSetupTap(0, open = false)                             // a tap on cable selects it
-        assertFalse(r.state.syncSetup.value!!.skipSelected)
+        assertNotEquals(SyncFocus.SKIP, r.state.syncSetup.value!!.focus)
         r.state.syncSetupTap(2, open = true)                              // a tap on Skip goes on
         assertEquals(OnboardingStep.ARTWORK, assertIs<Screen.Onboarding>(r.state.screen.value).step)
     }
@@ -235,7 +236,7 @@ class DeviceSyncToolTest {
 
     /** DOWN onto the Skip row, then A. */
     private fun skip(r: Rig) {
-        while (r.state.syncSetup.value?.skipSelected == false) r.state.onButton(NxButton.DOWN)
+        while (r.state.syncSetup.value.let { it != null && it.focus != SyncFocus.SKIP }) r.state.onButton(NxButton.DOWN)
         r.state.onButton(NxButton.A)
     }
 
