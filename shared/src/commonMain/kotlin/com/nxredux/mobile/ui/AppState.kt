@@ -58,7 +58,6 @@ import com.nxredux.mobile.library.withArt
 import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
-import com.nxredux.mobile.library.toSystems
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.EmulatorPage
@@ -70,14 +69,9 @@ import com.nxredux.mobile.runner.N3dsDownloadPlay
 import com.nxredux.mobile.runner.withConsole
 import com.nxredux.mobile.runner.withEntry
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.scraper.ArtHave
-import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
-import com.nxredux.mobile.scraper.ExtraArtMove
-import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.settings.migrateMixWheel
@@ -156,12 +150,10 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.ContinuationInterceptor
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.scraper.fileSlot
 
 /** How long a notice stays before it clears itself. */
 private const val NOTICE_MILLIS = 3_000L
@@ -208,7 +200,7 @@ class AppState(
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
     private val playlistMigrator = PlaylistMigrator(
         deps, sidecars, { collections }, { recentsLock }, { home() },
-        homeFolder = { tag -> homeConsoleFolder(tag) },
+        homeFolder = { tag -> artLibrary.homeConsoleFolder(tag) },
     ) {
         deps.gameDataRenamer?.idle() != false && !launches.inFlight
     }
@@ -641,7 +633,7 @@ class AppState(
             override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
-            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
+            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = artLibrary.artworkRef(tag, g, homeFolder = artLibrary.homeConsoleFolder(tag))
             override fun browseArtChains(screen: Screen) = browseArtChains(screen, deps.settings)
         },
     )
@@ -852,6 +844,8 @@ class AppState(
     private val libraryIndex = LibraryIndexHolder(scope, deps.indexStore, deps.compute) { shown ->
         afterIndexChange(shown, IndexRefresh(rows = true, openList = true, ui = true))
     }
+    /** The library's games as the scraper sees them. Before [init], with [libraryIndex]. */
+    private val artLibrary = ArtworkLibrary(deps, libraryIndex, { hiddenPaths }, { androidConsole })
 
     init {
         switcher.restoreReturn()
@@ -3951,103 +3945,10 @@ class AppState(
     /** Where the UI state lives; the controller's host calls hop here (Android: the main thread). */
     private val uiContext = scope.coroutineContext[ContinuationInterceptor] ?: Dispatchers.Unconfined
 
-    /**
-     * The library as the scraper sees it: playable games (hidden ones left out unless [withHidden]) and Unassigned, then
-     * the Android games console's games ([androidArtworkGames]) unless [withHidden] (Reset: their art is not in the home
-     * tree's log). From memory.
-     */
-    private fun artworkGames(
-        ix: LibraryIndex?, withHidden: Boolean = false, datTitle: (tag: String, fileName: String) -> String? = { _, _ -> null },
-    ): List<LibraryGameRef> =
-        ix?.playableSystems(if (withHidden) emptySet() else hiddenPaths.toSet()).orEmpty().flatMap { s ->
-            // An extra folder's games' art lives in their console's home folder.
-            val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
-            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName), homeFolder) }
-        } + if (withHidden) emptyList() else androidArtworkGames()
-
-    /** [tag]'s console's home folder under `Roms/` ([ArtPaths.homeConsoleFolder]), as the index names it. */
-    private fun homeConsoleFolder(tag: String): String? =
-        ArtPaths.homeConsoleFolder(tag, libraryIndex.snapshot?.systems?.firstOrNull { it.tag == tag }?.folderName)
-
-    /** A console game [g] (tagged [tag]) as the scraper sees it; [homeFolder]: its console's home folder ([LibraryGameRef.homeFolder]). */
-    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null, homeFolder: String? = null): LibraryGameRef {
-        val art = ArtRefs(
-            g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
-            wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
-            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value, hero = g.heroRef?.value,
-        )
-        return LibraryGameRef(
-            gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
-            relativeDir = g.relativeDir, folderGame = g.lookupDir != g.relativeDir,
-            have = ArtHave.of(art, needMix = settings.artMix), datTitle = datTitle, art = art,
-            homeFolder = homeFolder.takeIf { g.sourceId != GamePath.HOME },
-        )
-    }
-
-    /**
-     * The scraper's games with each arcade set's raw DAT title (fbneo's table; flycast's for a DC zip/7z): libretro names
-     * arcade art by it. Each table is read at most once per call, off the calling thread, and only when a system uses it.
-     */
-    private suspend fun artworkGamesWithTitles(withHidden: Boolean): List<LibraryGameRef> {
-        val ix = libraryIndex.current()
-        val cores = ix?.systems.orEmpty().filter { it.games.isNotEmpty() }.associate { it.tag to CoreRegistry.forTag(it.tag)?.id }
-        val arcade = if ("fbneo" in cores.values) withContext(deps.compute) { deps.arcadeSets() } else null
-        val naomi = if ("flycast" in cores.values) withContext(deps.compute) { deps.naomiSets() } else null
-        return artworkGames(ix, withHidden) { tag, fileName ->
-            when (cores[tag]) {
-                "fbneo" -> arcade?.title(Names.stripExtension(fileName))
-                "flycast" -> if (Names.isArchive(fileName)) naomi?.title(Names.stripExtension(fileName)) else null
-                else -> null
-            }
-        }
-    }
-
-    /**
-     * [gamePath]'s game alone, as [artworkGamesWithTitles] without the hidden games holds it (the first with that path):
-     * no ref is built for any other game, and a title table is read only when the game's own core uses it.
-     */
-    private suspend fun artworkGameWithTitle(gamePath: String): LibraryGameRef? {
-        for (s in libraryIndex.current()?.playableSystems(hiddenPaths.toSet()).orEmpty()) {
-            val g = s.games.firstOrNull { it.path == gamePath } ?: continue
-            val title = when (CoreRegistry.forTag(s.tag)?.id) {
-                "fbneo" -> withContext(deps.compute) { deps.arcadeSets() }.title(Names.stripExtension(g.fileName))
-                "flycast" -> if (Names.isArchive(g.fileName)) withContext(deps.compute) { deps.naomiSets() }.title(Names.stripExtension(g.fileName)) else null
-                else -> null
-            }
-            return artworkRef(s.tag, g, title, if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName))
-        }
-        return androidArtworkGames().firstOrNull { it.gamePath == gamePath }
-    }
-
-    /** The Android games console shown now (none without a game). */
-    private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
-
-    /**
-     * The Android games console's games for the scraper: by app id and label, [ArtHave] with a screenshot when one is
-     * stored (landscape art standing in for one, as a ROM's does) and, while Mix is on, its mix when it has an input,
-     * with the store's pictures as their art. Its box is not in [ArtHave] (always "had"): the boxes and wheel an app
-     * lacks are counted by the engine against what ScreenScraper was found to have none of
-     * ([com.nxredux.mobile.scraper.androidWants]). The game path is the entry's own ([path]), as the game
-     * menu's art panel names the game by it.
-     */
-    private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
-        val art = ArtRefs(
-            boxart = g.boxartRef?.value, box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value,
-            heroShot = g.heroShot, square = g.squareRef?.value, landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
-            hero = g.heroRef?.value,
-        )
-        LibraryGameRef(
-            gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
-            relativeDir = g.relativeDir, folderGame = false,
-            have = ArtHave.of(art, needMix = settings.artMix).copy(box = true),
-            android = true, art = art,
-        )
-    }
-
     private val artworkHost = object : ArtworkHost {
-        override suspend fun libraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = false)
-        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artworkGameWithTitle(gamePath)
-        override suspend fun allLibraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = true)
+        override suspend fun libraryGames(): List<LibraryGameRef> = artLibrary.artworkGamesWithTitles(withHidden = false)
+        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artLibrary.artworkGameWithTitle(gamePath)
+        override suspend fun allLibraryGames(): List<LibraryGameRef> = artLibrary.artworkGamesWithTitles(withHidden = true)
 
         /** In memory only; the write and the refresh are batched ([LibraryIndexHolder.applyArt]). */
         override suspend fun applyArt(gamePath: String, art: ArtRefs) {
@@ -4126,76 +4027,21 @@ class AppState(
     data class ArtDumpEntry(val gamePath: String, val sourceId: String, val tag: String, val hidden: Boolean, val art: ArtRefs)
 
     /** Every game of the library index whose file name without its extension is [name] (any case), with its art refs as the index holds them. */
-    fun artDumpForTest(name: String): List<ArtDumpEntry> =
-        libraryIndex.snapshot?.systems.orEmpty().flatMap { s ->
-            s.games.filter { Names.stripExtension(it.file).equals(name, ignoreCase = true) }.flatMap { g ->
-                val art = ArtRefs(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix, g.heroShot, g.square, g.landscape, g.portrait, g.hero)
-                listOf(ArtDumpEntry(GamePath.of(GameRef(g.source, g.dir, g.file)), g.source, s.tag, false, art)) +
-                    g.hiddenCopies.map { c -> ArtDumpEntry(c, GamePath.split(c)?.sourceId ?: "", s.tag, true, art) }
-            }
-        }
+    fun artDumpForTest(name: String): List<ArtDumpEntry> = artHooks.artDumpForTest(name)
 
     /** What an art hook did: [ok], the [detail] (the option picked, or why not) and [via], the game the panel acts on. */
     data class ArtActionResult(val ok: Boolean, val detail: String?, val via: String)
 
-    /** The game the art panel opens for [path]: a hidden copy opens by the home game that hides it, as in the lists. */
-    private fun artPanelPath(path: String): String =
-        libraryIndex.snapshot?.systems.orEmpty().firstNotNullOfOrNull { s ->
-            s.games.firstOrNull { path in it.hiddenCopies }?.let { GamePath.of(GameRef(it.source, it.dir, it.file)) }
-        } ?: path
-
     /** The panel's pick of the [index]th (1-based) option of [slot]'s tab for the game [path] (debug builds' adb hook). */
-    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val options = c.artOptions(via, deps.settings.artReplaceExisting).options.distinctBy { it.key }.filter { it.slot.fileSlot == slot.fileSlot }
-        val option = options.getOrNull(index - 1) ?: return ArtActionResult(false, "${options.size} options, none at $index", via)
-        val ok = c.pickOption(via, option)
-        if (ok) libraryIndex.flushArt()
-        return ArtActionResult(ok, if (ok) option.key else "the pick failed: ${option.key}", via)
-    }
-
+    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult = artHooks.artPickForTest(path, slot, index)
     /** The panel's Fetch art for the game [path], with Replace existing art as [replace] (debug builds' adb hook). */
-    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val r = c.fetchGame(via, replace, wide = true)
-        libraryIndex.flushArt()
-        return ArtActionResult(r.status != ItemStatus.ERROR, "${r.status}${r.reason?.let { ": $it" }.orEmpty()}", via)
-    }
-
-    /**
-     * Fetch by console's start for [tag] as the Artwork page runs it (the extra folders' art moves before the queue is
-     * built), then the job is cancelled at once so no request is spent; debug builds' adb hook. [ArtActionResult.detail]
-     * is the queue's size and the phase the job was left in.
-     */
-    suspend fun artBulkForTest(tag: String): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", tag)
-        val phase = c.state.value.phase
-        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING || phase == com.nxredux.mobile.scraper.JobPhase.PAUSED) {
-            return ArtActionResult(false, "a fetch job is already $phase", tag)
-        }
-        c.fetchConsole(setOf(tag))?.join()
-        val queued = c.state.value.items.size
-        c.cancel()
-        val left = withTimeoutOrNull(15_000) { c.state.first { it.phase != com.nxredux.mobile.scraper.JobPhase.RUNNING } }
-        return ArtActionResult(left != null, "$queued queued, then ${left?.phase ?: "still running"}", tag)
-    }
-
+    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult = artHooks.artFetchForTest(path, replace)
+    /** Fetch by console's start for [tag], cancelled at once ([ArtTestHooks.artBulkForTest]); debug builds' adb hook. */
+    suspend fun artBulkForTest(tag: String): ArtActionResult = artHooks.artBulkForTest(tag)
     /** The app's marker of the extra folders whose art is moved home, as stored; [clear] empties it first (debug builds' adb hook). */
-    suspend fun artMovedForTest(clear: Boolean): String {
-        if (clear) deps.privateFiles.write(ExtraArtMove.MARKER_FILE, "")
-        return deps.privateFiles.read(ExtraArtMove.MARKER_FILE).orEmpty()
-    }
-
+    suspend fun artMovedForTest(clear: Boolean): String = artHooks.artMovedForTest(clear)
     /** The panel's Delete of the art in [slot] for the game [path] (debug builds' adb hook). */
-    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val ok = c.deleteArt(via, slot)
-        if (ok) libraryIndex.flushArt()
-        return ArtActionResult(ok, if (ok) "deleted" else "the delete failed", via)
-    }
+    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult = artHooks.artDeleteForTest(path, slot)
 
     /**
      * Moves the extra folder games' art and info of [index] home ([ArtworkController.moveExtraArt]) for the extras it
@@ -4205,20 +4051,12 @@ class AppState(
         val c = artworkController ?: return false
         if (index.extras.isEmpty()) return false
         val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
-        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
-    }
-
-    /**
-     * Every extra folder game of [index] as the scraper sees it, hidden ones and those of Unassigned (no home console
-     * folder) and of consoles with no emulator included: the art of each is read from its mirror until moved.
-     */
-    private fun extraFolderGames(index: LibraryIndex): List<LibraryGameRef> = index.toSystems().flatMap { s ->
-        val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
-        s.games.filter { it.sourceId != GamePath.HOME }.map { g -> artworkRef(s.tag, g, homeFolder = homeFolder) }
+        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, artLibrary.extraFolderGames(index)) }
     }
 
     /** The artwork controller; null in a build without one (no Tools row, no Fetch art or Change art). */
     private val artworkController: com.nxredux.mobile.scraper.ArtworkController? = deps.artwork?.invoke(artworkHost)
+    private val artHooks = ArtTestHooks(deps, libraryIndex, artworkController)
     /** Game info beside the art (the top screen's details read it); null without a controller or an engine keeping it. */
     private val gameInfoStore: com.nxredux.mobile.scraper.GameInfoStore? = artworkController?.info
 
@@ -4242,12 +4080,12 @@ class AppState(
             host = object : ArtworkScreenHost {
                 override fun showNotice(text: String) = this@AppState.showNotice(text)
                 override fun showTools() = this@AppState.showTools()
-                override fun games(): List<LibraryGameRef> = artworkGames(libraryIndex.snapshot)
+                override fun games(): List<LibraryGameRef> = artLibrary.artworkGames(libraryIndex.snapshot)
                 override fun gamesInputs(): List<Any?> = listOf(libraryIndex.snapshot, hiddenPaths, androidConsole)
                 /** The library's console groups, with the Android games console among them by name (as in Consoles) when shown. */
                 override fun consoles(): List<Pair<String, Set<String>>> {
                     val groups: List<Pair<String, Set<String>>> = systemsCache.filter { !it.unassigned }.groupBy { it.displayName }.map { (name, group) -> name to group.mapTo(LinkedHashSet()) { it.tag } }
-                    val android = shownAndroidConsole() ?: return groups
+                    val android = artLibrary.shownAndroidConsole() ?: return groups
                     val at = groups.indexOfFirst { it.first.lowercase() > android.displayName.lowercase() }.takeIf { it >= 0 } ?: groups.size
                     return groups.toMutableList().apply { add(at, android.displayName to setOf(ANDROID_TAG)) }
                 }
