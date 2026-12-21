@@ -156,7 +156,6 @@ class PrudpV0Server(
     }
 
     private fun connect(c: PrudpConnection, p: Packet) {
-        c.clientSessionId = p.session
         if (!c.connected) {
             val r = NexReader(p.payload)
             if (r.remaining >= 4) r.u32() // the client's connection signature
