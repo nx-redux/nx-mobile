@@ -69,6 +69,8 @@ import com.swordfish.libretrodroid.ShaderWrap
 import com.swordfish.libretrodroid.SlangPassData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -267,6 +269,7 @@ internal class FrontendRenderer(
     var shaderParams: List<ShaderParam> = emptyList()                              // of the active preset (empty for None)
     var presetNames: List<String> = emptyList()
     private var shaderGeneration = 0          // drops preset loads overtaken by a newer preset change
+    private var shaderLoad: Job? = null       // the load in flight: a newer preset change stops it between passes
     private var loadedPreset: String? = null  // the preset whose chain the view has; null = none
     // The preset last asked for; differs from loadedPreset exactly while its load is in flight.
     private var requestedPreset: String? = null
@@ -382,14 +385,16 @@ internal class FrontendRenderer(
         if (preset != requestedPreset) {
             requestedPreset = preset
             val generation = ++shaderGeneration
+            shaderLoad?.cancel()
             if (preset == null) {
                 dropShaderChain()
                 return
             }
             val appContext = activity.applicationContext
-            lifecycleScope.launch {
+            shaderLoad = lifecycleScope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { loadChain(appContext, preset) }
+                    val load = coroutineContext.job
+                    runCatching { loadChain(appContext, preset) { load.ensureActive() } }
                 }
                 if (generation != shaderGeneration) return@launch
                 val loaded = result.getOrElse { e ->
@@ -434,14 +439,17 @@ internal class FrontendRenderer(
     /**
      * Reads and prepares [preset], GLSL or slang by its file name: parsed, its LUTs decoded, a slang pass translated
      * for this device (or read back from [SlangCache]). Blocking; throws with the reason shown to the player.
+     * [stillWanted] throws once a newer preset change overtook this load: asked before each slang pass, as translating
+     * one can take seconds.
      */
-    private fun loadChain(context: Context, preset: String): LoadedChain {
+    private fun loadChain(context: Context, preset: String, stillWanted: () -> Unit): LoadedChain {
         val read: (String) -> String? = { Shaders.read(host.shaderRoots, it) }
         if (SlangPreset.isSlang(preset)) {
             val started = SystemClock.elapsedRealtime()
             val chain = SlangPreset.parse(preset, read)
             val es = SlangCache.esVersion(context)
             val passes = chain.passes.mapIndexed { n, p ->
+                stillWanted()
                 SlangPassData(
                     SlangCache.translate(context, p, n, es), p.filterLinear, wrapOf(p.wrap), scaleOf(p.scaleTypeX), scaleOf(p.scaleTypeY),
                     p.scaleX, p.scaleY, p.frameCountMod, p.alias, p.format, p.mipmapInput,
