@@ -4164,6 +4164,23 @@ class AppState(
         }
     }
 
+    /**
+     * [gamePath]'s game alone, as [artworkGamesWithTitles] without the hidden games holds it (the first with that path):
+     * no ref is built for any other game, and a title table is read only when the game's own core uses it.
+     */
+    private suspend fun artworkGameWithTitle(gamePath: String): LibraryGameRef? {
+        for (s in libraryIndex.current()?.playableSystems(hiddenPaths.toSet()).orEmpty()) {
+            val g = s.games.firstOrNull { it.path == gamePath } ?: continue
+            val title = when (CoreRegistry.forTag(s.tag)?.id) {
+                "fbneo" -> withContext(deps.compute) { deps.arcadeSets() }.title(Names.stripExtension(g.fileName))
+                "flycast" -> if (Names.isArchive(g.fileName)) withContext(deps.compute) { deps.naomiSets() }.title(Names.stripExtension(g.fileName)) else null
+                else -> null
+            }
+            return artworkRef(s.tag, g, title, if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName))
+        }
+        return androidArtworkGames().firstOrNull { it.gamePath == gamePath }
+    }
+
     /** The Android games console shown now (none without a game). */
     private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
 
@@ -4191,6 +4208,7 @@ class AppState(
 
     private val artworkHost = object : ArtworkHost {
         override suspend fun libraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = false)
+        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artworkGameWithTitle(gamePath)
         override suspend fun allLibraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = true)
 
         /** In memory only; the write and the refresh are batched ([LibraryIndexHolder.applyArt]). */
