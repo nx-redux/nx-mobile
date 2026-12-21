@@ -216,8 +216,8 @@ internal fun SlidePanelHeader(
                 fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!badge.isNullOrEmpty()) {
-                Spacer(Modifier.width(NX_TAG_GAP))
-                NxTagPill(badge)
+                Spacer(Modifier.width(nxTagSize(SLIDE_PANEL_TITLE_SIZE).gap))
+                NxTagPill(badge, nameSize = SLIDE_PANEL_TITLE_SIZE)
             }
         }
         if (!subtitle.isNullOrEmpty()) {

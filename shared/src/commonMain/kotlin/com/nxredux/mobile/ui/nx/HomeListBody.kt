@@ -140,7 +140,8 @@ internal fun MainListBody(
                                 modifier = if (selected) Modifier.basicMarquee() else Modifier,
                             )
                         },
-                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit) } },
+                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, nameSize = nameSize) } },
+                        gap = nxTagSize(nameSize).gap,
                     )
                 }
             }
@@ -167,19 +168,19 @@ internal fun homeListKeepScroll(count: Int, pitch: Int, selected: Int, viewport:
 
 /** Measures [tag] first so [name] ellipsizes in the remaining width and [tag] sits right after the rendered text end. */
 @Composable
-private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, tag: (@Composable () -> Unit)?) {
+private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, tag: (@Composable () -> Unit)?, gap: Dp) {
     val end = remember { FloatArray(1) }
     Layout(content = { name { end[0] = it.getLineRight(0) }; tag?.invoke() }) { ms, c ->
-        val gap = NX_TAG_GAP.roundToPx()
+        val gapPx = gap.roundToPx()
         val t = ms.getOrNull(1)?.measure(c.copy(minWidth = 0))
-        val room = (c.maxWidth - (t?.let { it.width + gap } ?: 0)).coerceAtLeast(0)
+        val room = (c.maxWidth - (t?.let { it.width + gapPx } ?: 0)).coerceAtLeast(0)
         val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = room))
         val nameEnd = kotlin.math.ceil(end[0]).toInt().coerceIn(0, n.width)
-        val w = if (t != null) nameEnd + gap + t.width else n.width
+        val w = if (t != null) nameEnd + gapPx + t.width else n.width
         val h = maxOf(n.height, t?.height ?: 0)
         layout(w, h) {
             n.place(0, (h - n.height) / 2)
-            t?.place(nameEnd + gap, (h - t.height) / 2)
+            t?.place(nameEnd + gapPx, (h - t.height) / 2)
         }
     }
 }

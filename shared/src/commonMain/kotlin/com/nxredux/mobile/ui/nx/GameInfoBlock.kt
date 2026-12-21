@@ -178,13 +178,14 @@ internal fun rememberBadgedTitle(title: String?, badge: String?, style: TextStyl
             badge == null -> BadgedTitle(AnnotatedString(title), emptyList(), emptyMap())
             else -> {
                 // The tag's room after the name and a space (where a long name may break), the placeholder's start
-                // making up the rest of [NX_TAG_GAP].
+                // making up the rest of the tag's gap.
+                val size = nxTagSize(style.fontSize)
                 val space = measurer.measure(" ", style, maxLines = 1).size.width
-                val lead = (with(density) { NX_TAG_GAP.roundToPx() } - space).coerceAtLeast(0)
-                val width = nxTagWidthPx(badge, measurer, font, density) + lead
+                val lead = (with(density) { size.gap.roundToPx() } - space).coerceAtLeast(0)
+                val width = nxTagWidthPx(badge, measurer, font, density, size) + lead
                 val content = with(density) {
-                    InlineTextContent(Placeholder(width.toSp(), NX_TAG_HEIGHT.toSp(), PlaceholderVerticalAlign.TextCenter)) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge) }
+                    InlineTextContent(Placeholder(width.toSp(), size.height.toSp(), PlaceholderVerticalAlign.TextCenter)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, nameSize = style.fontSize) }
                     }
                 }
                 fun badged(name: String): BadgedTitle {

@@ -121,7 +121,7 @@ private fun GameTile(tile: GridTile.Game, lit: Boolean) {
                 Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TILE_BADGE_GAP, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                tile.badge?.let { NxTagPill(it) }
+                tile.badge?.let { NxTagPill(it, nameSize = TITLE_SP) }
                 TileTitle(tile.title, colors.listText, TITLE_SP)
             }
         }

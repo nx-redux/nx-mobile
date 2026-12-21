@@ -82,7 +82,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
             ProfileSection("Recent unlocks", small)
             p.recent.forEach { u ->
                 ProfileRow(u.badge, u.title, raProfileUnlockLine(u, ::formatUnlockTime), label, small) {
-                    if (u.points > 0) NxTagPill(u.points.toString())
+                    if (u.points > 0) NxTagPill(u.points.toString(), nameSize = label)
                 }
             }
         }

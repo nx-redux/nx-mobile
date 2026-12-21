@@ -105,7 +105,7 @@ private const val MINIMAL_STROKE = 1f
 private const val MINIMAL_SELECTED_SCALE = 1.04f
 
 /**
- * A name's tag (only Home's games wear one: Continue, New or Not started), an [NxTagPill] after its name, [NX_TAG_GAP]
+ * A name's tag (only Home's games wear one: Continue, New or Not started), an [NxTagPill] after its name, its gap
  * from its end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
  * tag. Never on the accent pill's ink: Minimal has no pill, the selection is the solid name. Centred on the name's
  * x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
@@ -417,18 +417,19 @@ private fun MinimalNames(
     // Each name's one line at the row's width (a little narrower for the selection's grow), an ellipsis at the inset.
     val rowW = ((area.width - with(density) { (inset.start + inset.end).toPx() }) / MINIMAL_SELECTED_SCALE).toInt().coerceAtLeast(1)
     // Each tag's pill as an inline placeholder after the name and a space, the placeholder's start making up the rest
-    // of the [NX_TAG_GAP]. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
+    // of the tag's gap. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
     // drawn ([tagDrop]).
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
-    val lead = (with(density) { NX_TAG_GAP.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
-    val tagWidths = remember(names, font, density, lead) {
-        names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density) + lead).roundToInt() }
+    val tagSize = nxTagSize(size.sp)
+    val lead = (with(density) { tagSize.gap.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
+    val tagWidths = remember(names, font, density, lead, tagSize) {
+        names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density, tagSize) + lead).roundToInt() }
     }
-    val placeholders = remember(tagWidths) {
-        tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), NX_TAG_HEIGHT.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
+    val placeholders = remember(tagWidths, tagSize) {
+        tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), tagSize.height.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
     }
     // The tag's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
-    val tagDrop = with(density) { (NX_TAG_HEIGHT / 2).toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
+    val tagDrop = with(density) { (tagSize.height / 2).toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
     val texts = remember(names, rowW, solid, tagWidths) { MinimalTexts(names, measurer, solid, rowW, tagWidths) }
     val nameW = with(density) { rowW.toDp() }   // every name drawn at the width it was cut to
     // The names below make room for the selection's grow (it grows down from its top: [MINIMAL_SELECTED_SCALE] of a row,
@@ -516,7 +517,7 @@ private fun MinimalNames(
                 val badge = tag?.let {
                     mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(it)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                            NxTagPill(it, Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
+                            NxTagPill(it, nameSize = size.sp, modifier = Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
                         }
                     })
                 }.orEmpty()
