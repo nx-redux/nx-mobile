@@ -338,15 +338,6 @@ internal fun rowSelectedTop(areaDp: Float, itemH: Float, captionGap: Float, draw
 }
 
 /**
- * A game list Carousel neighbour's top (dp, in its box) for its centre on the screen's centre line: [screenCentreY] and
- * the box's top [boxTopY] in window px ([density] px per dp), the tile [itemH] dp tall. Null until both are measured.
- */
-internal fun screenCentreLineTop(screenCentreY: Float?, boxTopY: Float?, density: Float, itemH: Float): Float? {
-    if (screenCentreY == null || boxTopY == null || density <= 0f) return null
-    return (screenCentreY - boxTopY) / density - itemH / 2
-}
-
-/**
  * The top of the item at [distance] (index − animated position) between [neighbourTop] and [selectedTop]:
  * the selected one's at 0, the neighbours' from one step out, linear in between, the same weight as [rowItem]'s scale,
  * so the tile rises and grows (and sinks and shrinks) in step with the row's slide.

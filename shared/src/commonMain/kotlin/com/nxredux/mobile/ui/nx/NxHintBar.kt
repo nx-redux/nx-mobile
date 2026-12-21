@@ -193,10 +193,6 @@ private val HINT_GAP = 18.dp
 /** The hint bar's height: its glyph row and 6 dp above and below ([NxHintBar]'s padding). */
 internal val NX_HINT_BAR_ROW_HEIGHT: Dp = HINT_GLYPH_SIZE + 12.dp
 
-/** The hint bar's share of the ground ([NxColors.scrimHints]'s alpha): dark enough for the hints to read over any art, still
- * slightly see-through. */
-val NX_HINT_BAR_ALPHA: Float = NxDefaults.colors.scrimHints.alpha
-
 /**
  * Hint bars below draw nothing and take no room ([NxHintBar]): Settings, where every button does what a console menu's
  * does, unless Layouts → Button hints shows them. A bar that must show (Shortcuts' binding, a pop-up's) passes `always`.
@@ -257,9 +253,6 @@ internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean):
  */
 internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
 
-/** The hints shown in a bar, in pad order: every one, B Back included, so going back is never a guess. */
-internal fun visibleBarHints(hints: List<Hint>): List<Hint> = hints.inPadOrder()
-
 /** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), its info row's fade edge too. */
 val NX_SWITCHER_BAR_ALPHA: Float = NxDefaults.colors.scrimSwitcher.alpha
 
@@ -294,7 +287,7 @@ fun NxHintBar(
     // The hints in pad order, each whole or not at all. Too many for the bar (a phone's portrait width with five hints):
     // A Select and B Back go first ([plainHint]), then those that would still run past the end edge, last first.
     // The bar's height is a glyph's whatever is left out.
-    val ordered = visibleBarHints(hints)
+    val ordered = hints.inPadOrder()   // every one, B Back included, so going back is never a guess
     val alignEnd = LocalNxHintBarAlignEnd.current
     Layout(
         content = {

@@ -93,7 +93,7 @@ data class NxColors(
     /** The Settings help note's outer sheet (NxSettingInfoPopup): the [accent] at 14% over black, opaque. */
     val accentFaint: Color = accent.copy(alpha = 0.14f).compositeOver(Color(0xFF000000))
     /**
-     * The hint bar over art: NxHintBar's ground. Its alpha is [NX_HINT_BAR_ALPHA].
+     * The hint bar over art: NxHintBar's ground, dark enough for the hints to read over any art, still slightly see-through.
      */
     val scrimHints: Color = Color(0xCC000000)
     /**

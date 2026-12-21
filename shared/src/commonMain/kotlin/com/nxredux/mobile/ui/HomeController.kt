@@ -144,7 +144,6 @@ internal class HomeController(
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
-        val strip = homeStrip(homeStats).takeIf { last != null || games.isNotEmpty() || tools.isNotEmpty() }
         val picked = host.shelvesFor(inputs)
         val shelves = picked.map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
         fun build(shown: List<Pair<HomeShelf, List<Listed>>>) =

@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,13 +134,12 @@ fun nxOptionsSelection(colors: NxColors): NxOptionsSelection =
  * [innerPad] in, truncated before the value; the value ([NxRow.secondary]) is right-aligned [innerPad] from the end,
  * `< value >` while selected on a [NxRow.cycleable] row. Selected with a value: a full-width bar under a label-width rect
  * ([nxOptionsSelection]: the Secondary accent's bar under the accent and their texts); selected without one: the label
- * rect only; unselected: no background. [onValueClick], when set, makes the selected row's value tappable.
+ * rect only; unselected: no background.
  */
 @Composable
 fun NxOptionsRow(
     row: NxRow, selected: Boolean, rowHeight: Dp, labelSize: TextUnit, valueSize: TextUnit, innerPad: Dp,
     modifier: Modifier = Modifier,
-    onValueClick: (() -> Unit)? = null,
 ) {
     val colors = LocalNxColors.current
     val selection = nxOptionsSelection(colors)
@@ -165,8 +163,7 @@ fun NxOptionsRow(
             }
             if (value != null) {
                 Box(
-                    Modifier.fillMaxHeight().let { m -> if (selected && onValueClick != null) m.clickable(onClick = onValueClick) else m }
-                        .padding(horizontal = innerPad),
+                    Modifier.fillMaxHeight().padding(horizontal = innerPad),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Text(

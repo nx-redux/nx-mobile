@@ -359,16 +359,6 @@ class RowLayoutTest {
         assertEquals(300f * 240f / 340f, carouselRowPlace(900f, 30f).g.itemH, 1e-3f)
     }
 
-    // A game list Carousel's neighbours centre on the screen's centre line, wherever their box starts; unmeasured, none.
-    @Test fun screenCentreLineTopCentresTheTileOnTheScreen() {
-        // A screen 1000 px tall from y 100 (centre 600), the box from y 250, 2.5 px per dp: the centre 140 dp down the box,
-        // so a 120 dp tile's top at 80. A box starting higher puts the tile lower in it.
-        assertEquals(80f, screenCentreLineTop(600f, 250f, 2.5f, 120f)!!, 1e-4f)
-        assertEquals(130f, screenCentreLineTop(600f, 150f, 2.5f, 100f)!!, 1e-4f)
-        assertEquals(null, screenCentreLineTop(null, 150f, 2.5f, 100f))
-        assertEquals(null, screenCentreLineTop(600f, null, 2.5f, 100f))
-    }
-
     // A game list Backdrop's box art slot is never wider than 30% of the body: the row, and the stack sideways. Upright the
     // stack's is the cards' column, as wide as its Carousel card ([carouselStackGeometry]).
     @Test fun backdropBoxArtIsHeldToThirtyPercentOfTheWidth() {

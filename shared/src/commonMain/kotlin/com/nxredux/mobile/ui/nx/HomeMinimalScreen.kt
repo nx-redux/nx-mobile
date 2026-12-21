@@ -26,7 +26,7 @@ internal fun HomeMinimalScreen(
         val u = ctx.u
         val tv = ctx.tv
         var more by remember { mutableStateOf(false to false) }
-        val names = remember(ctx.items) { homeMinimalRows(ctx.items) }
+        val names = remember(ctx.items) { homeListRows(ctx.items) }
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else 0f
         if (tv) MinimalScreen(
             names, ctx.parkedSelection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,

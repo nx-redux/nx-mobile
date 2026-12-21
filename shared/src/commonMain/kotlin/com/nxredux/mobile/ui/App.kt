@@ -1264,7 +1264,7 @@ internal fun PageBackground(
                     val shown by remember(s, portrait, art, selection) {
                         derivedStateOf(structuralEqualityPolicy()) { listArtShown(s.entries.getOrNull(selection.value.index), art, portrait) }
                     }
-                    ListArtBackground(shown, maxWidth, LocalPortrait.current, ambientBackdrop)
+                    ListArtBackground(shown, maxWidth, ambientBackdrop)
                 }
             }
         }
@@ -1310,7 +1310,7 @@ private fun Modifier.pageGround(ambientBackdrop: Boolean): Modifier =
     if (ambientBackdrop) this else background(LocalNxColors.current.background)
 
 @Composable
-private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean, ambientBackdrop: Boolean = false) {
+private fun ListArtBackground(shown: ListArtShown, width: Dp, ambientBackdrop: Boolean = false) {
     when (shown) {
         ListArtShown.None -> if (!ambientBackdrop) Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))
         is ListArtShown.Full -> {
@@ -1333,7 +1333,7 @@ private fun ListArtBackground(shown: ListArtShown, width: Dp, portrait: Boolean,
         }
         is ListArtShown.Boxed -> {
             var failed by remember(shown.url) { mutableStateOf(false) }
-            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, portrait, ambientBackdrop); return }
+            if (failed) { ListArtBackground(ListArtShown.Full(shown.fallback, shown.fallbackTallWide), width, ambientBackdrop); return }
             Box(Modifier.fillMaxSize().pageGround(ambientBackdrop)) {
                 InView {
                     AsyncImage(
@@ -1370,7 +1370,7 @@ private fun MainMenuBackground(
         // List Home's game: as a game list's List shows it, by Layouts → List art ([listArtShown]).
         is MenuBackground.Game -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val shown = remember(bg, listArt, maxHeight > maxWidth) { listArtShown(bg.entry, listArt, maxHeight > maxWidth, bg.shot) }
-            ListArtBackground(shown, maxWidth, LocalPortrait.current, ambientBackdrop)
+            ListArtBackground(shown, maxWidth, ambientBackdrop)
         }
         // Carousel Home's Backdrop, Carousel Consoles on Background: as a game list's Backdrop.
         is MenuBackground.Backdrop -> if (!ambientBackdrop) NxBackdropPicture(bg.url, Modifier.fillMaxSize())
