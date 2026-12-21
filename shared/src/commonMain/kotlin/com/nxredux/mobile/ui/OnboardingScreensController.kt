@@ -31,6 +31,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import com.nxredux.mobile.settings.stepFrom
 import com.nxredux.mobile.ui.nx.padA
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.FileRefs
+import com.nxredux.mobile.storage.LocalVolume
+import kotlinx.coroutines.Job
 
 /** Onboarding's layout pages: a layout row above one picture of it. */
 internal val ONBOARDING_LAYOUT_STEPS = setOf(
@@ -64,12 +68,19 @@ private val ONBOARDING_VALUE_KINDS = mapOf(
 internal interface OnboardingHost {
     fun select(index: Int)
     fun showNotice(text: String)
-    /** First setup's home pick (or the step before it that still applies). */
-    fun showPickFolder()
+    /** A phone shortcut waiting for the library is dropped. */
+    fun dropShortcut()
+    /** All files access is on and the list-style picker is there. */
+    fun filePickerOn(): Boolean
+    fun setHome(ref: ContentRef)
+    fun pickHome()
+    /** Scans the library, then shows first setup's home page for [media]. */
+    fun scanThenHomePage(media: ContentRef)
+    /** First setup's home page is forgotten: it no longer counts in the step numbers. */
+    fun clearHomePage()
+    /** `Android/media/<package>/` for [media]. */
+    fun mediaPath(media: ContentRef): String
     fun showAddFirstExtra()
-    fun showPermissions()
-    /** The home pick is a step here (not the media home taken without asking). */
-    fun homePickShown(): Boolean
     /** First setup's home page was shown: it counts in the step numbers. */
     fun homePageShown(): Boolean
     fun resetFolderSummaries()
@@ -636,7 +647,7 @@ internal class OnboardingScreensController(
     private fun startFolderSteps() {
         welcomeDone = true
         onboarding.finish()
-        host.showPickFolder()
+        showPickFolder()
     }
 
     /** B: the step before; WELCOME stays, the first post-folder step goes back to the ROMs folder step. */
@@ -654,7 +665,7 @@ internal class OnboardingScreensController(
     fun backFromHomePick() {
         val access = deps.allFilesAccess
         if (access != null && access.declared && !access.granted()) {
-            host.showPermissions()
+            showPermissions()
         } else backToWelcome()
     }
 
@@ -690,7 +701,7 @@ internal class OnboardingScreensController(
     }
 
     /** The home pick in the count: none on the media home or a home taken without a pick. */
-    private fun homePickSteps(): Int = if (mediaHomeTaken || storageHome != null || !host.homePickShown()) 0 else 1
+    private fun homePickSteps(): Int = if (mediaHomeTaken || storageHome != null || !homePickShown()) 0 else 1
 
     /**
      * A folder step's page title and whether B goes back from it: "Setup · Step n/m" (and back) in first setup; after
@@ -835,4 +846,132 @@ internal class OnboardingScreensController(
         }
     }
 
+
+    /**
+     * The home pick, or first, once, the All files access step: only where the permission is declared and not granted,
+     * and only until it was answered ([AppSettings.allFilesAsked]).
+     */
+    fun showPickFolder() {
+        host.dropShortcut()   // no library to start a waiting shortcut's game from
+        val ask = !deps.settings.allFilesAsked && permissionsStep().let { it.allFiles == false || it.notifications == false }
+        if (ask) { allFilesStepShown = true; showPermissions(); return }
+        // No All files access: the home is the app's Android/media folder, nothing to pick. Once per run (a failed scan of it picks).
+        val media = deps.homes?.media
+        if (media != null && inFirstSetup() && !mediaHomeTaken && !homePickShown()) return takeMediaHome(media)
+        // First setup with the phone's storage alone: nothing to choose, its NXRedux folder is the home. Once: B back shows the pick.
+        val only = deps.settings.treeRef == null && inFirstSetup() && !storageHomeTried
+        showPickFolderScreen(takeOnly = only)
+    }
+
+    /**
+     * The home pick's page itself, no step before it: with All files access a row per storage (read first, the page
+     * loading meanwhile). [takeOnly]: one storage, the phone's own, is taken as the home without the page.
+     */
+    fun showPickFolderScreen(takeOnly: Boolean = false) {
+        storageHome = null
+        val files = deps.localFiles?.takeIf { host.filePickerOn() } ?: return showPickFolderPage(emptyList())
+        screen.value = Screen.Loading
+        scope.launch {
+            val volumes = files.volumes()
+            val only = volumes.singleOrNull()?.takeIf { it.primary }
+            if (takeOnly && only != null) {
+                storageHomeTried = true
+                when (takeStorageHome(only, Screen.Loading)) {
+                    true -> { storageHome = "${only.name}/${deps.homeFolderName}"; return@launch }
+                    null -> return@launch
+                    false -> Unit
+                }
+            }
+            showPickFolderPage(volumes)
+        }
+    }
+
+    private fun showPickFolderPage(volumes: List<LocalVolume>) {
+        val s = Screen.PickFolder(volumes)
+        screen.value = s
+        selection.value = ListSelection(0, pickFolderRows(s).size)
+    }
+
+    /**
+     * [volume]'s NXRedux folder, made when missing, becomes the home ([AppState.setHome]). False, with the error said, when it
+     * cannot be made or written, or the home refuses it: the pick stays. Null when [on] was left during the folder checks
+     * (B, or another pick): nothing is set.
+     */
+    private suspend fun takeStorageHome(volume: LocalVolume, on: Screen): Boolean? {
+        val files = deps.localFiles ?: return false
+        val root = volume.path.trimEnd('/')
+        val dir = "$root/${deps.homeFolderName}"
+        if (!files.isDirectory(dir)) files.mkdir(root, deps.homeFolderName)
+        val writable = files.canWrite(dir)
+        if (screen.value != on) return null
+        if (!writable) {
+            error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}. Pick another folder."
+            return false
+        }
+        val ref = FileRefs.of(dir)
+        host.setHome(ref)
+        return deps.settings.treeRef == ref
+    }
+
+    private var storageTake: Job? = null
+
+    /** A row on the home pick: a storage takes its NXRedux folder, the last row (or the only one) opens the picker. */
+    fun pickFolderRow(s: Screen.PickFolder, index: Int) {
+        val volume = s.volumes.getOrNull(index) ?: return host.pickHome()
+        // One at a time: a second A while the folder checks run would set the home twice, with two scans.
+        if (storageTake?.isActive == true) return
+        storageTake = scope.launch { if (screen.value == s) takeStorageHome(volume, s) }
+    }
+
+    /** First setup's folder steps on [media] as after a pick ([AppState.setHome]), the saved home left unset: its scan, then the home page. */
+    private fun takeMediaHome(media: ContentRef) {
+        mediaHomeTaken = true
+        firstSetup = true
+        if (deps.settings.onboardingDone == false) deps.settings.onboardingStep = FOLDER_STEPS
+        host.scanThenHomePage(media)
+    }
+
+    /** All files access is on (or there is no media home): first setup shows the home pick; without it the media home is used. */
+    fun homePickShown(): Boolean = deps.homes?.media == null || deps.allFilesAccess?.takeIf { it.declared }?.granted() == true
+
+    /** B from the media home's first page (the home page, or the ROMs folder offer without one): back past the skipped pick, which runs again going on. */
+    fun backPastMediaHome() {
+        mediaHomeTaken = false
+        host.clearHomePage()
+        firstSetup = false
+        if (deps.settings.onboardingStep == FOLDER_STEPS) deps.settings.onboardingStep = null
+        backFromHomePick()
+    }
+
+    /**
+     * The no-access line on the media home's first folder-steps page (the home page, or the ROMs folder offer when the
+     * home has no game): where the games folder is. Null on every other page.
+     */
+    fun setupNote(): String? {
+        if (!inFirstSetup()) return null
+        val first = when (val s = screen.value) {
+            is Screen.FolderSummary -> s.extraId == Recents.HOME
+            Screen.AddFirstExtra -> !host.homePageShown()
+            else -> false
+        }
+        if (!first) return null
+        storageHome?.let { return "Your home folder is $it. Go back to pick another, or change it later in Settings." }
+        val media = deps.homes?.media ?: return null
+        if (!mediaHomeTaken) return null
+        return "Your games folder is ${host.mediaPath(media)}. Put ROMs and BIOS there with a file manager. Uninstalling the app removes it."
+    }
+
+    /** The Permissions page's state now: each permission this device uses, granted or not. */
+    private fun permissionsStep(): Screen.PermissionsStep {
+        val files = deps.allFilesAccess?.takeIf { it.declared }
+        return Screen.PermissionsStep(allFiles = files?.granted(), notifications = deps.notificationAccess?.granted())
+    }
+
+    /** The Permissions page, its selection kept (on the first row when it first shows). */
+    fun showPermissions(keep: Boolean = false) {
+        val s = permissionsStep()
+        screen.value = s
+        val rows = permissionRows(s).size
+        selection.value = ListSelection(if (keep) selection.value.index.coerceIn(0, rows - 1) else 0, rows)
+    }
 }

@@ -1372,6 +1372,19 @@ class AppStateTest {
         assertEquals(ContentRef("Home"), settings.treeRef)   // transient error must not force a re-pick
     }
 
+    @Test fun back_closes_a_problem_dialog_and_keeps_the_page() = runTest {
+        val flaky = object : RomsSource {
+            override suspend fun listChildren(dir: ContentRef): List<Entry> = throw IllegalStateException("boom")
+            override suspend fun readText(file: ContentRef): String? = null
+        }
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), flaky, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        state.load()
+        assertNotNull(state.error.value)
+        assertTrue(state.back())
+        assertNull(state.error.value)
+        assertIs<Screen.PickFolder>(state.screen.value)
+    }
+
     @Test fun a_hidden_listing_keeps_the_index_and_the_tree() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val picker = RecordingPicker()

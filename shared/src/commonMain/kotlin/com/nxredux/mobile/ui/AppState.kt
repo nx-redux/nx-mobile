@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.library.LocalRomFinder
-import com.nxredux.mobile.netplay.cablelink.LinkRomCache
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.tryOrNull
@@ -19,8 +18,6 @@ import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.update.AppRelease
-import com.nxredux.mobile.update.UpdateController
-import com.nxredux.mobile.update.UpdateState
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.firstSize
@@ -34,14 +31,10 @@ import com.nxredux.mobile.cheats.db.CheatDbMessage
 import com.nxredux.mobile.sync.DeviceSyncController
 import com.nxredux.mobile.sync.DeviceSyncPage
 import com.nxredux.mobile.sync.DeviceSyncText
-import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.gametime.GameTotal
-import com.nxredux.mobile.gametime.LocalCalendar
-import com.nxredux.mobile.gametime.systemLocalCalendar
 import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import com.nxredux.mobile.library.ArcadeSets
 import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.achievements.RaGamesCache
 import com.nxredux.mobile.library.Collections
@@ -51,7 +44,6 @@ import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.ListingUnavailable
 import com.nxredux.mobile.library.MergedLabels
-import com.nxredux.mobile.library.NaomiSets
 import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
@@ -64,12 +56,9 @@ import com.nxredux.mobile.library.withArt
 import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
-import com.nxredux.mobile.library.toSystems
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
-import com.nxredux.mobile.options.CoreOptionSource
 import com.nxredux.mobile.options.EmulatorPage
-import com.nxredux.mobile.options.NoCoreOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.runner.Console
@@ -78,16 +67,9 @@ import com.nxredux.mobile.runner.N3dsDownloadPlay
 import com.nxredux.mobile.runner.withConsole
 import com.nxredux.mobile.runner.withEntry
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.scraper.AndroidArtStore
-import com.nxredux.mobile.scraper.ArtHave
-import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.ArtworkHost
-import com.nxredux.mobile.scraper.ExtraArtMove
-import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.LegacyArtMove
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.settings.migrateMixWheel
@@ -97,49 +79,28 @@ import com.nxredux.mobile.gpudriver.GpuDriverStore
 import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.ImportResult
 import com.nxredux.mobile.settings.ImportSource
-import com.nxredux.mobile.settings.SaveTransfer
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.GameListArt
-import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.runner.WiiPad
-import com.nxredux.mobile.settings.GameRumble
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.settings.Sources
 import com.nxredux.mobile.settings.SourceConversion
 import com.nxredux.mobile.storage.FileRefs
-import com.nxredux.mobile.storage.AllFilesAccess
-import com.nxredux.mobile.runner.MicAccess
 import com.nxredux.mobile.storage.HomeLocator
-import com.nxredux.mobile.storage.StorageUpgradePlatform
 import com.nxredux.mobile.storage.UpgradeCase
-import com.nxredux.mobile.storage.LocalFiles
-import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
-import com.nxredux.mobile.storage.EmulatorConfigStore
-import com.nxredux.mobile.storage.LibraryIndexStore
-import com.nxredux.mobile.storage.NoEmulatorConfigs
-import com.nxredux.mobile.storage.MemoryLibraryIndexStore
-import com.nxredux.mobile.storage.MemorySidecarStore
-import com.nxredux.mobile.storage.NoUserData
 import com.nxredux.mobile.storage.PathLines
-import com.nxredux.mobile.storage.MemoryPrivateFiles
-import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.RecentsRecorder
 import com.nxredux.mobile.launcher.PhoneShortcut
-import com.nxredux.mobile.launcher.PhoneShortcuts
 import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.statsKey
 import com.nxredux.mobile.storage.Shortcut
-import com.nxredux.mobile.storage.SidecarStore
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
 import com.nxredux.mobile.ui.keyboard.EntryField
@@ -158,9 +119,6 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.launcherChromeFor
 import com.nxredux.mobile.ui.nx.DialogFocus
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridStep
-import com.nxredux.mobile.ui.nx.rowStep
-import com.nxredux.mobile.ui.nx.stackStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -171,187 +129,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.ContinuationInterceptor
-import kotlin.coroutines.CoroutineContext
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.scraper.fileSlot
-
-class AppDeps(
-    val settings: AppSettings,
-    val source: RomsSource,
-    val runner: EmulatorRunner,
-    val folderPicker: FolderPicker,
-    val userData: UserDataStore = NoUserData,
-    val cheatDb: CheatDbController? = null,
-    /** The RetroAchievements tool (null on a platform without it). */
-    val achievements: RaController? = null,
-    val sidecarStore: SidecarStore = MemorySidecarStore(),
-    /** The persisted library index (app-private on Android). */
-    val indexStore: LibraryIndexStore = MemoryLibraryIndexStore(),
-    /** Settings -> System's About rows: the version, build and device. */
-    val appInfo: AppInfo = AppInfo("0.0.0"),
-    /** About's GPU name, asked once when the page first shows (off the main thread on the platform's side); null: unknown. */
-    val deviceGpu: suspend () -> String? = { null },
-    /** Puts plain text on the clipboard (About's Copy device info); a no-op on a platform without one. */
-    val copyText: (String) -> Unit = {},
-    /** Opens a web page in the browser (System's Full list of licenses); a no-op on a platform without one. */
-    val openUrl: (String) -> Unit = {},
-    /** Records started games; process-lifetime on a platform whose menu can die while a game loads. Null = on the state's scope. */
-    val recents: RecentsRecorder? = null,
-    /** FBNeo's set table (titles, parents, BIOS); read on first use. Empty on a platform or build without it. */
-    val arcadeSets: () -> ArcadeSets = { ArcadeSets.EMPTY },
-    /** flycast's NAOMI/Atomiswave set table (titles, BIOS); read on first use. Empty on a platform or build without it. */
-    val naomiSets: () -> NaomiSets = { NaomiSets.EMPTY },
-    /** The bundled core option tables (Emulator Settings). */
-    val coreOptions: CoreOptionSource = NoCoreOptions,
-    /** Console and game `.cfg` files for Emulator / Game Settings. */
-    val emulatorConfigs: EmulatorConfigStore = NoEmulatorConfigs,
-    /** Extra defaults per core id the platform adds (melonDS DS's renderer by GLES version). */
-    val coreDefaults: (String) -> Map<String, String> = { emptyMap() },
-    /** Tools -> Game Tracker's data (null on a platform without the tracker: no Tools row). */
-    val gameTime: GameTimeData? = null,
-    /** Moves a game's saves, states and options to a new file name (a disc set's playlist, [PlaylistMigrator]); null: none to move. */
-    val gameDataRenamer: com.nxredux.mobile.library.GameDataRenamer? = null,
-    /** The top screen's details page reads a game's file and BIOS facts here (null on a platform without them). */
-    val topFacts: TopFactsPlatform? = null,
-    /** The wall clock (epoch ms) that stamps a successful scan for Settings -> Library's "Last scan"; null records none. */
-    val now: (() -> Long)? = null,
-    /**
-     * Tools -> Artwork: builds (or, on Android, re-hosts the process's) controller with this AppState as its host, so every
-     * index write stays here. Null on a platform without it: no Tools row.
-     */
-    val artwork: ((ArtworkHost) -> ArtworkController)? = null,
-    /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
-    val launcher: AppLauncher? = null,
-    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add home screen icon. */
-    val phoneShortcuts: PhoneShortcuts? = null,
-    /** App-private text files (the artwork job and its written-art log). */
-    val privateFiles: PrivateFiles = MemoryPrivateFiles(),
-    /** Where CPU-bound UI work runs off the main thread (the collection counts, Emulator Settings' pages); tests pass their own. */
-    val compute: CoroutineContext = Dispatchers.Default,
-    /** The local calendar Home's stats month follows (the device's zone); tests pass a fixed one. */
-    val calendar: LocalCalendar = systemLocalCalendar(),
-    /** The Android games console's fetched screenshots (app-private); null: none (a platform without it, or not wired yet). */
-    val androidArtStore: AndroidArtStore? = null,
-    /** Controls → Game rumble changed: one short pulse at the new level's floor (none for Off); a no-op without a vibrator. */
-    val rumblePreview: (GameRumble) -> Unit = {},
-    /** Wi-Fi netplay's platform side (sockets, discovery, save staging); null: no netplay (tests, other platforms). */
-    val netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null,
-    /** The menu window's screen class now (Emulator Settings' DS and 3DS layout rows); null: unknown. */
-    val screenClass: () -> com.nxredux.mobile.layout.ScreenClass? = { null },
-    /** The menu window's size in px now, width to height (Emulator Settings' DS 3D scales); null: unknown. */
-    val windowPx: () -> Pair<Int, Int>? = { null },
-    /** The ".bin" names in Bios/PS2/ (Emulator Settings' PS2 BIOS row); blocking, called off the main thread. */
-    val ps2BiosFiles: () -> List<String> = { emptyList() },
-    /** DS Download Play (our own client, no files of the player's): its row, and its console in a library without DS games. */
-    val ndsDownloadPlay: Boolean = false,
-    /** 3DS Download Play (our own client, no files of the player's): its row, and its console in a library without 3DS games. */
-    val n3dsDownloadPlay: Boolean = false,
-    /**
-     * The device turns its screen for an app that asks (Android's auto-rotate on). Off, Button layout offers only the
-     * window's current orientation: a display that keeps its rotation leaves the other one's editor with nothing drawn.
-     */
-    val screenRotates: () -> Boolean = { true },
-    /** Opens the skin's button layout editor (Android: its own activity); it saves to the settings and ends with [AppState.onSkinLayoutEdited]. Null: no editor. */
-    val skinEditor: SkinEditorLauncher? = null,
-    /** Settings → Library → Saves: Export and Import (null: rows do nothing). */
-    val saveTransfer: SaveTransfer? = null,
-    /** Settings → Library → Import BIOS (null: no row). */
-    val biosIntake: com.nxredux.mobile.bios.BiosIntake? = null,
-    /** Apps → Device Sync (null: a platform without it, so no Tools row). */
-    val deviceSync: DeviceSyncController? = null,
-    /** Android widgets for the Widgets page; null: a platform without them, so no page whatever Layouts says. */
-    val widgets: WidgetHost? = null,
-    /** All files access (a sideloaded Android 11+ build); null: none (SAF only, no setup step, no Settings row). */
-    val allFilesAccess: AllFilesAccess? = null,
-    /** Microphone access for DS / 3DS games' Mic toggle (Settings → Library row); null: none, or no mic to use. */
-    val micAccess: MicAccess? = null,
-    /** ROMs received over a Cable Link session (the Clear link ROM cache row on mGBA's Emulator Settings page); null: none on this platform. */
-    val linkRomCache: LinkRomCache? = null,
-    /** The games kept by DS and 3DS Download Play: Library's Clear Download Play data. */
-    val downloadPlayData: com.nxredux.mobile.runner.DownloadPlayData? = null,
-    /** Local folders for the list-style picker and the SAF → file conversion; null: Android's pickers only. */
-    val localFiles: LocalFiles? = null,
-    /** The folder the home pick makes on a chosen storage, or takes when it is there: a dev build keeps its own, apart from the release app's. */
-    val homeFolderName: String = "NXRedux",
-    /**
-     * The first [max] bytes of the ROM entry a launch would unpack from the zip/7z archive [name] at [ref] (picked by
-     * [romExtensions], as the runner's unpack picks it), read without unpacking it; null when unreadable or none.
-     */
-    val archiveHead: suspend (ref: ContentRef, name: String, romExtensions: Set<String>, max: Int) -> ByteArray? = { _, _, _, _ -> null },
-    /** A CD CHD's sectors for the scan's disc probe (libchdr on Android); null places only GD and DVD CHDs by their metadata. */
-    val chdSectors: com.nxredux.mobile.library.disc.ChdSectors? = null,
-    /** The notification permission (Android 13+), asked with All files access on setup's Permissions page. */
-    val notificationAccess: com.nxredux.mobile.storage.NotificationAccess? = null,
-    /**
-     * A built-in second screen is there now (a dual-screen handheld's, not an attached one): onboarding asks which screen
-     * is the bottom one. The platform shows the step's second button on it ([AppState.onboardingBottomScreenOnSecond]).
-     */
-    val builtInSecondScreen: () -> Boolean = { false },
-    /** The physical pads connected now, by model (gamepads and joysticks, not virtual ones): the SELECT / START / MENU page's. */
-    val connectedPads: () -> List<PadModel> = { emptyList() },
-    /** Where the home is now (the full-access folder, else the app's Android/media one); null: the saved [AppSettings.treeRef] (tests). */
-    val homes: HomeLocator? = null,
-    /** The one-time storage upgrade for installs from v0.3.0 and earlier (remove after v1.0); null: none (tests, other platforms). */
-    val storageUpgrade: StorageUpgradePlatform? = null,
-    /** The in-app updater (Android's, process-wide): the main menu's Update available popup and About's update row; null: neither. */
-    val updater: UpdateController? = null,
-    /** The switcher return kept on disk (the game runs in another process, which may outlive this one); null: memory only. */
-    val switcherReturns: com.nxredux.mobile.runner.SwitcherReturnMark? = null,
-    /** The platform draws the NX keyboard ([AppState.textEntry]); off: every prompt types through the platform's own. */
-    val ownKeyboard: Boolean = false,
-    /** The device's own name (Android's About phone → Device name), the Player name until one is set; null: unknown. */
-    val deviceName: () -> String? = { null },
-    /** The clipboard's plain text for the keyboard's Paste; null when it holds none. */
-    val pasteText: () -> String? = { null },
-    /** The open prompt is drawn on the second display, where Android's keyboard does not open: NX's always types there. */
-    val promptOnSecondDisplay: () -> Boolean = { false },
-    /** A diagnostic line (Android: NxLog, so only with Settings → System → Debug log on). */
-    val log: (String) -> Unit = {},
-    /** Settings → Emulation → GPU driver and the consoles' GPU driver rows; null: a platform without custom drivers (no row). */
-    val gpuDrivers: GpuDriverStore? = null,
-)
-
-/**
- * Appearance → Button layout → Portrait or Landscape: edit [consoleId]'s pad skin buttons in that orientation, on this
- * screen. [wiiPad]: the Wii controller whose layout is edited (null for every other console). [n3dsNew]: the 3DS's New
- * 3DS controls layout (ZL / ZR, the C-stick), else the regular 3DS's. [segaThree]: the Sega pad's 3-button layout, else
- * the 6-button one.
- */
-data class SkinEditRequest(val consoleId: String, val landscape: Boolean, val wiiPad: WiiPad?, val n3dsNew: Boolean = false, val segaThree: Boolean = false)
-
-/** Opens the button layout editor for a [SkinEditRequest], [title] naming it there. */
-interface SkinEditorLauncher { fun open(request: SkinEditRequest, title: String) }
-
-/** The global Shortcuts page's note on Toggle mic, which does nothing outside DS / 3DS. */
-internal const val MIC_ROW_NOTE = "DS / 3DS only"
-
-/** A Shortcuts bind row's value while it waits for a press. */
-internal const val SHORTCUT_PROMPT = "Press a button…"
-
-/** Controls → System buttons without a pad connected. */
-internal const val SYSTEM_BUTTONS_NO_CONTROLLER = "Connect a controller to set its SELECT, START and MENU buttons."
-/** A System buttons row waiting for its press. */
-internal const val SYSTEM_BUTTON_PROMPT = "Press a button…"
-/** Both Shortcuts pages' line in place of the bind rows while no controller is connected (the on-screen pad binds nothing). */
-internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use Touch button 1 and 2 instead."
-/** Every Turbo page's line in place of its bind rows while no controller is connected; its values stay. */
-internal const val TURBO_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, give a touch button a turbo action in Shortcuts."
+import com.nxredux.mobile.shortcuts.ShortcutBinding
 
 /** How long a notice stays before it clears itself. */
 private const val NOTICE_MILLIS = 3_000L
@@ -361,19 +152,6 @@ private const val NOTICE_MILLIS = 3_000L
  * already in use, so a press or tap meant for the menu must not answer it.
  */
 internal const val ANDROID_ASK_GUARD_MILLIS = 300L
-
-/**
- * A Minimal page's folder open: the other names fade out over [MINIMAL_LEAVE_MS] and its list opens then; the opening
- * clears this long after. A game or a tool opens at once instead.
- */
-internal const val MINIMAL_LEAVE_MS = 120L
-
-/**
- * A Minimal page's folder being opened ([AppState.minimalOpening]): the page it is on ([page]: a tab's [MenuCategory], a
- * game list's [ListSource]; only that page draws it) and the row's [index]; the other names fade before its list comes in.
- * A game's or a tool's open is not one: nothing on the page moves or fades.
- */
-data class MinimalOpening(val page: Any, val index: Int)
 
 /** The first sentence of every "home on an unmounted card" error. */
 private const val HOME_OFFLINE = "The home folder's storage is not available."
@@ -392,26 +170,8 @@ internal fun gamesLabel(n: Int): String = if (n == 1) "1 game" else "$n games"
 internal fun gamesCountLabel(n: Int): String = if (n == 0) "None" else gamesLabel(n)
 
 /** Where the game at [path] is in the list; null when it is not there (or no path is given). */
-private fun List<Listed>.indexOfPath(path: String?): Int? =
+internal fun List<Listed>.indexOfPath(path: String?): Int? =
     path?.let { p -> indexOfFirst { it.game.path == p } }?.takeIf { it >= 0 }
-
-data class SwitcherEntry(val system: SystemFolder, val game: GameEntry, val resume: ResumeInfo)
-
-/**
- * How a page change moves on screen: NextUI's folder slides (A in, B out) and its game switcher slide (up, down). Between
- * two Minimal pages a folder morphs instead ([MINIMAL_FORWARD]: the name flies into the new list's title as its names
- * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]). Setup's
- * last page hands over to Home in a fade ([SETUP_DONE]).
- */
-enum class NavMotion {
-    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK, SETUP_DONE;
-
-    /** The slide a Minimal morph falls back to. */
-    val slide: NavMotion get() = when (this) { MINIMAL_FORWARD -> FORWARD; MINIMAL_BACK -> BACK; else -> this }
-}
-
-/** The last animated page change: [seq] moves only on one, so any other screen change (a refresh, Settings) is instant. */
-data class NavStep(val seq: Int = 0, val motion: NavMotion = NavMotion.NONE)
 
 /** [flow] whose every `value` write is reported to [onSet] after it lands ([AppState]'s screen: leaving the Shortcuts page). */
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
@@ -429,7 +189,7 @@ class AppState(
     private val sidecars = Sidecars(deps.source, deps.sidecarStore) { home() }
     private val playlistMigrator = PlaylistMigrator(
         deps, sidecars, { collections }, { recentsLock }, { home() },
-        homeFolder = { tag -> homeConsoleFolder(tag) },
+        homeFolder = { tag -> artLibrary.homeConsoleFolder(tag) },
     ) {
         deps.gameDataRenamer?.idle() != false && !launches.inFlight
     }
@@ -516,9 +276,8 @@ class AppState(
     private val systemsLock = Mutex()
     private var systemsTaken = 0L
     private var systemsWritten = 0L
-    /** The last search confirmed this run (START's prompt opens on it); not saved. */
-    internal var lastSearch: String = ""
-        private set
+    /** The last search confirmed this run ([SearchController.lastSearch]). */
+    internal val lastSearch: String get() = search.lastSearch
     private val collections = Collections(deps.source, deps.sidecarStore) { home() }
     private var allMenuTabs: List<MenuTab> = emptyList()   // every tab with content as last built, hidden ones too (no I/O to show it again)
     /**
@@ -563,8 +322,6 @@ class AppState(
     private var menuCategory: MenuCategory = MenuCategory.HOME   // the tab last shown (the menu opens on Home); a gone one resolves to the next visible tab
     private var pushedTab: MenuCategory? = null   // a hidden tab opened over the menu ([openHiddenTab]); [menuCategory] stays the tab under it
     private val tabSelections = HashMap<MenuCategory, ListSelection>()   // each tab's row, remembered across visits
-    private var gridColumns = 0   // the Grid body's column count for the screen showing now; 0 until it lays out
-    private var pageRows = 0      // a game list's rows (or stack items) on one screen ([onPageRows]); 0 until it lays out: a page is one row
     private var installedCache: List<InstalledApp>? = null   // the last [AppLauncher.installedApps]; null until the first load
     private var installedJob: Job? = null
     /**
@@ -579,16 +336,6 @@ class AppState(
     val androidGamesAsk: StateFlow<AndroidGamesAsk?> = _androidGamesAsk.asStateFlow()
     private var androidAskGuard: Job? = null   // active for [ANDROID_ASK_GUARD_MILLIS] after the dialog shows: its answers are ignored
 
-    private val _firstTip = MutableStateFlow<FirstTip?>(null)
-    /** The first-launch tip showing ([FirstTip]): a dialog over the main menu or a game list; null for none. */
-    val firstTip: StateFlow<FirstTip?> = _firstTip.asStateFlow()
-    /** The tips shown this launch: Got it closes one until the next launch. */
-    private val tipsShown = HashSet<FirstTip>()
-    private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
-    private val _downloadPlayAsk = MutableStateFlow<DownloadPlayAsk?>(null)
-    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
-    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> = _downloadPlayAsk.asStateFlow()
-    private var downloadPlayGuard: Job? = null   // as [androidAskGuard]: the A that opened the console doesn't answer it
     /**
      * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
@@ -597,27 +344,38 @@ class AppState(
     /** The art panel game list's "Search another name…" prompt text; null while it is closed. Declared before [closeArtPanel]'s first call. */
     private val _artNameDraft = MutableStateFlow<String?>(null)
     val artNameDraft: StateFlow<String?> = _artNameDraft.asStateFlow()
-    private var updateAskGuard: Job? = null   // as [androidAskGuard], for the update dialog (declared first: [updatePopup] may set it while built)
-    private val _updateConfirm = MutableStateFlow<AppRelease?>(null)
+    /** The updater's dialogs, About's update row and this state's turn as its host. Here: its popup starts when built. */
+    private val updates = UpdatePromptController(
+        scope, deps.updater, _androidGamesAsk, _error, _screen, _panelOpen,
+        netplayOpen = { netplay?.page?.value != null },
+        refreshSystemPage = { refreshSettingsOn(SettingsSection.SYSTEM) },
+    )
     /** About's Update to: the release's notes with Update / Cancel before anything downloads; null when not showing. */
-    val updateConfirm: StateFlow<AppRelease?> = _updateConfirm.asStateFlow()
-    /**
-     * The updater's Update available dialog over the main menu (A Update, B Not now); null when not showing. It waits behind
-     * the Android games question, a Problem dialog and a context menu, and shows on the main menu only (not over onboarding).
-     */
-    val updatePopup: StateFlow<AppRelease?> = deps.updater?.let { u ->
-        var shown = false
-        combine(u.popup, _androidGamesAsk, _error, _screen, _panelOpen) { release, ask, error, screen, panel -> release?.takeIf { !panel && updatePopupFits(ask, error, screen) } }
-            .onEach {
-                // Guarded from before it draws: the check lands while the menu is in use, so a press may be on its way.
-                if (it != null && !shown) { updateAskGuard?.cancel(); updateAskGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) } }
-                shown = it != null
-            }
-            .stateIn(scope, SharingStarted.Eagerly, null)
-    } ?: MutableStateFlow(null)
-    /** About's update row's label ([appUpdateLabel] of the updater's state), set from init; null without an updater. */
-    private val _updateLabel = MutableStateFlow<String?>(null)
-    internal val updateLabel: StateFlow<String?> = _updateLabel.asStateFlow()   // the two-pane preview of About redraws on it, as on [gpu]
+    val updateConfirm: StateFlow<AppRelease?> get() = updates.updateConfirm
+    /** The updater's Update available dialog over the main menu; null when not showing ([UpdatePromptController.updatePopup]). */
+    val updatePopup: StateFlow<AppRelease?> get() = updates.updatePopup
+    /** About's update row's label; null without an updater. */
+    internal val updateLabel: StateFlow<String?> get() = updates.updateLabel
+    /** The first-launch tips and the Download Play question. */
+    private val asks = MenuAsksController(
+        scope, _screen, _panelOpen, deps,
+        host = object : MenuAsksHost {
+            override fun dialogOpen(): Boolean = this@AppState.dialogOpen()
+            override fun kidsToolsAllowed(): Boolean = kidsUi.kidsToolsAllowed
+            override fun kidsLocked(): Boolean = kidsUi.kidsLocked
+            override fun firstSetup(): Boolean = onboardingUi.firstSetup
+            override fun loaderActive(): Boolean = loader.active
+            override fun netplayOpen(): Boolean = netplay?.page?.value != null
+            override fun downloadPlayOn(tag: String): Boolean = this@AppState.downloadPlayOn(tag)
+            override fun back(): Boolean = this@AppState.back()
+            override suspend fun downloadPlayChanged() = this@AppState.downloadPlayChanged()
+            override fun showNotice(text: String) = this@AppState.showNotice(text)
+        },
+    )
+    /** The first-launch tip showing ([FirstTip]): a dialog over the main menu or a game list; null for none. */
+    val firstTip: StateFlow<FirstTip?> get() = asks.firstTip
+    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
+    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> get() = asks.downloadPlayAsk
     /** First-launch onboarding and Settings → Run setup again ([OnboardingController]). */
     val onboarding = OnboardingController()
     private var afterAndroidStep: (() -> Unit)? = null   // what first setup's Android games step goes on to (a load or the extra's scan)
@@ -719,12 +477,46 @@ class AppState(
         },
     )
 
-    private val _layoutPicks = MutableStateFlow(0)
-    /**
-     * Counts [pickLayout]'s picks: the layout lives in plain settings, so a page reads this beside its style to redraw
-     * when a pick leaves the screen as it was (SELECT + Left / Right, with no dropdown open to close).
-     */
-    val layoutPicks: StateFlow<Int> = _layoutPicks.asStateFlow()
+    /** The Layout dropdown and SELECT + Left / Right's layout step. */
+    private val layoutPanel = LayoutPanelController(
+        _screen, deps,
+        host = object : LayoutPanelHost {
+            override fun layoutStepBlocked(): Boolean = this@AppState.layoutStepBlocked()
+            override fun gameListsAcross(): Boolean = this@AppState.gameListsAcross()
+            override fun acrossOnly(category: MenuCategory): Boolean = this@AppState.acrossOnly(category)
+            override fun syncArtLayout() = this@AppState.syncArtLayout()
+            override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
+            override fun showNotice(text: String) = this@AppState.showNotice(text)
+            override fun resetGridColumns() { listNav.gridColumns = 0 }
+        },
+    )
+    /** Counts the layout picks: a page redraws on it ([LayoutPanelController.layoutPicks]). */
+    val layoutPicks: StateFlow<Int> get() = layoutPanel.layoutPicks
+
+    /** The pad's moves over the menu's rows and the game lists. */
+    private val listNav = ListNavigator(
+        _screen, _selection,
+        host = object : ListNavigatorHost {
+            override fun refreshResume() = this@AppState.refreshResume()
+            override fun switchTab(step: Int) = this@AppState.switchTab(step)
+            override fun currentStyle(): MenuStyle = this@AppState.currentStyle()
+            override fun orientationOf(screen: Screen): MenuOrientation = this@AppState.orientationOf(screen)
+        },
+    )
+
+    /** START's search and a game list's own. */
+    private val search = SearchController(
+        scope, _screen, _selection,
+        host = object : SearchHost {
+            override fun systems(): List<SystemFolder> = systemsCache
+            override fun rememberMenuSelection() = this@AppState.rememberMenuSelection()
+            override fun intendNav(motion: NavMotion) = this@AppState.intendNav(motion)
+            override fun showList(source: ListSource, entries: List<Listed>, select: Int) = this@AppState.showList(source, entries, select)
+            override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
+            override fun leaveList(source: ListSource) = this@AppState.leaveList(source)
+            override fun freshSource(source: ListSource): ListSource = this@AppState.freshSource(source)
+        },
+    )
 
     private val _dualMenu = MutableStateFlow(false)
     private val _pageTablet = MutableStateFlow(false)
@@ -852,7 +644,7 @@ class AppState(
     fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
-    /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
+    /** The top screen's details and stats pages and the highlighted game's info. */
     private val topScreen: TopScreenController = TopScreenController(
         scope, _screen, _selection, _dualMenu, _gameInfo, deps, ra,
         host = object : TopScreenHost {
@@ -862,7 +654,7 @@ class AppState(
             override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
-            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = this@AppState.artworkRef(tag, g, homeFolder = homeConsoleFolder(tag))
+            override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = artLibrary.artworkRef(tag, g, homeFolder = artLibrary.homeConsoleFolder(tag))
             override fun browseArtChains(screen: Screen) = browseArtChains(screen, deps.settings)
         },
     )
@@ -936,7 +728,7 @@ class AppState(
             override fun androidGames(): List<InstalledApp>? = installedCache?.let { this@AppState.androidGames(it) }
             override fun unassignedSystem(): SystemFolder? = this@AppState.unassignedSystem()
             override fun hiddenPaths(): List<String> = hiddenPaths
-            override fun updateLabel(): String? = _updateLabel.value
+            override fun updateLabel(): String? = updates.updateLabel.value
             override fun kidsRows(): List<SettingsRow> = kidsUi.kidsRows()
             override fun kidsSetEnabled(on: Boolean) = kidsUi.kidsSetEnabled(on)
             override fun shortcutRows(): List<SettingsRow> = controlBindings.shortcutRows()
@@ -983,6 +775,8 @@ class AppState(
             override fun clearShortcuts() = controlBindings.clearShortcuts()
             override fun resetTurbo() = controlBindings.resetTurbo()
             override fun resetSystemButtons() = controlBindings.resetSystemButtons()
+            override fun removeExtra(extra: ExtraFolder) = this@AppState.removeExtra(extra)
+            override fun setShortcut(action: ShortcutAction, binding: ShortcutBinding?) = controlBindings.setShortcut(action, binding)
         },
     )
     val chooser: StateFlow<ValueChooser?> get() = settingsUi.chooser
@@ -1010,10 +804,14 @@ class AppState(
         host = object : OnboardingHost {
             override fun select(index: Int) = this@AppState.select(index)
             override fun showNotice(text: String) = this@AppState.showNotice(text)
-            override fun showPickFolder() = this@AppState.showPickFolder()
+            override fun dropShortcut() = this@AppState.dropShortcut()
+            override fun filePickerOn(): Boolean = this@AppState.filePickerOn()
+            override fun setHome(ref: ContentRef) = this@AppState.setHome(ref)
+            override fun pickHome() = this@AppState.pickHome()
+            override fun scanThenHomePage(media: ContentRef) = rescan(then = { folders.showHomePage(media) })
+            override fun clearHomePage() { folders.homePage = null }
+            override fun mediaPath(media: ContentRef): String = this@AppState.mediaPath(media)
             override fun showAddFirstExtra() = this@AppState.showAddFirstExtra()
-            override fun showPermissions() = this@AppState.showPermissions()
-            override fun homePickShown(): Boolean = this@AppState.homePickShown()
             override fun homePageShown(): Boolean = folders.homePage != null
             override fun resetFolderSummaries() = folders.reset()
             override fun showDeviceSync(sync: DeviceSyncController) = this@AppState.showDeviceSync(sync)
@@ -1065,145 +863,12 @@ class AppState(
     /** The RetroAchievements tool, for its screens (null on a platform without it). */
     val achievements: RaController? get() = deps.achievements
 
-    /** This instance's [UpdateController.hostBusy], kept so [releaseUpdater] lets go of it only while still the updater's. */
-    private val updateHost: () -> String? = { updateHostBusy() }
-
-    /** The library index in memory and stored, its lock and the lookups built from it; art results' flush shows here. Declared before
-     * [init]: its collectors run during construction on the main dispatcher. */
+    /** The library index in memory and stored, its lock and the lookups built from it; art results' flush shows here. */
     private val libraryIndex = LibraryIndexHolder(scope, deps.indexStore, deps.compute) { shown ->
         afterIndexChange(shown, IndexRefresh(rows = true, openList = true, ui = true))
     }
-
-    init {
-        switcher.restoreReturn()
-        deps.updater?.let { u ->
-            u.hostBusy = updateHost
-            // About's update row follows the updater (a check, the download's percent, the wait), as the GPU row follows its
-            // query; by its label, so a download's many progress reports redraw the page once a percent.
-            scope.launch {
-                u.state.collect { st ->
-                    val label = appUpdateLabel(st)
-                    if (label == _updateLabel.value) return@collect
-                    _updateLabel.value = label
-                    refreshSettingsOn(SettingsSection.SYSTEM)
-                }
-            }
-        }
-        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
-        // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
-        // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
-        scope.launch {
-            recents.written.collect {
-                refreshMainRows()
-                refreshGameInfo()   // a game was just played
-                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
-            }
-        }
-        // The Details panel follows the game list's selection, and closes off the game list.
-        scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
-        // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
-        scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
-        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
-        scope.launch {
-            ra.detailsRa.collect { r ->
-                topScreen.onDetailsRa(r)
-            }
-        }
-        scope.launch {
-            _screen.collect {
-                topScreen.followTopDetails()
-                topScreen.followTopStats()
-                topScreen.followGameMeta()
-                // The Details and Art panels follow their own page (a game list, or Home); another page closes them.
-                val page = panelPage(it)
-                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
-                lastPanelPage = page
-                val artHost = artPanelHost(it)
-                if (artHost == null || (lastArtHost != null && artHost != lastArtHost)) closeArtPanel()
-                lastArtHost = artHost
-            }
-        }
-        deps.achievements?.let { c ->
-            scope.launch {
-                var wasBusy = false
-                c.state.collect { s ->
-                    // A job (Download all, a sync, sign-in, sign-out, a reset) just ended: the menus' achievement info
-                    // reads the cache again, so a game list shows the new progress without a game played first; the
-                    // Achievements snapshot too.
-                    val busy = s !is RaState.Idle
-                    if (wasBusy && !busy) { refreshGameInfo(); ra.raDataChanged() }
-                    wasBusy = busy
-                    when (_screen.value) {
-                        // Busy shows no rows; back to idle it lands on the row that started the job. The settings page's rows follow.
-                        is Screen.RetroAchievements, is Screen.RaSettings -> ra.onRaState(s, c)
-                        is Screen.Onboarding -> if (s is RaState.Idle) onboardingUi.onRaIdleOnboarding(s.status)   // onboarding's sign-in ended
-                        else -> Unit
-                    }
-                }
-            }
-            // The download's progress: its page's rows come and go (a finished game leaves), the RetroAchievements page gains its row.
-            scope.launch {
-                c.download.collect { d ->
-                    when (_screen.value) {
-                        is Screen.RaDownload -> _selection.value = _selection.value.clampedTo(d?.items?.size ?: 0)
-                        is Screen.RetroAchievements -> _selection.value = _selection.value.clampedTo(raRows(c.state.value, d).size)
-                        else -> Unit
-                    }
-                }
-            }
-            scope.launch {
-                c.messages.collect { m ->
-                    when (m) {
-                        is RaMessage.Notice -> showNotice(m.text)
-                        is RaMessage.Failure -> _error.value = m.text
-                    }
-                }
-            }
-        }
-        deps.cheatDb?.let { c ->
-            scope.launch {
-                c.state.collect { s ->
-                    when (_screen.value) {
-                        is Screen.CheatDb -> _selection.value = _selection.value.clampedTo(cheatDbRows(s).size)
-                        else -> Unit
-                    }
-                }
-            }
-            scope.launch {
-                c.messages.collect { m ->
-                    when (m) {
-                        is CheatDbMessage.Notice -> showNotice(m.text)
-                        is CheatDbMessage.Failure -> _error.value = m.text
-                    }
-                }
-            }
-        }
-        deps.deviceSync?.let { c ->
-            scope.launch { c.notices.collect { showNotice(it) } }
-            // Files arrived (saves, states, their pictures): Continue's resume point and slot picture are read again. Game
-            // info files may be among them: a cached absence would have the top screen fetch one and write over it.
-            scope.launch { c.received.collect { gameInfoStore?.forgetCached(); topScreen.forgetGameMeta(); refreshMainRows() } }
-            // Collections changed (merged by this phone's writer, or pushed by a peer phone into its home `Collections/`): a
-            // store copy takes in a daemon-written home file, then the tab is listed again and those counts redone.
-            scope.launch {
-                c.collectionsArrived.collect { synced ->
-                    synced.received.forEach { collections.storeFollowsHome(it) }
-                    collectionCounter.refreshCollectionNames()
-                    (synced.written + synced.received).forEach { collectionCounter.invalidateCollectionCounts(it) }
-                    refreshMainRows()
-                }
-            }
-            // ROM files arrived: the main menu with nothing over it (the Games tab too) rescans at once; anywhere else (the
-            // tool itself) waits until it is left.
-            scope.launch { c.romsArrived.collect { if (menuFree(_screen.value)) rescan() else { romsPending = true; libraryDirty = true } } }
-            // Pending ROMs scan as soon as the main menu shows again with nothing over it, however the user got there: B on the tool,
-            // Home, Back from a list the sync ended under, the end of a Loading the sync ended during. B on the tool and
-            // leaving setup's sync step take them first themselves.
-            scope.launch {
-                combine(_screen, _panelOpen) { s, _ -> s }.collect { s -> if (romsPending && menuFree(s)) { romsPending = false; rescan() } }
-            }
-        }
-    }
+    /** The library's games as the scraper sees them. */
+    private val artLibrary = ArtworkLibrary(deps, libraryIndex, { hiddenPaths }, { androidConsole })
 
     fun dismissNotice() { noticeJob?.cancel(); noticeSticky = false; _notice.value = null }
 
@@ -1272,133 +937,8 @@ class AppState(
         artworkController?.let { c -> scope.launch { c.flushOptions() } }
     }
 
-    /**
-     * The home pick, or first, once, the All files access step: only where the permission is declared and not granted,
-     * and only until it was answered ([AppSettings.allFilesAsked]).
-     */
-    private fun showPickFolder() {
-        dropShortcut()   // no library to start a waiting shortcut's game from
-        val ask = !deps.settings.allFilesAsked && permissionsStep().let { it.allFiles == false || it.notifications == false }
-        if (ask) { onboardingUi.allFilesStepShown = true; showPermissions(); return }
-        // No All files access: the home is the app's Android/media folder, nothing to pick. Once per run (a failed scan of it picks).
-        val media = deps.homes?.media
-        if (media != null && onboardingUi.inFirstSetup() && !onboardingUi.mediaHomeTaken && !homePickShown()) return takeMediaHome(media)
-        // First setup with the phone's storage alone: nothing to choose, its NXRedux folder is the home. Once: B back shows the pick.
-        val only = deps.settings.treeRef == null && onboardingUi.inFirstSetup() && !onboardingUi.storageHomeTried
-        showPickFolderScreen(takeOnly = only)
-    }
-
-    /**
-     * The home pick's page itself, no step before it: with All files access a row per storage (read first, the page
-     * loading meanwhile). [takeOnly]: one storage, the phone's own, is taken as the home without the page.
-     */
-    private fun showPickFolderScreen(takeOnly: Boolean = false) {
-        onboardingUi.storageHome = null
-        val files = deps.localFiles?.takeIf { filePickerOn() } ?: return showPickFolderPage(emptyList())
-        _screen.value = Screen.Loading
-        scope.launch {
-            val volumes = files.volumes()
-            val only = volumes.singleOrNull()?.takeIf { it.primary }
-            if (takeOnly && only != null) {
-                onboardingUi.storageHomeTried = true
-                when (takeStorageHome(only, Screen.Loading)) {
-                    true -> { onboardingUi.storageHome = "${only.name}/${deps.homeFolderName}"; return@launch }
-                    null -> return@launch
-                    false -> Unit
-                }
-            }
-            showPickFolderPage(volumes)
-        }
-    }
-
-    private fun showPickFolderPage(volumes: List<LocalVolume>) {
-        val s = Screen.PickFolder(volumes)
-        _screen.value = s
-        _selection.value = ListSelection(0, pickFolderRows(s).size)
-    }
-
-    /**
-     * [volume]'s NXRedux folder, made when missing, becomes the home ([setHome]). False, with the error said, when it
-     * cannot be made or written, or the home refuses it: the pick stays. Null when [on] was left during the folder checks
-     * (B, or another pick): nothing is set.
-     */
-    private suspend fun takeStorageHome(volume: LocalVolume, on: Screen): Boolean? {
-        val files = deps.localFiles ?: return false
-        val root = volume.path.trimEnd('/')
-        val dir = "$root/${deps.homeFolderName}"
-        if (!files.isDirectory(dir)) files.mkdir(root, deps.homeFolderName)
-        val writable = files.canWrite(dir)
-        if (_screen.value != on) return null
-        if (!writable) {
-            _error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}. Pick another folder."
-            return false
-        }
-        val ref = FileRefs.of(dir)
-        setHome(ref)
-        return deps.settings.treeRef == ref
-    }
-
-    private var storageTake: Job? = null
-
-    /** A row on the home pick: a storage takes its NXRedux folder, the last row (or the only one) opens the picker. */
-    private fun pickFolderRow(s: Screen.PickFolder, index: Int) {
-        val volume = s.volumes.getOrNull(index) ?: return pickHome()
-        // One at a time: a second A while the folder checks run would set the home twice, with two scans.
-        if (storageTake?.isActive == true) return
-        storageTake = scope.launch { if (_screen.value == s) takeStorageHome(volume, s) }
-    }
-
-    /** First setup's folder steps on [media] as after a pick ([setHome]), the saved home left unset: its scan, then the home page. */
-    private fun takeMediaHome(media: ContentRef) {
-        onboardingUi.mediaHomeTaken = true
-        onboardingUi.firstSetup = true
-        if (deps.settings.onboardingDone == false) deps.settings.onboardingStep = FOLDER_STEPS
-        rescan(then = { folders.showHomePage(media) })
-    }
-
-    /** All files access is on (or there is no media home): first setup shows the home pick; without it the media home is used. */
-    private fun homePickShown(): Boolean = deps.homes?.media == null || deps.allFilesAccess?.takeIf { it.declared }?.granted() == true
-
-    /** B from the media home's first page (the home page, or the ROMs folder offer without one): back past the skipped pick, which runs again going on. */
-    private fun backPastMediaHome() {
-        onboardingUi.mediaHomeTaken = false
-        folders.homePage = null
-        onboardingUi.firstSetup = false
-        if (deps.settings.onboardingStep == FOLDER_STEPS) deps.settings.onboardingStep = null
-        onboardingUi.backFromHomePick()
-    }
-
-    /**
-     * The no-access line on the media home's first folder-steps page (the home page, or the ROMs folder offer when the
-     * home has no game): where the games folder is. Null on every other page.
-     */
-    fun setupNote(): String? {
-        if (!onboardingUi.inFirstSetup()) return null
-        val first = when (val s = _screen.value) {
-            is Screen.FolderSummary -> s.extraId == Recents.HOME
-            Screen.AddFirstExtra -> folders.homePage == null
-            else -> false
-        }
-        if (!first) return null
-        onboardingUi.storageHome?.let { return "Your home folder is $it. Go back to pick another, or change it later in Settings." }
-        val media = deps.homes?.media ?: return null
-        if (!onboardingUi.mediaHomeTaken) return null
-        return "Your games folder is ${mediaPath(media)}. Put ROMs and BIOS there with a file manager. Uninstalling the app removes it."
-    }
-
-    /** The Permissions page's state now: each permission this device uses, granted or not. */
-    private fun permissionsStep(): Screen.PermissionsStep {
-        val files = deps.allFilesAccess?.takeIf { it.declared }
-        return Screen.PermissionsStep(allFiles = files?.granted(), notifications = deps.notificationAccess?.granted())
-    }
-
-    /** The Permissions page, its selection kept (on the first row when it first shows). */
-    private fun showPermissions(keep: Boolean = false) {
-        val s = permissionsStep()
-        _screen.value = s
-        val rows = permissionRows(s).size
-        _selection.value = ListSelection(if (keep) _selection.value.index.coerceIn(0, rows - 1) else 0, rows)
-    }
+    /** The no-access line on the media home's first folder-steps page ([OnboardingScreensController.setupNote]). */
+    fun setupNote(): String? = onboardingUi.setupNote()
 
     /**
      * The main menu's tabs ([buildMenuTabs]): Home (the last game, the stats as last computed, the game and tool pins),
@@ -1660,8 +1200,8 @@ class AppState(
         // Another tab (or the menu from another screen): its grid reports its own columns on its first layout (the Games
         // tab's list its rows on a page too). The same tab rebuilt in place keeps them, as its grid stays laid out.
         if (!prev.isMainMenu || prev.menuTab != category) {
-            gridColumns = 0
-            if (screen is Screen.Games) pageRows = 0
+            listNav.gridColumns = 0
+            if (screen is Screen.Games) listNav.pageRows = 0
         }
         _screen.value = screen
         homeTab.publishHomeView(screen)   // the Home rows on screen may be the ones last built now
@@ -1689,7 +1229,7 @@ class AppState(
         maybeAskAndroidGames()
         // The menu came up (not rebuilt in place, which a count landing does while the install-permission screen is up):
         // the daily check, or a held install's retry. A foreground over it does the same ([onForeground]).
-        if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updaterOnMainMenu()
+        if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updates.updaterOnMainMenu()
     }
 
     /**
@@ -1706,14 +1246,14 @@ class AppState(
      */
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
-            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { PageLayoutSpec.GAME_LIST.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanelOpening(menu))
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { PageLayoutSpec.GAME_LIST.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanel.layoutPanelOpening(menu))
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
             if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
                 val spec = PageLayoutSpec.of(category)
                 val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
-                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { spec.shows(it, style, acrossOnly(category)) } ?: layoutPanelOpening(menu))
+                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { spec.shows(it, style, acrossOnly(category)) } ?: layoutPanel.layoutPanelOpening(menu))
             }
         }
         val draft = when (prev) {
@@ -1742,13 +1282,6 @@ class AppState(
     /** The Games tab showing: remember its game before a scan or load replaces the screen, so the menu lands on it again. */
     private fun rememberGamesTab() {
         if ((_screen.value as? Screen.Games)?.isTab == true) rememberMenuSelection()
-    }
-
-    /** The main menu showed: this instance becomes the updater's host again (another may have taken it, or let it go), then tells it. */
-    private fun updaterOnMainMenu() {
-        val u = deps.updater ?: return
-        u.hostBusy = updateHost
-        u.onMainMenu()
     }
 
     /**
@@ -2087,7 +1620,7 @@ class AppState(
                 PermissionRow.CONTINUE -> skipAllFiles()
                 null -> Unit
             }
-            is Screen.PickFolder -> pickFolderRow(_screen.value as Screen.PickFolder, index)
+            is Screen.PickFolder -> onboardingUi.pickFolderRow(_screen.value as Screen.PickFolder, index)
             Screen.AddFirstExtra -> if (index == 0) pickExtra() else skipFirstExtra()
             is Screen.AndroidGamesStep -> answerAndroidGames(index == 0)
             is Screen.FolderSummary -> folders.folderSummaryRow(_screen.value as Screen.FolderSummary, index)
@@ -2261,7 +1794,7 @@ class AppState(
             // No library to start a shortcut's game from: a tap now is not kept for when setup ends.
             dropShortcut(); libraryShown = false
             if (deps.settings.onboardingDone == false && !onboardingUi.welcomeDone && onboarding.step == null) { onboarding.startWelcome(); onboardingUi.showOnboarding(); return }
-            showPickFolder(); return
+            onboardingUi.showPickFolder(); return
         }
         libraryDirty = false
         _screen.value = Screen.Loading
@@ -2312,7 +1845,7 @@ class AppState(
      * rebuilt from that index first, and the scan's notice or error stays, so a caller on Settings can go back there.
      */
     fun rescan(kept: (() -> Unit)? = null, then: ((List<SystemFolder>) -> Unit)? = null) {   // [then] last: a trailing lambda stays the success step
-        val root = home() ?: run { showPickFolder(); return }
+        val root = home() ?: run { onboardingUi.showPickFolder(); return }
         rememberGamesTab()   // the scan lands on the tab's game again
         _screen.value = Screen.Loading
         scope.launch { scanNow(root, then, kept) }
@@ -2393,7 +1926,7 @@ class AppState(
                     if (isGone(e) && !FileRefs.isFile(root)) deps.settings.treeRef = null   // a file home is kept: the next load falls back to the media home
                     _error.value = "Could not read the home folder: ${e.message ?: e::class.simpleName}"
                 }
-                showPickFolder()
+                onboardingUi.showPickFolder()
             }
     }
 
@@ -2470,7 +2003,7 @@ class AppState(
                 deps.settings.treeRef = null
                 libraryIndex.forget()
                 _error.value = "Could not read the home folder: ${e.message ?: e::class.simpleName}"
-                showPickFolder()
+                onboardingUi.showPickFolder()
             }
             return
         }
@@ -2494,7 +2027,7 @@ class AppState(
             showNotice(LISTING_HIDDEN)
         } else {
             _error.value = LISTING_HIDDEN_NO_INDEX
-            showPickFolder()
+            onboardingUi.showPickFolder()
         }
     }
 
@@ -2644,7 +2177,7 @@ class AppState(
     fun skipAllFiles() {
         if (_screen.value !is Screen.PermissionsStep) return
         deps.settings.allFilesAsked = true
-        showPickFolder()
+        onboardingUi.showPickFolder()
     }
 
     /**
@@ -2659,7 +2192,7 @@ class AppState(
             return
         }
         if (upgrade.upgradeOn) { upgrade.upgradeAccessChanged(); return }   // the upgrade screen answers it, never a library reload
-        if (_screen.value is Screen.PermissionsStep) { showPermissions(keep = true); return }   // back from a prompt: the rows show its answer
+        if (_screen.value is Screen.PermissionsStep) { onboardingUi.showPermissions(keep = true); return }   // back from a prompt: the rows show its answer
         refreshSettingsOn(SettingsSection.LIBRARY)
         // Granted meanwhile: SAF folders on external storage become paths. The main menu reloads at once (rescanning, as the
         // index no longer fits); any other page leaves it to the next load. A load in flight converts first itself. The
@@ -2914,7 +2447,7 @@ class AppState(
      * and the main rows), so a cancel between them would leave them disagreeing.
      */
     private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN, byUser: Boolean = false) {
-        val root = home() ?: run { showPickFolder(); return }
+        val root = home() ?: run { onboardingUi.showPickFolder(); return }
         dismissNotice()   // a tap reaches openSelected without onButton's dismissal; a notice raised by this scan still wins below
         val backToRow = { settingsUi.showSettingsOn(section, row) }
         loader.start(message = "Scanning library…", cancellable = false) {
@@ -2986,69 +2519,6 @@ class AppState(
         settingsContent.settingValue(SettingsRow(SettingsKind.DEFAULT_TAG, "", consoleId = consoleId))?.change(step)   // one tag (or none): nothing to pick
     }
 
-    /** Settings sections and the section menu: UP/DOWN move, A opens or acts, B goes back. */
-    private fun onSettingsButton(s: Screen, button: NxButton) {
-        (s as? Screen.Settings)?.takeIf { it.nameDraft != null }?.let { page ->
-            when (button) {
-                // An emptied name goes back to the device's; the device's own name left as it was shown is not saved, so
-                // the name keeps following the device.
-                NxButton.A -> {
-                    val typed = PlayerName.clean(page.nameDraft)
-                    if (typed != PlayerName.resolve(deps.settings.playerName, deps.deviceName())) deps.settings.playerName = typed
-                    _screen.value = page.copy(nameDraft = null)
-                    settingsUi.refreshSettings()
-                }
-                NxButton.B -> _screen.value = page.copy(nameDraft = null)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.takeIf { it.confirmReset }?.let { page ->
-            when (button) {
-                NxButton.A -> { _screen.value = page.copy(confirmReset = false); settingsUi.runSettingsReset(page) }
-                NxButton.B -> _screen.value = page.copy(confirmReset = false)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.confirmDriver?.let { driver ->
-            when (button) {
-                NxButton.A -> settingsContent.removeGpuDriver(driver)
-                NxButton.B -> _screen.value = s.copy(confirmDriver = null)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.confirmRemove?.let { extra ->
-            when (button) {
-                NxButton.A -> removeExtra(extra)
-                NxButton.B -> settingsUi.refreshSettings()
-                else -> Unit
-            }
-            return
-        }
-        when (button) {
-            // Past System's group labels and gaps.
-            NxButton.UP, NxButton.DOWN -> _selection.value = if (s is Screen.Settings) settingsUi.settingsStep(s.rows, _selection.value, if (button == NxButton.UP) -1 else 1)
-                else if (button == NxButton.UP) _selection.value.up() else _selection.value.down()
-            NxButton.A -> openSelected()
-            NxButton.B -> back()
-            NxButton.X -> (s as? Screen.Settings)?.rows?.getOrNull(_selection.value.index)?.let { row ->
-                if (row.kind == SettingsKind.SHORTCUT_BIND) row.shortcut?.let { controlBindings.setShortcut(it, null) }   // back to None
-                else if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index)
-            }
-            // A value row being changed ([onRowEditButton], after A) steps on LEFT/RIGHT; a default emulator steps through
-            // its console's tags.
-            NxButton.LEFT, NxButton.RIGHT -> if (s is Screen.SettingsMenu) {
-                // Two panes: RIGHT on a category moves into its page, like A. One page has no pane to go to.
-                if (settingsUi.settingsSplit && button == NxButton.RIGHT) openSelected()
-            } else (s as? Screen.Settings)?.rows?.getOrNull(_selection.value.index)?.let { row ->
-                if (row.enabled) settingsContent.settingValue(row)?.change(if (button == NxButton.LEFT) -1 else 1)   // a dimmed row (one tag) stays
-            }
-            else -> Unit
-        }
-    }
-
     /** The Unassigned pseudo-console when it has a visible game ([playableSystems] drops it empty); Settings -> Library opens it. */
     private fun unassignedSystem(): SystemFolder? = systemsCache.firstOrNull { it.unassigned }
 
@@ -3065,56 +2535,15 @@ class AppState(
         val source = ListSource.Console(consoleGroup(system) ?: listOf(system))
         val entries = consoleEntries(source.systems)
         showList(source, entries, select?.let { p -> entries.indexOfFirst { it.game.path == p } } ?: 0)
-        maybeAskDownloadPlay(source.systems)
+        asks.maybeAskDownloadPlay(source.systems)
     }
 
-    /**
-     * Asks "Keep Download Play?" over a DS or 3DS console holding only its Download Play row, once an answer. Not in
-     * Kids Mode (the answer changes a setting), nor over another dialog.
-     */
-    private fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
-        if (!kidsUi.kidsToolsAllowed || _downloadPlayAsk.value != null) return
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _error.value != null) return
-        val ask = DownloadPlayAsk.askFor(systems, ::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
-        downloadPlayGuard?.cancel()
-        downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-        _downloadPlayAsk.value = ask
-    }
-
-    /** The Download Play question's pad: LEFT / RIGHT light Keep or Hide, A answers the lit one, B closes it unanswered. */
-    private fun onDownloadPlayAskButton(ask: DownloadPlayAsk, button: NxButton) {
-        when (button) {
-            NxButton.LEFT -> _downloadPlayAsk.value = ask.copy(focus = 0)
-            NxButton.RIGHT -> _downloadPlayAsk.value = ask.copy(focus = 1)
-            NxButton.A -> answerDownloadPlay(keep = ask.focus == 0)
-            NxButton.B -> dismissDownloadPlayAsk()
-            else -> Unit
-        }
-    }
-
-    /** B on the Download Play question: closed with no answer, so the console asks again next time. */
-    fun dismissDownloadPlayAsk() { _downloadPlayAsk.value = null }
-
-    /**
-     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulation turns it back on), its
-     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the dialog's first
-     * [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
-     */
-    fun answerDownloadPlay(keep: Boolean) {
-        if (downloadPlayGuard?.isActive == true) return
-        val ask = _downloadPlayAsk.value ?: return
-        _downloadPlayAsk.value = null
-        deps.settings.downloadPlayAsked = deps.settings.downloadPlayAsked + ask.tag
-        if (keep) return
-        deps.settings.downloadPlayOff = deps.settings.downloadPlayOff + ask.tag
-        // Leave the list before the refresh, which can wait on a scan: until it lands, A there would still start the row.
-        val list = _screen.value as? Screen.Games
-        if (list != null && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
-        scope.launch {
-            downloadPlayChanged()
-            showNotice(ask.hidden)
-        }
-    }
+    /** B on the Download Play question: closed with no answer ([MenuAsksController.dismissDownloadPlayAsk]). */
+    fun dismissDownloadPlayAsk() = asks.dismissDownloadPlayAsk()
+    /** Keep or Hide to the Download Play question ([MenuAsksController.answerDownloadPlay]). */
+    fun answerDownloadPlay(keep: Boolean) = asks.answerDownloadPlay(keep)
+    /** The tip's answer: Got it, or [hide] (Don't show again) ([MenuAsksController.answerTip]). */
+    fun answerTip(hide: Boolean) = asks.answerTip(hide)
 
     /**
      * The playable systems shown as [system]'s console row: Unassigned alone, the Android games console as it is now
@@ -3183,7 +2612,7 @@ class AppState(
     private fun showList(source: ListSource, entries: List<Listed>, select: Int = 0) {
         val screen = Screen.Games(source, entries)
         landing(_screen.value, screen)
-        gridColumns = 0   // a new list: its grid reports its own columns on its first layout
+        listNav.gridColumns = 0   // a new list: its grid reports its own columns on its first layout
         _screen.value = screen
         _selection.value = ListSelection(select.coerceIn(0, (entries.size - 1).coerceAtLeast(0)), entries.size)
         refreshResume()
@@ -3214,7 +2643,7 @@ class AppState(
         ListSource.Recent -> deps.userData.readRecents().map { it.path }.let { paths -> resolveDistinct(playableOffMain(), paths) }
         is ListSource.Collection -> collections.read(source.name).let { lines -> playableOffMain().let { lookup -> lines.mapNotNull { resolveIn(lookup, it) } } }
         ListSource.Hidden -> hiddenEntries()
-        is ListSource.Search -> GameSearch.search(searchCorpus(), source.query)
+        is ListSource.Search -> GameSearch.search(search.searchCorpus(), source.query)
         is ListSource.Filtered -> GameSearch.filter(entriesFor(source.parent), source.query)
         ListSource.AllGames -> allGames()
     }
@@ -3234,66 +2663,20 @@ class AppState(
         }
     }
 
-    /** What START searches: the playable consoles' games (no Unassigned, nothing without a core; Android apps are not in the cache). */
-    private fun searchCorpus(): List<SystemFolder> = systemsCache.filter { !it.unassigned && it.core != null }
-
-    /**
-     * START's search confirmed on the main menu: [query]'s matches as a game list, even none ("No results"), B landing
-     * back on the tab and row it was typed on. Blank, or off the main menu: nothing.
-     */
-    fun showSearch(query: String) {
-        val q = query.trim()
-        if (q.isEmpty() || !_screen.value.isMainMenu) return
-        lastSearch = q
-        rememberMenuSelection()
-        intendNav(NavMotion.FORWARD)
-        showList(ListSource.Search(q), GameSearch.search(searchCorpus(), q))
-    }
-
-    /**
-     * The main menu has something for START to search (its hint shows only then). [systemsCache] is not Compose state:
-     * the hint reads this on the recomposition a Screen change drives (a scan lands as a new Screen).
-     */
-    val canSearch: Boolean get() = systemsCache.any { !it.unassigned && it.core != null && it.games.isNotEmpty() }
-
-    /**
-     * START on the main menu (content or tab row): the search prompt, on the last search. Not over a menu. On the Games
-     * tab it is the list's [Screen.Games.search] field, which there is this prompt (the tab has no list search of its own).
-     */
-    fun openSearch() {
-        when (val s = _screen.value) {
-            is Screen.Systems -> if (s.menu == null && s.search == null && s.layoutMenu == null && canSearch) _screen.value = s.copy(search = lastSearch)
-            is Screen.Games -> if (s.isTab && s.menu == null && s.search == null && s.layoutMenu == null && canSearch) _screen.value = s.copy(search = lastSearch)
-            else -> Unit
-        }
-    }
+    /** START's search confirmed on the main menu: [query]'s matches as a game list ([SearchController.showSearch]). */
+    fun showSearch(query: String) = search.showSearch(query)
+    /** The main menu has something for START to search ([SearchController.canSearch]). */
+    val canSearch: Boolean get() = search.canSearch
+    /** START on the main menu: the search prompt, on the last search ([SearchController.openSearch]). */
+    fun openSearch() = search.openSearch()
 
     /** Player name's text as typed in its prompt, cut to what a console holds. */
     fun playerNameDraft(text: String) {
         (_screen.value as? Screen.Settings)?.takeIf { it.nameDraft != null }?.let { _screen.value = it.copy(nameDraft = text.take(PlayerName.MAX)) }
     }
 
-    /** The search prompt's live text (the composable reports every change), so A can confirm with it. */
-    fun searchDraft(text: String) {
-        when (val s = _screen.value) {
-            is Screen.Systems -> if (s.search != null) _screen.value = s.copy(search = text)
-            is Screen.Games -> if (s.search != null) _screen.value = s.copy(search = text)   // a game list's own search
-            else -> Unit
-        }
-    }
-
-    /**
-     * The search prompt has the buttons: A searches (blank: stays open), B closes, and START too (it toggles the prompt,
-     * as NX Redux's KB_START_CANCELS); the rest are the text field's.
-     */
-    private fun onSearchButton(s: Screen, draft: String, button: NxButton) {
-        val closed = when (s) { is Screen.Systems -> s.copy(search = null); is Screen.Games -> s.copy(search = null); else -> return }
-        when (button) {
-            NxButton.A -> if (draft.isNotBlank()) { _screen.value = closed; showSearch(draft) }
-            NxButton.B, NxButton.START -> _screen.value = closed
-            else -> Unit
-        }
-    }
+    /** The search prompt's live text ([SearchController.searchDraft]). */
+    fun searchDraft(text: String) = search.searchDraft(text)
 
     /** Where B from a list lands. */
     private fun leaveList(source: ListSource) {
@@ -3304,119 +2687,18 @@ class AppState(
             ListSource.Hidden -> backToLibraryRow(SettingsKind.HIDDEN)
             ListSource.AllGames -> showSystemsNow(MenuCategory.GAMES)   // the Games tab itself
             is ListSource.Search -> showSystemsNow()   // the tab and row remembered when the search opened
-            is ListSource.Filtered -> leaveListSearch(source)
+            is ListSource.Filtered -> search.leaveListSearch(source)
         }
     }
 
-    // --- A game list's own search and its Layout dropdown ---
+    // --- Search and the Layout dropdown: SearchController and LayoutPanelController ---
 
-    /** The row of the list a search was opened on: B from its results lands there when their game is not in it. */
-    private var listSearchFrom = 0
-
-    /** START (or the Search icon) on a game list: its search prompt, on the query of the results shown (else empty). */
-    fun openListSearch() {
-        val s = _screen.value as? Screen.Games ?: return
-        if (s.menu != null || s.search != null || s.layoutMenu != null || !s.source.searchable) return
-        _screen.value = s.copy(search = (s.source as? ListSource.Filtered)?.query.orEmpty())
-    }
-
-    /** The list's search prompt has the buttons: A searches (blank: stays open), B and START close it; the rest are the field's. */
-    private fun onListSearchButton(s: Screen.Games, draft: String, button: NxButton) {
-        when (button) {
-            NxButton.A -> if (draft.isNotBlank()) showListSearch(s, draft.trim())
-            NxButton.B, NxButton.START -> _screen.value = s.copy(search = null)
-            else -> Unit
-        }
-    }
-
-    /**
-     * [query]'s matches among the list's games ([GameSearch.filter]) as a list of their own, even none ("No results").
-     * From the results, a new query searches the same list again, in place.
-     */
-    private fun showListSearch(s: Screen.Games, query: String) {
-        val parent = s.source.base
-        val again = s.source is ListSource.Filtered
-        if (!again) { listSearchFrom = _selection.value.index; intendNav(NavMotion.FORWARD) }
-        scope.launch {
-            val all = if (again) entriesFor(parent) else s.entries
-            if (_screen.value !== s) return@launch   // the user moved on meanwhile
-            showList(ListSource.Filtered(parent, query), GameSearch.filter(all, query))
-        }
-    }
-
-    /** B from a list's search results: the list again, on the game highlighted in the results (else the row it was opened on). */
-    private fun leaveListSearch(source: ListSource.Filtered) {
-        val here = _screen.value
-        val picked = (here as? Screen.Games)?.entries?.getOrNull(_selection.value.index)?.game?.path
-        scope.launch {
-            val entries = entriesFor(source.parent)
-            if (_screen.value !== here) return@launch
-            if (entries.isEmpty()) { leaveList(source.parent); return@launch }
-            val at = entries.indexOfPath(picked) ?: listSearchFrom
-            showList(freshSource(source.parent), entries, at)
-        }
-    }
+    /** START (or the Search icon) on a game list: its search prompt ([SearchController.openListSearch]). */
+    fun openListSearch() = search.openListSearch()
 
     /** [source], a console's with its systems as they are now (a hide may have emptied one tag of a merged console). */
     private fun freshSource(source: ListSource): ListSource =
         (source as? ListSource.Console)?.let { c -> consoleGroup(c.system)?.let { ListSource.Console(it) } } ?: source
-
-    /**
-     * The Layout icon: opens the dropdown on the layout in use, or closes it when open; on every main menu tab (whose
-     * layout is that tab's own, or the game lists' on Games) and every game list. While it is open the screen's own
-     * keys are the dropdown's ([onPageButton], [tabRowOf]).
-     */
-    fun toggleLayoutMenu() {
-        if (!deps.settings.gameListLayoutOptions) return
-        when (val s = _screen.value) {
-            is Screen.Games -> {
-                if (s.menu != null || s.search != null) return
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening(s))
-            }
-            is Screen.Systems -> {
-                val category = s.category ?: return
-                if (s.menu != null || s.search != null || MenuTabLayouts.choices(category).isEmpty()) return
-                _screen.value = s.copy(layoutMenu = if (s.layoutMenu != null) null else layoutPanelOpening(s))
-            }
-            else -> Unit
-        }
-    }
-
-    /**
-     * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
-     * in use, wrapping ([pickLayout]): a main menu tab's own, a game list's for every game list, a Carousel once per
-     * orientation and side (none stood on end where only a row is drawn, [stepChoices]); its name in a notice. Works with the Layout icon hidden too; nothing while anything over the page takes
-     * the pad ([layoutStepBlocked]).
-     */
-    fun stepLayout(delta: Int) {
-        if (layoutStepBlocked()) return
-        val st = deps.settings
-        val (all, at, across) = when (val s = _screen.value) {
-            is Screen.Games -> {
-                if (s.menu != null || s.search != null || s.layoutMenu != null) return
-                Triple(GameListLayouts.steps, GameListLayouts.stepIndex(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment), gameListsAcross())
-            }
-            is Screen.Systems -> {
-                val category = s.category ?: return
-                if (s.menu != null || s.search != null || s.layoutMenu != null) return
-                Triple(
-                    MenuTabLayouts.choices(category),
-                    MenuTabLayouts.indexOf(category, MenuStyles.styleOf(st.menuStyles, category), MenuStyles.orientationOf(st.menuOrientations, category), st.homeCarouselAlignment),
-                    acrossOnly(category),
-                )
-            }
-            else -> return
-        }
-        val choices = stepChoices(all, across)
-        if (choices.isEmpty()) return
-        val now = all.getOrNull(at)
-        val from = choices.indexOf(now).takeIf { it >= 0 } ?: choices.indexOfFirst { it.style == now?.style }.coerceAtLeast(0)
-        val next = choices[(from + delta).mod(choices.size)]
-        // Where only a row is drawn the stored orientation and side stay, for when the Carousel can turn again.
-        if (_screen.value is Screen.Games) applyGameListLayout(style = next.style, orientation = next.takeIf { it.style == MenuStyle.CAROUSEL && !across })
-        else pickLayout(all.indexOf(next), keepOrientation = across)
-        showNotice("Layout: ${next.label}")
-    }
 
     /**
      * Something over the page has the pad, as [onButton] would hand it a press: a dialog, a prompt, a loading screen, a
@@ -3424,159 +2706,18 @@ class AppState(
      */
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
-            _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
+            dialogOpen() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
-    fun closeLayoutMenu() {
-        setLayoutMenu(null)
-    }
-
-    private fun setLayoutMenu(item: LayoutPanelItem?) {
-        when (val s = _screen.value) {
-            is Screen.Games -> if (s.layoutMenu != item) _screen.value = s.copy(layoutMenu = item)
-            is Screen.Systems -> if (s.layoutMenu != item) _screen.value = s.copy(layoutMenu = item)
-            else -> Unit
-        }
-    }
-
-    private data class LayoutTarget(val category: MenuCategory?, val spec: PageLayoutSpec, val look: GameListLook, val across: Boolean)
-
-    private fun layoutTarget(screen: Screen = _screen.value): LayoutTarget? = when (screen) {
-        is Screen.Games -> LayoutTarget(null, PageLayoutSpec.GAME_LIST, GameListLook.of(deps.settings), gameListsAcross())
-        is Screen.Systems -> screen.category?.takeIf { MenuTabLayouts.choices(it).isNotEmpty() }?.let { c ->
-            LayoutTarget(c, PageLayoutSpec.of(c), GameListLook.of(deps.settings, c), acrossOnly(c))
-        }
-        else -> null
-    }
-
-    private fun layoutPanelOpening(screen: Screen = _screen.value): LayoutPanelItem {
-        val style = layoutTarget(screen)?.look?.style ?: deps.settings.gameListStyle
-        return LayoutPanelItem(LayoutSection.LAYOUT, GameListLayouts.styleIndex(style))
-    }
-
-    private fun onLayoutMenuButton(at: LayoutPanelItem, button: NxButton) {
-        val target = layoutTarget() ?: return
-        val onValueRow = at.section != LayoutSection.LAYOUT
-        when (button) {
-            NxButton.LEFT, NxButton.RIGHT, NxButton.UP, NxButton.DOWN ->
-                if (onValueRow && (button == NxButton.LEFT || button == NxButton.RIGHT)) stepLayoutRow(at.section, if (button == NxButton.LEFT) -1 else 1)
-                else setLayoutMenu(layoutPanelMove(target.spec.sections(target.look.style, target.across), at, button, GameListLayouts.styleIndex(target.look.style)))
-            NxButton.A -> if (onValueRow) stepLayoutRow(at.section, 1) else pickLayoutItem(at)
-            NxButton.B -> closeLayoutMenu()
-            else -> Unit
-        }
-    }
-
-    private fun hasOpenLayoutMenu(): Boolean = when (val s = _screen.value) {
-        is Screen.Games -> s.layoutMenu != null
-        is Screen.Systems -> s.layoutMenu != null
-        else -> false
-    }
-
-    fun pickLayoutItem(item: LayoutPanelItem) {
-        val target = layoutTarget() ?: return
-        if (!hasOpenLayoutMenu() || item.section != LayoutSection.LAYOUT || !target.spec.shows(item, target.look.style, target.across)) return
-        val style = GameListLayouts.all[item.index].style
-        if (target.category == null) applyGameListLayout(item, style = style)
-        else applyMenuTabLayout(target.category, item, style = style)
-    }
-
-    fun stepLayoutRow(section: LayoutSection, delta: Int) {
-        val target = layoutTarget() ?: return
-        val row = LayoutPanelItem(section)
-        if (!hasOpenLayoutMenu() || section == LayoutSection.LAYOUT || !target.spec.shows(row, target.look.style, target.across)) return
-        val next = target.spec.stepped(section, target.look, delta)
-        val c = target.category
-        if (c == null) {
-            when (section) {
-                LayoutSection.LAYOUT -> Unit
-                LayoutSection.ORIENTATION -> applyGameListLayout(row, orientation = target.spec.orientations[next])
-                LayoutSection.ART -> when (target.look.style) {
-                    MenuStyle.GRID -> applyGameListLayout(row, gridArt = GameListLayouts.gridArts[next])
-                    MenuStyle.LIST -> applyGameListLayout(row, listArt = target.look.listArts[next])
-                    else -> applyGameListLayout(row, art = target.look.arts[next])
-                }
-                LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
-            }
-            return
-        }
-        when (section) {
-            LayoutSection.LAYOUT -> Unit
-            LayoutSection.ORIENTATION -> {
-                val chosen = target.spec.orientations[next]
-                chosen.alignment?.let { deps.settings.homeCarouselAlignment = it; syncArtLayout() }
-                applyMenuTabLayout(c, row, orientation = chosen.orientation)
-            }
-            LayoutSection.ART -> {
-                when (target.look.style) {
-                    MenuStyle.GRID -> deps.settings.homeGridArt = GameListLayouts.gridArts[next]
-                    MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> deps.settings.homeCarouselArt = target.look.arts[next]
-                    else -> deps.settings.homeListArt = target.look.listArts[next]
-                }
-                syncArtLayout()
-                applyMenuTabLayout(c, row)
-            }
-            LayoutSection.BACKDROP -> {
-                deps.settings.homeCarouselBackdrop = next == 0
-                syncArtLayout()
-                applyMenuTabLayout(c, row)
-            }
-        }
-    }
-
-    private fun applyMenuTabLayout(category: MenuCategory, highlight: LayoutPanelItem, style: MenuStyle? = null, orientation: MenuOrientation? = null) {
-        val s = _screen.value as? Screen.Systems ?: return
-        style?.let { deps.settings.menuStyles = deps.settings.menuStyles + (category to it) }
-        orientation?.let { deps.settings.menuOrientations = deps.settings.menuOrientations + (category to it) }
-        gridColumns = 0
-        _layoutPicks.value++
-        _screen.value = s.copy(layoutMenu = highlight)
-        if (category == MenuCategory.HOME) rebuildHomeTab()
-    }
-
-    private fun applyGameListLayout(
-        highlight: LayoutPanelItem? = null, style: MenuStyle? = null, orientation: GameListLayout? = null, art: CarouselArt? = null, gridArt: GridArt? = null,
-        backdrop: Boolean? = null, listArt: GameListArt? = null,
-    ) {
-        val s = _screen.value as? Screen.Games ?: return
-        style?.let { deps.settings.gameListStyle = it }
-        orientation?.let {
-            deps.settings.gameListOrientation = it.orientation
-            it.alignment?.let { side -> deps.settings.gameListVerticalAlignment = side }
-        }
-        art?.let { deps.settings.carouselArt = it }
-        gridArt?.let { deps.settings.gameListGridArt = it }
-        listArt?.let { deps.settings.gameListArt = it }
-        backdrop?.let { deps.settings.gameListBackdrop = it }
-        syncArtLayout()
-        gridColumns = 0
-        _layoutPicks.value++
-        if (s.layoutMenu != null && highlight != null) _screen.value = s.copy(layoutMenu = highlight)
-    }
-
-    /**
-     * [index]'s layout for the current main menu tab (Layouts → that tab's layout and orientation; [keepOrientation], its
-     * style alone); the dropdown closes.
-     */
-    fun pickLayout(index: Int, keepOrientation: Boolean = false) {
-        when (val s = _screen.value) {
-            is Screen.Systems -> {
-                val category = s.category ?: return
-                val layout = MenuTabLayouts.choices(category).getOrNull(index) ?: return
-                deps.settings.menuStyles = deps.settings.menuStyles + (category to layout.style)
-                if (!keepOrientation && MenuStyles.tabTurns(category) && MenuStyles.hasOrientation(layout.style)) {
-                    deps.settings.menuOrientations = deps.settings.menuOrientations + (category to layout.orientation)
-                    layout.alignment?.let { if (category == MenuCategory.HOME) { deps.settings.homeCarouselAlignment = it; syncArtLayout() } }
-                }
-                gridColumns = 0   // a Grid reports its own columns on its first layout
-                _layoutPicks.value++
-                _screen.value = s.copy(layoutMenu = null)   // a new screen: the page redraws in the new style
-                if (category == MenuCategory.HOME) rebuildHomeTab()
-            }
-            else -> Unit
-        }
-    }
+    /** The Layout icon: opens the dropdown on the layout in use, or closes it when open ([LayoutPanelController.toggleLayoutMenu]). */
+    fun toggleLayoutMenu() = layoutPanel.toggleLayoutMenu()
+    /** SELECT + Left / Right: the layout [delta] steps from the one in use ([LayoutPanelController.stepLayout]). */
+    fun stepLayout(delta: Int) = layoutPanel.stepLayout(delta)
+    fun closeLayoutMenu() = layoutPanel.closeLayoutMenu()
+    fun pickLayoutItem(item: LayoutPanelItem) = layoutPanel.pickLayoutItem(item)
+    fun stepLayoutRow(section: LayoutSection, delta: Int) = layoutPanel.stepLayoutRow(section, delta)
+    /** [index]'s layout for the current main menu tab; the dropdown closes ([LayoutPanelController.pickLayout]). */
+    fun pickLayout(index: Int, keepOrientation: Boolean = false) = layoutPanel.pickLayout(index, keepOrientation)
 
     /**
      * B from the Unassigned or Hidden list: Settings -> Library on its [kind] row, else where the page was left (its last
@@ -3670,7 +2811,7 @@ class AppState(
         // The main menu: any tab, the Games tab too.
         val s = _screen.value.takeIf { it.isMainMenu } ?: run { scope.launch { refreshMainRows() }; switcher.reopenSwitcher(); return }
         if (s.contextMenu != null) { switcher.dropSwitcherReturn(); return }
-        if (!onboardingUi.firstSetup) updaterOnMainMenu()   // back over the menu (from a game, or the install-permission screen)
+        if (!onboardingUi.firstSetup) updates.updaterOnMainMenu()   // back over the menu (from a game, or the install-permission screen)
         scope.launch { refreshMainRows(); switcher.reopenSwitcher() }   // Continue's save (its resume frame) may be new since the rows were built
         val root = home() ?: return
         if (foregroundJob?.isActive == true) return   // a quick second onStart: the first check (or its scan) covers it
@@ -3956,8 +3097,8 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return null
-        if (netplay?.page?.value != null || dialogFocus.isOpen || _message.value != null) return null
+        if (dialogOpen()) return null
+        if (netplay?.page?.value != null || dialogFocus.isOpen) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
         val stats = topScreen.topStats.value ?: return null
@@ -4045,7 +3186,7 @@ class AppState(
                     SettingsKind.INFO -> Unit   // About: read-only
                     SettingsKind.COPY_INFO -> settingsContent.copyDeviceInfo()
                     SettingsKind.PLAYER_NAME -> _screen.value = s.copy(nameDraft = PlayerName.resolve(deps.settings.playerName, deps.deviceName()))
-                    SettingsKind.APP_UPDATE -> deps.updater?.let(::appUpdateRowA)
+                    SettingsKind.APP_UPDATE -> deps.updater?.let(updates::appUpdateRowA)
                     SettingsKind.HOME_SCREEN -> deps.launcher?.let { it.setHome(!it.isHome()); settingsUi.refreshSettings() }
                     SettingsKind.ANDROID_GAMES -> androidApps.openToolApps(AppPick.GAMES)
                     SettingsKind.RESET_DEFAULTS -> _screen.value = s.copy(confirmReset = true)   // asks first
@@ -4172,103 +3313,10 @@ class AppState(
     /** Where the UI state lives; the controller's host calls hop here (Android: the main thread). */
     private val uiContext = scope.coroutineContext[ContinuationInterceptor] ?: Dispatchers.Unconfined
 
-    /**
-     * The library as the scraper sees it: playable games (hidden ones left out unless [withHidden]) and Unassigned, then
-     * the Android games console's games ([androidArtworkGames]) unless [withHidden] (Reset: their art is not in the home
-     * tree's log). From memory.
-     */
-    private fun artworkGames(
-        ix: LibraryIndex?, withHidden: Boolean = false, datTitle: (tag: String, fileName: String) -> String? = { _, _ -> null },
-    ): List<LibraryGameRef> =
-        ix?.playableSystems(if (withHidden) emptySet() else hiddenPaths.toSet()).orEmpty().flatMap { s ->
-            // An extra folder's games' art lives in their console's home folder.
-            val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
-            s.games.map { g -> artworkRef(s.tag, g, datTitle(s.tag, g.fileName), homeFolder) }
-        } + if (withHidden) emptyList() else androidArtworkGames()
-
-    /** [tag]'s console's home folder under `Roms/` ([ArtPaths.homeConsoleFolder]), as the index names it. */
-    private fun homeConsoleFolder(tag: String): String? =
-        ArtPaths.homeConsoleFolder(tag, libraryIndex.snapshot?.systems?.firstOrNull { it.tag == tag }?.folderName)
-
-    /** A console game [g] (tagged [tag]) as the scraper sees it; [homeFolder]: its console's home folder ([LibraryGameRef.homeFolder]). */
-    private fun artworkRef(tag: String, g: GameEntry, datTitle: String? = null, homeFolder: String? = null): LibraryGameRef {
-        val art = ArtRefs(
-            g.boxartRef?.value, g.box2dRef?.value, g.screenshotRef?.value,
-            wheel = g.wheelRef?.value, mix = g.mixRef?.value, heroShot = g.heroShot, square = g.squareRef?.value,
-            landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value, hero = g.heroRef?.value,
-        )
-        return LibraryGameRef(
-            gamePath = g.path, tag = tag, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
-            relativeDir = g.relativeDir, folderGame = g.lookupDir != g.relativeDir,
-            have = ArtHave.of(art, needMix = settings.artMix), datTitle = datTitle, art = art,
-            homeFolder = homeFolder.takeIf { g.sourceId != GamePath.HOME },
-        )
-    }
-
-    /**
-     * The scraper's games with each arcade set's raw DAT title (fbneo's table; flycast's for a DC zip/7z): libretro names
-     * arcade art by it. Each table is read at most once per call, off the calling thread, and only when a system uses it.
-     */
-    private suspend fun artworkGamesWithTitles(withHidden: Boolean): List<LibraryGameRef> {
-        val ix = libraryIndex.current()
-        val cores = ix?.systems.orEmpty().filter { it.games.isNotEmpty() }.associate { it.tag to CoreRegistry.forTag(it.tag)?.id }
-        val arcade = if ("fbneo" in cores.values) withContext(deps.compute) { deps.arcadeSets() } else null
-        val naomi = if ("flycast" in cores.values) withContext(deps.compute) { deps.naomiSets() } else null
-        return artworkGames(ix, withHidden) { tag, fileName ->
-            when (cores[tag]) {
-                "fbneo" -> arcade?.title(Names.stripExtension(fileName))
-                "flycast" -> if (Names.isArchive(fileName)) naomi?.title(Names.stripExtension(fileName)) else null
-                else -> null
-            }
-        }
-    }
-
-    /**
-     * [gamePath]'s game alone, as [artworkGamesWithTitles] without the hidden games holds it (the first with that path):
-     * no ref is built for any other game, and a title table is read only when the game's own core uses it.
-     */
-    private suspend fun artworkGameWithTitle(gamePath: String): LibraryGameRef? {
-        for (s in libraryIndex.current()?.playableSystems(hiddenPaths.toSet()).orEmpty()) {
-            val g = s.games.firstOrNull { it.path == gamePath } ?: continue
-            val title = when (CoreRegistry.forTag(s.tag)?.id) {
-                "fbneo" -> withContext(deps.compute) { deps.arcadeSets() }.title(Names.stripExtension(g.fileName))
-                "flycast" -> if (Names.isArchive(g.fileName)) withContext(deps.compute) { deps.naomiSets() }.title(Names.stripExtension(g.fileName)) else null
-                else -> null
-            }
-            return artworkRef(s.tag, g, title, if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName))
-        }
-        return androidArtworkGames().firstOrNull { it.gamePath == gamePath }
-    }
-
-    /** The Android games console shown now (none without a game). */
-    private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
-
-    /**
-     * The Android games console's games for the scraper: by app id and label, [ArtHave] with a screenshot when one is
-     * stored (landscape art standing in for one, as a ROM's does) and, while Mix is on, its mix when it has an input,
-     * with the store's pictures as their art. Its box is not in [ArtHave] (always "had"): the boxes and wheel an app
-     * lacks are counted by the engine against what ScreenScraper was found to have none of
-     * ([com.nxredux.mobile.scraper.androidWants]). The game path is the entry's own ([path]), as the game
-     * menu's art panel names the game by it.
-     */
-    private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->
-        val art = ArtRefs(
-            boxart = g.boxartRef?.value, box2d = g.box2dRef?.value, screenshot = g.screenshotRef?.value, wheel = g.wheelRef?.value, mix = g.mixRef?.value,
-            heroShot = g.heroShot, square = g.squareRef?.value, landscape = g.landscapeRef?.value, portrait = g.portraitRef?.value,
-            hero = g.heroRef?.value,
-        )
-        LibraryGameRef(
-            gamePath = g.path, tag = ANDROID_TAG, name = g.shownName, fileName = g.fileName, rom = g.ref, sourceId = g.sourceId,
-            relativeDir = g.relativeDir, folderGame = false,
-            have = ArtHave.of(art, needMix = settings.artMix).copy(box = true),
-            android = true, art = art,
-        )
-    }
-
     private val artworkHost = object : ArtworkHost {
-        override suspend fun libraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = false)
-        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artworkGameWithTitle(gamePath)
-        override suspend fun allLibraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = true)
+        override suspend fun libraryGames(): List<LibraryGameRef> = artLibrary.artworkGamesWithTitles(withHidden = false)
+        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artLibrary.artworkGameWithTitle(gamePath)
+        override suspend fun allLibraryGames(): List<LibraryGameRef> = artLibrary.artworkGamesWithTitles(withHidden = true)
 
         /** In memory only; the write and the refresh are batched ([LibraryIndexHolder.applyArt]). */
         override suspend fun applyArt(gamePath: String, art: ArtRefs) {
@@ -4347,76 +3395,21 @@ class AppState(
     data class ArtDumpEntry(val gamePath: String, val sourceId: String, val tag: String, val hidden: Boolean, val art: ArtRefs)
 
     /** Every game of the library index whose file name without its extension is [name] (any case), with its art refs as the index holds them. */
-    fun artDumpForTest(name: String): List<ArtDumpEntry> =
-        libraryIndex.snapshot?.systems.orEmpty().flatMap { s ->
-            s.games.filter { Names.stripExtension(it.file).equals(name, ignoreCase = true) }.flatMap { g ->
-                val art = ArtRefs(g.boxart, g.box2d, g.screenshot, g.wheel, g.mix, g.heroShot, g.square, g.landscape, g.portrait, g.hero)
-                listOf(ArtDumpEntry(GamePath.of(GameRef(g.source, g.dir, g.file)), g.source, s.tag, false, art)) +
-                    g.hiddenCopies.map { c -> ArtDumpEntry(c, GamePath.split(c)?.sourceId ?: "", s.tag, true, art) }
-            }
-        }
+    fun artDumpForTest(name: String): List<ArtDumpEntry> = artHooks.artDumpForTest(name)
 
     /** What an art hook did: [ok], the [detail] (the option picked, or why not) and [via], the game the panel acts on. */
     data class ArtActionResult(val ok: Boolean, val detail: String?, val via: String)
 
-    /** The game the art panel opens for [path]: a hidden copy opens by the home game that hides it, as in the lists. */
-    private fun artPanelPath(path: String): String =
-        libraryIndex.snapshot?.systems.orEmpty().firstNotNullOfOrNull { s ->
-            s.games.firstOrNull { path in it.hiddenCopies }?.let { GamePath.of(GameRef(it.source, it.dir, it.file)) }
-        } ?: path
-
     /** The panel's pick of the [index]th (1-based) option of [slot]'s tab for the game [path] (debug builds' adb hook). */
-    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val options = c.artOptions(via, deps.settings.artReplaceExisting).options.distinctBy { it.key }.filter { it.slot.fileSlot == slot.fileSlot }
-        val option = options.getOrNull(index - 1) ?: return ArtActionResult(false, "${options.size} options, none at $index", via)
-        val ok = c.pickOption(via, option)
-        if (ok) libraryIndex.flushArt()
-        return ArtActionResult(ok, if (ok) option.key else "the pick failed: ${option.key}", via)
-    }
-
+    suspend fun artPickForTest(path: String, slot: ArtSlot, index: Int): ArtActionResult = artHooks.artPickForTest(path, slot, index)
     /** The panel's Fetch art for the game [path], with Replace existing art as [replace] (debug builds' adb hook). */
-    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val r = c.fetchGame(via, replace, wide = true)
-        libraryIndex.flushArt()
-        return ArtActionResult(r.status != ItemStatus.ERROR, "${r.status}${r.reason?.let { ": $it" }.orEmpty()}", via)
-    }
-
-    /**
-     * Fetch by console's start for [tag] as the Artwork page runs it (the extra folders' art moves before the queue is
-     * built), then the job is cancelled at once so no request is spent; debug builds' adb hook. [ArtActionResult.detail]
-     * is the queue's size and the phase the job was left in.
-     */
-    suspend fun artBulkForTest(tag: String): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", tag)
-        val phase = c.state.value.phase
-        if (phase == com.nxredux.mobile.scraper.JobPhase.RUNNING || phase == com.nxredux.mobile.scraper.JobPhase.PAUSED) {
-            return ArtActionResult(false, "a fetch job is already $phase", tag)
-        }
-        c.fetchConsole(setOf(tag))?.join()
-        val queued = c.state.value.items.size
-        c.cancel()
-        val left = withTimeoutOrNull(15_000) { c.state.first { it.phase != com.nxredux.mobile.scraper.JobPhase.RUNNING } }
-        return ArtActionResult(left != null, "$queued queued, then ${left?.phase ?: "still running"}", tag)
-    }
-
+    suspend fun artFetchForTest(path: String, replace: Boolean): ArtActionResult = artHooks.artFetchForTest(path, replace)
+    /** Fetch by console's start for [tag], cancelled at once ([ArtTestHooks.artBulkForTest]); debug builds' adb hook. */
+    suspend fun artBulkForTest(tag: String): ArtActionResult = artHooks.artBulkForTest(tag)
     /** The app's marker of the extra folders whose art is moved home, as stored; [clear] empties it first (debug builds' adb hook). */
-    suspend fun artMovedForTest(clear: Boolean): String {
-        if (clear) deps.privateFiles.write(ExtraArtMove.MARKER_FILE, "")
-        return deps.privateFiles.read(ExtraArtMove.MARKER_FILE).orEmpty()
-    }
-
+    suspend fun artMovedForTest(clear: Boolean): String = artHooks.artMovedForTest(clear)
     /** The panel's Delete of the art in [slot] for the game [path] (debug builds' adb hook). */
-    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult {
-        val c = artworkController ?: return ArtActionResult(false, "no artwork controller", path)
-        val via = artPanelPath(path)
-        val ok = c.deleteArt(via, slot)
-        if (ok) libraryIndex.flushArt()
-        return ArtActionResult(ok, if (ok) "deleted" else "the delete failed", via)
-    }
+    suspend fun artDeleteForTest(path: String, slot: ArtSlot): ArtActionResult = artHooks.artDeleteForTest(path, slot)
 
     /**
      * Moves the extra folder games' art and info of [index] home ([ArtworkController.moveExtraArt]) for the extras it
@@ -4426,20 +3419,12 @@ class AppState(
         val c = artworkController ?: return false
         if (index.extras.isEmpty()) return false
         val listed = index.extras.map { it.id }.toSet() - index.offline.toSet()
-        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, extraFolderGames(index)) }
-    }
-
-    /**
-     * Every extra folder game of [index] as the scraper sees it, hidden ones and those of Unassigned (no home console
-     * folder) and of consoles with no emulator included: the art of each is read from its mirror until moved.
-     */
-    private fun extraFolderGames(index: LibraryIndex): List<LibraryGameRef> = index.toSystems().flatMap { s ->
-        val homeFolder = if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName)
-        s.games.filter { it.sourceId != GamePath.HOME }.map { g -> artworkRef(s.tag, g, homeFolder = homeFolder) }
+        return tryOrAny({ false }) { c.moveExtraArt(deps.source, ContentRef(index.home), listed, artLibrary.extraFolderGames(index)) }
     }
 
     /** The artwork controller; null in a build without one (no Tools row, no Fetch art or Change art). */
     private val artworkController: com.nxredux.mobile.scraper.ArtworkController? = deps.artwork?.invoke(artworkHost)
+    private val artHooks = ArtTestHooks(deps, libraryIndex, artworkController)
     /** Game info beside the art (the top screen's details read it); null without a controller or an engine keeping it. */
     private val gameInfoStore: com.nxredux.mobile.scraper.GameInfoStore? = artworkController?.info
 
@@ -4463,12 +3448,12 @@ class AppState(
             host = object : ArtworkScreenHost {
                 override fun showNotice(text: String) = this@AppState.showNotice(text)
                 override fun showTools() = this@AppState.showTools()
-                override fun games(): List<LibraryGameRef> = artworkGames(libraryIndex.snapshot)
+                override fun games(): List<LibraryGameRef> = artLibrary.artworkGames(libraryIndex.snapshot)
                 override fun gamesInputs(): List<Any?> = listOf(libraryIndex.snapshot, hiddenPaths, androidConsole)
                 /** The library's console groups, with the Android games console among them by name (as in Consoles) when shown. */
                 override fun consoles(): List<Pair<String, Set<String>>> {
                     val groups: List<Pair<String, Set<String>>> = systemsCache.filter { !it.unassigned }.groupBy { it.displayName }.map { (name, group) -> name to group.mapTo(LinkedHashSet()) { it.tag } }
-                    val android = shownAndroidConsole() ?: return groups
+                    val android = artLibrary.shownAndroidConsole() ?: return groups
                     val at = groups.indexOfFirst { it.first.lowercase() > android.displayName.lowercase() }.takeIf { it >= 0 } ?: groups.size
                     return groups.toMutableList().apply { add(at, android.displayName to setOf(ANDROID_TAG)) }
                 }
@@ -4763,10 +3748,8 @@ class AppState(
         return true
     }
 
-    /** The Grid body reports its column count (it knows the screen size); the d-pad then steps by tiles, a row at a time. */
-    fun onGridLayout(columns: Int) {
-        gridColumns = columns.coerceAtLeast(0)
-    }
+    /** The Grid body reports its column count ([ListNavigator.onGridLayout]). */
+    fun onGridLayout(columns: Int) = listNav.onGridLayout(columns)
 
     /** The Widgets page reports its grid's [columns]: the d-pad steps by its blocks, a new widget sizes by it. */
     fun onWidgetColumns(columns: Int) {
@@ -4825,44 +3808,8 @@ class AppState(
         return menu.copy(items = widgets.items())
     }
 
-    /** A game list's List, Minimal or vertical stack reports the items one screen shows: LEFT / RIGHT page by them ([pageMove]). */
-    fun onPageRows(rows: Int) {
-        pageRows = rows.coerceAtLeast(0)
-    }
-
-    /**
-     * LEFT / RIGHT on a game list whose d-pad runs up and down (List, Minimal, a vertical Carousel or Backdrop): a page of
-     * [pageRows] up or down, held at the ends, a held key's repeat paging on (NX Redux's game lists).
-     */
-    private fun pageMove(button: NxButton) {
-        val sel = _selection.value
-        val next = ListJumps.page(sel.count, pageRows, sel.index, if (button == NxButton.RIGHT) 1 else -1)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    /**
-     * L1 / R1 on a console's game list, L2 / R2 on the Games tab, every layout: the previous ([step] -1) / next (1)
-     * letter's first game ([ListJumps.letter]), a held key's repeat jumping on. Only a console's list and the Games tab
-     * are in name order: Recently Played, a collection, Hidden and a search's results are not, so there they do nothing.
-     */
-    private fun letterJump(s: Screen.Games, step: Int) {
-        if (s.source !is ListSource.Console && !s.isTab) return
-        val sel = _selection.value
-        val next = ListJumps.letter(s.entries.map { it.shown }, sel.index, step)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
-    private fun tabLetterJump(s: Screen.Systems, step: Int) {
-        if (!tabJumpsByLetter(s)) return
-        val sel = _selection.value
-        val next = ListJumps.letter(s.rows.map(::mainRowName), sel.index, step)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    private fun tabJumpsByLetter(s: Screen.Systems): Boolean =
-        (s.category == MenuCategory.CONSOLES || s.category == MenuCategory.COLLECTIONS || s.category == MenuCategory.TOOLS) &&
-            s.menu == null && s.search == null && s.layoutMenu == null
+    /** A game list reports the items one screen shows ([ListNavigator.onPageRows]). */
+    fun onPageRows(rows: Int) = listNav.onPageRows(rows)
 
     /**
      * Whether shoulder [button] is a jump by letter on the list showing now, nothing open over it: L2 / R2 on a game
@@ -4872,7 +3819,7 @@ class AppState(
         is Screen.Games -> (!s.isTab || button == NxButton.L2 || button == NxButton.R2) &&
             s.contextMenu == null && s.search == null && s.layoutMenu == null && _artNameDraft.value == null &&
             artPanel.value == null && ra.raPanel.value == null && netplay?.page?.value == null
-        is Screen.Systems -> (button == NxButton.L2 || button == NxButton.R2) && tabJumpsByLetter(s)
+        is Screen.Systems -> (button == NxButton.L2 || button == NxButton.R2) && listNav.tabJumpsByLetter(s)
         else -> false
     }
 
@@ -4948,80 +3895,46 @@ class AppState(
         else -> MenuOrientation.HORIZONTAL
     }
 
+    /** The questions and tips drawn over the menu, in the order a press reaches them. */
+    private enum class MenuAsk { ANDROID_GAMES, TIP, UPDATE_CONFIRM, DOWNLOAD_PLAY, UPDATE_POPUP }
+
+    /** The ask showing now (the first in [MenuAsk]'s order when several are); null with none. */
+    private fun openAsk(): MenuAsk? = when {
+        _androidGamesAsk.value != null -> MenuAsk.ANDROID_GAMES
+        asks.firstTip.value != null -> MenuAsk.TIP
+        updates.updateConfirm.value != null -> MenuAsk.UPDATE_CONFIRM
+        asks.downloadPlayAsk.value != null -> MenuAsk.DOWNLOAD_PLAY
+        updates.updatePopupShows() -> MenuAsk.UPDATE_POPUP
+        else -> null
+    }
+
     /**
-     * The d-pad on a laid-out Grid (main menu tab or game list) steps by tiles. Past the first / last tile the main menu
-     * (the Games tab too) switches tab (a fresh press only, never a key [repeat]: a held key stops at the edge); any other
-     * game list stops. False when the screen is not a laid-out Grid (the caller does the List step).
+     * A dialog is over the page: a Problem, a page's message or an ask ([openAsk]). Whatever must not act or ask under a
+     * dialog reads this, so a new dialog is added in one place.
      */
-    private fun gridMove(button: NxButton, repeat: Boolean = false): Boolean {
-        if (gridColumns <= 0 || currentStyle() != MenuStyle.GRID) return false
-        val s = _screen.value
-        if (s !is Screen.Systems && s !is Screen.Games) return false
-        val sel = _selection.value
-        val next = gridStep(sel.index, sel.count, gridColumns, button)
-        if (next == null) {
-            // A pushed tab has no tab to switch to: its Grid wraps LEFT / RIGHT at its ends instead (a fresh press only).
-            if (s.menuPushed) {
-                if (!repeat) { _selection.value = sel.copy(index = if (button == NxButton.RIGHT) 0 else sel.count - 1); refreshResume() }
-                return true
-            }
-            if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
-            return true
+    private fun dialogOpen(): Boolean = _error.value != null || _message.value != null || openAsk() != null
+
+    /** [ask] has the pad: A and B answer it (the Download Play question lights Keep or Hide with LEFT / RIGHT first). */
+    private fun onAskButton(ask: MenuAsk, button: NxButton) {
+        when (ask) {
+            // A Yes, B Not now.
+            MenuAsk.ANDROID_GAMES -> if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
+            // A Got it, B (or its lit Don't show again) never again.
+            MenuAsk.TIP -> if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
+            MenuAsk.UPDATE_CONFIRM -> updates.onUpdateDialogButton(button, ::answerUpdateConfirm)   // About's confirm: A Update, B Cancel
+            MenuAsk.DOWNLOAD_PLAY -> asks.downloadPlayAsk.value?.let { asks.onDownloadPlayAskButton(it, button) }
+            MenuAsk.UPDATE_POPUP -> updates.onUpdateDialogButton(button, ::answerUpdate)   // the update dialog: A Update, B Not now
         }
-        if (repeat && wrapped(button, sel.index, next)) return true   // a held key stops at the edge; a fresh press wraps
-        _selection.value = sel.copy(index = next)
-        refreshResume()
-        return true
     }
 
-    /**
-     * The d-pad on a Carousel row (main menu tab or game list) or a game list's Backdrop row: LEFT / RIGHT step one
-     * item, UP / DOWN do nothing (on the main menu UP reaches the tab row while it shows: the row is its top). A row needs
-     * no layout report, so it works from the first frame. Past the first / last item the main menu (the Games tab too)
-     * switches tab (a fresh press only, never a key [repeat]); any other game list stops. A Vertical one is a stack ([stackMove]). False when the screen is not a row.
-     */
-    private fun rowMove(button: NxButton, repeat: Boolean): Boolean {
-        val style = currentStyle()
-        if (style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP) return false
-        val s = _screen.value
-        if (s !is Screen.Systems && s !is Screen.Games) return false
-        if (orientationOf(s) == MenuOrientation.VERTICAL) return stackMove(s, button, repeat)
-        if (button == NxButton.UP || button == NxButton.DOWN) return true
-        val sel = _selection.value
-        val next = rowStep(sel.index, sel.count, button)
-        if (next == null) { if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1); return true }
-        _selection.value = sel.copy(index = next)
-        refreshResume()
-        return true
-    }
-
-    /**
-     * The d-pad on a Vertical Carousel stack (main menu tab or game list) or a game list's Backdrop stack ([stackStep]):
-     * UP / DOWN step one item; past an end a fresh press wraps (UP on the first to the last, DOWN on the last to the
-     * first), a held key's [repeat] stops there, as the List. UP reaches the tab row only from an empty main menu stack. LEFT / RIGHT: on the main menu
-     * (the Games tab too) a fresh press switches tab (never a key [repeat]); any other game list pages ([pageMove]). False for any other button.
-     */
-    private fun stackMove(s: Screen, button: NxButton, repeat: Boolean): Boolean {
-        when (button) {
-            NxButton.LEFT, NxButton.RIGHT -> {
-                when {
-                    s.isMainMenu -> if (!repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
-                    s is Screen.Games -> pageMove(button)   // a game list's stack pages, as its List
-                    else -> Unit
-                }
-                return true
-            }
-            NxButton.UP, NxButton.DOWN -> {
-                val sel = _selection.value
-                val next = stackStep(sel.index, sel.count, button, fresh = !repeat)   // only an empty stack's UP is null: it stays
-                if (next == null) return true
-                if (next != sel.index) {
-                    _selection.value = sel.copy(index = next)
-                    refreshResume()
-                }
-                return true
-            }
-            else -> return false
+    /** Back on [ask]: its no. */
+    private fun dismissAsk(ask: MenuAsk) {
+        when (ask) {
+            MenuAsk.ANDROID_GAMES -> answerAndroidGames(false)   // Not now
+            MenuAsk.TIP -> answerTip(hide = true)   // Don't show again
+            MenuAsk.UPDATE_CONFIRM -> answerUpdateConfirm(false)   // Cancel
+            MenuAsk.DOWNLOAD_PLAY -> dismissDownloadPlayAsk()   // asked again next visit
+            MenuAsk.UPDATE_POPUP -> answerUpdate(false)   // Not now
         }
     }
 
@@ -5043,17 +3956,7 @@ class AppState(
         if (controlBindings.capturingShortcut.value != null) { if (button == NxButton.B) controlBindings.cancelCapture(); return }
         if (_error.value != null) { if (button == NxButton.A || button == NxButton.B) dismissError(); return }
         if (_message.value != null) { if (button == NxButton.A || button == NxButton.B) dismissMessage(); return }
-        if (_androidGamesAsk.value != null) {   // the Android games question: A Yes, B Not now
-            if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
-            return
-        }
-        if (_firstTip.value != null) {   // a first-launch tip: A Got it, B (or its lit Don't show again) never again
-            if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
-            return
-        }
-        if (_updateConfirm.value != null) { onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
-        _downloadPlayAsk.value?.let { onDownloadPlayAskButton(it, button); return }
-        if (updatePopupShows()) { onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
+        openAsk()?.let { onAskButton(it, button); return }
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
         if (!answering && keyboard.entry.value != null) button = keyboard.press(button, repeat) ?: return
@@ -5090,12 +3993,12 @@ class AppState(
         if (isKidsScreen(_screen.value)) return kidsUi.onKidsButton(_screen.value, button)
         (_screen.value as? Screen.KidsSetup)?.let { kidsUi.onKidsSetupButton(it, button); return }
         (_screen.value as? Screen.KidsDayEdit)?.let { kidsUi.onKidsDayButton(it, button); return }
-        _screen.value.takeIf { it is Screen.Settings || it is Screen.SettingsMenu }?.let { onSettingsButton(it, button); return }
+        _screen.value.takeIf { it is Screen.Settings || it is Screen.SettingsMenu }?.let { settingsUi.onSettingsButton(it, button); return }
         (_screen.value as? Screen.ToolApps)?.takeIf { it.menu == null }?.let { androidApps.onToolAppsButton(button); return }
         _screen.value.contextMenu?.let { contextMenus.onMenuButton(it, button); return }
         (_screen.value as? Screen.Systems)?.let { s ->
-            s.search?.let { onSearchButton(s, it, button); return }
-            s.layoutMenu?.let { onLayoutMenuButton(it, button); return }
+            s.search?.let { search.onSearchButton(s, it, button); return }
+            s.layoutMenu?.let { layoutPanel.onLayoutMenuButton(it, button); return }
             _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }
             // Home's Details panel takes every press while open, as a game list's: B or X (a tap outside) closes it.
@@ -5106,8 +4009,8 @@ class AppState(
             }
         }
         (_screen.value as? Screen.Games)?.let { s ->
-            s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
-            s.layoutMenu?.let { onLayoutMenuButton(it, button); return }
+            s.search?.let { if (s.isTab) search.onSearchButton(s, it, button) else search.onListSearchButton(s, it, button); return }   // the tab's is START's
+            s.layoutMenu?.let { layoutPanel.onLayoutMenuButton(it, button); return }
             _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
             ra.raPanel.value?.let { ra.onRaPanelButton(it, button); return }
@@ -5144,15 +4047,15 @@ class AppState(
             // A List: UP on the first row wraps to the last, DOWN on the last to the first, on the main menu too (an
             // empty tab's UP does nothing). On the launcher's lists (the main menu's and the game lists) a held
             // key's repeat stops at the end instead of wrapping.
-            NxButton.UP -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) {
+            NxButton.UP -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) {
                 if (_screen.value !is Screen.Systems || _selection.value.count > 0) { _selection.value = _selection.value.up(wrap = !repeat || !launcherList()); refreshResume() }
             }
-            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
+            NxButton.DOWN -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
             // The main menu (the Games tab too): LEFT / RIGHT are L1 / R1 (a Grid or row switches only past its ends), on a
             // fresh press only: a held key's repeats never switch tabs. Any other List or Minimal game list pages ([pageMove]).
-            NxButton.LEFT, NxButton.RIGHT -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) when {
+            NxButton.LEFT, NxButton.RIGHT -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) when {
                 _screen.value.isMainMenu -> if (!repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)
-                _screen.value is Screen.Games -> pageMove(button)   // a List or Minimal game list pages
+                _screen.value is Screen.Games -> listNav.pageMove(button)   // a List or Minimal game list pages
                 else -> Unit
             }
             NxButton.A -> openSelected()
@@ -5169,14 +4072,14 @@ class AppState(
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (a held one's repeats never get here); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {
-                is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
+                is Screen.Games -> if (!s.isTab) listNav.letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
             // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a
             // console list's jump too); nothing on Home.
             NxButton.L2, NxButton.R2 -> when (val s = _screen.value) {
-                is Screen.Games -> letterJump(s, if (button == NxButton.R2) 1 else -1)
-                is Screen.Systems -> tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Games -> listNav.letterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Systems -> listNav.tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
                 else -> Unit
             }
             else -> Unit
@@ -5285,16 +4188,13 @@ class AppState(
         if (_launchCover.value != null) { dropShortcut(); endLaunchCover(); return true }   // a game already handed over still starts
         if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
+        if (_error.value != null) { dismissError(); return true }   // likewise a Problem dialog, drawn under a message
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays
         if (emulatorSettings.cancelMapping()) return true   // likewise a Button Mapping wait
         if (emulatorSettings.cancelBind()) return true   // likewise an emulator page's Turbo bind row
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
-        if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
-        if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
-        if (_updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
-        if (_downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
-        if (updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
+        openAsk()?.let { dismissAsk(it); return true }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
         if (loader.cancel()) return true   // likewise a screen load (the overlay): the screen underneath stays
@@ -5364,8 +4264,8 @@ class AppState(
                 when {
                     !onboardingUi.inFirstSetup() -> skipFirstExtra()
                     page != null -> { _screen.value = page; _selection.value = ListSelection(0, folderSummaryRows(page).size) }   // back to the home page
-                    onboardingUi.mediaHomeTaken -> backPastMediaHome()
-                    else -> showPickFolderScreen()
+                    onboardingUi.mediaHomeTaken -> onboardingUi.backPastMediaHome()
+                    else -> onboardingUi.showPickFolderScreen()
                 }
                 true
             }
@@ -5383,8 +4283,8 @@ class AppState(
                 when {
                     s.confirmMove -> _screen.value = s.copy(confirmMove = false)   // the move's confirmation closes first
                     s.progress != null -> folders.cancelMove()
-                    s.extraId == Recents.HOME && onboardingUi.mediaHomeTaken -> backPastMediaHome()
-                    s.extraId == Recents.HOME -> { folders.homePage = null; showPickFolderScreen() }
+                    s.extraId == Recents.HOME && onboardingUi.mediaHomeTaken -> onboardingUi.backPastMediaHome()
+                    s.extraId == Recents.HOME -> { folders.homePage = null; onboardingUi.showPickFolderScreen() }
                     else -> showAddFirstExtra()
                 }
                 true
@@ -5509,80 +4409,12 @@ class AppState(
         _androidGamesAsk.value = ask
     }
 
-    /**
-     * The update dialog may show over [screen]: the main menu with no context menu, the Android games question or a Problem
-     * over it (nor, on the Games tab, a panel: [updatePopup] waits on [_panelOpen] too).
-     */
-    private fun updatePopupFits(ask: AndroidGamesAsk?, error: String?, screen: Screen): Boolean =
-        ask == null && error == null && screen.isMainMenu && screen.contextMenu == null
-
-    /** The update dialog is drawn and still fits what shows now (so a press is its answer). */
-    private fun updatePopupShows(): Boolean =
-        updatePopup.value != null && updatePopupFits(_androidGamesAsk.value, _error.value, _screen.value)
-
-    /** An update dialog's pad: A answers yes, B no (its long notes scroll as any dialog's text, [DialogFocus]). */
-    private fun onUpdateDialogButton(button: NxButton, answer: (Boolean) -> Unit) {
-        when (button) {
-            NxButton.A -> answer(true)
-            NxButton.B -> answer(false)
-            else -> Unit
-        }
-    }
-
-    /**
-     * Update ([yes]) or Not now to the update dialog: Update downloads the release (its progress on About's row and in the
-     * notification), Not now silences that version. Ignored in the dialog's first [ANDROID_ASK_GUARD_MILLIS], as the Android
-     * games question is.
-     */
-    fun answerUpdate(yes: Boolean) {
-        val u = deps.updater ?: return
-        if (!updatePopupShows() || updateAskGuard?.isActive == true) return
-        if (yes) u.update() else u.notNow()
-    }
-
-    /** About's confirm: Update downloads (the controller ignores it if the release is no longer on offer); Cancel just closes it. */
-    fun answerUpdateConfirm(yes: Boolean) {
-        if (_updateConfirm.value == null || updateAskGuard?.isActive == true) return
-        _updateConfirm.value = null
-        if (yes) deps.updater?.update()
-    }
-
-    /** Opens About's confirm for [release], guarded as the popup is: the A that opened it can't also answer it. */
-    private fun confirmUpdate(release: AppRelease) {
-        _updateConfirm.value = release
-        updateAskGuard?.cancel()
-        updateAskGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-    }
-
-    /**
-     * The host is going away (its activity destroyed): the process-wide updater stops asking it, unless a newer instance
-     * took over. With no host, an install waits as off the main menu ("Ready to install") until a menu shows again.
-     */
-    fun releaseUpdater() {
-        val u = deps.updater ?: return
-        if (u.hostBusy === updateHost) u.hostBusy = { "" }
-    }
-
-    /**
-     * What the host holds an install for: the Netplay sheet; "" off the main menu (a game list may be about to launch); null
-     * when free, the Games tab included (it is the menu, as Home is, where A launches too).
-     */
-    private fun updateHostBusy(): String? = when {
-        netplay?.page?.value != null -> "Close Netplay to install"
-        !_screen.value.isMainMenu -> ""
-        else -> null
-    }
-
-    /** A on About's update row: Check for updates (also after a failed check), Update to after one found a release, Ready to install installs; nothing while busy. */
-    private fun appUpdateRowA(u: UpdateController) {
-        when (val s = u.state.value) {
-            UpdateState.Idle, is UpdateState.UpToDate -> u.checkNow()
-            is UpdateState.Failed -> if (s.release == null) u.checkNow() else confirmUpdate(s.release)
-            is UpdateState.Available -> confirmUpdate(s.release)
-            is UpdateState.Waiting -> u.installNow()
-            else -> Unit
-        }
-    }
+    /** Update or Not now to the update dialog ([UpdatePromptController.answerUpdate]). */
+    fun answerUpdate(yes: Boolean) = updates.answerUpdate(yes)
+    /** About's confirm: Update or Cancel ([UpdatePromptController.answerUpdateConfirm]). */
+    fun answerUpdateConfirm(yes: Boolean) = updates.answerUpdateConfirm(yes)
+    /** The host is going away: the process-wide updater stops asking it ([UpdatePromptController.releaseUpdater]). */
+    fun releaseUpdater() = updates.releaseUpdater()
 
     /**
      * First setup after its ROM folder steps: with a launcher, an unanswered question and a detected game, the Android
@@ -5678,59 +4510,133 @@ class AppState(
     fun kidsDayRow(index: Int) = kidsUi.kidsDayRow(index)
     fun kidsDaySetting(event: NxSettingEvent) = kidsUi.kidsDaySetting(event)
 
-    /**
-     * Shows the first-launch tip the screen calls for, if it is due ([FirstTip]): the main menu's on a main menu tab, then a
-     * game list's on a game list or the Games tab. Each once a launch, until its Don't show again; never over another
-     * dialog, a context menu, a prompt or a panel, nor while first setup or Kids Mode has the screen.
-     */
-    private fun maybeShowTip() {
-        if (_firstTip.value != null || onboardingUi.firstSetup || loader.active || kidsUi.kidsLocked) return
-        if (_androidGamesAsk.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return
-        if (netplay?.page?.value != null) return
-        val s = _screen.value
-        val free = s.contextMenu == null && when (s) {
-            is Screen.Systems -> s.isMainMenu && s.search == null && s.layoutMenu == null
-            is Screen.Games -> s.search == null && s.layoutMenu == null && !_panelOpen.value
-            else -> false
-        }
-        if (!free) return
-        fun due(t: FirstTip) = t !in tipsShown && !when (t) {
-            FirstTip.MAIN_MENU -> deps.settings.mainMenuTipHidden
-            FirstTip.GAME_LIST -> deps.settings.gameListTipHidden
-        }
-        val tip = when {
-            s.isMainMenu && due(FirstTip.MAIN_MENU) -> FirstTip.MAIN_MENU
-            s is Screen.Games && due(FirstTip.GAME_LIST) -> FirstTip.GAME_LIST
-            else -> return
-        }
-        tipsShown += tip
-        tipGuard?.cancel()
-        tipGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-        _firstTip.value = tip
-    }
-
-    /** The tip's answer: Got it closes it until the next launch; [hide] (Don't show again) never shows it again. */
-    fun answerTip(hide: Boolean) {
-        if (tipGuard?.isActive == true) return
-        val tip = _firstTip.value ?: return
-        if (hide) when (tip) {
-            FirstTip.MAIN_MENU -> deps.settings.mainMenuTipHidden = true
-            FirstTip.GAME_LIST -> deps.settings.gameListTipHidden = true
-        }
-        _firstTip.value = null
-        maybeShowTip()   // the Games tab: its own tip next
-    }
-
     init {
-        // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
+        // Last in the class: the scope may run a collector up to its first suspension right here, during construction, so
+        // every property the collectors below read is set by now.
+        switcher.restoreReturn()
+        updates.start()
+        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
+        // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
+        // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
+        scope.launch {
+            recents.written.collect {
+                refreshMainRows()
+                refreshGameInfo()   // a game was just played
+                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
+            }
+        }
+        // The Details panel follows the game list's selection, and closes off the game list.
+        scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
+        // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
+        scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
+        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
+        scope.launch {
+            ra.detailsRa.collect { r ->
+                topScreen.onDetailsRa(r)
+            }
+        }
+        scope.launch {
+            _screen.collect {
+                topScreen.followTopDetails()
+                topScreen.followTopStats()
+                topScreen.followGameMeta()
+                // The Details and Art panels follow their own page (a game list, or Home); another page closes them.
+                val page = panelPage(it)
+                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
+                lastPanelPage = page
+                val artHost = artPanelHost(it)
+                if (artHost == null || (lastArtHost != null && artHost != lastArtHost)) closeArtPanel()
+                lastArtHost = artHost
+            }
+        }
+        deps.achievements?.let { c ->
+            scope.launch {
+                var wasBusy = false
+                c.state.collect { s ->
+                    // A job (Download all, a sync, sign-in, sign-out, a reset) just ended: the menus' achievement info
+                    // reads the cache again, so a game list shows the new progress without a game played first; the
+                    // Achievements snapshot too.
+                    val busy = s !is RaState.Idle
+                    if (wasBusy && !busy) { refreshGameInfo(); ra.raDataChanged() }
+                    wasBusy = busy
+                    when (_screen.value) {
+                        // Busy shows no rows; back to idle it lands on the row that started the job. The settings page's rows follow.
+                        is Screen.RetroAchievements, is Screen.RaSettings -> ra.onRaState(s, c)
+                        is Screen.Onboarding -> if (s is RaState.Idle) onboardingUi.onRaIdleOnboarding(s.status)   // onboarding's sign-in ended
+                        else -> Unit
+                    }
+                }
+            }
+            // The download's progress: its page's rows come and go (a finished game leaves), the RetroAchievements page gains its row.
+            scope.launch {
+                c.download.collect { d ->
+                    when (_screen.value) {
+                        is Screen.RaDownload -> _selection.value = _selection.value.clampedTo(d?.items?.size ?: 0)
+                        is Screen.RetroAchievements -> _selection.value = _selection.value.clampedTo(raRows(c.state.value, d).size)
+                        else -> Unit
+                    }
+                }
+            }
+            scope.launch {
+                c.messages.collect { m ->
+                    when (m) {
+                        is RaMessage.Notice -> showNotice(m.text)
+                        is RaMessage.Failure -> _error.value = m.text
+                    }
+                }
+            }
+        }
+        deps.cheatDb?.let { c ->
+            scope.launch {
+                c.state.collect { s ->
+                    when (_screen.value) {
+                        is Screen.CheatDb -> _selection.value = _selection.value.clampedTo(cheatDbRows(s).size)
+                        else -> Unit
+                    }
+                }
+            }
+            scope.launch {
+                c.messages.collect { m ->
+                    when (m) {
+                        is CheatDbMessage.Notice -> showNotice(m.text)
+                        is CheatDbMessage.Failure -> _error.value = m.text
+                    }
+                }
+            }
+        }
+        deps.deviceSync?.let { c ->
+            scope.launch { c.notices.collect { showNotice(it) } }
+            // Files arrived (saves, states, their pictures): Continue's resume point and slot picture are read again. Game
+            // info files may be among them: a cached absence would have the top screen fetch one and write over it.
+            scope.launch { c.received.collect { gameInfoStore?.forgetCached(); topScreen.forgetGameMeta(); refreshMainRows() } }
+            // Collections changed (merged by this phone's writer, or pushed by a peer phone into its home `Collections/`): a
+            // store copy takes in a daemon-written home file, then the tab is listed again and those counts redone.
+            scope.launch {
+                c.collectionsArrived.collect { synced ->
+                    synced.received.forEach { collections.storeFollowsHome(it) }
+                    collectionCounter.refreshCollectionNames()
+                    (synced.written + synced.received).forEach { collectionCounter.invalidateCollectionCounts(it) }
+                    refreshMainRows()
+                }
+            }
+            // ROM files arrived: the main menu with nothing over it (the Games tab too) rescans at once; anywhere else (the
+            // tool itself) waits until it is left.
+            scope.launch { c.romsArrived.collect { if (menuFree(_screen.value)) rescan() else { romsPending = true; libraryDirty = true } } }
+            // Pending ROMs scan as soon as the main menu shows again with nothing over it, however the user got there: B on the tool,
+            // Home, Back from a list the sync ended under, the end of a Loading the sync ended during. B on the tool and
+            // leaving setup's sync step take them first themselves.
+            scope.launch {
+                combine(_screen, _panelOpen) { s, _ -> s }.collect { s -> if (romsPending && menuFree(s)) { romsPending = false; rescan() } }
+            }
+        }
         kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) scope.launch { syncPhoneShortcuts() } } } }
         // The first-launch tips follow the screen (and a panel closing over it).
-        scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { maybeShowTip() } }
+        scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { asks.maybeShowTip() } }
     }
 }
 
 /** [AppSettings.onboardingStep] while first setup's folder steps are under way (no [OnboardingStep] has this name). */
-private const val FOLDER_STEPS = "FOLDERS"
+internal const val FOLDER_STEPS = "FOLDERS"
 
 /** Settings' Saves note and the library's notice until the one-time move is done. */
 internal const val SAVES_STILL_INSIDE = "Saves are still stored inside the app until your home folder is available."

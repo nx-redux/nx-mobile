@@ -25,6 +25,9 @@ import com.nxredux.mobile.ui.nx.padA
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.nxredux.mobile.settings.PlayerName
+import com.nxredux.mobile.shortcuts.ShortcutAction
+import com.nxredux.mobile.shortcuts.ShortcutBinding
 
 /**
  * What Settings' pages need from [AppState]: the menu row to come back to, leaving a page, and what a reset touches
@@ -48,6 +51,10 @@ internal interface SettingsHost {
     fun clearShortcuts()
     fun resetTurbo()
     fun resetSystemButtons()
+    /** Removes the extra ROM folder [extra] (its confirm's A). */
+    fun removeExtra(extra: ExtraFolder)
+    /** A Shortcuts bind row's binding; null: back to None. */
+    fun setShortcut(action: ShortcutAction, binding: ShortcutBinding?)
 }
 
 /**
@@ -466,6 +473,69 @@ internal class SettingsController(
         if (_chooser.value != null) { closeChooser(); return true }
         if (_settingInfo.value != null) { closeSettingInfo(); return true }
         return false
+    }
+
+    /** Settings sections and the section menu: UP/DOWN move, A opens or acts, B goes back. */
+    fun onSettingsButton(s: Screen, button: NxButton) {
+        (s as? Screen.Settings)?.takeIf { it.nameDraft != null }?.let { page ->
+            when (button) {
+                // An emptied name goes back to the device's; the device's own name left as it was shown is not saved, so
+                // the name keeps following the device.
+                NxButton.A -> {
+                    val typed = PlayerName.clean(page.nameDraft)
+                    if (typed != PlayerName.resolve(deps.settings.playerName, deps.deviceName())) deps.settings.playerName = typed
+                    screen.value = page.copy(nameDraft = null)
+                    refreshSettings()
+                }
+                NxButton.B -> screen.value = page.copy(nameDraft = null)
+                else -> Unit
+            }
+            return
+        }
+        (s as? Screen.Settings)?.takeIf { it.confirmReset }?.let { page ->
+            when (button) {
+                NxButton.A -> { screen.value = page.copy(confirmReset = false); runSettingsReset(page) }
+                NxButton.B -> screen.value = page.copy(confirmReset = false)
+                else -> Unit
+            }
+            return
+        }
+        (s as? Screen.Settings)?.confirmDriver?.let { driver ->
+            when (button) {
+                NxButton.A -> content.removeGpuDriver(driver)
+                NxButton.B -> screen.value = s.copy(confirmDriver = null)
+                else -> Unit
+            }
+            return
+        }
+        (s as? Screen.Settings)?.confirmRemove?.let { extra ->
+            when (button) {
+                NxButton.A -> host.removeExtra(extra)
+                NxButton.B -> refreshSettings()
+                else -> Unit
+            }
+            return
+        }
+        when (button) {
+            // Past System's group labels and gaps.
+            NxButton.UP, NxButton.DOWN -> selection.value = if (s is Screen.Settings) settingsStep(s.rows, selection.value, if (button == NxButton.UP) -1 else 1)
+                else if (button == NxButton.UP) selection.value.up() else selection.value.down()
+            NxButton.A -> host.openSelected()
+            NxButton.B -> host.back()
+            NxButton.X -> (s as? Screen.Settings)?.rows?.getOrNull(selection.value.index)?.let { row ->
+                if (row.kind == SettingsKind.SHORTCUT_BIND) row.shortcut?.let { host.setShortcut(it, null) }   // back to None
+                else if (selectedSettingShowsInfo()) showSettingInfo(selection.value.index)
+            }
+            // A value row being changed ([onRowEditButton], after A) steps on LEFT/RIGHT; a default emulator steps through
+            // its console's tags.
+            NxButton.LEFT, NxButton.RIGHT -> if (s is Screen.SettingsMenu) {
+                // Two panes: RIGHT on a category moves into its page, like A. One page has no pane to go to.
+                if (settingsSplit && button == NxButton.RIGHT) host.openSelected()
+            } else (s as? Screen.Settings)?.rows?.getOrNull(selection.value.index)?.let { row ->
+                if (row.enabled) content.settingValue(row)?.change(if (button == NxButton.LEFT) -1 else 1)   // a dimmed row (one tag) stays
+            }
+            else -> Unit
+        }
     }
 }
 

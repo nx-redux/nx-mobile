@@ -376,3 +376,16 @@ internal fun launchShowsWait(fromShortcut: Boolean, netplay: Boolean): Boolean =
 
 /** The launch error for a game whose file [fileName] is not where the library has it. */
 internal fun goneText(fileName: String): String = "Could not find $fileName. If it was moved or deleted, use Rescan in Settings → Library."
+
+/**
+ * A Minimal page's folder open: the other names fade out over [MINIMAL_LEAVE_MS] and its list opens then; the opening
+ * clears this long after. A game or a tool opens at once instead.
+ */
+internal const val MINIMAL_LEAVE_MS = 120L
+
+/**
+ * A Minimal page's folder being opened ([AppState.minimalOpening]): the page it is on ([page]: a tab's [MenuCategory], a
+ * game list's [ListSource]; only that page draws it) and the row's [index]; the other names fade before its list comes in.
+ * A game's or a tool's open is not one: nothing on the page moves or fades.
+ */
+data class MinimalOpening(val page: Any, val index: Int)
