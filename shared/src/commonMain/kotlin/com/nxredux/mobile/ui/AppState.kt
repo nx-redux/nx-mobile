@@ -4188,6 +4188,7 @@ class AppState(
         if (_launchCover.value != null) { dropShortcut(); endLaunchCover(); return true }   // a game already handed over still starts
         if (homeTab.toolsSheet.value != null) { homeTab.closeToolsSheet(); return true }   // the Pinned tools sheet: Back closes it
         if (_message.value != null) { dismissMessage(); return true }   // a page's message dialog: Back closes it, the page stays
+        if (_error.value != null) { dismissError(); return true }   // likewise a Problem dialog, drawn under a message
         if (settingsUi.closePopup()) return true   // a touch chooser or a Settings row's info popup: Back closes it
         if (controlBindings.capturingShortcut.value != null) { controlBindings.cancelCapture(); return true }   // press to bind: Back cancels it, the page stays
         if (emulatorSettings.cancelMapping()) return true   // likewise a Button Mapping wait
