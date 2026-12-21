@@ -637,93 +637,42 @@ class ScrapeEngine(
         val ex = extras()
         /** The engine's folder before this game's writes ([indexArt] tells the home tree's files from an extra's own). */
         val before = disk.artOnDisk(ref, target, ls)
-        val onDisk = ArtHave.of(before)
-        var needBox = replace || !ref.have.box
-        var needShot = replace || !ref.have.screenshot
-        // The extras: without Replace only when the index and the disk have none.
-        var want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
-        var wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
-        // SteamGridDB's kinds (square, landscape, portrait, hero) a source here offers ([RIDE_ALONG]); without Replace, not one
-        // already on file or that SteamGridDB said it has none of for this game.
-        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k ->
-            ex.fetches(k) && known.any { k in it.slots } && (replace || (ref.art.of(k) == null && before.of(k) == null))
-        }
-        if (!replace && !wide && wantRide.isNotEmpty()) info?.let { wantRide -= it.sgdbNone(ref) }
+        val mixOn = ex.mix && pixels != null
+        val g = romWants(ref, known, replace, wide, ex, before, mixOn)
         // A kind switched off is not asked for even as a Change art choice: its tab is hidden, and each costs SteamGridDB
         // a request of its own.
         val optionSlots = OPTION_SLOTS.filterTo(HashSet()) { ex.fetches(it) }
-        if (!replace) {
-            if (onDisk.box) needBox = false
-            if (onDisk.screenshot) needShot = false
-        }
-        /**
-         * A picked slot is only changed by another pick or Reset artwork. With the 2D box picked the game has its box;
-         * under Replace a 3D box is still fetched beside it ([want3d], never counted), as the 3D box is its own slot.
-         */
-        var want3d = false
-        /** The mix is still wanted: set below, cleared once a source's mix is written or the mix is picked. */
-        var wantMix = false
-        var picks = picked(ref.gamePath)
-        fun applyPicks(p: Set<ArtSlot>) {
-            if (ArtSlot.SCREENSHOT in p) needShot = false
-            if (ArtSlot.BOX_3D in p) { needBox = false; want3d = false }
-            if (ArtSlot.BOX_2D in p) {
-                if (needBox) { needBox = false; want3d = replace && ArtSlot.BOX_3D !in p }
-                want2d = false
-            }
-            if (ArtSlot.WHEEL in p) wantWheel = false
-            if (ArtSlot.MIX in p) wantMix = false
-            wantRide -= p
-        }
-        applyPicks(picks)
         /** The picks at the game's start: a pick made since has changed the folder under this run's listings. */
-        val picksAtStart = picks
-        val mixOn = ex.mix && pixels != null
-        // A missing mix (any under Replace), only for a game with a screenshot or a box to make it from, had or fetched
-        // here.
-        wantMix = mixOn && ArtSlot.MIX !in picks && (replace || !(ref.have.mix || onDisk.mix)) &&
-            (ref.have.mixInput || onDisk.mixInput || needBox || needShot)
+        val picksAtStart = g.picks
         /** A source's mix was written for this game (never rebuilt by the app). */
         var mixFetched = false
         // A game lacking only SteamGridDB's kinds asks SteamGridDB for them alone (the ride-along pass below): no other
         // source, and no optional extra it would not be fetched for.
-        val sgdbOnly = !replace && !wide && !needBox && !needShot && !wantMix
-        if (sgdbOnly && wantRide.isEmpty()) {
+        val sgdbOnly = !replace && !wide && !g.needBox && !g.needShot && !g.wantMix
+        if (sgdbOnly && g.wantRide.isEmpty()) {
             withContext(NonCancellable) { onArt(ref.gamePath, indexArt(ref, before, before)) }
             return ItemStatus.SKIPPED to HAS_ART
         }
-        if (sgdbOnly) { want2d = false; wantWheel = false }
-        var wantedCount = listOf(needBox, needShot).count { it }
-        var got = 0
-        var offered = false
+        if (sgdbOnly) { g.want2d = false; g.wantWheel = false }
+        g.wantedCount = listOf(g.needBox, g.needShot).count { it }
         var attempted = false
         var storageFailed = false
         var notified = false
-        var asked = 0
-        var stoppedHere = 0
-        /** Relevant sources already stopped for this job before this game (not asked). */
-        var stoppedBefore = 0
-        /** The slots written for this game, by the folder written ([fileSlot]). */
-        val wrote = HashSet<ArtSlot>()
         /** The fitted images written for this game, by the folder written (the mix's inputs: never read back from disk). */
         val fresh = HashMap<ArtSlot, ByteArray>()
-        /** No real screenshot: landscape art stands in for it. */
-        var standInOnly = false
-        /** The sources that wrote a file for this game, in order (the Done reason). */
-        val writers = LinkedHashSet<String>()
         /**
          * The user's picks read again right before a write (a pick made while this game is fetched): a slot picked since
-         * the check above is no longer wanted, as for a game picked before ([applyPicks]; a counted kind leaves the
-         * count). [hits] less those whose file slot is picked now.
+         * the check above is no longer wanted, as for a game picked before ([RomFetch.applyPicks]; a counted kind leaves
+         * the count). [hits] less those whose file slot is picked now.
          */
         suspend fun pickedSince(hits: List<ArtHit>): List<ArtHit> {
             if (hits.isEmpty()) return hits
             val now = picked(ref.gamePath)
-            if (now != picks) {
-                val counted = listOf(needBox, needShot).count { it }
-                applyPicks(now)
-                wantedCount -= counted - listOf(needBox, needShot).count { it }
-                picks = now
+            if (now != g.picks) {
+                val counted = listOf(g.needBox, g.needShot).count { it }
+                g.applyPicks(now)
+                g.wantedCount -= counted - listOf(g.needBox, g.needShot).count { it }
+                g.picks = now
             }
             return hits.filter { it.slot.fileSlot !in now }
         }
@@ -743,7 +692,7 @@ class ScrapeEngine(
                     disk.writeSlot(target, hit.slot, fitted, hit.origin, replace, ls)
                 }
                 if (written) {
-                    wrote += hit.slot.fileSlot; fresh[hit.slot.fileSlot] = fitted.bytes; return hit.slot
+                    g.wrote += hit.slot.fileSlot; fresh[hit.slot.fileSlot] = fitted.bytes; return hit.slot
                 }
                 storageFailed = true
                 return null
@@ -760,18 +709,16 @@ class ScrapeEngine(
         val askedSlots = HashMap<String, Set<ArtSlot>>()
         /** Per source, the hits of ride-along kinds its usual-flow call carried only for the wide pass, not yet written. */
         val wideRides = HashMap<String, List<ArtHit>>()
-        /** A source offered a SteamGridDB kind in the ride-along pass. */
-        var rideOffered = false
         try {
             for (src in known) {
                 val lacked = buildSet {
-                    if (needBox) addAll(src.slots intersect BOX_SLOTS)
-                    if (want3d && ArtSlot.BOX_3D in src.slots) add(ArtSlot.BOX_3D)
-                    if (want2d) addAll(src.slots intersect BOX_2D_SLOTS)
-                    if (needShot && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
-                    if (wantWheel && ArtSlot.WHEEL in src.slots) add(ArtSlot.WHEEL)
-                    if (wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
-                    if (isNotEmpty()) addAll(wantRide intersect src.slots)
+                    if (g.needBox) addAll(src.slots intersect BOX_SLOTS)
+                    if (g.want3d && ArtSlot.BOX_3D in src.slots) add(ArtSlot.BOX_3D)
+                    if (g.want2d) addAll(src.slots intersect BOX_2D_SLOTS)
+                    if (g.needShot && ArtSlot.SCREENSHOT in src.slots) add(ArtSlot.SCREENSHOT)
+                    if (g.wantWheel && ArtSlot.WHEEL in src.slots) add(ArtSlot.WHEEL)
+                    if (g.wantMix && ArtSlot.MIX in src.slots) add(ArtSlot.MIX)
+                    if (isNotEmpty()) addAll(g.wantRide intersect src.slots)
                 }
                 // The wide pass's slots ride on this call (a second lookup could cost another request), as do every
                 // option kind of a source whose one answer carries them all: their hits are only recorded, the writes
@@ -786,52 +733,52 @@ class ScrapeEngine(
                 if (wanted.isEmpty()) continue
                 val usual = lacked intersect wanted
                 val counts = usual.isNotEmpty()
-                if (src.id in stopped) { if (counts) stoppedBefore++; continue }
-                if (counts) asked++
-                val hits = try { ask(src, wanted) } catch (e: SourceStop) { stop(src, e); if (counts) stoppedHere++; continue }
+                if (src.id in stopped) { if (counts) g.stoppedBefore++; continue }
+                if (counts) g.asked++
+                val hits = try { ask(src, wanted) } catch (e: SourceStop) { stop(src, e); if (counts) g.stoppedHere++; continue }
                 askedSlots[src.id] = wanted   // only once answered: a stop here leaves the wide pass to find it stopped
-                hits.filter { it.slot in wantRide && it.slot !in usual }.takeIf { it.isNotEmpty() }?.let { wideRides[src.id] = it }
+                hits.filter { it.slot in g.wantRide && it.slot !in usual }.takeIf { it.isNotEmpty() }?.let { wideRides[src.id] = it }
                 if (hits.isEmpty()) continue
                 record(hits)
                 if (hits.none { it.slot in usual }) continue
-                offered = true
+                g.offered = true
                 if (!notified) { notified = true; downloading() }
                 // With the 2D box as its own download, the box here is the 3D one; the 2D one (a 2D box, else a grid) follows.
-                val boxHits = if (want2d) hits.filter { it.slot == ArtSlot.BOX_3D } else hits.filter { it.slot in BOX_SLOTS }
+                val boxHits = if (g.want2d) hits.filter { it.slot == ArtSlot.BOX_3D } else hits.filter { it.slot in BOX_SLOTS }
                 // A box pick made meanwhile ([pickedSince]) may have taken the box out of the count already.
-                if (needBox) firstWritten(boxHits)?.let { slot ->
-                    if (needBox) { needBox = false; got++ }
-                    writers += src.shortLabel
-                    if (replace) disk.removeStaleHigherBoxes(target, slot.fileSlot, wrote, picks, ls)
+                if (g.needBox) firstWritten(boxHits)?.let { slot ->
+                    if (g.needBox) { g.needBox = false; g.got++ }
+                    g.writers += src.shortLabel
+                    if (replace) disk.removeStaleHigherBoxes(target, slot.fileSlot, g.wrote, g.picks, ls)
                 }
                 // The 2D box picked: the 3D box beside it under Replace (nothing above it to remove).
-                if (!storageFailed && want3d) firstWritten(hits.filter { it.slot == ArtSlot.BOX_3D })?.let { want3d = false; writers += src.shortLabel }
-                if (!storageFailed && want2d) firstWritten(BOX_2D_SLOTS.flatMap { k -> hits.filter { it.slot == k } })?.let {
-                    want2d = false; writers += src.shortLabel
-                    if (needBox) { needBox = false; got++; if (replace) disk.removeStaleHigherBoxes(target, ArtSlot.BOX_2D, wrote, picks, ls) }
+                if (!storageFailed && g.want3d) firstWritten(hits.filter { it.slot == ArtSlot.BOX_3D })?.let { g.want3d = false; g.writers += src.shortLabel }
+                if (!storageFailed && g.want2d) firstWritten(BOX_2D_SLOTS.flatMap { k -> hits.filter { it.slot == k } })?.let {
+                    g.want2d = false; g.writers += src.shortLabel
+                    if (g.needBox) { g.needBox = false; g.got++; if (replace) disk.removeStaleHigherBoxes(target, ArtSlot.BOX_2D, g.wrote, g.picks, ls) }
                 }
-                if (!storageFailed && needShot) firstWritten(hits.filter { it.slot == ArtSlot.SCREENSHOT })?.let {
-                    if (needShot) { needShot = false; got++ }
-                    writers += src.shortLabel
+                if (!storageFailed && g.needShot) firstWritten(hits.filter { it.slot == ArtSlot.SCREENSHOT })?.let {
+                    if (g.needShot) { g.needShot = false; g.got++ }
+                    g.writers += src.shortLabel
                 }
                 // The source's mix, placed on the mix canvas; the app builds none then.
-                if (!storageFailed && wantMix) firstWritten(hits.filter { it.slot == ArtSlot.MIX })?.let {
-                    wantMix = false; mixFetched = true; writers += src.shortLabel
+                if (!storageFailed && g.wantMix) firstWritten(hits.filter { it.slot == ArtSlot.MIX })?.let {
+                    g.wantMix = false; mixFetched = true; g.writers += src.shortLabel
                 }
-                for (k in RIDE_ALONG) if (!storageFailed && k in wantRide && k in usual) firstWritten(hits.filter { it.slot == k })?.let {
-                    wantRide -= k; writers += src.shortLabel
+                for (k in RIDE_ALONG) if (!storageFailed && k in g.wantRide && k in usual) firstWritten(hits.filter { it.slot == k })?.let {
+                    g.wantRide -= k; g.writers += src.shortLabel
                 }
-                if (!storageFailed && wantWheel && firstWritten(hits.filter { it.slot == ArtSlot.WHEEL }) != null) {
-                    wantWheel = false; writers += src.shortLabel
+                if (!storageFailed && g.wantWheel && firstWritten(hits.filter { it.slot == ArtSlot.WHEEL }) != null) {
+                    g.wantWheel = false; g.writers += src.shortLabel
                 }
-                if (storageFailed || (!needBox && !needShot && !want2d && !want3d && !wantWheel && !wantMix)) break
+                if (storageFailed || (!g.needBox && !g.needShot && !g.want2d && !g.want3d && !g.wantWheel && !g.wantMix)) break
             }
             // The loop above stops once the other kinds are in, before a later source with ride-along kinds is reached:
             // each one not asked yet is asked once for those still missing (a source the wide pass already asked gives
             // the hits it carried, with no request). Landscape art written here may still stand in for the screenshot.
             for (src in known) {
-                if (storageFailed || wantRide.isEmpty()) break
-                val slots = unlisted(src, wantRide intersect src.slots, listed)
+                if (storageFailed || g.wantRide.isEmpty()) break
+                val slots = unlisted(src, g.wantRide intersect src.slots, listed)
                 if (slots.isEmpty()) continue
                 val carried = wideRides.remove(src.id)
                 val hits = if (carried != null) carried else {
@@ -841,9 +788,9 @@ class ScrapeEngine(
                     record(got)
                     got
                 }
-                if (hits.any { it.slot in slots }) { rideOffered = true; if (!notified) { notified = true; downloading() } }
+                if (hits.any { it.slot in slots }) { g.rideOffered = true; if (!notified) { notified = true; downloading() } }
                 for (k in RIDE_ALONG) if (!storageFailed && k in slots && firstWritten(hits.filter { it.slot == k }) != null) {
-                    wantRide -= k; writers += src.shortLabel
+                    g.wantRide -= k; g.writers += src.shortLabel
                 }
             }
             // The wide pass: every option slot a source offers that it was not asked yet (a source the usual flow
@@ -864,16 +811,16 @@ class ScrapeEngine(
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
         // a downloaded, picked or hand-placed mix, Replace included: only where there is none or the app built it.
         val mixStopped = known.any { ArtSlot.MIX in it.slots && it.id in stopped }
-        val buildMix = wantMix && !mixStopped && (before.mix == null || disk.appMix(target, ls))
+        val buildMix = g.wantMix && !mixStopped && (before.mix == null || disk.appMix(target, ls))
         // An app-built mix is built again when this run wrote one of its inputs, so one made from partial art is not
         // left stale; a downloaded or picked one never is.
-        val remakeMix = mixOn && !wantMix && !mixFetched && ArtSlot.MIX !in picks && wrote.any { it in MIX_INPUTS } && disk.appMix(target, ls)
+        val remakeMix = mixOn && !g.wantMix && !mixFetched && ArtSlot.MIX !in g.picks && g.wrote.any { it in MIX_INPUTS } && disk.appMix(target, ls)
         // Read the picks again under the lock a pick's write takes (makeMix itself takes none: writePick calls it under
         // it): a mix picked while this game was fetched wins, and its file is never replaced by the built one.
         val madeMix = (buildMix || remakeMix) && paused == null && !storageFailed && pickWrites.withLock {
-            if (ArtSlot.MIX in picked(ref.gamePath)) { wantMix = false; false } else makeMix(ref, target, before, fresh, ls)
+            if (ArtSlot.MIX in picked(ref.gamePath)) { g.wantMix = false; false } else makeMix(ref, target, before, fresh, ls)
         }
-        if (madeMix) { attempted = true; wrote += ArtSlot.MIX }
+        if (madeMix) { attempted = true; g.wrote += ArtSlot.MIX }
         val mixDone = mixFetched || madeMix
         if (attempted) withContext(NonCancellable) {
             // Whatever is on disk after the writes (a failed replace may have removed the old file), an extra's own
@@ -887,25 +834,112 @@ class ScrapeEngine(
         }
         paused?.let { throw it }
         if (storageFailed) throw JobPause(STORAGE)
-        // No real screenshot came: landscape art on file stands in for it, so the game is not left to be fetched again
-        // for one. Never over a real screenshot kept on file.
-        val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
-        val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
-        if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }
-        // SteamGridDB stopped before it answered: asked again later. A game it had nothing for is remembered above, so
-        // it is not queued again.
-        if (sgdbOnly && writers.isEmpty()) return when {
-            SourceId.SGDB in stopped -> null
-            else -> ItemStatus.NOT_FOUND to (if (rideOffered) "No artwork" else null)
+        return g.status(ref, before, stopped, sgdbOnly, mixDone, mixStopped)
+    }
+
+    /**
+     * What [ref]'s fetch wants at its start, by the index ([LibraryGameRef.have]), the disk ([before]) and the user's
+     * picks: the box and the screenshot, the extras of [ex], SteamGridDB's kinds a source of [known] offers, and the mix
+     * while [mixOn].
+     */
+    private suspend fun romWants(
+        ref: LibraryGameRef, known: List<ArtSource>, replace: Boolean, wide: Boolean, ex: ArtExtras, before: ArtRefs, mixOn: Boolean,
+    ): RomFetch {
+        val onDisk = ArtHave.of(before)
+        var needBox = replace || !ref.have.box
+        var needShot = replace || !ref.have.screenshot
+        // The extras: without Replace only when the index and the disk have none.
+        val want2d = ex.box2d && (replace || !(ref.have.box2d || onDisk.box2d))
+        val wantWheel = ex.wheel && (replace || !(ref.have.wheel || onDisk.wheel))
+        // SteamGridDB's kinds (square, landscape, portrait, hero) a source here offers ([RIDE_ALONG]); without Replace, not one
+        // already on file or that SteamGridDB said it has none of for this game.
+        val wantRide = RIDE_ALONG.filterTo(HashSet()) { k ->
+            ex.fetches(k) && known.any { k in it.slots } && (replace || (ref.art.of(k) == null && before.of(k) == null))
         }
-        return when {
-            got == wantedCount && (wantedCount > 0 || !wantMix || mixDone) -> ItemStatus.DONE to doneReason(writers, standInOnly)
-            got > 0 || writers.isNotEmpty() -> ItemStatus.PARTIAL to (if (needBox) NO_BOX else if (needShot) NO_SCREENSHOT else NO_MIX)
-            // Only the mix was wanted, and none came or could be made (a stopped source with mixes: it waits, below).
-            wantedCount == 0 && !mixStopped -> ItemStatus.NOT_FOUND to NO_MIX
-            stoppedHere == asked && stoppedHere + stoppedBefore > 0 -> null
-            offered -> ItemStatus.NOT_FOUND to "No artwork"
-            else -> ItemStatus.NOT_FOUND to null
+        if (!replace && !wide && wantRide.isNotEmpty()) info?.let { wantRide -= it.sgdbNone(ref) }
+        if (!replace) {
+            if (onDisk.box) needBox = false
+            if (onDisk.screenshot) needShot = false
+        }
+        val g = RomFetch(replace, needBox, needShot, want2d, wantWheel, wantRide, picked(ref.gamePath))
+        g.applyPicks(g.picks)
+        // A missing mix (any under Replace), only for a game with a screenshot or a box to make it from, had or fetched
+        // here.
+        g.wantMix = mixOn && ArtSlot.MIX !in g.picks && (replace || !(ref.have.mix || onDisk.mix)) &&
+            (ref.have.mixInput || onDisk.mixInput || g.needBox || g.needShot)
+        return g
+    }
+
+    /** One ROM game's fetch ([scrape]): what it still wants ([romWants]), and what came of it so far. */
+    private class RomFetch(
+        private val replace: Boolean, var needBox: Boolean, var needShot: Boolean, var want2d: Boolean, var wantWheel: Boolean,
+        val wantRide: HashSet<ArtSlot>, var picks: Set<ArtSlot>,
+    ) {
+        /**
+         * A picked slot is only changed by another pick or Reset artwork. With the 2D box picked the game has its box;
+         * under Replace a 3D box is still fetched beside it ([want3d], never counted), as the 3D box is its own slot.
+         */
+        var want3d = false
+        /** The mix is still wanted: set by [romWants], cleared once a source's mix is written or the mix is picked. */
+        var wantMix = false
+
+        fun applyPicks(p: Set<ArtSlot>) {
+            if (ArtSlot.SCREENSHOT in p) needShot = false
+            if (ArtSlot.BOX_3D in p) { needBox = false; want3d = false }
+            if (ArtSlot.BOX_2D in p) {
+                if (needBox) { needBox = false; want3d = replace && ArtSlot.BOX_3D !in p }
+                want2d = false
+            }
+            if (ArtSlot.WHEEL in p) wantWheel = false
+            if (ArtSlot.MIX in p) wantMix = false
+            wantRide -= p
+        }
+
+        /** How many of the box and the screenshot the game wants, and how many of them it [got]. */
+        var wantedCount = 0
+        var got = 0
+        var offered = false
+        var asked = 0
+        var stoppedHere = 0
+        /** Relevant sources already stopped for this job before this game (not asked). */
+        var stoppedBefore = 0
+        /** The slots written for this game, by the folder written ([fileSlot]). */
+        val wrote = HashSet<ArtSlot>()
+        /** No real screenshot: landscape art stands in for it. */
+        var standInOnly = false
+        /** The sources that wrote a file for this game, in order (the Done reason). */
+        val writers = LinkedHashSet<String>()
+        /** A source offered a SteamGridDB kind in the ride-along pass. */
+        var rideOffered = false
+
+        /**
+         * The game's status once its sources have answered and its files are written; null = it stays waiting (every
+         * source relevant to what it lacks stopped). [sgdbOnly]: it lacked only SteamGridDB's kinds; [mixDone]: a mix
+         * was fetched or made; [mixStopped]: a source with mixes is among [stopped].
+         */
+        fun status(
+            ref: LibraryGameRef, before: ArtRefs, stopped: Set<String>, sgdbOnly: Boolean, mixDone: Boolean, mixStopped: Boolean,
+        ): Pair<ItemStatus, String?>? {
+            // No real screenshot came: landscape art on file stands in for it, so the game is not left to be fetched again
+            // for one. Never over a real screenshot kept on file.
+            val landscape = ref.art.landscape != null || before.landscape != null || ArtSlot.LANDSCAPE in wrote
+            val realShot = (before.screenshot != null && !before.heroShot) || (ref.art.screenshot != null && !ref.art.heroShot)
+            if (needShot && landscape && !realShot) { needShot = false; got++; standInOnly = true }
+            // SteamGridDB stopped before it answered: asked again later. A game it had nothing for is remembered above, so
+            // it is not queued again.
+            if (sgdbOnly && writers.isEmpty()) return when {
+                SourceId.SGDB in stopped -> null
+                else -> ItemStatus.NOT_FOUND to (if (rideOffered) "No artwork" else null)
+            }
+            return when {
+                got == wantedCount && (wantedCount > 0 || !wantMix || mixDone) -> ItemStatus.DONE to doneReason(writers, standInOnly)
+                got > 0 || writers.isNotEmpty() -> ItemStatus.PARTIAL to (if (needBox) NO_BOX else if (needShot) NO_SCREENSHOT else NO_MIX)
+                // Only the mix was wanted, and none came or could be made (a stopped source with mixes: it waits, below).
+                wantedCount == 0 && !mixStopped -> ItemStatus.NOT_FOUND to NO_MIX
+                stoppedHere == asked && stoppedHere + stoppedBefore > 0 -> null
+                offered -> ItemStatus.NOT_FOUND to "No artwork"
+                else -> ItemStatus.NOT_FOUND to null
+            }
         }
     }
 
