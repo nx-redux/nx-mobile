@@ -52,10 +52,7 @@ void drawExit(void) {
     gfxExit();
 }
 
-static Color clear_color;
-
 void frameBegin(Color background) {
-    clear_color = background;
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TargetClear(top, background);
     C2D_TargetClear(bottom, background);
@@ -64,8 +61,6 @@ void frameBegin(Color background) {
 void onTop(void) { C2D_SceneBegin(top); }
 void onBottom(void) { C2D_SceneBegin(bottom); }
 void frameEnd(void) { C3D_FrameEnd(0); }
-
-void rect(float x, float y, float w, float h, Color c) { C2D_DrawRectSolid(x, y, 0, w, h, c); }
 
 void roundRect(float x, float y, float w, float h, float r, Color c) {
     if (r * 2 > h) r = h / 2;

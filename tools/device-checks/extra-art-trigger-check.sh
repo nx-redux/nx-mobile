@@ -4,7 +4,7 @@
 #
 # Usage: extra-art-trigger-check.sh <adb serial> [home path] [extra id] [game]
 #   home path: the app's home folder (default /sdcard/NXReduxDev)
-#   extra id:  the extra's folder under Roms/.sources (default: the first one there, else Roms-691da7e9)
+#   extra id:  the extra's folder under Roms/.sources (default: the first one there)
 #   game:      a Game Boy game on the extra folder only, with a hero in the home's .media/hero (default Donkey Kong)
 # Needs the dev build (com.nxredux.mobile.dev) installed, the extra folder added in Settings -> Library and SteamGridDB
 # on for the Replace step (it makes one request). Run by hand; it moves one hero file back and forth, and puts it back.
@@ -76,7 +76,7 @@ restore() {
 
 if [ -z "$EXTRA_ID" ]; then
     EXTRA_ID=$(sh_ "ls '$HOME_DIR/Roms/.sources' 2>/dev/null" | head -1)
-    EXTRA_ID=${EXTRA_ID:-Roms-691da7e9}
+    : "${EXTRA_ID:?no extra folder under $HOME_DIR/Roms/.sources: pass its id}"
 fi
 MIRROR="$HOME_DIR/Roms/.sources/$EXTRA_ID/Game Boy/.media/hero"
 trap restore EXIT

@@ -28,6 +28,8 @@ android {
     defaultConfig {
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
+        // The app ships arm64 only (androidApp's abiFilters); without this the native code compiles for all four ABIs.
+        ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
                 // Available arguments are inside ${SDK}/cmake/.../android.toolchain.cmake file

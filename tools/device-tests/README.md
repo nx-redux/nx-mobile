@@ -6,7 +6,7 @@ nx-redux `.dev/TESTING.md`.
 - `brick.py`: the `Brick(serial)` class.
 - `state_roundtrip_smoke.py`: Brick-only proof of the state recipes (`--serial`, `--out DIR` for screenshots + log).
 - `fold.py`: the `Fold(serial)` class for the phone (debug build hooks: RESET, SYNC, SYNC_STOP, GAME, GAME_STOP;
-  private files through run-as).
+  saves and states in the app's home folder, through the plain shell).
 - `sync_test.py`: Device Sync scenarios 1-6 over Wi-Fi (`--skip-roms`, `--only-roms`); report in
   `.local/device-tests/sync-test-<date>.md`, Brick screenshots in `.local/device-tests/sync-shots/`. Sends SYNC_STOP
   before each sync and retries once when the phone pairs but never connects (seen on ROMs-on syncs).
@@ -18,7 +18,8 @@ nx-redux `.dev/TESTING.md`.
   uneven frames, frames held 33 ms+, the core's work per frame (`--work`: Debug log on for the runs) and the temperature.
   Each run ends with the game's Quit (GAME_STOP, so saves a core writes itself finish) before the force-stop; the
   game's auto state is set aside for the runs and put back. `--open-first <s>` opens the app before each launch: Android 11 (the
-  AYANEO) drops the GAME hook for a force-stopped app. `test_pacing.py`: that teardown, no device.
+  AYANEO) drops the GAME hook for a force-stopped app. `test_pacing.py`: that teardown, no device
+  (`test_exit_codes.py`: the exit codes of `state_grid.py` and `sync_test.py`).
 - `slang_shaders.py`: slang presets from the home's `Shaders/shaders_slang` on a phone (`--only SFC,NDS`, `--presets`):
   per console and preset, a launch through the GAME hook, a screenshot (`.local/device-tests/slang-shots/`), frame
   pacing, the time the preset took to prepare and any shader error from the log. Game options, resume points and the
@@ -59,7 +60,10 @@ nx-redux `.dev/TESTING.md`.
 3. Quit: `quit_loop.py --tag WII --rom <NSMB Wii> --runs 10`, then again with `nx_graphics_api = vulkan` set for it.
 4. Paper Mario TTYD: Mario and the crowd drawn; the log's `nx: active hacks for G8ME01` shows `BBox=true`.
 
-Run from the repo root; every adb call passes `-s`.
+Run from the repo root; every adb call passes `-s`. No serial or path of anyone's device is built in: the Brick's serial
+comes from `--brick` / `--serial` or `NX_BRICK_SERIAL`, the phone's from `--fold` / `--serial` or `NX_PHONE_SERIAL`
+(else `ANDROID_SERIAL`), and the phone's home folder from `NX_HOME` (default `/sdcard/NXReduxDev`, the Dev build's own;
+set it when the home was moved to a card).
 
 Every file a test creates is named `nxtest-*`; `cleanup_nxtest()` removes them from `Roms`, `Saves`, `.userdata`,
 `Bios`, `Collections` and `/tmp`.
@@ -116,6 +120,7 @@ Not verified: a full sync (no peer was set up), and the Done/Error screens (A go
 - `$LOGS_PATH/GBA.txt` and `sync.txt` are rewritten by every launch, and `nextui.txt` by every nextui restart.
 - With RetroAchievements on, minarch logs in and loads the game on RA (Flappy Bird is a homebrew RA entry).
 - Launching through `/tmp/next` skips nextui's `gametimectl start`, so no play time is recorded for test games.
-- `wiiu_local_online.sh`: Wii U Local Online on two phones (`HOST=serial JOINER=serial`, `MODE`, `SKIP_JOINER=1`):
+- `wiiu_local_online.sh`: Wii U Local Online on two phones (`HOST=serial HOST_GAME=path JOINER=serial`, `JOINER_GAME`,
+  `MODE`, `SKIP_JOINER=1`; a Fold joiner also `FOLD_SERIAL` and `FOLD_COVER`, its cover display's id):
   Mario Kart 8 on both, each driven into an online mode by the colour of the title and menu screens
   (`wiiu_pixel.py`), then screenshots and both Cemu logs. Local Online on in both phones' Wii U settings.

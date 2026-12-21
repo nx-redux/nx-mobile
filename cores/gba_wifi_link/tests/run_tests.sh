@@ -11,8 +11,9 @@ D=$(cd "$(dirname "$0")/.." && pwd)
 T=${TMPDIR:-/tmp}
 B=${T%/}/test_gba_wifi_link
 SRC=$(sh "$D/tests/check_upstream.sh" | tail -n 1)
-# gpSP's rfu.c leaves a struct partly to zero-initialisation.
-CC="cc -std=gnu99 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address"
+# gpSP's rfu.c leaves a struct partly to zero-initialisation. HOSTCC: gpSP's unchanged files are warning-free under
+# clang but not under gcc's -Wextra, so a machine whose cc is gcc names clang here.
+CC="${HOSTCC:-cc} -std=gnu99 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address"
 rm -rf "$B"
 mkdir -p "$B/ref"
 LIB="$D/gwl.c $D/rfu.c $D/serial_proto.c"

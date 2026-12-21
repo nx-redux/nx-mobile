@@ -5,8 +5,8 @@ Debug build only (GAME and GAME_STOP hooks; GAME_STOP quits as the menu's Quit d
 passes when the game was running, its :game process is gone within --close seconds of the quit, and neither an ANR
 nor the core watchdog showed up in the log.
 
-    python3 tools/device-tests/quit_loop.py --serial c2c658b2 --tag WII \\
-        --rom "/sdcard/NXRedux/Roms/Nintendo Wii (WII)/New Super Mario Bros. Wii (USA) (En,Fr,Es) (Rev 2).wbfs" --runs 10
+    python3 tools/device-tests/quit_loop.py --serial <serial> --tag WII \\
+        --rom "/sdcard/NXReduxDev/Roms/Nintendo Wii (WII)/New Super Mario Bros. Wii (USA) (En,Fr,Es) (Rev 2).wbfs" --runs 10
 """
 import argparse
 import os

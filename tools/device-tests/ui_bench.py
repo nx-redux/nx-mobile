@@ -7,7 +7,7 @@ with --pad, holds the real pad's D-pad each way ("hold", the app's own 90 ms rep
 each: janky frames, frame time percentiles, and from the last 120 frames where a slow frame's time went (compose,
 record, render). Then a few tab switches, and RAM after each phase.
 
-    python3 tools/device-tests/ui_bench.py --serial c2c658b2 --label before \\
+    python3 tools/device-tests/ui_bench.py --serial <serial> --label before \\
         --layouts "Carousel,Carousel vertical left,Carousel vertical right,Grid,List,Minimal"
     python3 tools/device-tests/ui_bench.py --compare before.csv after.csv
 

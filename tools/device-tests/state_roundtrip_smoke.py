@@ -7,7 +7,7 @@ slot-9 auto state, kills the game, then resumes slot 9 and checks the state
 loaded: resume file consumed, no state error in the log, minarch still up.
 Every file it creates is named nxtest-* and removed at the end.
 
-usage: state_roundtrip_smoke.py [--serial SERIAL] [--out DIR]
+usage: state_roundtrip_smoke.py [--serial SERIAL] [--out DIR]   (the serial defaults to NX_BRICK_SERIAL)
 """
 
 import argparse
@@ -37,7 +37,7 @@ def smallest_rom(b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--serial", default=DEFAULT_SERIAL)
+    ap.add_argument("--serial", default=DEFAULT_SERIAL, required=not DEFAULT_SERIAL)
     ap.add_argument("--out", default=os.path.join(os.getcwd(), "nxtest-out"))
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)

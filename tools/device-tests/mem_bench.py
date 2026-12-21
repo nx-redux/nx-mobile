@@ -6,7 +6,7 @@ with RAM sampled all the way -> A on the first game, let it run -> Back, Quit ->
 Snapshots are `dumpsys meminfo -s` (PSS, the process's real share of RAM, plus the App Summary rows); the scroll and
 the game are also sampled every ~0.5 s from /proc/<pid>/status (RSS; PSS is not readable there on a release build).
 
-    python3 tools/device-tests/mem_bench.py --serial c2c658b2 --runs 3
+    python3 tools/device-tests/mem_bench.py --serial <serial> --runs 3
 
 Needs: the app set as the default launcher, the Games tab one R1 right of Home, and its first item a game that starts
 on A. Quit writes the game's resume point and adds play time, as the menu's Quit does. Results: a CSV and a markdown

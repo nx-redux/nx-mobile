@@ -6,9 +6,9 @@ case (console, game, preset) it writes the game's option file, launches from boo
 aside), lets the preset load, takes a screenshot, records frame pacing for a few seconds, reads the log (Debug log is
 turned on for the runs) and quits. Every game's option file, resume point and the Debug log setting are put back.
 
-    python3 tools/device-tests/slang_shaders.py --serial c2c658b2
-    python3 tools/device-tests/slang_shaders.py --serial c2c658b2 --only SFC,NDS --presets crt/crt-geom
-    python3 tools/device-tests/slang_shaders.py --serial c2c658b2 --only SFC --bundled
+    python3 tools/device-tests/slang_shaders.py --serial <serial>
+    python3 tools/device-tests/slang_shaders.py --serial <serial> --only SFC,NDS --presets crt/crt-geom
+    python3 tools/device-tests/slang_shaders.py --serial <serial> --only SFC --bundled
 
 --bundled runs every slang preset the app ships (from the repo's assets) and every replaced GLSL name
 (ShaderOptions.REPLACED), which must load as its slang version.
@@ -27,7 +27,7 @@ import time
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fold import PKG, q  # noqa: E402
+from fold import HOME, PKG, q  # noqa: E402
 from pacing import Pacing, parse_timestats, work_from_log  # noqa: E402
 
 # tag, core id (names the option folder), folder under Roms/, game, presets (relative to the library, no extension).
@@ -80,8 +80,8 @@ def run_case(args, tag, core, folder, game, presets, out_dir):
         print("%-4s skipped: %s is not on the device" % (tag, rom), flush=True)
         return []
     rows = []
-    p.prepare()
     try:
+        p.prepare()
         for preset in presets:
             # A preset with an extension is a stored value as it is (a bundled one, or a name an older build saved).
             if not preset:
@@ -159,7 +159,7 @@ def format_row(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--serial", required=True)
-    ap.add_argument("--home", default="/sdcard/NXRedux", help="the debug build's home (the Fold's is /sdcard/NXReduxDev)")
+    ap.add_argument("--home", default=HOME, help="the debug build's home folder (default: NX_HOME, else %(default)s)")
     ap.add_argument("--library", default="shaders_slang", help="the slang library's folder under <home>/Shaders")
     ap.add_argument("--only", help="console tags to run, comma separated")
     ap.add_argument("--presets", help="run only these presets (comma separated) on every chosen console")

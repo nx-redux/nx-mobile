@@ -5,8 +5,8 @@ Runs on any phone with the debug build (com.nxredux.mobile.dev) over adb, throug
 Each run: optional per-game options, an optional save state loaded from a slot (the same moment every run), a warm-up,
 then SurfaceFlinger timestats over the measured window. A/B runs alternate one option or one system property.
 
-    python3 tools/device-tests/pacing.py --serial c2c658b2 --tag WII --core dolphin \\
-        --rom "/sdcard/NXRedux/Roms/Nintendo Wii (WII)/Super Mario Galaxy 2 (USA) (En,Fr,Es).wbfs" \\
+    python3 tools/device-tests/pacing.py --serial <serial> --tag WII --core dolphin \\
+        --rom "/sdcard/NXReduxDev/Roms/Nintendo Wii (WII)/Super Mario Galaxy 2 (USA) (En,Fr,Es).wbfs" \\
         --state smg2.state --runs 2 --ab-prop debug.nx.presenttime=0,1
 
 Per run it prints: frames shown, uneven frames (any frame not shown for exactly one content frame at the screen's
@@ -21,7 +21,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fold import NS, PKG, Fold, q  # noqa: E402
+from fold import HOME, NS, PKG, Fold, FoldError, q  # noqa: E402
 
 PREFS = "shared_prefs/nx-mobile.xml"
 
@@ -80,7 +80,9 @@ class Pacing:
         self.cfg = "%s/%s.cfg" % (self.cfg_dir, os.path.basename(args.rom))
         self.states_dir = "%s/.userdata/shared/%s-%s" % (self.home, args.tag, args.core)
         self.saved_cfg = None
+        self.cfg_read = False
         self.saved_prefs = None
+        self.set_aside = False
 
     def sh(self, cmd, timeout=120):
         return self.dev.sh(cmd, timeout=timeout)
@@ -90,6 +92,7 @@ class Pacing:
     def prepare(self):
         self.dev.require_present()
         self.saved_cfg = self.sh("cat %s 2>/dev/null" % q(self.cfg)) or None
+        self.cfg_read = True
         if self.a.work:
             self.sh("am force-stop %s" % PKG)
             self.saved_prefs = self.dev.run_as("cat %s" % PREFS)
@@ -101,8 +104,10 @@ class Pacing:
             self.write_private(PREFS, prefs)
         if self.a.state:
             self.dev.push(self.a.state, "%s/%s" % (self.states_dir, state_name(self.a.rom, self.a.slot)))
-        self.sh("; ".join("if [ -e %s ]; then mv %s %s; fi" % (q(f), q(f), q(f + ".nxpacing"))
+        # A copy already set aside is a run that never put it back: it is the real one, and what is here now is a test's.
+        self.sh("; ".join("if [ -e %s ] && [ ! -e %s ]; then mv %s %s; fi" % (q(f), q(f + ".nxpacing"), q(f), q(f + ".nxpacing"))
                           for f in self.auto_files()))
+        self.set_aside = True
 
     def auto_files(self):
         """What a Quit writes for the game (auto state, its thumbnail, the last slot): set aside for the runs."""
@@ -123,12 +128,15 @@ class Pacing:
 
     def restore(self):
         self.sh("am force-stop %s" % PKG)
-        self.sh("; ".join("rm -f %s; if [ -e %s ]; then mv %s %s; fi" % (q(f), q(f + ".nxpacing"), q(f + ".nxpacing"), q(f))
-                          for f in self.auto_files()))
-        if self.saved_cfg is None:
-            self.sh("rm -f %s; rmdir %s 2>/dev/null; true" % (q(self.cfg), q(self.cfg_dir)))
-        else:
-            self.write_cfg(self.saved_cfg)
+        # Only what prepare reached: before that, the files here are the game's own.
+        if self.set_aside:
+            self.sh("; ".join("rm -f %s; if [ -e %s ]; then mv %s %s; fi" % (q(f), q(f + ".nxpacing"), q(f + ".nxpacing"), q(f))
+                              for f in self.auto_files()))
+        if self.cfg_read:
+            if self.saved_cfg is None:
+                self.sh("rm -f %s; rmdir %s 2>/dev/null; true" % (q(self.cfg), q(self.cfg_dir)))
+            else:
+                self.write_cfg(self.saved_cfg)
         if self.saved_prefs is not None:
             self.write_private(PREFS, self.saved_prefs)
         for prop, _ in self.props():
@@ -163,7 +171,14 @@ class Pacing:
                     "am start -n %s/%s.LaunchActivity" % (PKG, NS))
             time.sleep(self.a.open_first)
         try:
-            self.dev.game(self.a.rom, self.a.tag, slot=self.a.slot if self.a.state else None, timeout=90)
+            started = self.dev.game(self.a.rom, self.a.tag, slot=self.a.slot if self.a.state else None, timeout=90)
+            # Otherwise the window below times the menu, or a fresh boot, and reports it as the game.
+            if not started or started.get("state") != "running":
+                raise FoldError("the game did not start: %s" % (started or "no answer"))
+            if self.a.state:
+                resume = self.dev.wait_for(lambda: self.dev.read_json("resume"), 30)
+                if not (resume and resume.get("ok")):
+                    raise FoldError("the state in slot %d did not load: %s" % (self.a.slot, resume or "no answer"))
             time.sleep(self.a.warmup)
             self.sh("logcat -c; dumpsys SurfaceFlinger --timestats -disable; dumpsys SurfaceFlinger --timestats -clear;"
                     " dumpsys SurfaceFlinger --timestats -enable")
@@ -217,7 +232,7 @@ def main():
     p.add_argument("--rom", required=True, help="the ROM's path on the device")
     p.add_argument("--tag", required=True, help="console tag, e.g. WII, GC, GBA")
     p.add_argument("--core", required=True, help="core id, e.g. dolphin (names the per-game option folder)")
-    p.add_argument("--home", default="/sdcard/NXRedux", help="the debug build's home (the Fold's is /sdcard/NXReduxDev)")
+    p.add_argument("--home", default=HOME, help="the debug build's home folder (default: NX_HOME, else %(default)s)")
     p.add_argument("--state", help="a local state file to load each run (pushed to --slot)")
     p.add_argument("--slot", type=int, default=0)
     p.add_argument("--warmup", type=float, default=25)
@@ -236,8 +251,8 @@ def main():
     a = p.parse_args()
 
     pacing = Pacing(a)
-    pacing.prepare()
     try:
+        pacing.prepare()
         pacing.all_runs()
     finally:
         pacing.restore()

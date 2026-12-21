@@ -18,6 +18,11 @@ PAGE_LDFLAGS := -Wl,-z,max-page-size=16384
 SRC_ROOT ?= src
 OUTPUT_ROOT ?= output
 BUILD_ROOT ?= build
+# A core's patches in the order they apply, and the stamp of a checkout that carries them. The stamp is named after the
+# files' checksum, not dated against them: an edited, added or removed patch gives a new name and so re-applies, while
+# a fresh clone or a branch switch (new file dates, same text) does not.
+patches = $(wildcard patches/$(1).patch) $(sort $(wildcard patches/$(1)/*.patch))
+patched = $(SRC_ROOT)/$(1)/.patched-$(shell cat $(call patches,$(1)) /dev/null | cksum | cut -d' ' -f1)
 JNILIBS_DIR ?= ../androidApp/src/main/jniLibs/$(ABI)
 ASSETS_DIR ?= ../androidApp/src/main/assets/system
 PATCH = git apply
@@ -666,7 +671,7 @@ dolphin: $(OUTPUT_ROOT)/system/dolphin-emu/Sys/.staged
 # Deviation: ARMSX2's dependencies, built by upstream's .github/workflows/scripts/android/build-dependencies.sh from the
 # pinned checkout (it clones each library at a fixed tag into deps-build/ under its working directory) with the core's
 # NDK and the 3.30.3 cmake/ninja on PATH. Done once per pin; clean-armsx2 keeps them, distclean-armsx2 drops them.
-$(ARMSX2_DEPS)/.built-$(armsx2_HASH): $(SRC_ROOT)/armsx2/.patched
+$(ARMSX2_DEPS)/.built-$(armsx2_HASH): $(call patched,armsx2)
 	rm -rf $(ARMSX2_DEPS)/prefix $(ARMSX2_DEPS)/.built-*
 	mkdir -p $(ARMSX2_DEPS)/prefix
 	cd $(ARMSX2_DEPS) && PATH="$(dir $(armsx2_CMAKE)):$$PATH" ANDROID_NDK=$(NDK) ANDROID_ABI=$(ABI) ANDROID_API=$(armsx2_PLATFORM:android-%=%) \
@@ -739,33 +744,37 @@ $(1):
 else
 
 # Checkout state is a hash stamp: bumping $(1)_HASH changes the stamp name, so its
-# recipe re-runs, re-fetches/checks out the new SHA, drops any old stamp and .patched
-# (so the patch re-applies on the new tree). Clone if the dir is missing, else fetch.
+# recipe re-runs, re-fetches/checks out the new SHA and drops the old stamps, so the
+# patches re-apply on the new tree. Clone if the dir is missing, else fetch.
 $(SRC_ROOT)/$(1)/.checkout-$$($1_HASH):
 	@test -d $(SRC_ROOT)/$(1) || (mkdir -p $(SRC_ROOT) && cd $(SRC_ROOT) && git clone --depth 1 $$($1_REPO) $(1))
-# -f discards a previously applied patch; .patched re-applies it below
+# -f discards what the applied patches changed; the files they added go when the patches re-apply below
 	cd $(SRC_ROOT)/$(1) && git fetch --depth=1 origin $$($1_HASH) && git checkout --quiet -f $$($1_HASH)
 	$(if $($1_SUBMODULES),cd $(SRC_ROOT)/$(1) && git submodule update --init --depth 1 $($1_SUBMODULES),cd $(SRC_ROOT)/$(1) && git submodule update --init --recursive --depth 1)
-	rm -f $(SRC_ROOT)/$(1)/.checkout-* $(SRC_ROOT)/$(1)/.patched
+	rm -f $(SRC_ROOT)/$(1)/.checkout-* $(SRC_ROOT)/$(1)/.patched*
 	touch $(SRC_ROOT)/$(1)/.checkout-$$($1_HASH)
 
 # patches/<core>.patch first, then patches/<core>/*.patch in name order (nx-redux's numbered core patches, kept as they
-# are so both projects carry the same files). All of them once per checkout, like the single patch.
-$(SRC_ROOT)/$(1)/.patched: $(SRC_ROOT)/$(1)/.checkout-$$($1_HASH)
-	@(test ! -f patches/$(1).patch) || (test -f $(SRC_ROOT)/$(1)/.patched) || (cd $(SRC_ROOT)/$(1) && $(PATCH) -p1 < $(CURDIR)/patches/$(1).patch)
-	@test -f $(SRC_ROOT)/$(1)/.patched || for p in $$(sort $$(wildcard patches/$(1)/*.patch)); do (cd $(SRC_ROOT)/$(1) && $(PATCH) -p1 < $(CURDIR)/$$$$p) || exit 1; done
-	@test -f $(SRC_ROOT)/$(1)/.patched || touch $(SRC_ROOT)/$(1)/.patched
+# are so both projects carry the same files). They go on the pinned tree as git has it: the reset drops what an earlier
+# set changed, added or left half applied, and with it the build outputs inside the checkout. The .git test keeps that
+# reset out of this repository when a checkout is missing its own.
+$1_PATCHED := $$(call patched,$(1))
+$$($1_PATCHED): $(SRC_ROOT)/$(1)/.checkout-$$($1_HASH)
+	cd $(SRC_ROOT)/$(1) && test -e .git && git checkout -q -f . && git clean -q -fdx -e '.checkout-*'
+	@for p in $$(call patches,$(1)); do (cd $(SRC_ROOT)/$(1) && $(PATCH) -p1 < $(CURDIR)/$$$$p) || exit 1; done
+	@touch $$@
+patch-$(1): $$($1_PATCHED)
 
 ifeq (ndkbuild,$$($1_KIND))
 # Absolute NDK_PROJECT_PATH="$$PWD"/APP_BUILD_SCRIPT: libretro jni/Android.mk files derive LOCAL_PATH relative to jni/ and fail when given a relative project path.
-$(OUTPUT_ROOT)/$$($1_CORE): $(SRC_ROOT)/$(1)/.patched
+$(OUTPUT_ROOT)/$$($1_CORE): $$($1_PATCHED)
 	mkdir -p $(OUTPUT_ROOT)
 	cd $(SRC_ROOT)/$(1)/$$($1_BUILD_PATH) && $(NDK_BUILD) $(PROCS) NDK_PROJECT_PATH="$$$$PWD" APP_BUILD_SCRIPT="$$$$PWD/jni/Android.mk" \
 	  APP_ABI=$(ABI) APP_PLATFORM=$(PLATFORM) NDK_TOOLCHAIN_VERSION=clang APP_STL=c++_static \
 	  APP_LDFLAGS="$(PAGE_LDFLAGS)" APP_ALLOW_MISSING_DEPS=true $$($1_FLAGS)
 	$(STRIP) --strip-unneeded -o $(OUTPUT_ROOT)/$$($1_CORE) $(SRC_ROOT)/$(1)/$$($1_BUILD_PATH)/$$($1_ARTIFACT)
 else
-$(OUTPUT_ROOT)/$$($1_CORE): $(SRC_ROOT)/$(1)/.patched
+$(OUTPUT_ROOT)/$$($1_CORE): $$($1_PATCHED)
 	mkdir -p $(OUTPUT_ROOT) $(BUILD_ROOT)/$(1)
 	$$($1_ENV) $$($1_CMAKE) -S $(SRC_ROOT)/$(1)/$$($1_BUILD_PATH) -B $(BUILD_ROOT)/$(1) -G Ninja -DCMAKE_MAKE_PROGRAM=$$($1_NINJA) \
 	  -DCMAKE_TOOLCHAIN_FILE=$(NDK)/build/cmake/android.toolchain.cmake -DANDROID_ABI=$(ABI) -DANDROID_PLATFORM=$$($1_PLATFORM) \
@@ -798,7 +807,7 @@ endif
 # PROBE_ROM_$(1) as its game when set. Deliberately no core prerequisite: a probe never rebuilds or re-patches a core.
 options-$(1): nxprobe
 	SYSTEM_DIR=$$(ASSETS_DIR) NXPROBE=$$(OUTPUT_ROOT)/nxprobe PROBE_SKIP_INIT=$$(PROBE_SKIP_INIT_$(1)) sh probe/pull-options.sh "$$(ADB)" "$$(ADB_SERIAL)" $$(JNILIBS_DIR)/lib$$($1_CORE) $$($1_OPTIONS_ID) $$(OPTIONS_DIR)$$(if $$(strip $$(PROBE_ROM_$(1))), "$$(PROBE_ROM_$(1))")
-.PHONY: $(1) clone-$(1) status-$(1) clean-$(1) distclean-$(1) options-$(1)
+.PHONY: $(1) clone-$(1) patch-$(1) status-$(1) clean-$(1) distclean-$(1) options-$(1)
 endif
 endef
 

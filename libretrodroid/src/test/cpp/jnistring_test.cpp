@@ -1,6 +1,6 @@
-// Host check for JniString against a fake JNIEnv (any JDK's jni.h). From the repo root:
-//   jdk=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home out=$(mktemp -d)/jnistring_test && clang++ -std=c++17 -Ilibretrodroid/src/main/cpp \
-//     -I"$jdk/include" -I"$jdk/include/darwin" libretrodroid/src/test/cpp/jnistring_test.cpp \
+// Host check for JniString against a fake JNIEnv (any JDK's jni.h, found through JAVA_HOME). From the repo root:
+//   jdk=${JAVA_HOME:?set it to a JDK, for jni.h} out=$(mktemp -d)/jnistring_test && clang++ -std=c++17 -Ilibretrodroid/src/main/cpp \
+//     -I"$jdk/include" -I"$jdk/include/$(uname | tr A-Z a-z)" libretrodroid/src/test/cpp/jnistring_test.cpp \
 //     libretrodroid/src/main/cpp/utils/jnistring.cpp libretrodroid/src/main/cpp/utils/utf8.cpp -o "$out" && "$out"
 #include "utils/jnistring.h"
 

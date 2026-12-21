@@ -3,8 +3,9 @@
 Stdlib only, in brick.py's style. The phone side is driven through the debug-only test hooks
 (NxTestReceiver, actions com.nxredux.mobile.test.*); their results are JSON under files/nxtest/, read with run-as.
 
-- Private files (saves, states) live in the app's files/sd (run-as only). Files go in and out through
-  /data/local/tmp (shell-writable, run-as-readable) and `adb exec-out run-as ... cat`.
+- Saves, states and per-game options live in the app's home folder on shared storage (HOME: NX_HOME, else the build's
+  default), so the plain shell reads and writes them.
+- The phone's serial comes from each script's option, else NX_PHONE_SERIAL, else ANDROID_SERIAL.
 - GAME is sent with --allow-background-activity-starts (a receiver may not start an activity otherwise).
 - The device stays PIN-locked: the hooks never unlock it, and nothing here changes a setting.
 
@@ -30,14 +31,19 @@ GAME_STOP_ACTIVITY = PKG + "/" + NS + ".test.NxGameStopActivity"
 ACTION = NS + ".test."
 DATA = "/data/user/0/" + PKG
 FILES = DATA + "/files"
-PRIV = FILES + "/sd"
 RESULTS = FILES + "/nxtest"
-HOME = "/sdcard/NXRedux"
+
+
+def default_home(pkg=PKG):
+    """The app's home folder when the user moved it nowhere: the Dev build keeps its own beside the release app's."""
+    return "/sdcard/NXReduxDev" if pkg.endswith(".dev") else "/sdcard/NXRedux"
+
+
+HOME = os.environ.get("NX_HOME") or default_home()
 ROMS = HOME + "/Roms"
 TEST_DIR = "/sdcard/nxtest-dir"
-XFER = "/data/local/tmp/nxtest-xfer"
 TERMINAL_SYNC = ("done", "failed", "timeout", "refused", "stopped")
-DEFAULT_SERIAL = "adb-R5GL66XJS2F-uwbsP9._adb-tls-connect._tcp"
+DEFAULT_SERIAL = os.environ.get("NX_PHONE_SERIAL") or os.environ.get("ANDROID_SERIAL")
 
 
 class FoldError(RuntimeError):
@@ -94,46 +100,20 @@ class Fold(AdbDevice):
     def pull(self, remote, local):
         self._adb(["pull", remote, local], timeout=900)
 
-    def push_private(self, local, rel, mtime=None):
-        """Copy a Mac file to files/sd/<rel> (app-owned); optional mtime (epoch s)."""
-        self.push(local, XFER)
-        self.sh("chmod 644 %s" % XFER)
-        dest = PRIV + "/" + rel
-        out = self.run_as("mkdir -p %s && cp %s %s && %s echo OK"
-                          % (q(os.path.dirname(dest)), XFER, q(dest),
-                             "" if mtime is None else "touch -d @%d %s &&" % (int(mtime), q(dest))))
-        self.sh("rm -f %s" % XFER)
-        if "OK" not in out:
-            raise FoldError("push_private %s failed: %s" % (rel, out.strip()))
+    def push_home(self, local, rel, mtime=None):
+        """Copy a Mac file to <home>/<rel>; optional mtime (epoch s)."""
+        dest = HOME + "/" + rel
+        self.sh("mkdir -p %s" % q(os.path.dirname(dest)))
+        self.push(local, dest)
+        if mtime is not None:
+            self.sh("touch -d @%d %s" % (int(mtime), q(dest)))
 
-    def pull_private(self, rel, local):
-        """Copy files/sd/<rel> to the Mac. Returns False when it is missing."""
-        if not self.exists_private(rel):
+    def pull_home(self, rel, local):
+        """Copy <home>/<rel> to the Mac. Returns False when it is missing."""
+        if not self.exists(HOME + "/" + rel):
             return False
-        p = self._adb(["exec-out", "run-as %s cat %s" % (PKG, q(PRIV + "/" + rel))], timeout=300)
-        with open(local, "wb") as f:
-            f.write(p.stdout)
+        self.pull(HOME + "/" + rel, local)
         return True
-
-    def exists_private(self, rel):
-        return self.run_as("[ -e %s ] && echo Y" % q(PRIV + "/" + rel)).strip() == "Y"
-
-    def md5_private(self, rel):
-        out = self.run_as("md5sum %s 2>/dev/null" % q(PRIV + "/" + rel)).split()
-        return out[0] if out else None
-
-    def mtime_private(self, rel):
-        out = self.run_as("stat -c %%Y %s 2>/dev/null" % q(PRIV + "/" + rel)).strip()
-        return int(out) if out.isdigit() else None
-
-    def size_private(self, rel):
-        out = self.run_as("stat -c %%s %s 2>/dev/null" % q(PRIV + "/" + rel)).strip()
-        return int(out) if out.isdigit() else None
-
-    def rm_private(self, rel):
-        if "nxtest-" not in os.path.basename(rel):
-            raise FoldError("refusing to remove a non-nxtest file: %s" % rel)
-        self.run_as("rm -f %s" % q(PRIV + "/" + rel))
 
     def mtime(self, path):
         out = self.sh("stat -c %%Y %s 2>/dev/null" % q(path)).strip()
@@ -221,8 +201,8 @@ class Fold(AdbDevice):
     # ---- cleanup ------------------------------------------------------
 
     def cleanup_nxtest(self):
-        """Remove every nxtest-* file and directory: home Roms (incl. .media/.retroachievements), /sdcard/nxtest-dir,
-        files/sd (Saves incl. a core's per-game folders, .userdata/shared incl. .minui), result JSONs, /data/local/tmp.
+        """Remove every nxtest-* file and directory: the home (Roms incl. .media/.retroachievements, Saves incl. a core's
+        per-game folders, .userdata/shared incl. .minui), /sdcard/nxtest-dir, result JSONs, /data/local/tmp.
         Returns paths removed (dirs end in /)."""
         removed = []
         find = "find %s -name 'nxtest-*' " % q(HOME)
@@ -231,9 +211,6 @@ class Fold(AdbDevice):
         if self.exists(TEST_DIR):
             self.sh("rm -rf %s" % TEST_DIR)
             removed.append(TEST_DIR + "/")
-        find = "find %s -name 'nxtest-*' " % q(PRIV)
-        removed += remove_nxtest_targets(self.run_as, self.run_as(find + "-type f 2>/dev/null", timeout=120),
-                                         self.run_as(find + "-type d -prune 2>/dev/null", timeout=120))
         self.run_as("rm -f %s/*.json" % RESULTS)
         self.sh("rm -f /data/local/tmp/nxtest-*")
         return removed
