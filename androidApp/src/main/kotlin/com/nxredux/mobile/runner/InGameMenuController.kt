@@ -209,7 +209,7 @@ internal class InGameMenuController(
         model.setControllerConnected(padLayout.controllerConnected.value)
         publishPlayers(model)
         publishSecondScreen(model)
-        host.applyAchievements(model)
+        host.ra.applyAchievements(model)
         model.setPanelHeader(dual.panelHeader())
         menuModel = model
         // Multi-disc content (an m3u, a multi-disc PBP): the core reports its discs through the disk-control interface.
@@ -461,7 +461,7 @@ internal class InGameMenuController(
             MenuEffect.DisconnectDs -> host.disconnectDs()
             is MenuEffect.SaveSlot -> host.saveToSlot(effect.slot)
             is MenuEffect.LoadSlot -> host.loadFromSlot(effect.slot)
-            is MenuEffect.ToggleMute -> host.toggleMute(effect.id)
+            is MenuEffect.ToggleMute -> host.ra.toggleMute(effect.id)
             MenuEffect.OpenCoreOptions -> {
                 val locked = host.lockedOptions + host.graphicsForcedOptions + host.restartOnlyOptions + dualForcedOptions()
                 // Always answer the request, even without a view: the model blocks further opens while one is pending.

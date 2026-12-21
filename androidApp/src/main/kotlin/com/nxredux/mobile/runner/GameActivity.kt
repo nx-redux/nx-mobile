@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -516,11 +516,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal val sessionLocked: Boolean get() = netplayNow != null || dsWireless
 
     // ---- RetroAchievements (see the "achievements" block) ----
-    internal var achievements: AchievementsBridge? = null   // null: off, signed out, or a console RA does not cover
-        private set
+    internal val ra = GameAchievements(this, saves, dual)
+    internal val achievements: AchievementsBridge? get() = ra.achievements
     private val notices = GameNotices(this, input, padLayout, renderer, dual, menu, gameNetplay)
     override val notifications: NotificationQueue get() = notices.notifications
-    private val unlockMoments by lazy { UnlockMoments(applicationContext) }
     override val notificationsView: ComposeView? get() = notices.notificationsView
     override fun publishNotifications() = notices.publishNotifications()
     override fun toast(msg: String): android.widget.Toast? = notices.toast(msg)
@@ -1141,7 +1140,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             writeAuto = !quitting && !wii.endedByCore && !relaunching && !(isFinishing && failShown) && !inRoom && saveOnQuit,
             unlinkAuto = !saveOnQuit,
         )
-        if (isFinishing) { input.gcClearTriggers(); stopAchievements() }
+        if (isFinishing) { input.gcClearTriggers(); ra.stopAchievements() }
         input.onStop()   // the pen and 3DS hotkey ticks stop; onStart restarts them
         // A Presentation stays up while its activity is stopped: no second screen in the background.
         dual.onStop()
@@ -1226,7 +1225,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         val over = isFinishing || quitting
         if (BuildConfig.TEST_HOOKS && over) debugReportStopped()
         input.gcClearTriggers()   // a latched soft press never outlives the game
-        stopAchievements()
+        ra.stopAchievements()
         inputManager?.unregisterInputDeviceListener(input.inputDeviceListener)
         dual.hidePresentation()
         launchPipeline.onDestroy()
@@ -1808,9 +1807,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         input.gcClearTriggers()   // a latched soft press never outlives the game
         // Detached now: its events stop reaching the screen (no toast during the quit). Its native unload takes the core's
         // lock, so it waits off the main thread for the quit's read of the core.
-        val ach = achievements
+        val ach = ra.achievements
         ach?.detach()
-        achievements = null
+        ra.achievements = null
         if (view == null || !gameReady) { ach?.stop(); finish(); return }   // not running yet: no save to write
         // No auto state (Quit without resume, the Kids Mode lock): the resume point stays, the battery save is written.
         if (!autoState) { saves.writeOnQuit(view, chosen, false, release = { live -> ach?.stop(native = live) }, finish = ::finish); return }
@@ -1879,123 +1878,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         dual.refreshDualPanel()
         // The core kept the launch's DS / 3DS 3D scale through the session: the one for the layout now goes once.
         if (res3d.applies()) res3d.offer(sizeChange = false)
-    }
-
-    // ------------------------------------------------------------------ achievements
-
-    /**
-     * Before the view exists: an RA console, signed in and enabled, gets a bridge and a background hash. An archive's
-     * unpacked [inner] ROM is what is hashed, and its name refines the console.
-     */
-    private fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) {
-        if (!settings.raEnabled || settings.raToken == null) return
-        val consoleId = RaConsoles.consoleId(tag, inner?.name ?: romFileName) ?: return
-        val controller = AchievementsService.controller(this, settings, AndroidLibraryIndexStore(this))
-        val hasher = AndroidRaHasher(this, AndroidRomsSources.of(this))
-        val folder = intent.getStringExtra(EXTRA_FOLDER_URI) ?: ""
-        val pointer = intent.getStringExtra(EXTRA_GAME_PATH)?.let(GamePath::split)?.let { ref ->
-            RaGamePointer(tag, ref.sourceId, ref.relativeDir, ref.fileName, intentTitle ?: ref.fileName)
-        }
-        // The launch's place in hashes.json; always completed (null on a failure) so the bridge's await never hangs.
-        val launch = CompletableDeferred<RaLaunchFingerprint?>()
-        val hashJob = lifecycleScope.async(Dispatchers.IO) {
-            try {
-                val ref = content.value
-                // The shared per-folder hashes.json, so a game is hashed once while its file is unchanged (a disc takes a while).
-                val target = pointer?.let {
-                    RaLaunchTarget(it, hasher.stamp(ref), consoleId, RaFingerprintKeys.storable(tag, romFileName, consoleId, unpacked = inner != null))
-                }
-                var computed = false
-                val (h, l) = RaLaunchHash.of(controller.fingerprints, target) {
-                    computed = true
-                    if (inner != null) hasher.hashUnpacked(tag, inner) else hasher.hash(tag, ref, romFileName, folder)
-                }
-                launch.complete(l)
-                NxLog.i(TAG_LOG, if (!computed) "RA hash: cached" else if (h == null) "RA hash: unidentified" else "RA hash: computed")
-                h
-            } finally {
-                launch.complete(null)   // no-op once completed above
-            }
-        }
-        achievements = AchievementsBridge(controller, settings, lifecycleScope).also { it.prepare(consoleId, hashJob, pointer, launch) }
-        if (settings.raUnlockSound) unlockMoments.prepare()
-    }
-
-    /** Idempotent; onDestroy and a finishing onStop both reach it (a quit detaches it itself: quitWithAutoState). */
-    private fun stopAchievements() {
-        achievements?.stop()
-        achievements = null
-        unlockMoments.release()
-    }
-
-    /** The panel's Achievements tab: hidden without a session, "Not recognised" while there is no set. */
-    internal fun applyAchievements(model: InGameMenuModel) {
-        val b = achievements?.takeIf { it.available } ?: return model.setAchievementsAvailable(false)
-        val summary = b.summary()
-        model.setAchievements(if (summary != null) b.list() else null, summary, settings.raSortOrder, b.muted, b.badges)
-    }
-
-    private fun refreshMenuAchievements() {
-        withMenu { applyAchievements(it) }
-        dual.refreshDualPanel()
-    }
-
-    internal fun toggleMute(id: Int) {
-        val b = achievements ?: return
-        lifecycleScope.launch {
-            runCatching { b.toggleMute(id) }.onFailure { NxLog.w(TAG_LOG, "mute toggle failed", it) }
-            refreshMenuAchievements()
-        }
-    }
-
-    /** An unlock's chime and screenshot, each by its own setting (never tied to the toast's). Main thread. */
-    private fun onUnlockMoment(a: RaAchievement) {
-        if (settings.raUnlockSound) unlockMoments.play()
-        if (!settings.raUnlockScreenshot) return
-        val game = intentTitle ?: "Game"
-        // The game's picture alone, at its own size: the toast is drawn over the view, never in its surface.
-        saves.captureThumbnail(fullSize = true) { picture ->
-            picture ?: return@captureThumbnail
-            lifecycleScope.launch(Dispatchers.IO) {
-                try { unlockMoments.save(picture, game, a.title) } finally { picture.recycle() }
-            }
-        }
-    }
-
-    private fun onAchievementEvent(e: RaEvent) {
-        val b = achievements ?: return
-        val now = SystemClock.elapsedRealtime()
-        val toastMs = settings.raNotificationSeconds * 1000L
-        fun badge(a: RaAchievement) = RaBadgeFolders.fileName(a.badge, locked = false)?.let(b.badges::get)
-        fun notice(text: String) { notifications.push(text, null, toastMs, now) }
-        // Off: only the session notices (loaded, unknown, sign-in, offline, first-time setup, synced) still show.
-        val shown = settings.raShowNotifications
-        when (e) {
-            is RaEvent.Unlocked -> {
-                if (shown) notifications.push("Achievement Unlocked\n${e.a.title}", badge(e.a), toastMs, now)
-                onUnlockMoment(e.a)
-            }
-            is RaEvent.Progress -> if (shown) notifications.progress(e.a.title, e.a.progress ?: "", badge(e.a), settings.raProgressSeconds * 1000L, now)
-            RaEvent.ProgressHide -> notifications.hideProgress()
-            RaEvent.Mastered -> if (shown) notice("Game Mastered!")
-            is RaEvent.ServerError -> if (shown) notice("RA server error: ${e.message}")
-            RaEvent.Disconnected -> if (shown) notice("RetroAchievements: connection lost")
-            RaEvent.Reconnected -> if (shown) notice("RetroAchievements: reconnected")
-            is RaEvent.GameLoaded -> notice("${e.title} · ${e.unlocked}/${e.total} achievements")
-            is RaEvent.GameUnknown -> notice(RaNotices.unknownGame(intent.getStringExtra(EXTRA_FILE_NAME), e.hashUnknown))
-            is RaEvent.LoginFailed -> notice("RetroAchievements sign-in failed")
-            RaEvent.SessionOffline -> notice("RetroAchievements: offline")
-            RaEvent.SessionDisabled -> notice("RetroAchievements needs a network connection for first-time setup")
-            is RaEvent.Synced -> notice("${e.count} offline achievement${if (e.count == 1) "" else "s"} synced")
-            RaEvent.BadgesReady -> Unit
-        }
-        // The session changed what the menu shows (row, summary, the set): refresh it if it is open.
-        when (e) {
-            is RaEvent.GameLoaded, is RaEvent.GameUnknown, is RaEvent.LoginFailed, RaEvent.SessionDisabled, RaEvent.SessionOffline,
-            is RaEvent.Unlocked, is RaEvent.Synced, RaEvent.BadgesReady -> refreshMenuAchievements()
-            else -> Unit
-        }
-        publishNotifications()
     }
 
     /**
@@ -2359,8 +2241,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)
         override fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) =
-            game.prepareAchievements(tag, romFileName, content, inner)
-        override fun onAchievementEvent(e: RaEvent) = game.onAchievementEvent(e)
+            game.ra.prepareAchievements(tag, romFileName, content, inner)
+        override fun onAchievementEvent(e: RaEvent) = game.ra.onAchievementEvent(e)
         override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.notices.showCoreMessage(m)
         override fun onCoreTextInput(t: GLRetroView.TextInput) = game.dialogs.onCoreTextInput(t)
     }
