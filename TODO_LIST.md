@@ -82,6 +82,39 @@ stick" row sits under them. Unit-tested; installed on the Nova, not yet checked 
 - [ ] A game's own mapping with C-Up bound saves and loads (Save for game, relaunch).
 - [ ] Docs (nx-redux-docs): the N64 Button Mapping rows and the right-stick note; release note; reply on #368.
 
+## One pill button, one press dip, shared tap modifiers (chore/ui-buttons-press): checks owed
+
+The hand-built pill buttons draw one component (`NxPillButton`): the main one filled with the accent, the second
+ringed. Touch-only pages' buttons ("Add folder", "Add widget") go from 36 to 40 dp and from the ink to the accent; a
+Settings button row from 42 to about 41 dp; Kids Home's Parent button from 38 to 40 dp; a toast's buttons from 12 dp
+corners to full pills. Buttons and button-like controls that showed Compose's grey press overlay, or nothing, now dip
+to 97%; `NxList` and `NxRichList` rows lose the grey overlay. Nothing a tap does changed. Not run on a device.
+
+- [ ] Touch only (no pad, no skin): an empty Games tab ("Add folder"), the Widgets page with none ("Add widget"), a
+      detail list's buttons: 40 dp pills, the main one on the accent with black text, the other ringed; the row under
+      a detail list sits 4 dp lower than before and clips nothing. Try a second accent (Red): the fill follows it.
+- [ ] A dialog's buttons, the Netplay panel's Host / Join / Wi-Fi settings / Cancel / OK, Artwork's key card buttons:
+      as before, with the pad's ring on the focused one.
+- [ ] Settings rows with a button (Reset, Sign in, a button row such as Retry): the word sits centred as before, lit on
+      the accent when selected; a tap dips it, a long press still opens the help or focuses the row. A switch, a
+      picker's "Value ›" and the info circle dip; a pressed switch keeps its round ends.
+- [ ] In game: a toast with an action (the layout tip): Close and the action are full pills, the toast no taller. The
+      Panel pill over a DS game and the panel's Game pill: same size and ring, dip on press, still act on the tap.
+- [ ] Game panel: shortcut tiles dip (a touch-button tile still shades and holds), "All options ›" and the Shader
+      value dip, Back on an achievement dips; list rows, slot cards, segments and steppers are as before.
+- [ ] In-game adjust strip arrows, a dialog's checkbox row, the Layout panel's cells and its value arrows, the Top
+      screen button (dual screen), the button editor's toolbar (a disabled Reset group takes the tap and does
+      nothing): each dips, each still does what it did.
+- [ ] Onboarding: the welcome button (52 dp, unchanged), the setup pages' buttons and the second screen's "This is the
+      bottom screen" button. Kids Home: the Parent button is 2 dp taller, an app tile dips; the parent bar's button
+      looks as before.
+- [ ] Lists on a touch-only phone (a game list, Settings' modal lists, RetroAchievements' rich list): no grey band
+      across a pressed row; a tap selects, a second opens, a long press still opens the menu.
+- [ ] Panels and covers still keep taps: a tap inside a dialog, the Layout panel, the pinned apps sheet, a slide
+      panel, the keyboard, the launch and loading covers reaches nothing under it; a page fading out takes no touch.
+- [ ] With an accessibility service on (the Nova's): the Layout panel's cells and arrows and the editor's toolbar
+      buttons are announced and act as before.
+
 ## Launch and in-game guards (fix/launch-guards): checks owed
 
 A launch that fails unexpectedly says so; a graphics fallback no longer restarts a game just quit; a game that loads
