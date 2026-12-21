@@ -4248,7 +4248,7 @@ class AppState(
      * stored (landscape art standing in for one, as a ROM's does) and, while Mix is on, its mix when it has an input,
      * with the store's pictures as their art. Its box is not in [ArtHave] (always "had"): the boxes and wheel an app
      * lacks are counted by the engine against what ScreenScraper was found to have none of
-     * ([com.nxredux.mobile.scraper.ScrapeEngine.androidWants]). The game path is the entry's own ([path]), as the game
+     * ([com.nxredux.mobile.scraper.androidWants]). The game path is the entry's own ([path]), as the game
      * menu's art panel names the game by it.
      */
     private fun androidArtworkGames(): List<LibraryGameRef> = shownAndroidConsole()?.games.orEmpty().map { g ->

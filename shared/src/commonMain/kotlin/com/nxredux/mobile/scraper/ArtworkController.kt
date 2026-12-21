@@ -236,7 +236,7 @@ class ArtworkController(
      * [ref] (with [picks], the slots the user picked or deleted) lacks art a fetch would ask for: a box, a screenshot or
      * the mix ([ArtHave.complete]), a SteamGridDB kind SteamGridDB was not found to have none of
      * ([ScrapeEngine.sgdbWants]), or an Android app's box or switched-on 2D box or wheel no source was found to have
-     * none of ([ScrapeEngine.androidWants]).
+     * none of ([androidWants]).
      */
     private fun lacksArt(ref: LibraryGameRef, picks: Set<ArtSlot>? = null): Boolean {
         val r = ref.withPicks(picks)
@@ -1075,7 +1075,7 @@ class ArtworkController(
                 files == null -> engine.deleteAndroidArt() + if (info == null) 0 else androidGames.count { g -> tryOrNull { info.resetAndroid(g) } == true }
                 else -> engine.deleteAndroidArt(files, androidGames.map { it.fileName })
             }
-            // An Android app's boxes and wheel are remembered as none too ([ScrapeEngine.androidWants]).
+            // An Android app's boxes and wheel are remembered as none too ([androidWants]).
             val androidNone = kinds.orEmpty() intersect (ScrapeEngine.RIDE_ALONG + ScrapeEngine.ANDROID_SS_KINDS).toSet()
             if (info != null && androidNone.isNotEmpty()) for (g in androidGames) tryQuietly { info.updateSgdbNone(g, remove = androidNone) }
             // The scope's Change art lists, picks and previews go too; a failure there never fails the Reset. The Android
@@ -1112,7 +1112,7 @@ class ArtworkController(
     }
 
     /**
-     * The images Optimize images converts ([ScrapeEngine.optimizeCandidates]): every picture of the kinds now written as
+     * The images Optimize images converts ([optimizeCandidates]): every picture of the kinds now written as
      * WebP ([OPTIMIZE_KINDS]) in the home tree that is not WebP yet, the app's or the user's, but those that would not
      * convert as they are ([OptimizeKept]). Besides each console's `.media`, the `.media` folders of the library's games
      * (subfolders, extras' mirrors) and of the logged files are looked in.
@@ -1137,7 +1137,7 @@ class ArtworkController(
 
     /**
      * Optimize images: each of [optimizeItems] written again within its kind's cap and encoding when that is smaller
-     * ([ScrapeEngine.optimizeFile], [ScrapeEngine.optimizeAndroid]), the index updated per converted file (as a pick
+     * ([optimizeFile], [optimizeAndroid]), the index updated per converted file (as a pick
      * does) and the Android games console rebuilt once. [progress] after each image (and once at the start, with 0);
      * [stop] is asked before each image: the one under way finishes, whatever was done stays. Refused while an art fetch
      * runs. The locks a fetch, a pick and Reset take are held per image, so each of those waits for one image at most;
