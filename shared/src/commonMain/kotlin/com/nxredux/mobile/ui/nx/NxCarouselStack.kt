@@ -18,7 +18,7 @@ import com.nxredux.mobile.ui.InfoLine
  * A game list's Carousel, orientation Vertical: the horizontal Carousel's tiles ([NxMenuTile], the selected one lit, the
  * neighbours scaled and greyed as [NxCarousel]'s) stood on end ([NxStack]) on the plain background, the top and bottom
  * edges fading. The same arguments as [NxCarousel], so a call site switches on one word. The stack sits left of centre
- * ([carouselStackGeometry]) with the caption to its right ([StackCaption]: name at 18 sp, time row and trophy row, no
+ * ([carouselStackGeometry]) with the caption to its right ([StackCaption]: the name, time row and trophy row, no
  * text shadow); [alignment] RIGHT mirrors the two (Layouts → Vertical alignment).
  */
 @Composable
@@ -58,7 +58,6 @@ fun NxCarouselStack(
             val report by rememberUpdatedState(onPageRows)
             LaunchedEffect(shown) { report(shown) }
         }
-        val nameSp = CARD_NAME_SIZE   // the horizontal Carousel's, both orientations
         val infoSp = nxStackInfoSize().value
         NxStack(
             tiles.size, selectedIndex, g, RowStyle.CAROUSEL,
@@ -76,7 +75,7 @@ fun NxCarouselStack(
             },
             overlay = {
                 StackCaption(
-                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, nameSp = nameSp, infoSp = infoSp,
+                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, infoSp = infoSp,
                     alignment = alignment,
                     badge = captionBadge(),
                     upright = stackPortraitFamily(screenW, screenH, portrait),

@@ -724,7 +724,7 @@ fun NxBackdrop(
         // The info rows at 80% of the name (as the Carousel's); the room, and so the row, follows them.
         val font = LocalNxFont.current
         val shadow = Shadow(colors.background, blurRadius = 6f)
-        val nameSize = nxCaptionNameSize()
+        val nameSize = nxSelectionName()
         val nameStyle = TextStyle(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
@@ -977,7 +977,7 @@ private fun BoxScope.LeftCutOutRow(
     val font = LocalNxFont.current
     val shadow = Shadow(colors.background, blurRadius = 6f)
     val nameStyle = TextStyle(
-        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxLeftNameSize(), textAlign = TextAlign.Start, shadow = shadow,
+        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName(), textAlign = TextAlign.Start, shadow = shadow,
     )
     val infoStyle = TextStyle(fontFamily = font, fontSize = nxStackInfoSize(), textAlign = TextAlign.Start, shadow = shadow)
     val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)

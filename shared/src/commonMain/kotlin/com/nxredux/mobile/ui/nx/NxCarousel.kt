@@ -95,7 +95,7 @@ private fun GameListCarousel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val font = LocalNxFont.current
         // The selected title's info rows at the vertical stack's share of its name ([StackCaption]).
-        val nameSize = nxCaptionNameSize()
+        val nameSize = nxSelectionName()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
         val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center)
         val (nameOnlyH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
@@ -114,13 +114,11 @@ private fun GameListCarousel(
             return@BoxWithConstraints
         }
         if (carouselLeftAnchored(area, LocalCarouselBoxSlack.current)) {
-            // A small screen's name at the page title's size: the caption sits beside the title, not under a card.
-            val leftNameSize = nxLeftNameSize()
             val leftInfoSize = nxStackInfoSize()
-            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle.copy(fontSize = leftNameSize), infoStyle.copy(fontSize = leftInfoSize))
+            val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle, infoStyle.copy(fontSize = leftInfoSize))
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
-                layoutKey, cardAspect, area, bodyW, leftNameSize, leftInfoSize, leftNameH, leftRowH, constraints.maxWidth, itemOverride, rowFocused,
+                layoutKey, cardAspect, area, bodyW, nameSize, leftInfoSize, leftNameH, leftRowH, constraints.maxWidth, itemOverride, rowFocused,
             )
             return@BoxWithConstraints
         }
@@ -430,9 +428,6 @@ internal fun rememberCaptionHeights(
         }
     }
 }
-
-/** The left-anchored layout's name against the caption's: 16 of 18, the page title's size. */
-internal const val LEFT_NAME_SHARE = 16f / 18f
 
 /**
  * The small screen's info line from the page title's [line]: the first genre only, the release year without its

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * How a list page draws its rows: the pill list (categories, game lists, the in-game main menu) or NX Redux's options
@@ -48,38 +47,23 @@ const val NX_OPTIONS_VALUE_OF_LABEL = 0.8f
 /** The list label: the label of [NxListPitch], whatever height the rows fit. */
 fun nxListLabel(): TextUnit = nxListLabelSize(NxListPitch)
 
-/** A game card's name (the game list Carousel's selected one, Home's cards). */
-internal fun nxCardTitleSize(): TextUnit = CARD_NAME_SIZE.sp
-
 /**
- * A centred caption's name under a horizontal Carousel: a card's name, on a small screen ([smallScreen]) the
- * left-anchored row's 16 of 18 ([LEFT_NAME_SHARE]), so the caption doesn't crowd the card.
+ * A centred caption's info rows: [STACK_INFO_SHARE] of its name ([NxTextSizes.selectionName]), on a small screen
+ * [SMALL_CAPTION_INFO_SHARE].
  */
 @Composable
-internal fun nxCaptionNameSize(): TextUnit = centredName(smallScreen()).sp
-
-/** A centred caption's info rows: [STACK_INFO_SHARE] of its name, on a small screen [SMALL_CAPTION_INFO_SHARE]. */
-@Composable
 internal fun nxCaptionInfoSize(): TextUnit = smallScreen().let { small ->
-    (centredName(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE).sp
+    NxTextSizes.selectionName(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE
 }
 
-private fun centredName(small: Boolean): Float = CARD_NAME_SIZE * if (small) LEFT_NAME_SHARE else 1f
-
-/** A left-anchored caption's name: [LEFT_NAME_SHARE] of a card's name. */
-internal fun nxLeftNameSize(): TextUnit = (CARD_NAME_SIZE * LEFT_NAME_SHARE).sp
-
-/** A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of a card's name. */
-internal fun nxStackInfoSize(): TextUnit = (CARD_NAME_SIZE * STACK_INFO_SHARE).sp
-
-/** A card's name, sp ([nxCardTitleSize]). */
-internal const val CARD_NAME_SIZE = 18f
+/**
+ * A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of the name's regular size, on a small
+ * screen too.
+ */
+internal fun nxStackInfoSize(): TextUnit = NxTextSizes.selectionName(smallScreen = false) * STACK_INFO_SHARE
 
 /** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
 internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
-
-/** A game card's stats and info lines: 80% of its name ([nxCardTitleSize]). */
-internal fun nxCardStatsSize(): TextUnit = nxCardTitleSize() * 0.8f
 
 /** An options row's label as a share of its list's label. */
 const val NX_OPTIONS_LABEL_OF_LIST = 0.8f
