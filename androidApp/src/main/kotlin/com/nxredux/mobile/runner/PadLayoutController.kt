@@ -167,8 +167,22 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     // ---- The bare buttons over the game ----
     /** Hides the bare buttons after a layout until the renderer has placed the picture ([onPictureKnown]). */
     private val reveal = PadReveal()
-    /** The pad skin's pack (Pad theme NX Carbon...), read once per game (the whole skin or its bare buttons); null when it can't be read. */
+    /**
+     * The pad skin's pack (Pad theme NX Carbon...), read once per game (the whole skin or its bare buttons); null when it
+     * can't be read. Its manifest is megabytes of JSON, so nothing asks for it before a pad is known to show, and
+     * [warmSkinPack] starts the read ahead of the first layout.
+     */
     private val skinPack: PadSkinPack? by lazy { padTheme.skin?.let { PadSkinPack.builtIn(activity, it) } }
+
+    /**
+     * Starts reading [skinPack] on another thread, as early in the launch as the attached controllers are known: the
+     * first layout then waits only for what is left of the read (the lazy holds it until the pack is there). Nothing
+     * with a controller attached: no pad shows, and the pack is never read.
+     */
+    fun warmSkinPack() {
+        if (padTheme.skin == null || noPad()) return
+        Thread({ skinPack }, "skin-pack").start()
+    }
     /** The skin's view while the skin is the layout ([applySkinLayout]), else null: a panel in its glass sits right above it. */
     var skinView: PadSkinView? = null
         private set
@@ -421,13 +435,13 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
      */
     fun skinPlacement(names: List<String> = layoutControllerNames()): SkinPlacement? {
         if (!padSkinOn) return null
-        val pack = skinPack ?: return null
         val tag = host.layoutTag()
         val ds = NdsOptions.appliesTo(tag)
         val n3ds = N3dsOptions.appliesTo(tag)
         val wiiu = WiiuOptions.appliesTo(tag)
         // with a second display: one-screen games and a two-screen split keep the skin (its screen the touch screen, [SkinDual])
         if (noPad(names) || !SkinDual.skinAllowed(host.dualMode, ds, n3ds, wiiu)) return null
+        val pack = skinPack ?: return null
         val twoScreens = DualScreenConsole.appliesTo(tag)
         val key = skinKey(tag, twoScreens) ?: return null
         val placed = skinCache?.takeIf { it.first == key }?.second ?: placeSkin(pack, key, twoScreens, closest = false).also { skinCache = key to it }
@@ -445,8 +459,8 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
      * the overlay's buttons are moved ([bareLayout]).
      */
     fun barePlacement(names: List<String> = layoutControllerNames()): SkinPlacement? {
-        val pack = skinPack ?: return null
         if (noPad(names)) return null
+        val pack = skinPack ?: return null
         val tag = host.layoutTag()
         val ds = DualScreenConsole.appliesTo(tag)
         val key = skinKey(tag, ds) ?: return null
@@ -670,7 +684,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private val motionHold = Runnable { motionHeld = true; host.padMotion()?.onLongPress?.invoke() }
 
     /** A PlayStation game (its skin's right stick nub is the DualShock's right analog). */
-    private fun psSkin() = CoreRegistry.baseTag(host.layoutTag()) in setOf("PS", "PSX", "PSP", "PS2")
+    private fun psSkin() = CoreRegistry.baseTag(host.layoutTag()) in PS_TAGS
 
     /** MIC and SWAP are the pad's own (the DS mic toggle, swap screens); the rest are the game's ([PadLayoutHost.onSkinShortcut]). */
     private fun onSkinAction(action: SkinAction, down: Boolean) {
@@ -728,13 +742,12 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
      */
     fun dsSkinWanted(mode: DualMode = host.dualMode): Boolean {
         if (!padSkinOn) return false
-        skinPack ?: return false
         val tag = host.layoutTag()
         val ds = NdsOptions.appliesTo(tag)
         val n3ds = N3dsOptions.appliesTo(tag)
         val wiiu = WiiuOptions.appliesTo(tag)
         if (!ds && !n3ds && !wiiu) return false
-        return !noPad() && SkinDual.skinAllowed(mode, ds, n3ds, wiiu)
+        return !noPad() && SkinDual.skinAllowed(mode, ds, n3ds, wiiu) && skinPack != null
     }
 
     /** Whether the pad skin is the layout now. */
@@ -979,6 +992,8 @@ internal const val MIN_TOUCH_DP = 32f
 
 /** The bare buttons' fade in when the picture is placed. */
 private const val BARE_REVEAL_MS = 150L
+
+private val PS_TAGS = setOf("PS", "PSX", "PSP", "PS2")
 
 /**
  * The bare buttons fade in only at their reveal: they waited for the picture ([View.INVISIBLE]) and show now. Back

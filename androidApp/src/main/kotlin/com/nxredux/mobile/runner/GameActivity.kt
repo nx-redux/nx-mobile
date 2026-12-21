@@ -604,6 +604,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
+        padLayout.warmSkinPack()   // first: the pack is read while the window below is built
         screens++
         latest = java.lang.ref.WeakReference(this)
         if (BuildConfig.TEST_HOOKS) { debugGame = java.lang.ref.WeakReference(this); debugStartedAt = System.currentTimeMillis() }
@@ -646,9 +648,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             }
             insets
         }
-        inputManager = (getSystemService(Context.INPUT_SERVICE) as InputManager).also {
-            it.registerInputDeviceListener(input.inputDeviceListener, Handler(Looper.getMainLooper()))
-        }
+        inputManager?.registerInputDeviceListener(input.inputDeviceListener, Handler(Looper.getMainLooper()))
         menu.menuRouter = InputRouter(lifecycleScope, menu::onMenuPress)
         ContextCompat.registerReceiver(this, kidsWarn, IntentFilter(kidsWarnAction(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
         lifecycleScope.launch { dual.secondScreens.current.collect { dual.syncDual(); menu.menuModel?.let(menu::publishSecondScreen) } }
