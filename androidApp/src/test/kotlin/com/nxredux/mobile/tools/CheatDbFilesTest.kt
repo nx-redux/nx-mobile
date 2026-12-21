@@ -5,6 +5,7 @@ import com.nxredux.mobile.cheats.db.CheatDbArchive
 import com.nxredux.mobile.cheats.db.CheatDbException
 import com.nxredux.mobile.cheats.db.CheatDbInstall
 import com.nxredux.mobile.cheats.db.CheatDbSource
+import com.nxredux.mobile.writeFile
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -66,7 +67,7 @@ class CheatDbFilesTest {
     }
 
     @Test fun aCorruptSecondArchiveTakesBackTheFirstsNewFilesButNotTheUsers() = runBlocking {
-        val mine = File(sd, "Cheats/PS2/SLUS-21678_mine.pnach").apply { parentFile!!.mkdirs(); writeText("my cheats") }
+        val mine = file("Cheats/PS2/SLUS-21678_mine.pnach", "my cheats")
         val corrupt = File(base, "corrupt.zip").apply { writeText("not a zip") }
         try {
             CheatDbFiles.install(sd, installs(corrupt)) { _, _, _ -> }
@@ -80,7 +81,7 @@ class CheatDbFilesTest {
     }
 
     @Test fun aCorruptOptionalPatchesArchiveKeepsTheCheatsAndThePreviousPatches() = runBlocking {
-        val old = File(sd, "Cheats/PS2/Patches/OLD.pnach").apply { parentFile!!.mkdirs(); writeText("previous install") }
+        val old = file("Cheats/PS2/Patches/OLD.pnach", "previous install")
         val corrupt = File(base, "corrupt.zip").apply { writeText("not a zip") }
         val result = CheatDbFiles.install(sd, installs(corrupt, optionalPatches = true)) { _, _, _ -> }
         assertEquals(listOf("Cheats/GBA/Advance Wars (USA).cht"), result.files)
@@ -111,8 +112,8 @@ class CheatDbFilesTest {
     }
 
     @Test fun pruningRemovesEmptiedPatchAndConsoleFoldersOnly() {
-        val patch = File(sd, "Cheats/PS2/Patches/A.pnach").apply { parentFile!!.mkdirs(); writeText("x") }
-        val gba = File(sd, "Cheats/GBA/a.cht").apply { parentFile!!.mkdirs(); writeText("x") }
+        val patch = file("Cheats/PS2/Patches/A.pnach", "x")
+        val gba = file("Cheats/GBA/a.cht", "x")
         File(sd, "Cheats/GBA/mine.cht").writeText("user")
         patch.delete(); gba.delete()
         CheatDbFiles.pruneFolders(listOf(patch, gba), sd)
@@ -132,7 +133,7 @@ class CheatDbFilesTest {
         assertTrue(outside.exists())
     }
 
-    private fun file(rel: String, text: String = "x") = File(sd, rel).apply { parentFile!!.mkdirs(); writeText(text) }
+    private fun file(rel: String, text: String = "x") = writeFile(sd, rel, text)
 
     @Test fun takeBackMovesAFolderOfOnlyTheseFilesToTheTrashInOneGo() {
         val ours = (1..50).map { file("Cheats/GBA/g$it.cht") } + file("Cheats/PS2/Patches/A.pnach")

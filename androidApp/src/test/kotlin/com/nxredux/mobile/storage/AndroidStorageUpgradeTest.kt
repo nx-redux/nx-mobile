@@ -3,6 +3,7 @@ package com.nxredux.mobile.storage
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.SourceConversion
 import com.nxredux.mobile.settings.Sources
+import com.nxredux.mobile.writeFile
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,8 +19,7 @@ class AndroidStorageUpgradeTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    private fun write(root: File, rel: String, text: String, mtime: Long = 1_000_000L) =
-        File(root, rel).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(mtime) }
+    private fun write(root: File, rel: String, text: String, mtime: Long = 1_000_000L) = writeFile(root, rel, text, mtime)
 
     // The ref as DocumentsContract.buildDocumentUriUsingTree(tree, "primary:NXRedux/Roms") writes it.
     private val tree = "content://com.android.externalstorage.documents/tree/primary%3ANXRedux"

@@ -2,6 +2,7 @@ package com.nxredux.mobile.storage
 
 import com.nxredux.mobile.cheats.db.CheatDbManifest
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,17 +23,14 @@ class DataRootTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    private fun write(root: File, rel: String, text: String, mtime: Long? = null) =
-        File(root, rel).apply { parentFile!!.mkdirs(); writeText(text); mtime?.let { setLastModified(it) } }
-
     private fun files(root: File) = root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
 
     // The move
 
     @Test fun movesSavesStatesAndConfigs() {
-        write(private, "Saves/GBA/a.srm", "save")
-        write(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
-        write(private, ".userdata/android/GBA-mgba/minarch.cfg", "cfg")
+        writeFile(private, "Saves/GBA/a.srm", "save")
+        writeFile(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
+        writeFile(private, ".userdata/android/GBA-mgba/minarch.cfg", "cfg")
 
         assertEquals(3, DataRoot.moveAll(private, home))
 
@@ -45,18 +43,18 @@ class DataRootTest {
     }
 
     @Test fun keepsTheModifiedTime() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1_000_000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1_000_000L)
         DataRoot.moveAll(private, home)
         assertEquals(1_000_000L, File(home, "Saves/GBA/a.srm").lastModified())
     }
 
     @Test fun aFileWrittenOnceDuringTheMoveIsCopiedAgain() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
-        write(private, ".userdata/android/hidden.txt", "a", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(private, ".userdata/android/hidden.txt", "a", mtime = 1000L)
         var passes = 0
 
         DataRoot.moveAll(private, home, beforeDelete = {
-            if (passes++ == 0) write(private, ".userdata/android/hidden.txt", "a\nb", mtime = 3000L)   // a store still on the private root
+            if (passes++ == 0) writeFile(private, ".userdata/android/hidden.txt", "a\nb", mtime = 3000L)   // a store still on the private root
         })
 
         assertEquals(emptySet<String>(), files(private))
@@ -66,13 +64,13 @@ class DataRootTest {
 
     // A store on the private root may create a file mid-move (a core's first options, the first hidden list): it moves too.
     @Test fun aFileCreatedDuringTheMoveIsMovedToo() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
         var passes = 0
 
         DataRoot.moveAll(private, home, beforeDelete = {
             if (passes++ == 0) {
-                write(private, ".userdata/android/GBA-mgba/minarch.cfg", "cfg", mtime = 2000L)
-                write(private, ".userdata/shared/.ra/cache.json", "ra", mtime = 2000L)
+                writeFile(private, ".userdata/android/GBA-mgba/minarch.cfg", "cfg", mtime = 2000L)
+                writeFile(private, ".userdata/shared/.ra/cache.json", "ra", mtime = 2000L)
             }
         })
 
@@ -83,10 +81,10 @@ class DataRootTest {
     }
 
     @Test fun filesStillAppearingDeleteNothing() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
         var n = 0
         try {
-            DataRoot.moveAll(private, home, beforeDelete = { n++; write(private, "Saves/GBA/new$n.srm", "x", mtime = 2000L) })
+            DataRoot.moveAll(private, home, beforeDelete = { n++; writeFile(private, "Saves/GBA/new$n.srm", "x", mtime = 2000L) })
             fail("an incomplete move must be reported")
         } catch (_: DataRoot.IncompleteMove) {
         }
@@ -95,17 +93,17 @@ class DataRootTest {
     }
 
     @Test fun aFileStillChangingDeletesNothing() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
-        write(private, ".userdata/android/hidden.txt", "a", mtime = 1000L)
-        write(private, NxPaths.GAME_TIME_DB, "db", mtime = 1000L)
-        write(private, NxPaths.GAME_TIME_DB + "-wal", "wal", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(private, ".userdata/android/hidden.txt", "a", mtime = 1000L)
+        writeFile(private, NxPaths.GAME_TIME_DB, "db", mtime = 1000L)
+        writeFile(private, NxPaths.GAME_TIME_DB + "-wal", "wal", mtime = 1000L)
         var n = 0
 
         try {
             DataRoot.moveAll(private, home, beforeDelete = {
                 n++
-                write(private, ".userdata/android/hidden.txt", "a\n$n", mtime = 3000L + n * 1000L)
-                write(private, NxPaths.GAME_TIME_DB + "-wal", "wal$n", mtime = 3000L + n * 1000L)
+                writeFile(private, ".userdata/android/hidden.txt", "a\n$n", mtime = 3000L + n * 1000L)
+                writeFile(private, NxPaths.GAME_TIME_DB + "-wal", "wal$n", mtime = 3000L + n * 1000L)
             })
             fail("an incomplete move must be reported, so the marker stays unset")
         } catch (e: DataRoot.IncompleteMove) {
@@ -130,7 +128,7 @@ class DataRootTest {
 
     // A kill mid-copy leaves a cut-off file. It must never sit at the save's name, where its newer time would beat the real save.
     @Test fun aCopyCutOffNeverBeatsThePrivateSave() {
-        write(private, "Saves/GBA/a.srm", "the whole save", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "the whole save", mtime = 1000L)
         try {
             DataRoot.moveAll(private, home, onCopy = { it.writeText("the wh"); throw IllegalStateException("killed") })
             fail("the kill should stop the move")
@@ -146,10 +144,10 @@ class DataRootTest {
     }
 
     @Test fun staleStagingIsDroppedFirst() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
-        write(home, "Saves/GBA/.a.srm.moving", "sa", mtime = 9000L)
-        write(private, "Saves/GBA/.b.srm.moving", "x", mtime = 9000L)
-        write(home, "Cheats/GB/.a.cht.moving", "ch")
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(home, "Saves/GBA/.a.srm.moving", "sa", mtime = 9000L)
+        writeFile(private, "Saves/GBA/.b.srm.moving", "x", mtime = 9000L)
+        writeFile(home, "Cheats/GB/.a.cht.moving", "ch")
 
         DataRoot.moveAll(private, home)
 
@@ -158,7 +156,7 @@ class DataRootTest {
     }
 
     @Test fun aTimeThatWontSetFailsTheMove() {
-        write(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
+        writeFile(private, "Saves/GBA/a.srm", "save", mtime = 1000L)
         val was = DataRoot.setTime
         DataRoot.setTime = { _, _ -> false }
         try {
@@ -174,10 +172,10 @@ class DataRootTest {
 
     @Test fun aDbSetSharesOneBackupName() {
         val stamp = DataRoot.backupStamp(1000L)
-        write(home, NxPaths.GAME_TIME_DB, "home db", mtime = 5000L)
-        write(home, NxPaths.GAME_TIME_DB + ".bak-$stamp", "earlier backup")
-        write(private, NxPaths.GAME_TIME_DB, "private db", mtime = 1000L)
-        write(private, NxPaths.GAME_TIME_DB + "-wal", "private wal", mtime = 1000L)
+        writeFile(home, NxPaths.GAME_TIME_DB, "home db", mtime = 5000L)
+        writeFile(home, NxPaths.GAME_TIME_DB + ".bak-$stamp", "earlier backup")
+        writeFile(private, NxPaths.GAME_TIME_DB, "private db", mtime = 1000L)
+        writeFile(private, NxPaths.GAME_TIME_DB + "-wal", "private wal", mtime = 1000L)
 
         DataRoot.moveAll(private, home)
 
@@ -186,9 +184,9 @@ class DataRootTest {
     }
 
     @Test fun leavesCachesAndCredentials() {
-        write(private, ".userdata/android/ra/cache/login.json", "login")
-        write(private, ".userdata/android/library.json", "lib")
-        write(private, "Shaders/x", "shader")
+        writeFile(private, ".userdata/android/ra/cache/login.json", "login")
+        writeFile(private, ".userdata/android/library.json", "lib")
+        writeFile(private, "Shaders/x", "shader")
 
         assertEquals(0, DataRoot.moveAll(private, home))
 
@@ -197,8 +195,8 @@ class DataRootTest {
     }
 
     @Test fun sameContentDropsPrivate() {
-        write(home, "Saves/GB/t.sav", "same", mtime = 1_000_000L)
-        write(private, "Saves/GB/t.sav", "same", mtime = 2_000_000L)
+        writeFile(home, "Saves/GB/t.sav", "same", mtime = 1_000_000L)
+        writeFile(private, "Saves/GB/t.sav", "same", mtime = 2_000_000L)
 
         assertEquals(0, DataRoot.moveAll(private, home))
 
@@ -208,8 +206,8 @@ class DataRootTest {
     }
 
     @Test fun newerWinsOlderBecomesBackup() {
-        write(home, "Saves/GB/t.sav", "old", mtime = 1000L)
-        write(private, "Saves/GB/t.sav", "new", mtime = 2000L)
+        writeFile(home, "Saves/GB/t.sav", "old", mtime = 1000L)
+        writeFile(private, "Saves/GB/t.sav", "new", mtime = 2000L)
 
         assertEquals(1, DataRoot.moveAll(private, home))
 
@@ -220,8 +218,8 @@ class DataRootTest {
     }
 
     @Test fun olderPrivateBecomesTheBackup() {
-        write(home, "Saves/GB/t.sav", "home", mtime = 2000L)
-        write(private, "Saves/GB/t.sav", "private", mtime = 1000L)
+        writeFile(home, "Saves/GB/t.sav", "home", mtime = 2000L)
+        writeFile(private, "Saves/GB/t.sav", "private", mtime = 1000L)
 
         assertEquals(1, DataRoot.moveAll(private, home))
 
@@ -237,9 +235,9 @@ class DataRootTest {
 
     @Test fun backupNameAvoidsCollisions() {
         val stamp = DataRoot.backupStamp(1000L)
-        write(home, "Saves/GB/t.sav", "home", mtime = 2000L)
-        write(home, "Saves/GB/t.sav.bak-$stamp", "earlier backup")
-        write(private, "Saves/GB/t.sav", "private", mtime = 1000L)
+        writeFile(home, "Saves/GB/t.sav", "home", mtime = 2000L)
+        writeFile(home, "Saves/GB/t.sav.bak-$stamp", "earlier backup")
+        writeFile(private, "Saves/GB/t.sav", "private", mtime = 1000L)
 
         DataRoot.moveAll(private, home)
 
@@ -248,10 +246,10 @@ class DataRootTest {
     }
 
     @Test fun failedCopyLeavesPrivateIntact() {
-        write(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
-        write(private, "Saves/GBA/a.srm", "save")
-        write(private, "Cheats/GBA/a.cht", "cheat")
-        write(home, "Saves", "a file where the folder should be")
+        writeFile(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
+        writeFile(private, "Saves/GBA/a.srm", "save")
+        writeFile(private, "Cheats/GBA/a.cht", "cheat")
+        writeFile(home, "Saves", "a file where the folder should be")
         val before = files(private)
 
         try {
@@ -266,9 +264,9 @@ class DataRootTest {
     }
 
     @Test fun movesTheGameTimeDbWithItsWal() {
-        write(private, NxPaths.GAME_TIME_DB, "db")
-        write(private, NxPaths.GAME_TIME_DB + "-wal", "wal")
-        write(private, NxPaths.GAME_TIME_DB + "-shm", "shm")
+        writeFile(private, NxPaths.GAME_TIME_DB, "db")
+        writeFile(private, NxPaths.GAME_TIME_DB + "-wal", "wal")
+        writeFile(private, NxPaths.GAME_TIME_DB + "-shm", "shm")
 
         assertEquals(3, DataRoot.moveAll(private, home))
 
@@ -280,10 +278,10 @@ class DataRootTest {
 
     @Test fun anOlderDbNeverMeetsTheNewerOnesWal() {
         // The home's database is newer through its WAL: the private set becomes backups, the home's set stays whole.
-        write(home, NxPaths.GAME_TIME_DB, "home db", mtime = 1000L)
-        write(home, NxPaths.GAME_TIME_DB + "-wal", "home wal", mtime = 5000L)
-        write(private, NxPaths.GAME_TIME_DB, "private db", mtime = 2000L)
-        write(private, NxPaths.GAME_TIME_DB + "-wal", "private wal", mtime = 2000L)
+        writeFile(home, NxPaths.GAME_TIME_DB, "home db", mtime = 1000L)
+        writeFile(home, NxPaths.GAME_TIME_DB + "-wal", "home wal", mtime = 5000L)
+        writeFile(private, NxPaths.GAME_TIME_DB, "private db", mtime = 2000L)
+        writeFile(private, NxPaths.GAME_TIME_DB + "-wal", "private wal", mtime = 2000L)
 
         DataRoot.moveAll(private, home)
 
@@ -295,9 +293,9 @@ class DataRootTest {
     }
 
     @Test fun aNewerDbTakesItsWalAndBacksUpTheHomeSet() {
-        write(home, NxPaths.GAME_TIME_DB, "home db", mtime = 1000L)
-        write(home, NxPaths.GAME_TIME_DB + "-wal", "home wal", mtime = 1000L)
-        write(private, NxPaths.GAME_TIME_DB, "private db", mtime = 2000L)   // closed cleanly: no WAL
+        writeFile(home, NxPaths.GAME_TIME_DB, "home db", mtime = 1000L)
+        writeFile(home, NxPaths.GAME_TIME_DB + "-wal", "home wal", mtime = 1000L)
+        writeFile(private, NxPaths.GAME_TIME_DB, "private db", mtime = 2000L)   // closed cleanly: no WAL
 
         DataRoot.moveAll(private, home)
 
@@ -321,11 +319,11 @@ class DataRootTest {
 
     @Test fun cheatsKeepTheirRule() {
         val db = CheatDbManifest("stamp", 1L, listOf("Cheats/GB/Tetris (World).cht"), listOf("GB"))
-        write(private, CheatDbManifest.PATH, db.render())
-        write(private, "Cheats/GB/Tetris (World).cht", "old download")
-        write(private, "Cheats/GB/Mine.cht", "mine")
-        write(home, CheatDbManifest.PATH, "home manifest")
-        write(home, "Cheats/GB/Tetris (World).cht", "new download")
+        writeFile(private, CheatDbManifest.PATH, db.render())
+        writeFile(private, "Cheats/GB/Tetris (World).cht", "old download")
+        writeFile(private, "Cheats/GB/Mine.cht", "mine")
+        writeFile(home, CheatDbManifest.PATH, "home manifest")
+        writeFile(home, "Cheats/GB/Tetris (World).cht", "new download")
 
         assertEquals(1, DataRoot.moveAll(private, home))
 
@@ -338,7 +336,7 @@ class DataRootTest {
     }
 
     @Test fun theHomeItselfIsNeverMovedIntoItself() {
-        write(private, "Saves/GB/a.sav", "a")
+        writeFile(private, "Saves/GB/a.sav", "a")
         assertEquals(0, DataRoot.moveAll(private, private))
         assertTrue(File(private, "Saves/GB/a.sav").exists())
     }
@@ -347,11 +345,11 @@ class DataRootTest {
 
     @Test fun copyHomeCopiesByTheClashRuleAndDeletesNothing() {
         val old = File(base, "old").apply { mkdirs() }
-        write(old, "Saves/GBA/a.srm", "a", mtime = 1000L)
-        write(old, "Saves/GBA/b.srm", "old b", mtime = 3000L)
-        write(old, ".userdata/shared/MGBA-mgba/a.st0", "state", mtime = 1000L)
-        write(old, "Roms/GBA/a.gba", "rom")
-        write(home, "Saves/GBA/b.srm", "new b", mtime = 2000L)
+        writeFile(old, "Saves/GBA/a.srm", "a", mtime = 1000L)
+        writeFile(old, "Saves/GBA/b.srm", "old b", mtime = 3000L)
+        writeFile(old, ".userdata/shared/MGBA-mgba/a.st0", "state", mtime = 1000L)
+        writeFile(old, "Roms/GBA/a.gba", "rom")
+        writeFile(home, "Saves/GBA/b.srm", "new b", mtime = 2000L)
 
         assertEquals(3, DataRoot.copyHome(old, home))
 
@@ -409,13 +407,13 @@ class DataRootTest {
     }
 
     @Test fun findsDataOnlyInWhatMoves() {
-        write(private, ".userdata/android/ra/cache/login.json", "login")
-        write(private, "Shaders/x", "shader")
+        writeFile(private, ".userdata/android/ra/cache/login.json", "login")
+        writeFile(private, "Shaders/x", "shader")
         assertFalse(DataRoot.hasData(private))
-        write(private, ".userdata/android/hidden.txt", "x")
+        writeFile(private, ".userdata/android/hidden.txt", "x")
         assertTrue(DataRoot.hasData(private))
         File(private, ".userdata/android/hidden.txt").delete()
-        write(private, "Cheats/GB/a.cht", "x")
+        writeFile(private, "Cheats/GB/a.cht", "x")
         assertTrue(DataRoot.hasData(private))
     }
 

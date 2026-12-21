@@ -4,7 +4,6 @@ import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.netplay.NetplayText
 import com.swordfish.libretrodroid.LibretroNetplay
-import com.nxredux.mobile.netplay.cablelink.CheckpointFiles
 import com.nxredux.mobile.netplay.cablelink.PairSaveCheckpoint
 import com.nxredux.mobile.netplay.wizard.CableLinkSetup
 import kotlinx.coroutines.delay
@@ -128,15 +127,6 @@ class NetplayGameTest {
         override fun lastVerifiedFrame(): Long { calls += "verified"; return verified }
     }
 
-    private class RealSave : CheckpointFiles {
-        var session: ByteArray? = null
-        var real: ByteArray? = null
-        override fun readSession() = session
-        override fun writeSession(bytes: ByteArray) { session = bytes }
-        override fun deleteSession() { session = null }
-        override fun writeReal(bytes: ByteArray) { real = bytes }
-    }
-
     private val cable = NetplaySession(NetplayRole.HOST, "10.0.0.2", "mgba", "gpsp", cableLink = true, otherRomPath = "/c/rom", localSlot = 1)
 
     /** Lets the engine thread finish what was queued on it. */
@@ -179,7 +169,7 @@ class NetplayGameTest {
             val notices = java.util.Collections.synchronizedList(ArrayList<NetplayNotice>())
             val endings = java.util.Collections.synchronizedList(ArrayList<Long>())
             // The session's saves: a snapshot at the frame-360 check whose verdict comes with the ending.
-            val files = RealSave()
+            val files = RecordingCheckpointFiles()
             val saves = PairSaveSession(PairSaveCheckpoint(files)) { it.run() }
             saves.afterFrame(360, 240) { byteArrayOf(36) }
             val game = NetplayGame(cable, this, { 0L }, { notices += it }, engine, onEnding = {
