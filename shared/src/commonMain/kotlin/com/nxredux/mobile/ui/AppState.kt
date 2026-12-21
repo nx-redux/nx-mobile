@@ -122,9 +122,6 @@ import com.nxredux.mobile.ui.nx.control
 import com.nxredux.mobile.ui.nx.launcherChromeFor
 import com.nxredux.mobile.ui.nx.DialogFocus
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridStep
-import com.nxredux.mobile.ui.nx.rowStep
-import com.nxredux.mobile.ui.nx.stackStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -330,8 +327,6 @@ class AppState(
     private var menuCategory: MenuCategory = MenuCategory.HOME   // the tab last shown (the menu opens on Home); a gone one resolves to the next visible tab
     private var pushedTab: MenuCategory? = null   // a hidden tab opened over the menu ([openHiddenTab]); [menuCategory] stays the tab under it
     private val tabSelections = HashMap<MenuCategory, ListSelection>()   // each tab's row, remembered across visits
-    private var gridColumns = 0   // the Grid body's column count for the screen showing now; 0 until it lays out
-    private var pageRows = 0      // a game list's rows (or stack items) on one screen ([onPageRows]); 0 until it lays out: a page is one row
     private var installedCache: List<InstalledApp>? = null   // the last [AppLauncher.installedApps]; null until the first load
     private var installedJob: Job? = null
     /**
@@ -496,11 +491,22 @@ class AppState(
             override fun syncArtLayout() = this@AppState.syncArtLayout()
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun showNotice(text: String) = this@AppState.showNotice(text)
-            override fun resetGridColumns() { gridColumns = 0 }
+            override fun resetGridColumns() { listNav.gridColumns = 0 }
         },
     )
     /** Counts the layout picks: a page redraws on it ([LayoutPanelController.layoutPicks]). */
     val layoutPicks: StateFlow<Int> get() = layoutPanel.layoutPicks
+
+    /** The pad's moves over the menu's rows and the game lists. */
+    private val listNav = ListNavigator(
+        _screen, _selection,
+        host = object : ListNavigatorHost {
+            override fun refreshResume() = this@AppState.refreshResume()
+            override fun switchTab(step: Int) = this@AppState.switchTab(step)
+            override fun currentStyle(): MenuStyle = this@AppState.currentStyle()
+            override fun orientationOf(screen: Screen): MenuOrientation = this@AppState.orientationOf(screen)
+        },
+    )
 
     /** START's search and a game list's own. */
     private val search = SearchController(
@@ -1452,8 +1458,8 @@ class AppState(
         // Another tab (or the menu from another screen): its grid reports its own columns on its first layout (the Games
         // tab's list its rows on a page too). The same tab rebuilt in place keeps them, as its grid stays laid out.
         if (!prev.isMainMenu || prev.menuTab != category) {
-            gridColumns = 0
-            if (screen is Screen.Games) pageRows = 0
+            listNav.gridColumns = 0
+            if (screen is Screen.Games) listNav.pageRows = 0
         }
         _screen.value = screen
         homeTab.publishHomeView(screen)   // the Home rows on screen may be the ones last built now
@@ -2975,7 +2981,7 @@ class AppState(
     private fun showList(source: ListSource, entries: List<Listed>, select: Int = 0) {
         val screen = Screen.Games(source, entries)
         landing(_screen.value, screen)
-        gridColumns = 0   // a new list: its grid reports its own columns on its first layout
+        listNav.gridColumns = 0   // a new list: its grid reports its own columns on its first layout
         _screen.value = screen
         _selection.value = ListSelection(select.coerceIn(0, (entries.size - 1).coerceAtLeast(0)), entries.size)
         refreshResume()
@@ -4112,10 +4118,8 @@ class AppState(
         return true
     }
 
-    /** The Grid body reports its column count (it knows the screen size); the d-pad then steps by tiles, a row at a time. */
-    fun onGridLayout(columns: Int) {
-        gridColumns = columns.coerceAtLeast(0)
-    }
+    /** The Grid body reports its column count ([ListNavigator.onGridLayout]). */
+    fun onGridLayout(columns: Int) = listNav.onGridLayout(columns)
 
     /** The Widgets page reports its grid's [columns]: the d-pad steps by its blocks, a new widget sizes by it. */
     fun onWidgetColumns(columns: Int) {
@@ -4174,44 +4178,8 @@ class AppState(
         return menu.copy(items = widgets.items())
     }
 
-    /** A game list's List, Minimal or vertical stack reports the items one screen shows: LEFT / RIGHT page by them ([pageMove]). */
-    fun onPageRows(rows: Int) {
-        pageRows = rows.coerceAtLeast(0)
-    }
-
-    /**
-     * LEFT / RIGHT on a game list whose d-pad runs up and down (List, Minimal, a vertical Carousel or Backdrop): a page of
-     * [pageRows] up or down, held at the ends, a held key's repeat paging on (NX Redux's game lists).
-     */
-    private fun pageMove(button: NxButton) {
-        val sel = _selection.value
-        val next = ListJumps.page(sel.count, pageRows, sel.index, if (button == NxButton.RIGHT) 1 else -1)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    /**
-     * L1 / R1 on a console's game list, L2 / R2 on the Games tab, every layout: the previous ([step] -1) / next (1)
-     * letter's first game ([ListJumps.letter]), a held key's repeat jumping on. Only a console's list and the Games tab
-     * are in name order: Recently Played, a collection, Hidden and a search's results are not, so there they do nothing.
-     */
-    private fun letterJump(s: Screen.Games, step: Int) {
-        if (s.source !is ListSource.Console && !s.isTab) return
-        val sel = _selection.value
-        val next = ListJumps.letter(s.entries.map { it.shown }, sel.index, step)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
-    private fun tabLetterJump(s: Screen.Systems, step: Int) {
-        if (!tabJumpsByLetter(s)) return
-        val sel = _selection.value
-        val next = ListJumps.letter(s.rows.map(::mainRowName), sel.index, step)
-        if (next != sel.index) { _selection.value = sel.copy(index = next); refreshResume() }
-    }
-
-    private fun tabJumpsByLetter(s: Screen.Systems): Boolean =
-        (s.category == MenuCategory.CONSOLES || s.category == MenuCategory.COLLECTIONS || s.category == MenuCategory.TOOLS) &&
-            s.menu == null && s.search == null && s.layoutMenu == null
+    /** A game list reports the items one screen shows ([ListNavigator.onPageRows]). */
+    fun onPageRows(rows: Int) = listNav.onPageRows(rows)
 
     /**
      * Whether shoulder [button] is a jump by letter on the list showing now, nothing open over it: L2 / R2 on a game
@@ -4221,7 +4189,7 @@ class AppState(
         is Screen.Games -> (!s.isTab || button == NxButton.L2 || button == NxButton.R2) &&
             s.contextMenu == null && s.search == null && s.layoutMenu == null && _artNameDraft.value == null &&
             artPanel.value == null && ra.raPanel.value == null && netplay?.page?.value == null
-        is Screen.Systems -> (button == NxButton.L2 || button == NxButton.R2) && tabJumpsByLetter(s)
+        is Screen.Systems -> (button == NxButton.L2 || button == NxButton.R2) && listNav.tabJumpsByLetter(s)
         else -> false
     }
 
@@ -4295,83 +4263,6 @@ class AppState(
         } ?: MenuOrientation.HORIZONTAL
         is Screen.Games -> gameListLayout().let { (style, o) -> MenuStyles.effectiveOrientation(style, o) }
         else -> MenuOrientation.HORIZONTAL
-    }
-
-    /**
-     * The d-pad on a laid-out Grid (main menu tab or game list) steps by tiles. Past the first / last tile the main menu
-     * (the Games tab too) switches tab (a fresh press only, never a key [repeat]: a held key stops at the edge); any other
-     * game list stops. False when the screen is not a laid-out Grid (the caller does the List step).
-     */
-    private fun gridMove(button: NxButton, repeat: Boolean = false): Boolean {
-        if (gridColumns <= 0 || currentStyle() != MenuStyle.GRID) return false
-        val s = _screen.value
-        if (s !is Screen.Systems && s !is Screen.Games) return false
-        val sel = _selection.value
-        val next = gridStep(sel.index, sel.count, gridColumns, button)
-        if (next == null) {
-            // A pushed tab has no tab to switch to: its Grid wraps LEFT / RIGHT at its ends instead (a fresh press only).
-            if (s.menuPushed) {
-                if (!repeat) { _selection.value = sel.copy(index = if (button == NxButton.RIGHT) 0 else sel.count - 1); refreshResume() }
-                return true
-            }
-            if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
-            return true
-        }
-        if (repeat && wrapped(button, sel.index, next)) return true   // a held key stops at the edge; a fresh press wraps
-        _selection.value = sel.copy(index = next)
-        refreshResume()
-        return true
-    }
-
-    /**
-     * The d-pad on a Carousel row (main menu tab or game list) or a game list's Backdrop row: LEFT / RIGHT step one
-     * item, UP / DOWN do nothing (on the main menu UP reaches the tab row while it shows: the row is its top). A row needs
-     * no layout report, so it works from the first frame. Past the first / last item the main menu (the Games tab too)
-     * switches tab (a fresh press only, never a key [repeat]); any other game list stops. A Vertical one is a stack ([stackMove]). False when the screen is not a row.
-     */
-    private fun rowMove(button: NxButton, repeat: Boolean): Boolean {
-        val style = currentStyle()
-        if (style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP) return false
-        val s = _screen.value
-        if (s !is Screen.Systems && s !is Screen.Games) return false
-        if (orientationOf(s) == MenuOrientation.VERTICAL) return stackMove(s, button, repeat)
-        if (button == NxButton.UP || button == NxButton.DOWN) return true
-        val sel = _selection.value
-        val next = rowStep(sel.index, sel.count, button)
-        if (next == null) { if (s.isMainMenu && !repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1); return true }
-        _selection.value = sel.copy(index = next)
-        refreshResume()
-        return true
-    }
-
-    /**
-     * The d-pad on a Vertical Carousel stack (main menu tab or game list) or a game list's Backdrop stack ([stackStep]):
-     * UP / DOWN step one item; past an end a fresh press wraps (UP on the first to the last, DOWN on the last to the
-     * first), a held key's [repeat] stops there, as the List. UP reaches the tab row only from an empty main menu stack. LEFT / RIGHT: on the main menu
-     * (the Games tab too) a fresh press switches tab (never a key [repeat]); any other game list pages ([pageMove]). False for any other button.
-     */
-    private fun stackMove(s: Screen, button: NxButton, repeat: Boolean): Boolean {
-        when (button) {
-            NxButton.LEFT, NxButton.RIGHT -> {
-                when {
-                    s.isMainMenu -> if (!repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
-                    s is Screen.Games -> pageMove(button)   // a game list's stack pages, as its List
-                    else -> Unit
-                }
-                return true
-            }
-            NxButton.UP, NxButton.DOWN -> {
-                val sel = _selection.value
-                val next = stackStep(sel.index, sel.count, button, fresh = !repeat)   // only an empty stack's UP is null: it stays
-                if (next == null) return true
-                if (next != sel.index) {
-                    _selection.value = sel.copy(index = next)
-                    refreshResume()
-                }
-                return true
-            }
-            else -> return false
-        }
     }
 
     /**
@@ -4493,15 +4384,15 @@ class AppState(
             // A List: UP on the first row wraps to the last, DOWN on the last to the first, on the main menu too (an
             // empty tab's UP does nothing). On the launcher's lists (the main menu's and the game lists) a held
             // key's repeat stops at the end instead of wrapping.
-            NxButton.UP -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) {
+            NxButton.UP -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) {
                 if (_screen.value !is Screen.Systems || _selection.value.count > 0) { _selection.value = _selection.value.up(wrap = !repeat || !launcherList()); refreshResume() }
             }
-            NxButton.DOWN -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
+            NxButton.DOWN -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
             // The main menu (the Games tab too): LEFT / RIGHT are L1 / R1 (a Grid or row switches only past its ends), on a
             // fresh press only: a held key's repeats never switch tabs. Any other List or Minimal game list pages ([pageMove]).
-            NxButton.LEFT, NxButton.RIGHT -> if (!rowMove(button, repeat) && !gridMove(button, repeat)) when {
+            NxButton.LEFT, NxButton.RIGHT -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) when {
                 _screen.value.isMainMenu -> if (!repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)
-                _screen.value is Screen.Games -> pageMove(button)   // a List or Minimal game list pages
+                _screen.value is Screen.Games -> listNav.pageMove(button)   // a List or Minimal game list pages
                 else -> Unit
             }
             NxButton.A -> openSelected()
@@ -4518,14 +4409,14 @@ class AppState(
             NxButton.MENU -> openContextMenu()
             // L1 / R1: the main menu's tabs (a held one's repeats never get here); a console's list jumps by letter.
             NxButton.L1, NxButton.R1 -> when (val s = _screen.value) {
-                is Screen.Games -> if (!s.isTab) letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
+                is Screen.Games -> if (!s.isTab) listNav.letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
             // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a
             // console list's jump too); nothing on Home.
             NxButton.L2, NxButton.R2 -> when (val s = _screen.value) {
-                is Screen.Games -> letterJump(s, if (button == NxButton.R2) 1 else -1)
-                is Screen.Systems -> tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Games -> listNav.letterJump(s, if (button == NxButton.R2) 1 else -1)
+                is Screen.Systems -> listNav.tabLetterJump(s, if (button == NxButton.R2) 1 else -1)
                 else -> Unit
             }
             else -> Unit
