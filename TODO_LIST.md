@@ -85,7 +85,9 @@ no Toggle Turbo X / Y.
 Cost only, nothing should look or act differently: the scroll and edge fades build their gradient once per size; a
 Minimal step recomposes only the names it changes; a Backdrop picture that loads moves the row without recomposing its
 items; the pager's neighbour tabs, the settings rows, the Fetch by console preview, the Game Tracker sessions page and
-single-game art actions do less per step. Not run on a device; measure on the perf build.
+single-game art actions do less per step. On the Nova (2026-12-21, perf build, `ui_bench.py` over the six game-list
+layouts and tab switches, twice per build): no change in janky frames, frame times or memory outside noise; nothing
+looked at by eye.
 
 - [ ] Every list with a scroll fade (Settings, a game list, the in-game menu options) and the Home top / bottom fades
       look as before, over art too: no banding, no seam, the fade gone at each end of the list.
@@ -102,8 +104,8 @@ single-game art actions do less per step. Not run on a device; measure on the pe
 - [ ] Settings and Game Settings touch rows: selection, a switch, segments beside and under the text look as before.
 - [ ] Artwork with a fetch running and Fetch by console highlighted: the preview's counts follow the fetch.
 - [ ] Change art with Wheel or Mix off: the tabs shown fill with previews as before.
-- [ ] Measure before / after (ui_bench, perf build): a held scroll in Settings and a game List (frame time), a held
-      step in Minimal, a first scroll through a Backdrop list of unseen art, a step on a long Settings page.
+- [ ] Measure before / after (perf build) what the benchmark does not cover: a held scroll in Settings, a first scroll
+      through a Backdrop list of unseen art, a step on a long Settings page.
 
 ## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
 
