@@ -35,8 +35,9 @@ import com.nxredux.mobile.ui.smallScreen
  * from the next one's logo, selected or not. A tool has no caption.
  * [games] set: a game list's box art ([BoxArt], the placeholder box without art) stacked left of centre
  * ([backdropStackGeometry]) over the selected game's screenshot (drawn by the caller, as [NxBackdrop]'s), with
- * [captionTitle] / [captionInfo] to its right ([StackCaption]: name, time row, trophy row, Backdrop's text shadow); no
- * edge fade. [alignment] RIGHT (game lists only; Layouts → Vertical alignment) mirrors the stack and the caption.
+ * [captionTitle] / [captionInfo] to its right ([StackCaption]: name, time row, trophy row, Backdrop's text shadow); the
+ * stack's top and bottom fade, the picture behind does not. [alignment] RIGHT (game lists only; Layouts → Vertical
+ * alignment) mirrors the stack and the caption.
  */
 @Composable
 fun NxBackdropStack(

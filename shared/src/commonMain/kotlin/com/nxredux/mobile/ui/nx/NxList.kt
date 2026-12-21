@@ -63,7 +63,7 @@ import kotlinx.coroutines.flow.first
  * [cycleable]: on an options page ([NxRowKind.OPTIONS]), LEFT/RIGHT change [secondary], so it shows `< value >` while
  * selected. [spacer]: on an options page, half a row of empty space between groups (never selected or tapped).
  * [section]: on an options page, a group's label ("Console settings"), drawn in the hint grey rather than as a row.
- * [tag]: a small pill before the label (List Home's "Continue", a shelf game's shelf name); null on every other row.
+ * [tag]: a small pill before the label (a game's badge); after it with [tagAfter].
  */
 data class NxRow(
     val label: String, val enabled: Boolean = true, val secondary: String? = null, val cycleable: Boolean = false,
@@ -95,7 +95,10 @@ fun nxListInset(): Dp = 14.dp
  */
 fun nxListLabelSize(pitch: Dp = NxListPitch): TextUnit = NxTextSizes.listLabel(pitch)
 
-/** Bold rows with the white pill, which glides between rows (NX Redux's timing); row count adapts to the list height so rows stay a sane physical size on any screen. */
+/**
+ * Bold rows with the accent pill gliding between them; the row count follows the list height so rows keep a steady
+ * physical size.
+ */
 @Composable
 fun NxList(
     rows: List<NxRow>,
@@ -108,10 +111,10 @@ fun NxList(
     pillPaddingOverride: Dp? = null,
     textSizeOverride: TextUnit? = null,
     onLongPress: ((Int) -> Unit)? = null,
-    endPadOverride: Dp? = null,   // the row's right margin; the scaffold sets it so labels reach 90% of the screen
+    endPadOverride: Dp? = null,   // the row's end margin; default [NX_LIST_END_SHARE] of the width
     edgeMargin: Int = 0,          // rows kept in view past the selection: 1 under a scroll fade
     restInk: Color? = null,       // the unlit rows' label and icon ink (the folder picker's: inkName); null the list text
-    wordInk: Color? = null,       // a word list (Settings' sections): no pill, regular weight, the selected row's label in this ink
+    wordInk: Color? = null,       // a word list (the context menu, the in-game menu): no pill, regular weight, the selected row's label in this ink
     greyPill: Boolean = false,    // the pill a fixed grey, the lit row's words in the list text: the accent kept for a page's actions (the folder picker)
     scrollFade: Boolean = false,  // the list wears the scroll fade ([nxScrollFade]) and keeps the selection clear of it ([nxKeepRoom])
 ) = NxList(
@@ -186,7 +189,7 @@ internal fun NxList(
 /** The share of a list's width kept clear at its rows' end (without an end pad of its own). */
 internal const val NX_LIST_END_SHARE = 0.044f
 
-/** A word list's line box as a share of its size, as Settings' section words. */
+/** A word list's line box as a share of its size. */
 internal const val NX_WORD_LINE = 1.2f
 
 /** A [NxList]'s grey pill ([NxList]'s greyPill): the list text's grey, faint on black, so its words stay light. */
@@ -196,7 +199,7 @@ internal const val NX_GREY_PILL_ALPHA = 0.22f
 internal data class NxListRowStyle(
     val rowHeight: Dp, val listFont: TextUnit, val sidePad: Dp, val pillPad: Dp, val font: FontFamily, val colors: NxColors,
     val rest: Color = colors.listText,   // an unlit row's label and icon
-    val word: Color? = null,             // a word list's selected label ([NxList]'s wordInk): Settings' section words; null: the pill marks it
+    val word: Color? = null,             // a word list's selected label ([NxList]'s wordInk); null: the pill marks it
 )
 
 /** One [NxList] row: its tag ([NxRow.tag]), label (and muted secondary), on-pill colours while [lit], scrolling (marquee) while [selected]. */
@@ -249,9 +252,8 @@ private fun NxListRow(
 }
 
 /**
- * A row's [NxRow.tag] (List Home's "Continue", as the handheld's `home_list_layout.c` tag): 15 sp on a 20 sp line,
- * padded 2 x 8 dp in a round pill, 10 dp before the label ([after]: 10 dp after it). Unlit: the list text at 14% behind
- * the list text; lit: black at 14% over the pill, its text in the on-pill ink.
+ * A row's [NxRow.tag]: 15 sp on a 20 sp line, padded 2 x 8 dp in a round pill, 10 dp before the label ([after]: after
+ * it). Unlit: the list text at 14% behind the list text; lit: black at 14% over the pill, its text in the on-pill ink.
  */
 @Composable
 private fun NxRowTag(tag: String, lit: Boolean, style: NxListRowStyle, after: Boolean = false) {
@@ -426,12 +428,11 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
 
 /**
  * Keeps the highlighted row of a lazy list on screen: the smallest scroll that brings it fully into view, or a jump
- * (landing it on the last line when moving down past the visible rows). Shared by [NxList] and [NxRichList]. It waits
- * for the list's first layout of its [count] rows (before that the layout info is empty and the row would land on the
- * top line); the first placement is instant, later moves animate. [margin]: rows kept in view past it on both sides
- * ([nxKeepInViewMargin]; none while the list shows under three rows). [fade]: instead, for rows of differing heights
- * under a fade that many px tall, the fade or the neighbouring row, whichever is taller, kept in view past it on both
- * sides ([nxKeepRoom], [nxKeepInViewEdge]).
+ * (landing it on the last line when moving down past the visible rows). It waits for the list's first layout of its
+ * [count] rows (before that the layout info is empty and the row would land on the top line); the first placement is
+ * instant, later moves animate. [margin]: rows kept in view past it on both sides ([nxKeepInViewMargin]; none while the
+ * list shows under three rows). [fade]: instead, for rows of differing heights under a fade that many px tall, the fade
+ * or the neighbouring row, whichever is taller, kept in view past it on both sides ([nxKeepRoom], [nxKeepInViewEdge]).
  */
 @Composable
 internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0) {

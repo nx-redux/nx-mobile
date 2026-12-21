@@ -102,10 +102,10 @@ fun menuSkinShown(skinPicked: Boolean, showPad: Boolean, controllerConnected: Bo
 
 /**
  * The main menu's frame. [skin] (a pad skin's pack, NX Carbon) with [showPad] and no [controllerConnected]
- * ([menuSkinShown]): the skin's menu layout, the whole device
- * drawn round the screen, which fills its glass ([skinPad] draws it and takes its buttons); half-folded only its
- * two-screen layout, split at the hinge. Everywhere else (no skin, the pad off, a controller, or no menu layout fits) the screen fills
- * the area, with no on-screen pad. The caller wraps this in the safe-drawing insets.
+ * ([menuSkinShown]): the skin's menu layout, the whole device drawn round the screen, which fills its glass ([skinPad]
+ * draws it and takes its buttons); half-folded only its two-screen layout, split at the hinge. Everywhere else (no
+ * skin, the pad off, a controller, or no menu layout fits) the screen fills the area, with no on-screen pad. The caller
+ * wraps this in the safe-drawing insets.
  */
 @Composable
 fun HandheldShell(

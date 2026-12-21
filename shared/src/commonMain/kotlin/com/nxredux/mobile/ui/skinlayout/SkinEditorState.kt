@@ -117,7 +117,7 @@ class SkinEditorState(
         own(id, before)
     }
 
-    /** The selected group's size now (1: as the layout has it). */
+    /** Group [id]'s size now (1: as the layout has it). */
     fun scaleOf(id: String): Float = tweaks[id]?.scale ?: 1f
 
     /** The selected group back to the skin layout's own (the overlay: its skin tweak, and it follows the skin again). */

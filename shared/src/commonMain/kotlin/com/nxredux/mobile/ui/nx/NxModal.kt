@@ -55,12 +55,11 @@ internal val nxKeyboardTop = mutableStateOf<Float?>(null)
 val LocalModalTight = compositionLocalOf { false }
 
 /**
- * The one modal frame: scrim, a dark panel holding a lighter card (a small caption and [content]), and below the card
- * a footer that follows [LocalFooterMode]: tappable key hints when a pad or controller exists, real buttons otherwise
- * (never for a MENU). A tap on the scrim sends B (A for INFO), unless [scrimDismisses] is false (it then only blocks
- * the page below). Every hint or button tap is delivered through [onButton], exactly as a pad press would be.
- * A card taller than the room scrolls, its edges fading while there is more that way ([nxScrollFade]); with [scrollSteps] (the host's d-pad presses for it, -1 up and +1 down)
- * the key hints also lead with a d-pad Scroll hint while it overflows, whose tap steps down (back to the top at the end).
+ * The one modal frame: scrim, a dark panel holding a lighter card (a small caption and [content]), and under the card
+ * its words as buttons ([NxModalActionRow]; none for a MENU). A tap on the scrim sends B (A for INFO) unless
+ * [scrimDismisses] is false (it then only blocks the page below). Every tap is delivered through [onButton], exactly as
+ * a pad press would be. A card taller than the room scrolls under [nxScrollFade]; with [scrollSteps] (the host's d-pad
+ * presses for it, -1 up and +1 down) and a pad, a Scroll word steps it down (back to the top at the end).
  */
 @Composable
 fun NxModal(
@@ -87,7 +86,6 @@ fun NxModal(
     }
     // Landscape (no pad): the screen slot is the whole window, so imePadding lifts the panel exactly above the keyboard.
     // Portrait: the keyboard lands mostly on the pad band, so no IME padding (the card scrolls if it is ever covered).
-    // A tap gesture, not clickable: no full-screen ripple, and the scrim is not focusable or clicked by a hardware Enter.
     // The keyboard can cover part of this box (NX's anywhere; Android's over a pad, where there is no IME padding): the
     // panel centres in what is left above it.
     val density = LocalDensity.current
@@ -109,6 +107,8 @@ fun NxModal(
     Box(
         Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
             .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
+            // A tap gesture, not clickable: no full-screen ripple, and the scrim is not focusable or clicked by a
+            // hardware Enter.
             .pointerInput(Unit) { detectTapGestures { scrimTap() } }
             .padding(bottom = covered),
         contentAlignment = Alignment.Center,
@@ -187,7 +187,7 @@ private fun NxModalFooter(footer: ModalFooter, onButton: (NxButton) -> Unit, foc
     NxModalActionRow(words.map { it.label }, focus) { onButton(words[it].button) }
 }
 
-/** A 36dp pill: primary is the list pill's white on black text; secondary is outlined. */
+/** A 36 dp pill for touch-only pages ([NxTouchButtons]): primary filled with the ink, secondary outlined. */
 @Composable
 internal fun NxModalButton(action: FooterAction, onClick: () -> Unit) {
     val colors = LocalNxColors.current

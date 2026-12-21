@@ -124,8 +124,7 @@ internal fun Modifier.boxDropShadow(): Modifier =
  * The factor a Backdrop slot's content (the 60 dp tool icon, the 17 / 24 / 30 sp names) scales by: the slot's width
  * over its full-size width (logo slot 330 landscape, 250 portrait; tool slot 150 in both; collection slot 240; box art
  * slot 170, 130), never grown. The row ([NxBackdrop]) is the landscape size in both orientations, so it passes portrait
- * false; the main menu's stacks keep their own portrait slots, but for the console's (the row's, so it passes portrait
- * false too).
+ * false; the stacks pass portrait true, except Consoles, which use the row's slot.
  */
 internal fun backdropContentScale(g: RowGeometry, slot: BackdropSlot, portrait: Boolean): Float {
     val spec = when (slot) {
@@ -1226,8 +1225,8 @@ private val PLACEHOLDER_CORNER = 3.dp
 
 /**
  * A portrait game case [w] x [h] dp ([placeholderBoxSize]) over the same soft drop shadow as real box art: a dark plate
- * (the background at 85%), [content] on it, then a lighter spine strip down its left edge and a 1 dp 12% white border
- * over everything, so a cover drawn in sits under both. The caller centres it.
+ * (the background at 85%), [content] on it, then a spine strip in the ink at 8% down its left edge and a 1 dp border in
+ * the ink at 14% over everything, so a cover drawn in sits under both. The caller centres it.
  */
 @Composable
 internal fun BoxCase(w: Float, h: Float, spine: Boolean = true, content: @Composable () -> Unit) {

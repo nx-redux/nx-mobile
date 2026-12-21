@@ -60,8 +60,8 @@ sealed interface PageKind {
     data object Root : PageKind
     data object Options : PageKind
     /**
-     * One [OptionGroup]'s app settings (Display, Controls, Gameplay, Audio): this console's rows ([ConsoleSettings]) and
-     * the frontend rows ([FrontendOptions.table]) in it, saved with Save Changes.
+     * One [OptionGroup]'s app settings: this console's rows ([ConsoleSettings]) and the frontend rows
+     * ([FrontendOptions.table]) in it, saved with Save Changes.
      */
     data class Settings(val group: OptionGroup) : PageKind
     /**
@@ -310,10 +310,9 @@ sealed interface MenuEffect {
 }
 
 /**
- * The in-game pause menu as a page stack: root (Continue/Save/Load/Options/Quit) → Options → Display (→ Shaders →
- * Shader Parameters, → Adjust), Controls, Gameplay, Audio (each but Display and Controls only with rows to show; → Adjust),
- * Core Options → category, and Save Changes (the cheats are the game panel's Cheats tab). Slots are 0-based internally and 1-based
- * in effects.
+ * The in-game pause menu as a page stack: root → Options → each [OptionGroup]'s page (Display → Shaders → Shader
+ * Parameters; → Adjust), Core Options → category, and Save Changes (the cheats are the game panel's Cheats tab). Slots
+ * are 0-based internally and 1-based in effects.
  *
  * Beside the root list (but for Save / Load, which show their slot, and Options, which previews its page:
  * [MenuState.preview]) sits the game panel ([panelState]): RIGHT enters it on its tab row, L1/R1 switch its tabs, LEFT at
@@ -1175,9 +1174,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun changePlayer(slot: Int, delta: Int): MenuEffect =
         MenuEffect.SetPlayer(slot, GamePanelModel.cyclePlayer(slot, delta, playerSlots, playerPads))
 
-    /** Rebuilds the root page, keeping the selection on the row with the same label (root labels are unique), and the panel. */
+    /**
+     * Rebuilds the root page, Options and Controls (Adjust buttons comes and goes on these), each keeping its selection
+     * on the row with the same label, and the panel.
+     */
     private fun refreshRoot() {
-        // the root, Options and Controls (Adjust buttons comes and goes on these), each keeping its selected row by label
         state = state.copy(stack = state.stack.map { p ->
             val fresh = when (p.kind) {
                 PageKind.Root -> rootPage()
@@ -1201,16 +1202,16 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         fixPanel()
     }
 
+    private data class PanelCacheKey(val version: Int, val tab: GamePanelTab, val focus: PanelFocus?, val detail: Int?)
+
     /**
      * What the root's game panel draws: the header (the achievement count from [setAchievements] while there is a set),
      * the tabs that apply (the Menu tab has no tiles: the menu's words stand there), the achievements as the tab lists them
      * ([visibleAchievements]) with the one open in full and the muted ones, the cheats, the player slots with how a new
      * controller joins ([PLAYERS_FOOTER]), and the controller's [MenuState.panelFocus].
      */
-    private data class PanelCacheKey(val version: Int, val tab: GamePanelTab, val focus: PanelFocus?, val detail: Int?)
-
     fun panelState(): GamePanelState {
-        // Every panel data mutation bumps [MenuState.panelVersion] via [fixPanel], so cache lookup is O(1).
+        // Every panel data mutation bumps [MenuState.panelVersion] via [fixPanel].
         val key = PanelCacheKey(state.panelVersion, state.panelTab, state.panelFocus, state.achievementDetail)
         panelCache?.takeIf { it.first == key }?.let { return it.second }
         return buildPanelState().also { panelCache = key to it }
@@ -1777,11 +1778,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         state = state.copy(stack = state.stack.dropLast(1) + top, editing = false)
     }
 
-    // A push or pop leaves the panel: back on the root, the focus is on the list.
-    // A push or pop also closes a popup: it belonged to the page it was over.
-    // A push or pop also ends a Shortcuts or Button Mapping wait: its row is no longer on top.
-    // A push or pop also ends a change ([MenuState.editing]): its row is no longer on top.
-    // A push also closes an achievement's details: they belong to the root's Achievements tab.
+    /**
+     * A push or pop leaves the panel (back on the root, the focus is on the list), closes a popup (it belonged to the
+     * page it was over) and ends a Shortcuts or Button Mapping wait and a change ([MenuState.editing]): their row is no
+     * longer on top. A push also closes an achievement's details: they belong to the root's Achievements tab.
+     */
     private fun push(page: MenuPage) { endWait(); state = state.copy(stack = state.stack + page, panelFocus = null, popup = null, editing = false, achievementDetail = null) }
     private fun pop() { endWait(); if (state.stack.size > 1) state = state.copy(stack = state.stack.dropLast(1), panelFocus = null, popup = null, editing = false).forgetEntry() }
     private fun popTo(kind: PageKind) {
@@ -1863,7 +1864,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun optionsPage() = MenuPage(
         PageKind.Options, "Options",
         buildList {
-            // The app's settings by what they are for (Display, Controls, Gameplay, Audio), each only with rows to show.
+            // The app's settings by what they are for ([OptionGroup]): Display and Controls always, the others only
+            // with rows to show.
             shownGroups().forEach { add(MenuRow.Submenu(it.label, PageKind.Settings(it))) }
             add(MenuRow.Submenu(CoreOptionFilter.EMULATOR_LABEL, PageKind.CoreOptions))   // the core's own options
             add(MenuRow.Submenu("Save Changes", PageKind.SaveChanges))
@@ -2015,7 +2017,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun paramRow(p: ShaderParam): MenuRow.Option {
         val value = shaders[ShaderOptions.paramKey(p.id)] ?: ShaderOptions.format2(p.default)
         val choices = ShaderOptions.paramChoices(p)
-        return MenuRow.Option(p.label, ShaderOptions.paramKey(p.id), value, visual = true, choices = choices, index = choices.indexOf(value))   // compact: no line
+        return MenuRow.Option(p.label, ShaderOptions.paramKey(p.id), value, visual = true, choices = choices, index = choices.indexOf(value))
     }
 
     /** The one row an Adjust page shows for [key]: a frontend setting, the preset, or a parameter. */

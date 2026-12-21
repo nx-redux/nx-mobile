@@ -15,7 +15,7 @@ fun touchOnly(): Boolean = LocalFooterMode.current == FooterMode.BUTTONS
 fun emptyStateButtons(hints: List<Hint>): List<FooterAction> =
     hints.filterNot { it.button == NxButton.B && it.label == "Back" }.map { FooterAction(it.button, it.label, primary = it.button == NxButton.A) }
 
-/** [actions] as the dialog footer's pill buttons ([NxModalButton]), 8 dp apart; a tap sends the action's button. */
+/** [actions] as pill buttons ([NxModalButton]), 8 dp apart; a tap sends the action's button. */
 @Composable
 fun NxTouchButtons(
     actions: List<FooterAction>, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier,

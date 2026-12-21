@@ -172,8 +172,8 @@ internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: 
 }
 
 /**
- * The bottom row's ground under Home's content area: the grid's 20 dp fade ([fade]: only with more of it below; a List
- * or Minimal fades its own end) and the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
+ * The bottom row's ground under Home's content area: the content's 20 dp fade ([fade]: only with more of it below) and
+ * the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
  */
 @Composable
 internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = true) {

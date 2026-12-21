@@ -74,13 +74,15 @@ import org.jetbrains.compose.resources.painterResource
 
 /**
  * The game panel, in the in-game menu's look: the header (art or console logo, title, play time, achievement count,
- * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words, the current one in the accent ([MenuTabRow]), then the current tab: Shortcuts as hollow pill
- * buttons in a grid (4 columns, 2 or 1 where a label would not fit, [gamePanelColumns]), Achievements as badge rows (or one
- * in full, [GamePanelState.achievementDetail]), Cheats as rows with a switch, Players as a row a slot. The controller's [GamePanelState.focus] sits on the accent pill (the tab row's capsule on
- * Tabs). The Game pill (DS/3DS panel-up) sits bottom-right. The dual-screen panel and the in-game menu share it; the
- * menu draws the header itself across its top ([GamePanelHeaderBar]) and its own tab row across the menu ([showTabs] off:
- * the current tab's body alone), on its own surface ([opaque] off: no black box of the panel's own). [menuInset]: the
- * dual-screen panel the menu takes the place of, padded as the menu's page.
+ * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words, the current one in the accent
+ * ([MenuTabRow]), then the current tab: Shortcuts as outlined tiles in a grid (4 columns, 2 or 1 where a label would
+ * not fit, [gamePanelColumns]), Settings, Achievements as badge rows (or one in full,
+ * [GamePanelState.achievementDetail]), Cheats and Patches as rows with a switch, Players one row a slot. The
+ * controller's [GamePanelState.focus] shows as its row's accent text (the tab row's capsule on Tabs). The Game pill
+ * (DS/3DS panel-up) sits bottom-right. The dual-screen panel and the in-game menu share it; the menu draws the header
+ * itself across its top ([GamePanelHeaderBar]) and its own tab row across the menu ([showTabs] off: the current tab's
+ * body alone), on its own surface ([opaque] off: no black box of the panel's own). [menuInset]: the dual-screen panel
+ * the menu takes the place of, padded as the menu's page.
  */
 @Composable
 fun GamePanel(
@@ -129,7 +131,7 @@ fun GamePanel(
     }
 }
 
-/** Shared tab row for [GamePanel] and the in-game menu's header bar. */
+/** Shared tab row for [GamePanel] and the in-game menu's tab row. */
 @Composable
 internal fun PanelTabRow(
     tabs: List<GamePanelTab>,

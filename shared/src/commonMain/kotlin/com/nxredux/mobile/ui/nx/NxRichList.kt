@@ -102,7 +102,7 @@ fun NxColors.toneColor(tone: NxTone, selected: Boolean): Color = when (tone) {
     NxTone.WARNING -> if (selected) warningOnAccent else warning
 }
 
-/** How far a rich row's thumbnail sits inside the capsule's left, top and bottom edges (NX Redux's 4px image padding). */
+/** How far a rich row's thumbnail sits in from the row's start. */
 internal val NxRichThumbGap = 4.dp
 
 /**
@@ -114,12 +114,10 @@ internal fun nxRichRowCountFor(listHeight: Dp, pitch: Dp = NxListPitch): Int =
     maxOf(1, (listHeight.value / (pitch.value * RICH_ROW_OF_PITCH)).roundToInt())
 
 /**
- * The general two-line list with a thumbnail (NX Redux's rich rows): each row is ~1.5 plain rows tall, with a circular
- * thumbnail concentric in the capsule's left end, the title at the plain list's secondary size ([NxTextSizes.secondary])
- * and the subtitle a step under that ([NxTextSizes.caption]). The highlighted row sits on the
- * accent capsule pill, which wraps the thumbnail and both lines. Rows without art show their [NxRichRow.placeholder] in
- * the same slot, so a mixed list stays aligned. Taps follow [nxTap]; [onLongPress] (when set) gets a long-pressed row.
- * Scrolling and the gliding pill follow [NxList].
+ * The general two-line list with a thumbnail: each row is ~1.5 plain rows tall, the title at the plain list's
+ * secondary size ([NxTextSizes.secondary]) and the subtitle a step under that ([NxTextSizes.caption]). The highlighted
+ * row's title is in the accent and its thumbnail at full strength; the others dim. Rows without art show their
+ * [NxRichRow.placeholder] in the same slot. Taps follow [nxTap]; scrolling follows [NxList].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

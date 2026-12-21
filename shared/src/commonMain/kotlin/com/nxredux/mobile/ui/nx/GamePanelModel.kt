@@ -219,7 +219,7 @@ object GamePanelModel {
 
     /**
      * A Settings tab option: [values] with the one in use ([current]) marked; side by side while there are at most
-     * [QUICK_SEGMENTS_MAX] and none has its own name ([labels]) too long to share a row, else between two arrows.
+     * [QUICK_SEGMENTS_MAX] and they fit the panel ([quickSegmentsFit]), else between two arrows.
      */
     fun quickChoice(key: String, label: String, values: List<String>, current: String, labels: List<String> = values, enabled: Boolean = true) =
         QuickSetting.Choice(key, label, values, labels, values.indexOf(current), current, segments = values.size in 2..QUICK_SEGMENTS_MAX, enabled = enabled)
@@ -340,7 +340,7 @@ object GamePanelModel {
 
     /**
      * What a Fast forward or Rewind tile asks of the toggles (null for any other event): the one tapped to its new state,
-     * and turning one on turns the other off (last toggle wins, as the Toggle bindings). Both panels share it.
+     * and turning one on turns the other off (last toggle wins, as the Toggle bindings).
      */
     fun speedEffect(event: GamePanelEvent): MenuEffect.SetSpeed? = when (event) {
         is GamePanelEvent.SetFastForward -> MenuEffect.SetSpeed(ff = event.on, rewind = if (event.on) false else null)

@@ -154,12 +154,12 @@ internal fun detailsMark(width: Dp, height: Dp): Boolean {
  * The top screen's game details, in the stats page's language: on the left, anchored to the bottom, the title, the
  * genre line, the achievements block (a count, a bar and the next goal) and the play line, as every place orders a
  * game's stats (the achievements first), the title across the whole width over them; on the right, for a game with a
- * resume save only, its picture at its own aspect ([detailsImage], [detailsPictureRatio]), uncaptioned (the play line
+ * resume save only, its picture at its own aspect ([DetailsPicture], [detailsPictureRatio]), uncaptioned (the play line
  * says when); without one the text takes the width.
  * The small NX mark sits at the top right where it costs nothing ([detailsMark]).
  * Nothing scrolls; the synopsis keeps its 5 lines ([TD_SYNOPSIS_LINES]), and a small screen drops the picture, then
  * the next goal ([detailsFit]). [onAchievements]: the achievements block's clean tap, the only
- * touch here. [prefer]: Layouts → Art type, for a game whose only picture is its box.
+ * touch here.
  */
 @Composable
 fun TopDetailsPage(details: TopDetails, onAchievements: () -> Unit) {

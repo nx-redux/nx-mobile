@@ -362,16 +362,16 @@ private class MinimalTexts(
     }
 }
 
-/**
- * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [bandTop] to
- * [bandBottom], never above [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
- * [roomBelow] under [bandBottom] counts as the band's: Home's tools strip leaves the line where the other tabs' is.
- */
 private const val MINIMAL_ANCHOR_SHARE = .33f
 
 /** Where the names fade at the top: [abovePx] over the band's [bandTop] (a page with no title: up to its top), never past the box's. */
 internal fun minimalFadeTop(bandTop: Float, abovePx: Float): Float = (bandTop - abovePx).coerceAtLeast(0f)
 
+/**
+ * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [bandTop] to
+ * [bandBottom], never above [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
+ * [roomBelow] under [bandBottom] counts as the band's: Home's tools strip leaves the line where the other tabs' is.
+ */
 internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
     (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
 

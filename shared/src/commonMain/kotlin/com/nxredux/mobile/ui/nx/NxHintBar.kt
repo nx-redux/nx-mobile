@@ -281,13 +281,12 @@ fun NxHintBar(
     val shows = hintBarShowsHints(LocalNxPageTyping.current, always)
     val tap = onHint.takeIf { shows }
     val glyphs = LocalHintGlyphs.current
-    // ~60% of the glyph height; fixed, not screen- or font-scaled.
     val labelSize = nxHintLabelSize()
     val glyphSize = HINT_GLYPH_SIZE
     // The hints in pad order, each whole or not at all. Too many for the bar (a phone's portrait width with five hints):
     // A Select and B Back go first ([plainHint]), then those that would still run past the end edge, last first.
     // The bar's height is a glyph's whatever is left out.
-    val ordered = hints.inPadOrder()   // every one, B Back included, so going back is never a guess
+    val ordered = hints.inPadOrder()
     val alignEnd = LocalNxHintBarAlignEnd.current
     Layout(
         content = {

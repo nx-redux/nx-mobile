@@ -229,7 +229,7 @@ internal class Litness(val start: Boolean) {
 }
 
 /**
- * A Grid Home picture at [litness]: greyscale at [DRAIN_PICTURE_ALPHA] unlit, full colour and opacity lit, eased between.
+ * A card's picture at [litness]: greyscale at [DRAIN_PICTURE_ALPHA] unlit, full colour and opacity lit, eased between.
  * The picture fills its card, so the layer clips itself to the card's rounded shape: a parent's rounded clip misses a
  * child layer drawn with alpha. The opacity rides on the greying's own layer
  * ([nxSaturation]), so an unlit tile takes one GPU surface, not two.

@@ -9,11 +9,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * A [SkinPictureStore] whose prefetched pictures [decode] on [background] (one thread, low priority: the menu's frames
  * come first). Each name has one decode, run by whichever comes first, the frame asking or the background turn: a
  * frame asking for a picture the background is decoding waits for that decode rather than starting its own, and one
- * asking before its turn decodes it there, the turn then doing nothing. Every picture decoded is kept until a
- * [release], and so is a frame's own failed decode (a picture that will not read stays missing); a failed background
- * decode is not (memory may have been short just then), so the frame asking for it decodes it again itself. While a frame
- * waits on a background decode, [urgency] lifts the background thread to the frame's priority: a low-priority thread
- * on a small core could otherwise take longer than decoding on the main thread would.
+ * asking before its turn decodes it there, the turn then doing nothing. Every picture decoded is kept, and so is a
+ * frame's own failed decode (a picture that will not read stays missing); a [release] drops only those no frame has
+ * asked for yet. A failed background decode is not kept (memory may have been short just then), so the frame asking for
+ * it decodes it again itself. While a frame waits on a background decode, [urgency] lifts the background thread to the
+ * frame's priority: a low-priority thread on a small core could otherwise take longer than decoding on the main thread
+ * would.
  */
 class PrefetchedPictures<P : Any>(
     private val decode: (String) -> P?,

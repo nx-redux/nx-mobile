@@ -16,7 +16,7 @@ import com.nxredux.mobile.ui.InfoLine
 
 /**
  * A game list's Carousel, orientation Vertical: the horizontal Carousel's tiles ([NxMenuTile], the selected one lit, the
- * neighbours scaled and darkened as [NxCarousel]'s) stood on end ([NxStack]) on the plain background, the top and bottom
+ * neighbours scaled and greyed as [NxCarousel]'s) stood on end ([NxStack]) on the plain background, the top and bottom
  * edges fading. The same arguments as [NxCarousel], so a call site switches on one word. The stack sits left of centre
  * ([carouselStackGeometry]) with the caption to its right ([StackCaption]: name at 18 sp, time row and trophy row, no
  * text shadow); [alignment] RIGHT mirrors the two (Layouts → Vertical alignment).

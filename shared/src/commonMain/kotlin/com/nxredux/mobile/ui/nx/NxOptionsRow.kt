@@ -220,8 +220,8 @@ fun NxOptionsList(
         val viewportPx = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         val spacers = remember(rows) { rows.map { it.spacer } }
         val geometry = remember(spacers, rowPx, gapPx, viewportPx) { NxOptionsGeometry.of(spacers, rowPx, gapPx, viewportPx) }
-        // Clear of the fade: a row.
         val block = LocalSettingsBlock.current != null
+        // Clear of the fade: a row.
         val margin = if (viewportPx >= rowPx * 3) rowPx else 0
         NxOptionsKeepSelectedInView(listState, selectedIndex, geometry, margin)
         LazyColumn(
