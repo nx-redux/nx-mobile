@@ -18,8 +18,6 @@ import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.update.AppRelease
-import com.nxredux.mobile.update.UpdateController
-import com.nxredux.mobile.update.UpdateState
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.firstSize
@@ -132,12 +130,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -360,27 +355,18 @@ class AppState(
     /** The art panel game list's "Search another name…" prompt text; null while it is closed. Declared before [closeArtPanel]'s first call. */
     private val _artNameDraft = MutableStateFlow<String?>(null)
     val artNameDraft: StateFlow<String?> = _artNameDraft.asStateFlow()
-    private var updateAskGuard: Job? = null   // as [androidAskGuard], for the update dialog (declared first: [updatePopup] may set it while built)
-    private val _updateConfirm = MutableStateFlow<AppRelease?>(null)
+    /** The updater's dialogs, About's update row and this state's turn as its host. Here: its popup starts when built. */
+    private val updates = UpdatePromptController(
+        scope, deps.updater, _androidGamesAsk, _error, _screen, _panelOpen,
+        netplayOpen = { netplay?.page?.value != null },
+        refreshSystemPage = { refreshSettingsOn(SettingsSection.SYSTEM) },
+    )
     /** About's Update to: the release's notes with Update / Cancel before anything downloads; null when not showing. */
-    val updateConfirm: StateFlow<AppRelease?> = _updateConfirm.asStateFlow()
-    /**
-     * The updater's Update available dialog over the main menu (A Update, B Not now); null when not showing. It waits behind
-     * the Android games question, a Problem dialog and a context menu, and shows on the main menu only (not over onboarding).
-     */
-    val updatePopup: StateFlow<AppRelease?> = deps.updater?.let { u ->
-        var shown = false
-        combine(u.popup, _androidGamesAsk, _error, _screen, _panelOpen) { release, ask, error, screen, panel -> release?.takeIf { !panel && updatePopupFits(ask, error, screen) } }
-            .onEach {
-                // Guarded from before it draws: the check lands while the menu is in use, so a press may be on its way.
-                if (it != null && !shown) { updateAskGuard?.cancel(); updateAskGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) } }
-                shown = it != null
-            }
-            .stateIn(scope, SharingStarted.Eagerly, null)
-    } ?: MutableStateFlow(null)
-    /** About's update row's label ([appUpdateLabel] of the updater's state), set from init; null without an updater. */
-    private val _updateLabel = MutableStateFlow<String?>(null)
-    internal val updateLabel: StateFlow<String?> = _updateLabel.asStateFlow()   // the two-pane preview of About redraws on it, as on [gpu]
+    val updateConfirm: StateFlow<AppRelease?> get() = updates.updateConfirm
+    /** The updater's Update available dialog over the main menu; null when not showing ([UpdatePromptController.updatePopup]). */
+    val updatePopup: StateFlow<AppRelease?> get() = updates.updatePopup
+    /** About's update row's label; null without an updater. */
+    internal val updateLabel: StateFlow<String?> get() = updates.updateLabel
     /** First-launch onboarding and Settings → Run setup again ([OnboardingController]). */
     val onboarding = OnboardingController()
     private var afterAndroidStep: (() -> Unit)? = null   // what first setup's Android games step goes on to (a load or the extra's scan)
@@ -733,7 +719,7 @@ class AppState(
             override fun androidGames(): List<InstalledApp>? = installedCache?.let { this@AppState.androidGames(it) }
             override fun unassignedSystem(): SystemFolder? = this@AppState.unassignedSystem()
             override fun hiddenPaths(): List<String> = hiddenPaths
-            override fun updateLabel(): String? = _updateLabel.value
+            override fun updateLabel(): String? = updates.updateLabel.value
             override fun kidsRows(): List<SettingsRow> = kidsUi.kidsRows()
             override fun kidsSetEnabled(on: Boolean) = kidsUi.kidsSetEnabled(on)
             override fun shortcutRows(): List<SettingsRow> = controlBindings.shortcutRows()
@@ -864,9 +850,6 @@ class AppState(
     /** The RetroAchievements tool, for its screens (null on a platform without it). */
     val achievements: RaController? get() = deps.achievements
 
-    /** This instance's [UpdateController.hostBusy], kept so [releaseUpdater] lets go of it only while still the updater's. */
-    private val updateHost: () -> String? = { updateHostBusy() }
-
     /** The library index in memory and stored, its lock and the lookups built from it; art results' flush shows here. Declared before
      * [init]: its collectors run during construction on the main dispatcher. */
     private val libraryIndex = LibraryIndexHolder(scope, deps.indexStore, deps.compute) { shown ->
@@ -877,19 +860,7 @@ class AppState(
 
     init {
         switcher.restoreReturn()
-        deps.updater?.let { u ->
-            u.hostBusy = updateHost
-            // About's update row follows the updater (a check, the download's percent, the wait), as the GPU row follows its
-            // query; by its label, so a download's many progress reports redraw the page once a percent.
-            scope.launch {
-                u.state.collect { st ->
-                    val label = appUpdateLabel(st)
-                    if (label == _updateLabel.value) return@collect
-                    _updateLabel.value = label
-                    refreshSettingsOn(SettingsSection.SYSTEM)
-                }
-            }
-        }
+        updates.start()
         scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
         // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
@@ -1490,7 +1461,7 @@ class AppState(
         maybeAskAndroidGames()
         // The menu came up (not rebuilt in place, which a count landing does while the install-permission screen is up):
         // the daily check, or a held install's retry. A foreground over it does the same ([onForeground]).
-        if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updaterOnMainMenu()
+        if (!prev.isMainMenu && screen.isMainMenu && screen.contextMenu == null && !onboardingUi.firstSetup) updates.updaterOnMainMenu()
     }
 
     /**
@@ -1543,13 +1514,6 @@ class AppState(
     /** The Games tab showing: remember its game before a scan or load replaces the screen, so the menu lands on it again. */
     private fun rememberGamesTab() {
         if ((_screen.value as? Screen.Games)?.isTab == true) rememberMenuSelection()
-    }
-
-    /** The main menu showed: this instance becomes the updater's host again (another may have taken it, or let it go), then tells it. */
-    private fun updaterOnMainMenu() {
-        val u = deps.updater ?: return
-        u.hostBusy = updateHost
-        u.onMainMenu()
     }
 
     /**
@@ -2812,7 +2776,7 @@ class AppState(
      */
     private fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
         if (!kidsUi.kidsToolsAllowed || _downloadPlayAsk.value != null) return
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _error.value != null) return
+        if (_androidGamesAsk.value != null || _firstTip.value != null || updates.updateConfirm.value != null || _error.value != null) return
         val ask = DownloadPlayAsk.askFor(systems, ::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
         downloadPlayGuard?.cancel()
         downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
@@ -3016,7 +2980,7 @@ class AppState(
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
             _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
+            updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The Layout icon: opens the dropdown on the layout in use, or closes it when open ([LayoutPanelController.toggleLayoutMenu]). */
@@ -3121,7 +3085,7 @@ class AppState(
         // The main menu: any tab, the Games tab too.
         val s = _screen.value.takeIf { it.isMainMenu } ?: run { scope.launch { refreshMainRows() }; switcher.reopenSwitcher(); return }
         if (s.contextMenu != null) { switcher.dropSwitcherReturn(); return }
-        if (!onboardingUi.firstSetup) updaterOnMainMenu()   // back over the menu (from a game, or the install-permission screen)
+        if (!onboardingUi.firstSetup) updates.updaterOnMainMenu()   // back over the menu (from a game, or the install-permission screen)
         scope.launch { refreshMainRows(); switcher.reopenSwitcher() }   // Continue's save (its resume frame) may be new since the rows were built
         val root = home() ?: return
         if (foregroundJob?.isActive == true) return   // a quick second onStart: the first check (or its scan) covers it
@@ -3407,7 +3371,7 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return null
+        if (_androidGamesAsk.value != null || _firstTip.value != null || updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return null
         if (netplay?.page?.value != null || dialogFocus.isOpen || _message.value != null) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
@@ -3496,7 +3460,7 @@ class AppState(
                     SettingsKind.INFO -> Unit   // About: read-only
                     SettingsKind.COPY_INFO -> settingsContent.copyDeviceInfo()
                     SettingsKind.PLAYER_NAME -> _screen.value = s.copy(nameDraft = PlayerName.resolve(deps.settings.playerName, deps.deviceName()))
-                    SettingsKind.APP_UPDATE -> deps.updater?.let(::appUpdateRowA)
+                    SettingsKind.APP_UPDATE -> deps.updater?.let(updates::appUpdateRowA)
                     SettingsKind.HOME_SCREEN -> deps.launcher?.let { it.setHome(!it.isHome()); settingsUi.refreshSettings() }
                     SettingsKind.ANDROID_GAMES -> androidApps.openToolApps(AppPick.GAMES)
                     SettingsKind.RESET_DEFAULTS -> _screen.value = s.copy(confirmReset = true)   // asks first
@@ -4231,9 +4195,9 @@ class AppState(
             if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
             return
         }
-        if (_updateConfirm.value != null) { onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
+        if (updates.updateConfirm.value != null) { updates.onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
         _downloadPlayAsk.value?.let { onDownloadPlayAskButton(it, button); return }
-        if (updatePopupShows()) { onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
+        if (updates.updatePopupShows()) { updates.onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
         if (!answering && keyboard.entry.value != null) button = keyboard.press(button, repeat) ?: return
@@ -4472,9 +4436,9 @@ class AppState(
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
         if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
-        if (_updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
+        if (updates.updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
         if (_downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
-        if (updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
+        if (updates.updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
         if (loader.cancel()) return true   // likewise a screen load (the overlay): the screen underneath stays
@@ -4689,80 +4653,12 @@ class AppState(
         _androidGamesAsk.value = ask
     }
 
-    /**
-     * The update dialog may show over [screen]: the main menu with no context menu, the Android games question or a Problem
-     * over it (nor, on the Games tab, a panel: [updatePopup] waits on [_panelOpen] too).
-     */
-    private fun updatePopupFits(ask: AndroidGamesAsk?, error: String?, screen: Screen): Boolean =
-        ask == null && error == null && screen.isMainMenu && screen.contextMenu == null
-
-    /** The update dialog is drawn and still fits what shows now (so a press is its answer). */
-    private fun updatePopupShows(): Boolean =
-        updatePopup.value != null && updatePopupFits(_androidGamesAsk.value, _error.value, _screen.value)
-
-    /** An update dialog's pad: A answers yes, B no (its long notes scroll as any dialog's text, [DialogFocus]). */
-    private fun onUpdateDialogButton(button: NxButton, answer: (Boolean) -> Unit) {
-        when (button) {
-            NxButton.A -> answer(true)
-            NxButton.B -> answer(false)
-            else -> Unit
-        }
-    }
-
-    /**
-     * Update ([yes]) or Not now to the update dialog: Update downloads the release (its progress on About's row and in the
-     * notification), Not now silences that version. Ignored in the dialog's first [ANDROID_ASK_GUARD_MILLIS], as the Android
-     * games question is.
-     */
-    fun answerUpdate(yes: Boolean) {
-        val u = deps.updater ?: return
-        if (!updatePopupShows() || updateAskGuard?.isActive == true) return
-        if (yes) u.update() else u.notNow()
-    }
-
-    /** About's confirm: Update downloads (the controller ignores it if the release is no longer on offer); Cancel just closes it. */
-    fun answerUpdateConfirm(yes: Boolean) {
-        if (_updateConfirm.value == null || updateAskGuard?.isActive == true) return
-        _updateConfirm.value = null
-        if (yes) deps.updater?.update()
-    }
-
-    /** Opens About's confirm for [release], guarded as the popup is: the A that opened it can't also answer it. */
-    private fun confirmUpdate(release: AppRelease) {
-        _updateConfirm.value = release
-        updateAskGuard?.cancel()
-        updateAskGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-    }
-
-    /**
-     * The host is going away (its activity destroyed): the process-wide updater stops asking it, unless a newer instance
-     * took over. With no host, an install waits as off the main menu ("Ready to install") until a menu shows again.
-     */
-    fun releaseUpdater() {
-        val u = deps.updater ?: return
-        if (u.hostBusy === updateHost) u.hostBusy = { "" }
-    }
-
-    /**
-     * What the host holds an install for: the Netplay sheet; "" off the main menu (a game list may be about to launch); null
-     * when free, the Games tab included (it is the menu, as Home is, where A launches too).
-     */
-    private fun updateHostBusy(): String? = when {
-        netplay?.page?.value != null -> "Close Netplay to install"
-        !_screen.value.isMainMenu -> ""
-        else -> null
-    }
-
-    /** A on About's update row: Check for updates (also after a failed check), Update to after one found a release, Ready to install installs; nothing while busy. */
-    private fun appUpdateRowA(u: UpdateController) {
-        when (val s = u.state.value) {
-            UpdateState.Idle, is UpdateState.UpToDate -> u.checkNow()
-            is UpdateState.Failed -> if (s.release == null) u.checkNow() else confirmUpdate(s.release)
-            is UpdateState.Available -> confirmUpdate(s.release)
-            is UpdateState.Waiting -> u.installNow()
-            else -> Unit
-        }
-    }
+    /** Update or Not now to the update dialog ([UpdatePromptController.answerUpdate]). */
+    fun answerUpdate(yes: Boolean) = updates.answerUpdate(yes)
+    /** About's confirm: Update or Cancel ([UpdatePromptController.answerUpdateConfirm]). */
+    fun answerUpdateConfirm(yes: Boolean) = updates.answerUpdateConfirm(yes)
+    /** The host is going away: the process-wide updater stops asking it ([UpdatePromptController.releaseUpdater]). */
+    fun releaseUpdater() = updates.releaseUpdater()
 
     /**
      * First setup after its ROM folder steps: with a launcher, an unanswered question and a detected game, the Android
@@ -4865,7 +4761,7 @@ class AppState(
      */
     private fun maybeShowTip() {
         if (_firstTip.value != null || onboardingUi.firstSetup || loader.active || kidsUi.kidsLocked) return
-        if (_androidGamesAsk.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return
+        if (_androidGamesAsk.value != null || updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return
         if (netplay?.page?.value != null) return
         val s = _screen.value
         val free = s.contextMenu == null && when (s) {
