@@ -467,13 +467,17 @@ void SlangChainRenderer::resize(Slot& slot, unsigned frameW, unsigned frameH, un
     slot.sizes.assign(passes.size(), { 0, 0 });
 
     auto scaled = [&](int type, float scale, unsigned previous, unsigned viewport) {
+        if (std::isnan(scale)) scale = 1.0F;
         float value;
         switch (type) {
             case 2: value = scale * (float) viewport; break;
             case 3: value = scale; break;
             default: value = scale * (float) previous; break;
         }
-        return std::min((unsigned) std::lround(std::max(value, 1.0F)), maxTextureSize);
+        // Clamped before rounding: lround of a value out of its range is unspecified.
+        if (!(value >= 1.0F)) return 1U;
+        if (value >= (float) maxTextureSize) return maxTextureSize;
+        return (unsigned) std::lround(value);
     };
 
     unsigned previousW = frameW, previousH = frameH;
