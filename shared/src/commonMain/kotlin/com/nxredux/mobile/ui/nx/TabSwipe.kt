@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.nxredux.mobile.settings.MenuCategory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -318,31 +319,40 @@ internal fun Modifier.tabSwipe(enabled: Boolean, onStep: (Int) -> Unit, ends: ((
             var base = 0f   // where a settle still under way had the pages when the finger took them
             var lockX = 0f  // horizontal travel already spent locking the axis, subtracted so drag starts with zero jump
             val w = size.width.toFloat()
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) {
-                    if (horizontal == true) change.consume()
-                    break
-                }
-                tracker.addPointerInputChange(change)
-                total += change.positionChange()
-                if (horizontal == null) {
-                    horizontal = tabSwipeAxis(total.x, total.y, lock)
-                    if (horizontal == false) return@awaitEachGesture   // the list's scroll
-                    if (horizontal == true && atEnds != null) {
-                        only = endSwipeStep(atEnds.first, atEnds.second, towardNext = total.x < 0f) ?: return@awaitEachGesture
+            var taken = false   // this finger has the pages
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        if (horizontal == true) change.consume()
+                        break
+                    }
+                    tracker.addPointerInputChange(change)
+                    total += change.positionChange()
+                    if (horizontal == null) {
+                        horizontal = tabSwipeAxis(total.x, total.y, lock)
+                        if (horizontal == false) return@awaitEachGesture   // the list's scroll
+                        if (horizontal == true && atEnds != null) {
+                            only = endSwipeStep(atEnds.first, atEnds.second, towardNext = total.x < 0f) ?: return@awaitEachGesture
+                        }
+                        if (horizontal == true) {
+                            swipe.cancelSettle()
+                            base = swipe.drag
+                            lockX = total.x
+                            taken = true
+                        }
                     }
                     if (horizontal == true) {
-                        swipe.cancelSettle()
-                        base = swipe.drag
-                        lockX = total.x
+                        change.consume()   // the list under it never sees it
+                        swipe.drag = if (w > 0f) (base + (total.x - lockX)).coerceIn(if (only == -1) 0f else -w, if (only == 1) 0f else w) else 0f
                     }
                 }
-                if (horizontal == true) {
-                    change.consume()   // the list under it never sees it
-                    swipe.drag = if (w > 0f) (base + (total.x - lockX)).coerceIn(if (only == -1) 0f else -w, if (only == 1) 0f else w) else 0f
-                }
+            } catch (e: CancellationException) {
+                // The swipe was switched off under the finger (a menu or panel opened by a button): the pages glide back
+                // instead of staying where the drag left them. On the pager's scope: this one ends with the swipe.
+                if (taken) swipe.scope?.let { swipe.launchSettle(it, 0f) }
+                throw e
             }
             if (horizontal != true || w <= 0f) return@awaitEachGesture
             val velocity = tracker.calculateVelocity().x
