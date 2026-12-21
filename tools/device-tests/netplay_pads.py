@@ -13,8 +13,8 @@ Needs the debug build on both phones, Debug log on (the engine logs only then), 
 files (md5 checked first). Every adb call passes -s. The property is cleared at the end.
 
     python3 tools/device-tests/netplay_pads.py \\
-        --host R5GL66XJS2F:"/sdcard/NXRedux/Roms/Sega Genesis (MD)" \\
-        --client c2c658b2:"/storage/3933-6330/Roms/Sega Genesis" [--seconds 45] [--only pico-6,old-host]
+        --host <serial>:"/sdcard/NXReduxDev/Roms/Sega Genesis (MD)" \\
+        --client <serial>:"/storage/<volume>/Roms/Sega Genesis" [--seconds 45] [--only pico-6,old-host]
 
 `--smoke TAG:core:game` (the Roms folders then hold that console's games): one session of another console, drift check
 only (any lockstep core, e.g. SFC:snes9x:Contra.sfc).

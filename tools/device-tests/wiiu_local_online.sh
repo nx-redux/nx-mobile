@@ -5,7 +5,9 @@
 # in both phones' Wii U settings; one of them serves (the app's election). Mario Kart 8 keeps the last online row it
 # was on, so MODE counts from there. The screen probes read the TV: Big Screen = TV for the game on both phones (SWAP
 # once in the game; until picked, one display shows the GamePad).
-#   wiiu_local_online.sh <out dir> [--no-install]
+#   HOST=<serial> HOST_GAME=<path on the host> JOINER=<serial> [JOINER_GAME=<path>] wiiu_local_online.sh <out dir> [--no-install]
+# A Fold as the joiner also needs FOLD_SERIAL (its serial again) and FOLD_COVER (its cover display's id, from
+# `dumpsys SurfaceFlinger --display-id`).
 set -euo pipefail
 OUT=${1:?out dir}; shift || true
 INSTALL=1; [ "${1:-}" = "--no-install" ] && INSTALL=0
@@ -13,18 +15,16 @@ mkdir -p "$OUT"
 cd "$(dirname "$0")/../.."
 APP=com.nxredux.mobile.dev
 APK=androidApp/build/outputs/apk/github/debug/androidApp-github-debug.apk
-# the host and the joiner; JOINER defaults to the second Nova (a Fold serial switches to its gamepad keys and cover screen)
-NOVA=${HOST:-c2c658b2}; FOLD=${JOINER:-8c3bc57b}
-NOVA_GAME='/storage/3933-6330/Roms/Nintendo Wii U/MARIO KART 8 (US) (v81).wua'
+# the host and the joiner (FOLD_SERIAL switches that phone to its gamepad keys and cover screen)
+NOVA=${HOST:?HOST: the adb serial of the host phone}; FOLD=${JOINER:?JOINER: the adb serial of the joining phone}
+NOVA_GAME=${HOST_GAME:?HOST_GAME: the path of Mario Kart 8 on the host}
 FOLD_GAME=${JOINER_GAME:-'/storage/emulated/0/NXReduxDev/Roms/Nintendo Wii U (WIIU)/MARIO KART 8 (US).wua'}
-FOLD_COVER=4630947123231501204
-is_fold() { [ "$1" = R5GL66XJS2F ]; }
+[ -z "${FOLD_SERIAL:-}" ] || : "${FOLD_COVER:?FOLD_COVER: the id of the cover display}"
+is_fold() { [ -n "${FOLD_SERIAL:-}" ] && [ "$1" = "$FOLD_SERIAL" ]; }
 
 wait_s() { perl -e "select(undef,undef,undef,$1)"; }
 # the Nova's keys go through plain keyevents, the Fold's as a gamepad
 press() { if ! is_fold "$1"; then adb -s "$1" shell input keyevent --longpress "KEYCODE_$2"; else adb -s "$1" shell input gamepad keyevent --longpress "KEYCODE_$2"; fi; wait_s "$3"; }
-# a short press, for menus that repeat a held direction
-tap() { if ! is_fold "$1"; then adb -s "$1" shell input keyevent --longpress "KEYCODE_$2"; else adb -s "$1" shell input gamepad keyevent "KEYCODE_$2"; fi; wait_s "$3"; }
 shot() { if is_fold "$1"; then adb -s "$1" exec-out "screencap -p -d $FOLD_COVER" > "$OUT/$2.png"; else adb -s "$1" exec-out screencap -p > "$OUT/$2.png"; fi; sips -Z 560 "$OUT/$2.png" >/dev/null; }
 # Mario Kart 8's title screen is white where its menus are not
 is_title() {

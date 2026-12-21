@@ -2,16 +2,17 @@
 # Device check of extra-folder art: the art of a game that lives in an extra folder and in the home goes to the home's
 # console folder, picks/deletes/fetches on the extra copy reach the shared files, and nothing is written under .sources.
 #
-# Usage: extra-art-check.sh <adb serial> [home path] [extra ROM path]
-#   home path:      the app's home folder (default /sdcard/NXReduxDev)
-#   extra ROM path: a small Game Boy ROM in an extra folder (default /storage/3933-6330/Roms/Game Boy/Alleyway.gb)
+# Usage: extra-art-check.sh <adb serial> <home path> <extra ROM path>
+#   home path:      the app's home folder (the Dev build's default is /sdcard/NXReduxDev)
+#   extra ROM path: a small Game Boy ROM in an extra folder (/storage/<volume>/Roms/Game Boy/<game>.gb)
 # Needs the dev build (com.nxredux.mobile.dev) running in the menu, the extra folder added in Settings -> Library,
 # SteamGridDB on (the square kind) and a connection. Run by hand; it changes only the home's Game Boy folder and its art.
 set -u
 
-SERIAL=${1:?usage: $0 <adb serial> [home path] [extra ROM path]}
-HOME_DIR=${2:-/sdcard/NXReduxDev}
-EXTRA_ROM=${3:-/storage/3933-6330/Roms/Game Boy/Alleyway.gb}
+USAGE="usage: $0 <adb serial> <home path> <extra ROM path>"
+SERIAL=${1:?$USAGE}
+HOME_DIR=${2:?$USAGE}
+EXTRA_ROM=${3:?$USAGE}
 PKG=com.nxredux.mobile.dev
 RECEIVER=$PKG/com.nxredux.mobile.test.NxTestReceiver
 ACTION=com.nxredux.mobile.test

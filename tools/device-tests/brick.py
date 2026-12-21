@@ -33,7 +33,7 @@ EV_DIR = "/tmp/nxtest-ev"
 SHOT_REMOTE = "/tmp/nxtest-shot.bmp"
 LIBS = "/mnt/SDCARD/.system/lib:/mnt/SDCARD/.system/shared/lib:/usr/trimui/lib"
 DEVICE_SYNC_LAUNCH = TOOLS + "/Device Sync.pak/launch.sh"
-DEFAULT_SERIAL = "5c000c8997414781d1d"
+DEFAULT_SERIAL = os.environ.get("NX_BRICK_SERIAL")
 
 PAD_DEV = "/dev/input/event3"
 POWER_DEV = "/dev/input/event1"
