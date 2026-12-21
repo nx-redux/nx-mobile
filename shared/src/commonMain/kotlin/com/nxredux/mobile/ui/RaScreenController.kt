@@ -785,6 +785,7 @@ internal class RaScreenController(
     /** Sign-out, reset or erase: the snapshot belongs to the data and account going away. */
     private fun forgetRaGames() {
         games.clear()
+        raFetches.values.removeAll { it is RaGameFetch.Cached }   // their data may be gone: the panel downloads the game again
         raRefreshJob?.cancel(); raRefreshJob = null
         raProfileJob?.cancel(); _raProfile.value = null
         raConsolesScreen = null; raGamesScreen = null
