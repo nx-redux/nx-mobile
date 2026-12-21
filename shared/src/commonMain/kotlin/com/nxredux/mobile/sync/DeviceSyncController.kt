@@ -436,13 +436,16 @@ class DeviceSyncController(
         if (romsOn && !withRoms) notes += DeviceSyncText.ROMS_SKIPPED
         val steps = when { withRoms -> 9; access -> 7; else -> 4 }
         var prep: RomPrep? = null
+        // A failed ROM prep is told only where the ROM steps would start: the saves, BIOS and collections need nothing
+        // of it, and one bad ROM listing never keeps the saves from moving.
+        var romsFailed: DeviceSyncPage.Failed? = null
         if (withRoms) {
             val r = tryOr({ e ->
                 log("ROM prep threw: $e")
                 PrepFailed(DeviceSyncText.stepError(SyncStep.SEND_ROMS))
             }) { romPrep(peer) }
             when (r) {
-                is PrepFailed -> { log("ROM prep failed: ${r.reason} ${r.detail.orEmpty()}"); return DeviceSyncPage.Failed(link, r.reason, r.detail) }
+                is PrepFailed -> { log("ROM prep failed: ${r.reason} ${r.detail.orEmpty()}"); romsFailed = DeviceSyncPage.Failed(link, r.reason, r.detail) }
                 is RomPrep -> { prep = r; notes += r.notes }
                 is BiosPrep -> Unit
             }
@@ -503,6 +506,7 @@ class DeviceSyncController(
             c.failed?.let { return it }
             c.note?.let { collectionNotes += it }
         }
+        romsFailed?.let { return it }
         prep?.let { p -> log("ROM runs: ${p.runs.size}"); runRuns(me, link, peer, p.runs, steps, p, tally)?.let { return it } }
         val done = tally.value.let { DeviceSyncPage.Done(link, it.received, it.sent, biosNotes + collectionNotes + notes) }
         onFinished(done)

@@ -943,11 +943,11 @@ class DeviceSyncControllerTest {
         assertEquals(listOf(DeviceSyncText.BIOS_NO_ACCESS, DeviceSyncText.COLLECTIONS_NO_ACCESS, DeviceSyncText.ROMS_SKIPPED), (c.page.value as DeviceSyncPage.Done).notes)
     }
 
-    @Test fun file_times_failing_stops_before_step_one() = runTest {
+    @Test fun rom_file_times_failing_fails_after_the_saves() = runTest {
         val p = FakeSyncPlatform().apply { roms = true; fileTimesOk = false }
         val c = romClient(p)
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.NO_FILE_TIMES), c.page.value)
-        assertTrue(p.stepsRun.isEmpty())
+        assertEquals(saveSteps, p.stepsRun)
         assertTrue(p.romRuns.isEmpty())
     }
 
@@ -972,7 +972,7 @@ class DeviceSyncControllerTest {
         val c = romClient(p, toggle = false, flag = "C", trailer = "")
         assertNull(p.serverStarted)
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.PEER_NO_ROMS), c.page.value)
-        assertTrue(p.stepsRun.isEmpty())
+        assertEquals(saveSteps, p.stepsRun)
     }
 
     @Test fun a_listing_failure_fails_as_step_5() = runTest {
@@ -981,11 +981,29 @@ class DeviceSyncControllerTest {
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.stepFailed(SyncStep.SEND_ROMS, 10)), c.page.value)
     }
 
+    /** The saves need nothing of the ROM prep: they move first, and its failure is told where the ROM steps would start. */
+    @Test fun a_failed_rom_prep_still_moves_the_saves() = runTest {
+        val p = FakeSyncPlatform().apply {
+            roms = true
+            remoteListing = 0 to listOf(dir(mgba), dir(gbaRemote))
+            remoteFolders[gbaRemote] = 10 to emptyList()
+            home = mapOf(null to listOf(mgba), mgba to emptyList())
+            homeSaves = listOf(SaveFile("GBA/Emerald.srm", 1_000_000L))
+            receivedSaves = listOf(SaveFile("MGBA/Emerald.srm", 9_000_000L))
+        }
+        val c = romClient(p)
+        assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.stepFailed(SyncStep.SEND_ROMS, 10)), c.page.value)
+        assertEquals(saveSteps, p.stepsRun)
+        assertEquals(listOf(FoldWrite("MGBA/Emerald.srm", "GBA/Emerald.srm", 9_000_000L, battery = true)), p.folds.single().writes)
+        assertEquals(1, p.stagingCleared)
+        assertTrue(p.romRuns.isEmpty())
+    }
+
     @Test fun a_phone_peer_without_an_extras_list_is_named() = runTest {
         val p = FakeSyncPlatform().apply { roms = true }
         val c = romClient(p, toggle = false, flag = "C", trailer = "")
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.PEER_NO_ROMS), c.page.value)
-        assertTrue(p.stepsRun.isEmpty())
+        assertEquals(saveSteps, p.stepsRun)
     }
 
     /** The peer phone's extras are planned, and their fingerprints land re-keyed in this phone's file. */
@@ -1385,7 +1403,7 @@ class DeviceSyncControllerTest {
         }
         val c = romClient(p)
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.stepFailed(SyncStep.SEND_ROMS, 10)), c.page.value)
-        assertTrue(p.stepsRun.isEmpty())
+        assertEquals(saveSteps, p.stepsRun)
         assertTrue(p.romRuns.isEmpty())
     }
 
