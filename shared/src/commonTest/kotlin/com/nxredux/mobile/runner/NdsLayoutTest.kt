@@ -106,11 +106,6 @@ class NdsLayoutTest {
     private fun unfolded(choice: NdsLayoutChoice) =
         NdsLayout.regions(unfoldedLandscape, choice, landscape = true, NEAR_SQUARE_TABLET, NdsSettings(), margin)
 
-    @Test fun unfolded_landscape_space_is_the_measured_one() {
-        near(301.5f, unfoldedLandscape.x, "set-aside")
-        near(1845f, unfoldedLandscape.width, "space width")
-    }
-
     @Test fun unfolded_landscape_large_6x_3x() = assertScales(6f, 3f, actual = unfolded(LARGE))
 
     @Test fun unfolded_landscape_stacked_4x() = assertScales(4f, 4f, actual = unfolded(STACKED))

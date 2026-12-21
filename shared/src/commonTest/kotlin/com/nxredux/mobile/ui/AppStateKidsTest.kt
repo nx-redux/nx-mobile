@@ -52,6 +52,7 @@ class AppStateKidsTest {
         override var onboardingDone: Boolean? = true
         override var onboardingStep: String? = null
         override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
+        override var showGamesTab = true
 
         override var kidsEnabled = true
         override var kidsSchedule: String? = null   // the default: Mon–Thu locked, Fri–Sun 9:00–20:00

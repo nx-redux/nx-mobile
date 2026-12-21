@@ -1637,7 +1637,7 @@ class NxCarbonPackTest {
             val ids = listOf("L", "L2", "R2", "R")
             for (i in ids.indices) for (j in i + 1 until ids.size) assertTrue(apart(box(ids[i]), box(ids[j])), "$name ${ids[i]} ${ids[j]}")
             for (s in ids) for (c in listOf("DPAD", "A", "B", "X", "Y")) {
-                val o = p.controls.first { it.spec.id == c }; val r = if (c == "DPAD") o.spec.r else o.spec.r
+                val o = p.controls.first { it.spec.id == c }; val r = o.spec.r
                 assertTrue(apart(box(s), floatArrayOf(o.x - r, o.y - r, o.x + r, o.y + r)), "$name $s $c")
             }
         }
@@ -1864,7 +1864,7 @@ class NxCarbonPackTest {
             if (six) {
                 assertEquals(setOf("DPAD", "Y", "X", "A", "B", "L", "R", "SELECT", "START", "MENU"), c.keys.filterNot { it.startsWith("TOUCH_") }.toSet(), "${d.name} $v")
                 assertTrue(listOf("B", "L", "R").all { c.getValue(it).y < b.y }, "${d.name} X Y Z above")
-                assertEquals("MODE", c.getValue("SELECT").spec.label ?: "MODE", "${d.name} MODE")
+                assertEquals("MODE", c.getValue("SELECT").spec.label, "${d.name} MODE")
                 for (id in listOf("SELECT", "START", "MENU")) {
                     assertEquals(menu.getValue(id).x, c.getValue(id).x, 1f, "${d.name} $id x"); assertEquals(menu.getValue(id).y, c.getValue(id).y, 1f, "${d.name} $id y")
                 }

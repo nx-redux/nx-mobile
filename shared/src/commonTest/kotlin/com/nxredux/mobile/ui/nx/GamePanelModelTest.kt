@@ -35,7 +35,6 @@ class GamePanelModelTest {
 
     @Test fun tabs_shortcuts_only() {
         assertEquals(listOf(GamePanelTab.SHORTCUTS), GamePanelModel.tabs(raAvailable = false, players = false))
-        assertEquals(listOf(GamePanelTab.SHORTCUTS), GamePanelModel.tabs(raAvailable = false, players = false))
     }
 
     @Test fun tabs_with_ra_and_players() {

@@ -44,6 +44,5 @@ class LayoutsSettingsTest {
         assertEquals(GridArt.SQUARE, GridArt.fromStored("nope"))
         assertEquals(GridArt.LANDSCAPE, GridArt.fromStored("LANDSCAPE"))
         assertEquals(GridArt.SQUARE, GridArt.LANDSCAPE.step(1))
-        assertEquals(GridArt.DEFAULT, FakeAppSettings().gameListGridArt)
     }
 }

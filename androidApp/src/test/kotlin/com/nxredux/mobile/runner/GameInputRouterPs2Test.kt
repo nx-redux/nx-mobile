@@ -46,7 +46,7 @@ class GameInputRouterPs2Test {
         assertEquals(-1 to -1, hat)                    // the stick never lands on the hat
         stick.onStick(-0.2f, 0.9f, menuOpen = false)
         pad(PadEvent.Up(NxButton.LEFT))
-        assertEquals(0f to 0f == analog, false)        // the d-pad never moves the stick
+        assertEquals(-0.2f to 0.9f, analog)            // the d-pad never moves the stick
         stick.onStick(0f, 0f, menuOpen = false)
         pad(PadEvent.Up(NxButton.UP))
         assertEquals(0 to 0, hat)

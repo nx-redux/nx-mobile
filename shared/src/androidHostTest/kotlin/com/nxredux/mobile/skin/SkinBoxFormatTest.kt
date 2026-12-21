@@ -23,11 +23,12 @@ class SkinBoxFormatTest {
         assertEquals("portrait", box.sizes[1].`when`?.orientation)
     }
 
-    // A pack without boxes (every pack before them) still parses, every layout with none.
+    // A layout without boxes still parses, with none.
     @Test
     fun aLayoutWithoutBoxesStillParses() {
-        val pack = skinPack()
-        assertTrue(pack.layouts.isNotEmpty())
+        val text = """{"format":2,"id":"t","name":"T","layouts":[{"id":"grip_t","family":"grip","variant":"menu","image":"t.webp",
+            "width":10,"height":10,"tree":{"part":"a"},"glasses":[],"scales":[],"controls":[]}]}"""
+        assertTrue(assertNotNull(SkinPackManifest.parse(text)).layouts.single().boxes.isEmpty())
     }
 
     // The colour packs draw NX Carbon's layouts: they carry its boxes too, so they place alike. Each pack packs its own

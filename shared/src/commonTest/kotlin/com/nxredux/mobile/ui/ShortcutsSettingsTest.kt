@@ -228,7 +228,7 @@ class ShortcutsSettingsTest {
         val labels = s.page().choices[s.selection.value.index]?.labels
         assertEquals(listOf("None") + ShortcutAction.entries.filter { it.touch }.map { it.label }, labels)
         assertFalse("Toggle mic" in labels!!)
-        repeat(ShortcutAction.entries.size + 1) { s.onButton(NxButton.RIGHT); assertTrue(s.row("Touch button 1").secondary != "Toggle mic") }
+        repeat(ShortcutAction.entries.size + 1) { s.padStep(NxButton.RIGHT); assertTrue(s.row("Touch button 1").secondary != "Toggle mic") }
         s.bind(ShortcutAction.TOGGLE_MIC)
         assertTrue(s.row("Toggle mic").note != "DS / 3DS only")   // waiting keeps its own note
     }

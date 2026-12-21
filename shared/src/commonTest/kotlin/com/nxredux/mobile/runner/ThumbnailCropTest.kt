@@ -103,7 +103,7 @@ class ThumbnailCropTest {
     @Test fun thePanelOnTheSecondDisplayKeepsMain() {   // the picture on main: the second display is the panel
         assertEquals(
             ThumbnailSource(ThumbnailDisplay.MAIN, gbaOnMain),
-            thumbnailSource(emptyList(), gbaOnMain, second = emptyList(), secondWhole = null, pictureOnSecond = false),
+            thumbnailSource(emptyList(), gbaOnMain, second = null, secondWhole = gbaOnSecond, pictureOnSecond = false),
         )
     }
 

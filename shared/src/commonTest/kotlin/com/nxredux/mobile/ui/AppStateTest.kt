@@ -4430,8 +4430,14 @@ class AppStateTest {
     }
 
     @Test fun a_fast_rescan_never_flickers_the_overlay() = runTest {
-        val (st, _) = rescanTapped()
-        assertFalse(st.loading.value)
+        val st = state(MemorySettings(ContentRef("Home")))
+        st.load()
+        st.openSettings(SettingsSection.LIBRARY)
+        st.select(assertIs<Screen.Settings>(st.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESCAN })
+        val shown = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { st.loading.collect { shown += it } }
+        st.openSelected(); runCurrent()
+        assertEquals(listOf(false), shown)
         assertEquals("Library rescanned: 3 games", st.notice.value)
     }
 
@@ -13101,11 +13107,10 @@ class AppStateTest {
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
         state.openSettings(SettingsSection.DEFAULT_EMULATORS)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        val i = rows.indexOfFirst { it.enabled && it.kind == SettingsKind.DEFAULT_TAG && (CoreRegistry.consoles.first { c -> c.id == it.consoleId }.tags.size > 2) }
-        if (i >= 0) {
-            state.select(i); state.openSelected()
-            assertEquals(CoreRegistry.consoles.first { it.id == rows[i].consoleId }.tags.size, state.chooser.value!!.labels.size)
-        }
+        val i = rows.indexOfFirst { it.enabled && it.kind == SettingsKind.DEFAULT_TAG && (CoreRegistry.consoles.first { c -> c.id == it.consoleId }.tags.size >= 2) }
+        assertTrue(i >= 0)
+        state.select(i); state.openSelected()
+        assertEquals(CoreRegistry.consoles.first { it.id == rows[i].consoleId }.tags.size, state.chooser.value!!.labels.size)
     }
 
     // Touch rows (the in-game menu's): every value row carries its values and the current one, in LEFT / RIGHT order.
@@ -13915,11 +13920,15 @@ class AppStateTest {
     }
 
     @Test fun the_shelf_rows_show_only_with_the_home_tab() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { showHomeTab = false }
+        val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
-        state.openSettings(SettingsSection.MAIN_MENU)
-        assertTrue(assertIs<Screen.Settings>(state.screen.value).rows.none { it.kind == SettingsKind.SHELF_SHOWN })
+        fun shelves() = assertIs<Screen.Settings>(state.screen.value).rows.filter { it.kind == SettingsKind.SHELF_SHOWN }.map { it.shelf }
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        assertEquals(listOf(HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP), shelves())
+        settings.showHomeTab = false
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        assertEquals(emptyList(), shelves())
     }
 
     @Test fun a_shelf_game_opens_like_a_pin() = runTest {

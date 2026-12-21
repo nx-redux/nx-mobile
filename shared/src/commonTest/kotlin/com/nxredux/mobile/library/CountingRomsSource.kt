@@ -22,5 +22,9 @@ class CountingRomsSource(private val inner: RomsSource, private val onCall: (Str
     override suspend fun writeText(dir: ContentRef, name: String, text: String): Boolean { record("writeText:${dir.value}/$name"); return inner.writeText(dir, name, text) }
     override suspend fun writeBytes(dir: ContentRef, name: String, bytes: ByteArray): Boolean { record("writeBytes:${dir.value}/$name"); return inner.writeBytes(dir, name, bytes) }
     override suspend fun delete(dir: ContentRef, name: String): Boolean { record("delete:${dir.value}/$name"); return inner.delete(dir, name) }
+    override suspend fun isOffline(tree: ContentRef): Boolean = inner.isOffline(tree)   // no tree query
+    override suspend fun deleteEmptyDirectory(parent: ContentRef, name: String): Boolean { record("deleteEmptyDirectory:${parent.value}/$name"); return inner.deleteEmptyDirectory(parent, name) }
+    override suspend fun moveFile(fromDir: ContentRef, name: String, toDir: ContentRef): Boolean { record("moveFile:${fromDir.value}/$name>${toDir.value}"); return inner.moveFile(fromDir, name, toDir) }
+    override suspend fun copyFile(fromDir: ContentRef, name: String, toDir: ContentRef): Boolean { record("copyFile:${fromDir.value}/$name>${toDir.value}"); return inner.copyFile(fromDir, name, toDir) }
     override suspend fun rename(dir: ContentRef, from: String, to: String): Boolean { record("rename:${dir.value}/$from>$to"); return inner.rename(dir, from, to) }
 }

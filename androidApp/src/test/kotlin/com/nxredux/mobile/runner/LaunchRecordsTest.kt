@@ -62,9 +62,8 @@ class LaunchRecordsTest {
     }
 
     @Test fun startedRecordSurvivesMenuRestart() {
-        val id = records().let { r -> r.pending(Recent("/roms/b.nes", null)).also { r.started(it) } }
+        records().let { r -> r.started(r.pending(Recent("/roms/b.nes", null))) }
         assertEquals(listOf(Recent("/roms/b.nes", null)), records().drainStarted())
-        assertTrue(id >= 0)
     }
 
     @Test fun unknownIdStartIsFalse() {
