@@ -43,6 +43,7 @@ object SlangPreset {
     private const val SRGB_FORMAT = "R8G8B8A8_SRGB"
     private const val FLOAT_FORMAT = "R16G16B16A16_SFLOAT"
     private const val MAX_DEPTH = 32
+    private const val MAX_PRESETS = 64
     private const val MAX_SOURCE_CHARS = 8 * 1024 * 1024
     private val REFERENCE = Regex("""^\s*#reference\s+"?([^"]+?)"?\s*$""")
     private val INCLUDE = Regex("""^\s*#include\s+"([^"]+)"""")
@@ -71,7 +72,9 @@ object SlangPreset {
             return ParsedSlangChain(listOf(pass), emptyList(), shader.params)
         }
         val cfg = LinkedHashMap<String, Entry>()
-        preset(path, read, cfg, 0)
+        // The depth cap ends a loop, but not presets that each name the next one twice: the walk doubles per level.
+        var presets = 0
+        preset(path, { p -> if (++presets > MAX_PRESETS) throw PresetException("too many #reference presets (max $MAX_PRESETS)") else read(p) }, cfg, 0)
         fun value(key: String): String? = cfg[key]?.value
         fun file(key: String): String? = cfg[key]?.let { GlslPreset.resolve(it.dir, it.value) }
 
