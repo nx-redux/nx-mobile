@@ -106,13 +106,12 @@ object SkinChoice {
      * menu layout, its buttons at their own size along the bottom and its screen frame (where the menu goes) over the
      * room above them. Landscape: the grip menu layout, one shell with the buttons in a column each side and the screen
      * frame between them. Null when the pack has no such layout or the area is too small for it (the screen then fills the
-     * area). [topInset]: window px at the top the screen frame keeps clear of ([SkinSolver.placePieces]).
-     * [foldable]: a device that half-folds. [tablet]: a tablet-class window (the Fold's inner screen too): upright, the
+     * area). [foldable]: a device that half-folds. [tablet]: a tablet-class window (the Fold's inner screen too): upright, the
      * menu on two screens on the fold board (glasses `menutop` and `menu`), split at [hingeY] (window px; the window's
      * middle when null) when [twoScreens] (false while the menu already has a second display) and it fits.
      */
     fun placeMenu(
-        pack: SkinPackManifest, windowW: Int, windowH: Int, densityDpi: Int, topInset: Int = 0, foldable: Boolean = false,
+        pack: SkinPackManifest, windowW: Int, windowH: Int, densityDpi: Int, foldable: Boolean = false,
         tablet: Boolean = false, hingeY: Float? = null, twoScreens: Boolean = true,
     ): SkinPlacement? {
         if (windowW <= 0 || windowH <= 0 || windowW == windowH || densityDpi <= 0) return null
@@ -124,10 +123,10 @@ object SkinChoice {
         val twoUp = if (landscape) (foldable || tablet) && nearSquare(windowW, windowH) && (tablet || hingeY != null) else tablet
         // sideways the flat menu is the landscape shell: half-folded, the bottom screen ends where that one's does, so
         // folding and opening keep its bottom edge in place
-        val flatEnd = menuFlatEnd(pack, windowW, windowH, k, topInset, densityDpi)
+        val flatEnd = menuFlatEnd(pack, windowW, windowH, k, densityDpi)
         if (twoUp && twoScreens) shrunk(k) { s ->
             widest(tuned, pack, SkinFamily.STACKED, SkinVariant.MENU, fold = true) { spec ->
-                foldPieces(spec, windowW, windowH, s, null, topInset, hingeY, densityDpi,
+                foldPieces(spec, windowW, windowH, s, null, hingeY, densityDpi,
                     bottomMargin = shellMargin(pack), bottomGlass = flatEnd, row = rowSpacing(densityDpi, s))
             }
         }?.let { return it }
@@ -136,11 +135,11 @@ object SkinChoice {
         if (!landscape && !tablet && hingeY != null) widest(tuned, pack, SkinFamily.FLEX, SkinVariant.MENU, fold = false) { spec ->
             if (spec.frame?.hinge?.let { it >= 0 } != true) null
             else if (spec.boxes.isNotEmpty()) SkinBoxes.place(spec, windowW, windowH, k, densityDpi, hingeY) { s, r ->
-                SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, null, topInset.toFloat(), hingeY, roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
+                SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, null, hingeY, roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
             }
-            else SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, null, topInset.toFloat(), hingeY)
+            else SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, null, hingeY)
         }?.let { return it }
-        return shell(tuned, pack, if (landscape) SkinFamily.GRIP else SkinFamily.STACKED, SkinVariant.MENU, windowW, windowH, k, densityDpi, null, topInset, rowSpacing(densityDpi, k), hingeY = hingeY)
+        return shell(tuned, pack, if (landscape) SkinFamily.GRIP else SkinFamily.STACKED, SkinVariant.MENU, windowW, windowH, k, densityDpi, null, rowSpacing(densityDpi, k), hingeY = hingeY)
     }
 
     /**
@@ -160,18 +159,18 @@ object SkinChoice {
      */
     private fun shell(
         tuned: (SkinLayoutSpec) -> Boolean, pack: SkinPackManifest, family: SkinFamily, variant: SkinVariant, windowW: Int, windowH: Int, k: Float, densityDpi: Int,
-        picture: Pair<Float, Float>?, topInset: Int, row: RowSpacing? = null, refH: Float = windowH / k,
-        hingeY: Float? = null, pick: (SkinLayoutSpec) -> Boolean = { true }, adapt: (SkinLayoutSpec) -> SkinLayoutSpec = { it },
+        picture: Pair<Float, Float>?, row: RowSpacing? = null, refH: Float = windowH / k,
+        hingeY: Float? = null, pick: (SkinLayoutSpec) -> Boolean = { true },
     ): SkinPlacement? =
         pack.layouts.filter { it.family == family && it.variant == variant && it.frame != null && !it.foldBoard && it.minRefH <= refH && pick(it) }
             .sortedWith(compareByDescending<SkinLayoutSpec> { tuned(it) }.thenByDescending { it.boxes.isNotEmpty() }.thenByDescending { it.minRefH }.thenByDescending { it.height })
             .firstNotNullOfOrNull { spec ->
-                // a layout with boxes: placed as its boxes have it, never adapted
+                // a layout with boxes: placed as its boxes have it
                 // (the hinge for the box sizes drawn half-folded: a shell itself ignores it)
                 (if (spec.boxes.isNotEmpty()) SkinBoxes.place(spec, windowW, windowH, k, densityDpi, hingeY) { s, r ->
-                    SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, topInset = topInset.toFloat(), row = row,
+                    SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, row = row,
                         roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
-                } else SkinSolver.placePieces(adapt(spec), windowW.toFloat(), windowH.toFloat(), k, picture, topInset = topInset.toFloat(), row = row))?.takeIf { p ->
+                } else SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, picture, row = row))?.takeIf { p ->
                     val g = p.glasses.first().rect
                     g.width / k >= MENU_MIN_GLASS && g.height / k >= MENU_MIN_GLASS
                 }
@@ -219,27 +218,27 @@ object SkinChoice {
      * tablet's board ([TABLET_BOARD]) keeps the main menu's frames instead, for every console.
      */
     private fun foldPieces(
-        spec: SkinLayoutSpec, windowW: Int, windowH: Int, k: Float, picture: Pair<Float, Float>?, topInset: Int, hingeY: Float?, densityDpi: Int,
+        spec: SkinLayoutSpec, windowW: Int, windowH: Int, k: Float, picture: Pair<Float, Float>?, hingeY: Float?, densityDpi: Int,
         topScreen: Pair<Float, Float>? = null, bottomMargin: Float? = null, bottomGlass: Float? = null, row: RowSpacing? = null,
         centreControls: Boolean = true, room: BoxRoom? = null,
     ): SkinPlacement? {
         // a layout with boxes: its screens by these rules in the room the boxes leave
         if (spec.boxes.isNotEmpty()) return SkinBoxes.place(spec, windowW, windowH, k, densityDpi, hingeY) { s, r ->
-            foldPieces(s, windowW, windowH, k, picture, topInset, hingeY, densityDpi, topScreen, bottomMargin, bottomGlass, row, centreControls, r)
+            foldPieces(s, windowW, windowH, k, picture, hingeY, densityDpi, topScreen, bottomMargin, bottomGlass, row, centreControls, r)
         }
         val w = windowW.toFloat(); val h = windowH.toFloat()
         // a DS / 3DS top screen: its frame no taller than the screen across its width, plus a little ([TOP_PAD_DP])
         val capPad = topScreen?.takeUnless { spec.id.endsWith(TABLET_BOARD) }?.let { TOP_PAD_DP * densityDpi / 160f / k }
         val sideInset = SIDE_INSET_DP * densityDpi / 160f / k
-        if (hingeY != null) return SkinSolver.placePieces(spec, w, h, k, picture, topInset.toFloat(), hingeY, topScreen, capPad = capPad, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom)
+        if (hingeY != null) return SkinSolver.placePieces(spec, w, h, k, picture, hingeY, topScreen, capPad = capPad, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom)
         val middle = h / 2f
-        val first = SkinSolver.placePieces(spec, w, h, k, picture, topInset.toFloat(), middle, topScreen, hingeGap = 0f, capPad = capPad, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom) ?: return null
+        val first = SkinSolver.placePieces(spec, w, h, k, picture, middle, topScreen, hingeGap = 0f, capPad = capPad, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom) ?: return null
         // the top of the frame under the middle: the highest of the pieces with a screen below it
         val under = first.pieces.filter { it.piece >= 0 && spec.pieces[it.piece].glass != null && it.dst.y > middle }.minOfOrNull { it.dst.y }
             ?: return first.copy(slab = true)
         // only where there is room: the frame never ends above the middle for it (a frame under nearer than the gap)
         val gap = minOf(0f, (middle - (under - FRAME_GAP_DP * densityDpi / 160f)) / k)
-        return (SkinSolver.placePieces(spec, w, h, k, picture, topInset.toFloat(), middle, topScreen, hingeGap = gap, capPad = capPad, capLift = true, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom) ?: first).copy(slab = true)
+        return (SkinSolver.placePieces(spec, w, h, k, picture, middle, topScreen, hingeGap = gap, capPad = capPad, capLift = true, sideInset = sideInset, bottomMargin = bottomMargin, bottomGlass = bottomGlass, row = row, centreControls = centreControls, roomLeft = room?.left, roomRight = room?.right, roomBottom = room?.bottom) ?: first).copy(slab = true)
     }
 
     /**
@@ -418,8 +417,8 @@ object SkinChoice {
     }
 
     /** Sideways: window px between the menu's landscape shell's screen and the window's bottom (null upright). */
-    private fun menuFlatEnd(pack: SkinPackManifest, windowW: Int, windowH: Int, k: Float, topInset: Int, densityDpi: Int): Float? =
-        if (windowW <= windowH) null else shell(tunedFor(windowW, windowH, densityDpi, null), pack, SkinFamily.GRIP, SkinVariant.MENU, windowW, windowH, k, densityDpi, null, topInset, rowSpacing(densityDpi, k))
+    private fun menuFlatEnd(pack: SkinPackManifest, windowW: Int, windowH: Int, k: Float, densityDpi: Int): Float? =
+        if (windowW <= windowH) null else shell(tunedFor(windowW, windowH, densityDpi, null), pack, SkinFamily.GRIP, SkinVariant.MENU, windowW, windowH, k, densityDpi, null, rowSpacing(densityDpi, k))
             ?.glasses?.firstOrNull()?.rect?.let { windowH - (it.y + it.height) }
 
     /**
@@ -439,24 +438,23 @@ object SkinChoice {
 
     /**
      * [windowW] x [windowH] px at [densityDpi]; [tablet]: a tablet-class window; [ds]: a DS game (else one screen of
-     * [picture] game px); [hingeY]: the fold's middle in window px while half-folded, else null; [topInset]: window px at
-     * the top the screen frame keeps clear of (the camera cutout; [SkinSolver.placePieces]); [foldable]: a device that
+     * [picture] game px); [hingeY]: the fold's middle in window px while half-folded, else null; [foldable]: a device that
      * half-folds; [variant]: the console's layout set ([variantFor]; null: the DS's or the shared one-screen one by [ds]);
      * [stackAspect]: the Wii U's one screen frame cut to that shape (the TV over the GamePad; the player's layout where it
      * applies, [com.nxredux.mobile.runner.WiiuLayout.skinAspect]).
      */
     fun place(
         pack: SkinPackManifest, windowW: Int, windowH: Int, densityDpi: Int, tablet: Boolean, ds: Boolean,
-        picture: Pair<Float, Float>? = null, hingeY: Float? = null, topInset: Int = 0, foldable: Boolean = false,
+        picture: Pair<Float, Float>? = null, hingeY: Float? = null, foldable: Boolean = false,
         variant: SkinVariant? = null, stackAspect: Float = WIIU_STACK_ASPECT,
     ): SkinPlacement? {
         if (windowW <= 0 || windowH <= 0 || densityDpi <= 0) return null
         val v = variant ?: if (ds) SkinVariant.DS else SkinVariant.SINGLE
-        val own = placeAs(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, topInset, foldable, v)?.let { if (foldable && hingeY != null) it.wiiuStackTo(stackAspect) else it }
+        val own = placeAs(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, foldable, v)?.let { if (foldable && hingeY != null) it.wiiuStackTo(stackAspect) else it }
         // a console's own set the pack lacks for this screen (an older pack, or a player's partly made one): the shared
         // one-screen set, decided per screen, so a missing landscape layout never leaves the game without a skin
         if (own != null || v in NO_SHARED_FALLBACK) return own
-        return placeAs(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, topInset, foldable, SkinVariant.SINGLE)
+        return placeAs(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, foldable, SkinVariant.SINGLE)
     }
 
     /**
@@ -465,22 +463,22 @@ object SkinChoice {
      */
     fun placeClosest(
         pack: SkinPackManifest, windowW: Int, windowH: Int, densityDpi: Int, tablet: Boolean, ds: Boolean,
-        picture: Pair<Float, Float>? = null, hingeY: Float? = null, topInset: Int = 0, foldable: Boolean = false,
+        picture: Pair<Float, Float>? = null, hingeY: Float? = null, foldable: Boolean = false,
         variant: SkinVariant? = null, stackAspect: Float = WIIU_STACK_ASPECT,
     ): SkinPlacement? {
-        place(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, topInset, foldable, variant, stackAspect)?.let { return it }
+        place(pack, windowW, windowH, densityDpi, tablet, ds, picture, hingeY, foldable, variant, stackAspect)?.let { return it }
         var dpi = densityDpi.toDouble()
         while (true) {
             dpi *= 0.9
             val d = Math.round(dpi).toInt()
             if (d < densityDpi / 2.0 || d <= 0) return null
-            place(pack, windowW, windowH, d, tablet, ds, picture, hingeY, topInset, foldable, variant, stackAspect)?.let { return it }
+            place(pack, windowW, windowH, d, tablet, ds, picture, hingeY, foldable, variant, stackAspect)?.let { return it }
         }
     }
 
     private fun placeAs(
         pack: SkinPackManifest, windowW: Int, windowH: Int, densityDpi: Int, tablet: Boolean, ds: Boolean,
-        picture: Pair<Float, Float>?, hingeY: Float?, topInset: Int, foldable: Boolean, v: SkinVariant,
+        picture: Pair<Float, Float>?, hingeY: Float?, foldable: Boolean, v: SkinVariant,
     ): SkinPlacement? {
         val k = scaleFor(pack, densityDpi)
         val tuned = tunedFor(windowW, windowH, densityDpi, hingeY)
@@ -492,12 +490,12 @@ object SkinChoice {
         // sideways: the main menu's landscape shell, the game in its screen frame (the strip under it; a DS's MIC, SWAP)
         // [both]: the Dreamcast's board with the stick and the d-pad both, tried first at every scale (shrunk to fit) over the
         // board showing one at a time
-        val flatEnd by lazy { menuFlatEnd(pack, windowW, windowH, k, topInset, densityDpi) }
+        val flatEnd by lazy { menuFlatEnd(pack, windowW, windowH, k, densityDpi) }
         fun foldBoardOf(both: Boolean?) = shrunk(k) { s ->
             widest(tuned, pack, SkinFamily.FLEX, v, fold = true, refH = if (both != null) Float.MAX_VALUE else windowH / s) { spec ->
                 if (both != null && (spec.minRefH > 0) != both) return@widest null
                 // a screen frame with nothing under it as far from the window's bottom as the menu's
-                fun fold(hinge: Float? = hingeY) = foldPieces(spec, windowW, windowH, s, picture, topInset, hinge, densityDpi, top, bottomMargin = shellMargin(pack),
+                fun fold(hinge: Float? = hingeY) = foldPieces(spec, windowW, windowH, s, picture, hinge, densityDpi, top, bottomMargin = shellMargin(pack),
                     bottomGlass = flatEnd, row = rowSpacing(densityDpi, s), centreControls = v !in N3DS_BOARD)
                 val placed = fold() ?: return@widest null
                 // upright: the GamePad in the 3DS twin's bottom frame (flat, as tall as the row under it leaves room for), its row
@@ -505,7 +503,7 @@ object SkinChoice {
                 // (half-folded upright: the GameCube's frame, the GamePad between bars, as sideways)
                 if (v == SkinVariant.WIIU && !landscape && spec.boxes.isNotEmpty() && (hingeY == null || spec.id.endsWith(TABLET_BOARD))) {
                     val twin = pack.layouts.firstOrNull { it.id == spec.id.replace("_wiiugp", "_3ds") }.takeIf { !spec.id.endsWith(TABLET_BOARD) }
-                    val theirs = twin?.let { t -> foldPieces(t, windowW, windowH, s, picture, topInset, hingeY, densityDpi, N3DS_TOP, bottomMargin = shellMargin(pack),
+                    val theirs = twin?.let { t -> foldPieces(t, windowW, windowH, s, picture, hingeY, densityDpi, N3DS_TOP, bottomMargin = shellMargin(pack),
                         bottomGlass = flatEnd, row = rowSpacing(densityDpi, s), centreControls = false) }
                     val under = (theirs?.let { placed.touchAs(it) } ?: placed).rowUnderTouch(SkinBoxes.GAP_DP * dp, shoulders = spec.id.endsWith(TABLET_BOARD))
                     // flat: up under the TV's shorter frame, the 3DS's gap between the glasses (the menu's)
@@ -523,14 +521,14 @@ object SkinChoice {
             // two-screen console's game
             if ((foldable || tablet) && nearSquare(windowW, windowH) && (tablet || hingeY != null || v in TWO_SCREEN)) foldBoard()?.let { return it }
             // the Dreamcast, the N64 and the 3DS on a tablet / an inner screen: their shells with the stick and the d-pad both
-            if (v == SkinVariant.DC && (foldable || tablet)) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, topInset, row, hingeY = hingeY,
+            if (v == SkinVariant.DC && (foldable || tablet)) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, row, hingeY = hingeY,
                 refH = Float.MAX_VALUE, pick = { it.minRefH > 0 && it.controls.none { c -> c.id == "STICK_SWAP" } })?.let { return it }
-            if (v == SkinVariant.N64 && (foldable || tablet)) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, topInset, row, hingeY = hingeY,
+            if (v == SkinVariant.N64 && (foldable || tablet)) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, row, hingeY = hingeY,
                 pick = { it.minRefH > 0 && it.controls.none { c -> c.id == "STICK_SWAP" } && it.controls.any { c -> c.id == "MENU" && c.anchor == PieceAnchor.RIGHT } })
                 ?.let { return it }
-            if (v in N3DS_VARIANTS) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, topInset, row, hingeY = hingeY,
+            if (v in N3DS_VARIANTS) shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, row, hingeY = hingeY,
                 pick = { it.controls.none { c -> c.id == "STICK_SWAP" } })?.let { return it }
-            return shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, topInset, row, hingeY = hingeY)
+            return shell(tuned, pack, SkinFamily.GRIP, v, windowW, windowH, k, densityDpi, picture, row, hingeY = hingeY)
         }
         // a foldable's inner screen or a tablet: the fold board, split at its hinge flat or not (the window's middle when flat)
         if (foldable || tablet) foldBoard()?.let { return it }
@@ -538,9 +536,9 @@ object SkinChoice {
         if (hingeY != null) return widest(tuned, pack, SkinFamily.FLEX, v, fold = false) { spec ->
             if (spec.frame?.hinge?.let { it >= 0 } != true) null
             else if (spec.boxes.isNotEmpty()) SkinBoxes.place(spec, windowW, windowH, k, densityDpi, hingeY) { s, r ->
-                SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, topInset.toFloat(), hingeY, roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
+                SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, hingeY, roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
             }
-            else SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, picture, topInset.toFloat(), hingeY)
+            else SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, picture, hingeY)
         }
         val families = when {
             !ds -> listOf(SkinFamily.STACKED)
@@ -551,10 +549,10 @@ object SkinChoice {
         for (family in families) {
             widest(tuned, pack, family, v, fold = false) { spec ->
                 if (spec.frame != null && spec.boxes.isNotEmpty()) SkinBoxes.place(spec, windowW, windowH, k, densityDpi, hingeY) { s, r ->
-                    SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, topInset.toFloat(), topScreen = top, row = row,
+                    SkinSolver.placePieces(s, windowW.toFloat(), windowH.toFloat(), k, picture, topScreen = top, row = row,
                         roomLeft = r.left, roomRight = r.right, roomBottom = r.bottom)
                 }
-                else if (spec.frame != null) SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, picture, topInset.toFloat(), topScreen = top, row = row)
+                else if (spec.frame != null) SkinSolver.placePieces(spec, windowW.toFloat(), windowH.toFloat(), k, picture, topScreen = top, row = row)
                 else SkinSolver.place(spec, windowW.toFloat(), windowH.toFloat(), k, picture)
             }?.let { return it }
         }

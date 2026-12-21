@@ -2070,26 +2070,6 @@ class NxCarbonPackTest {
     }
 
     @Test
-    fun theScreenFrameClearsATopInsetWhileTheBackgroundRunsUnderIt() {
-        // the Fold cover in a game (cutout 110 px) and the main menu under the status bar (130 px)
-        val game0 = assertNotNull(SkinChoice.place(pack, 1080, 2520, 420, tablet = false, ds = false, picture = 240f to 160f))
-        val game = assertNotNull(SkinChoice.place(pack, 1080, 2520, 420, tablet = false, ds = false, picture = 240f to 160f, topInset = 110))
-        val menu = assertNotNull(SkinChoice.placeMenu(pack, 1080, 2400, 420, topInset = 130))
-        for ((p, inset) in listOf(game to 110f, menu to 130f)) {
-            val frameTop = p.pieces.minOf { it.dst.y }
-            assertEquals(inset, frameTop, 0.5f, "frame right under the inset")
-            assertTrue(p.cells.any { it.dst.y <= 0.5f }, "background from the window's top")
-        }
-        // the pad stays where it was; only the screen's top comes down
-        val c0 = game0.controls.first { it.spec.id == "A" }
-        val c1 = game.controls.first { it.spec.id == "A" }
-        assertEquals(c0.y, c1.y, 0.5f)
-        val g0 = game0.glass(GlassScreen.PICTURE)!!.rect
-        val g1 = game.glass(GlassScreen.PICTURE)!!.rect
-        assertEquals(g0.y + g0.height, g1.y + g1.height, 0.5f)
-    }
-
-    @Test
     fun theLandscapeMenuIsOneShellWithThePadsBesideTheScreen() {
         for ((name, w, h, dpi) in listOf(
             Quad("land_20x9", 2400, 1080, 420), Quad("land_flip", 2520, 1080 - 48, 480), Quad("land_cover", 1972, 1248 - 80, 420), Quad("land_inner", 2448, 1848 - 80, 420),
@@ -2132,9 +2112,6 @@ class NxCarbonPackTest {
             assertTrue(c.values.all { it.x < g.x || it.x > g.x + g.width }, name)
             assertEquals(8 + 1 + 7, p.pieces.count { it.fill < 0f }, name)   // the frame, the SELECT START well, the buttons
         }
-        // with the status bar over it, the frame starts right under it
-        val bar = assertNotNull(SkinChoice.placeMenu(pack, 2400, 1080, 420, topInset = 90))
-        assertEquals(90f, bar.pieces.minOf { it.dst.y }, 0.5f)
     }
 
     private data class Quad(val name: String, val w: Int, val h: Int, val dpi: Int)
