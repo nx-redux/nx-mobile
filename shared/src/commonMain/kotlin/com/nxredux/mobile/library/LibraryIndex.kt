@@ -256,6 +256,12 @@ typealias ArtKey = Triple<String, String, String>
 
 fun artKey(game: IndexedGame): ArtKey = Triple(game.source, game.dir, game.file)
 
+/**
+ * A game's picture in the RetroAchievements and Game Tracker lists: its square art, else its 2D cover, else its
+ * screenshot (not a SteamGridDB hero, which is wide), else its 3D box.
+ */
+val IndexedGame.thumbnailArt: String? get() = square ?: box2d ?: screenshot?.takeUnless { heroShot } ?: boxart
+
 /** [IndexedGame]'s art refs as [ArtRefs]. */
 val IndexedGame.artRefs: ArtRefs get() = ArtRefs(boxart, box2d, screenshot, wheel, mix, heroShot, square, landscape, portrait, hero)
 

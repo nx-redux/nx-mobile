@@ -56,6 +56,7 @@ import com.nxredux.mobile.library.withArt
 import com.nxredux.mobile.library.rename
 import com.nxredux.mobile.library.setBadgeChoice
 import com.nxredux.mobile.library.playableSystems
+import com.nxredux.mobile.library.thumbnailArt
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.options.EmulatorPage
@@ -3231,7 +3232,7 @@ class AppState(
             val text = if (index == null) deps.indexStore.read() else null
             val art = withContext(deps.compute) {   // every game of the library: off the main thread
                 HashMap<String, String?>().also { art ->
-                    (index ?: text?.let(LibraryIndexCodec::decode))?.systems?.forEach { s -> s.games.forEach { g -> art[GamePath.of(GameRef(g.source, g.dir, g.file))] = g.boxart ?: g.box2d ?: g.screenshot } }
+                    (index ?: text?.let(LibraryIndexCodec::decode))?.systems?.forEach { s -> s.games.forEach { g -> art[GamePath.of(GameRef(g.source, g.dir, g.file))] = g.thumbnailArt } }
                 }
             }
             return@GameTimeScreenController { path: String -> art[path] }
