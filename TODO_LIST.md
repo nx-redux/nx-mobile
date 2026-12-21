@@ -275,13 +275,14 @@ Unit-tested only (menu rules, shortcut launch, recents, missing games); not run 
 
 With Layouts → Home → Visible on Hide, the menu reads and builds nothing for Home (recents, save state frames, shelves,
 the month's stats) and lets go of what it had; shown again, Home builds as on a launch. Home still builds when it is the
-only tab left. Tested on the JVM only.
+only tab left. On the Nova (2026-12-21, debug build): Visible off leaves only the Visible row and the tab row loses
+Home, Games and Apps work; Visible on brings the shelf rows back and Home shows Continue, the month's stats and Most
+played in full.
 
 - [ ] Nova, perf build, Home hidden: return from a game and bring the app to the foreground; compare the time to the
       menu's rows and the main-thread work against Home shown (no play-time window query, no save state frame reads).
-- [ ] Hide Home in Layouts, go back to the menu: it lands on the next tab; Recently Played, the switcher, a game's
-      play time and Game Tracker are as before. Show it again: Home comes back with Continue, the shelves and the
-      cards, the stats filling in as on a launch; no flash of "Pick a game" on the way back.
+- [ ] Home hidden: Recently Played, the switcher, a game's play time and Game Tracker are as before. Shown again: no
+      flash of "Pick a game" on the way back.
 - [ ] Home hidden, then every other tab hidden (and Kids Mode hiding Tools with no games): Home shows, fully built.
 - [ ] Two screens (Fold, Nova) and the tablet dock with Home hidden then shown: the top screen and the dock's Most
       played follow as before.
