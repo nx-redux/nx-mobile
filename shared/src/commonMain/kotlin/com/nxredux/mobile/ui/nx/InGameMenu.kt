@@ -297,6 +297,9 @@ private fun InGameMenuContent(
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
     val offMenuTab = tabsAbove && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
+    // A message's scroll, held here for the hint bar's Scroll: a new message starts at its top. Controller UP/DOWN (the
+    // model counts them in scrollSeq): one step per press.
+    val messageScroll = if (page.kind == PageKind.Message) key(page.footer) { rememberStepScroll(page.scrollSeq, page.scrollDir) } else null
     Column(
         Modifier
             .fillMaxSize()
@@ -330,7 +333,7 @@ private fun InGameMenuContent(
             } else if (split != null) {
                 RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else when (page.kind) {
-                PageKind.Message -> MessageBody(page, onDismiss, Modifier.weight(1f))
+                PageKind.Message -> messageScroll?.let { MessageBody(page, it, onDismiss, Modifier.weight(1f)) }
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
                 else -> key(page.kind) {
                     OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, Modifier.weight(1f))
@@ -360,9 +363,11 @@ private fun InGameMenuContent(
         val detail = state.achievementDetail != null
         MenuHintBar(
             page,
-            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail),
+            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail)
+                .withScrollHint(messageScroll?.canScroll == true),
             hintModifier, panelTab = state.panelTab.takeIf { panelFocus != null }, achievementDetail = detail,
-            onHint = { onPress(menuHintButton(it)) },
+            // The Scroll hint's tap is the message's own: a step down, and back to the top from the end.
+            onHint = { if (it == NxButton.DOWN && messageScroll != null) messageScroll.onScrollHint() else onPress(menuHintButton(it)) },
         )
     }
 }
@@ -756,11 +761,9 @@ private fun Modifier.slotSwipe(onChange: (Int) -> Unit): Modifier {
 }
 
 @Composable
-private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifier) {
+private fun MessageBody(page: MenuPage, scroll: StepScroll, onDismiss: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
     val dismiss by rememberUpdatedState(onDismiss)
-    // Controller UP/DOWN (the model counts them in scrollSeq): one step per press.
-    val scroll = rememberStepScroll(page.scrollSeq, page.scrollDir)
     // Message pages have no rows, so a tap anywhere on the message dismisses it (touch equivalent of B).
     Box(
         modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = nxListInset()),   // on the page inset
