@@ -145,6 +145,7 @@ internal interface LaunchHost : GameScreenHost {
     val saves: SaveSession
     val wii: WiiDolphinController
     val cheats: GameCheats
+    val n3dsSync: N3dsCoreSync
     val wiiuMotion: WiiuMotionController
     val res3d: Res3dController
     val gameNetplay: GameNetplay
@@ -182,8 +183,6 @@ internal interface LaunchHost : GameScreenHost {
     var segaHeader: SegaPad?
     var n3dsTitle: N3dsTitle?
     var n3dsNew: Boolean
-    var n3dsSwapMode: String
-    var n3dsSwapPinnedHalfFolded: Boolean
     var ndsRenderMode: String?
     var ndsFellBack: Boolean
     /** The custom GPU driver this launch loads; null: the system driver, or not on Vulkan. */
@@ -231,9 +230,6 @@ internal interface LaunchHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun isLandscape(): Boolean
     fun screenClass(): ScreenClass
-    fun n3dsSkinStack(): Boolean
-    fun n3dsHalfFoldedPin(mode: DualMode): Boolean
-    fun n3dsProportion(): String
     fun relayoutPad()
     fun dropPadProfile()
     fun applyFrontend(values: Map<String, String>)
@@ -803,14 +799,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val n3dsViews = N3dsOptions.appliesTo(tag) && !npLocks && LibretroDroid.videoViewsOffered()
             renderer.n3dsViews = n3dsViews
             if (n3dsViews) {
-                n3dsSwapMode = resolved.values[DualScreen.N3DS_SWAP_MODE_KEY] ?: "Toggle"
+                n3dsSync.n3dsSwapMode = resolved.values[DualScreen.N3DS_SWAP_MODE_KEY] ?: "Toggle"
                 renderer.n3dsSwapped = N3dsSwap.initial(resolved.values)
             }
             val n3dsSplit = if (!N3dsOptions.appliesTo(tag)) null
                 else if (n3dsViews) DualScreen.N3DS_VIEWS_CORE
-                else DualScreen.n3dsForcedOptions(launchDual, n3dsSkinStack() && !npLocks)
+                else DualScreen.n3dsForcedOptions(launchDual, n3dsSync.n3dsSkinStack() && !npLocks)
             if (n3dsSplit != null && !n3dsViews) dual.n3dsSwapBeforeSplit = DualScreen.n3dsSwapRestore(null, resolved.values)
-            n3dsSwapPinnedHalfFolded = N3dsOptions.appliesTo(tag) && !npLocks && n3dsHalfFoldedPin(launchDual)
+            n3dsSync.n3dsSwapPinnedHalfFolded = N3dsOptions.appliesTo(tag) && !npLocks && n3dsSync.n3dsHalfFoldedPin(launchDual)
             val options = FrontendOptions.coreValues(resolved.values)
                 .filterNot { (k, _) -> k == N3dsOptions.LAYOUT && N3dsOptions.appliesTo(tag) }   // set from the row below
                 .filterNot { (k, _) -> n3dsSplit?.containsKey(k) == true }
@@ -818,17 +814,17 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 // 3DS Large screen: the touch screen at half size (onConfigurationChanged follows a rotation); in portrait the
                 // first layout makes it fill the height left ([onN3dsPictureSpace]).
                 if (N3dsOptions.appliesTo(tag)) listOf(
-                    Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsProportion()),
+                    Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsSync.n3dsProportion()),
                     Variable(N3dsOptions.TOUCH_MAIN_ONLY, N3dsOptions.TOUCH_MAIN_ONLY_OFF),
                     Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(false)),   // stylus mode is off at launch
                     Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(false)),   // the C-stick only until stylus mode (it maps the C-stick at load)
                     // The locked core layout ([N3dsOptions.LAYOUT]) from the row in use; the descriptor's default is replaced.
-                    Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSkinStack())),
+                    Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSync.n3dsSkinStack())),
                 ).withN3dsSplit(n3dsSplit) else emptyList()
             options.firstOrNull { it.key == N3dsOptions.STACKED_SMALL_PROPORTION }?.value?.let { renderer.n3dsProportion = it }
             if (n3dsViews) {
-                renderer.n3dsProportion = n3dsProportion()
-                renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSkinStack())
+                renderer.n3dsProportion = n3dsSync.n3dsProportion()
+                renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSync.n3dsSkinStack())
             }
             // The options the DS / 3DS screens are laid out by are known: the resume cover can go where its screen will be.
             renderer.layoutOptionsKnown = true

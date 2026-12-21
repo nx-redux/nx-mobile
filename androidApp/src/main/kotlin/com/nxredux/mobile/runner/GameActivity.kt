@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -1393,73 +1393,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun isLandscape(): Boolean = isLandscape(resources.configuration.orientation)
 
-    /**
-     * 3DS: the core's layout from the row in use (orientation, controller) and the cursor kept shown in stylus mode.
-     * A value the core has is not sent again.
-     */
-    override fun syncN3dsCore() {
-        if (!isN3ds) return
-        val screen = screenClass()
-        if (renderer.n3dsViews) {
-            // The core keeps its Default: a layout, proportion, rotation or fold is the app's to draw, at once.
-            renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screen, n3dsSkinStack())
-            renderer.n3dsProportion = n3dsProportion(screen = screen)
-            applyOptions(listOf(
-                Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(input.n3dsHotkeys.stylus)),
-                // Stylus mode steers the core's pointer with the right stick, which is the C-stick alone outside it.
-                Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(input.n3dsHotkeys.stylus)),
-            ))
-            renderer.relayoutFrontend()
-            return
-        }
-        val options = listOf(
-            Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screen, n3dsSkinStack())),
-            // Large screen halves the touch screen (portrait: fills the height left), Stacked keeps both alike: a layout
-            // change updates it too.
-            Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsProportion(screen = screen)),
-            Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(input.n3dsHotkeys.stylus)),
-            Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(input.n3dsHotkeys.stylus)),
-        ).withN3dsSplit(DualScreen.n3dsForcedOptions(dual.dualMode, n3dsSkinStack()))
-        // Half-folded pins the swap (the app's SWAP moves the screens across the hinge): the user's values are noted as it
-        // starts and put back when flat again. A second screen's split holds them meanwhile, and puts back none while
-        // half-folded ([DualScreenController.restoreN3dsScreen]).
-        val pinned = n3dsHalfFoldedPin(dual.dualMode)
-        if (pinned && !n3dsSwapPinnedHalfFolded) dual.captureN3dsSwap()
-        // Azahar reports the new frame size some frames after its layout changes (a hotkey or menu cycle, a rotation, a
-        // second screen's split or its restore): lay out again when it arrives, if the view's geometry flow has not.
-        // Large screen and Stacked share the core layout and differ only in the touch screen's proportion, so either counts.
-        // A fold or unfold moves the screens' regions at once, ahead of the new frame: the picture is held until it comes.
-        val layout = options.filter { it.key == N3dsOptions.LAYOUT || it.key == N3dsOptions.STACKED_SMALL_PROPORTION }.associate { it.key to it.value }
-        val halfFolded = n3dsSkinStack()
-        if (lastN3dsLayout != null && layout != lastN3dsLayout) renderer.watchGeometry(holdPicture = halfFolded != lastN3dsHalfFolded)
-        lastN3dsLayout = layout
-        lastN3dsHalfFolded = halfFolded
-        applyOptions(options)
-        if (!pinned && n3dsSwapPinnedHalfFolded && DualScreen.n3dsCoreOptions(dual.dualMode) == null) dual.restoreN3dsScreen()
-        n3dsSwapPinnedHalfFolded = pinned
-    }
-
-    /**
-     * Half-folded with no second screen in use pins the core's swap ([DualScreen.n3dsForcedOptions]); never under netplay,
-     * whose core options stay as the session launched them.
-     */
-    private fun n3dsHalfFoldedPin(mode: DualMode): Boolean = n3dsSkinStack() && mode == DualMode.OFF && !netplayLocks
-
-    /** The core's swap was last pinned by half-folding ([syncN3dsCore]): flat again puts the user's values back. */
-    private var n3dsSwapPinnedHalfFolded = false
-    /** The player's Swap Screen Mode (Toggle / Hold), which the app's SWAP follows under video views. */
-    private var n3dsSwapMode = "Toggle"
-
-    /**
-     * A 3DS under a pad skin cuts its screens from the Stacked frame: the core is then Stacked with equal screens
-     * ([N3dsOptions.coreLayoutFor]), whatever layout the player saved. Every layout ([PadLayoutController.applyLayout])
-     * calls [syncN3dsCore]. A second screen's split still wins ([withN3dsSplit]). Not under netplay, which keeps the
-     * player's layout (drawn whole in the skin).
-     */
-    private fun n3dsSkinStack(): Boolean = isN3ds && padLayout.skinShown && !netplayLocks
+    private val n3dsSync = N3dsCoreSync(this, input, padLayout, renderer, dual)
+    override fun syncN3dsCore() = n3dsSync.syncN3dsCore()
+    override fun onN3dsPictureSpace() = n3dsSync.onN3dsPictureSpace()
 
     /** A running session that allows no option changes ([NetplaySession.locksOptions]); a 3DS link is not one. */
-    private val netplayLocks: Boolean get() = netplayNow?.locksOptions == true
+    override val netplayLocks: Boolean get() = netplayNow?.locksOptions == true
 
     /**
      * On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from
@@ -1489,34 +1428,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override val n3dsStackPinned: Boolean get() = !netplayLocks
 
     /**
-     * The 3DS touch screen's proportion for the row in use ([N3dsOptions.stackedSmallProportion]): Large screen in portrait
-     * fills the height left in the picture's space when it is known ([FrontendRenderer.n3dsPictureSpace]).
-     */
-    private fun n3dsProportion(landscape: Boolean = isLandscape(), screen: ScreenClass = screenClass()): String =
-        N3dsOptions.stackedSmallProportion(frontendValues, landscape, renderer.ndsControllerMode(), screen, n3dsSkinStack(), renderer.n3dsPictureSpace)
-
-    /**
-     * The 3DS was laid out flat: a Large screen in portrait whose space now gives another proportion than the core has
-     * ([FrontendRenderer.n3dsProportion]) sends it, as a layout switch ([syncN3dsCore]): the new frame is watched for and
-     * the 3D scale held until it comes. Not while a second screen's split or the half-folded pin holds the core's options,
-     * nor under netplay (no option changes mid-session).
-     */
-    override fun onN3dsPictureSpace() {
-        if (!isN3ds || netplayLocks || DualScreen.n3dsForcedOptions(dual.dualMode, n3dsSkinStack()) != null) return
-        val proportion = n3dsProportion()
-        if (proportion != renderer.n3dsProportion) NxLog.i(TAG_LOG, "3DS proportion ${renderer.n3dsProportion} -> $proportion " +
-            "(layout ${N3dsOptions.appLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass())}, ${screenClass()}, space ${renderer.n3dsPictureSpace})")
-        if (renderer.n3dsViews) {
-            if (proportion != renderer.n3dsProportion) { renderer.n3dsProportion = proportion; renderer.relayoutFrontend() }
-            return
-        }
-        if (proportion == renderer.n3dsProportion) return
-        lastN3dsLayout = lastN3dsLayout?.plus(N3dsOptions.STACKED_SMALL_PROPORTION to proportion)
-        renderer.watchGeometry(why = "3DS Large screen proportion $proportion sent")
-        applyOptions(listOf(Variable(N3dsOptions.STACKED_SMALL_PROPORTION, proportion)))
-    }
-
-    /**
      * Local Wireless switched in the game: the new mode reaches the core on its next frame; off also leaves the room at
      * once, so the menu and locks follow now.
      */
@@ -1535,11 +1446,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (on) LibretroNetplay.dsRejoin()
         NxLog.i(TAG_LOG, "local wireless switched ${if (on) "on" else "off"}")
     }
-
-    /** The core layout and touch-screen proportion last sent for the 3DS ([syncN3dsCore]); null before the first. */
-    private var lastN3dsLayout: Map<String?, String?>? = null
-    /** Whether that layout was the half-folded one: a change between the two holds the picture for the new frame. */
-    private var lastN3dsHalfFolded = false
 
     /** The intent's tag (onCreate lays out before the launch sets [gameTag]); [gameTag] only without one. */
     override fun layoutTag(): String = intentTag ?: gameTag
@@ -1833,7 +1739,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     // ------------------------------------------------------------------ the controllers' host
 
     override val activity: ComponentActivity get() = this
-    internal fun screenClass(): ScreenClass = windowShape().screenClass
+    override fun screenClass(): ScreenClass = windowShape().screenClass
 
     // The second display's state, owned by [dual]: read by the layout and picture code.
     override val dualMode: DualMode get() = dual.dualMode
@@ -1843,7 +1749,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun secondWholeFrame(g: FloatArray): com.nxredux.mobile.options.PxRect? = dual.secondWholeFrame(g)
     override fun secondRegions(g: FloatArray, ds: List<NdsRegion>?): List<ScreenRegion> = dual.secondRegions(g, ds)
     internal fun onN3dsSwapPressed(down: Boolean): Boolean =
-        dual.onN3dsSwapPressed(down) || renderer.onSkinN3dsSwap(down) || renderer.onN3dsViewsSwap(down, n3dsSwapMode)
+        dual.onN3dsSwapPressed(down) || renderer.onSkinN3dsSwap(down) || renderer.onN3dsViewsSwap(down, n3dsSync.n3dsSwapMode)
     override fun mainPanelCoversWindow(): Boolean = dual.mainPanelCoversWindow()
     override fun mainShowsNoPicture(): Boolean = dual.mainShowsNoPicture()
     /** A NAOMI / Atomiswave set (flycast's set table, the launcher's rule): read once, the table only for a DC archive. */
@@ -2013,6 +1919,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override val saves get() = game.saves
         override val wii get() = game.wii
         override val cheats get() = game.cheats
+        override val n3dsSync get() = game.n3dsSync
         override val wiiuMotion get() = game.wiiuMotion
         override val res3d get() = game.res3d
         override val gameNetplay get() = game.gameNetplay
@@ -2052,8 +1959,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var segaHeader by game::segaHeader
         override var n3dsTitle by game::n3dsTitle
         override var n3dsNew by game::n3dsNew
-        override var n3dsSwapMode by game::n3dsSwapMode
-        override var n3dsSwapPinnedHalfFolded by game::n3dsSwapPinnedHalfFolded
         override var ndsRenderMode by game::ndsRenderMode
         override var ndsFellBack by game::ndsFellBack
         override var launchedDriver by game::launchedDriver
@@ -2094,9 +1999,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun toast(msg: String) = game.toast(msg)
         override fun isLandscape() = game.isLandscape()
         override fun screenClass() = game.screenClass()
-        override fun n3dsSkinStack() = game.n3dsSkinStack()
-        override fun n3dsHalfFoldedPin(mode: DualMode) = game.n3dsHalfFoldedPin(mode)
-        override fun n3dsProportion() = game.n3dsProportion()
         override fun relayoutPad() = game.relayoutPad()
         override fun dropPadProfile() = game.dropPadProfile()
         override fun applyFrontend(values: Map<String, String>) = game.applyFrontend(values)
