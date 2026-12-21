@@ -13,7 +13,6 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
@@ -284,8 +283,8 @@ private fun SessionCard(session: GamePanelSession) {
 
 /**
  * The save-state slots, a strip that scrolls sideways to the panel's edges: each slot's screenshot (or "Empty"), its
- * name and when it was saved. A tap picks the slot Save and Load use ([onPick], 1-based); the picked one ([slot]) wears
- * the accent.
+ * name and when it was saved. A tap picks the slot Save and Load use ([onPick], 1-based); the picked one ([slot]) is
+ * ringed as a selected tile ([nxTileFrame]), its name in the accent.
  */
 @Composable
 private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
@@ -301,27 +300,24 @@ private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
         ) {
             itemsIndexed(slots) { i, s ->
                 val picked = slot == i + 1
-                val shape = RoundedCornerShape(GP_SLOT_RADIUS)
-                Column(Modifier.width(GP_SLOT_W).clip(shape).clickable { onPick(i + 1) }) {
-                    Box(
-                        Modifier.fillMaxWidth().height(GP_SLOT_H).clip(shape)
-                            .background(if (s.thumbPath != null) Color.Black else Color.Transparent)
-                            .border(if (picked) GP_SLOT_PICK else GP_TILE_RING, if (picked) colors.accent else colors.hint.copy(alpha = 0.35f), shape),   // role: the picked slot's accent ring, else a faint outline
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val thumb = s.thumbPath
-                        if (thumb != null) {
-                            SlotThumbImage(thumb, i, Modifier.fillMaxSize().padding(GP_SLOT_PICK))
-                        } else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+                Box(Modifier.width(GP_SLOT_W)) {
+                    Column(Modifier.clip(NX_TILE_SHAPE).clickable { onPick(i + 1) }) {
+                        Box(Modifier.fillMaxWidth().height(GP_SLOT_H).nxTileGround(), contentAlignment = Alignment.Center) {
+                            val thumb = s.thumbPath
+                            if (thumb != null) SlotThumbImage(thumb, i, Modifier.fillMaxSize())
+                            else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+                        }
+                        Text(
+                            s.label, Modifier.padding(top = 6.dp, start = 2.dp), color = if (picked) colors.accent else colors.listText,
+                            fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1,
+                        )
+                        Text(
+                            if (s.occupied) s.subtitle else " ", Modifier.padding(start = 2.dp, bottom = 2.dp), color = colors.hint,
+                            fontFamily = font, fontSize = GP_SLOT_DATE, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(
-                        s.label, Modifier.padding(top = 6.dp, start = 2.dp), color = if (picked) colors.accent else colors.listText,
-                        fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1,
-                    )
-                    Text(
-                        if (s.occupied) s.subtitle else " ", Modifier.padding(start = 2.dp, bottom = 2.dp), color = colors.hint,
-                        fontFamily = font, fontSize = GP_SLOT_DATE, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    // The screenshot's frame, over the card and outside its clip (the tap's ripple shape), so the ring is whole.
+                    Box(Modifier.fillMaxWidth().height(GP_SLOT_H).nxTileFrame(picked, ringGround = colors.background))
                 }
             }
         }
@@ -362,7 +358,8 @@ private fun rememberWidestShortcut(shortcuts: List<ShortcutState>): Dp {
  * A shortcut's tile: a rounded outline, the label (up to two lines) centred in it, its value under it. A toggle ([ShortcutState.on]) that is on is filled (the list text colour, dark words),
  * as a quick-settings tile. A touch button's tile ([Shortcut.TOUCH]) sends its press and its release
  * ([GamePanelEvent.Touch]), so a hold runs while the finger is down, and shades while pressed; any other sends
- * [GamePanelModel.eventFor] on a tap.
+ * [GamePanelModel.eventFor] on a tap. A button, in a button's outline ([nxButtonRing]) and filled while its toggle is on:
+ * touch only, so never a selected tile ([nxTileFrame]).
  */
 @Composable
 private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
@@ -455,7 +452,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = GP_QUICK_ROW).clip(RoundedCornerShape(GP_SLOT_RADIUS))
+            Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = GP_QUICK_ROW).clip(RoundedCornerShape(GP_QUICK_RADIUS))
                 .nxPress { onEvent(GamePanelEvent.OpenOptions) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP * 2),
         ) {
@@ -862,15 +859,13 @@ private val GP_ROW_HEIGHT = 44.dp
 private val GP_TILE_HEIGHT = 72.dp
 private val GP_SLOT_W = 124.dp       // a save-state slot's card on the strip
 private val GP_SLOT_H = 93.dp        // its screenshot box: 4:3
-private val GP_SLOT_RADIUS = 10.dp
-private val GP_SLOT_PICK = 2.dp      // the picked slot's accent ring
 private val GP_SLOT_DATE = 12.sp
 private val GP_QUICK_ROW = 50.dp      // a Settings tab row
+private val GP_QUICK_RADIUS = 10.dp   // its pressed shade's corner
 private val GP_QUICK_LABEL = 124.dp   // its name's column
 private val GP_QUICK_LABEL_NARROW = 100.dp   // a two-word name breaks onto two lines, its control keeps the room
 private val GP_QUICK_CONTROL = 38.dp  // its segments or stepper
 private val GP_TILE_RADIUS = 18.dp
-private val GP_TILE_RING = 1.5.dp     // a tile's grey outline
 private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)
 private val GP_CELL_GAP = 10.dp      // between shortcut tiles
 private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
