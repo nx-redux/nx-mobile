@@ -39,11 +39,11 @@ import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.ModalActionWeight
 import com.nxredux.mobile.ui.nx.NX_SCROLL_HINT
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxList
-import com.nxredux.mobile.ui.nx.NxModalAction
+import com.nxredux.mobile.ui.nx.NxPillButton
+import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxModalActionRow
 import com.nxredux.mobile.ui.nx.NxModalControlHeight
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
@@ -163,9 +163,9 @@ private fun ColumnScope.NetplayDrawerBody(
                     onSelect(rows.indexOf(actions[i])); onButton(NxButton.A)
                 }
                 if (NetplayRoleRow.WIFI in rows) {
-                    NxModalAction(
-                        NetplayText.WIFI_SETTINGS, ModalActionWeight.QUIET, ring = focus == NetplayRoleRow.WIFI,
-                        modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth(),
+                    NxPillButton(
+                        NetplayText.WIFI_SETTINGS, NxPillWeight.QUIET, Modifier.padding(horizontal = 4.dp).fillMaxWidth(),
+                        padRing = focus == NetplayRoleRow.WIFI,
                     ) {
                         onSelect(rows.indexOf(NetplayRoleRow.WIFI)); onButton(NxButton.A)
                     }
@@ -185,7 +185,7 @@ private fun ColumnScope.NetplayDrawerBody(
                     Spacer(Modifier.height(12.dp))
                     Text(page.status, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
                 }
-                NxModalAction("Cancel", ModalActionWeight.SECOND, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
+                NxPillButton("Cancel", NxPillWeight.SECOND, Modifier.padding(horizontal = 4.dp).fillMaxWidth(), padRing = false) {
                     onButton(NxButton.B)
                 }
             }
@@ -227,7 +227,7 @@ private fun ColumnScope.NetplayDrawerBody(
                     Text(page.line, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
                 }
                 if (page.line != NetplayText.STARTING) {
-                    NxModalAction("Cancel", ModalActionWeight.SECOND, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
+                    NxPillButton("Cancel", NxPillWeight.SECOND, Modifier.padding(horizontal = 4.dp).fillMaxWidth(), padRing = false) {
                         onButton(NxButton.B)
                     }
                 }
@@ -239,9 +239,9 @@ private fun ColumnScope.NetplayDrawerBody(
                 }
                 // OK alone as it always is; the Scroll word beside it only while the text scrolls.
                 Row(Modifier.padding(horizontal = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    NxModalAction("OK", ModalActionWeight.MAIN, ring = false, modifier = Modifier.weight(1f)) { onButton(NxButton.A) }
+                    NxPillButton("OK", NxPillWeight.MAIN, Modifier.weight(1f), padRing = false) { onButton(NxButton.A) }
                     sheetScrollWord(scroll, scrollSteps).forEach {
-                        NxModalAction(it, ModalActionWeight.SECOND, ring = false, modifier = Modifier.weight(1f)) { scroll.onScrollHint() }
+                        NxPillButton(it, NxPillWeight.SECOND, Modifier.weight(1f), padRing = false) { scroll.onScrollHint() }
                     }
                 }
             }

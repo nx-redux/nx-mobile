@@ -32,8 +32,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.ModalActionWeight
-import com.nxredux.mobile.ui.nx.NxModalAction
+import com.nxredux.mobile.ui.nx.NxPillButton
+import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.toolIcon
 import org.jetbrains.compose.resources.painterResource
@@ -117,7 +117,7 @@ private val KEY_CARD_STACKED = 460.dp
 
 /**
  * The Artwork page's SteamGridDB key card: the accent's icon tile, [SGDB_TIP_TITLE] over [SGDB_TIP_DESCRIPTION] (its
- * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxModalAction]). [focus]: the button the pad is
+ * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxPillButton]). [focus]: the button the pad is
  * on (-1: none), lit in the accent and the card ringed in it. A tap on a button calls [onButton] with its index.
  */
 @Composable
@@ -135,12 +135,7 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
         val buttons = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 SGDB_TIP_BUTTONS.forEachIndexed { i, label ->
-                    val weight = when {
-                        i == focus -> ModalActionWeight.MAIN
-                        i == 0 -> ModalActionWeight.SECOND
-                        else -> ModalActionWeight.QUIET
-                    }
-                    NxModalAction(label, weight, ring = false) { onButton(i) }
+                    NxPillButton(label, if (i == 0) NxPillWeight.SECOND else NxPillWeight.QUIET, lit = i == focus, padRing = false) { onButton(i) }
                 }
             }
         }

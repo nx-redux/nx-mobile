@@ -229,7 +229,7 @@ internal fun SetupBottomRow(
 }
 
 /**
- * A setup page's buttons, in a modal footer's language ([NxModalAction]): the first is the page's main action on the
+ * A setup page's buttons, in a modal footer's language ([NxPillButton]): the first is the page's main action on the
  * accent pill ([nxHighlight], its on-pill text) whether or not the pad is on it (a lone Skip too: the page's only
  * action), the others outlined. The pad's place ([first] + its place is
  * [selected]) is the modal's white ring round the button ([nxPadRing], shown only where there is a pad). Each word
