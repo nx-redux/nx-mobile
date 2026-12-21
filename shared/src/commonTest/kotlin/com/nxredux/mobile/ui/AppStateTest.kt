@@ -6753,8 +6753,7 @@ class AppStateTest {
         assertEquals(listOf("Button hints"), layoutButtonHintRows(buttonHints = true, netplay = false, netplayHint = true).map { it.label })
     }
 
-    // Layouts → Home stats, under Home's shelf rows: Home's strip and cards' info, apart from Extra info (the
-    // game lists'); every press flips it, in every footer mode.
+    // Layouts → Home → Stats, last in Home's Info group: Home's strip and cards; every press flips it, in every footer mode.
     @Test fun layouts_home_stats_row_flips_on_its_own() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -11430,7 +11429,7 @@ class AppStateTest {
         assertEquals("NX Redux", menu.caption)
     }
 
-    @Test fun nothing_hidden_keeps_todays_menus() = runTest {
+    @Test fun nothing_hidden_keeps_the_menus() = runTest {
         val state = hiddenTabsState()
         state.onConsoles(); state.onButton(NxButton.MENU)                     // a console row has no menu
         assertNull(assertIs<Screen.Systems>(state.screen.value).menu)

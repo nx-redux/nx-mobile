@@ -205,7 +205,7 @@ class ArtworkScreensTest {
         select(at); onButton(NxButton.A)
     }
 
-    // Onboarding's artwork step: Fetch now starts the job in the background and goes on to the layout.
+    // Onboarding's artwork step: Fetch now starts the job in the background and goes on to the next step.
     @Test fun onboarding_fetch_now_starts_the_artwork_job_and_moves_on() = runTest {
         val r = rig(onboardingAt = OnboardingStep.ARTWORK)
         val s = assertIs<Screen.Onboarding>(r.state.screen.value)
@@ -900,7 +900,7 @@ class ArtworkScreensTest {
         assertEquals(-1, after.tipFocus)
         assertEquals(page.rows, after.rows)
         assertEquals(0, r.state.selection.value.index)
-        r.state.onButton(NxButton.UP)                                                    // no card: UP wraps as before
+        r.state.onButton(NxButton.UP)                                                    // no card: UP wraps
         assertEquals(-1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
     }
 
@@ -1651,7 +1651,7 @@ class ArtworkScreensTest {
         assertEquals(ContextKind.CHANGE_ART, rig().artItem("Zelda.gb"))     // a box and a background
     }
 
-    @Test fun replace_existing_and_generate_mix_no_longer_bring_fetch_art_back() = runTest {
+    @Test fun replace_existing_and_generate_mix_keep_change_art() = runTest {
         val replace = rig(); replace.settings.artReplaceExisting = true
         assertEquals(ContextKind.CHANGE_ART, replace.artItem("Zelda.gb"))
         val mix = rig(); mix.settings.artMix = true
@@ -2034,7 +2034,7 @@ class ArtworkScreensTest {
     private fun AppState.selectOptimize() = select(artSettings().rows.indexOfFirst { it.kind == ArtworkSettingKind.OPTIMIZE })
     private fun optimizeHints(row: ArtworkSettingRow) = artworkSettingsHints(row, artworkSettingTouchRow(row), info = false)
 
-    @Test fun optimize_texts_no_longer_say_only_the_apps_art() = runTest {
+    @Test fun optimize_texts_cover_all_art() = runTest {
         val r = optimizeRig()
         r.state.openArtSettings()
         advanceUntilIdle()

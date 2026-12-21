@@ -797,7 +797,7 @@ class InGameMenuModelTest {
         assertEquals("Both screens", (m.state.page.rows[m.optionsRow("Shader Screens")] as MenuRow.Option).valueLabel)
     }
 
-    @Test fun display_lists_shaders_above_debug_hud_and_no_longer_lists_shader_screens() {
+    @Test fun display_lists_shaders_above_debug_hud_without_shader_screens() {
         val m = shadersModel(tag = "NDS")
         m.press(NxButton.B)
         assertEquals(DISPLAY, m.state.page.kind)
