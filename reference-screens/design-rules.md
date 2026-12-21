@@ -130,7 +130,8 @@ Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right unde
 area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
 has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools and its stat cards. A row's tag on Home says why the game is there; a game
-list's and the Game Switcher's row carries the game's badge, a Consoles row its folder when two consoles share a name.
+list's and the Game Switcher's List row and Minimal name carry the game's badge; a Consoles List row its folder when
+two consoles share a name.
 
 **Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
 each only with an item beyond ([CarouselGrounds]), laying out every item that fits up to both edges ([stackSteps]). On a
@@ -234,6 +235,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   badge (Hack, MSU-1) when it has one. Every shelf has a Show / Hide in Layouts → Home, Pick up again too.
 - Minimal's names carry the same tags as List's, the same tag pill after the name, centred on the name's x-height;
   the selected name's tag stays in the ink at 38% (Minimal has no selection pill) and does not grow with the name.
+  A game list's Minimal names carry the game's badge the same way, as its List rows do (1.2).
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
