@@ -27,21 +27,37 @@ internal val NX_TILE_RADIUS = 8.dp
 internal val NX_TILE_SHAPE = RoundedCornerShape(NX_TILE_RADIUS)
 
 /** An unlit tile's edge: the ink at 14%, 1 dp, drawn over the tile so a dark picture keeps its shape on the black page. */
-private const val TILE_HAIRLINE_ALPHA = 0.14f
-private val TILE_HAIRLINE = 1.dp
+internal const val NX_TILE_HAIRLINE_ALPHA = 0.14f
+internal val NX_TILE_HAIRLINE = 1.dp
 
 /** The black between a selected tile and its ring, then the ring: clear of the tile, so it never covers a picture. */
-private const val RING_GAP = 3f
-private const val RING_WIDTH = 2f
+internal const val NX_TILE_RING_GAP = 3f
+internal const val NX_TILE_RING_WIDTH = 2f
 
 /** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent): the room a layout keeps round a tile. */
-internal const val HOME_RING_OUT = RING_GAP + RING_WIDTH
+internal const val HOME_RING_OUT = NX_TILE_RING_GAP + NX_TILE_RING_WIDTH
 
 /**
  * Whether tiles take the selection ring ([nxTileFrame]): not in Carousel Home, whose centre card is the selection,
  * where every card keeps its grey hairline.
  */
 val LocalHomeRing = staticCompositionLocalOf { true }
+
+/** What a tile's frame draws round it ([nxTileMark]). */
+internal enum class NxTileMark { RING, HAIRLINE, NONE }
+
+/**
+ * The one mark a tile wears: [selected] where tiles ring ([ringing], [LocalHomeRing]), the ring alone, so no faint line
+ * shows inside it; else its hairline, selected or not; a [bare] tile has no hairline.
+ */
+internal fun nxTileMark(selected: Boolean, ringing: Boolean, bare: Boolean): NxTileMark = when {
+    selected && ringing -> NxTileMark.RING
+    bare -> NxTileMark.NONE
+    else -> NxTileMark.HAIRLINE
+}
+
+/** A tile's ground where it has no picture, or one that does not fill it: a step off the page's black ([nxTileGround]). */
+internal fun nxTileGroundColor(colors: NxColors): Color = colors.modalPanel
 
 /**
  * A tile's frame: [selected], the selection ring outside the tile (3 dp of [ringGround], then 2 dp accent) and no
@@ -52,19 +68,19 @@ val LocalHomeRing = staticCompositionLocalOf { true }
 @Composable
 internal fun Modifier.nxTileFrame(selected: Boolean, radius: Dp = NX_TILE_RADIUS, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
     val accent = LocalNxColors.current.accent
-    val ink = LocalNxColors.current.listText.copy(alpha = TILE_HAIRLINE_ALPHA)   // role: an unlit tile's hairline
-    val ringed = selected && LocalHomeRing.current
+    val ink = LocalNxColors.current.listText.copy(alpha = NX_TILE_HAIRLINE_ALPHA)   // role: an unlit tile's hairline
+    val mark = nxTileMark(selected, LocalHomeRing.current, bare)
     return drawWithContent {
         drawContent()
         val r = radius.toPx()
-        if (ringed) {
-            val gap = RING_GAP.dp.toPx()
-            val w = RING_WIDTH.dp.toPx()
+        if (mark == NxTileMark.RING) {
+            val gap = NX_TILE_RING_GAP.dp.toPx()
+            val w = NX_TILE_RING_WIDTH.dp.toPx()
             drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
             val o = gap + w / 2
             drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
-        } else if (!bare) {
-            val w = TILE_HAIRLINE.toPx()
+        } else if (mark == NxTileMark.HAIRLINE) {
+            val w = NX_TILE_HAIRLINE.toPx()
             drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
         }
     }
@@ -76,4 +92,4 @@ internal fun Modifier.nxTileFrame(selected: Boolean, radius: Dp = NX_TILE_RADIUS
  * the next step up as [ground], or it would not show at all.
  */
 @Composable
-internal fun Modifier.nxTileGround(ground: Color = LocalNxColors.current.modalPanel): Modifier = clip(NX_TILE_SHAPE).background(ground)
+internal fun Modifier.nxTileGround(ground: Color = nxTileGroundColor(LocalNxColors.current)): Modifier = clip(NX_TILE_SHAPE).background(ground)
