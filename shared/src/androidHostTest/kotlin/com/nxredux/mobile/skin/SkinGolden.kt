@@ -28,6 +28,61 @@ fun skinPack(id: String = "nx-carbon"): SkinPackManifest = skinPacks.getOrPut(id
     assertNotNull(SkinPackManifest.parse(File("../androidApp/src/main/assets/skins/$id/skin.json").readText()), id)
 }
 
+/** Every built-in pack's id: the app's skins folders that hold a skin.json, so a new pack is tested without a list to update. */
+val builtInPackIds: List<String> by lazy {
+    File("../androidApp/src/main/assets/skins").listFiles().orEmpty().filter { File(it, "skin.json").exists() }.map { it.name }.sorted()
+        .also { assertTrue(it.isNotEmpty(), "no built-in skin packs found") }
+}
+
+/**
+ * No two of [p]'s controls take the same touch, with the stick shown and with the d-pad, and each sits in the [w] x [h]
+ * window ([window] false: not checked). Two [round] ones are kept apart as circles of their [touchReach] (1 px slack),
+ * any other pair by their [touchHalf] boxes. The [face] caps are not compared with each other (their touch areas share
+ * edges), nor two touch shortcut slots (they tile the strip); [touchSlots] false leaves the slots out altogether.
+ */
+fun assertNoOverlaps(p: SkinPlacement, w: Int, h: Int, label: String, face: Set<String> = setOf("A", "B", "X", "Y"),
+    round: (PlacedControl) -> Boolean = { it.spec.shape != ControlShape.RECT }, touchSlots: Boolean = true, window: Boolean = true) {
+    fun box(pc: PlacedControl): FloatArray { val (hw, hh) = pc.touchHalf(); return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
+    for (useStick in listOf(true, false)) {
+        val cs = p.forStick(useStick).controls.filter { touchSlots || !it.spec.id.startsWith("TOUCH_") }
+        for (i in cs.indices) for (j in i + 1 until cs.size) {
+            val a = cs[i]; val b = cs[j]
+            if (a.spec.id in face && b.spec.id in face) continue
+            if (a.spec.id.startsWith("TOUCH_") && b.spec.id.startsWith("TOUCH_")) continue
+            val ok = if (round(a) && round(b)) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= a.touchReach() + b.touchReach() - 1f
+                else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
+            assertTrue(ok, "$label ${a.spec.id} on ${b.spec.id}")
+        }
+        if (window) for (x in cs) assertTrue(x.x >= 0f && x.x <= w && x.y >= 0f && x.y <= h, "$label ${x.spec.id} off the window")
+    }
+}
+
+/**
+ * [p]'s placed pieces (a glass's left out) whose layout box holds one of the [ids] controls anchored with it, only
+ * [anchor]'s when given. Measured in layout px, where a piece and its controls share an anchor's origin.
+ */
+fun piecesHolding(p: SkinPlacement, ids: Set<String>, anchor: PieceAnchor? = null): List<SkinPiece> = p.pieces.filter { pc ->
+    pc.piece >= 0 && p.spec.pieces[pc.piece].let { s -> s.glass == null && (anchor == null || s.anchor == anchor) &&
+        p.spec.controls.any { c -> c.id in ids && c.anchor == s.anchor && c.x >= s.x && c.x <= s.x + s.w * s.scale && c.y >= s.y && c.y <= s.y + s.h * s.scale } }
+}
+
+/** The widest of [rects] centred within [tol] px of ([x], [y]): a control's ring among the pieces drawn round it. */
+fun ringAt(rects: List<PxRect>, x: Float, y: Float, tol: Float): PxRect =
+    rects.filter { kotlin.math.abs(it.x + it.width / 2f - x) < tol && kotlin.math.abs(it.y + it.height / 2f - y) < tol }.maxBy { it.width }
+
+/** The widest of [p]'s pieces whose placed box holds [c]'s middle. */
+fun widestPieceOver(p: SkinPlacement, c: PlacedControl): PxRect =
+    p.pieces.filter { q -> c.x >= q.dst.x && c.x <= q.dst.x + q.dst.width && c.y >= q.dst.y && c.y <= q.dst.y + q.dst.height }.maxBy { it.dst.width }.dst
+
+/** The bounding box of [rs]; null for none. */
+fun unionOrNull(rs: List<PxRect>): PxRect? = if (rs.isEmpty()) null else {
+    val x0 = rs.minOf { it.x }; val y0 = rs.minOf { it.y }
+    PxRect(x0, y0, rs.maxOf { it.x + it.width } - x0, rs.maxOf { it.y + it.height } - y0)
+}
+
+/** The bounding box of [rs], which must not be empty. */
+fun union(rs: List<PxRect>): PxRect = assertNotNull(unionOrNull(rs), "the union of no rects")
+
 /** A window a layout is tuned for: [w] x [h] px at [dpi]; [hingeY] while half-folded. */
 data class DeviceClass(val name: String, val w: Int, val h: Int, val dpi: Int, val tablet: Boolean, val foldable: Boolean, val hingeY: Float? = null)
 
@@ -49,6 +104,15 @@ val GOLDEN_DEVICES = listOf(
     DeviceClass("tablet_land", 2304, 1440, 280, tablet = true, foldable = false),
     DeviceClass("flip_half", 1080, 2520, 420, tablet = false, foldable = true, hingeY = 1260f),
 )
+
+/** The golden devices that are a foldable's flat upright inner screen. */
+internal val FLAT_INNER = setOf("inner")
+
+/** The golden devices whose two-pad blocks are the GameCube's: the Fold's inner screen upright, flat and half-folded. */
+internal val GC_INNER = setOf("inner", "inner_half")
+
+/** The golden devices that take the tablet sideways's boxes: the tablet, the Fold's flat inner screen sideways. */
+internal val TALL_LAND = setOf("tablet_land", "inner_land")
 
 /** The consoles drawn as boxes: their golden fixture's name. */
 val BOXED = linkedMapOf<SkinVariant?, String>(null to "menu", SkinVariant.N64 to "n64", SkinVariant.GB to "gb", SkinVariant.GBA to "gba",

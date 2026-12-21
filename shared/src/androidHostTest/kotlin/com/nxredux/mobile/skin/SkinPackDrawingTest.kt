@@ -65,8 +65,7 @@ class SkinPackDrawingTest {
             kotlin.test.assertEquals(face, c("STICK").y, 1f, "$name the stick level with the face buttons")
             val st = c("STICK"); val pad = c("DPAD")
             // the rings' gap: the biggest piece round each middle (the stick's ring, the d-pad's)
-            fun ring(pieces: List<com.nxredux.mobile.options.PxRect>, x: Float, y: Float) = pieces
-                .filter { kotlin.math.abs(it.x + it.width / 2f - x) < 3f && kotlin.math.abs(it.y + it.height / 2f - y) < 3f }.maxBy { it.width }
+            fun ring(pieces: List<com.nxredux.mobile.options.PxRect>, x: Float, y: Float) = ringAt(pieces, x, y, 3f)
             val now = p.pieces.filter { !it.knob }.map { it.dst }
             val gap = ring(now, pad.x, pad.y).y - ring(now, st.x, st.y).let { it.y + it.height }
             val was = (readGolden("dc").getValue(name) as kotlinx.serialization.json.JsonObject)
@@ -166,8 +165,7 @@ class SkinPackDrawingTest {
             val d = GOLDEN_DEVICES.first { it.name == name }
             val p = assertNotNull(placeFor(pack, SkinVariant.DC, d), name)
             fun c(id: String) = p.controls.first { it.spec.id == id && it.spec.alt == null }
-            fun ring(x: Float, y: Float) = p.pieces.filter { !it.knob }.map { it.dst }
-                .filter { kotlin.math.abs(it.x + it.width / 2f - x) < 3f && kotlin.math.abs(it.y + it.height / 2f - y) < 3f }.maxBy { it.width }
+            fun ring(x: Float, y: Float) = ringAt(p.pieces.filter { !it.knob }.map { it.dst }, x, y, 3f)
             val gap = ring(c("DPAD").x, c("DPAD").y).y - ring(c("STICK").x, c("STICK").y).let { it.y + it.height }
             val menu = assertNotNull(placeFor(pack, null, d), "$name menu").controls.associateBy { it.spec.id }
             // (flat inner: the GameCube's, theFlatInnerScreensLowerPadsAreTheGamecubes; the Ultra sideways: the GameCube's,
@@ -265,7 +263,7 @@ class SkinPackDrawingTest {
             val ys = listOf(SkinVariant.N3DS, SkinVariant.N3DS_REGULAR).map { v ->
                 val p = assertNotNull(placeFor(pack, v, d), "$v $name")
                 fun c(id: String) = p.controls.first { it.spec.id == id && it.spec.alt == null }
-                val ring = p.pieces.filter { q -> c("DPAD").let { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst
+                val ring = widestPieceOver(p, c("DPAD"))
                 for (id in listOf("MIC", "MENU")) assertTrue(c(id).y - c(id).spec.r >= ring.y + ring.height, "$v $name $id under the d-pad")
                 c("MIC").y
             }
@@ -283,7 +281,7 @@ class SkinPackDrawingTest {
             val d = GOLDEN_DEVICES.first { it.name == name }
             val p = assertNotNull(placeFor(pack, SkinVariant.N3DS, d), name)
             fun c(id: String) = p.controls.first { it.spec.id == id && it.spec.alt == null }
-            fun ring(id: String) = p.pieces.filter { q -> c(id).let { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst
+            fun ring(id: String) = widestPieceOver(p, c(id))
             fun wellTop(id: String) = p.pieces.filter { q -> kotlin.math.abs(q.dst.y + q.dst.height / 2f - c(id).y) < 2f }.minOf { it.dst.y }
             val face = ring("X").let { x -> p.pieces.filter { q -> listOf("X", "B").map(::c).all { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst }
             kotlin.test.assertEquals(0.85f * face.width, ring("CSTICK").width, 2f, "$name C-stick at 85% of the face")
@@ -307,7 +305,7 @@ class SkinPackDrawingTest {
             kotlin.test.assertEquals(d.w / 2f, (row.first().x + row.last().x) / 2f, 2f, "$v $name row centred")
             val touch = assertNotNull(p.glasses.firstOrNull { it.screen == GlassScreen.TOUCH }, "$v $name").rect
             assertTrue(row[0].y - row[0].spec.r > touch.y + touch.height, "$v $name row under the touch screen")
-            fun ring(id: String) = p.pieces.filter { q -> c(id).let { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst
+            fun ring(id: String) = widestPieceOver(p, c(id))
             if (name == "ultra") {
                 // flat: the menu's frame width, the picture between bars; the d-pad straight under the stick (the GameCube's)
                 val menu = assertNotNull(SkinChoice.placeMenu(pack, d.w, d.h, d.dpi, foldable = true, tablet = true), "$name menu")
@@ -337,7 +335,7 @@ class SkinPackDrawingTest {
             val d = GOLDEN_DEVICES.first { it.name == name }
             val p = assertNotNull(placeFor(pack, SkinVariant.N3DS, d), name)
             fun c(id: String) = p.controls.first { it.spec.id == id && it.spec.alt == null }
-            fun ring(id: String) = p.pieces.filter { q -> c(id).let { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst
+            fun ring(id: String) = widestPieceOver(p, c(id))
             kotlin.test.assertEquals(1, p.controls.count { it.spec.id == "CSTICK" }, "$name one C-stick")
             val dpad = ring("DPAD"); val cs = ring("CSTICK")
             kotlin.test.assertEquals(dpad.width, cs.width, 2f, "$name C-stick the d-pad's size")
@@ -358,7 +356,7 @@ class SkinPackDrawingTest {
             }
             kotlin.test.assertEquals(c("L").y, c("R").y, 1f, "$name R level with L")
             kotlin.test.assertEquals(c("L2").y, c("R2").y, 1f, "$name ZR level with ZL")
-            fun span(id: String) = c(id).let { k -> p.pieces.filter { q -> k.x >= q.dst.x && k.x <= q.dst.x + q.dst.width && k.y >= q.dst.y && k.y <= q.dst.y + q.dst.height }.maxBy { it.dst.width }.dst }
+            fun span(id: String) = widestPieceOver(p, c(id))
             kotlin.test.assertEquals(span("L2").x - (span("L").x + span("L").width), span("R").x - (span("R2").x + span("R2").width), 2f, "$name ZR beside R as ZL beside L")
         }
     }
@@ -397,7 +395,7 @@ class SkinPackDrawingTest {
             kotlin.test.assertEquals(d.w / 2f, (f0 + f1) / 2f, 2f, "$v $name frame centred")
             // the New 3DS's C-stick as far from the frame as the d-pad (the d-pad's move mirrored)
             if (v == SkinVariant.N3DS) {
-                fun ring(id: String) = p.pieces.filter { q -> c(id).let { it.x >= q.dst.x && it.x <= q.dst.x + q.dst.width && it.y >= q.dst.y && it.y <= q.dst.y + q.dst.height } }.maxBy { it.dst.width }.dst
+                fun ring(id: String) = widestPieceOver(p, c(id))
                 kotlin.test.assertEquals(f0 - (ring("DPAD").x + ring("DPAD").width), ring("CSTICK").x - f1, 2f, "$v $name C-stick as far from the frame as the d-pad")
             }
         }
@@ -424,14 +422,5 @@ class SkinPackDrawingTest {
     }
 }
 
-/** The golden devices that are a foldable's flat upright inner screen. */
-internal val FLAT_INNER = setOf("inner")
-
-/** The golden devices whose two-pad blocks are the GameCube's: the Fold's inner screen upright, flat and half-folded. */
-internal val GC_INNER = setOf("inner", "inner_half")
-
 /** The golden devices that are a book foldable's flat upright inner screen: the Fold, the Ultra. */
 internal val FLAT_UPRIGHT_INNER = setOf("inner", "ultra")
-
-/** The golden devices that take the tablet sideways's boxes: the tablet, the Fold's flat inner screen sideways. */
-internal val TALL_LAND = setOf("tablet_land", "inner_land")

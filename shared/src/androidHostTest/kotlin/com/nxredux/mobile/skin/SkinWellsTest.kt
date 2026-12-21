@@ -34,11 +34,9 @@ internal fun skinPreviewJson(w: Int, h: Int, p: SkinPlacement?): String {
  * pieces at all (`_bare`: what a moved group leaves behind). A well the background holds shows in the bare one.
  */
 class SkinWellsTest {
-    private val packs = listOf("nx-carbon", "nx-onyx", "nx-obsidian", "nx-plasma", "nx-ember", "nx-volt", "nx-tide")
-
     @Test
     fun every_button_piece_moves_with_a_group_and_every_control_sits_on_a_piece() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (spec in pack.layouts.filter { it.frame != null }) {
                 val grouped = SkinGroups.of(spec).flatMap { it.pieces }.toSet()

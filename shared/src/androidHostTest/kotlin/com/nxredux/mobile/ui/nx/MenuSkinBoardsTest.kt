@@ -1,17 +1,15 @@
 package com.nxredux.mobile.ui.nx
 
 import com.nxredux.mobile.skin.SkinChoice
-import com.nxredux.mobile.skin.SkinPackManifest
-import java.io.File
+import com.nxredux.mobile.skin.skinPack
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Which of a pack's boards the menu may draw on a device, so only those are decoded ahead of a rotation or a fold. */
 class MenuSkinBoardsTest {
-    private val carbon = assertNotNull(SkinPackManifest.parse(File("../androidApp/src/main/assets/skins/nx-carbon/skin.json").readText()))
+    private val carbon = skinPack()
 
     @Test
     fun aDeviceWithNoHingeHasOneScreenWhateverItReports() {

@@ -3,15 +3,13 @@ package com.nxredux.mobile.ui.skinlayout
 import androidx.compose.ui.geometry.Offset
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.skin.SkinChoice
-import com.nxredux.mobile.skin.SkinPackManifest
 import com.nxredux.mobile.skin.SkinPlacement
 import com.nxredux.mobile.skin.SkinTweak
 import com.nxredux.mobile.skin.SkinTweaks
 import com.nxredux.mobile.skin.SkinVariant
 import com.nxredux.mobile.skin.TweakRules
-import com.nxredux.mobile.settings.AppSettings
-import java.lang.reflect.Proxy
-import java.io.File
+import com.nxredux.mobile.skin.skinPack
+import com.nxredux.mobile.settings.FakeAppSettings
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +20,7 @@ import kotlin.test.assertTrue
 
 /** The skin layout editor's state on the built-in pack's placed layouts: picking, dragging, resizing, resets. */
 class SkinEditorStateTest {
-    private val carbon = assertNotNull(SkinPackManifest.parse(File("../androidApp/src/main/assets/skins/nx-carbon/skin.json").readText()))
+    private val carbon = skinPack()
 
     /** The portrait menu layout, 1080 x 2520 (k 1). */
     private fun menu(): SkinPlacement = assertNotNull(SkinChoice.placeMenu(carbon, 1080, 2520, 420)).also { assertEquals("stacked_menu", it.spec.id) }
@@ -283,32 +281,26 @@ class SkinEditorStateTest {
     }
 
     @Test
-    fun a_skin_editor_saves_like_before() {
+    fun a_skin_editor_saves_the_skin_tweaks_and_an_overlay_its_own() {
         val p = menu()
         val s = SkinEditorState(p, emptyMap(), 1080f, 2520f)
         s.select(centre(box(p, "MENU"))); s.drag(Offset(30f, 0f))
         assertEquals(s.tweaks, s.saved())
         assertTrue(s.owned.isEmpty())
-        var skin = ""; var overlay = ""
-        val settings = Proxy.newProxyInstance(AppSettings::class.java.classLoader, arrayOf(AppSettings::class.java)) { _, m, a ->
-            when (m.name) {
-                "getSkinTweaks" -> skin
-                "setSkinTweaks" -> { skin = a[0] as String; null }
-                "getOverlayTweaks" -> overlay
-                "setOverlayTweaks" -> { overlay = a[0] as String; null }
-                else -> error(m.name)
-            }
-        } as AppSettings
+        val settings = object : FakeAppSettings() {
+            override var skinTweaks = ""
+            override var overlayTweaks = ""
+        }
         SkinLayoutEdit.save(settings, "gba", "stacked_menu", s)
-        assertEquals(s.tweaks.keys, SkinTweaks.of(skin, "gba", "stacked_menu").keys)
-        assertEquals("", overlay)
+        assertEquals(s.tweaks.keys, SkinTweaks.of(settings.skinTweaks, "gba", "stacked_menu").keys)
+        assertEquals("", settings.overlayTweaks)
         val o = SkinLayoutEdit.state(settings, "gba", p, 1080, 2520, overlay = true, minTouchPx = 0f)
         near(assertNotNull(o.tweaks["MENU"]).dx, 30f, "overlay starts from the skin's")
         assertTrue(o.owned.isEmpty())
         o.select(centre(box(o.placed(), "DPAD"))); o.drag(Offset(0f, 10f))
         SkinLayoutEdit.save(settings, "gba", "stacked_menu", o)
-        assertEquals(setOf("DPAD"), SkinTweaks.of(overlay, "gba", "stacked_menu").keys)
-        assertEquals(setOf("MENU"), SkinTweaks.of(skin, "gba", "stacked_menu").keys, "the skin's stays")
+        assertEquals(setOf("DPAD"), SkinTweaks.of(settings.overlayTweaks, "gba", "stacked_menu").keys)
+        assertEquals(setOf("MENU"), SkinTweaks.of(settings.skinTweaks, "gba", "stacked_menu").keys, "the skin's stays")
         val again = SkinLayoutEdit.state(settings, "gba", p, 1080, 2520, overlay = true, minTouchPx = 0f)
         assertEquals(setOf("DPAD"), again.owned)
         assertFalse(again.dirty)
