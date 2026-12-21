@@ -177,7 +177,6 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
         }
         launch(Dispatchers.IO) {
             val ownIp = wifi()?.ip
-            val seen = HashSet<String>()
             val buf = ByteArray(NetplayWire.PACKET_SIZE + 16)   // a longer packet then reads as too long, not as a valid prefix
             while (isActive) {
                 val p = DatagramPacket(buf, buf.size)
@@ -189,9 +188,7 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
                     break   // closed by awaitClose, or the socket failed
                 }
                 val ip = p.address?.hostAddress ?: continue
-                val host = NetplayDiscovery.accept(buf, p.length, ip, ownIp, seen) ?: continue
-                seen += ip
-                send(host)
+                send(NetplayDiscovery.accept(buf, p.length, ip, ownIp) ?: continue)
             }
             close()   // a failed socket ends the flow instead of leaving it silent
         }

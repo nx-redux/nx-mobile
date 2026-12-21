@@ -604,6 +604,42 @@ class NetplayControllerTest {
         assertEquals(1, assertIs<NetplayPage.Hosts>(c.page.value).selected)
     }
 
+    @Test fun a_host_that_stops_advertising_leaves_the_list_and_one_still_heard_stays() = runTest {
+        val p = FakeNetplayPlatform()
+        val c = netplayController(p)
+        c.open(kart); c.press(NxButton.RIGHT, NxButton.A)
+        val gone = FoundHost("10.0.0.3", "A"); val live = FoundHost("10.0.0.4", "B")
+        p.found.emit(gone); p.found.emit(live); runCurrent()
+        repeat(4) { advanceTimeBy(1_000); p.found.emit(live); runCurrent() }
+        assertEquals(listOf(gone, live), assertIs<NetplayPage.Hosts>(c.page.value).hosts)   // a few lost adverts drop nobody
+        repeat(2) { advanceTimeBy(1_000); p.found.emit(live); runCurrent() }
+        assertEquals(listOf(live), assertIs<NetplayPage.Hosts>(c.page.value).hosts)
+    }
+
+    @Test fun a_host_leaving_above_the_selection_keeps_the_same_host_selected() = runTest {
+        val p = FakeNetplayPlatform()
+        val c = netplayController(p)
+        c.open(kart); c.press(NxButton.RIGHT, NxButton.A)
+        val gone = FoundHost("10.0.0.3", "A"); val picked = FoundHost("10.0.0.4", "B"); val last = FoundHost("10.0.0.5", "C")
+        p.found.emit(gone); p.found.emit(picked); p.found.emit(last); runCurrent()
+        c.press(NxButton.DOWN)
+        repeat(6) { advanceTimeBy(1_000); p.found.emit(picked); p.found.emit(last); runCurrent() }
+        val page = assertIs<NetplayPage.Hosts>(c.page.value)
+        assertEquals(listOf(picked, last), page.hosts)
+        assertEquals(picked, page.hosts[page.selected])
+    }
+
+    @Test fun the_selected_host_leaving_puts_the_selection_on_a_row_that_exists() = runTest {
+        val p = FakeNetplayPlatform()
+        val c = netplayController(p)
+        c.open(kart); c.press(NxButton.RIGHT, NxButton.A)
+        val stays = FoundHost("10.0.0.3", "A"); val gone = FoundHost("10.0.0.4", "B")
+        p.found.emit(stays); p.found.emit(gone); runCurrent()
+        c.press(NxButton.DOWN)
+        repeat(6) { advanceTimeBy(1_000); p.found.emit(stays); runCurrent() }
+        assertEquals(NetplayPage.Hosts(listOf(stays), 0, NetplayText.SEARCHING), c.page.value)
+    }
+
     @Test fun y_does_nothing_and_b_on_role_closes() = runTest {
         val c = netplayController(FakeNetplayPlatform())
         c.open(kart)
