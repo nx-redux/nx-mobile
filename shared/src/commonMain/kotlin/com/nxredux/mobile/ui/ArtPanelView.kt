@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +89,9 @@ import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
+import com.nxredux.mobile.ui.nx.NX_TILE_RADIUS
+import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileGround
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxHintBar
@@ -348,13 +349,12 @@ private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
 @Composable
 private fun LookingTile(aspect: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
-    val corner = with(LocalDensity.current) { NX_TILE_CORNER.dp.toPx() }
+    val corner = with(LocalDensity.current) { NX_TILE_RADIUS.toPx() }
     val edge = colors.inkEdge
     val title = nxModalText()
     Column(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround).drawBehind {
+            Modifier.fillMaxWidth().aspectRatio(aspect).nxTileGround(colors.pictureGround).drawBehind {
                 val w = 1.dp.toPx()
                 drawRoundRect(
                     edge, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(corner),
@@ -400,12 +400,10 @@ private data class InUsePicture(val ref: ContentRef, val key: String?)
 private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     val inUse = tab.inUse
     Row(Modifier.fillMaxWidth().padding(bottom = IN_USE_BOTTOM), verticalAlignment = Alignment.Bottom) {
         Box(
-            Modifier.size(boxWidth, boxHeight).clip(shape).background(colors.pictureGround)
-                .then(if (inUse == null) Modifier.border(1.dp, colors.inkEdge, shape) else Modifier),
+            Modifier.size(boxWidth, boxHeight).then(if (inUse == null) Modifier.nxTileFrame(false) else Modifier).nxTileGround(colors.pictureGround),
         ) {
             // Deleted, the picture fades out over the empty box.
             NxOverlayExit(inUse?.let { InUsePicture(it, p.currentKeys[tab.slot]) }) { InUseImage(it.ref, it.key) }
@@ -454,7 +452,7 @@ private fun InUseImage(ref: ContentRef, key: String?) {
 }
 
 /**
- * One option: its preview in a box of [aspect] (outlined in the accent while [lit]) fitted whole, "In use" while
+ * One option: its preview in a box of [aspect] (ringed while [lit], [nxTileFrame]) fitted whole, "In use" while
  * [current], its label under it. Its picture fades in when it arrives while the tile shows, the waiting dot fading out
  * under it; [modifier]: the tile's own coming into the grid.
  */
@@ -462,7 +460,6 @@ private fun InUseImage(ref: ContentRef, key: String?) {
 private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     val image = t.image
     // Remembered from the tile's first drawing: a picture already there then is never faded.
     val waited = remember { image == null }
@@ -471,8 +468,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, tween(ART_PICTURE_FADE_MS, easing = LinearEasing)) }
     Column(modifier.fillMaxWidth().nxPlainTap(onTap = onTap)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround)
-                .border(if (lit) 3.dp else 1.dp, if (lit) colors.accent else colors.inkEdge, shape),
+            Modifier.fillMaxWidth().aspectRatio(aspect).nxTileFrame(lit, ringGround = colors.modalPanel).nxTileGround(colors.pictureGround),
             contentAlignment = Alignment.Center,
         ) {
             if (image == null && t.failed) Text("Couldn't load", Modifier.alpha(0.6f), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)   // role: a preview that would not load, dimmed
@@ -481,7 +477,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
                 if (waited) Box(Modifier.size(22.dp).graphicsLayer { alpha = 1f - shown.value }.clip(CircleShape).background(colors.inkEdge))
                 if (image != null) AsyncImage(
                     model = image.value, contentDescription = t.label, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(if (lit) 3.dp else 1.dp).graphicsLayer { alpha = shown.value },
+                    modifier = Modifier.fillMaxSize().padding(1.dp).graphicsLayer { alpha = shown.value },
                     onSuccess = { loaded = true },
                 )
             }

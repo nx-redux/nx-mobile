@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -111,18 +109,17 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier, 
     }
 }
 
-/** A game's tile: its picture alone (the name is in the top block), at [tint], the hairline or the ring. */
+/** A game's tile: its picture alone (the name is in the top block), at [tint], the hairline or the ring ([nxTileFrame]). */
 @Composable
-internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, radius: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.homeFrame(selected, radius)) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radius)).background(LocalNxColors.current.modalPanel)) {
+internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.nxTileFrame(selected)) {
+        Box(Modifier.fillMaxSize().nxTileGround()) {
             val fade = rememberArtFade(tint, instant)
             HomePicture(pictures, Modifier.fillMaxSize().then(fade.layer), fade.filter)
         }
     }
 }
 
-private val CARD_RADIUS = 8.dp
 private const val CARD_FADE_SHARE = 0.55f
 
 /** A card's title at its top ([title]), small and grey. */
@@ -162,7 +159,7 @@ private fun CardTopFade() {
 internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS))) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
         val small = maxWidth < 150.dp
         val pad = 10.dp
         val gap = 3.dp
@@ -195,7 +192,7 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
 internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    BoxWithConstraints(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
         val small = maxWidth < 150.dp
         val fade = rememberArtFade(tint, instant)
         HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().then(fade.layer), fade.filter)
@@ -217,7 +214,7 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
 internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePictures>, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Box(modifier.homeFrame(selected, CARD_RADIUS).clip(RoundedCornerShape(CARD_RADIUS)).background(colors.background)) {
+    Box(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
         Column(Modifier.fillMaxSize().padding(top = CARD_ART_TOP).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (r in 0 until 2) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (c in 0 until 2) Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {
@@ -246,7 +243,7 @@ internal fun homeWelcomeTitle(games: Int): String = "${gamesLabel(games)} ready"
 internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Column(modifier.homeFrame(selected, 12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
+    Column(modifier.nxTileFrame(selected).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
         Text(homeWelcomeTitle(count), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
     }

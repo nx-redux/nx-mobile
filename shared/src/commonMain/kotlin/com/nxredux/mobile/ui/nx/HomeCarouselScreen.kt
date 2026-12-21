@@ -180,7 +180,7 @@ internal fun HomeCarouselScreen(
         val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode) {
             { i ->
                 when (items.getOrNull(i)) {
-                    MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> homeCardDrawing {
+                    MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> (@Composable {
                         HomeLitSquare(i, selection) { lit ->
                             val tint = homeArtTint(mode, lit, selection() < ctx.end)
                             val at = Modifier.fillMaxSize()
@@ -191,7 +191,7 @@ internal fun HomeCarouselScreen(
                                 else -> HomeWelcomeCard(view.libraryGames, lit, at)
                             }
                         }
-                    }
+                    })
                     else -> null
                 }
             }
@@ -228,8 +228,6 @@ internal fun tvCarouselBox(u: HomeUnits, hasDock: Boolean): Modifier {
     val bottom = if (hasDock) homeDockTop(u) - HOME_STRIP_MARGIN else homeViewBottom(u, hasTools = false)
     return Modifier.fillMaxWidth().padding(top = homeTvGridTop(u).dp).height((bottom - homeTvGridTop(u)).dp)
 }
-
-private fun homeCardDrawing(content: @Composable () -> Unit): @Composable () -> Unit = content
 
 internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean =
     row != null && (tabMenu || row != MainRow.PickAGame)

@@ -15,9 +15,6 @@ internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): Ho
     return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, strip.indices.map { homeBarX(u, it) + homeBarSquare(u) / 2 })
 }
 
-/** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent). */
-internal const val HOME_RING_OUT = 5f
-
 /** What a d-pad press does on Home. */
 sealed interface HomeMove {
     data class To(val index: Int) : HomeMove

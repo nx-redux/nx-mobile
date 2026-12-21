@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun NxEmptyBox(modifier: Modifier = Modifier, minHeight: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    val shape = RoundedCornerShape(NX_CARD_CORNER.dp)
     Column(
         modifier.fillMaxWidth().heightIn(min = minHeight.coerceAtLeast(0.dp)).clip(shape).background(colors.pictureGround)
             .border(1.dp, colors.inkEdge, shape).padding(horizontal = 20.dp, vertical = 18.dp),

@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,12 +43,11 @@ import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NxKeepInView
 import com.nxredux.mobile.ui.nx.NxKeepInViewEffect
-import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
+import com.nxredux.mobile.ui.nx.NX_TILE_SHAPE
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxEmptyState
 import com.nxredux.mobile.ui.nx.NxPageTitle
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
-import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.ToolIcon
 import com.nxredux.mobile.ui.nx.ToolIconOriginal
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
@@ -59,12 +57,11 @@ import com.nxredux.mobile.ui.nx.TopIconAction
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_app_style
 import com.nxredux.mobile.shared.res.nav_icon_hidden
-import com.nxredux.mobile.ui.nx.homeFrame
+import com.nxredux.mobile.ui.nx.nxTileFrame
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.ui.nx.nxRowCountFor
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTap
-import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
 import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
@@ -223,19 +220,15 @@ private fun ToolAppsGrid(
 
 /**
  * One app: its icon (the generic app glyph until it loads, or when it has none) over its name on two lines; [dim]: faded.
- * Lit, the tile is filled with the accent and the white icon takes its text colour; an [original] icon keeps its colours,
- * so the lit tile keeps its plate, ringed in the accent, its name in the accent.
+ * Lit, the tile is ringed ([nxTileFrame]), its name and its glyph in the accent; an [original] icon keeps its colours.
  */
 @Composable
 private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float, original: Boolean, onLongPress: (() -> Unit)?, onTap: () -> Unit) {
     val colors = LocalNxColors.current
-    val filled = lit && !original
-    val content = when { filled -> colors.onAccent; lit -> colors.accent; else -> colors.listText }
+    val content = if (lit) colors.accent else colors.listText
     val iconDp = min(tileW * TOOL_APPS_ICON_SHARE, TOOL_APPS_ICON_MAX)
     Box(
-        Modifier.fillMaxWidth().then(if (lit && original) Modifier.homeFrame(true, NX_TILE_CORNER.dp, colors.background) else Modifier)
-            .clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-            .then(if (filled) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge))
+        Modifier.fillMaxWidth().nxTileFrame(lit, ringGround = colors.background).clip(NX_TILE_SHAPE).background(colors.background)
             .nxPlainTap(onLongPress, onTap),
     ) {
         Column(

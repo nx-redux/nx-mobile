@@ -73,7 +73,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
                         line.forEachIndexed { c, tool ->
                             val i = r * cols + c
                             HomeStripSquare(
-                                MainRow.PinnedTool(tool), i == selected, SHEET_SQUARE.dp, 8.dp,
+                                MainRow.PinnedTool(tool), i == selected, SHEET_SQUARE.dp,
                                 Modifier.homeTaps(i, { selected }, onSelect, onOpen, null), ringGround = colors.modalPanel,
                             )
                         }

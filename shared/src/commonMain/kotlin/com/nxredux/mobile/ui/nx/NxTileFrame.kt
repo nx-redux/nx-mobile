@@ -1,0 +1,79 @@
+package com.nxredux.mobile.ui.nx
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/*
+ * The one frame of a selectable tile, on every screen: its corner, its ground, its unlit edge and its selection mark.
+ * A tile never scales, fills or draws anything inside itself to show the selection: the ring outside it is the mark.
+ * Not tiles, so not framed here: a Carousel card (its place and size are the selection, [NxMenuTile]), a list row's
+ * picture, a Layouts picture, a button.
+ */
+
+/** Every selectable tile's corner. One number, so tiles of any size read as one family. */
+internal val NX_TILE_RADIUS = 8.dp
+internal val NX_TILE_SHAPE = RoundedCornerShape(NX_TILE_RADIUS)
+
+/** An unlit tile's edge: the ink at 14%, 1 dp, drawn over the tile so a dark picture keeps its shape on the black page. */
+private const val TILE_HAIRLINE_ALPHA = 0.14f
+private val TILE_HAIRLINE = 1.dp
+
+/** The black between a selected tile and its ring, then the ring: clear of the tile, so it never covers a picture. */
+private const val RING_GAP = 3f
+private const val RING_WIDTH = 2f
+
+/** How far a selected tile's ring reaches outside it (3 dp black and 2 dp accent): the room a layout keeps round a tile. */
+internal const val HOME_RING_OUT = RING_GAP + RING_WIDTH
+
+/**
+ * Whether tiles take the selection ring ([nxTileFrame]): not in Carousel Home, whose centre card is the selection,
+ * where every card keeps its grey hairline.
+ */
+val LocalHomeRing = staticCompositionLocalOf { true }
+
+/**
+ * A tile's frame: [selected], the selection ring outside the tile (3 dp of [ringGround], then 2 dp accent) and no
+ * hairline, so no faint line shows inside the ring; else the hairline over the content, none when [bare] (a mark on
+ * the page with no square of its own). [radius] is [NX_TILE_RADIUS] for every tile; only a bare bottom-row tool, far
+ * smaller than a tile, passes its own.
+ */
+@Composable
+internal fun Modifier.nxTileFrame(selected: Boolean, radius: Dp = NX_TILE_RADIUS, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
+    val accent = LocalNxColors.current.accent
+    val ink = LocalNxColors.current.listText.copy(alpha = TILE_HAIRLINE_ALPHA)   // role: an unlit tile's hairline
+    val ringed = selected && LocalHomeRing.current
+    return drawWithContent {
+        drawContent()
+        val r = radius.toPx()
+        if (ringed) {
+            val gap = RING_GAP.dp.toPx()
+            val w = RING_WIDTH.dp.toPx()
+            drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
+            val o = gap + w / 2
+            drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
+        } else if (!bare) {
+            val w = TILE_HAIRLINE.toPx()
+            drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
+        }
+    }
+}
+
+/**
+ * A tile's ground, clipped to its corner: what shows where it has no picture, or one that is loading or does not fill
+ * it. A step off the page's black, so an empty tile still reads as a tile; a tile on a panel of that same colour passes
+ * the next step up as [ground], or it would not show at all.
+ */
+@Composable
+internal fun Modifier.nxTileGround(ground: Color = LocalNxColors.current.modalPanel): Modifier = clip(NX_TILE_SHAPE).background(ground)

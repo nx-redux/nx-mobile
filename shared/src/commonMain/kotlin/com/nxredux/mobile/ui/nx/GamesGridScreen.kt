@@ -34,9 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -118,7 +115,7 @@ internal fun GamesGridScreen(
             val entry = entries[i]
             val tint = homeArtTint(mode, lit, focused)
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
-            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, radius = TILE_RADIUS, modifier = at)
+            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, modifier = at)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet, u) }
         else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)
@@ -295,8 +292,8 @@ internal fun UnitTileGrid(
 internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
     var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
     val art = gridLandscapeArt(entry, failed)
-    Box(modifier.homeFrame(selected, TILE_RADIUS)) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(TILE_RADIUS)).background(LocalNxColors.current.modalPanel)) {
+    Box(modifier.nxTileFrame(selected)) {
+        Box(Modifier.fillMaxSize().nxTileGround()) {
             InView {
                 val hero = art.fit == TileFit.HERO
                 val fade = rememberArtFade(tint, instant = false)
@@ -310,8 +307,6 @@ internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, 
         }
     }
 }
-
-private val TILE_RADIUS = 8.dp
 
 @Composable
 private fun GamesTopBlock(

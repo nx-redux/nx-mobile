@@ -83,10 +83,10 @@ internal fun HomeGridScreen(
                 HomeLitSquare(i, selection) { lit ->
                     val tint = homeArtTint(mode, lit, focusRow == c.row)
                     when (row) {
-                        is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), 12.dp, at)
+                        is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), at)
                         is MainRow.Pin, is MainRow.Shelf ->
                             if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
-                            else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), 8.dp, at)
+                            else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), at)
                         MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                         MainRow.MostPlayedCard -> HomeMostPlayedCard(

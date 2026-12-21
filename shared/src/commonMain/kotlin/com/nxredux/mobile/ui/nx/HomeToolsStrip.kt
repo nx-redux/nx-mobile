@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.positionInWindow
@@ -35,12 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -54,42 +51,6 @@ import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.MainRow
-
-/** The hairline every Home tile and square wears over its art: the ink at 14%. */
-internal const val HOME_HAIRLINE_ALPHA = 0.14f
-private val RING_GAP = 3.dp      // black between a selected tile and its accent ring
-private val RING_WIDTH = 2.dp
-
-/**
- * Whether Home's tiles take the selection ring ([homeFrame]): not in Carousel Home, whose centre card is the selection,
- * where every card keeps its grey hairline.
- */
-val LocalHomeRing = staticCompositionLocalOf { true }
-
-/**
- * Home's tile frame at corner [radius]: [selected], the selection ring outside the tile (3 dp black, then 2 dp
- * accent, in the gap); else the hairline over the content, none when [bare].
- */
-@Composable
-internal fun Modifier.homeFrame(selected: Boolean, radius: Dp, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
-    val accent = LocalNxColors.current.accent
-    val ink = LocalNxColors.current.listText.copy(alpha = HOME_HAIRLINE_ALPHA)   // role: a Home tile's hairline
-    val ringed = selected && LocalHomeRing.current
-    return drawWithContent {
-        drawContent()
-        val r = radius.toPx()
-        if (ringed) {
-            val gap = RING_GAP.toPx()
-            val w = RING_WIDTH.toPx()
-            drawRoundRect(ringGround, Offset(-gap / 2, -gap / 2), Size(size.width + gap, size.height + gap), CornerRadius(r + gap / 2), style = Stroke(gap))
-            val o = gap + w / 2
-            drawRoundRect(accent, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r + o), style = Stroke(w))
-        } else if (!bare) {
-            val w = 1.dp.toPx()
-            drawRoundRect(ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r - w / 2), style = Stroke(w))
-        }
-    }
-}
 
 /** Taps on Home's row [i]: the first selects, the next opens ([nxTap]); a long press its menu. */
 @Composable
@@ -109,19 +70,19 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
 
 /** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
 @Composable
-internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, radius: Dp, modifier: Modifier = Modifier, ringGround: Color = Color.Black, bare: Boolean = false) {
+internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, modifier: Modifier = Modifier, radius: Dp = NX_TILE_RADIUS, ringGround: Color = Color.Black, bare: Boolean = false) {
     val colors = LocalNxColors.current
     // [bare]: no hairline, the icon nearly the square's size, so it reads on its own; the ring still marks the selection.
     val share = if (bare) 0.9f else 0.46f
     when (row) {
-        is MainRow.PinnedTool -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
+        is MainRow.PinnedTool -> Box(modifier.size(size).nxTileFrame(selected, radius, ringGround, bare), contentAlignment = Alignment.Center) {
             val tool = row.row
             val app = rememberAppIcon(tool.appId)
             // An Android app keeps its own colours; a tool's glyph is in the ink.
             if (app != null) Image(app, tool.label, Modifier.size(size * share), contentScale = ContentScale.Fit)
             else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * (share - 0.03f)))
         }
-        is MainRow.MoreTools -> Box(modifier.size(size).homeFrame(selected, radius, ringGround = ringGround, bare = bare), contentAlignment = Alignment.Center) {
+        is MainRow.MoreTools -> Box(modifier.size(size).nxTileFrame(selected, radius, ringGround, bare), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
             Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
@@ -144,12 +105,12 @@ internal fun BoxScope.HomeToolsStrip(
     strip.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, size.dp, HOME_BAR_RADIUS, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress), bare = true)
+            HomeStripSquare(row, lit, size.dp, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress), radius = HOME_BAR_RADIUS, bare = true)
         }
     }
 }
 
-/** A bottom-row tool square's corners. */
+/** A bottom-row tool square's corners: a bare icon at most 32 dp across, where a tile's corner would square its ring. */
 private val HOME_BAR_RADIUS = 6.dp
 
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
@@ -249,7 +210,7 @@ internal fun BoxScope.HomeDock(
     tools.forEachIndexed { k, i ->
         val row = rows.getOrNull(i) ?: return@forEachIndexed
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, HOME_DOCK_SQUARE.dp, 10.dp, Modifier.offset((u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+            HomeStripSquare(row, lit, HOME_DOCK_SQUARE.dp, Modifier.offset((u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
         }
     }
     val chipsX = if (tools.isEmpty()) u.insetStart else u.w - u.insetEnd - 2 * HOME_DOCK_CHIP_W - HOME_GAP
@@ -257,7 +218,7 @@ internal fun BoxScope.HomeDock(
     val font = LocalNxFont.current
     if (monthRow != null && strip != null) HomeLitSquare(monthRow, selection) { lit ->
         Row(
-            Modifier.offset(chipsX.dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).homeFrame(lit, 10.dp)
+            Modifier.offset(chipsX.dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
                 .homeTaps(monthRow, selection, onSelect, onOpen, onLongPress).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -270,11 +231,11 @@ internal fun BoxScope.HomeDock(
     }
     if (mostRow != null) HomeLitSquare(mostRow, selection) { lit ->
         Row(
-            Modifier.offset((chipsX + HOME_DOCK_CHIP_W + HOME_GAP).dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).homeFrame(lit, 10.dp)
+            Modifier.offset((chipsX + HOME_DOCK_CHIP_W + HOME_GAP).dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
                 .homeTaps(mostRow, selection, onSelect, onOpen, onLongPress),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))) {
+            Box(Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = NX_TILE_RADIUS, bottomStart = NX_TILE_RADIUS))) {
                 InView { AsyncImage(mostArt, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.padding(end = 12.dp)) {
