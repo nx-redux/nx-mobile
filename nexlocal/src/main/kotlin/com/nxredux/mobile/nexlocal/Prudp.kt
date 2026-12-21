@@ -227,7 +227,7 @@ class PrudpServer(
         }
         if (p.has(PrudpFlag.NEED_ACK)) ack(c, p)
         if (!p.has(PrudpFlag.RELIABLE)) { log.d(name, "$c unreliable DATA ignored"); return }
-        if (p.seq < c.expectedSeq || p.seq - c.expectedSeq > 0x7FFF) return // a resend of one already taken
+        if (seqBefore(p.seq, c.expectedSeq)) return // a resend of one already taken
         c.early[p.seq] = p
         while (true) {
             val next = c.early.remove(c.expectedSeq) ?: break
@@ -248,10 +248,10 @@ class PrudpServer(
             r.u8()
             val extra = r.u8()
             val upTo = r.u16()
-            c.unacked.keys.removeAll { it <= upTo }
+            c.unacked.keys.removeAll { !seqBefore(upTo, it) }
             repeat(extra) { c.unacked.remove(r.u16()) }
         } else {
-            c.unacked.keys.removeAll { it <= p.seq }
+            c.unacked.keys.removeAll { !seqBefore(p.seq, it) }
             while (r.remaining >= 2) c.unacked.remove(r.u16())
         }
     }
@@ -299,6 +299,9 @@ class PrudpServer(
 
     fun connections(): Collection<PrudpConnection> = connections.values
 }
+
+/** [a] comes before [b] in the 16-bit sequence ids, which wrap. */
+private fun seqBefore(a: Int, b: Int) = ((a - b) and 0xFFFF) >= 0x8000
 
 /** The largest RMC message a client may send in fragments: a game's are a few kilobytes; more is a broken or hostile peer. */
 internal const val MAX_MESSAGE = 256 * 1024

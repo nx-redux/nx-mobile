@@ -22,7 +22,8 @@ private class TestClient(private val port: Int, accessKey: String) {
     private val server = InetSocketAddress("127.0.0.1", port)
     private var serverSig = ByteArray(0)
     var sessionKey = ByteArray(0)
-    private var seq = 1
+    /** The next reliable packet's sequence id; set before [connect] to start near the 16-bit wrap. */
+    var seq = 1
     private var callId = 1
     private lateinit var rc4Out: Rc4
     private lateinit var rc4In: Rc4
@@ -93,6 +94,16 @@ private class TestClient(private val port: Int, accessKey: String) {
             send(PrudpPacket(0xAF, 0xA1, PrudpType.DATA, PrudpFlag.ACK, 7, p.seq, fragmentId = 0))
             return rc4In.crypt(p.payload)
         }
+    }
+
+    /** Two calls whose packets arrive in the reverse order; both are answered. */
+    fun callsArrivingSwapped(protocol: Int, method: Int, params: ByteArray) {
+        val packets = List(2) {
+            PrudpPacket(0xAF, 0xA1, PrudpType.DATA, PrudpFlag.RELIABLE or PrudpFlag.NEED_ACK, 7, seq++ and 0xFFFF,
+                rc4Out.crypt(Rmc.request(protocol, callId++, method, params)), fragmentId = 0)
+        }
+        packets.reversed().forEach(::send)
+        repeat(2) { nextMessage() }
     }
 
     /** A new SYN from this client's address and port. */
@@ -181,6 +192,15 @@ class GameServerTest {
         val sb = rb.anyData().let { MatchmakeSession.decodeAny(it.first, it.second, true)!! }
         assertEquals(1002, sb.owner, "the first player's session went with its connection")
         a.close(); b.close()
+    }
+
+    @Test fun packetsSwappedAcrossTheSequenceWrapAreBothTaken() {
+        val ports = start()
+        val c = TestClient(ports.first, config.accessKey)
+        c.seq = 0xFFFE
+        c.connect(key = "CD&ML".toByteArray())
+        c.callsArrivingSwapped(10, 1, NexWriter().string("1001").toByteArray())   // sequence ids 0xFFFF and 0
+        c.close()
     }
 
     @Test fun aTakenSecurePortLeavesTheAuthPortFree() {
