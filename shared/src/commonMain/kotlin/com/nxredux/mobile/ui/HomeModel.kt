@@ -65,6 +65,9 @@ internal fun buildHome(
     return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, shelves = rows, tools = tools)
 }
 
+/** Home with nothing read for it: Pick a game alone. What its tab holds while Layouts hides it. */
+internal val HOME_UNBUILT: Home = buildHome(null, emptyList(), emptyList(), NO_STATS)
+
 internal fun homeView(home: Home, rows: List<MainRow>): HomeView = HomeView(
     home.strip,
     tools = rows.count { it is MainRow.PinnedTool },
@@ -140,6 +143,12 @@ internal class HomeShelvesCache(
         kept = compute(systems.flatMap { s -> s.games.map { Listed(s, it) } }, info, recent, exclude, now, day, hidden)
         this.systems = systems; this.info = info; this.recent = recent; this.exclude = exclude; this.day = day; this.hidden = hidden
         return kept
+    }
+
+    /** Drops the kept shelves and what they were built from: the next ask computes them. */
+    fun clear() {
+        systems = null; info = null; recent = null; exclude = null; day = null; hidden = null
+        kept = emptyList()
     }
 }
 

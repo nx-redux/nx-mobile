@@ -11835,6 +11835,117 @@ class AppStateTest {
         assertEquals(120 * day, gameTime.windows.last().first)
     }
 
+    /** Counts what the main rows read for Home alone: the recents (Continue, Not started) and the games' save state frames. */
+    private class HomeReadsData(val recents: List<Recent>, val pins: List<Shortcut> = emptyList()) : UserDataStore {
+        var recentReads = 0
+        var shotReads = 0
+        var pinReads = 0
+        override suspend fun readRecents(): List<Recent> { recentReads++; return recents }
+        override suspend fun writeRecents(list: List<Recent>) {}
+        override suspend fun readPins(): List<Shortcut> { pinReads++; return pins }
+        override suspend fun writePins(list: List<Shortcut>) = true
+        override suspend fun readHidden(): List<String> = emptyList()
+        override suspend fun writeHidden(list: List<String>) = true
+        override suspend fun resumeInfo(tag: String, fileName: String) = ResumeInfo.NONE
+        override suspend fun hiddenStateShot(tag: String, fileName: String): String? { shotReads++; return null }
+    }
+
+    private val NO_HOME_VIEW = HomeView(null, 0, 0)
+
+    /** Layouts → Home → Visible flipped, from anywhere. */
+    private fun AppState.flipHomeVisible() {
+        openSettings(SettingsSection.LAYOUT_HOME)
+        select(assertIs<Screen.Settings>(screen.value).rows.indexOfFirst { it.kind == SettingsKind.TAB_SHOWN })
+        padStep(NxButton.RIGHT)
+    }
+
+    // Home hidden in Layouts: a foreground (a game ended), new play time, a rescan and a new day read and compute nothing for it.
+    @Test fun with_the_home_tab_hidden_nothing_is_read_built_or_computed_for_home() = runTest {
+        val day = 86_400_000L
+        var clock = 100 * day + 15 * 3_600_000L
+        val gameTime = HomeGameTime(WindowTotals(3_600_000L, total(tetris, "Tetris", 3_600_000L)))
+        val data = HomeReadsData(listOf(Recent(tetris)), pins = listOf(Shortcut(mario, "Mario")))
+        val state = state(MemorySettings(ContentRef("Home")).apply { showHomeTab = false }, data = data, now = { clock }, gameTime = gameTime)
+        state.load(); advanceUntilIdle()
+        assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
+        state.onForeground(); advanceUntilIdle()
+        state.playTimeChanged(); advanceUntilIdle()
+        state.rescanForTest(); advanceUntilIdle()
+        state.goHome(); advanceUntilIdle()
+        clock = 101 * day + 3_600_000L
+        state.onButton(NxButton.R1); state.onButton(NxButton.L1); state.onForeground(); advanceUntilIdle()
+        assertEquals(0, gameTime.windowCalls)                            // no stats query
+        assertEquals(0, data.recentReads)
+        assertEquals(0, data.shotReads)
+        assertEquals(NO_HOME_VIEW, state.homeView.value)                 // no Home build: no shelves, no strip
+        assertTrue(data.pinReads > 0)                                    // the pins are a game's menu's too
+    }
+
+    @Test fun hiding_the_home_tab_drops_the_built_home_and_showing_it_builds_it_once() = runTest {
+        val gameTime = HomeGameTime(WindowTotals(3_600_000L, total(tetris, "Tetris", 3_600_000L)))
+        val data = HomeReadsData(listOf(Recent(tetris)))
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings, data = data, gameTime = gameTime)
+        state.load(); advanceUntilIdle()
+        state.onHomeLayout(LAND); advanceUntilIdle()
+        assertTrue(state.homeView.value.shelves.isNotEmpty())
+        assertEquals(1, gameTime.windowCalls)
+
+        state.flipHomeVisible(); advanceUntilIdle()
+        assertFalse(settings.showHomeTab)
+        assertEquals(NO_HOME_VIEW, state.homeView.value)                 // the shelves and the stats went
+        val reads = data.recentReads
+        state.onForeground(); state.playTimeChanged(); advanceUntilIdle()
+        assertEquals(reads, data.recentReads)
+        assertEquals(1, gameTime.windowCalls)
+        state.goHome(); advanceUntilIdle()
+        assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
+        assertEquals(NO_HOME_VIEW, state.homeView.value)
+
+        state.flipHomeVisible(); advanceUntilIdle()
+        assertTrue(settings.showHomeTab)
+        assertEquals(reads + 1, data.recentReads)                        // one build, as a launch's
+        state.goHome(); advanceUntilIdle()
+        assertIs<MainRow.Continue>(state.screen.value.homeRows[0])
+        assertTrue(state.homeView.value.shelves.isNotEmpty())
+        assertEquals("Tetris", state.homeView.value.stats?.top?.name)    // computed again, nothing kept from before
+        assertEquals(2, gameTime.windowCalls)
+        assertEquals(reads + 1, data.recentReads)
+    }
+
+    // Home hidden, then every other tab hidden too: the row falls back to Home, which builds when the menu shows it.
+    @Test fun a_hidden_home_left_as_the_only_tab_builds_when_the_menu_shows_it() = runTest {
+        val gameTime = HomeGameTime()
+        val data = HomeReadsData(listOf(Recent(tetris)))
+        val settings = MemorySettings(ContentRef("Home")).apply { showHomeTab = false }
+        val state = state(settings, data = data, gameTime = gameTime)
+        state.load(); advanceUntilIdle()
+        assertEquals(0, data.recentReads)
+        settings.showGamesTab = false; settings.showConsolesTab = false; settings.showCollectionsTab = false; settings.showToolsTab = false
+        state.goHome(); advanceUntilIdle()
+        assertIs<MainRow.Continue>(state.screen.value.homeRows[0])
+        assertEquals(1, data.recentReads)
+        assertEquals(1, gameTime.windowCalls)
+        // From a launch too.
+        val fresh = state(settings, data = HomeReadsData(listOf(Recent(tetris))))
+        fresh.load(); advanceUntilIdle()
+        assertIs<MainRow.Continue>(fresh.screen.value.homeRows[0])
+    }
+
+    // What others read stays with Home hidden: the games' play time, the Recently Played list, the switcher.
+    @Test fun with_the_home_tab_hidden_the_other_readers_keep_their_data() = runTest {
+        val gameTime = object : GameTimeData by NoGameTime { override suspend fun byPath() = mapOf(tetris to total(tetris, "Tetris", 60_000L)) }
+        val data = FakeUserData(recents = listOf(Recent(tetris)), resumable = tetrisResumable, pins = listOf(Shortcut(mario, "Mario")))
+        val state = state(MemorySettings(ContentRef("Home")).apply { showHomeTab = false }, data = data, gameTime = gameTime)
+        state.load(); advanceUntilIdle()
+        assertEquals(60_000L, state.gameInfo.value[tetris]?.totalMs)
+        state.openSwitcher(); advanceUntilIdle()
+        assertEquals(listOf("Tetris.gb"), assertIs<Screen.Switcher>(state.screen.value).entries.map { it.game.fileName })
+        state.onButton(NxButton.B); advanceUntilIdle()
+        state.openList(ListSource.Recent); advanceUntilIdle()
+        assertEquals(listOf(tetris), assertIs<Screen.Games>(state.screen.value).entries.map { it.game.path })
+    }
+
     @Test fun the_stats_card_follows_a_sign_in_made_in_a_tool_when_home_shows_again() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val settings = MemorySettings(ContentRef("Home"))
