@@ -2,7 +2,7 @@
 //   out=$(mktemp -d)/rewindbudget_test && clang++ -std=c++17 -fsanitize=address,undefined \
 //     -Ilibretrodroid/src/main/cpp libretrodroid/src/test/cpp/rewindbudget_test.cpp \
 //     libretrodroid/src/main/cpp/rewindbudget.cpp -o "$out" && "$out"
-// Ported from the handheld's tests/test_rewind_budget.c.
+// Kept in step with the handheld's tests/test_rewind_budget.c.
 #include "rewindbudget.h"
 
 #include <cstdio>

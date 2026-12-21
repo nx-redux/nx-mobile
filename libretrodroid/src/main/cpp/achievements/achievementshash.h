@@ -20,7 +20,7 @@ public:
     static std::string hash(uint32_t consoleId, std::vector<std::pair<std::string, int>> files);
     /** Where the Dolphin core is. Nothing is loaded until a Wii/GameCube hash, and only for that hash. */
     static void setDiscLibraryPath(const std::string& path);
-    /** Filereader + cdreader for the hash iterator (uses the set given to the last hash() call). */
+    /** Filereader + cdreader for the hash iterator (reads the set of the hash() call in progress). */
     static const rc_hash_callbacks_t* callbacks();
     /**
      * The first data track's [sectors] (relative to its start) of the CHD on [fd], 2048 bytes of user data each (an empty

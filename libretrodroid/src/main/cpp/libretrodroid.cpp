@@ -422,7 +422,7 @@ void LibretroDroid::create(
         std::lock_guard<std::mutex> guard(videoViewsLock);
         videoViews.clear();
     }
-    // A failed load never reaches destroy(); releaseCore() above deinitialised its core, drop its VFS files too.
+    // releaseCore() above deinitialised a leftover core; drop its VFS files too.
     VFS::getInstance().deinitialize();
     // Again after releaseCore(): the old core may have set a memory map from retro_unload_game/retro_deinit, and a new
     // core that never sets one would otherwise build its region table from those stale descriptors.

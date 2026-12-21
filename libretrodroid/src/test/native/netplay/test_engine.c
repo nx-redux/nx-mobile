@@ -1794,8 +1794,9 @@ static int case_pair_delay_pin_changes_mid_session(void) {
 	return rc;
 }
 
-/* np_set_pair_mode then np_shutdown of the previous session (the app shuts down before every start) keeps the request; np_start consumes it, so
- * the next session without a request is not in pair mode. A pinned delay shows which mode a session is in. */
+/* np_set_pair_mode then np_shutdown of the previous session (the app shuts down before every start) keeps the
+ * request; np_start consumes it, so the next session without a request is not in pair mode. A pinned delay shows which
+ * mode a session is in. */
 static int case_pair_request_survives_shutdown_and_is_consumed(void) {
 	uint16_t port = next_port++;
 	int rc = -1;

@@ -550,9 +550,8 @@ void Video::renderQuads(const std::vector<RegionQuad>& quads, VideoLayout& layou
         } else if (preset) {
             // One chain serves every shaded region in turn, each under its own slot (a slang chain keeps every
             // region's past frames apart). A region that is part of the frame (one DS / 3DS screen) is copied into its
-            // own texture first: presets place their effect from
-            // texture coordinate 0 (crt-geom's curvature, a mask's edges) and later passes sample Original whole, so
-            // each screen gets the effect as if it were the frame.
+            // own texture first: presets place their effect from texture coordinate 0 (crt-geom's curvature, a mask's
+            // edges) and later passes sample Original whole, so each screen gets the effect as if it were the frame.
             auto frameW = (unsigned) std::lround(quad.srcWidth * (float) texW);
             auto frameH = (unsigned) std::lround(quad.srcHeight * (float) texH);
             const auto scale = (unsigned) sourceScale();

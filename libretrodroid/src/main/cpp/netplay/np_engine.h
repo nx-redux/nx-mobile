@@ -79,11 +79,10 @@ int np_start(np_role role, const char* peer_ip, uint16_t port, np_clock_fn clock
 /* Frames each side runs on its own before the state sync, for a core that takes no state until it ran; set before
  * np_start (0 = none). */
 void np_set_presync_frames(int frames);
-/* Local pause (menu, background): this device stops sending input and running frames. Nothing goes on the wire: nx-redux
- * main free-runs when it opens and closes its own menu while its peer is paused, so the peer just stalls and counts down.
- * A local pause counts down 30 s itself, then ends the session. */
+/* Local pause (menu, background): PAUSE goes out and this device stops sending input and running frames. A local pause
+ * counts down 30 s itself, then ends the session. */
 void np_pause(void);
-/* Back from a local pause: input goes out again (no RESUME on the wire); frames run once the peer is not paused. */
+/* Back from a local pause: RESUME goes out ahead of our next input; frames run once the peer is not paused. */
 void np_resume(void);
 void np_leave(void); /* send DISCONNECT, end */
 /* Both pointers may be NULL. seconds_left is 0 when no countdown runs. */

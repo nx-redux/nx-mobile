@@ -125,7 +125,8 @@ public:
         const std::string& language
     );
     // resume() and pause() run on the UI thread while the GL thread is paused, though its queued events still run:
-    // they touch no GL-thread object, only flag the input reset and the aspect ratio for the GL thread to apply.
+    // they reach only audio and fpsSync, which are not freed under them, and flag the input reset and the aspect ratio
+    // for the GL thread to apply.
     void resume();
     void step();
     void pause();
@@ -140,7 +141,7 @@ public:
     // Files the core opens by name through the VFS beside the game, however the game itself loads. Before the load.
     void addVirtualFiles(std::vector<VFSFile> virtualFiles);
 
-    // GL thread (queued): the input state is the GL thread's, read by the core inside retro_run.
+    // GL thread (queued).
     void onKeyEvent(unsigned int port, int action, int keyCode, bool turbo);
     void onMotionEvent(unsigned int port, unsigned int source, float xAxis, float yAxis);
     void onTouchEvent(float xAxis, float yAxis);
@@ -498,9 +499,9 @@ private:
     unsigned rewindTick = 0;
     // Read by the audio callback, like fastForwardDropAudio.
     std::atomic<bool> rewindDropAudio { false };
-    // Guards input and stickyPointers: key/motion events (UI or GL thread), the GL thread's frame and a threaded
-    // core's own thread (input_state) all reach them. A leaf lock: nothing else is taken while it is held, so it nests
-    // inside coreLock (input_state from retro_run) without an order to keep.
+    // Guards input and stickyPointers: key/motion events (queued to the GL thread), setTurboCadence (any thread), the
+    // GL thread's frame and a threaded core's own thread (input_state) all reach them. A leaf lock: nothing else is
+    // taken while it is held, so it nests inside coreLock (input_state from retro_run) without an order to keep.
     std::mutex inputLock;
     std::unique_ptr<Input> input;
     std::array<bool, 4> stickyPointers {};   // survive an input reset (pause/resume), see currentInput()

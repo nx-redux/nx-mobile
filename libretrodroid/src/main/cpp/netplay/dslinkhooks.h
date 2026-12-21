@@ -32,7 +32,7 @@ struct nx_3ds_link_interface;
 //
 // setNetpacket, forgetCore, configure, radio, preFrame and stopCore run on the frame (GL) thread, the core's emulation
 // thread, with coreLock held or no step possible (load, destroy); only that thread creates or destroys the link.
-// inRoom, presence, leaveNow and rejoin may run on any thread.
+// inRoom, presence, others, hostLeft, downloadPlayStarted, leaveNow and rejoin may run on any thread.
 namespace libretrodroid::dslink {
     bool setNetpacket(const nl_netpacket_callback* callbacks);   // SET_NETPACKET_INTERFACE; NULL clears it
     void forgetCore();          // the core is gone or about to be replaced: drop its callbacks and the link

@@ -2,8 +2,9 @@
 #include <stdint.h>
 // nx-mobile private libretro environment call: the core hands the frontend its local wireless room, so the frontend can
 // follow it and leave it without waiting for a frame. *data is a nx_3ds_link_interface* the frontend fills in
-// (route_socket), or NULL when the room is gone and the calls must not be made again. Only the nx-mobile runner answers it; only nx-mobile's patched Azahar sends
-// it (its copy: src/citra_libretro/nx_3ds_link.h). The calls may come from any thread.
+// (route_socket), or NULL when the room is gone and the calls must not be made again. Only the nx-mobile runner answers
+// it; only nx-mobile's patched Azahar sends it (its copy: src/citra_libretro/nx_3ds_link.h). The calls may come from
+// any thread.
 #define NX_ENVIRONMENT_SET_3DS_LINK (0x20000 /* RETRO_ENVIRONMENT_PRIVATE */ | 0x4e5a)
 
 #define NX_3DS_LINK_OUT 0      // in no room and not looking for one
@@ -23,8 +24,8 @@ struct nx_3ds_link_interface {
     // (cable != 0) or back on the Wi-Fi.
     void (*route_socket)(int fd, int cable);
     int (*others)(void);     // other devices in the room, 0 in none; null: the core does not say
-    // The phone's own networks (its hotspot): broadcast addresses and masks, host order, up to 4. Null: the core does not
-    // look there.
+    // The phone's own networks (its hotspot): broadcast addresses and masks, host order, up to 4. Null: the core does
+    // not look there.
     void (*set_local)(const uint32_t* broadcasts, const uint32_t* masks, int n);
     int (*host_left)(void);  // times the network this device joined lost its host to the host leaving; null: not said
 };

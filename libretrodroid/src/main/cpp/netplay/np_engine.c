@@ -115,7 +115,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-// Constants kept from netplay.h (wire-relevant ones must not change)
+// Frames between "verified" log lines; then the INPUT payload sizes, which are wire format.
 #define NP_VERIFIED_LOG_FRAMES 1200
 #define NP_INPUT_SIZE 10		// u16 buttons + i16 LX, LY, RX, RY (protocol 3)
 #define NP_INPUT_SIZE_LEGACY 2	// u16 buttons only (protocol 2 peers): sticks centred

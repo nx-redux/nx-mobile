@@ -1,5 +1,5 @@
 /**
- * chdreader.h - CHD disc reader for rcheevos hashing (ported from nx-redux chd_reader.h)
+ * chdreader.h - CHD disc reader for rcheevos hashing (kept in step with nx-redux chd_reader.h)
  *
  * CD reader entry points that let rcheevos hash CHD disc images. The CHD is found through
  * AchievementsHash::lookup, so it is read from an fd rather than opened by path.

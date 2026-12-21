@@ -71,9 +71,8 @@ struct Settings {
     }
 };
 
-// Guards everything below except `registered`, which only the lifecycle calls touch (under lifeMutex). Never held
-// while calling into the core or into dslink: dslink calls the adapter with its coreRoomMutex held, and the adapter
-// takes this one, so the order is coreRoomMutex, then this.
+// Guards everything from here to nextProbeMs. Never held while calling into the core or into dslink: dslink calls the
+// adapter with its coreRoomMutex held, and the adapter takes this one, so the order is coreRoomMutex, then this.
 std::mutex mutex;
 std::condition_variable changed;   // published, generation or stopping changed
 Settings settings;
