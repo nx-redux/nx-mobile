@@ -227,6 +227,38 @@ by reading. On the Nova (2026-12-21): nine consoles (GL and Vulkan) launch, draw
 - [ ] Netplay: host a lockstep match and a GBA link and join: connects as before; host and cancel leaves at once.
 - [ ] Handheld (nx-redux): whether the rewind budget and the netplay listener change need porting.
 
+## One scroll for texts the pad reads: fade, 72 dp step, Scroll hint (chore/scroll-container): checks owed
+
+Every text the pad scrolls now uses one piece (`rememberStepScroll`, `Modifier.nxStepScroll`, `withScrollHint`): one
+72 dp step (the in-game message page stepped 66, the Details panel 60). Dialogs scroll by themselves, so every long
+dialog text is read with UP / DOWN and says Scroll; the RetroAchievements Profile, an achievement's details (page,
+Details panel, in game) and the Netplay panel's Join anyway and error texts gained pad scrolling; the App Drawer grid
+and Game Tracker's pick lists gained the fade. Controllers are host-tested; nothing was run on a device.
+
+- [ ] A long dialog on a short screen (nx_333, or a phone on its side): the update dialog with long notes, About's
+      Update to confirm, and an error with a long text. With a pad: a third word Scroll beside the buttons, UP / DOWN
+      move the text 72 dp a press, a held key keeps moving, a tap on Scroll steps down and returns to the top from the
+      end; LEFT / RIGHT still move the light, A and B still answer. A short dialog shows no Scroll word.
+- [ ] Two dialogs up (a Problem over a confirm): UP / DOWN move the front one only.
+- [ ] Settings row help note (X on a long description): Scroll hint and steps as before.
+- [ ] In-game menu, a long message page (an option's full description on a skin's small screen): the hint bar leads
+      with the d-pad Scroll hint, gone when the text fits; UP / DOWN step it; a tap on the hint steps down, then back to
+      the top; a second message opens at its top. Touch only (no pad): no hint bar change.
+- [ ] Game list, X Details on a game with a long synopsis: UP / DOWN step 72 dp (was 60), a held key runs smoothly.
+- [ ] Apps, RetroAchievements, Profile with enough unlocks to overflow (short screen): Scroll leads B Back, UP / DOWN
+      scroll, B goes back; on a split window the Profile pane beside the page is unchanged (no pad scroll, by design).
+- [ ] An achievement with a long description on a short screen, three places: Apps, RetroAchievements, a game, an
+      achievement (Scroll hint + UP / DOWN); a game list's Details panel, Achievements tab, A on one (UP / DOWN scroll,
+      B back to the same row; the panel has no hint bar); in game, Menu, Achievements tab, A on one (Scroll before L1
+      Tab, UP / DOWN scroll, X still mutes, B back to its row). Each newly opened one starts at its top.
+- [ ] Netplay panel on a short screen: Join a host running another game (Join anyway text) and a failure (error text):
+      UP / DOWN scroll the text; while it overflows with a pad, Scroll shows beside Join / Back and beside OK; OK alone
+      looks as before when the text fits.
+- [ ] App Drawer and Android games with more apps than fit: the grid fades 20 dp at the edge with more beyond, none at
+      the first and last rows; moving with the pad, the selected row stops clear of the fade; a wrap still jumps.
+- [ ] Game Tracker, MENU on a game, Merge into with more than 8 other games: the list fades at its cut edge and the
+      highlight stays clear of it; a list of 8 or fewer looks as before.
+
 ## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
 
 Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
