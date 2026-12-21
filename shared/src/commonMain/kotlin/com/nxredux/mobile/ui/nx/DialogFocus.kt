@@ -12,28 +12,29 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * [press] first, so the dialog has the focus alone and every screen's own A and B handling serves it unchanged.
  */
 class DialogFocus {
-    private var open by mutableIntStateOf(0)
+    /** One open dialog, as [opened] registered it: what [closed] takes back. */
+    class Shown internal constructor(internal val buttons: Int, internal val check: Boolean, internal val scrolls: Boolean)
+
+    // The open dialogs, newest last (its buttons and checkbox are the ones the pad has): one closing over another hands its X back.
+    private val shown = mutableStateListOf<Shown>()
     /** A dialog is open: the screen under it hears only what [press] passes on. */
-    val isOpen: Boolean get() = open > 0
-    private var scrolling by mutableIntStateOf(0)   // open dialogs whose text scrolls by UP and DOWN
-    // Each open dialog's buttons and checkbox, newest last: one closing over another hands its X back.
-    private val shown = mutableStateListOf<Pair<Int, Boolean>>()
+    val isOpen: Boolean get() = shown.isNotEmpty()
     /** The lit button: 0 the confirm, 1 the cancel. */
     var index by mutableIntStateOf(0)
         private set
 
     /** A dialog with [count] buttons shows; [scrolls]: its host scrolls its text by UP and DOWN, so they pass; [check]: X passes, for its checkbox. */
-    fun opened(scrolls: Boolean = false, count: Int = 2, check: Boolean = false) { open++; if (scrolls) scrolling++; shown += count to check; index = 0 }
-    fun closed(scrolls: Boolean = false) { open = (open - 1).coerceAtLeast(0); if (scrolls) scrolling = (scrolling - 1).coerceAtLeast(0); shown.removeLastOrNull(); index = 0 }
+    fun opened(scrolls: Boolean = false, count: Int = 2, check: Boolean = false): Shown = Shown(count, check, scrolls).also { shown += it; index = 0 }
+    /** [dialog] went: its own entry, whichever of the open ones it was. */
+    fun closed(dialog: Shown) { shown.remove(dialog); index = 0 }
 
     /** A tap on the confirm: it lights, so the A it sends confirms even where the pad had lit the cancel. */
     fun lightConfirm() { index = 0 }
 
     /** [button] as the screen under an open dialog should hear it (null: the dialog took it, [dialogFocusPress]); unchanged with none open. */
     fun press(button: NxButton): NxButton? {
-        if (open == 0) return button
-        val (buttons, check) = shown.lastOrNull() ?: (2 to false)
-        val (next, out) = dialogFocusPress(index, button, scrolling > 0, buttons, check)
+        val top = shown.lastOrNull() ?: return button
+        val (next, out) = dialogFocusPress(index, button, shown.any { it.scrolls }, top.buttons, top.check)
         index = next
         return out
     }

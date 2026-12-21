@@ -24,6 +24,8 @@ internal interface SwitcherHost {
     fun resolveOne(path: String): Listed?
     /** A game started from the switcher ([AppState]'s launch); null when refused before it started. */
     fun launch(entry: Listed, resumeSlot: Int?, fromSwitcher: Boolean, fresh: Boolean): Job?
+    /** A launch is already on its way. */
+    fun launching(): Boolean
     /** The main menu on its current tab with that tab's remembered row: where a switcher with no snapshot closes to. */
     fun menuWithItsRow(): Pair<Screen, ListSelection>
     /** Home's own view for the rows on screen now. */
@@ -143,6 +145,7 @@ internal class SwitcherController(
      * (the game gone, a transfer running: [launch]'s refusals) closes it, so B and the error land on its page.
      */
     private fun launchFromSwitcher(entry: Listed, resumeSlot: Int?) {
+        if (host.launching()) return   // a second A is the same launch, not a refused one that closes the switcher
         switcherUnderGame = true
         val job = host.launch(entry, resumeSlot, fromSwitcher = true, fresh = !settings.aResumes) ?: run { closeSwitcher(); return }
         scope.launch {

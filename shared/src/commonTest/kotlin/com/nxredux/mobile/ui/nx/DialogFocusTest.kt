@@ -32,11 +32,11 @@ class DialogFocusTest {
     @Test fun every_dialog_opens_on_the_confirm_and_none_open_passes_presses() {
         val f = DialogFocus()
         assertEquals(NxButton.RIGHT, f.press(NxButton.RIGHT))   // no dialog: the screen's
-        f.opened()
+        val dialog = f.opened()
         assertEquals(null, f.press(NxButton.RIGHT))
         assertEquals(1, f.index)
         assertEquals(NxButton.B, f.press(NxButton.A))
-        f.closed(); f.opened()
+        f.closed(dialog); f.opened()
         assertEquals(0, f.index)
     }
 
@@ -51,10 +51,23 @@ class DialogFocusTest {
     @Test fun aDialogClosingOverACheckboxGivesXBack() {
         val f = DialogFocus()
         f.opened(check = true)
-        f.opened()
+        val over = f.opened()
         assertEquals(null, f.press(NxButton.X))
-        f.closed()
+        f.closed(over)
         assertEquals(NxButton.X, f.press(NxButton.X))
+    }
+
+    // Two dialogs up and the one underneath goes first: the one left keeps its own buttons, checkbox and scrolling.
+    @Test fun aDialogClosingUnderAnotherLeavesTheOtherItsOwnButtons() {
+        val f = DialogFocus()
+        val under = f.opened(scrolls = true, count = 2)
+        f.opened(count = 1, check = true)
+        f.closed(under)
+        assertEquals(true, f.isOpen)
+        assertEquals(null, f.press(NxButton.RIGHT))
+        assertEquals(0, f.index)                          // one button: the light stays
+        assertEquals(NxButton.X, f.press(NxButton.X))     // its checkbox
+        assertEquals(null, f.press(NxButton.DOWN))        // the scrolling text went with the other
     }
 
     // A tap on the confirm confirms, wherever the pad left the light.

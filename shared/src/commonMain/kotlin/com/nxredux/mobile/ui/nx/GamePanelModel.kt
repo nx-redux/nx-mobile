@@ -96,10 +96,13 @@ sealed interface QuickSetting {
     data class Shader(override val label: String, val value: String) : QuickSetting
 }
 
-/** Where a controller is inside the panel (single-screen in-game menu): the tab row, or the current tab's item [index]. */
+/**
+ * Where a controller is inside the panel (single-screen in-game menu): the tab row, or the current tab's item [index];
+ * [Item.editing]: A started changing that item's value (a Players row's pad), LEFT / RIGHT step it and A or B stop.
+ */
 sealed interface PanelFocus {
     data object Tabs : PanelFocus
-    data class Item(val index: Int) : PanelFocus
+    data class Item(val index: Int, val editing: Boolean = false) : PanelFocus
 }
 
 /**

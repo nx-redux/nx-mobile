@@ -68,16 +68,16 @@ fun CornerButtons(
 ) {
     Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(CORNER_MARGIN)) {
         if (mic != null) {
-            CornerButton(mic.on, CircleShape, Modifier.align(Alignment.BottomStart).size(CORNER_BUTTON_HEIGHT), onPress = { down -> if (down) mic.onTap() }) {
+            CornerButton(mic.on, CircleShape, Modifier.align(Alignment.BottomStart).size(CORNER_BUTTON_HEIGHT), onPress = { down, _ -> if (down) mic.onTap() }) {
                 Icon(painterResource(Res.drawable.pad_mic), contentDescription = "Mic", tint = cornerInk(mic.on), modifier = Modifier.size(MIC_ICON_SIZE))
             }
         }
         if (shortcuts.isNotEmpty() || panel != null) {
             Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(CORNER_GAP)) {
                 shortcuts.forEach { (slot, s) ->
-                    CornerPill(touchShortcutLabel(s.action), s.on) { down -> onShortcut(slot, down) }
+                    CornerPill(touchShortcutLabel(s.action), s.on) { down, _ -> onShortcut(slot, down) }
                 }
-                if (panel != null) CornerPill("Panel", on = false) { down -> if (!down) panel() }
+                if (panel != null) CornerPill("Panel", on = false) { down, lifted -> if (!down && lifted) panel() }
             }
         }
     }
@@ -85,7 +85,7 @@ fun CornerButtons(
 
 /** A corner pill with its [label]: a touch shortcut's, the Panel pill in the corner buttons' row, or the panel's Game pill answering it ([GamePillCorner]). */
 @Composable
-private fun CornerPill(label: String, on: Boolean, modifier: Modifier = Modifier, onPress: (Boolean) -> Unit) {
+private fun CornerPill(label: String, on: Boolean, modifier: Modifier = Modifier, onPress: (down: Boolean, lifted: Boolean) -> Unit) {
     CornerButton(on, RoundedCornerShape(50), modifier.height(CORNER_BUTTON_HEIGHT).widthIn(min = CORNER_BUTTON_HEIGHT), onPress) {
         Text(
             label, color = cornerInk(on), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
@@ -102,25 +102,30 @@ private fun CornerPill(label: String, on: Boolean, modifier: Modifier = Modifier
 @Composable
 fun BoxScope.GamePillCorner(corner: Boolean = false, onClick: () -> Unit) {
     if (corner) {
-        CornerPill("Game", on = false, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(CORNER_MARGIN)) { down -> if (!down) onClick() }
+        CornerPill("Game", on = false, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(CORNER_MARGIN)) { down, lifted -> if (!down && lifted) onClick() }
     } else PanelPill(
         "Game", Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(10.dp),
         onClick = onClick,
     )
 }
 
-/** One corner button: the see-through fill (lit while [on]) and its ring; [onPress] true on the press, false on the release. */
+/**
+ * One corner button: the see-through fill (lit while [on]) and its ring; [onPress] true on the press, false when it ends,
+ * `lifted` there telling a finger lifted on the button from one that slid off it (a held shortcut ends either way; a
+ * button that acts on release acts only on a lift).
+ */
 @Composable
-private fun CornerButton(on: Boolean, shape: Shape, modifier: Modifier, onPress: (Boolean) -> Unit, content: @Composable () -> Unit) {
+private fun CornerButton(on: Boolean, shape: Shape, modifier: Modifier, onPress: (down: Boolean, lifted: Boolean) -> Unit, content: @Composable () -> Unit) {
     val press by rememberUpdatedState(onPress)
     Box(
         modifier.background(if (on) CORNER_ON_FILL else CORNER_OFF_FILL, shape).border(1.5.dp, CORNER_RING, shape)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()
-                    press(true)
-                    waitForUpOrCancellation()?.consume()
-                    press(false)
+                    press(true, false)
+                    val up = waitForUpOrCancellation()
+                    up?.consume()
+                    press(false, up != null)
                 }
             },
         contentAlignment = Alignment.Center,

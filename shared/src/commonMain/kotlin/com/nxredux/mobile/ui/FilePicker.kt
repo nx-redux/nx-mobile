@@ -194,6 +194,7 @@ internal class FilePickerController(
         // The home pick: what the action would take ([homeFolderStatus]).
         val status = if (mode == FilePickMode.Home && dir != null) (if (isInternalRoot(dir)) INTERNAL_ROOT_STATUS else homeFolderStatus(entries)) else null
         screen.value = Screen.FilePicker(mode, dir, dir?.let(::titleOf) ?: STORAGE_TITLE, rows, status = status)
+        entryBeforeActions = -1   // an index into the rows this listing replaces
         val at = rows.indexOfFirst { r -> focus != null && ((r is PickerRow.Folder && r.label == focus) || (r is PickerRow.Volume && r.volume.path == focus)) }
         // Else the first entry to walk into (not "..", whose A would leave), else the top.
         val first = rows.indexOfFirst { it is PickerRow.Folder || it is PickerRow.Zip || it is PickerRow.Volume }
@@ -253,7 +254,7 @@ internal class FilePickerController(
         val index = when {
             at < first -> { entryBeforeActions = at; first }
             at + by in first..p.rows.lastIndex -> at + by
-            else -> entryBeforeActions.takeIf { it in 0 until first }
+            else -> entryBeforeActions.takeIf { it in 0 until first && p.rows[it] !is PickerRow.File }
                 ?: p.rows.indexOfFirst { it is PickerRow.Folder || it is PickerRow.Zip }.takeIf { it >= 0 } ?: 0
         }
         selection.value = selection.value.copy(index = index)

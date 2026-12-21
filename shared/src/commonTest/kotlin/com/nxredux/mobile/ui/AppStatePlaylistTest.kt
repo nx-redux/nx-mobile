@@ -121,6 +121,24 @@ class AppStatePlaylistTest {
         assertEquals("/Roms/Sony PlayStation (PS)/FF7.m3u", data.recents.first().path)
     }
 
+    // The choice and the alias are copied once: a move done again leaves what the player has set on the playlist since.
+    @Test fun a_move_done_again_keeps_the_playlists_own_emulator_choice_and_name() = runTest {
+        val src = source()
+        val renamer = Renamer(fails = 2)
+        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, Data(), privateFiles = MemoryPrivateFiles(), gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        state.load(); advanceUntilIdle()
+        state.rescan(); advanceUntilIdle()
+        assertEquals(true, src.readText(ContentRef("$ps/systems.txt"))!!.contains("FF7.m3u\tPSX"))
+        src.writeText(ContentRef(ps), "systems.txt", "FF7 (Disc 1).chd\tPSX\nFF7.m3u\tDUCK\n")
+        src.writeText(ContentRef(ps), "map.txt", "FF7 (Disc 1).chd\tFinal Fantasy VII\nFF7.m3u\tMy FF7\n")
+        val before = renamer.calls.size
+        state.rescan(); advanceUntilIdle()
+        assertEquals(before + 1, renamer.calls.size)   // the pending move ran again
+        assertEquals(true, src.readText(ContentRef("$ps/systems.txt"))!!.contains("FF7.m3u\tDUCK"))
+        assertEquals(true, src.readText(ContentRef("$ps/map.txt"))!!.contains("FF7.m3u\tMy FF7"))
+    }
+
     @Test fun an_extra_folders_playlist_leaves_the_home_copys_art_in_the_shared_folder() = runTest {
         val src = FakeRomsSource(
             dirs = mapOf(

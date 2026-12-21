@@ -18,7 +18,7 @@ internal fun quiet(text: String, detail: String = "") = SettingText("", detail.i
  * hides them, and a reset leaves them alone). The reset row carries it as its note.
  */
 internal fun appearanceResetScope(padShown: Boolean): String =
-    if (padShown) "Pad theme, Pad buttons, Accent, Secondary accent, Unselected art and Button layout"
+    if (padShown) "Pad skin, Pad theme, Accent, Secondary accent, Unselected art and Button layout"
     else "Accent, Secondary accent and Unselected art"
 
 /** Reset buttons explain their scope in the confirmation dialog, so the row carries no extra info text. */
@@ -208,8 +208,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "change the layout here instead.",
     )
     SettingsKind.ACHIEVEMENTS_PANEL -> SettingText(
-        "Info icon and X hint in game lists",
-        "Show puts the info icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
+        "The Details icon and X hint in game lists",
+        "Show puts the Details icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
     SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")

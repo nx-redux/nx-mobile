@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -228,9 +229,11 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
 
 @Composable
 private fun LayoutArrow(left: Boolean, ink: Color, description: String, arrowSize: Dp, onTap: () -> Unit) {
+    // The rows change with the layout picked in the open panel: the gesture, started once, must step the row now in this place.
+    val tap by rememberUpdatedState(onTap)
     Canvas(
         Modifier.semantics { contentDescription = description; role = Role.Button }
-            .pointerInput(left) { detectTapGestures { onTap() } }
+            .pointerInput(left) { detectTapGestures { tap() } }
             .padding(4.dp).size(arrowSize),
     ) {
         val u = size.width / 14f

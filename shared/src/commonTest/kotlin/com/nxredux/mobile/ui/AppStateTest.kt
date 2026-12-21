@@ -4232,6 +4232,22 @@ class AppStateTest {
         assertIs<Screen.Systems>(st.screen.value)
     }
 
+    // A second A (a double tap on a card) while the first launch is still on its way is that same launch: the switcher
+    // stays up under the game instead of sliding shut as for a refused one.
+    @Test fun a_second_a_during_a_switcher_launch_keeps_the_switcher_under_the_game() = runTest {
+        val data = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb")), resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9)))
+        val runner = RecordingRunner()
+        val state = stateWith(data, runner, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        state.load(); advanceUntilIdle()
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        assertIs<Screen.Switcher>(state.screen.value)
+        state.onButton(NxButton.A)
+        state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertEquals(1, runner.launched.size)
+        assertIs<Screen.Switcher>(state.screen.value)
+    }
+
     @Test fun a_revoked_extra_keeps_its_games_until_a_rescan_and_fails_at_launch() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings)))
@@ -6949,6 +6965,26 @@ class AppStateTest {
         assertNotEquals(menu.index, at)
         nxTap(at, at == menu.index, opens = true, state::menuSelect) { state.menuOpen() }   // the overlay is a one-tap list
         assertNotNull(assertIs<Screen.Games>(state.screen.value).menu!!.sub)   // the Emulator submenu, in one tap
+    }
+
+    // The save state is read before the menu opens: a highlight that moved meanwhile gets no menu for the row it left.
+    @Test fun a_context_menu_does_not_open_for_a_row_the_highlight_left_during_the_save_read() = runTest {
+        var gate: CompletableDeferred<Unit>? = null
+        val data = object : UserDataStore by NoUserData {
+            override suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo { gate?.await(); return ResumeInfo.NONE }
+        }
+        val state = state(MemorySettings(ContentRef("Home")), src = bigSource(), data = data)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GB" })
+        assertTrue(assertIs<Screen.Games>(state.screen.value).entries.size > 1)
+        gate = CompletableDeferred()
+        state.onButton(NxButton.MENU)
+        state.onButton(NxButton.DOWN)
+        gate.complete(Unit); advanceUntilIdle()
+        assertNull(assertIs<Screen.Games>(state.screen.value).menu)
+        gate = null
+        state.onButton(NxButton.MENU)
+        assertNotNull(assertIs<Screen.Games>(state.screen.value).menu)
     }
 
     @Test fun a_main_menu_console_opens_on_one_tap() = runTest {
@@ -14808,11 +14844,11 @@ class AppStateTest {
         assertEquals(listOf("b/B"), settings.toolApps)
         assertEquals(emptyList(), settings.hiddenApps)
         choose(state, ContextKind.HIDE_APP)
-        state.dialogFocus.opened(check = true)                           // the confirm shows, as NxDialog registers it
+        val confirm = state.dialogFocus.opened(check = true)             // the confirm shows, as NxDialog registers it
         state.onButton(NxButton.X)                                        // ticks Don't show this again
         assertEquals(true, (drawer(state).menu?.prompt as MenuPrompt.HideApp).dontAsk)
         state.onButton(NxButton.A)
-        state.dialogFocus.closed()
+        state.dialogFocus.closed(confirm)
         assertEquals("Hidden, and taken out of Apps and Home", state.notice.value)
         advanceUntilIdle()
         assertEquals(emptyList(), settings.toolApps)
@@ -16401,6 +16437,21 @@ class AppStateTest {
         state.selectConsole("GBA"); advanceUntilIdle()   // the shelf shown belongs to another console now
         assertNull(state.launchFromTop(tile)); advanceUntilIdle()
         assertTrue(runner.launched.isEmpty())
+    }
+
+    @Test fun a_top_tap_does_nothing_while_the_layout_panel_a_dialog_or_a_message_has_the_bottom() = runTest {
+        val runner = RecordingRunner()
+        val state = dualConsoleState(runner)
+        val tile = assertNotNull(state.topStats.value).shelf.first().entry
+        state.toggleLayoutMenu()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertNull(state.launchFromTop(tile)); advanceUntilIdle()
+        state.closeLayoutMenu()
+        val dialog = state.dialogFocus.opened()
+        assertNull(state.launchFromTop(tile)); advanceUntilIdle()
+        state.dialogFocus.closed(dialog)
+        assertTrue(runner.launched.isEmpty())
+        assertNotNull(state.launchFromTop(tile)); advanceUntilIdle()
     }
 
     // GB's BIOS read finishes after the highlight moved to GBA, ignoring the move's cancel: GBA's page must stay.

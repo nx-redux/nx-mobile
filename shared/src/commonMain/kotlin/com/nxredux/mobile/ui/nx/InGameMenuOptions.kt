@@ -169,12 +169,14 @@ private fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {
 /** The room above and below an action row's pill ([ActionWordRow]). */
 private val ACTION_ROW_AIR = 2.dp
 
-/** The popup over the menu ([MenuState.popup], null none): the value picker or a row's help note (which fades out). */
+/** The popup over the menu ([MenuState.popup], null none): the value picker or a row's help note; each fades out. */
 @Composable
 internal fun MenuPopupView(popup: MenuPopup?, onOption: (OptionEvent) -> Unit) {
-    if (popup is MenuPopup.Picker) NxSettingPicker(
-        popup.title, popup.choices, popup.current, popup.cursor,
-        onPick = { onOption(OptionEvent.Pick(it)) }, onDismiss = { onOption(OptionEvent.ClosePopup) },
-    )
+    NxOverlayExit(popup as? MenuPopup.Picker) { picker ->
+        NxSettingPicker(
+            picker.title, picker.choices, picker.current, picker.cursor,
+            onPick = { onOption(OptionEvent.Pick(it)) }, onDismiss = { onOption(OptionEvent.ClosePopup) },
+        )
+    }
     NxSettingInfoPopup((popup as? MenuPopup.Info)?.let { NxHelpText(it.title, it.text, it.scrollSeq, it.scrollDir) }, onClose = { onOption(OptionEvent.ClosePopup) })
 }

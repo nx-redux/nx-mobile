@@ -48,7 +48,7 @@ fun NxDialog(
     val scrolls = scrollSteps != null
     val count = if (onCancel != null) 2 else 1
     val checks = check != null
-    if (host != null) DisposableEffect(host, scrolls, count, checks) { host.opened(scrolls, count, checks); onDispose { host.closed(scrolls) } }
+    if (host != null) DisposableEffect(host, scrolls, count, checks) { val shown = host.opened(scrolls, count, checks); onDispose { host.closed(shown) } }
     NxModal(
         caption = title, kind = if (onCancel != null) ModalKind.CONFIRM else ModalKind.INFO, confirmLabel = confirmLabel, cancelLabel = cancelLabel, scrimDismisses = scrimDismisses,
         scrollSteps = scrollSteps, buttonFocus = buttonFocus ?: lit[0],

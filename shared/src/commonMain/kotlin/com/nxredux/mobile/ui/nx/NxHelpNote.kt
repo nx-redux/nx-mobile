@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,6 +135,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = note != null
     val n = kept[0] ?: return
+    val close by rememberUpdatedState(onClose)   // the tap gesture starts once: it closes through the handler now on screen
     AnimatedVisibility(shown, enter = fadeIn(tween(120)), exit = fadeOut(tween(90))) {
         val rise by transition.animateDp({ tween(120) }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
         val colors = LocalNxColors.current
@@ -184,7 +186,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                     if (hole == null) drawRect(colors.scrimHelp)
                     else clipPath(Path().apply { addRoundRect(RoundRect(hole, CornerRadius(corner))) }, ClipOp.Difference) { drawRect(colors.scrimHelp) }
                 }
-                .pointerInput(Unit) { detectTapGestures { onClose() } },
+                .pointerInput(Unit) { detectTapGestures { close() } },
         ) { measurables, c ->
             val gap = HelpGap.roundToPx()
             val margin = HelpMargin.roundToPx()

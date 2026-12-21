@@ -16,9 +16,26 @@ class PillGlideTest {
         assertEquals(0f, nxPillGlideStart(0f, from = 0, to = 0, count = 1, visibleRows = 8))        // one row: no wrap
     }
 
+    // The selection under the list (its actions) wraps with the first row: no sweep through every row either way.
+    @Test fun aWrapBetweenTheFirstRowAndWhatSitsUnderTheListDoesNotCrossTheRows() {
+        assertEquals(-1f, nxPillGlideStart(5f, from = 5, to = 0, count = 5, visibleRows = 8))   // drops in from above
+        assertEquals(5f, nxPillGlideStart(0f, from = 0, to = 5, count = 5, visibleRows = 8))    // gone at once
+        assertEquals(1f, nxPillGlideStart(1f, from = 1, to = 0, count = 1, visibleRows = 8))    // one row: its neighbour
+    }
+
     @Test fun aFarJumpEntersFromOneRowOffTheTargetInItsDirection() {
         assertEquals(11f, nxPillGlideStart(2f, from = 2, to = 12, count = 40, visibleRows = 8))
         assertEquals(13f, nxPillGlideStart(30f, from = 30, to = 12, count = 40, visibleRows = 8))
+    }
+
+    // A page's scrolling rows between its pinned rows and its actions: the pill leaves towards where the selection went.
+    @Test fun theScrollingRowsPillLeavesUpToThePinnedRowsAndDownToTheActions() {
+        assertEquals(-1, nxScrollingRowsSelection(listSelected = 1, pinned = 2, count = 5))    // a pinned row, above
+        assertEquals(-1, nxScrollingRowsSelection(listSelected = -1, pinned = 0, count = 5))   // a title action: none of the body's rows
+        assertEquals(0, nxScrollingRowsSelection(listSelected = 2, pinned = 2, count = 5))
+        assertEquals(4, nxScrollingRowsSelection(listSelected = 6, pinned = 2, count = 5))
+        assertEquals(5, nxScrollingRowsSelection(listSelected = 7, pinned = 2, count = 5))     // an action under the rows: past the last
+        assertEquals(4f, nxPillGlideStart(4f, from = 4, to = 5, count = 5, visibleRows = 8))   // from the last row: a one-row step out, from where the pill is
     }
 
     @Test fun rowTopFollowsTheScroll() {

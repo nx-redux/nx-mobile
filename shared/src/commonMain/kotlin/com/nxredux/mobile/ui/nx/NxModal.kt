@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,10 +108,12 @@ fun NxModal(
     // the panel is not drawn in that frame, so it is first seen where it stays. Read in the layer only.
     var placed by remember { mutableStateOf(modalDrawnAtOnce(typed = !actions, keyboardUp = nxKeyboardTop.value != null)) }
     LaunchedEffect(Unit) { if (!placed) { withFrameNanos { }; placed = true } }
+    // The gesture starts once: read through a state, it sends the tap to the handler of the composition on screen.
+    val scrimTap by rememberUpdatedState { if (scrimDismisses) onButton(dismiss) }
     Box(
         Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
             .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
-            .pointerInput(scrimDismisses) { detectTapGestures { if (scrimDismisses) onButton(dismiss) } }
+            .pointerInput(Unit) { detectTapGestures { scrimTap() } }
             .padding(bottom = covered),
         contentAlignment = Alignment.Center,
     ) {

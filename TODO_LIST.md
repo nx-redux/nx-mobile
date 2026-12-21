@@ -72,6 +72,25 @@ screen runs down to the frame's opening, the picture centred in it; the frame an
 - [ ] Docs (nx-redux-docs): Controls → Shortcuts and the skin pages (no Save / Load out of the box); release note
       ("Save / Load touch buttons are off by default: set them in Controls → Shortcuts").
 
+## Menu small bugs and Players tab A-first (fix/menu-small-bugs): checks owed
+
+Twenty-three small menu fixes; the in-game Players tab now changes a pad only after A. On the Nova (2026-12-21):
+Players tab A-first, the folder picker's LEFT / RIGHT to the actions and its wrap, the Layout panel arrows after a
+style change, and a tab swipe cancelled by the pad all passed.
+
+- [ ] Folder picker on an upright phone (actions under the list): DOWN from the last row slides the pill out under it
+      and lights the action, UP brings it back from below; a folder with two or three rows shows no empty pill; the
+      wrap between the top row and the actions does not sweep through every row. Every other pill list still glides.
+- [ ] Players tab: a tap on a row still steps at once; the value does not jump sideways when the arrows appear.
+- [ ] Game Switcher: a second A (or a double tap) during a launch leaves the switcher under the game.
+- [ ] Carousel Home: the reason line follows Home → Info → Play time off and on, and a return from a game.
+- [ ] nx_333: a Carousel game with play time and genres: pills and time fit the row.
+- [ ] Value chooser fades out in the in-game menu and on the Widgets page; a menu notice draws in MiSans; a held DOWN
+      on a long Details synopsis moves a full step a repeat.
+- [ ] Dual screen with a controller: Panel / Game corner pills act only when the finger lifts on them.
+- [ ] Kids PIN: after five wrong tries the first "Try again in N s" shows the full wait.
+- [ ] Docs (nx-redux-docs): the Players tab steps (A, then LEFT / RIGHT); release note.
+
 ## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
 
 Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's height eases; dialog buttons, top

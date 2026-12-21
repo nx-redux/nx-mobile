@@ -181,7 +181,7 @@ internal fun NxList(
             val sizeOf: ((Int) -> Int)? = remember(headed) { headed?.let { h -> { i -> h.itemTops[i + 1] - h.itemTops[i] } } }
             NxKeepSelectedInView(state, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() }, sizeOf = sizeOf)
         }
-        val pill = remember(glide, state, pitch, highlight, wordInk, headed) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight, headed = headed) }
+        val pill = remember(glide, state, pitch, highlight, wordInk, headed, rows.size) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight, headed = headed, rows = rows.size) }
         // The rows read the selection through this State, each in its own scope ([NxListRow]): a step recomposes the rows
         // whose selected or lit state changed, not every row on screen.
         val selection = rememberUpdatedState(selectedIndex)
@@ -513,7 +513,7 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
 internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0, sizeOf: ((Int) -> Int)? = null) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
     LaunchedEffect(selectedIndex, count, fade, sizeOf) {
-        if (count == 0 || selectedIndex < 0) return@LaunchedEffect   // nothing highlighted (an unfocused pane)
+        if (selectedIndex !in 0 until count) return@LaunchedEffect   // nothing of this list highlighted (an unfocused pane, the rows under it)
         val layoutInfo = snapshotFlow { state.layoutInfo }
             .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
         val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == selectedIndex }

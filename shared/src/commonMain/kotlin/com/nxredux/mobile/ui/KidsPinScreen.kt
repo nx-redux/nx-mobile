@@ -93,8 +93,8 @@ internal fun KidsPinScreen(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val clock = { now()?.epochMs ?: 0L }
-    // The wait's count: re-read every quarter second while one runs.
-    val nowMs by produceState(clock(), s.waitUntil) { while (value < s.waitUntil) { delay(250); value = clock() } }
+    // The wait's count: read as a wait starts (the value kept is from when the screen opened), then every quarter second while it runs.
+    val nowMs by produceState(clock(), s.waitUntil) { value = clock(); while (value < s.waitUntil) { delay(250); value = clock() } }
     val status = kidsPinStatus(s, nowMs)
     val shake = remember { Animatable(0f) }
     // The dots as last drawn, read the moment a wrong try is counted: the controller has emptied the entry by then.

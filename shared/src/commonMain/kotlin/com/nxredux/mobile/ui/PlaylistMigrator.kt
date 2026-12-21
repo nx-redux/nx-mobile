@@ -58,11 +58,14 @@ internal class PlaylistMigrator(
     /** True once the files and the lines have moved; the choice, alias and art are best effort. */
     private suspend fun move(m: PlaylistMade): Boolean {
         val files = tryOr({ false }) { deps.gameDataRenamer?.rename(m.tag, m.lead, m.playlist); true }
+        // A move done again must not undo a choice or a name the player has given the playlist since.
         tryQuietly {
-            sidecars.read(m.sourceId, m.folder, m.relativeDir)[m.lead]?.let { sidecars.set(m.sourceId, m.folder, m.relativeDir, m.playlist, it) }
+            val tags = sidecars.read(m.sourceId, m.folder, m.relativeDir)
+            if (m.playlist !in tags) tags[m.lead]?.let { sidecars.set(m.sourceId, m.folder, m.relativeDir, m.playlist, it) }
         }
         tryQuietly {
-            sidecars.displayNames(m.sourceId, m.folder, m.relativeDir)[m.lead]?.let { sidecars.setName(m.sourceId, m.relativeDir, m.playlist, it) }
+            val names = sidecars.displayNames(m.sourceId, m.folder, m.relativeDir)
+            if (m.playlist !in names) names[m.lead]?.let { sidecars.setName(m.sourceId, m.relativeDir, m.playlist, it) }
         }
         tryQuietly { moveArt(m) }
         val old = GamePath.of(GameRef(m.sourceId, m.relativeDir, m.lead))

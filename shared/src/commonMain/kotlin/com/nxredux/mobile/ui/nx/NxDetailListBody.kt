@@ -111,8 +111,8 @@ fun NxDetailListBody(
         // Side by side, the actions sit in the bottom row with the hints ([SetupBottomRow]), out of the list area.
         val barTail = if (actionsAtTop || !actionsSideBySide) emptyList() else body.takeLast(actions)
         val tail = if (actionsAtTop || actionsSideBySide) emptyList() else body.takeLast(actions)
-        // The list's selection: none while a title action is selected (an index past the list would draw an empty pill).
-        val listSelected = selectedIndex.takeIf { it < body.size } ?: -1
+        // The list's selection: none while an action at the title is selected.
+        val listSelected = selectedIndex.takeIf { it < body.size - if (actionsAtTop) actions else 0 } ?: -1
         // Landscape split: the scrolling rows get their own column at the right, so more of them show.
         val split = landscapeSplit && landscape && rowKind == NxRowKind.PILL && (details.isNotEmpty() || pinnedRows > 0)   // the left holds something
         val headHere = if (split) 0 else pinned   // the pinned rows the list area draws (split: the left column has them)
@@ -161,7 +161,7 @@ fun NxDetailListBody(
                     )
                 } else {
                     NxList(
-                        rest, (listSelected - pinned).takeIf { listSelected >= 0 && it in rest.indices } ?: -1, { onSelect(it + pinned) }, { onOpen(it + pinned) },
+                        rest, nxScrollingRowsSelection(listSelected, pinned, rest.size), { onSelect(it + pinned) }, { onOpen(it + pinned) },
                         Modifier.fillMaxWidth().then(if (tail.isNotEmpty()) Modifier.weight(1f) else Modifier.height(if (fills) scrollHeight else rowsSlot))
                             .nxScrollFade(listState),
                         listState = listState, rowHeightOverride = listPitch, textSizeOverride = rowText?.invoke(label) ?: label, edgeMargin = 1,
@@ -304,3 +304,13 @@ private val NxTouchButtonsGap = 16.dp
 /** Setup's pages in landscape: the details and rows at most this share of the width, so long lines wrap. */
 const val NxSetupLandscapeWidth = 0.8f
 
+/**
+ * The scrolling rows' own selection for the body's [listSelected] (-1: none of its rows): -1 while it is above them (the
+ * pinned rows, a title action), [count] while it is below (the actions under them), so the pill leaves and comes back
+ * on the side the selection went to.
+ */
+internal fun nxScrollingRowsSelection(listSelected: Int, pinned: Int, count: Int): Int = when {
+    listSelected < pinned -> -1
+    listSelected >= pinned + count -> count
+    else -> listSelected - pinned
+}

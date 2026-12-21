@@ -72,6 +72,7 @@ import com.nxredux.mobile.ui.nx.LocalPageView
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxMenuEasing
+import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.PageView
@@ -190,7 +191,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 if (editFade.leaving) null else state::tapAddWidget, editFade.at,
                 Modifier.align(Alignment.BottomEnd).padding(end = nxPageInset().end, bottom = menuEdge() + barRoom + ADD_BUTTON_GAP),
             )
-            (s.edit as? WidgetEdit.Menu)?.let { m ->
+            NxOverlayExit(s.edit as? WidgetEdit.Menu) { m ->
                 NxSettingPicker("Widget", WIDGET_MENU, current = -1, cursor = m.item, onPick = state::pickWidgetMenuItem, onDismiss = state::widgetEditDone)
             }
         }

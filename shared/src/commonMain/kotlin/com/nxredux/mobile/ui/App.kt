@@ -104,6 +104,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -149,6 +150,7 @@ import com.nxredux.mobile.ui.nx.homeShownGame
 import com.nxredux.mobile.ui.nx.LayoutToggles
 import com.nxredux.mobile.ui.nx.layoutToggles
 import com.nxredux.mobile.ui.nx.LocalNxColors
+import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.nxScreenInsets
 import com.nxredux.mobile.ui.nx.LocalAppIcons
 import com.nxredux.mobile.ui.nx.LocalDialogFocus
@@ -729,7 +731,7 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
         exit = fadeOut(tween(NOTICE_OUT_MS, easing = NxMenuEasing)),
     ) {
         Text(
-            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontSize = 12.sp,
+            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
             modifier = Modifier.background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }

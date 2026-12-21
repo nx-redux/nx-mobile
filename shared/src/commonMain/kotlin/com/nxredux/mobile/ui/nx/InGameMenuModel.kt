@@ -1341,9 +1341,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /**
      * Input while the focus is in the panel, or on another tab than Menu: L1/R1 tabs; on the tab row LEFT/RIGHT step the
      * tabs too and DOWN goes into the tab (the Menu tab: its words; another: its first item); in a tab's list UP/DOWN step
-     * an item, UP from the first to the tab row, LEFT one back (a Players row: LEFT / RIGHT step its pad); B back to the
-     * Menu tab's words; A the item (an achievement: its details, [pressAchievements]). Off the Menu tab no focus reads as
-     * the tab row.
+     * an item, UP from the first to the tab row, LEFT one back; B back to the Menu tab's words; A the item (an
+     * achievement: its details, [pressAchievements]; a Players row: A starts changing its pad, [PanelFocus.Item.editing],
+     * then LEFT / RIGHT step it and A or B stop, as an option row). Off the Menu tab no focus reads as the tab row.
      */
     private fun pressPanel(button: NxButton): MenuEffect? {
         val tab = panelTab()
@@ -1352,10 +1352,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val at = (state.panelFocus as? PanelFocus.Item)?.index
         if (tab == GamePanelTab.ACHIEVEMENTS) pressAchievements(button, at)?.let { return it.effect }
         val player = at?.takeIf { tab == GamePanelTab.PLAYERS && it < playerSlots.size }
+        if (player != null && (state.panelFocus as? PanelFocus.Item)?.editing == true) when (button) {
+            NxButton.LEFT -> return changePlayer(player, -1)
+            NxButton.RIGHT -> return changePlayer(player, 1)
+            NxButton.A, NxButton.B -> { state = state.copy(panelFocus = PanelFocus.Item(player)); return null }
+            NxButton.UP, NxButton.DOWN -> return null   // only A or B end the change
+            else -> Unit   // L1 / R1 the tabs, MENU closes
+        }
         val focus: PanelFocus? = when (button) {
             NxButton.L1, NxButton.R1 -> { stepTab(if (button == NxButton.L1) -1 else 1); return null }
             NxButton.MENU -> return MenuEffect.Close
             NxButton.A -> when {
+                player != null -> PanelFocus.Item(player, editing = true)
                 at != null -> return panelItemEvent(tab, at)?.let(::panelEvent)
                 onMenu -> null
                 else -> state.panelFocus   // another tab's row opens nothing
@@ -1369,13 +1377,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
             NxButton.LEFT -> when {
                 at == null -> { stepTab(-1); return null }
-                player != null -> return changePlayer(player, -1)
                 at > 0 -> PanelFocus.Item(at - 1)
                 else -> PanelFocus.Item(at)
             }
             NxButton.RIGHT -> when {
                 at == null -> { stepTab(1); return null }
-                player != null -> return changePlayer(player, 1)
                 else -> PanelFocus.Item(at)
             }
             else -> state.panelFocus
@@ -1471,7 +1477,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         GamePanelTab.PATCHES -> panelPatches().let { rows ->
             if (index == rows.size && patches.needsReset()) GamePanelEvent.Reset else GamePanelModel.patchEvent(index, rows)
         }
-        GamePanelTab.PLAYERS -> if (index < playerSlots.size) GamePanelModel.nextPlayer(index, playerSlots, playerPads) else null
+        GamePanelTab.PLAYERS -> null   // A starts a change instead ([pressPanel])
     }
 
     /**
@@ -1481,7 +1487,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun fixPanel() {
         val tab = panelTab()
         val focus = when (val f = state.panelFocus) {
-            is PanelFocus.Item -> panelItemCount(tab).let { n -> if (n == 0) PanelFocus.Tabs else PanelFocus.Item(f.index.coerceAtMost(n - 1)) }
+            is PanelFocus.Item -> panelItemCount(tab).let { n ->
+                // A change under way holds while its row is still there (each step comes back as new slots).
+                if (n == 0) PanelFocus.Tabs
+                else if (f.editing && tab == GamePanelTab.PLAYERS && f.index < playerSlots.size) f
+                else PanelFocus.Item(f.index.coerceAtMost(n - 1))
+            }
             else -> f
         }
         val detail = state.achievementDetail?.takeIf { id ->

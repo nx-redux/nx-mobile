@@ -277,7 +277,7 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separ
     // instance, so a new line re-lays the text out without recomposing the icon.
     val inline = remember(tint, icon, density) {
         fun glyph(kind: ToolKind) = with(density) {
-            InlineTextContent(Placeholder((icon + 6.dp).toSp(), icon.toSp(), PlaceholderVerticalAlign.TextCenter)) {
+            InlineTextContent(Placeholder((icon + INFO_ICON_GAP).toSp(), icon.toSp(), PlaceholderVerticalAlign.TextCenter)) {
                 Image(painterResource(toolIcon(kind)), null, Modifier.size(icon), colorFilter = ColorFilter.tint(tint))
             }
         }
@@ -350,11 +350,11 @@ internal fun rememberFittedCaptionRows(
     val font = LocalNxFont.current
     return remember(rows, merged, icon, avail, spare, density, font) {
         with(density) {
-            val trophy = (icon + 6.dp).toPx()   // infoText's placeholder: the icon and the 6 dp after it
+            val iconW = (icon + INFO_ICON_GAP).toPx()   // infoText's placeholder, before the achievements and before the play time
             val fontPx = (if (merged.fontSize.isSpecified) merged.fontSize else 14.sp).toPx()
             val space = measurer.measure(" ", merged, maxLines = 1).size.width.toFloat()
             fun plain(row: List<InfoLine>): Float = measurer.measure(row.joinToString(INFO_SEPARATOR) { it.text }, merged, maxLines = 1, softWrap = false).size.width +
-                if (row.any { it.kind == InfoKind.ACHIEVEMENTS }) trophy else 0f
+                row.count { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.TIME } * iconW
             fun pills(genres: List<String>): Float = genres.sumOf { (genrePillEm(measurer, density, font, it) * fontPx).toDouble() }.toFloat() + space * (genres.size - 1).coerceAtLeast(0)
             // A row's genres are pills: only those that fit beside the rest of the row are kept ([genresThatFit]).
             val fitted = rows.map { row ->
@@ -397,6 +397,7 @@ internal fun CaptionFittedRows(fitted: List<CaptionInfoRow>, style: TextStyle, i
 private fun infoStyle() = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.gameInfo)
 
 private val ICON = 12.dp   // the achievement segment's trophy
+private val INFO_ICON_GAP = 6.dp   // between a segment's icon (the trophy, the clock) and its text
 
 /**
  * An eased fade of [ground] from [edgeAlpha] at one edge (the bottom, or the top with [fromTop]) to nothing at the

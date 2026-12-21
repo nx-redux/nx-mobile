@@ -882,6 +882,7 @@ class AppState(
             override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun launch(entry: Listed, resumeSlot: Int?, fromSwitcher: Boolean, fresh: Boolean): Job? = launches.launch(entry, resumeSlot, fromSwitcher = fromSwitcher, fresh = fresh, continuing = !fresh)
+            override fun launching(): Boolean = launches.inFlight
             override fun menuWithItsRow(): Pair<Screen, ListSelection> =
                 menuScreen().let { m -> m to menuRowOf(m) }
             override fun publishHomeView() = homeTab.publishHomeView()
@@ -3896,9 +3897,9 @@ class AppState(
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
         if (_androidGamesAsk.value != null || _firstTip.value != null || _updateConfirm.value != null || _downloadPlayAsk.value != null || updatePopupShows() || _error.value != null) return null
-        if (netplay?.page?.value != null) return null
+        if (netplay?.page?.value != null || dialogFocus.isOpen || _message.value != null) return null
         val s = _screen.value as? Screen.Systems ?: return null
-        if (s.menu != null || s.search != null) return null
+        if (s.menu != null || s.search != null || s.layoutMenu != null) return null
         val stats = topScreen.topStats.value ?: return null
         if (stats.key != statsKey(DualMenu.top(s, _selection.value.index, homeView.value.top))) return null
         if (stats.shelf.none { it.entry.game.path == entry.game.path }) return null
