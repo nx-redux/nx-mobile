@@ -104,8 +104,8 @@ import com.nxredux.mobile.ui.nx.nxKeepRoom
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
-import kotlin.math.abs
 import com.nxredux.mobile.ui.nx.nxPlainTap
+import kotlin.math.abs
 
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp

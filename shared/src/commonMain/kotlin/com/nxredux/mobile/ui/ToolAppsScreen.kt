@@ -74,11 +74,11 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTap
 import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
+import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import com.nxredux.mobile.ui.nx.nxPlainTap
 
 /** The grid's page title: the app drawer's tool name, or what the games picker picks. */
 internal fun toolAppsTitle(pick: AppPick): String = if (pick == AppPick.GAMES) "Android games" else checkNotNull(ToolKind.APPS.toolName)

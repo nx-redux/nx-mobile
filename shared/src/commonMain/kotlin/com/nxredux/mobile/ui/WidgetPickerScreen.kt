@@ -70,6 +70,7 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTap
 import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
+import com.nxredux.mobile.ui.nx.nxPlainTap
 import com.nxredux.mobile.widgets.WIDGET_GAP
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
@@ -78,7 +79,6 @@ import com.nxredux.mobile.widgets.widgetColumns
 import com.nxredux.mobile.widgets.widgetGridLeft
 import com.nxredux.mobile.widgets.widgetOffsetDp
 import com.nxredux.mobile.widgets.widgetSpanDp
-import com.nxredux.mobile.ui.nx.nxPlainTap
 
 internal const val WIDGET_PICKER_TITLE = "Add widget"
 
