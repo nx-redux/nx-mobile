@@ -57,9 +57,10 @@ class AndroidSaveTransfer(
         pickers.createZip(SaveExport.suggestedName(System.currentTimeMillis())) { ref ->
             ref ?: return@createZip
             work(report) {
-                // The list-style picker's target (the user agreed to replace an existing one): written through a part.
                 val exportTag = exportTagMapper()
                 val root = DataRoot.settled(app)   // on the work thread: after a move still running, one whole set
+                // A file target (the list-style picker's, which may replace an existing one) goes through a part
+                // ([SaveExport.writeFile]); a document is written in place and deleted on failure.
                 if (FileRefs.isFile(ref)) return@work SaveExport.writeFile(root, File(FileRefs.path(ref)), exportTag).text()
                 val uri = ref.uri
                 val summary = try {

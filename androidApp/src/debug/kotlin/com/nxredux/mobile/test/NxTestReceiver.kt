@@ -38,8 +38,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
- * Debug builds only (debug source set and manifest): adb hooks for the device tests. Results go to filesDir/nxtest/
- * through [NxTestResults]:
+ * Debug and perf builds only (debug source set and manifest): adb hooks for the device tests. Results go to
+ * filesDir/nxtest/ through [NxTestResults]:
  *
  * - RESET: deletes the result files.
  * - SYNC (`--es link wifi|cable --ez roms true|false --ez confirm true|false`): starts a Device Sync as the screen

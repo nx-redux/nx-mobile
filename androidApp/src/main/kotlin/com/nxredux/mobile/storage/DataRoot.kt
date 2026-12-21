@@ -55,7 +55,7 @@ object DataRoot {
     private val moving = Any()
     /** Game sessions and Device Sync runs on the data root, and the move they hold off. Changed under [lock] only. */
     private val gate = MoveGate { pid -> pidAlive(pid) }
-    /** Set from any entry that has a context; only read for game pids, which only arrive through [gameUseBegin]. */
+    /** Only read for game pids, which only arrive through [gameUseBegin], and that sets it first. */
     @Volatile private var pidAlive: (Int) -> Boolean = { true }
     @Volatile private var move: CountDownLatch? = null
     @Volatile private var moveFailed = false

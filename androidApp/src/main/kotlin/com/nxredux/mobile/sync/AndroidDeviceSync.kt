@@ -360,7 +360,6 @@ class AndroidDeviceSync(
             // Not rsyncd.log: Rsync.startDaemonWith redirects the daemon's stdout/stderr there (truncating it), which
             // would overwrite the transfer log under the tail.
             val log = File(work, LOG_FILE).apply { delete() }
-            // Rsync.startDaemonWith clears and stale-checks work/rsyncd.pid, so the conf must name that very file.
             val serverRoms = if (roms && romsAvailable()) {
                 val own = ownExtras()
                 val manifestDir = File(work, "nx-extras").apply { mkdirs() }
@@ -375,6 +374,7 @@ class AndroidDeviceSync(
             val collectionsDir = if (romsAvailable()) homeCollections().takeIf { it.isDirectory }?.path else null
             // The served folder must be the real record: app-private copies that differ are folded into it first.
             if (collectionsDir != null) collections.foldStoreIntoHome()
+            // Rsync.startDaemonWith clears and stale-checks work/rsyncd.pid, so the conf must name that very file.
             val conf = SyncCommands.daemonConf(peerIp, shared.absolutePath, File(root, "Saves").absolutePath,
                 File(work, PID_FILE).absolutePath, log.absolutePath, serverRoms, bios, collectionsDir)
             val p = rsync.startDaemonWith(conf, SyncWire.RSYNC_PORT, work) ?: return@withContext false

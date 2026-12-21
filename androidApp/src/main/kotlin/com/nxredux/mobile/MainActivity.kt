@@ -1132,18 +1132,6 @@ class MainActivity : ComponentActivity(), FolderPicker {
     }
 
     /**
-     * Mapped pad keys reach the router before the view hierarchy: Compose's focus navigation would otherwise take a
-     * keyboard-source DPAD (a BT keyboard, a pad in keyboard mode) and move its own focus instead of the NX selection.
-     * While a text field is up the hierarchy sees them first, so LEFT/RIGHT move its cursor. Press to bind
-     * ([captureKey]) sees every key before either. Before all of them, Controls → System buttons' wait sees the raw
-     * key ([AppState.systemButtonKey]), then a bound button becomes its role's code ([SystemButtonKeys]).
-     */
-    /**
-     * Keys are this activity's ([dispatchKeyEvent]), but Android hands a window's first d-pad press after a touch to
-     * whatever view it can focus as it leaves touch mode, and drops that press. The content view keeps the focus through
-     * touches (and gets it back when a closed text field leaves none), so that first press reaches the menu.
-     */
-    /**
      * [url] in a Custom Tab over the app, dark as the app is; without a browser that offers one (or if it fails to
      * open) the browser's own page; no browser at all: nothing happens.
      */
@@ -1160,6 +1148,11 @@ class MainActivity : ComponentActivity(), FolderPicker {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 
+    /**
+     * Keys are this activity's ([dispatchKeyEvent]), but Android hands a window's first d-pad press after a touch to
+     * whatever view it can focus as it leaves touch mode, and drops that press. The content view keeps the focus through
+     * touches (and gets it back when a closed text field leaves none), so that first press reaches the menu.
+     */
     private fun keepKeyFocus() {
         val root = findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) ?: return
         root.isFocusableInTouchMode = true
@@ -1169,6 +1162,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
         }
     }
 
+    /**
+     * Mapped pad keys reach the router before the view hierarchy: Compose's focus navigation would otherwise take a
+     * keyboard-source DPAD (a BT keyboard, a pad in keyboard mode) and move its own focus instead of the NX selection.
+     * While a text field is up the hierarchy sees them first, so LEFT/RIGHT move its cursor. Press to bind
+     * ([captureKey]) sees every key before either. Before all of them, Controls → System buttons' wait sees the raw
+     * key ([AppState.systemButtonKey]), then a bound button becomes its role's code ([SystemButtonKeys]).
+     */
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
         if (::state.isInitialized && systemButtonKey(raw)) return true

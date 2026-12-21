@@ -31,7 +31,10 @@ class AndroidArtFiles(
 
     companion object {
         const val DIR = "android-art"
-        /** Where older builds kept the info files, beside the artwork job's ([com.nxredux.mobile.storage.AndroidPrivateFiles]). */
+        /**
+         * The info files' folder without a home tree, beside the artwork job's
+         * ([com.nxredux.mobile.storage.AndroidPrivateFiles]).
+         */
         const val INFO_DIR = ".userdata/android/" + ScrapeEngine.ANDROID_INFO_DIR
         private const val INFO = ".json"
         /** [writeAtomically]'s temp files, left by a write the process did not live to finish. */
