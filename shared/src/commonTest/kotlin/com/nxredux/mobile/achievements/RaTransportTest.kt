@@ -94,6 +94,19 @@ class RaTransportTest {
         t.call(RaRequests.URL, "r=awardachievement&u=me&t=tok&a=7&h=0&m=$hash&v=x")
         assertEquals(listOf(RaUnlock("me", 7, hash, 5L)), duringPost)
         assertTrue(RaJournal(store, RaPaths.JOURNAL).entries().isEmpty())
+        assertEquals(listOf(RaUnlock("me", 7, hash, 5L)), RaJournal(store, RaPaths.CONFIRMED).entries())
+    }
+    @Test fun online_award_the_server_already_has_is_confirmed() = runTest {
+        val (t, store, http) = setup()
+        http.on("awardachievement", body = """{"Success":false,"Error":"User already has this achievement unlocked in hardcore mode."}""")
+        t.call(RaRequests.URL, "r=awardachievement&u=me&t=tok&a=7&h=0&m=$hash&v=x")
+        assertEquals(listOf(RaUnlock("me", 7, hash, 5L)), RaJournal(store, RaPaths.CONFIRMED).entries())
+    }
+    @Test fun online_award_the_server_rejects_is_not_confirmed() = runTest {
+        val (t, store, http) = setup()
+        http.on("awardachievement", body = """{"Success":false,"Error":"Unknown achievement"}""")
+        t.call(RaRequests.URL, "r=awardachievement&u=me&t=tok&a=7&h=0&m=$hash&v=x")
+        assertTrue(RaJournal(store, RaPaths.CONFIRMED).entries().isEmpty())
     }
     @Test fun online_award_still_goes_out_when_the_journal_cannot_be_written() = runTest {
         val (t, store, http) = setup()

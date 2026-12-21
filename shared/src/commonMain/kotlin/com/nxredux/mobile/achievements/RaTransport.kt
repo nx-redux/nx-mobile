@@ -14,7 +14,7 @@ private const val OFFLINE_BODY = """{"Success":false,"Error":"Offline mode"}"""
  * The server-call shim (nx-redux `ra_offline.c`): online, requests go out and successful bodies are cached by kind;
  * offline, they are answered from the cache, `startsession` gets the journal and confirmed unlocks merged in, and
  * `awardachievement` is journaled. Online, an award is journaled before its POST and taken off on a [definitive] answer
- * about the unlock itself (not a login or account refusal),
+ * about the unlock itself (not a login or account refusal), into the confirmed journal when the server has it,
  * so one whose answer never comes (no connection, a 5xx or 429, an HTML error page, or the process killed mid-POST)
  * stays for the sync; a game lookup without one falls back to its cached body when there is one.
  */
@@ -62,7 +62,12 @@ class RaTransport(
             // Only this call's entry: an equal older one (an offline unlock) stays for the sync. A failed rewrite only
             // costs a harmless second submission. A refusal of the login or account says nothing about this unlock (a
             // token revoked mid-game): it stays journaled for the sync after signing in again, like RaSync keeps it.
-            if (added && !authRefused(response) && !accountRefused(response)) runCatching { journal.remove(listOf(entry)) }
+            if (added && !authRefused(response) && !accountRefused(response)) {
+                // The menu reads unlocks from the cached session and this journal, and the session is only fetched at a
+                // game's start or a sync: without the entry the unlock shows locked, and an offline start pops it again.
+                if (awarded(response)) runCatching { confirmed.append(entry) }
+                runCatching { journal.remove(listOf(entry)) }
+            }
             return response
         }
         unwritten?.let { throw it }   // neither answered nor kept: the bridge's hard failure
@@ -126,6 +131,9 @@ class RaTransport(
         journal.append(entry)   // RaStoreException propagates to the bridge (hard failure)
         return journaled(entry)
     }
+
+    private fun awarded(response: RaResponse): Boolean =
+        RaJson.parse(AwardBody.serializer(), response.body)?.let { it.Success || it.alreadyUnlocked } == true
 
     private fun unlock(kind: RaRequestKind): RaUnlock? = kind.a?.let { RaUnlock(kind.u ?: "", it, kind.m ?: "", now() / 1000) }
 
