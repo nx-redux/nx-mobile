@@ -6967,6 +6967,26 @@ class AppStateTest {
         assertNotNull(assertIs<Screen.Games>(state.screen.value).menu!!.sub)   // the Emulator submenu, in one tap
     }
 
+    // The save state is read before the menu opens: a highlight that moved meanwhile gets no menu for the row it left.
+    @Test fun a_context_menu_does_not_open_for_a_row_the_highlight_left_during_the_save_read() = runTest {
+        var gate: CompletableDeferred<Unit>? = null
+        val data = object : UserDataStore by NoUserData {
+            override suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo { gate?.await(); return ResumeInfo.NONE }
+        }
+        val state = state(MemorySettings(ContentRef("Home")), src = bigSource(), data = data)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GB" })
+        assertTrue(assertIs<Screen.Games>(state.screen.value).entries.size > 1)
+        gate = CompletableDeferred()
+        state.onButton(NxButton.MENU)
+        state.onButton(NxButton.DOWN)
+        gate.complete(Unit); advanceUntilIdle()
+        assertNull(assertIs<Screen.Games>(state.screen.value).menu)
+        gate = null
+        state.onButton(NxButton.MENU)
+        assertNotNull(assertIs<Screen.Games>(state.screen.value).menu)
+    }
+
     @Test fun a_main_menu_console_opens_on_one_tap() = runTest {
         val state = state(MemorySettings(ContentRef("Home")))
         state.load()

@@ -219,10 +219,11 @@ internal class ContextMenuController(
                 if (s.source == ListSource.Hidden) return
                 if (index != null) host.select(i)
                 if (!e.system.unassigned && !e.system.android) {
-                    // The save is read off the main thread, so the menu opens when it is known (the list must not have moved on).
+                    if (s.menu != null) return
+                    // The save is read off the main thread, so the menu opens when it is known (neither the list nor the highlight may have moved on).
                     scope.launch {
                         val resume = host.canResume(e)
-                        if (_screen.value !== s || s.menu != null) return@launch
+                        if (_screen.value !== s || _selection.value.index != i) return@launch
                         gameMenu(s, e, canResume = resume)
                     }
                 } else {
@@ -248,10 +249,12 @@ internal class ContextMenuController(
                 }
                 // A Home game's save state is read off the main thread, as a game list's: Play from start leads when it has one.
                 val game = row.listed()?.takeIf { !it.system.unassigned && !it.system.android }
+                val at = _selection.value.index
                 if (game == null) show(fromStart = false)
                 else scope.launch {
                     val resume = host.canResume(game)
-                    if (_screen.value !== s) return@launch   // the main menu moved on (or a menu opened) meanwhile
+                    // The main menu moved on (or a menu opened), or the highlight left the row, meanwhile.
+                    if (_screen.value !== s || _selection.value.index != at) return@launch
                     show(resume)
                 }
             }
