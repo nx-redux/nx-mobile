@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -105,6 +104,7 @@ import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.pageFixed
 import androidx.compose.foundation.background
 import com.nxredux.mobile.ui.nx.nxHintLabelSize
+import com.nxredux.mobile.ui.nx.nxPress
 
 /**
  * Main menu shell for Home, Consoles, Collections, and Apps tabs.
@@ -486,7 +486,7 @@ private fun homeSquare(row: MainRow?): Boolean =
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Box(
-        modifier.size(52.dp).clip(CircleShape).background(colors.main).clickable(onClick = onClick),
+        modifier.size(52.dp).clip(CircleShape).nxPress(onClick).background(colors.main, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Image(

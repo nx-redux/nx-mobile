@@ -3,12 +3,12 @@ package com.nxredux.mobile.ui.nx
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -211,10 +211,7 @@ private fun NxListRow(
 ) {
     Box(
         Modifier.fillMaxWidth().height(style.rowHeight)
-            .combinedClickable(
-                onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
-                onLongClick = onLongPress?.let { lp -> { lp(i) } },
-            )
+            .nxPlainTap(onLongPress?.let { lp -> { lp(i) } }) { nxTap(i, selected, tapOpens(i), onSelect, onOpen) }
             .padding(end = endPad),   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -480,7 +477,12 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
 
 /** A button's grey ring, [NX_BUTTON_RING] wide round [shape]. Lit, the pill takes its place. */
 internal fun Modifier.nxButtonRing(colors: NxColors, shape: Shape = RoundedCornerShape(50)): Modifier =
-    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), shape)   // role: a button's grey ring
+    border(NX_BUTTON_RING, buttonRingInk(colors), shape)
+
+/** [nxButtonRing] as a stroke, for a button that draws its ring itself ([NxPillButton]). */
+internal fun nxButtonRingStroke(colors: NxColors): BorderStroke = BorderStroke(NX_BUTTON_RING, buttonRingInk(colors))
+
+private fun buttonRingInk(colors: NxColors): Color = colors.hint.copy(alpha = 0.6f)   // role: a button's grey ring
 
 /** [nxButtonRing]'s width. */
 private val NX_BUTTON_RING = 1.5.dp

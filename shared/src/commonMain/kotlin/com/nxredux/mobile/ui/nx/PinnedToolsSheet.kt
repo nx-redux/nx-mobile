@@ -62,7 +62,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
         }
         Column(
             Modifier.width(width.dp).heightIn(max = maxHeight - 76.dp).overlayPanel(enter).background(colors.modalPanel, RoundedCornerShape(16.dp))
-                .pointerInput(Unit) { detectTapGestures { } }.padding(vertical = SHEET_PAD.dp),
+                .swallowTaps().padding(vertical = SHEET_PAD.dp),
         ) {
             Text("Pinned apps", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
             Column(

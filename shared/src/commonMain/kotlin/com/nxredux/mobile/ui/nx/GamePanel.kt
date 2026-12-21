@@ -380,17 +380,17 @@ private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePan
                 try { tryAwaitRelease() } finally { pressed = false; send(GamePanelEvent.Touch(touch, down = false)) }
             })
         }
-        else -> Modifier.clickable { GamePanelModel.eventFor(s)?.let(send) }
+        else -> Modifier.nxPress { GamePanelModel.eventFor(s)?.let(send) }
     }
     Column(
         modifier.heightIn(min = GP_TILE_HEIGHT)
             .clip(shape)
+            .then(press)
             .then(
-                if (filled) Modifier.background(colors.listText)
-                else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent)   // role: a pressed tile's shade
+                if (filled) Modifier.background(colors.listText, shape)
+                else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent, shape)   // role: a pressed tile's shade
                     .nxButtonRing(colors, shape),
             )
-            .then(press)
             .padding(horizontal = GP_PILL_PAD, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -456,7 +456,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = GP_QUICK_ROW).clip(RoundedCornerShape(GP_SLOT_RADIUS))
-                .clickable { onEvent(GamePanelEvent.OpenOptions) },
+                .nxPress { onEvent(GamePanelEvent.OpenOptions) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP * 2),
         ) {
             Text("Changes apply now. Save them from All options.", Modifier.weight(1f), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2)
@@ -585,13 +585,16 @@ private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
 @Composable
 private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
     val colors = LocalNxColors.current
-    Row(
-        modifier.quickPillFrame(colors).clickable(onClick = onBack).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("\u2039", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_TITLE_SIZE, maxLines = 1)
-        Text("Back", color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE, maxLines = 1)
-    }
+    val font = LocalNxFont.current
+    NxPillButton(
+        "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD, textSize = GP_LABEL_SIZE,
+        ring = nxButtonRingStroke(colors),
+        leading = {
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+        },
+        onClick = onBack,
+    )
 }
 
 /** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
@@ -600,7 +603,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Row(
-        modifier.quickPillFrame(colors).clickable(onClick = onOpen).padding(horizontal = 16.dp),
+        modifier.height(GP_QUICK_CONTROL).clip(RoundedCornerShape(50)).nxPress(onOpen).nxButtonRing(colors).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -805,16 +808,17 @@ private fun RowSubText(text: String, dimmed: Boolean = false, maxLines: Int = 1)
     )
 }
 
-/** A small hollow pill ([nxButtonRing]) on black: the panel's Game pill, and the Panel pill over the DS/3DS screen. */
+/**
+ * A small hollow pill ([nxButtonRing]) on black: the panel's Game pill, and the Panel pill over the DS/3DS screen. No
+ * taller than its word: it sits on the game's picture.
+ */
 @Composable
 fun PanelPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalNxColors.current
-    Box(
-        modifier.clip(RoundedCornerShape(50)).background(colors.background).nxButtonRing(colors).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        Text(label, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE, maxLines = 1)
-    }
+    NxPillButton(
+        label, NxPillWeight.SECOND, modifier, minHeight = 0.dp, padding = GP_PANEL_PILL_PAD, textSize = GP_SMALL_SIZE,
+        ring = nxButtonRingStroke(colors), under = colors.background, onClick = onClick,
+    )
 }
 
 /** Onboarding's Bottom screen step on the second display: one big "This is the bottom screen" button in the middle. */
@@ -822,15 +826,16 @@ fun PanelPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit)
 fun BottomScreenButton(onClick: () -> Unit) {
     val colors = LocalNxColors.current
     Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.clip(RoundedCornerShape(50)).nxButtonRing(colors).clickable(onClick = onClick)
-                .padding(horizontal = 32.dp, vertical = 18.dp),
-        ) {
-            Text("This is the bottom screen", color = colors.listText, fontFamily = LocalNxFont.current, fontSize = 22.sp, maxLines = 1)
-        }
+        NxPillButton(
+            "This is the bottom screen", NxPillWeight.SECOND, padding = GP_BOTTOM_SCREEN_PAD, textSize = 22.sp,
+            ring = nxButtonRingStroke(colors), onClick = onClick,
+        )
     }
 }
 
+private val GP_BACK_PAD = PaddingValues(horizontal = 16.dp)
+private val GP_PANEL_PILL_PAD = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+private val GP_BOTTOM_SCREEN_PAD = PaddingValues(horizontal = 32.dp, vertical = 18.dp)
 private val GP_GUTTER = 16.dp
 private val GP_LIST_GUTTER = 8.dp
 private val GP_LIST_BOTTOM = 76.dp   // the last row clears the Game pill (52 dp, 16 from the corner)

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +116,7 @@ fun NxModal(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
             Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().graphicsLayer { alpha = if (placed) 1f else 0f }.overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
+                .swallowTaps()   // taps inside stay inside
                 .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
             // The card: its text scrolls; the buttons under it on the panel stay pinned, so a landscape keyboard leaving
@@ -185,16 +184,4 @@ private fun NxModalFooter(footer: ModalFooter, onButton: (NxButton) -> Unit, foc
     val words = footerWords(footer)
     if (words.isEmpty()) return
     NxModalActionRow(words.map { it.label }, focus) { onButton(words[it].button) }
-}
-
-/** A 36 dp pill for touch-only pages ([NxTouchButtons]): primary filled with the ink, secondary outlined. */
-@Composable
-internal fun NxModalButton(action: FooterAction, onClick: () -> Unit) {
-    val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(50)
-    val base = Modifier.height(36.dp).clip(shape).nxPress(onClick)
-    val styled = if (action.primary) base.background(colors.main, shape) else base.border(1.dp, colors.inkRing, shape)
-    Box(styled.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-        Text(action.label, color = if (action.primary) colors.listTextSelected else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalButton(), maxLines = 1)
-    }
 }

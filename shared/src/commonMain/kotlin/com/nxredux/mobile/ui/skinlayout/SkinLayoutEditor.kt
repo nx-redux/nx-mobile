@@ -67,6 +67,8 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxModal
 import com.nxredux.mobile.ui.nx.SkinArt
 import com.nxredux.mobile.ui.nx.SKIN_LABEL_CAP
+import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.nx.swallowTaps
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -256,8 +258,9 @@ private fun ToolbarButton(label: String, enabled: Boolean = true, primary: Boole
     val bg = if (primary) colors.accent else colors.editorButton
     val fg = if (primary) colors.onAccent else colors.listText
     Box(
-        Modifier.background(bg.copy(alpha = if (enabled) 1f else 0.4f), RoundedCornerShape(50))   // role: a disabled toolbar button
-            .pointerInput(enabled) { detectTapGestures { if (enabled) onClick() } }
+        // A disabled button still takes its taps, so they never reach the layout under the toolbar.
+        (if (enabled) Modifier.nxPress(onClick) else Modifier.swallowTaps())
+            .background(bg.copy(alpha = if (enabled) 1f else 0.4f), RoundedCornerShape(50))   // role: a disabled toolbar button
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) { Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = 13.sp) }
 }

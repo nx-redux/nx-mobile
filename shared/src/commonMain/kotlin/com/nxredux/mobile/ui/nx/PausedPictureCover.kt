@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 
 /**
@@ -24,7 +22,7 @@ fun PausedPictureCover(dimmed: Boolean) {
     val colors = LocalNxColors.current
     Box(
         Modifier.fillMaxSize().then(if (dimmed) Modifier.background(colors.scrimPaused) else Modifier)
-            .pointerInput(Unit) { detectTapGestures { /* swallow */ } },
+            .swallowTaps(),
         contentAlignment = Alignment.Center,
     ) {
         if (dimmed) Row(horizontalArrangement = Arrangement.spacedBy(PAUSE_GAP)) {

@@ -187,6 +187,7 @@ import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import com.nxredux.mobile.ui.nx.splitWindow
+import com.nxredux.mobile.ui.nx.inert
 
 /**
  * The image loader every picture uses, the game screen's too: the generated abstract art's fetcher ([abstractArtFetcher])
@@ -310,7 +311,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                     else page?.let { PageContent(state, it, pageSelection, pageResume, gameInfo, isLive) }
                                 }
                                 // The page sliding out takes no taps: they would act on the page sliding in.
-                                if (!live) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+                                if (!live) Box(Modifier.fillMaxSize().inert())
                             }
                             ScreenEdges()
                             // The Netplay side panel over the game list it was opened on; kept mounted so SlidePanel animates out.
@@ -657,7 +658,7 @@ private fun TabPager(
                         },
                 ) {
                     PageContent(state, beside?.first ?: screen, pageSelection, resume, gameInfo, if (current) live else notLive, ambientBackdrop = true)
-                    if (!current) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+                    if (!current) Box(Modifier.fillMaxSize().inert())
                 }
             }
         }

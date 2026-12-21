@@ -1,11 +1,10 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -496,22 +493,16 @@ private fun NxSettingTouchRow(
             dimmed -> NX_RICH_DIM_ALPHA
             else -> 1f
         }
-        val pillShape = RoundedCornerShape(50)
-        val pillFrame = if (selected) Modifier.background(colors.accent, pillShape) else Modifier.border(1.dp, colors.inkRing, pillShape)
         Row(
             Modifier.fillMaxWidth()
                 .padding(top = if (precededByGap) 4.dp else 20.dp, bottom = TOUCH_ROW_AIR)
                 .alpha(rowAlpha),   // role: a disabled or unselected button row
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.heightIn(min = 42.dp).clip(pillShape).then(pillFrame)
-                    .nxTapOrHold(onButton.takeIf { onEvent != null && row.enabled } ?: onTap, hold)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                NxValueText(row.label, sizes.label, if (selected) colors.onAccent else colors.listText)
-            }
+            NxPillButton(
+                row.label, NxPillWeight.SECOND, lit = selected, padding = PillRowButtonPad, textSize = sizes.label,
+                onLongPress = hold, onClick = onButton.takeIf { onEvent != null && row.enabled } ?: onTap,
+            )
         }
         return
     }
@@ -573,15 +564,10 @@ private fun SettingControlView(
     when {
         row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
             NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), sizes.value, enabled = true, choose, openPicker, onLongPress)
-        row.button != null -> {
-            val pillShape = RoundedCornerShape(50)
-            val pillFrame = if (selected) Modifier.background(colors.accent, pillShape) else Modifier.border(1.dp, colors.inkRing, pillShape)
-            Box(
-                Modifier.heightIn(min = 38.dp).clip(pillShape).then(pillFrame)
-                    .nxTapOrHold(onButton, onLongPress).padding(horizontal = 18.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) { NxValueText(row.button, sizes.value, if (selected) colors.onAccent else colors.listText) }
-        }
+        row.button != null -> NxPillButton(
+            row.button, NxPillWeight.SECOND, lit = selected, minHeight = RowButtonHeight, padding = RowButtonPad, textSize = sizes.value,
+            onLongPress = onLongPress, onClick = onButton,
+        )
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             if (current != null) NxValueText(current, sizes.value, colors.listText, Modifier.widthIn(max = 180.dp))
             if (row.opens) {
@@ -591,3 +577,10 @@ private fun SettingControlView(
         }
     }
 }
+
+/** A button row's button ([NxSettingRow.pillButton]): the room round its word. */
+private val PillRowButtonPad = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+
+/** A row's own button ([NxSettingRow.button]): lower than a button that stands alone, so its row grows no taller for it. */
+private val RowButtonHeight = 38.dp
+private val RowButtonPad = PaddingValues(horizontal = 18.dp, vertical = 8.dp)

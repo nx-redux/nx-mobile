@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,7 +16,7 @@ fun touchOnly(): Boolean = LocalFooterMode.current == FooterMode.BUTTONS
 fun emptyStateButtons(hints: List<Hint>): List<FooterAction> =
     hints.filterNot { it.button == NxButton.B && it.label == "Back" }.map { FooterAction(it.button, it.label, primary = it.button == NxButton.A) }
 
-/** [actions] as pill buttons ([NxModalButton]), 8 dp apart; a tap sends the action's button. */
+/** [actions] as pill buttons ([NxPillButton]), 8 dp apart; a tap sends the action's button. */
 @Composable
 fun NxTouchButtons(
     actions: List<FooterAction>, onHint: (NxButton) -> Unit, modifier: Modifier = Modifier,
@@ -23,6 +24,11 @@ fun NxTouchButtons(
 ) {
     if (actions.isEmpty()) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp, alignment), verticalAlignment = Alignment.CenterVertically) {
-        actions.forEach { a -> NxModalButton(a) { onHint(a.button) } }
+        actions.forEach { a ->
+            NxPillButton(a.label, if (a.primary) NxPillWeight.MAIN else NxPillWeight.SECOND, padding = TouchButtonPad) { onHint(a.button) }
+        }
     }
 }
+
+/** Each side of a touch page's button's word: wider than a modal's, whose buttons share the panel's width. */
+private val TouchButtonPad = PaddingValues(horizontal = 18.dp)

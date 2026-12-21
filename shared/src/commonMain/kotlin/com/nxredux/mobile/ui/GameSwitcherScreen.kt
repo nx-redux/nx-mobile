@@ -72,6 +72,7 @@ import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NX_SWITCHER_BAR_ALPHA
 import com.nxredux.mobile.ui.nx.NX_EASED_FADE_REACH
 import com.nxredux.mobile.ui.nx.nxTopBandFade
+import com.nxredux.mobile.ui.nx.swallowTaps
 
 /** How far a horizontal swipe travels before it moves to the next or previous game. */
 private val SWIPE_THRESHOLD = 24.dp
@@ -276,7 +277,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
             val hints = switcherHints(entry)
             // Consume taps on the bar itself so a miss between hints never falls through to the preview's resume.
-            val swallow = Modifier.pointerInput(Unit) { detectTapGestures { } }
+            val swallow = Modifier.swallowTaps()
             if (hintsShown) {
                 SwitcherInfoRow(if (entry != null) info else emptyList(), swallow) {
                     NxHintBar(hints, onHint = onButton, scrim = Color.Transparent)   // the row lays the scrim, under the info too

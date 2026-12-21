@@ -51,6 +51,8 @@ import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.nxHighlight
 import androidx.compose.ui.text.style.TextOverflow
 import com.nxredux.mobile.ui.nx.touchOnly
+import com.nxredux.mobile.ui.nx.swallowTaps
+import com.nxredux.mobile.ui.nx.inert
 
 /**
  * What the buttons do on the keyboard right now, for its hint row: on a key, typing and the shortcuts; in the field,
@@ -112,7 +114,7 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
     val haptics = LocalHapticFeedback.current
     // A finger landing between two keys stays on the keyboard: let through, it reaches the prompt's scrim behind and cancels.
     Column(
-        modifier.fillMaxWidth().background(colors.modalPanel).pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(top = KEYBOARD_TOP),
+        modifier.fillMaxWidth().background(colors.modalPanel).swallowTaps().navigationBarsPadding().padding(top = KEYBOARD_TOP),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = if (touchOnly()) KEYBOARD_TOP else 0.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -194,7 +196,7 @@ fun NxKeyboardBar(state: AppState, modifier: Modifier = Modifier) {
         Box(Modifier.graphicsLayer { translationY = keyboardSlideY(hidden.value, size.height) }) {
             NxKeyboard(e, onKey = state::keyboardTapKey, onHint = state::onButton, confirmLabel = confirm[0])
             // Its prompt is gone: a tap now would type into nothing, or reach the page behind the keys.
-            if (leaving) Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+            if (leaving) Box(Modifier.matchParentSize().inert())
         }
     }
 }

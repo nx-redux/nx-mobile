@@ -1,23 +1,20 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -28,13 +25,15 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.nxHighlight
-import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.nx.NxPillButton
+import com.nxredux.mobile.ui.nx.NxPillWeight
 import org.jetbrains.compose.resources.painterResource
 
 /** The welcome's button: its share of the page's width, up to a cap. */
 private const val WELCOME_BUTTON_SHARE = 0.6f
 private val WELCOME_BUTTON_MAX = 280.dp
+/** The one large button: taller than the app's button, as the page's only way on. */
+private val WELCOME_BUTTON_HEIGHT = 52.dp
 
 /**
  * Onboarding's welcome: the NX mark, the name ([Screen.Onboarding.details] first) and the pitch (second), and one large
@@ -58,13 +57,10 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
             }
             Spacer(Modifier.height(40.dp))
             screen.rows.firstOrNull()?.let { row ->
-                val shape = RoundedCornerShape(50)
-                Box(
-                    Modifier.width(buttonW).height(52.dp).clip(shape).nxPress { onPick(0) }.background(nxHighlight(), shape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(row.label, color = colors.listTextSelected, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                }
+                NxPillButton(
+                    row.label, NxPillWeight.MAIN, Modifier.width(buttonW), minHeight = WELCOME_BUTTON_HEIGHT, padding = PaddingValues(0.dp),
+                    textSize = 17.sp,
+                ) { onPick(0) }
             }
         }
     }

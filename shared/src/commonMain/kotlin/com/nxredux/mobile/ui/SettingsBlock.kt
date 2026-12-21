@@ -14,8 +14,6 @@ import com.nxredux.mobile.ui.nx.nxOptionsLabelSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +73,7 @@ import com.nxredux.mobile.ui.nx.pinned
 import org.jetbrains.compose.resources.painterResource
 import com.nxredux.mobile.ui.nx.nxDescSize
 import com.nxredux.mobile.ui.nx.splitWindow
+import com.nxredux.mobile.ui.nx.nxPlainTap
 
 /** The window classes the Settings block's geometry follows. */
 enum class SettingsSizeClass { PHONE_UPRIGHT, PHONE_LANDSCAPE, TABLET }
@@ -291,7 +290,7 @@ private fun settingsWordStyle(base: TextUnit = SETTINGS_SECTION_SIZE): TextStyle
 private fun SettingsWord(text: String, color: Color, style: TextStyle, modifier: Modifier = Modifier, onTap: () -> Unit) {
     Text(
         text, color = color, style = style, maxLines = 1, softWrap = false,
-        modifier = modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap),
+        modifier = modifier.nxPlainTap(onTap = onTap),
     )
 }
 
@@ -503,7 +502,7 @@ internal fun SettingsWordList(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().padding(start = nxListInset())
                         .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA)   // role: a disabled row
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
+                        .nxPlainTap { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                 )
             }
         }

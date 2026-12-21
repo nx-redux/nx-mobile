@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +59,8 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.overlayPanel
 import com.nxredux.mobile.ui.nx.overlayScrim
 import com.nxredux.mobile.ui.nx.rememberOverlayEnter
+import com.nxredux.mobile.ui.nx.swallowTaps
+import com.nxredux.mobile.ui.nx.nxPress
 
 private val CELL = 44.dp
 private val CELL_SHAPE = RoundedCornerShape(12.dp)
@@ -89,7 +90,7 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
     val colors = LocalNxColors.current
     Column(
         modifier.semantics(mergeDescendants = true) { role = Role.Button; selected = inUse }
-            .pointerInput(choice) { detectTapGestures { onTap() } }
+            .nxPress(onTap)
             .background(if (lit) colors.accent else Color.Transparent, CELL_SHAPE)
             .padding(start = 3.dp, end = 3.dp, top = 6.dp, bottom = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,7 +170,7 @@ private fun LayoutPanel(
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .overlayPanel(enter, if (underIcons) TransformOrigin(1f, 0f) else TransformOrigin(0.5f, 0f))
                 .background(colors.modalPanel, PANEL_SHAPE)
-                .pointerInput(Unit) { detectTapGestures { } }
+                .swallowTaps()
                 // After background/tap so both animate with the panel height as rows appear/disappear.
                 .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
@@ -229,11 +230,9 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
 
 @Composable
 private fun LayoutArrow(left: Boolean, ink: Color, description: String, arrowSize: Dp, onTap: () -> Unit) {
-    // The rows change with the layout picked in the open panel: the gesture, started once, must step the row now in this place.
-    val tap by rememberUpdatedState(onTap)
     Canvas(
         Modifier.semantics { contentDescription = description; role = Role.Button }
-            .pointerInput(left) { detectTapGestures { tap() } }
+            .nxPress(onTap)
             .padding(4.dp).size(arrowSize),
     ) {
         val u = size.width / 14f

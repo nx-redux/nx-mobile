@@ -344,7 +344,7 @@ internal fun NxValueText(text: String, size: TextUnit, color: Color, modifier: M
 internal fun NxPickerValue(text: String, size: TextUnit, onLongPress: (() -> Unit)? = null, onClick: (() -> Unit)?) {
     val colors = LocalNxColors.current
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).nxTapOrHold(onClick, onLongPress).padding(vertical = PickerTapRoom),
+        Modifier.clip(RoundedCornerShape(8.dp)).nxPressOrHold(onClick, onLongPress).padding(vertical = PickerTapRoom),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NxValueText(text, size, colors.listText, Modifier.widthIn(max = 180.dp))
@@ -371,9 +371,10 @@ internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false,
     val onKnob = colors.onAccent
     val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
-        Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape)
-            .drawBehind { drawRect(lerp(offTrack, onTrack, at.value)) }
-            .nxTapOrHold(onClick, onLongPress).padding(3.dp),
+        Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape).nxPressOrHold(onClick, onLongPress)
+            // Its own round ends: pressed it is smaller than the clip round it, which would cut a plain rect's ends flat.
+            .drawBehind { drawRoundRect(lerp(offTrack, onTrack, at.value), cornerRadius = CornerRadius(size.height / 2f)) }
+            .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val knob = SwitchHeight - 6.dp
@@ -492,7 +493,7 @@ internal fun NxInfoIcon(textSize: TextUnit, onClick: (() -> Unit)?) {
     val disc = with(LocalDensity.current) { (textSize * 1.25f).toDp() }
     // The padding widens the tap target past the small disc.
     Box(
-        Modifier.clip(CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 6.dp, vertical = 2.dp),
+        Modifier.clip(CircleShape).nxPressOrHold(onClick, null).padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(disc).border(1.5.dp, colors.hint, CircleShape), contentAlignment = Alignment.Center) {
@@ -523,7 +524,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     ) {
         Column(
             Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
+                .swallowTaps()   // taps inside stay inside
                 .padding(8.dp),
         ) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(vertical = 12.dp)) {

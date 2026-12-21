@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,7 +75,7 @@ internal val LocalCaptionTap = compositionLocalOf<State<(() -> Unit)?>?> { null 
 @Composable
 internal fun Modifier.captionTap(): Modifier {
     val tap = LocalCaptionTap.current?.value ?: return this
-    return clickable(remember { MutableInteractionSource() }, indication = null, onClick = tap)
+    return nxPlainTap(onTap = tap)
 }
 
 /**

@@ -4,8 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -51,6 +50,8 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxPillButton
+import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.gridStep
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -180,10 +181,11 @@ private fun KidsAppTile(tile: KidsTile, lit: Boolean, onTap: () -> Unit) {
     val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.15f, textAlign = TextAlign.Center)
     val iconMod = Modifier.size(KIDS_ICON.dp)
     // Every tile as tall as a two-line name's; its icon and name centred in it, so a one-line name sits mid-tile too.
+    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     Box(
-        Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-            .then(if (lit) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
+        Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).clip(shape)
+            .nxPress(onTap)
+            .then(if (lit) Modifier.background(nxHighlight(), shape) else Modifier.tilePlate(colors.background, colors.inkEdge))
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -204,15 +206,14 @@ private fun KidsAppTile(tile: KidsTile, lit: Boolean, onTap: () -> Unit) {
 /** The parent's way in: a lock and the word "Parent" in a pill, lit when the d-pad is on it. */
 @Composable
 private fun KidsLockButton(lit: Boolean, onTap: () -> Unit, modifier: Modifier) {
-    val colors = LocalNxColors.current
-    val content = if (lit) colors.onAccent else colors.hint
-    Row(
-        modifier.clip(RoundedCornerShape(50)).nxPress(onTap).then(if (lit) Modifier.background(nxHighlight()) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(painterResource(Res.drawable.menu_icon_lock), contentDescription = "Parent", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(content))
-        Spacer(Modifier.width(6.dp))
-        Text("Parent", color = content, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-    }
+    NxPillButton(
+        "Parent", NxPillWeight.QUIET, modifier, lit = lit, padding = KidsLockPad, restInk = LocalNxColors.current.hint,
+        leading = { ink ->
+            Image(painterResource(Res.drawable.menu_icon_lock), contentDescription = "Parent", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(ink))
+            Spacer(Modifier.width(6.dp))
+        },
+        onClick = onTap,
+    )
 }
+
+private val KidsLockPad = PaddingValues(horizontal = 12.dp, vertical = 8.dp)

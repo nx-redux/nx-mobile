@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -296,7 +295,7 @@ private fun InGameMenuContent(
         Modifier
             .fillMaxSize()
             .background(if (opaque) LocalNxColors.current.background else LocalNxColors.current.scrimMenuWash)
-            .pointerInput(Unit) { detectTapGestures { /* swallow */ } }
+            .swallowTaps()
             // The wash covers the camera cutout; the cutout above and below pads the content, the side one is in the
             // page inset ([nxPageInset]).
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Vertical)),
@@ -802,7 +801,7 @@ private fun AdjustContent(
         Column(
             Modifier.fillMaxWidth()
                 .background(LocalNxColors.current.scrimAdjust)
-                .pointerInput(Unit) { detectTapGestures { /* swallow */ } },
+                .swallowTaps(),
         ) {
             // The label on the page inset ([nxPageInset]), its pill [MenuPillPadding] outside it; the bar ends as far in.
             Box(
@@ -864,7 +863,7 @@ internal fun adjustHintButton(hint: NxButton): NxButton? = when (hint) {
 @Composable
 private fun AdjustArrow(text: String, size: TextUnit, color: Color, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxHeight().clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxHeight().nxPress(onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -15,8 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,6 +104,7 @@ import com.nxredux.mobile.ui.nx.nxKeepRoom
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
 
 /** The room above the panel's tab row and under its hints. */
@@ -497,7 +496,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     val shown = remember { Animatable(artPictureFadeStart(image != null)) }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, tween(ART_PICTURE_FADE_MS, easing = LinearEasing)) }
-    Column(modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)) {
+    Column(modifier.fillMaxWidth().nxPlainTap(onTap = onTap)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(colors.pictureGround)
                 .border(if (lit) 3.dp else 1.dp, if (lit) colors.accent else colors.inkEdge, shape),
@@ -624,7 +623,7 @@ private fun SourceRow(g: GamePick, onHint: (NxButton) -> Unit) {
                 Text(
                     artSourceName(s).uppercase(), color = if (i == at) colors.listText else colors.inkDim, fontFamily = font,
                     fontSize = nxModalSmall(), fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) {
+                    modifier = Modifier.nxPlainTap {
                         // Each step moves the list one source over at once, so the presses land where the tap was.
                         if (at >= 0 && i != at) repeat(abs(i - at)) { onHint(if (i > at) NxButton.R1 else NxButton.L1) }
                     },
