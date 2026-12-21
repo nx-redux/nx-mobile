@@ -181,9 +181,7 @@ internal class InGameMenuSettings(private val menu: MenuCore) {
 
     /** Open Options pages built again (the groups offered or not), keeping the selected row. */
     private fun rebuildOptions() {
-        state = state.copy(stack = state.stack.map { p ->
-            if (p.kind == PageKind.Options) menu.rebuilt(p, optionsPage()) else p
-        })
+        menu.rebuildPages { if (it == PageKind.Options) optionsPage() else null }
     }
 
     fun changeFrontend(key: String, delta: Int): MenuEffect? {

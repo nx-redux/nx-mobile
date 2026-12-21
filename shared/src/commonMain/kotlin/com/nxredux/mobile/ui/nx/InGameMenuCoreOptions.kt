@@ -8,9 +8,7 @@ import com.nxredux.mobile.ui.nx.InGameMenuModel.Companion.NO_LIVE_OPTIONS
 /** The in-game menu's Emulator page and its categories ([InGameMenuModel] owns it): the core's own options, as the host reads them. */
 internal class InGameMenuCoreOptions(private val menu: MenuCore) {
 
-    private var state: MenuState
-        get() = menu.state
-        set(value) { menu.state = value }
+    private val state: MenuState get() = menu.state
 
     var options: List<CoreOption> = emptyList()
         private set
@@ -36,13 +34,13 @@ internal class InGameMenuCoreOptions(private val menu: MenuCore) {
     /** Refreshes option pages after values or visibility changed, keeping selections in range. */
     fun updateOptions(all: List<CoreOption>) {
         options = all
-        state = state.copy(stack = state.stack.map { p ->
-            when (val k = p.kind) {
-                PageKind.CoreOptions -> menu.rebuilt(p, coreOptionsPage())
-                is PageKind.Category -> menu.rebuilt(p, categoryPage(k.key))
-                else -> p
+        menu.rebuildPages { kind ->
+            when (kind) {
+                PageKind.CoreOptions -> coreOptionsPage()
+                is PageKind.Category -> categoryPage(kind.key)
+                else -> null
             }
-        })
+        }
     }
 
     fun setCoreOption(option: CoreOption, value: String): MenuEffect {

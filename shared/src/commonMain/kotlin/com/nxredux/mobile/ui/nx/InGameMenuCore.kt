@@ -24,6 +24,8 @@ internal interface MenuCore {
     /** [new] with [old]'s title, keeping the selected row when it survives. */
     fun rebuilt(old: MenuPage, new: MenuPage): MenuPage
     fun message(title: String, text: String): MenuPage
+    /** Each open page [fresh] builds again takes that build's place ([rebuilt]); a page it gives null for stays as it is. */
+    fun rebuildPages(fresh: (PageKind) -> MenuPage?)
     /** The root page, Options and Controls built again, and the panel fixed. */
     fun refreshRoot()
     /** The Reset dialog pushed over the page shown. */

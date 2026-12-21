@@ -35,9 +35,7 @@ import com.nxredux.mobile.ui.nx.InGameMenuModel.Companion.TOUCH_KEY_PREFIX
  */
 internal class InGameMenuBindings(private val menu: MenuCore) {
 
-    private var state: MenuState
-        get() = menu.state
-        set(value) { menu.state = value }
+    private val state: MenuState get() = menu.state
 
     // Options → Controls → Shortcuts ([setShortcuts]): Controls → Shortcuts, this console's or game's overrides over it, the
     // console's hotkeys (they win: a row on one is Unavailable, press to bind refuses one), whether the core rewinds.
@@ -239,13 +237,13 @@ internal class InGameMenuBindings(private val menu: MenuCore) {
         listOf<ShortcutAction?>(null) + ShortcutAction.entries.filter { (shortcutRewind || !it.rewind) && (shortcutStates || !it.saveState) && it.touch }
 
     private fun refreshShortcutsPage() {
-        state = state.copy(stack = state.stack.map { p ->
-            when (p.kind) {
-                PageKind.Shortcuts -> menu.rebuilt(p, shortcutsPage())
-                PageKind.Turbo -> menu.rebuilt(p, turboPage())
-                else -> p
+        menu.rebuildPages { kind ->
+            when (kind) {
+                PageKind.Shortcuts -> shortcutsPage()
+                PageKind.Turbo -> turboPage()
+                else -> null
             }
-        })
+        }
     }
 
     private fun effectiveShortcuts() = Shortcuts.effective(shortcutBase, shortcutOverrides, shortcutClaimed, shortcutRewind, shortcutMic, shortcutStates)
@@ -345,7 +343,7 @@ internal class InGameMenuBindings(private val menu: MenuCore) {
     private fun mapRows() = ButtonMapRows.rowsFor(mapTag(), mapWiiPad, mapNewControls)
 
     private fun refreshButtonMappingPage() {
-        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.ButtonMapping) menu.rebuilt(p, buttonMappingPage()) else p })
+        menu.rebuildPages { if (it == PageKind.ButtonMapping) buttonMappingPage() else null }
     }
 
     /**

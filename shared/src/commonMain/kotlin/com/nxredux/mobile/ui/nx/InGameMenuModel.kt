@@ -55,6 +55,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         override fun push(page: MenuPage) = this@InGameMenuModel.push(page)
         override fun popTo(kind: PageKind) = this@InGameMenuModel.popTo(kind)
         override fun rebuilt(old: MenuPage, new: MenuPage): MenuPage = this@InGameMenuModel.rebuilt(old, new)
+        override fun rebuildPages(fresh: (PageKind) -> MenuPage?) {
+            state = state.copy(stack = state.stack.map { p -> fresh(p.kind)?.let { rebuilt(p, it) } ?: p })
+        }
         override fun message(title: String, text: String): MenuPage = this@InGameMenuModel.message(title, text)
         override fun refreshRoot() = this@InGameMenuModel.refreshRoot()
         override fun askReset() = session.askReset()
