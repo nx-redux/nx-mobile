@@ -523,6 +523,25 @@ or behave differently. On the Nova (2026-12-21, shrunk perf build, before the la
 - [ ] Two-screen Home: the top screen's background art still fetches quietly while browsing; a BIOS import from
       `Bios/<tag>` still copies.
 
+## Pad skin drawn from one description in the game, the menu and the editor (chore/ui-pad-skin-one-drawing): checks owed
+
+The game's skin view and the menu's canvas walk one list of draws (`skinDrawPlan`), worked out once per layout. The game
+must look as before, pixel for pixel. In the menu and the Adjust buttons editor two things follow the game now: a
+stick's knob is drawn over everything else, and an icon on a cap (MENU, START, SELECT...) sits on the game's pixels (at
+most 1 px wider or taller than before). Unit-tested only; not run on a device.
+
+- [ ] A game with the skin, upright and sideways, against a build of `main`: the board, the screen's rounded corners,
+      every button, the words on the caps and the labels, pixel for pixel; each button held (its shade); the stick
+      pushed each way (the knob follows, over L3 / R3 on a tablet sideways), let go (back at rest).
+- [ ] A DS game on a fold's cover or a tablet upright: the two screens' holes and the black beside the touch screen; on
+      a phone the one hole. A flat fold board: no seam where the hinge row was.
+- [ ] Pad skin Off: the bare buttons over the game, their knobs, the touch shortcut pills.
+- [ ] The in-game menu open in a skin, the strip's shortcuts set and unset, the stick / d-pad swap, a rotation and a
+      fold: each redraws at once (nothing stale from the layout before).
+- [ ] The main menu's pad against `main`: the same but for the icons on the caps (1 px at most); each button held.
+- [ ] Adjust buttons (in a game and from Settings) on a console with sticks: the knobs centred in their rings, on top;
+      the skin as the game draws it.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
