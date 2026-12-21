@@ -15,7 +15,6 @@ void onTop(void);
 void onBottom(void);
 void frameEnd(void);
 
-void rect(float x, float y, float w, float h, Color c);
 // A filled rectangle with round corners (radius r; h = 2r makes a pill).
 void roundRect(float x, float y, float w, float h, float r, Color c);
 // Text with its top at y; returns its width.
