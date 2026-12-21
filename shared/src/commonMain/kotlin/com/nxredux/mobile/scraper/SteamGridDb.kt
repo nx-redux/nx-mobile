@@ -190,7 +190,7 @@ class SteamGridDbSource(
     private val answers = JobAnswers()
 
     override suspend fun startJob() { pendingStop.clear(); answers.clear() }
-    override suspend fun endJob() { answers.clear() }
+    override suspend fun endJob() { pendingStop.clear(); answers.clear() }
 
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> = findAnswered(ref, wanted).hits
 

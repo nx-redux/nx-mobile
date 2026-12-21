@@ -119,6 +119,19 @@ class SteamGridDbTest {
         assertTrue(r.src.find(tetris, setOf(ArtSlot.LANDSCAPE)).isNotEmpty())
     }
 
+    // A browse fetch ends its job and never starts one: the stop held for "the next call" must end with the job, or
+    // every later fetch stops before asking.
+    @Test fun aHeldStopEndsWithTheJob() = runTest {
+        val r = Rig()
+        r.http.on("dimensions=920x430", HttpResult(429, null))
+        r.http.on("search/autocomplete/", Scrape.json(SgdbFixtures.autocomplete))
+        r.http.on("grids/game/", Scrape.json(SgdbFixtures.grids))
+        assertTrue(r.src.find(tetris, setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE)).isNotEmpty())   // the stop is held
+        r.src.endJob()
+        r.http.set("dimensions=920x430", Scrape.json(SgdbFixtures.grids))
+        assertTrue(r.src.find(tetris, setOf(ArtSlot.LANDSCAPE)).isNotEmpty())
+    }
+
     @Test fun matchPrefersVerified() {
         val games = Sgdb.parseGames(SgdbFixtures.autocomplete)
         assertEquals(listOf(5246, 5247, 17), games.map { it.id })
