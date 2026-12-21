@@ -45,12 +45,14 @@ jstring newSafeJString(JNIEnv* env, const char* s) {
 
 jobjectArray newSafeJStringArray(JNIEnv* env, const std::vector<std::string>& values) {
     jclass stringClass = env->FindClass("java/lang/String");
+    if (stringClass == nullptr) return nullptr;
     jobjectArray result = env->NewObjectArray((jsize) values.size(), stringClass, nullptr);
+    env->DeleteLocalRef(stringClass);
+    if (result == nullptr) return nullptr;
     for (size_t i = 0; i < values.size(); i++) {
         jstring value = newSafeJString(env, values[i]);
         env->SetObjectArrayElement(result, (jsize) i, value);
         env->DeleteLocalRef(value);
     }
-    env->DeleteLocalRef(stringClass);
     return result;
 }

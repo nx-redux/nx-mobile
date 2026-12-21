@@ -539,15 +539,18 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ch
     auto read = AchievementsHash::chdSectors((int) fd, wanted, &ok);
     if (!ok) return nullptr;
     jclass bytes = env->FindClass("[B");
+    if (bytes == nullptr) return nullptr;
     jobjectArray result = env->NewObjectArray((jsize) read.size(), bytes, nullptr);
+    env->DeleteLocalRef(bytes);
+    if (result == nullptr) return nullptr;
     for (size_t i = 0; i < read.size(); i++) {
         if (read[i].empty()) continue;
         jbyteArray b = env->NewByteArray((jsize) read[i].size());
+        if (b == nullptr) return nullptr;
         env->SetByteArrayRegion(b, 0, (jsize) read[i].size(), reinterpret_cast<const jbyte*>(read[i].data()));
         env->SetObjectArrayElement(result, (jsize) i, b);
         env->DeleteLocalRef(b);
     }
-    env->DeleteLocalRef(bytes);
     return result;
 }
 
@@ -1128,6 +1131,7 @@ JNIEXPORT jintArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getVi
         flat.insert(flat.end(), { (jint) v.x, (jint) v.y, (jint) v.width, (jint) v.height, (jint) v.screen, (jint) v.eye });
     }
     jintArray result = env->NewIntArray((jsize) flat.size());
+    if (result == nullptr) return nullptr;
     env->SetIntArrayRegion(result, 0, (jsize) flat.size(), flat.data());
     return result;
 }
@@ -1727,11 +1731,7 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
     jclass obj
 ) {
     auto identity = LibretroDroid::getInstance().getCoreIdentity();
-    jobjectArray result = env->NewObjectArray(2, env->FindClass("java/lang/String"), nullptr);
-    if (result == nullptr) return nullptr;
-    env->SetObjectArrayElement(result, 0, newSafeJString(env, identity.first));   // a core's text: never straight to NewStringUTF
-    env->SetObjectArrayElement(result, 1, newSafeJString(env, identity.second));
-    return result;
+    return newSafeJStringArray(env, { identity.first, identity.second });   // a core's text: never straight to NewStringUTF
 }
 
 JNIEXPORT jfloatArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getGameGeometry(
@@ -1740,6 +1740,7 @@ JNIEXPORT jfloatArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_get
 ) {
     auto geometry = LibretroDroid::getInstance().getGameGeometry();
     jfloatArray result = env->NewFloatArray(geometry.size());
+    if (result == nullptr) return nullptr;
     env->SetFloatArrayRegion(result, 0, geometry.size(), geometry.data());
     return result;
 }
