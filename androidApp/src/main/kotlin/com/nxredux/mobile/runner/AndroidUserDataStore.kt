@@ -55,26 +55,29 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     override suspend fun writeBadges(choices: Map<String, String>): Boolean = writeText(NxPaths.BADGES, "badges") { GameBadges.render(choices) }
 
     private suspend fun <T> readList(path: String, parse: (String) -> List<T>): List<T> = withContext(Dispatchers.IO) {
-        val file = File(root, path)
+        var file: File? = null
         try {
+            file = File(root, path)
             val list = file.takeIf { it.exists() }?.readText()?.let(parse) ?: emptyList()
             unread -= file
             list
         } catch (e: Exception) {
             NxLog.w("UserData", "reading $path failed", e)
-            unread += file
+            file?.let { unread += it }
             emptyList()
         }
     }
 
     private suspend fun writeText(path: String, what: String, render: () -> String): Boolean = withContext(Dispatchers.IO) {
-        val file = File(root, path)
-        if (file in unread) {
-            NxLog.w("UserData", "$what not written: the file could not be read")
-            return@withContext false
-        }
-        runCatching { file.writeAtomically(render().encodeToByteArray()); true }
-            .onFailure { NxLog.e("UserData", "writing $what failed", it) }.getOrDefault(false)
+        runCatching {
+            val file = File(root, path)
+            if (file in unread) {
+                NxLog.w("UserData", "$what not written: the file could not be read")
+                return@runCatching false
+            }
+            file.writeAtomically(render().encodeToByteArray())
+            true
+        }.onFailure { NxLog.e("UserData", "writing $what failed", it) }.getOrDefault(false)
     }
 
     override suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo = withContext(Dispatchers.IO) {
