@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
@@ -46,6 +47,8 @@ fun NxCarouselStack(
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
     val window = LocalWindowSize.current
+    // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose an item.
+    val focusedNow = remember(rowFocused) { derivedStateOf(rowFocused) }
     // The geometry is laid out for the left and mirrored for the right: the deeper side's inset, so it clears the camera either way.
     val inset = nxPageInset().let { maxOf(it.start, it.end).value }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -76,7 +79,7 @@ fun NxCarouselStack(
                 val override = itemOverride?.invoke(i)
                 if (override != null) override()
                 else {
-                    val focused = rowFocused()
+                    val focused = focusedNow.value
                     CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, focused)) {
                         NxMenuTile(
                             tiles[i], lit = selected && focused, caption = false,

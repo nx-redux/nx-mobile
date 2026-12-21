@@ -689,7 +689,8 @@ fun NxBackdrop(
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
     // The side boxes' greying, by Appearance → Unselected art.
-    val focused = rowFocused()
+    // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose this.
+    val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
     val grey = unselectedGreys(LocalUnselectedArt.current, focused)
     val focus = nxLitness(focused)
     BoxWithConstraints(modifier.fillMaxSize()) {

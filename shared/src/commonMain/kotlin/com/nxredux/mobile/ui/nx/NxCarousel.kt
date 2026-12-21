@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,9 @@ fun NxCarousel(
     // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
-    CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, rowFocused())) {
+    // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose this.
+    val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
+    CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, focused)) {
         GameListCarousel(tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge, modifier, layoutKey, drained, cardAspect, itemOverride, rowFocused)
     }
 }
