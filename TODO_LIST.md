@@ -23,6 +23,19 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
 - [ ] Docs (nx-redux-docs): none needed for motion; release note ("smoother menus: fades, a faster game open, swipes
       that follow the finger").
 
+## Device Sync and list-file safety (fix/sync-save-safety): checks owed
+
+An empty handheld save no longer replaces the phone's; a failed ROM listing lets the saves sync first; a finished sync
+stays Done when a DONE repeat cannot be sent; recents, pins and hidden games are not rewritten after a failed read; the
+scan checks a disc playlist's name is still free right before writing. Unit-tested; nothing run against a handheld.
+
+- [ ] Handheld: put a 0-byte, newer `<game>.sav` in its `Saves/<TAG>`, sync: the phone's save still loads and Done
+      shows "1 empty save on the handheld was not copied: this phone's save is kept."; a real newer save still folds.
+- [ ] Sync with ROMs on against a handheld whose ROM listing fails: the saves move (progress reads n/9), then the ROM
+      failure page shows. A handheld without ROM sync reads "The handheld can't sync ROMs."
+- [ ] Several cable syncs to a handheld end on Done, never "The network was lost."
+- [ ] Release note (the empty-save guard).
+
 ## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
 
 C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
