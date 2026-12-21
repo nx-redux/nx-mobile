@@ -552,7 +552,10 @@ internal class SaveSession(
                     val bytes = host.speed.aroundState { view.serializeState() }
                     check(bytes.isNotEmpty()) { "core returned no state" }
                     ss.writeState(slot, bytes)
-                    if (bmp != null) ss.writeThumb(slot, bmp)
+                    // The state is saved either way; without its picture the slot shows none, not the state before's.
+                    val drawn = bmp != null && runCatching { ss.writeThumb(slot, bmp) }
+                        .onFailure { NxLog.w(TAG_LOG, "slot $slot saved without its picture", it) }.isSuccess
+                    if (!drawn) ss.thumbFile(slot).delete()
                 }.isSuccess
                 withContext(Dispatchers.Main) {
                     if (ok) { lastSlotCache = slot; refreshSlots(); host.toast("Saved to slot $slot") } else host.toast("Save failed")
