@@ -39,6 +39,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import com.nxredux.mobile.ui.PanelShoulders
+import com.nxredux.mobile.ui.panelShoulders
 
 /** The panel's base share of the page's width: 60% of a portrait screen (the list shows beside it), under half a landscape one. */
 private const val PANEL_SHARE_PORTRAIT = 0.6f
@@ -106,6 +114,54 @@ fun SlidePanel(
             }
         }
     }
+}
+
+/**
+ * [SlidePanel] shown while [value] is set, its [content] given the last value so the panel slides out with what it
+ * showed after its host has dropped it.
+ */
+@Composable
+fun <T : Any> SlidePanel(
+    value: T?, onDismiss: () -> Unit, fullWidth: Boolean = false,
+    content: @Composable ColumnScope.(T) -> Unit,
+) {
+    var last by remember { mutableStateOf(value) }
+    if (value != null) last = value
+    SlidePanel(value != null, onDismiss, fullWidth) { last?.let { content(it) } }
+}
+
+/** The L1 and R1 glyphs a panel's tab row ends with, [size] high in [tint]: a controller's, else the on-screen pad's cap names. */
+@Composable
+internal fun PanelShoulderGlyphs(shoulders: PanelShoulders, size: Dp, tint: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
+        if (shoulders == PanelShoulders.CONTROLLER) {
+            NxButtonGlyph(NxButton.L1, size, tint = tint)
+            NxButtonGlyph(NxButton.R1, size, tint = tint)
+        } else {
+            NxBadgeGlyph("L", size, tint = tint)
+            NxBadgeGlyph("R", size, tint = tint)
+        }
+    }
+}
+
+/** L1/R1 (or skin L/R) shoulder glyphs for right-edge panel tab rows when [room] allows them. */
+@Composable
+internal fun DrawerShoulderHints(room: Dp) {
+    val glyph = HINT_GLYPH_SIZE
+    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
+    if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) PanelShoulderGlyphs(shoulders, glyph, LocalNxColors.current.inkDim)
+}
+
+/** The gap between a tab row's L1 and R1 glyphs. */
+private val SHOULDER_GAP = 6.dp
+
+/** A panel's one line in place of its content (nothing found, still loading): small, grey, centred. */
+@Composable
+internal fun SlidePanelMessage(text: String) {
+    Text(
+        text, Modifier.padding(horizontal = 24.dp), color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current,
+        fontSize = nxModalSmall(), textAlign = TextAlign.Center,
+    )
 }
 
 /**

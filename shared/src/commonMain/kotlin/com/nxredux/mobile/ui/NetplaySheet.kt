@@ -17,10 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -82,8 +78,6 @@ fun NetplaySheet(
     onConnection: (NetplayLink) -> Unit = {}, onEmulator: (Int) -> Unit = {},
     scrollSteps: Flow<Int>? = null,
 ) {
-    var last by remember { mutableStateOf(page) }
-    if (page != null) last = page
     val onDismiss: () -> Unit = {
         when (page) {
             is NetplayPage.Hosting, is NetplayPage.Progress -> Unit
@@ -92,17 +86,15 @@ fun NetplaySheet(
             null -> Unit
         }
     }
-    SlidePanel(visible = page != null, onDismiss = onDismiss) {
-        last?.let { p ->
-            NetplayDrawerBody(
-                p,
-                onButton = { if (page != null) onButton(it) },
-                onSelect = { if (page != null) onSelect(it) },
-                onConnection = { if (page != null) onConnection(it) },
-                onEmulator = { if (page != null) onEmulator(it) },
-                scrollSteps = scrollSteps,
-            )
-        }
+    SlidePanel(page, onDismiss) { p ->
+        NetplayDrawerBody(
+            p,
+            onButton = { if (page != null) onButton(it) },
+            onSelect = { if (page != null) onSelect(it) },
+            onConnection = { if (page != null) onConnection(it) },
+            onEmulator = { if (page != null) onEmulator(it) },
+            scrollSteps = scrollSteps,
+        )
     }
 }
 

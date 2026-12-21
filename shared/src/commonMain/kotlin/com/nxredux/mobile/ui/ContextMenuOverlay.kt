@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +25,7 @@ import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.pinned
+import com.nxredux.mobile.ui.nx.DrawerShoulderHints
 
 private val DRAWER_ROW = 34.dp
 private val DRAWER_WORD_SIZE = 20.sp
@@ -66,11 +64,7 @@ fun ContextMenuOverlay(
         is MenuPrompt.NewCollection -> { NxTextPrompt("New collection name", p.draft, onDraft, onConfirm = { onButton(NxButton.A) }, onCancel = { onButton(NxButton.B) }, buttonFocus = menu.promptFocus); return }
         null -> Unit
     }
-    var last by remember { mutableStateOf(menu) }
-    if (menu != null) last = menu
-    SlidePanel(visible = menu != null, onDismiss = { onButton(NxButton.B) }) {
-        last?.let { m -> ContextDrawerBody(m, onSelect, onOpen) }
-    }
+    SlidePanel(menu, onDismiss = { onButton(NxButton.B) }) { m -> ContextDrawerBody(m, onSelect, onOpen) }
 }
 
 @Composable

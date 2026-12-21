@@ -1,14 +1,11 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,23 +22,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import com.nxredux.mobile.ui.nx.AchievementDetail
-import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
-import com.nxredux.mobile.ui.nx.LocalControllerConnected
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.LocalPadBelow
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxBadgeGlyph
-import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxRichList
 import com.nxredux.mobile.ui.nx.NxRichThumbGap
 import com.nxredux.mobile.ui.nx.NxTextSizes
@@ -72,6 +63,8 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import com.nxredux.mobile.ui.nx.boxDropShadow
 import coil3.size.Size as CoilSize
+import com.nxredux.mobile.ui.nx.DrawerShoulderHints
+import com.nxredux.mobile.ui.nx.SlidePanelMessage
 
 /** The room above the panel's header and under its list. */
 private val PANEL_EDGE = SLIDE_PANEL_EDGE
@@ -82,9 +75,6 @@ private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
 /** The synopsis' size and line height on the Details tab. */
 private val SYNOPSIS_SIZE = 14.sp
 private val SYNOPSIS_LINE_HEIGHT = 20.sp
-
-/** The gap between the tab row's L1 and R1 glyphs. */
-private val SHOULDER_GAP = 6.dp
 
 /**
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
@@ -102,12 +92,7 @@ fun RaPanelOverlay(
     panel: RaPanel?, onRow: (Int) -> Unit, onButton: (NxButton) -> Unit,
     onTab: (PanelTab) -> Unit = {}, scroll: Flow<PanelScroll> = emptyFlow(),
 ) {
-    // The last panel shown, so it slides out with its content after it closed.
-    var last by remember { mutableStateOf(panel) }
-    if (panel != null) last = panel
-    SlidePanel(panel != null, onDismiss = { onButton(NxButton.X) }) {
-        last?.let { p -> RaPanelBody(p, onRow, onTab, scroll) }
-    }
+    SlidePanel(panel, onDismiss = { onButton(NxButton.X) }) { p -> RaPanelBody(p, onRow, onTab, scroll) }
 }
 
 @Composable
@@ -159,25 +144,6 @@ private fun PanelTabRow(p: RaPanel, tabs: List<PanelTab>, tab: PanelTab, onTab: 
         gutter = PANEL_GUTTER, notes = tabs.map { if (it == PanelTab.ACHIEVEMENTS) p.progress else null },
         hints = { room -> DrawerShoulderHints(room) },
     )
-}
-
-/** L1/R1 (or skin L/R) shoulder glyphs for right-edge panel tab rows when [room] allows them. */
-@Composable
-internal fun DrawerShoulderHints(room: androidx.compose.ui.unit.Dp) {
-    val colors = LocalNxColors.current
-    val glyph = HINT_GLYPH_SIZE
-    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
-    if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) {
-        Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
-            if (shoulders == PanelShoulders.CONTROLLER) {
-                NxButtonGlyph(NxButton.L1, glyph, tint = colors.inkDim)
-                NxButtonGlyph(NxButton.R1, glyph, tint = colors.inkDim)
-            } else {
-                NxBadgeGlyph("L", glyph, tint = colors.inkDim)
-                NxBadgeGlyph("R", glyph, tint = colors.inkDim)
-            }
-        }
-    }
 }
 
 /** The panel's text scroll, stepped by its UP / DOWN presses ([scroll]). */
@@ -344,14 +310,5 @@ private fun ContentMessage(p: RaPanel) {
         RaPanelContent.Unreadable -> "Couldn't read this game's file to identify it."
         is RaPanelContent.Game -> noAchievements
     }
-    PanelMessage(text)
-}
-
-@Composable
-private fun PanelMessage(text: String) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
-    }
+    SlidePanelMessage(text)
 }
