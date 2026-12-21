@@ -231,8 +231,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         /** Kids Mode's "Games close in 10 minutes" toast stays this long. */
         private const val KIDS_WARNING_MS = 6000L
         private const val DOWNLOAD_PLAY_HOST_GONE_MS = 4_000L   // a host restarting its wireless between menus is back within this
-        /** After the core text box's Cancel: the game's keyboard is still waiting. */
-        private const val CORE_TEXT_CANCELLED = "The game's keyboard is still open. Start on the pad answers with the account's name."
         /** The failure dialog's title unless a caller names another. */
         internal const val START_FAILED = "Could not start the game"
         /** [onCoreHung]: between the hung game's finish and the process kill. */
@@ -1414,129 +1412,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             if (driverMarker.abandon()) thread(name = "gpu-marker-clear") { driverMarker.clear() }
         }
         rumbles.forEach { it.release() }
-        // A controller's A only focuses the button (Android clicks on ENTER): A, B and BACK leave ([releaseKeyListener]).
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("Back") { _, _ -> finish() }
-            .setOnKeyListener(releaseKeyListener(back = true) { dialog, _ -> dialog.dismiss(); finish() })
-            .show()
-            .also { dialog ->
-                // Android 16+ (targetSdk 36) sends Back to the dialog's callbacks, not its key listener: leave the same way.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) dialog.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-                ) { dialog.dismiss(); finish() }
-            }
+        dialogs.showFailure(title, message)
     }
 
-    /**
-     * A dialog's controller keys: A or B (and BACK with [back]) act on release, given the button (null for BACK). A
-     * release needs its press here first, so a button held from the game as the dialog opens does not act unseen.
-     */
-    private fun releaseKeyListener(back: Boolean, onRelease: (DialogInterface, NxButton?) -> Unit): DialogInterface.OnKeyListener {
-        var pressed = -1
-        return DialogInterface.OnKeyListener { dialog, keyCode, event ->
-            val button = PadKeymap.buttonFor(keyCode).takeIf { it == NxButton.A || it == NxButton.B }
-            if (button == null && !(back && keyCode == KeyEvent.KEYCODE_BACK)) return@OnKeyListener false
-            when (event.action) {
-                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) pressed = keyCode
-                KeyEvent.ACTION_UP -> if (pressed == keyCode) onRelease(dialog, button)
-            }
-            true
-        }
-    }
-
-    /** A one-button notice the launch waits on; false when it was not shown. A controller's A or B leaves ([releaseKeyListener]). */
-    suspend fun confirmNotice(message: String): Boolean {
-        if (isFinishing || isDestroyed) return false
-        val answered = CompletableDeferred<Unit>()
-        val dialog = AlertDialog.Builder(this)
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("OK") { _, _ -> answered.complete(Unit) }
-            .setOnKeyListener(releaseKeyListener(back = true) { dialog, _ -> dialog.dismiss(); answered.complete(Unit) })
-            .setOnDismissListener { answered.complete(Unit) }
-            .show()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) dialog.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-        ) { dialog.dismiss() }
-        try { answered.await() } finally { if (dialog.isShowing) dialog.dismiss() }
-        return true
-    }
-
-    /** The core's text entry open now (its box may be down, after Cancel); null: none. */
-    private var coreTextInput: GLRetroView.TextInput? = null
-    private var coreTextBox: AlertDialog? = null
-    /** The notice after the box's Cancel; -1: none up. */
-    private var coreTextNotice = -1L
-
-    /** The core's text entry opened or closed: its box comes up, or goes with it (answered elsewhere, as by Start). */
-    fun onCoreTextInput(t: GLRetroView.TextInput) {
-        coreTextInput = t.takeIf { it.open }
-        coreTextBox?.let { coreTextBox = null; it.dismiss() }
-        dropCoreTextNotice()
-        if (t.open) showCoreTextBox(t)
-    }
-
-    private fun dropCoreTextNotice() {
-        if (coreTextNotice >= 0) input.onNoticeDismiss(coreTextNotice)
-        coreTextNotice = -1L
-    }
-
-    /**
-     * The text box for the core's open entry: OK types the answer into the core ([CoreTextInput]: the account's name with
-     * nothing typed); Cancel leaves the game's keyboard open, its Start still answering, with a notice to bring the box
-     * back. A controller's A answers OK and B cancels ([releaseKeyListener]).
-     */
-    private fun showCoreTextBox(t: GLRetroView.TextInput) {
-        if (isFinishing || isDestroyed) return
-        val field = EditText(this).apply {
-            setSingleLine(true)
-            setText(t.text)
-            setSelection(text.length)
-            if (t.name.isNotEmpty()) hint = t.name
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            if (t.maxLength > 0) filters = arrayOf(InputFilter.LengthFilter(t.maxLength))
-        }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val frame = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(field) }
-        var settled = false
-        lateinit var dialog: AlertDialog
-        val answer = { ok: Boolean ->
-            if (!settled) {
-                settled = true
-                if (coreTextBox === dialog) coreTextBox = null
-                dialog.dismiss()
-                if (ok) {
-                    val keys = CoreTextInput.keys(t.text, CoreTextInput.answer(field.text.toString(), t.name, t.maxLength))
-                    retroView?.sendKeyboardKeys(keys.map { it.keycode }.toIntArray(), keys.map { it.character }.toIntArray())
-                } else {
-                    // Up until the keyboard is answered (Start in the game), the box is back, or it is closed.
-                    coreTextNotice = input.showNotice(CORE_TEXT_CANCELLED, NotificationQueue.UNTIL_CLOSED, "Type") {
-                        coreTextNotice = -1L
-                        coreTextInput?.takeIf { coreTextBox == null }?.let(::showCoreTextBox)
-                    }
-                }
-            }
-        }
-        field.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_DONE).also { if (it) answer(true) } }
-        dialog = AlertDialog.Builder(this)
-            .setTitle("Keyboard")
-            .setView(frame)
-            .setPositiveButton("OK") { _, _ -> answer(true) }
-            .setNegativeButton("Cancel") { _, _ -> answer(false) }
-            .setOnCancelListener { answer(false) }
-            .setOnKeyListener(releaseKeyListener(back = false) { _, button -> answer(button == NxButton.A) })
-            .create()
-        dialog.setCanceledOnTouchOutside(false)
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        coreTextBox = dialog
-        // The box takes key focus mid-press (a game opens its keyboard on A's press): the release would not reach the core.
-        input.releaseAllGameInput()
-        dialog.show()
-        field.requestFocus()
-    }
+    private val dialogs = GameDialogs(this, input)
 
     /** Opens the game's content and companions, SAF documents or file refs. */
     private val refs by lazy { AndroidRefs(contentResolver) }
@@ -2564,7 +2443,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
 
         override fun fail(message: String, title: String) = game.fail(message, title)
-        override suspend fun confirmNotice(message: String) = game.confirmNotice(message)
+        override suspend fun confirmNotice(message: String) = game.dialogs.confirmNotice(message)
         override fun relaunchOnGles(record: Boolean, notice: String) = game.relaunchOnGles(record, notice)
         override fun relaunchOnSystemDriver() = game.relaunchOnSystemDriver()
         override fun clearDriverMarkerLater() = game.clearDriverMarkerLater()
@@ -2591,7 +2470,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             game.prepareAchievements(tag, romFileName, content, inner)
         override fun onAchievementEvent(e: RaEvent) = game.onAchievementEvent(e)
         override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.showCoreMessage(m)
-        override fun onCoreTextInput(t: GLRetroView.TextInput) = game.onCoreTextInput(t)
+        override fun onCoreTextInput(t: GLRetroView.TextInput) = game.dialogs.onCoreTextInput(t)
     }
 }
 
