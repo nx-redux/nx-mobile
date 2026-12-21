@@ -1,14 +1,13 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.NxPillLook
+import com.nxredux.mobile.ui.nx.NxPillShape
+import com.nxredux.mobile.ui.nx.nxPillGround
 import com.nxredux.mobile.ui.nx.nxPress
 
 /** The bar's button: ends the parent's access, back to what the schedule gives the kid. */
@@ -44,7 +46,7 @@ internal fun KidsParentBar(onClose: () -> Unit, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).nxPress(onClose).border(1.5.dp, ink, RoundedCornerShape(18.dp))
+            Modifier.heightIn(min = 36.dp).clip(NxPillShape).nxPress(onClose).nxPillGround(colors, NxPillLook.RINGED, BorderStroke(1.5.dp, ink))
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
