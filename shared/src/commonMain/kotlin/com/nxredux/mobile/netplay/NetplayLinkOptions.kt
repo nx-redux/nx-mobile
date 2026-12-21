@@ -3,9 +3,10 @@ package com.nxredux.mobile.netplay
 import com.nxredux.mobile.netplay.usb.UsbHello
 
 /**
- * The core options a link session gives its core before load, as the handheld sets them: nx-redux
+ * The core options a link session gives its core before load. GB and GBA as the handheld sets them: nx-redux
  * `gblink.c` (gambatte's link mode, port and the host's address as 12 digits) and `gbalink_mode.c` (gpSP's
- * `gpsp_serial` and mGBA's `mgba_link_mode` for the transport). Lockstep cores get none.
+ * `gpsp_serial` and mGBA's `mgba_link_mode` for the transport). Also the DS, 3DS and Dolphin rooms, PSP ad hoc and
+ * Cable Link's paired mGBA. Lockstep cores get none.
  */
 object NetplayLinkOptions {
     const val GPSP_SERIAL = "gpsp_serial"

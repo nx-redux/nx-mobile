@@ -5,7 +5,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 /**
  * Which tags have netplay and with which cores. The first core of a tag is the handheld pak's (nx-redux main), this
  * device's netplay default, which is also the tag's single-player core here (MD, SMS, GG, SG1000 and SEGACD: picodrive;
- * GPGX: genesis_plus_gx). GB, GBC, GBA, MGBA and 3DS are link sessions: no input lockstep, each player on their own save.
+ * GPGX: genesis_plus_gx). Link sessions ([link]) play no input lockstep: each player is on their own save.
  * GBA and MGBA run either core (gpSP and mGBA keep the same raw flash save, so either reads the other folder's); mGBA
  * leaves the USB cable only for a game with a Wi-Fi link mode ([wifiOk]). Core versions are never compared (not on the
  * wire). The `wl` arguments are the games' link mode tokens ([GbaWifiLink]); null when unknown or not sent. DC runs
@@ -164,8 +164,9 @@ object NetplayCores {
 }
 
 /**
- * A link session's backend: gambatte runs its own socket; gpSP and mGBA use the runner's GBA link; Azahar and melonDS DS host
- * or join their own multiplayer rooms, which carry the games' local wireless. Dolphin runs its own NetPlay match: one game
- * on both devices, the core owning the session ([NetplaySession.coreOwned]).
+ * A link session's backend: gambatte runs its own socket; gpSP and mGBA use the runner's GBA link; Azahar and melonDS
+ * DS host or join their own multiplayer rooms, which carry the games' local wireless; PPSSPP plays ad hoc through the
+ * runner's ad hoc server. Dolphin runs its own NetPlay match: one game on both devices, the core owning the session
+ * ([NetplaySession.coreOwned]).
  */
 enum class NetplayLinkKind { GBLINK, NETPACKET, N3DSLINK, NDSLINK, PSPLINK, DOLPHINLINK }

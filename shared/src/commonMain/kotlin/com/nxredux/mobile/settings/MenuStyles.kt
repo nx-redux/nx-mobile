@@ -35,8 +35,8 @@ object MenuStyles {
     const val DEFAULT_TAB_WORDS = true
 
     /**
-     * [category]'s default style: Grid for Tools and Apps (NX Redux CFG_DEFAULT_MENUSTYLE_TOOLS), Minimal for Home and
-     * Collections, Carousel for Consoles.
+     * [category]'s default style: Grid for Tools, Apps and Widgets (NX Redux CFG_DEFAULT_MENUSTYLE_TOOLS), Minimal for
+     * Home and Collections, Carousel for Consoles.
      */
     fun defaultStyleOf(category: MenuCategory): MenuStyle = when (category) {
         MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> MenuStyle.GRID

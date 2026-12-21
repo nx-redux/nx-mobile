@@ -33,7 +33,7 @@ sealed interface HostOutcome {
      * [mixed]: the two sides' caps named different GBA link cores and the games' modes allow a mixed link (each side then
      * runs the game's own mode); [peerWl]: the joiner's `wl=` (null: none sent); [peerName]: the joiner's name (null:
      * none traded); [pad]: the Sega Controller Type both sides play (the host's), null when either side sent none (both
-     * then play the old fixed pad, [com.nxredux.mobile.netplay.NetplayPads]).
+     * then play [com.nxredux.mobile.netplay.NetplayPads]' fixed pad).
      */
     data class Started(
         val core: String, val peer: String, val emptySaves: Boolean, val mixed: Boolean = false, val peerWl: String? = null,

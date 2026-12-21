@@ -8,13 +8,16 @@ package com.nxredux.mobile.options
 enum class OptionGroup(val label: String) {
     /** The picture: scaling, sharpness, overlay, offsets, the DS / 3DS / Wii screens, 3D resolution, Graphics API, Debug HUD. */
     DISPLAY("Display"),
-    /** The pad and the console's own controls: Sega pad type, portrait pad, landscape opacity, hiding the pad, 3DS, Wii and Wii U controls. */
+    /**
+     * The pad and the console's own controls: Sega pad type, landscape opacity, hiding the pad, 3DS, Wii and Wii U
+     * controls.
+     */
     CONTROLS("Controls"),
     /** How the game runs: fast forward, rewind (with their audio), Frame Skip, the PS2 BIOS. */
     GAMEPLAY("Gameplay"),
-    /** Playing with other devices: the DS, 3DS and PSP Local Wireless, each read when the game starts. */
+    /** Playing with other devices: DS, 3DS and PSP Local Wireless, Wii U Local Online. */
     MULTIPLAYER("Multiplayer"),
-    /** Sound: the resampler, the buffer, filling gaps. */
+    /** Sound: the resampler, the buffer, filling gaps, the mic button. */
     AUDIO("Audio");
 
     companion object {

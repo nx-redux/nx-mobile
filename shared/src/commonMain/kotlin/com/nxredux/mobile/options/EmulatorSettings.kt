@@ -12,7 +12,7 @@ import com.nxredux.mobile.runner.WiiController
 import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.Shortcuts
 
-/** A Console Settings row; [disabledNote] set: the row shows the note, dimmed, and takes no change. */
+/** A console row; [disabledNote] set: the row shows the note, dimmed, and takes no change. */
 data class ConsoleRow(val option: FrontendOption, val value: String, val disabledNote: String? = null)
 
 /** One emulator tag's settings as Emulator Settings / Game Settings show them. */
@@ -38,13 +38,17 @@ object EmulatorSettings {
      * console file ([CoreConfig.resolve]: one file, never both), over [defaults] (the descriptor's and any platform
      * ones), over the table's defaults. A stored value the table doesn't list is kept as an extra choice. The
      * descriptor's [CoreDescriptor.offlineHiddenOptions] and table keys in the frontend namespace never appear; console
-     * rows locked in the cfg are hidden, as on the in-game Console Settings page; the Mic button only on a game's page (a game's choice). [secondScreen] false (none connected) hides Bottom screen, its value kept. [vulkanFailed]: Vulkan failed for the
-     * core on this phone ([VulkanFallback]), noted on the Graphics API row. [screen]: the window's [ScreenClass] (null:
-     * unknown), which shapes the DS and 3DS layout rows ([ConsoleSettings.tableFor]); [wiiuWide] the Wii U's. [displayMax]: the biggest DS or 3DS 3D scale the display reaches (null:
-     * unknown), which shapes the 3D Resolution scales. [biosFiles]: the ".bin" names in the PS2 BIOS folder, the PS2 BIOS row's choices.
-     * [gpuDrivers]: the installed custom GPU drivers (null: the feature is unavailable, no GPU driver row). [gpuDriverResolved]:
-     * a custom driver will load for this page, so the Vulkan-failed note (about the system driver) is left off the Graphics API
-     * row. [autoVulkan]: Graphics API's Auto is Vulkan for this core on this phone; [mali]: its GPU is a Mali; [adreno]: an Adreno. [gpuDriverCrashNote]: put on the GPU driver row (its line and before its info, still editable), for a game whose driver crashed.
+     * rows locked in the cfg are hidden, as on the in-game Options pages; the Mic button only on a game's page (a
+     * game's choice). [secondScreen] false (none connected) hides Bottom screen, its value kept. [vulkanFailed]: Vulkan
+     * failed for the core on this phone ([VulkanFallback]), noted on the Graphics API row. [screen]: the window's
+     * [ScreenClass] (null: unknown), which shapes the DS and 3DS layout rows ([ConsoleSettings.tableFor]); [wiiuWide]
+     * the Wii U's. [displayMax]: the biggest DS or 3DS 3D scale the display reaches (null: unknown), which shapes the
+     * 3D Resolution scales. [biosFiles]: the ".bin" names in the PS2 BIOS folder, the PS2 BIOS row's choices.
+     * [gpuDrivers]: the installed custom GPU drivers (null: the feature is unavailable, no GPU driver row).
+     * [gpuDriverResolved]: a custom driver will load for this page, so the Vulkan-failed note (about the system driver)
+     * is left off the Graphics API row. [autoVulkan]: Graphics API's Auto is Vulkan for this core on this phone;
+     * [mali]: its GPU is a Mali; [adreno]: an Adreno. [gpuDriverCrashNote]: put on the GPU driver row (its line and
+     * before its info, still editable), for a game whose driver crashed.
      */
     fun page(
         tag: String, descriptor: CoreDescriptor, table: CoreOptionTable?, defaults: Map<String, String>,

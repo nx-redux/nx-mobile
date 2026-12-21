@@ -61,8 +61,9 @@ const val SECONDARY_TEXT = 0xDCDCDC
 /**
  * The bar behind a selected option's value (Appearance -> Secondary accent), on the Settings value pages, the Game
  * Settings modal and the in-game menu; never on the main menu. [Auto] (the default) darkens the accent, so any accent
- * gets a matched dark pair, White NX teal; [Preset] is one of the [SecondaryPreset]s, for a player who picks their own. Every one is dark, its text [SECONDARY_TEXT].
- * [entries] is the picker's order; [id] is what is stored. [rgb] is 0xRRGGBB for the current accent.
+ * gets a matched dark pair, White's is Graphite; [Preset] is one of the [SecondaryPreset]s, for a player who picks
+ * their own. Every one is dark, its text [SECONDARY_TEXT]. [entries] is the picker's order; [id] is what is stored.
+ * [rgb] is 0xRRGGBB for the current accent.
  */
 sealed class SecondaryAccent(val id: String, val label: String) {
     abstract fun rgb(accent: AccentPreset): Int

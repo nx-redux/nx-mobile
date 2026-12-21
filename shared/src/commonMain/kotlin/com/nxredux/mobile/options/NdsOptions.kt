@@ -106,7 +106,7 @@ data class NdsSettings(
 
 /**
  * The DS screen settings: frontend `nx_` keys, per game with a console default, stripped before the
- * core sees them, shown on the Options → Console Settings page for NDS only ([ConsoleSettings.tableFor]).
+ * core sees them, shown on the in-game Options pages for NDS only ([ConsoleSettings.tableFor]).
  */
 object NdsOptions {
     // The layout keys are versioned because the defaults changed (per screen, no Auto): an old value that was just the
@@ -373,7 +373,8 @@ fun resolutionRows(console: Res3dConsole, displayMax: Int?, cap: Int = console.d
         Res3dConsole.SATURN -> "Saturn"
         Res3dConsole.CEMU -> "console"
     }
-    // what the scale draws: the PS2 and PSP cores draw the whole picture at it, the DS and 3DS ones only the 3D
+    // what the scale draws: the whole picture where the core draws it all at the scale ([Res3dConsole.wholePicture]),
+    // else (DS, 3DS) only the 3D
     val drawn = if (console.wholePicture) "the game" else "3D"
     return listOfNotNull(
         FrontendOption(

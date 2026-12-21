@@ -2,7 +2,7 @@ package com.nxredux.mobile.options
 
 import com.nxredux.mobile.runner.Res3dConsole
 
-/** One frontend (minarch) setting as the in-game Frontend page shows it. */
+/** One frontend (minarch) setting as the option pages show it. */
 data class FrontendOption(
     val key: String,
     val label: String,

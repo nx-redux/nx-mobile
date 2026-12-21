@@ -58,8 +58,9 @@ object Caps {
      * `,auto=1` when [auto] (a joiner whose Emulator row is Auto and could switch), then `,pad=<pad>` when [pad] (the
      * Sega Controller Type), then `,nm=1` when [names]; "" when that would break the grammar. A Dreamcast game adds
      * `,dcbios=<fingerprint>` ([dcBios]) after the tag. The `nm` element, then `pad`, then `auto`, then `wl`, is dropped
-     * when it would not fit (a side that sent no `pad` plays the old fixed pad, as its peer then does). The handheld reads
-     * caps by key (wiz_caps.c WizCaps_value), so elements it does not know are safe there.
+     * when it would not fit (a side that sent no `pad` plays [com.nxredux.mobile.netplay.NetplayPads]' fixed pad, as
+     * its peer then does). The handheld reads caps by key (wiz_caps.c WizCaps_value), so elements it does not know are
+     * safe there.
      */
     fun of(
         core: String, tag: String, auto: Boolean = false, wl: String? = null, cableLink: Boolean = false,
