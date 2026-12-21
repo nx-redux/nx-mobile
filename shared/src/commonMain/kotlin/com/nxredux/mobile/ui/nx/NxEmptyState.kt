@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.graphics.Color
 
 private const val EMPTY_ENTER_MS = 220
 private const val EMPTY_STAGGER_MS = 40
@@ -79,15 +80,21 @@ fun NxEmptyState(
                 modifier = Modifier.emptyPart(2, 4, enter),
             )
             Spacer(Modifier.height(24.dp))
-            // Touch only has no hint bar: the actions are buttons ([emptyStateButtons]).
-            // NxHintBar fills its width after our modifier; IntrinsicSize.Max pins that width to the pills themselves.
-            Box(Modifier.emptyPart(3, 4, enter)) {
-                if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
-                else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
-                    NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint)
-                }
-            }
+            Box(Modifier.emptyPart(3, 4, enter)) { NxEmptyActions(hints, onHint) }
         }
+    }
+}
+
+/**
+ * An empty state's ways out ([hints]), centred as wide as they are: touch only has no hint bar, so they are buttons
+ * ([emptyStateButtons]); else the hint bar's pills on [scrim].
+ */
+@Composable
+internal fun NxEmptyActions(hints: List<Hint>, onHint: (NxButton) -> Unit, scrim: Color = LocalNxColors.current.scrimHints) {
+    if (touchOnly()) NxTouchButtons(emptyStateButtons(hints), onHint)
+    // NxHintBar fills its width after our modifier; IntrinsicSize.Max pins that width to the pills themselves.
+    else CompositionLocalProvider(LocalNxHintBarAlignEnd provides false, LocalNxHintBarHeight provides null, LocalNxHintBarReach provides 0.dp) {
+        NxHintBar(hints, Modifier.width(IntrinsicSize.Max), onHint = onHint, scrim = scrim)
     }
 }
 
