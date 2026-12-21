@@ -28,32 +28,32 @@ import com.nxredux.mobile.skin.swapInStrip
 import com.nxredux.mobile.skin.stripPill
 import com.nxredux.mobile.skin.stackedMenuRoom
 import com.nxredux.mobile.skin.underMenu
-import com.nxredux.mobile.skin.SkinCell
-import com.nxredux.mobile.skin.SkinSeam
-import com.nxredux.mobile.skin.SkinSeamDraw
 import com.nxredux.mobile.skin.SkinPackManifest
 import com.nxredux.mobile.skin.SkinPlacement
-import com.nxredux.mobile.skin.skinTiles
 import com.nxredux.mobile.ui.nx.KeypadKey
 import com.nxredux.mobile.ui.nx.KeypadPress
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.ui.nx.keypadKeyAt
 import com.nxredux.mobile.ui.nx.keypadKeys
-import com.nxredux.mobile.ui.nx.markInk
 import com.nxredux.mobile.ui.nx.SkinPackSource
 import com.nxredux.mobile.ui.nx.skinPictureFits
 import com.nxredux.mobile.ui.nx.PrefetchedPictures
 import com.nxredux.mobile.ui.nx.DecodeUrgency
 import com.nxredux.mobile.ui.nx.SkinGlassPass
+import com.nxredux.mobile.ui.nx.SkinDraw
+import com.nxredux.mobile.ui.nx.SkinDrawPlan
 import com.nxredux.mobile.ui.nx.SkinPadTouch
 import com.nxredux.mobile.ui.nx.SkinPressShape
+import com.nxredux.mobile.ui.nx.SkinPx
+import com.nxredux.mobile.ui.nx.SkinSheet
+import com.nxredux.mobile.ui.nx.SkinWordAlign
+import com.nxredux.mobile.ui.nx.skinDrawPlan
 import com.nxredux.mobile.ui.nx.TouchShortcut
 import com.nxredux.mobile.ui.nx.touchShortcutLabel
 import com.nxredux.mobile.ui.nx.SKIN_PRESS_SHADE
 import com.nxredux.mobile.ui.nx.SKIN_LABEL_CAP
 import com.nxredux.mobile.ui.nx.SKIN_LABEL_GREY
-import com.nxredux.mobile.ui.nx.SKIN_STRETCH_MAX
 import androidx.compose.ui.graphics.asImageBitmap
 import com.swordfish.libretrodroid.NxLog
 import java.io.InputStream
@@ -285,6 +285,7 @@ internal class PadSkinView(
             else p.copy(pieces = if (stripHidden) p.pieces.filterNot { it.strip } else p.pieces, controls = spread(p.controls.filterNot { it.spec.id in gone }, p, ids))
         // the menu's room from the whole placement (its strip controls mark the room's foot)
         shown = if (underMenu && drawn != null) p?.stackedMenuRoom()?.let { drawn.underMenu(it) } ?: drawn else drawn
+        plan = null
         touch.placement = shown
         if (p == null) keypadOpen = false
         layer.invalidate()
@@ -293,14 +294,18 @@ internal class PadSkinView(
     private var picture: Bitmap? = null
     private var parts: Bitmap? = null
 
+    /**
+     * What [shown] draws ([skinDrawPlan]), worked out at the first draw after [refresh] and kept: a draw only walks it.
+     */
+    private var plan: SkinDrawPlan? = null
+    private fun drawPlan(): SkinDrawPlan? = plan ?: shown?.let { skinDrawPlan(it, board = !bare, parts = parts != null) }?.also { plan = it }
+
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val holes = Path()
     private val src = Rect()
     private val dst = Rect()
 
-    /** [r] moved by ([dx], [dy]), its edges on whole pixels. */
-    private fun Rect.set(r: PxRect, dx: Float = 0f, dy: Float = 0f) =
-        set((r.x + dx).roundToInt(), (r.y + dy).roundToInt(), (r.x + dx + r.width).roundToInt(), (r.y + dy + r.height).roundToInt())
+    private fun Rect.set(r: SkinPx) = set(r.left, r.top, r.right, r.bottom)
 
     private fun Canvas.drawRoundRect(r: PxRect, corner: Float, paint: Paint) =
         drawRoundRect(r.x, r.y, r.x + r.width, r.y + r.height, corner, corner, paint)
@@ -352,56 +357,19 @@ internal class PadSkinView(
     /** The skin: slices, pieces, labels (the [layer]'s drawing). */
     private fun drawSkin(canvas: Canvas) {
         val p = shown ?: return
+        val plan = drawPlan() ?: return
+        holes.reset()
+        for (g in plan.holes) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
         if (!bare) {   // bare: no board, the game shows everywhere
-            val pic = picture ?: return
+            if (picture == null) return
             // the screens are holes in the background (it runs under them otherwise), cut to the glasses' rounded corners;
             // the frame and the other pieces are drawn whole over the game: their own holes are cut round, so they round its corners
             canvas.withSave {
-                holes.reset()
-                for (g in p.glasses) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
                 clipOutPath(holes)
-                for (c in p.cells) drawCell(this, pic, c, p.k)
-                // not half-folded: the fold board as one slab
-                if (p.slab) for (d in SkinSeam.draws(p, SKIN_STRETCH_MAX)) drawSeam(this, pic, d, p.k)
+                for (d in plan.board) draw(this, d)
             }
         }
-        parts?.let { pp ->
-            for (piece in p.pieces) {
-                if (piece.knob) continue   // the stick's knob moves: drawn over the layer ([dispatchDraw])
-                if (piece.fill >= 0f) {   // black inside a frame where no screen is: the screens cut out of it
-                    holes.reset()
-                    for (g in p.glasses) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
-                    canvas.withSave { clipOutPath(holes); drawRoundRect(piece.dst, piece.fill, frameInk) }
-                    continue
-                }
-                src.set(piece.src)
-                dst.set(piece.dst)
-                canvas.drawBitmap(pp, src, dst, paint)
-            }
-        }
-        for (c in p.controls) {   // the marks on the caps (their art is blank): a word cap height markH, or art markH tall
-            if (c.spec.markH <= 0f) continue
-            if (c.spec.markSw > 0 && c.spec.markSh > 0) {
-                val pp = parts ?: continue
-                val h = c.spec.markH; val w = h * c.spec.markSw / c.spec.markSh; val cy = c.y + c.spec.markDy
-                src.set(c.spec.markSx, c.spec.markSy, c.spec.markSx + c.spec.markSw, c.spec.markSy + c.spec.markSh)
-                dst.set((c.x - w / 2f).roundToInt(), (cy - h / 2f).roundToInt(), (c.x + w / 2f).roundToInt(), (cy + h / 2f).roundToInt())
-                canvas.drawBitmap(pp, src, dst, paint)
-                continue
-            }
-            val word = c.spec.mark ?: continue
-            mark.textSize = c.spec.markH / SKIN_LABEL_CAP
-            mark.color = markInk(c.spec)
-            canvas.drawText(word, c.x, c.y + c.spec.markDy + c.spec.markH / 2f, mark)
-        }
-        for (c in p.controls) {
-            val text = c.spec.label ?: continue
-            if (c.spec.labelH <= 0f) continue
-            label.textSize = c.spec.labelH / SKIN_LABEL_CAP
-            val dx = c.spec.labelDx
-            label.textAlign = if (dx < 0f) Paint.Align.RIGHT else if (dx > 0f) Paint.Align.LEFT else Paint.Align.CENTER
-            canvas.drawText(text, c.x + dx, c.y + c.spec.labelDy + c.spec.labelH / 2f, label)   // the baseline: cap height centred
-        }
+        for (d in plan.over) draw(canvas, d)
         // the strip's touch slots: the action's short name, in the label grey (a running toggle in white); on the overlay
         // (no frame under them) each on a see-through pill, as the corner shortcut buttons, lit while on. A two-screen
         // console's SWAP in its middle reads SWAP, never lit
@@ -431,12 +399,13 @@ internal class PadSkinView(
         // each stick's knob, where its thumb has it
         val p = shown
         val pp = parts
-        if (p != null && pp != null) {
-            for (piece in p.pieces) {
-                if (!piece.knob) continue
-                val (kx, ky) = touch.knobOffset(piece.knobOf)
-                src.set(piece.src)
-                dst.set(piece.dst, kx, ky)
+        val knobs = drawPlan()?.knobs
+        if (knobs != null && pp != null) {
+            for (i in knobs.indices) {
+                val knob = knobs[i]
+                val (kx, ky) = touch.knobOffset(knob.stick)
+                src.set(knob.src)
+                dst.set(knob.left(kx), knob.top(ky), knob.right(kx), knob.bottom(ky))
                 canvas.drawBitmap(pp, src, dst, paint)
             }
         }
@@ -469,32 +438,48 @@ internal class PadSkinView(
         }
     }
 
-    /** One slice: copied where its part is fixed, laid in mirrored tiles where it repeats ([skinTiles]); [flipY] all upside down. */
-    private fun drawCell(canvas: Canvas, pic: Bitmap, c: SkinCell, k: Float, flipY: Boolean = false) {
-        for (t in skinTiles(c, k, SKIN_STRETCH_MAX)) {
-            src.set(t.src)
-            dst.set(t.dst)
-            if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0 || dst.height() <= 0) continue
-            val fy = t.flipY != flipY
-            if (!t.flipX && !fy) { canvas.drawBitmap(pic, src, dst, paint); continue }
-            canvas.withScale(if (t.flipX) -1f else 1f, if (fy) -1f else 1f, dst.exactCenterX(), dst.exactCenterY()) {
-                drawBitmap(pic, src, dst, paint)
+    /** One step of the [plan], as drawn on this canvas. */
+    private fun draw(canvas: Canvas, d: SkinDraw) {
+        when (d) {
+            is SkinDraw.Image -> drawImage(canvas, d)
+            is SkinDraw.FadeDown -> {
+                val r = d.bounds
+                val save = canvas.saveLayer(r.x, r.y, r.x + r.width, r.y + r.height, null)
+                for (i in d.draws) drawImage(canvas, i)
+                fade.shader = LinearGradient(0f, r.y, 0f, r.y + r.height, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP)
+                canvas.drawRect(r.x, r.y, r.x + r.width, r.y + r.height, fade)
+                canvas.restoreToCount(save)
+            }
+            // black inside a frame where no screen is: the screens cut out of it
+            is SkinDraw.Fill -> canvas.withSave { clipOutPath(holes); drawRoundRect(d.rect, d.corner, frameInk) }
+            is SkinDraw.Word -> if (d.mark) {
+                mark.textSize = d.size
+                mark.color = d.ink
+                canvas.drawText(d.text, d.x, d.capMid + d.capH / 2f, mark)
+            } else {
+                label.textSize = d.size
+                label.textAlign = when (d.align) {
+                    SkinWordAlign.RIGHT -> Paint.Align.RIGHT
+                    SkinWordAlign.LEFT -> Paint.Align.LEFT
+                    SkinWordAlign.CENTRE -> Paint.Align.CENTER
+                }
+                canvas.drawText(d.text, d.x, d.capMid + d.capH / 2f, label)   // the baseline: cap height centred
             }
         }
     }
 
-    /** A [SkinSeam] draw: mirrored, or faded out downwards through its own layer. */
-    private fun drawSeam(canvas: Canvas, pic: Bitmap, d: SkinSeamDraw, k: Float) {
-        if (!d.fade) { drawCell(canvas, pic, d.cell, k, flipY = d.mirror); return }
-        val r = d.cell.dst
-        val save = canvas.saveLayer(r.x, r.y, r.x + r.width, r.y + r.height, null)
-        drawCell(canvas, pic, d.cell, k, flipY = d.mirror)
-        fade.shader = LinearGradient(0f, r.y, 0f, r.y + r.height, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        canvas.drawRect(r.x, r.y, r.x + r.width, r.y + r.height, fade)
-        canvas.restoreToCount(save)
+    /** A copy from the board or the parts, mirrored about its own middle where it flips. */
+    private fun drawImage(canvas: Canvas, d: SkinDraw.Image) {
+        val sheet = (if (d.sheet == SkinSheet.BOARD) picture else parts) ?: return
+        src.set(d.src)
+        dst.set(d.dst)
+        if (!d.flipX && !d.flipY) { canvas.drawBitmap(sheet, src, dst, paint); return }
+        canvas.withScale(if (d.flipX) -1f else 1f, if (d.flipY) -1f else 1f, dst.exactCenterX(), dst.exactCenterY()) {
+            drawBitmap(sheet, src, dst, paint)
+        }
     }
 
-    /** [drawSeam]'s fade: keeps what is under it by its own alpha. */
+    /** A [SkinDraw.FadeDown]'s fade: keeps what is under it by its own alpha. */
     private val fade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
 
     private fun tick() {
