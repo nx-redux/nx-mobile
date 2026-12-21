@@ -842,6 +842,8 @@ class AppState(
     val raPanel: StateFlow<RaPanel?> = ra.raPanel
     /** The open panel's presses that scroll its Details tab ([RaScreenController.raPanelScroll]). */
     val raPanelScroll: kotlinx.coroutines.flow.SharedFlow<PanelScroll> = ra.raPanelScroll
+    /** UP (-1) and DOWN (+1) on a RetroAchievements page that is only read ([RaScreenController.raReadScroll]). */
+    val raReadScroll: kotlinx.coroutines.flow.SharedFlow<Int> = ra.raReadScroll.steps
     /** A tap on the open panel's tab word ([RaScreenController.selectRaPanelTab]). */
     fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */

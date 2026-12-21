@@ -7858,6 +7858,20 @@ class AppStateTest {
         assertIs<Screen.RetroAchievements>(state.screen.value)
     }
 
+    // A summary taller than the screen is read with the pad: UP and DOWN are its scroll's steps, and it stays the page.
+    @Test fun up_and_down_on_the_profile_scroll_it() = runTest {
+        val (state, _) = stateWithAchievements()
+        state.openTools(); state.select(1); state.openSelected(); state.openSelected()
+        assertEquals(Screen.RaProfile, state.screen.value)
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.raReadScroll.collect { steps += it } }
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.DOWN); state.onButton(NxButton.UP)
+        state.onButton(NxButton.A); state.onButton(NxButton.LEFT)              // nothing to open or move
+        assertEquals(listOf(1, 1, -1), steps)
+        assertEquals(Screen.RaProfile, state.screen.value)
+        seen.cancel()
+    }
+
     @Test fun tools_lists_retroachievements_by_name_and_opens_its_page() = runTest {
         val (state, _) = stateWithAchievements()
         state.openTools()
