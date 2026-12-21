@@ -357,11 +357,11 @@ internal class PadSkinView(
     /** The skin: slices, pieces, labels (the [layer]'s drawing). */
     private fun drawSkin(canvas: Canvas) {
         val p = shown ?: return
+        if (!bare && picture == null) return
         val plan = drawPlan() ?: return
         holes.reset()
         for (g in plan.holes) holes.addRoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, g.corner, g.corner, Path.Direction.CW)
         if (!bare) {   // bare: no board, the game shows everywhere
-            if (picture == null) return
             // the screens are holes in the background (it runs under them otherwise), cut to the glasses' rounded corners;
             // the frame and the other pieces are drawn whole over the game: their own holes are cut round, so they round its corners
             canvas.withSave {
