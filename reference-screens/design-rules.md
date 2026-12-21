@@ -201,9 +201,10 @@ under a wide card it goes under the row ([leftCarouselPlace]).
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
 the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
 (their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
-alone. Tools keep the drawer's smaller square tiles, 80 on every screen and never stretched to the width (so the Fold
-cover upright and the Nova match), in the fewest columns that fill the rows in view (a small screen: 64 wide at least,
-stretched to its width), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+alone. Tools take square tiles smaller than the drawer's: 68 on every screen ([TOOLS_TAB_TILE]), 8 apart, never
+stretched to the width and never smaller on a small screen (so the Fold cover upright and the Nova match), the icon
+0.6 of the tile; in the fewest columns that hold every tool in the rows in view, never fewer than a square block's
+([toolsColumns]; more tools than fit: every column that fits, the rest scrolls), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
 game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
