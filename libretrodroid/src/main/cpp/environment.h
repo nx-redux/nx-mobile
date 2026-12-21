@@ -28,7 +28,6 @@
 #include <array>
 #include <atomic>
 #include <mutex>
-#include <optional>
 
 #include "shutdownrequest.h"
 
@@ -103,8 +102,6 @@ public:
     // Whether fast forward runs, for GET_FASTFORWARDING (flycast paces itself and only pushes
     // audio at FF speed once it can read it). Set by step() on the GL thread; cores read it from their own threads.
     void setFastForwarding(bool value) { fastForwarding.store(value); }
-    // The core's last SET_FASTFORWARDING_OVERRIDE (mupen64plus asks for it). Stored only: the host's FF state wins.
-    bool getFastForwardingOverride(struct retro_fastforwarding_override &out);
 
 private:
     static inline std::atomic<bool> coreWarningsLogged { true };
@@ -200,9 +197,6 @@ private:
     bool enableMicrophone = false;
     libretrodroid::ShutdownRequest shutdownRequest;
     std::atomic<bool> fastForwarding { false };
-    std::mutex fastForwardingOverrideMutex;
-
-    std::optional<struct retro_fastforwarding_override> fastForwardingOverride;
     static constexpr size_t CORE_MESSAGES_MAX = 16;
     std::mutex coreMessagesMutex;
     std::vector<CoreMessage> coreMessages;
@@ -253,7 +247,6 @@ struct Variable {
 public:
     std::string key;
     std::string value;
-    std::string description;
 
     // Rich core option metadata, filled when the core declares its options.
     std::string label;

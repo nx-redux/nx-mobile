@@ -150,10 +150,6 @@ void Environment::deinitialize() {
     timingUpdated.store(false);
     timingFps.store(0.0);
     fastForwarding.store(false);
-    {
-        std::lock_guard<std::mutex> lock(fastForwardingOverrideMutex);
-        fastForwardingOverride.reset();
-    }
 
     rumbleStates.fill(libretrodroid::RumbleState {});
 
@@ -179,16 +175,6 @@ namespace {
 
 std::string safeString(const char* value) {
     return value != nullptr ? std::string(value) : std::string();
-}
-
-// Rebuilds the legacy "Label; a|b|c" description so SET_VARIABLES consumers keep working.
-std::string legacyDescription(const struct Variable& option) {
-    std::string result = option.label + "; ";
-    for (size_t i = 0; i < option.values.size(); i++) {
-        if (i > 0) result += "|";
-        result += option.values[i];
-    }
-    return result;
 }
 
 void fillValues(struct Variable& option, const struct retro_core_option_value* values) {
@@ -284,7 +270,6 @@ void Environment::registerOption(struct Variable option) {
     if (option.defaultValue.empty() && !option.values.empty()) {
         option.defaultValue = option.values.front();
     }
-    option.description = legacyDescription(option);
 
     auto existing = variables.find(option.key);
     if (existing != variables.end()) {
@@ -537,13 +522,6 @@ bool Environment::handle_callback_set_rumble_state(unsigned port, enum retro_rum
         rumbleStates[port].strengthWeak = strength;
     }
 
-    return true;
-}
-
-bool Environment::getFastForwardingOverride(struct retro_fastforwarding_override &out) {
-    std::lock_guard<std::mutex> lock(fastForwardingOverrideMutex);
-    if (!fastForwardingOverride) return false;
-    out = *fastForwardingOverride;
     return true;
 }
 
@@ -817,13 +795,9 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             *((bool*) data) = fastForwarding.load();
             return true;
 
-        case RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE: {
-            // NULL asks whether the override is supported.
-            if (data == nullptr) return true;
-            std::lock_guard<std::mutex> lock(fastForwardingOverrideMutex);
-            fastForwardingOverride = *static_cast<const struct retro_fastforwarding_override*>(data);
+        case RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE:
+            // Accepted (mupen64plus asks for it) but not applied: the host's fast forward state wins.
             return true;
-        }
 
         case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
             LOGD("Called RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE");

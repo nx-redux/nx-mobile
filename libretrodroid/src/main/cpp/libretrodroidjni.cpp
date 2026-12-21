@@ -306,7 +306,6 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
 
     jfieldID jKeyField = env->GetFieldID(variableClass, "key", "Ljava/lang/String;");
     jfieldID jValueField = env->GetFieldID(variableClass, "value", "Ljava/lang/String;");
-    jfieldID jDescriptionField = env->GetFieldID(variableClass, "description", "Ljava/lang/String;");
     jfieldID jLabelField = env->GetFieldID(variableClass, "label", "Ljava/lang/String;");
     jfieldID jLabelCategorizedField = env->GetFieldID(variableClass, "labelCategorized", "Ljava/lang/String;");
     jfieldID jInfoField = env->GetFieldID(variableClass, "info", "Ljava/lang/String;");
@@ -327,7 +326,6 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
 
         setStringField(env, jVariable, jKeyField, variable.key);
         setStringField(env, jVariable, jValueField, variable.value);
-        setStringField(env, jVariable, jDescriptionField, variable.description);
 
         // Values the frontend set but the core never declared carry no metadata.
         if (variable.order >= 0) {

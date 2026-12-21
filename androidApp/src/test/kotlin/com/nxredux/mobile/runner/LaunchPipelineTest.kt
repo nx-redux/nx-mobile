@@ -20,7 +20,7 @@ class LaunchPipelineTest {
     }
 
     @Test fun withoutForcedValuesTheOptionsStayAsTheyAre() {
-        val options = listOf(Variable("a", "1", description = "kept"))
+        val options = listOf(Variable("a", "1", label = "kept"))
         assertEquals(options, withForced(options, emptyMap()))
     }
 
