@@ -4232,6 +4232,22 @@ class AppStateTest {
         assertIs<Screen.Systems>(st.screen.value)
     }
 
+    // A second A (a double tap on a card) while the first launch is still on its way is that same launch: the switcher
+    // stays up under the game instead of sliding shut as for a refused one.
+    @Test fun a_second_a_during_a_switcher_launch_keeps_the_switcher_under_the_game() = runTest {
+        val data = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb")), resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9)))
+        val runner = RecordingRunner()
+        val state = stateWith(data, runner, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        state.load(); advanceUntilIdle()
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        assertIs<Screen.Switcher>(state.screen.value)
+        state.onButton(NxButton.A)
+        state.onButton(NxButton.A)
+        advanceUntilIdle()
+        assertEquals(1, runner.launched.size)
+        assertIs<Screen.Switcher>(state.screen.value)
+    }
+
     @Test fun a_revoked_extra_keeps_its_games_until_a_rescan_and_fails_at_launch() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings)))
