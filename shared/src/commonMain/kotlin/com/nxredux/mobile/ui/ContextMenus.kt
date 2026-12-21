@@ -9,17 +9,8 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
 
-/** How an options-menu row is grouped; each group's first row carries its name ([groupNameRows]). */
+/** How an options-menu row is grouped: a row added later takes its place by its group. */
 enum class ContextGroup { PLAY, ORGANISE, SET_UP, SOURCE }
-
-/** The name shown above a group's first row. */
-val ContextGroup.label: String
-    get() = when (this) {
-        ContextGroup.PLAY -> "Play"
-        ContextGroup.ORGANISE -> "Organise"
-        ContextGroup.SET_UP -> "Set up"
-        ContextGroup.SOURCE -> "This list"
-    }
 
 enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP, ADD_TO_PHONE }
 
@@ -45,13 +36,6 @@ val ContextKind.group: ContextGroup
     }
 
 data class ContextItem(val kind: ContextKind, val label: String)
-
-/** The indices of [items] whose row starts a new group (never 0). */
-internal fun groupStarts(items: List<ContextItem>): Set<Int> =
-    (1 until items.size).filterTo(mutableSetOf()) { items[it].kind.group != items[it - 1].kind.group }
-
-/** The indices of [items] whose row carries its group's name: every group's first, or none when all are one group (nothing to tell apart). */
-internal fun groupNameRows(items: List<ContextItem>): Set<Int> = groupStarts(items).let { if (it.isEmpty()) it else it + 0 }
 
 /** A list of choices under an item. [values] are tags (Emulator) or console ids (Console); [current] marks the one in effect. */
 data class SubMenu(val title: String, val labels: List<String>, val values: List<String>, val index: Int, val current: Int? = null)
