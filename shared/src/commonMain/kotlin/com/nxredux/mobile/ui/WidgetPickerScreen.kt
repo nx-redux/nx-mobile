@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,6 +72,10 @@ import com.nxredux.mobile.ui.nx.nxTap
 import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
 import com.nxredux.mobile.ui.nx.nxPlainTap
+import com.nxredux.mobile.ui.nx.nxPillGlide
+import com.nxredux.mobile.ui.nx.nxPillSize
+import com.nxredux.mobile.ui.nx.nxPillTopAmong
+import com.nxredux.mobile.ui.nx.rememberNxPillGlide
 import com.nxredux.mobile.widgets.WIDGET_GAP
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
@@ -120,6 +125,9 @@ internal fun WidgetPickerScreen(
     )
 }
 
+/** The lazy item of app row [row] in the picker's list: the [open] app's card is the item after its row. */
+internal fun pickerRowItem(row: Int, open: Int?): Int = row + if (open != null && row > open) 1 else 0
+
 /**
  * The title in the band a titled list page has, then the rows and the open app's card under the standard scroll fade.
  * An app's row is kept in view with what follows it (the open card's top, where it fits); a widget by itself.
@@ -139,18 +147,37 @@ private fun PickerBody(
         val cells = remember(s.apps, open, columns) { open?.let { pickerCells(s.apps[it].widgets, columns, sizeOf) }.orEmpty() }
         val selected = items.getOrNull(selectedIndex)
         // The lazy list holds the rows and, after the open app's, its card.
-        val selectedRow = (selected as? PickerItem.App)?.app?.let { a -> a + if (open != null && a > open) 1 else 0 } ?: -1
+        val selectedRow = (selected as? PickerItem.App)?.app?.let { pickerRowItem(it, open) } ?: -1
         val state = rememberLazyListState()
         NxKeepSelectedInView(state, selectedRow, s.apps.size + if (open != null) 1 else 0, fade = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() })
+        // The pill glides between the app rows, as a list's does; a widget is marked by its ring, so the pill is gone
+        // while one is selected and back at rest on the row the selection returns to.
+        val density = LocalDensity.current
+        val onRow = selected is PickerItem.App
+        val identity = remember(s.apps, onRow) { s.apps.map { it.id } to onRow }
+        val pitch = with(density) { rowHeight.roundToPx() }
+        val glide = rememberNxPillGlide(identity, { (selected as? PickerItem.App)?.app ?: 0 }, s.apps.size, maxOf(1, maxOf(2, nxRowCountFor(maxHeight)) - 1))
+        val pillStart = with(density) { (inset.start - nxListInset()).coerceAtLeast(0.dp).roundToPx().toFloat() }
+        val highlight = nxHighlight()
+        // The open app's card is a lazy item between two rows: the rows after it sit one item further on.
+        val pill = remember(glide, state, open, pitch, pillStart, highlight) {
+            fun item(index: Int) = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+            Modifier.nxPillGlide(
+                glide, pitch, highlight, pillStart,
+                cut = { open?.let { item(it + 1) }?.let { it.offset.toFloat()..(it.offset + it.size).toFloat() } },
+            ) { position -> nxPillTopAmong(position, pitch) { row -> item(pickerRowItem(row, open))?.offset?.toFloat() } }
+        }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().heightIn(min = rowHeight / 2), contentAlignment = Alignment.CenterStart) {
                 NxPageTitle(WIDGET_PICKER_TITLE, textStart = inset.start)
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().nxScrollFade(state), state = state) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().nxScrollFade(state).then(if (onRow) pill else Modifier), state = state) {
                 s.apps.forEachIndexed { a, app ->
                     val index = items.indexOf(PickerItem.App(a))
                     item(key = app.id) {
-                        AppRow(app, index == selectedIndex, rowHeight, inset.start, inset.end) { nxTap(index, index == selectedIndex, tapOpens(index), onSelect, onOpen) }
+                        // On-pill colours follow the gliding pill.
+                        val lit by remember(glide, a, onRow) { derivedStateOf { onRow && a == glide.litIndex } }
+                        AppRow(app, lit, rowHeight, inset.start, inset.end, Modifier.nxPillSize(glide, a)) { nxTap(index, index == selectedIndex, tapOpens(index), onSelect, onOpen) }
                     }
                     if (a == open) item(key = "${app.id}/widgets") {
                         val lit = (selected as? PickerItem.Widget)?.widget
@@ -166,15 +193,16 @@ private fun PickerBody(
 }
 
 /**
- * An app's row as a list row: its icon and name in the pill while [selected], how many widgets it offers at the row's
- * end in the hint grey. The name starts on the page inset ([start]), as the title and the card do.
+ * An app's row as a list row: its icon and name on the pill while [lit] (the pill itself glides behind the rows;
+ * [pillSize] reports its place), how many widgets it offers at the row's end in the hint grey. The name starts on the
+ * page inset ([start]), as the title and the card do.
  */
 @Composable
-private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, end: Dp, onTap: () -> Unit) {
+private fun AppRow(app: WidgetApp, lit: Boolean, rowHeight: Dp, start: Dp, end: Dp, pillSize: Modifier, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val listFont = nxListLabel()
     val pill = nxListInset()
-    val ink = if (selected) colors.onAccent else colors.listText
+    val ink = if (lit) colors.onAccent else colors.listText
     Row(
         Modifier.fillMaxWidth().height(rowHeight).nxPlainTap(onTap = onTap)
             .padding(start = (start - pill).coerceAtLeast(0.dp), end = end),
@@ -183,8 +211,7 @@ private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, 
         // The slot takes all the room left of the count; the pill inside only wraps its content.
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Row(
-                Modifier.then(if (selected) Modifier.background(nxHighlight(), RoundedCornerShape(50)) else Modifier)
-                    .padding(horizontal = pill, vertical = rowHeight * NX_PILL_PAD),
+                pillSize.padding(horizontal = pill, vertical = rowHeight * NX_PILL_PAD),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolIconOriginal(toolIcon(ToolKind.APP), app.icon, ink, Modifier.size(rowHeight * PICKER_ICON_OF_ROW))

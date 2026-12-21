@@ -2,8 +2,6 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +46,8 @@ import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.NxKeepInView
+import com.nxredux.mobile.ui.nx.NxKeepInViewEffect
 import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxEmptyState
@@ -134,6 +134,13 @@ internal fun toolAppsScrollDelta(selRow: Int, firstRow: Int, firstTop: Float, ro
     }
 }
 
+/** [toolAppsScrollDelta] as a scroll: animated for a step, at once for a jump of more than a screen ([end] px; a wrap). */
+internal fun toolAppsKeepScroll(delta: Float, end: Float): NxKeepInView = when {
+    abs(delta) > end -> NxKeepInView.Px(delta, atOnce = true)
+    delta != 0f -> NxKeepInView.Px(delta, atOnce = false)
+    else -> NxKeepInView.None
+}
+
 /** A picker tile's width: [columns] tiles and their gaps fill a body [widthDp] wide less its side insets ([sides]) exactly. */
 internal fun toolAppsTileWidth(widthDp: Float, columns: Int, sides: Float): Float =
     (widthDp - sides - (columns - 1) * TOOL_APPS_GAP) / columns
@@ -203,17 +210,17 @@ private fun ToolAppsGrid(
         // A d-pad move past the viewport scrolls just far enough to show the selected row whole, at the edge it came in
         // from and clear of the fade there (the first and last rows have none: nothing lies past them): animated for a
         // step, at once for a jump of more than a screen (a wrap).
-        LaunchedEffect(selectedIndex, columns) {
-            val info = grid.layoutInfo
-            val first = info.visibleItemsInfo.firstOrNull() ?: return@LaunchedEffect
-            if (selectedIndex !in apps.indices) return@LaunchedEffect
+        NxKeepInViewEffect(
+            grid, selectedIndex, columns, firstSnaps = false,
+            layout = { grid.layoutInfo.takeIf { it.visibleItemsInfo.isNotEmpty() && selectedIndex in apps.indices } },
+        ) { info ->
+            val first = info.visibleItemsInfo.first()
             val end = (info.viewportEndOffset - info.afterContentPadding).toFloat()
             val row = selectedIndex / columns
             // The fade starts at the viewport's edge, the rows a content padding inside it.
             val above = if (row > 0) (fadePx - info.beforeContentPadding).coerceAtLeast(0f) else 0f
             val below = if (row < (apps.size - 1) / columns) (fadePx - info.afterContentPadding).coerceAtLeast(0f) else 0f
-            val delta = toolAppsScrollDelta(row, first.index / columns, first.offset.y.toFloat(), first.size.height.toFloat(), gapPx, end, above, below)
-            if (abs(delta) > end) grid.scrollBy(delta) else if (delta != 0f) grid.animateScrollBy(delta)
+            toolAppsKeepScroll(toolAppsScrollDelta(row, first.index / columns, first.offset.y.toFloat(), first.size.height.toFloat(), gapPx, end, above, below), end)
         }
         Column(Modifier.fillMaxSize()) {
             if (title != null) {

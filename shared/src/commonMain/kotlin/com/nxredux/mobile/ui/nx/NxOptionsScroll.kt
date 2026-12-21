@@ -2,21 +2,16 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 /*
@@ -160,18 +155,14 @@ internal fun Modifier.nxOptionsWholeRows(state: LazyListState, geometry: NxOptio
  */
 @Composable
 internal fun NxOptionsKeepSelectedInView(state: LazyListState, selectedIndex: Int, geometry: NxOptionsGeometry, marginPx: Int = 0) {
-    val placed = remember(state) { BooleanArray(1) }
     val count = geometry.starts.size - 1
-    LaunchedEffect(selectedIndex, geometry, marginPx) {
-        if (count == 0 || selectedIndex < 0) return@LaunchedEffect
-        snapshotFlow { state.layoutInfo }
-            .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
-        val current = geometry.offset(state) ?: return@LaunchedEffect
-        val target = nxOptionsKeepInView(selectedIndex, current, geometry.starts, geometry.rests, geometry.viewportPx, marginPx)
-        val animate = placed[0]
-        placed[0] = true
-        if (target == null) return@LaunchedEffect
-        val delta = (target - current).toFloat()
-        if (animate) state.animateScrollBy(delta) else state.scrollBy(delta)
-    }
+    NxKeepInViewEffect(
+        state, selectedIndex, geometry, marginPx,
+        layout = { if (count == 0 || selectedIndex < 0) null else state.nxLaidOut(count) },
+    ) { geometry.offset(state)?.let { current -> nxOptionsKeepScroll(selectedIndex, current, geometry, marginPx) } }
 }
+
+/** [nxOptionsKeepInView] as the scroll from [current] to its rest; none when the row shows whole. */
+internal fun nxOptionsKeepScroll(selected: Int, current: Int, geometry: NxOptionsGeometry, marginPx: Int): NxKeepInView =
+    nxOptionsKeepInView(selected, current, geometry.starts, geometry.rests, geometry.viewportPx, marginPx)
+        ?.let { NxKeepInView.By(it - current) } ?: NxKeepInView.None

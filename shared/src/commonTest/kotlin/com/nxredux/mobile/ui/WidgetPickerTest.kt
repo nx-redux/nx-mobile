@@ -358,4 +358,11 @@ class WidgetPickerTest {
         assertEquals("1 × 3", widgetSizeText(1, 3))
         assertEquals("4 × 8", widgetSizeText(4, 8))
     }
+
+    // The open app's card is the list item after its row: the rows under it sit one item further on.
+    @Test fun an_app_rows_list_item_counts_the_open_card_above_it() {
+        assertEquals(listOf(0, 1, 2, 3), (0..3).map { pickerRowItem(it, open = null) })
+        assertEquals(listOf(0, 1, 3, 4), (0..3).map { pickerRowItem(it, open = 1) })
+        assertEquals(listOf(0, 1, 2, 3), (0..3).map { pickerRowItem(it, open = 3) })
+    }
 }

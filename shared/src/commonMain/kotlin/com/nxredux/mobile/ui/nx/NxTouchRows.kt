@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -547,25 +545,30 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
             fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
         )
-        LazyColumn(
-            Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
-            state = list,
-        ) {
-            itemsIndexed(choices) { i, label ->
-                PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
-            }
+        val shown = minOf(choices.size, PICKER_ROWS)
+        val density = LocalDensity.current
+        NxPillLazyList(
+            choices, choices, { cursor }, list, Modifier.fillMaxWidth().height(rowH * shown).nxScrollFade(list),
+            pitch = with(density) { rowH.roundToPx() }, visibleRows = maxOf(1, shown),
+            pill = colors.accent, pillStart = with(density) { PickerPillSide.roundToPx().toFloat() },
+            snap = false,   // a free scroll: the modal's rows are a touch list first
+        ) { i, label, _, lit, glide ->
+            PickerRowView(label, lit = lit.value, current = i == current, rowH, Modifier.nxPillSize(glide, i)) { onPick(i) }
         }
     }
 }
 
+/** The room between the picker's card and its pill, either side. */
+private val PickerPillSide = 8.dp
+
+/** One choice: on the pill while [lit] (the pill itself glides behind the rows; [pill] reports its place), the value set ([current]) dotted. */
 @Composable
-private fun PickerRowView(label: String, cursor: Boolean, current: Boolean, height: Dp, onClick: () -> Unit) {
+private fun PickerRowView(label: String, lit: Boolean, current: Boolean, height: Dp, pill: Modifier, onClick: () -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
-    val text = if (cursor) colors.onAccent else colors.listText
+    val text = if (lit) colors.onAccent else colors.listText
     Row(
-        Modifier.fillMaxWidth().height(height).padding(horizontal = 8.dp, vertical = 2.dp).clip(shape)
-            .then(if (cursor) Modifier.background(colors.accent, shape) else Modifier)
+        Modifier.fillMaxWidth().height(height).padding(horizontal = PickerPillSide, vertical = 2.dp).then(pill).clip(shape)
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

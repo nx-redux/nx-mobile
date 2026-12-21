@@ -62,4 +62,29 @@ class PillGlideTest {
         assertEquals(listOf(4, 7), nxStaleSizeKeys(sizes, count = 4).sorted())
         assertEquals(emptyList(), nxStaleSizeKeys(sizes, count = 8))
     }
+
+    // Rows 40 px apart, a 300 px card between rows 2 and 3; rows 1 to 4 are laid out.
+    private val tops = mapOf(1 to 0f, 2 to 40f, 3 to 380f, 4 to 420f)
+    private fun among(position: Float) = nxPillTopAmong(position, pitch = 40) { tops[it] }
+
+    @Test fun aPillAmongUnevenRowsSitsOnItsRowsTop() {
+        assertEquals(40f, among(2f))
+        assertEquals(380f, among(3f))
+        assertEquals(null, among(0f))    // its row is off screen
+        assertEquals(null, among(5f))
+    }
+
+    @Test fun aPillAmongUnevenRowsGlidesBetweenTheirTops() {
+        assertEquals(20f, among(1.5f))
+        assertEquals(210f, among(2.5f))  // across the card between them
+        assertEquals(125f, among(2.25f))
+    }
+
+    // A row that is not laid out is a row's pitch from its neighbour: the pill enters and leaves past the edge rows.
+    @Test fun aPillAmongUnevenRowsEntersFromARowOffTheLaidOutOnes() {
+        assertEquals(-20f, among(0.5f))  // half way in from above row 1
+        assertEquals(440f, among(4.5f))  // half way out below row 4
+        assertEquals(null, among(5.5f))
+        assertEquals(-40f, nxPillTopAmong(-1f + 0.0001f, 40) { if (it == 0) 0f else null }!!, 0.01f)   // a wrap: from row -1
+    }
 }
