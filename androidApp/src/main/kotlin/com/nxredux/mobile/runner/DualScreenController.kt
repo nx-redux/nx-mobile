@@ -803,7 +803,7 @@ internal class DualScreenController(
                 touch = owner.shortcuts.panelTouchActions(), slot = panelSlotNow(), ffSpeed = owner.speed.ffSpeed,
             ).filter { !owner.sessionLocked || it.shortcut == Shortcut.SWAP_DISC || it.shortcut == Shortcut.MIC },   // the DS wireless keeps the mic
             slots = if (!owner.sessionLocked) owner.slotsUi.value else emptyList(),
-            session = GamePanelModel.session(owner.netplayNow, owner.netplayEnded, owner.dsWireless, owner.localWirelessNow),
+            session = GamePanelModel.session(owner.netplayNow, owner.netplayEnded, owner.wireless.dsWireless, owner.wireless.localWirelessNow),
             slot = panelSlotNow(),
             quick = quickSettings(),
             achievements = list,

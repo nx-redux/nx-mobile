@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -226,7 +226,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
         const val EXTRA_FORCE_GLES = "force_gles"    // Boolean: the relaunch after Vulkan could not start (VulkanFallback)
         const val EXTRA_FORCE_SYSTEM_DRIVER = "force_system_driver"   // Boolean: the relaunch after a custom driver could not start
-        private const val DOWNLOAD_PLAY_HOST_GONE_MS = 4_000L   // a host restarting its wireless between menus is back within this
         /** The failure dialog's title unless a caller names another. */
         internal const val START_FAILED = "Could not start the game"
         /** [onCoreHung]: between the hung game's finish and the process kill. */
@@ -365,14 +364,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private val wii = WiiDolphinController(this, input, saves, motion)
     private val wiiuMotion = WiiuMotionController(this, motion)
     private val launchPipeline = LaunchPipeline(LaunchState())
-    private val dsRoom = DsRoomWatcher(lifecycleScope, { DsPresence.of(LibretroNetplay.dsPresence()) }, ::onDsPresenceChanged,
-        readOthers = { LibretroNetplay.dsOthers() }, onOthers = ::onDsOthersChanged)
-    private val ownNetworks by lazy { OwnNetworksWatcher(this, this) }
-    private val dsCable = DsCable(this, lifecycleScope)
-    // The cap is the Disconnect row pressed for the player: the automatic route leaves the room, a sheet session ends its link.
-    private val dsMenuCap = DsMenuCap(lifecycleScope, onTick = { seconds -> withMenu { it.setIdleSeconds(seconds) } }) {
-        if (launchPipeline.dsAutoRoute) disconnectDs() else gameNetplay.leave()
-    }
+    internal val wireless = LocalWirelessController(this, launchPipeline, dual, shortcuts)
     internal val slotsUi: androidx.compose.runtime.State<List<SlotUi>> get() = saves.slotsUi
     override var lastSlotCache: Int?
         get() = saves.lastSlotCache
@@ -434,8 +426,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         private set
     override var frontendValues: Map<String, String> = FrontendOptions.defaults()   // every frontend key, as in effect now
         private set
-    /** The player's layout while a Download Play client shows the top screen alone ([DownloadPlayScreen]). */
-    var downloadPlayLayout: Map<String, String>? = null
     /** The core can rewind ([com.nxredux.mobile.runner.CoreDescriptor.rewind]); false until the launch resolves the core. */
     override var canRewind = false
         private set
@@ -494,24 +484,14 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal val cheats = GameCheats(this, dual, wii)
 
     // ---- netplay (see the "netplay" block) ----
-    internal val gameNetplay = GameNetplay(this)
+    override val gameNetplay = GameNetplay(this)
     override val netplay: NetplaySession? get() = gameNetplay.session
     internal val netplayEnded: Boolean get() = gameNetplay.ended
     internal val netplayQuitOnly: Boolean get() = gameNetplay.quitOnly
-    /**
-     * The automatic route plays as a session: DS or 3DS with another device in the room (alone in one plays as on its
-     * own), PSP whenever it is in ad hoc (its core refuses states there anyway).
-     */
-    internal val dsWireless: Boolean get() = launchPipeline.dsAutoRoute &&
-        if (gameCoreId == "ppsspp") dsRoom.current != DsPresence.OUT else dsRoom.current == DsPresence.ROOM
-    internal val dsIdleSeconds: Int? get() = dsMenuCap.secondsLeft
-    /** Beside the Local Wireless row on the automatic route (DS, 3DS); null elsewhere (PSP, a sheet session, no link). */
-    internal val localWirelessNow: String? get() = if (!launchPipeline.dsAutoRoute || gameCoreId == "ppsspp") null else
-        LocalWirelessText.now(dsRoom.current == DsPresence.ROOM, dsRoom.current == DsPresence.SEEKING, dsRoom.others)
     override fun showMenu() { if (!menuOpen) menu.toggleMenu() }
     override fun sessionChanged() = dual.refreshDualPanel()
     override val netplayNow: NetplaySession? get() = gameNetplay.now
-    internal val sessionLocked: Boolean get() = netplayNow != null || dsWireless
+    internal val sessionLocked: Boolean get() = netplayNow != null || wireless.dsWireless
 
     // ---- RetroAchievements (see the "achievements" block) ----
     internal val ra = GameAchievements(this, saves, dual)
@@ -639,220 +619,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             }
             launchPipeline.start()
             if (launchPipeline.dsLinked && !isDestroyed) {
-                dsRoom.start()
-                ownNetworks.start()
+                wireless.dsRoom.start()
+                wireless.ownNetworks.start()
             }
-            if (launchPipeline.dsCableAuto && !isDestroyed) dsCable.watch(launchPipeline.dsCableWithGame)
-            launchPipeline.n3dsDownloadPlayDirs?.let { (azahar, config) -> if (!isDestroyed) watchDownloadPlayPick(azahar, config) }
-            if (launchPipeline.ndsDownloadPlay && !isDestroyed) watchDsDownloadPlay()
+            if (launchPipeline.dsCableAuto && !isDestroyed) wireless.dsCable.watch(launchPipeline.dsCableWithGame)
+            launchPipeline.n3dsDownloadPlayDirs?.let { (azahar, config) -> if (!isDestroyed) wireless.watchDownloadPlayPick(azahar, config) }
+            if (launchPipeline.ndsDownloadPlay && !isDestroyed) wireless.watchDsDownloadPlay()
         }
-    }
-
-    /**
-     * DS, 3DS and PSP local wireless: the game's radio went out, seeking (hosting or looking for a room, or alone in one) or
-     * into a room with another device. The low-latency Wi-Fi lock is held only in a room and the broadcasts lock only while
-     * not out; a sheet session has both from its launch, a PSP game on the automatic route the broadcasts lock. On the
-     * automatic route a room ([dsWireless]; for PSP seeking too) plays as a session (no save, load, speed or reset
-     * shortcuts: they would break it for every member) and the menu is Continue, Disconnect, Quit; otherwise the full
-     * menu and shortcuts. A menu open meanwhile holds the core the way the room now asks: running for the members, or
-     * paused once alone.
-     */
-    private fun onDsPresenceChanged(presence: DsPresence) {
-        launchPipeline.dsRoomChanged(presence == DsPresence.ROOM)
-        retroView?.runWhilePaused = keepsRoomWhilePaused
-        launchPipeline.dsWirelessChanged(presence != DsPresence.OUT)
-        if (launchPipeline.dsAutoRoute) {
-            if (launchPipeline.dsCableAuto) dsCable.wireless = presence != DsPresence.OUT
-            speed.setSession(netplay = dsWireless)
-            shortcuts.refreshTouchShortcuts()
-            withMenu { it.setDsWireless(dsWireless) }
-        }
-        if (corePaused() && !quitting) holdCore()
-        syncDsMenuCap()
-        withMenu { it.setLocalWirelessNow(localWirelessNow) }
-    }
-
-    /** DS: a toast as devices join and leave the room (the 3DS core sends its own, with names). */
-    private fun onDsOthersChanged(before: Int, now: Int) {
-        if (launchPipeline.dsAutoRoute && gameCoreId == "melondsds") LocalWirelessText.change(before, now)?.let(dual::pictureToast)
-        followDownloadPlayHost(now)
-        dual.refreshDualPanel()   // the session card says how many are linked
-        withMenu { it.setLocalWirelessNow(localWirelessNow) }
-    }
-
-    /** 3DS or DS Download Play: the downloaded game has started; its host is all it can play with. */
-    @Volatile private var downloadPlayChildStarted = false
-    private var downloadPlayHostGone: Job? = null
-
-    /**
-     * A Download Play child with no host left can only show its communication error, so the session ends as a quit:
-     * when the core says the host left the room (other guests may stay), or once the room has stayed empty a few
-     * seconds (a host restarting its wireless comes back within that). Not after the player's own Disconnect (the cap's
-     * too), nor while the app is in the background, which leaves the room too, or lost the focus: back, the room is
-     * checked afresh ([recheckDownloadPlayHost]), as a host that left meanwhile is never seen leaving.
-     */
-    private fun followDownloadPlayHost(others: Int) {
-        if (!downloadPlayChildStarted || quitting) return
-        if (others > 0) { downloadPlayHostGone?.cancel(); downloadPlayHostGone = null; return }
-        if (downloadPlayHostGone?.isActive == true) return
-        downloadPlayHostGone = lifecycleScope.launch { endDownloadPlaySession(DOWNLOAD_PLAY_HOST_GONE_MS) }
-    }
-
-    private suspend fun endDownloadPlaySession(afterMs: Long) {
-        delay(afterMs)
-        if (quitting || focusPaused || !localWirelessShownOn() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        NxLog.i(TAG_LOG, "Download Play: the host left, quitting")
-        dual.pictureToast("The host left")
-        delay(1500)
-        if (!quitting) quitWithAutoState(chosen = false, autoState = false)
-    }
-
-    private val keepsRoomWhilePaused: Boolean get() = isN3ds && dsRoom.current == DsPresence.ROOM
-
-    private fun syncDsMenuCap() = dsMenuCap.sync(dsHeldInRoom(menuOpen, focusPaused, quitting, dsRoom.current == DsPresence.ROOM))
-
-    /**
-     * The room again after a leave for the background or a lost focus (a system dialog, such as the USB cable's). On the
-     * automatic route only while Local Wireless shows On: a session that fell back to it shows Off ([leaveLinkSession])
-     * and may still be a session in Azahar until its next frame, where a rejoin would put it back in the room it left.
-     */
-    private fun rejoinSessionRoom() {
-        if (!launchPipeline.dsAutoRoute || localWirelessShownOn()) LibretroNetplay.dsRejoin()
-        recheckDownloadPlayHost()
-    }
-
-    /** The empty-room wait again: a rejoin that finds the host cancels it ([followDownloadPlayHost]). */
-    private fun recheckDownloadPlayHost() {
-        downloadPlayHostGone?.cancel(); downloadPlayHostGone = null
-        followDownloadPlayHost(dsRoom.others)
-    }
-
-    private fun localWirelessShownOn(): Boolean = when {
-        isNds -> NdsOptions.localWireless(frontendValues)
-        isN3ds -> N3dsOptions.localWireless(frontendValues)
-        else -> false
-    }
-
-    /**
-     * 3DS Download Play: the client names the child it is about to start ([N3dsDownloadPlayHandoff.PICK_FILE]); the full
-     * game's own core options go to the core before the restart, then the answer lets the client go on. A game never
-     * launched here, or one with no settings of its own, starts on the row's.
-     */
-    private fun watchDownloadPlayPick(azahar: File, config: File) {
-        val pick = File(azahar, N3dsDownloadPlayHandoff.PICK_FILE)
-        val failed = File(azahar, N3dsDownloadPlayHandoff.FAILED_FILE)
-        lifecycleScope.launch(Dispatchers.IO) {
-            pick.delete()   // a stale one from a session that ended mid-hand-off
-            failed.delete()
-            var hostLeft = -1
-            while (isActive) {
-                if (downloadPlayChildStarted) hostLeft = checkDownloadPlayHostLeft(hostLeft)
-                // The named game did not start: the client is back, on its one screen.
-                if (failed.isFile) {
-                    failed.delete()
-                    if (downloadPlayChildStarted) {
-                        downloadPlayChildStarted = false
-                        withContext(Dispatchers.Main) { showDownloadPlayClient() }
-                    }
-                }
-                if (pick.isFile) {
-                    val child = runCatching { pick.readText() }.getOrDefault("")
-                    pick.delete()
-                    val live = N3dsDownloadPlayHandoff.parentOf(child)?.let { parent ->
-                        val name = runCatching { N3dsDownloadPlayHandoff.titles(File(config, N3dsDownloadPlayHandoff.INDEX_FILE).readText())[parent] }.getOrNull()
-                        val game = name?.let { File(config, "$it.cfg") }?.takeIf { it.isFile }
-                        game?.let { NxLog.i(TAG_LOG, "3DS Download Play: ${it.name}'s own settings for the child") }
-                        game?.let { N3dsDownloadPlayHandoff.liveOptions(CoreConfig.parse(it.readText()).values) }
-                    }.orEmpty()
-                    val ack = { runCatching { File(azahar, N3dsDownloadPlayHandoff.ACK_FILE).apply { parentFile?.mkdirs() }.writeText("ok") } }
-                    // The ack lets the client restart into the child: only once the options are with the core, which
-                    // reads them at its next frame's start, before the restart that frame can run.
-                    val queued = live.isNotEmpty() && withContext(Dispatchers.Main) {
-                        val view = retroView ?: return@withContext false
-                        // The full game's values, for this session only: a save keeps the row's own.
-                        graphicsForcedOptions = graphicsForcedOptions + live.keys
-                        view.queueEvent {
-                            runCatching { view.updateVariables(*live.map { (k, v) -> Variable(k, v) }.toTypedArray()) }
-                            ack()
-                        }
-                        true
-                    }
-                    if (!queued) ack()
-                    downloadPlayChildStarted = true
-                    withContext(Dispatchers.Main) { restoreDownloadPlayLayout() }
-                }
-                delay(250)
-            }
-        }
-    }
-
-    /** DS Download Play: the core says when the game it received booted; from then on its host is followed as on 3DS. */
-    private fun watchDsDownloadPlay() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            var hostLeft = -1
-            while (isActive) {
-                if (!downloadPlayChildStarted && LibretroNetplay.dsDownloadPlayStarted()) {
-                    downloadPlayChildStarted = true
-                    withContext(Dispatchers.Main) { restoreDownloadPlayLayout() }
-                }
-                if (downloadPlayChildStarted) hostLeft = checkDownloadPlayHostLeft(hostLeft)
-                delay(250)
-            }
-        }
-    }
-
-    internal val downloadPlayClientShowing: Boolean get() = downloadPlayLayout != null
-    internal val downloadPlayRow: Boolean get() = launchPipeline.ndsDownloadPlay || launchPipeline.n3dsDownloadPlayDirs != null
-
-    internal fun frontendValuesToSave(): Map<String, String> = DownloadPlayScreen.toSave(frontendValues, downloadPlayLayout, n3ds = isN3ds)
-
-    /** The client again (a game that did not start): its one screen and its menu, the player's layout kept aside. */
-    private fun showDownloadPlayClient() {
-        if (downloadPlayLayout != null) return
-        downloadPlayLayout = frontendValues
-        applyFrontend(DownloadPlayScreen.single(frontendValues, n3ds = isN3ds))
-        withMenu { it.setDownloadPlayClient(true) }
-    }
-
-    /** The received game plays on both screens, as the player lays them out. */
-    private fun restoreDownloadPlayLayout() {
-        val stored = downloadPlayLayout ?: return
-        downloadPlayLayout = null
-        applyFrontend(DownloadPlayScreen.restored(frontendValues, stored, n3ds = isN3ds))
-        withMenu { it.setDownloadPlayClient(false) }
-    }
-
-    /** The core's count of hosts gone, against the last one [seen]: a new one ends the session at once. The count now. */
-    private suspend fun checkDownloadPlayHostLeft(seen: Int): Int {
-        val now = LibretroNetplay.dsHostLeft()
-        if (seen in 0 until now) withContext(Dispatchers.Main) {
-            downloadPlayHostGone?.cancel()
-            downloadPlayHostGone = lifecycleScope.launch { endDownloadPlaySession(0) }
-        }
-        return now
-    }
-
-    /** Leaves the room with the game running: on the automatic route, Local Wireless switched off (PSP has no row). */
-    internal fun disconnectDs() {
-        val values = if (launchPipeline.dsAutoRoute) localWirelessShownOff() else null
-        if (values != null) return switchLocalWireless(values)
-        LibretroNetplay.dsLeaveNow()
-        dsRoom.check()
-    }
-
-    /** The DS or 3DS console's Local Wireless row key; null for any other console. */
-    private val localWirelessKey: String? get() = when { isNds -> NdsOptions.LOCAL_WIRELESS; isN3ds -> N3dsOptions.LOCAL_WIRELESS; else -> null }
-
-    /**
-     * A leave shows Local Wireless Off for this launch (the stored setting untouched), so switching it on joins again.
-     * The new values; null with no row, or one already off.
-     */
-    private fun localWirelessShownOff(): Map<String, String>? {
-        val key = localWirelessKey ?: return null
-        if (frontendValues[key] == N3dsOptions.LOCAL_WIRELESS_OFF) return null
-        frontendValues = frontendValues + (key to N3dsOptions.LOCAL_WIRELESS_OFF)
-        withMenu { it.showFrontendValue(key, N3dsOptions.LOCAL_WIRELESS_OFF) }
-        return frontendValues
     }
 
     /**
@@ -926,12 +699,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      */
     private fun focusPause() {
         if (focusPaused || quitting) return
-        if (!keepsRoomWhilePaused) {
+        if (!wireless.keepsRoomWhilePaused) {
             LibretroNetplay.dsLeaveNow()
-            dsRoom.check()   // an open menu pauses the core now that the room is gone
+            wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
         }
         focusPaused = true
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         syncKeepScreenOn()
         syncMotionSensors()
         if (menuOpen) return
@@ -943,9 +716,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private fun focusResume() {
         if (!focusPaused) return
         focusPaused = false
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         syncMotionSensors()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rejoinSessionRoom()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
         if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
@@ -955,7 +728,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * Stops the core for the menu or a focus pause. Netplay: native runs a session at speed 1 whatever frameSpeed says; a
      * local pause stops this device's input instead. The core stops with its rumble latched: still while held, back on release.
      */
-    private fun holdCore() {
+    override fun holdCore() {
         if (LibretroNetplay.dsInRoom()) {
             // A DS room keeps the core running (its members expect packets); the player just stops playing.
             input.releaseAllGameInput()
@@ -998,11 +771,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /** The opening menu holds the game ([InGameMenuController.openMenu]), as [focusPause] does. */
     internal fun pauseForMenu() {
-        dsRoom.check()   // the menu opened on the watcher's last poll: a presence changed since reaches the open menu now
+        wireless.dsRoom.check()   // the menu opened on the watcher's last poll: a presence changed since reaches the open menu now
         syncKeepScreenOn()
         syncMotionSensors()
         holdCore()   // the phone mic closes under the menu too
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         lifecycleScope.launch(Dispatchers.IO) { saves.writeBatterySave(notify = true) }
     }
 
@@ -1012,7 +785,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // with it, unsaved, so the game never plays on under it and a menu opened again is not drawn beneath it
         skinEdit.closeSkinEdit()
         syncKeepScreenOn()
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         if (focusPaused) { syncMotionSensors(); shortcuts.pushMicSource(); return }   // another app has the focus: focusResume plays on later
         syncMotionSensors()
         releaseCore()
@@ -1064,7 +837,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             while (true) { delay(CARE_TICK_MS); care.tick(running = !corePaused() && !quitting) }
         }
         // onStop left the DS room; still focus paused, focusResume goes back instead.
-        if (!focusPaused) rejoinSessionRoom()
+        if (!focusPaused) wireless.rejoinSessionRoom()
         // onStop closed the session: back in the foreground, a new one on the same game (background time is not play)
         gameTime?.let { if (!isFinishing && !quitting) { it.resume(); startGameTimeTicker(it) } }
     }
@@ -1074,8 +847,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // gone. A wireless that is only on (a game that keeps it on while played alone) still gets its resume point.
         val inRoom = launchPipeline.dsAutoRoute && DsPresence.of(LibretroNetplay.dsPresence()) == DsPresence.ROOM
         LibretroNetplay.dsLeaveNow()
-        dsRoom.check()   // an open menu pauses the core now that the room is gone
-        dsMenuCap.sync(false)
+        wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
+        wireless.dsMenuCap.sync(false)
         careTicker?.cancel(); careTicker = null
         gameTime?.pause()   // the session ends here: a kill in the background loses nothing, a return opens a new one
         gameTimeTicker?.cancel()
@@ -1156,9 +929,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun onDestroy() {
         kids.unregisterWarning()
-        dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
-        dsCable.close()
-        ownNetworks.stop()
+        wireless.dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
+        wireless.dsCable.close()
+        wireless.ownNetworks.stop()
         renderer.cancelGeometryWatch()
         res3d.cancelTick()
         rumbles.forEach { it.release() }
@@ -1427,26 +1200,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override val n3dsStackPinned: Boolean get() = !netplayLocks
 
-    /**
-     * Local Wireless switched in the game: the new mode reaches the core on its next frame; off also leaves the room at
-     * once, so the menu and locks follow now.
-     */
-    private fun switchLocalWireless(values: Map<String, String>) {
-        val on = if (isNds) NdsOptions.localWireless(values) else N3dsOptions.localWireless(values)
-        val vars = launchPipeline.localWirelessSwitched(on)
-        if (vars.isEmpty()) return
-        if (!on) {
-            LibretroNetplay.dsLeaveNow()
-            dsRoom.check()
-        }
-        retroView?.let { view ->
-            view.queueEvent { runCatching { view.updateVariables(*vars.map { (k, v) -> Variable(k, v) }.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "switching local wireless failed", it) } }
-        }
-        // Directly: the menu holds frames, so an off and on there (or Disconnect then on) reach the core as no change.
-        if (on) LibretroNetplay.dsRejoin()
-        NxLog.i(TAG_LOG, "local wireless switched ${if (on) "on" else "off"}")
-    }
-
     /** The intent's tag (onCreate lays out before the launch sets [gameTag]); [gameTag] only without one. */
     override fun layoutTag(): String = intentTag ?: gameTag
 
@@ -1469,7 +1222,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         val oldBottomScreen = frontendValues[BottomScreenOptions.KEY]
         val oldMicButton = AudioOptions.micButtonShown(frontendValues)
-        val oldLocalWireless = localWirelessKey?.let { frontendValues[it] }
+        val oldLocalWireless = wireless.localWirelessKey?.let { frontendValues[it] }
         val res3dKeys = res3d.console?.keys.orEmpty()
         val old3d = res3dKeys.map { frontendValues[it] }
         frontendValues = values
@@ -1480,7 +1233,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // Audio → Mic button (the menu or the Mic tile, live): the pad's row and the mic follow.
         if (AudioOptions.micButtonShown(values) != oldMicButton) shortcuts.onMicButtonChanged()
         // Multiplayer → Local Wireless (the menu, live).
-        if (localWirelessKey?.let { values[it] } != oldLocalWireless) switchLocalWireless(values)
+        if (wireless.localWirelessKey?.let { values[it] } != oldLocalWireless) wireless.switchLocalWireless(values)
         val segaSetting = values[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         // In a session the pad is the session's (both phones agreed it): a Controller Type change waits for the next launch.
         if (segaSetting != oldSegaSetting && PadMap.isSegaPadTag(gameTag) && netplayNow == null) applySegaPad(segaSetting)
@@ -1653,7 +1406,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
         quitting = true
         val chosenAt = SystemClock.elapsedRealtime()
-        syncDsMenuCap()   // the cap must not leave the room mid-quit
+        wireless.syncDsMenuCap()   // the cap must not leave the room mid-quit
         markClosing()
         GameHeartbeat.start(this)   // the menu may be waiting for this process to end: its saves can take a while
         rumbles.forEach { it.release() }
@@ -1691,25 +1444,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     // ------------------------------------------------------------------ netplay
 
-    /**
-     * The launch's link state (Local Wireless, the Wi-Fi addresses, the route) lives in the pipeline. A DS or 3DS game that
-     * falls back to the automatic route leaves its room now: Azahar reads the new mode only on its next frame, which an
-     * open menu holds back, and until then its session would still count as in a room for the menu, states and locks
-     * ([rejoinSessionRoom] keeps it out meanwhile). The check lands the presence at once, and the cable watcher a launch
-     * on that route starts (once) starts here. A PSP game is not taken out here: the runner takes it out of ad hoc on
-     * the variables sent, and its presence going out and back in tells the watcher when the game's wireless is on.
-     */
-    override fun leaveLinkSession(kind: NetplayLinkKind): Map<String, String> {
-        val left = launchPipeline.leaveLinkSession(kind)
-        if (kind != NetplayLinkKind.PSPLINK && launchPipeline.dsAutoRoute) {
-            localWirelessShownOff()
-            LibretroNetplay.dsLeaveNow()
-            dsRoom.check()
-            if (launchPipeline.dsCableAuto) dsCable.watch(launchPipeline.dsCableWithGame)
-        }
-        if (kind == NetplayLinkKind.PSPLINK && launchPipeline.dsCableAuto) dsCable.watch(launchPipeline.dsCableWithGame)
-        return left
-    }
+    override fun putFrontendValue(key: String, value: String) { frontendValues = frontendValues + (key to value) }
+    override fun addForcedOptions(keys: Set<String>) { graphicsForcedOptions = graphicsForcedOptions + keys }
+    override fun leaveLinkSession(kind: NetplayLinkKind): Map<String, String> = wireless.leaveLinkSession(kind)
 
     /**
      * netplay link: the session ended (the other player left, it dropped, or this player left). Each player ran their own game on their own
@@ -1808,7 +1545,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             runCatching { view.reset() }.onFailure { NxLog.w(TAG_LOG, "reset failed", it) }
             // A reset console leaves its room as a real one would; on the automatic route it looks for rooms again
             // (only switching Local Wireless on would bring it back otherwise).
-            withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && localWirelessShownOn()) LibretroNetplay.dsRejoin() }
+            withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && wireless.localWirelessShownOn()) LibretroNetplay.dsRejoin() }
         }
         if (cheats.patchesSupported) {
             cheats.patchSet = cheats.patchSet.afterReset()
@@ -1826,7 +1563,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.
      */
     private fun openMenuPage(block: (InGameMenuModel) -> Unit) {
-        if (quitting || !gameReady || dsWireless || kids.kidsSettingsHidden) return
+        if (quitting || !gameReady || wireless.dsWireless || kids.kidsSettingsHidden) return
         if (!menuOpen) menu.toggleMenu()
         withMenu(block)
     }
@@ -1964,7 +1701,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var launchedDriver by game::launchedDriver
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
-        override var downloadPlayLayout by game::downloadPlayLayout
+        override var downloadPlayLayout by game.wireless::downloadPlayLayout
         override var configStore by game::configStore
         override var configSource by game::configSource
         override var lockedOptions by game::lockedOptions

@@ -162,11 +162,11 @@ internal class InGameMenuController(
             if (host.netplayNow != null) {
                 it.netplay = true; it.netplayLink = host.netplay?.endsAsLocalGame == true; it.netplayEnded = host.netplayEnded; it.netplayQuitOnly = host.netplayQuitOnly; it.refresh()
             }
-            it.setDsWireless(host.dsWireless)   // a DS game's wireless on the automatic route: Continue, Disconnect, Quit
-            it.setDownloadPlayClient(host.downloadPlayClientShowing)
-            it.setDownloadPlayRow(host.downloadPlayRow)
-            it.setLocalWirelessNow(host.localWirelessNow)
-            it.setIdleSeconds(host.dsIdleSeconds)
+            it.setDsWireless(host.wireless.dsWireless)   // a DS game's wireless on the automatic route: Continue, Disconnect, Quit
+            it.setDownloadPlayClient(host.wireless.downloadPlayClientShowing)
+            it.setDownloadPlayRow(host.wireless.downloadPlayRow)
+            it.setLocalWirelessNow(host.wireless.localWirelessNow)
+            it.setIdleSeconds(host.wireless.dsIdleSeconds)
             it.setKidsLocked(host.kids.kidsSettingsHidden)   // Kids Mode without Parent mode: no Options for a kid
         }
         host.kids.refreshKidsSettings()
@@ -458,7 +458,7 @@ internal class InGameMenuController(
                 host.quitWithAutoState(chosen = true, autoState = false)
             }
             MenuEffect.LeaveNetplay -> host.gameNetplay.leave()
-            MenuEffect.DisconnectDs -> host.disconnectDs()
+            MenuEffect.DisconnectDs -> host.wireless.disconnectDs()
             is MenuEffect.SaveSlot -> host.saveToSlot(effect.slot)
             is MenuEffect.LoadSlot -> host.loadFromSlot(effect.slot)
             is MenuEffect.ToggleMute -> host.ra.toggleMute(effect.id)
@@ -588,7 +588,7 @@ internal class InGameMenuController(
                 val edited = host.buttonMap
                 val playedAs = if (host.padProfile().kind == PadProfile.Kind.GC) "GC" else host.gameTag
                 val running = all.map { it.key to it.value }.let { if (host.cheats.patchesSupported) Ps2Patches.withoutRetired(it) else it }
-                val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.frontendValuesToSave().toList() +
+                val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.wireless.frontendValuesToSave().toList() +
                     ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) + TurboValues.toConfig(turbo) +
                     if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheats.cheatSet.enabledKeys())) else emptyList()
                 // Null while Dolphin's list is not read yet: the stored line stays.
