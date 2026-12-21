@@ -1143,7 +1143,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
 /**
  * Settings on a narrow window (a phone held upright, a landscape window too narrow for the stage), one level at a time:
  * the root is the section block alone; a page below it is the rows block ([settingsNarrowBlock]), its path then its
- * title its first line ([settingsNarrowCrumb]); B (or the back gesture) goes back. The Android games picker draws whole.
+ * title its first line ([settingsNarrowCrumb]); B (or the back gesture) goes back.
  */
 @Composable
 private fun NarrowSettingsPage(state: AppState, s: Screen, selection: State<ListSelection>) {
@@ -1191,9 +1191,9 @@ private fun SettingsPage(state: AppState, s: Screen, selection: State<ListSelect
         is Screen.EmulatorOptions -> WithIndex(selection) { EmulatorOptionsScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onSetting = state::settingEvent, onTruncated = state::onSettingInfoTruncated, truncated = settingTruncated, editing = rowEditIndex(s, rowEdit, it), dialog = !titled) }
         is Screen.SettingsMenu -> WithIndex(selection) { SettingsMenuScreen(s, it, state::settingsCategoryTap, hintBar = true, onHint = state::onButton) }
         is Screen.ToolApps -> {
-            // Only the picker showing reports its columns (one sliding out never overwrites the count).
+            // Only the drawer showing reports its columns (one sliding out never overwrites the count).
             val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onToolAppsLayout(columns) } }
-            WithIndex(selection) { ToolAppsScreen(s, it, state::select, { state.openSelected() }, onColumns, onHint = state::onButton, onLongPress = state::openContextMenu, titled = titled) }
+            WithIndex(selection) { ToolAppsScreen(s, it, state::select, { state.openSelected() }, onColumns, onHint = state::onButton, onLongPress = state::openContextMenu) }
             MenuOverlay(state, s.menu.takeIf { state.screen.value === s })
         }
         else -> Unit

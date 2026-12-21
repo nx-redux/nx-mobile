@@ -4,15 +4,15 @@
 
 The drawer's menu adds Add to Android games, App info and Uninstall (apps the user installed only; Android's own
 confirm, REQUEST_DELETE_PACKAGES); an Android game's menu adds Remove from Android games, its Home pin staying as the
-app's. Nova checked by adb (2026-12-22): system app without Uninstall, App info, Pin then Add to Android games (pin
+app's. Settings → Library → Android games (the picker) is removed. Nova checked by adb (2026-12-22): system app without Uninstall, App info, Pin then Add to Android games (pin
 moved), Remove from Android games on Home (pin back to the app), Uninstall Cancel and OK (drawer drops the app).
 
 - [ ] Fold (touch): the same menu by long-press; App info opens as its own card in Recents.
 - [ ] Play build: Uninstall shows Android's confirm (the permission is in the shared manifest).
 - [ ] Docs (nx-redux-docs): App Drawer page (the three items), Android games page (Remove from Android games, the
-      Home pin staying).
+      Home pin staying), Library page (the Android games picker row is gone: the drawer and the game menus replace it).
 - [ ] Release note ("uninstall apps, open App info and add apps to Android games from the App Drawer; remove a game
-      from Android games from its menu").
+      from Android games from its menu; Library's Android games picker is gone").
 
 ## RetroAchievements and Game Tracker list art order (fix/list-art-order): check owed
 

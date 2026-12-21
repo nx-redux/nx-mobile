@@ -84,8 +84,6 @@ internal interface SettingsRowsHost {
     fun lateMount(): List<String>
     /** [ref] is a file ref read without All files access. */
     fun fileAccessOff(ref: ContentRef): Boolean
-    /** The Android games console's apps; null until the installed apps first load. */
-    fun androidGames(): List<InstalledApp>?
     fun unassignedSystem(): SystemFolder?
     fun hiddenPaths(): List<String>
     /** About's update row; null with nothing to offer. */
@@ -307,7 +305,6 @@ internal class SettingsRows(
         add(SettingsRow(SettingsKind.SAVES, "Saves"))
         if (deps.biosIntake != null) add(SettingsRow(SettingsKind.IMPORT_BIOS, "Import BIOS"))
         deps.downloadPlayData?.let { add(SettingsRow(SettingsKind.CLEAR_DOWNLOAD_PLAY, "Clear Download Play data", formatBytes(it.sizeBytes()))) }
-        if (deps.launcher != null) add(SettingsRow(SettingsKind.ANDROID_GAMES, "Android games", host.androidGames()?.let { gamesCountLabel(it.size) } ?: "…"))
         host.unassignedSystem()?.let { add(SettingsRow(SettingsKind.UNASSIGNED, "Unassigned games", gamesLabel(it.gameCount))) }
         if (host.hiddenPaths().isNotEmpty()) add(SettingsRow(SettingsKind.HIDDEN, "Hidden games", gamesLabel(host.hiddenPaths().size)))
     }

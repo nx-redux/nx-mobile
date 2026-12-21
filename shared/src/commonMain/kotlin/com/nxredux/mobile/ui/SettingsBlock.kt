@@ -360,7 +360,7 @@ val SETTINGS_ROWS_TOP = 24.dp
 /**
  * Whether [screen] draws as the rows block, one level at a time on a narrow window ([settingsNarrowBlock]) or in the
  * wide stage's fixed frame: the root, every Settings page and sub-page (a Layouts group its picture under the rows, in
- * the block), and Emulation's Default settings pages. The Android games picker draws whole, its grid.
+ * the block), and Emulation's Default settings pages.
  */
 fun settingsBlockPage(screen: Screen): Boolean = when (screen) {
     is Screen.SettingsMenu, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.Settings -> true

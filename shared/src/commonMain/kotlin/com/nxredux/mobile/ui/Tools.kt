@@ -75,7 +75,7 @@ fun toolPageTitleHead(screen: Screen, split: Boolean = false): String? = when (s
     else -> null
 }
 
-/** A tile of the app drawer or the Android games picker: [shown] = in the Tools tab (drawer) or the console (games). */
+/** A tile of the app drawer: [shown] = in the Tools tab. */
 data class ToolAppRow(val id: String, val label: String, val shown: Boolean, val hidden: Boolean = false)
 
 /** The rows of the Cheats & Patches page; which ones show depends on the state. */

@@ -121,15 +121,9 @@ class SettingsSplitTest {
         assertEquals(0.175f, settingsMarkShift(split = true), 1e-6f)   // 0.35 + 0.65 / 2 - 0.5 of the width
     }
 
-    @Test fun theAndroidGamesPickerIsALibraryPage() {
-        val picker = Screen.ToolApps(emptyList(), AppPick.GAMES)
-        assertEquals(SettingsPane.RIGHT, settingsPane(picker))
-        assertEquals(SettingsSection.LIBRARY, settingsCategoryOf(picker))
-    }
-
     // The app drawer is a tool (Apps → App Drawer), never a Settings pane.
     @Test fun theAppDrawerIsNoSettingsPage() {
-        val drawer = Screen.ToolApps(emptyList(), AppPick.TOOLS)
+        val drawer = Screen.ToolApps(emptyList())
         assertNull(settingsPane(drawer))
         assertNull(settingsCategoryOf(drawer))
     }

@@ -211,7 +211,6 @@ class AppStateToolsTest : AppStateRig() {
         assertEquals(listOf("App Drawer", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         openToolApps(state)
         val drawer = assertIs<Screen.ToolApps>(state.screen.value)
-        assertEquals(AppPick.TOOLS, drawer.pick)
         assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false)), drawer.apps)
         state.select(1); state.onButton(NxButton.A)                       // A opens Beta
         assertEquals(listOf("b/B"), launcher.launched)
@@ -522,8 +521,8 @@ class AppStateToolsTest : AppStateRig() {
         val state = state(androidSettings(), launcher = FakeLauncher(listOf(gAlpha, gBeta)))
         state.load()
         openToolApps(state)
-        assertEquals(AppPick.TOOLS, assertIs<Screen.ToolApps>(state.screen.value).pick)
-        assertEquals("App Drawer", toolAppsTitle(AppPick.TOOLS)); assertEquals("Android games", toolAppsTitle(AppPick.GAMES))
+        assertIs<Screen.ToolApps>(state.screen.value)
+        assertEquals("App Drawer", toolAppsTitle())
         assertEquals(listOf(false, false), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown })   // detected games are not Tools apps
     }
 

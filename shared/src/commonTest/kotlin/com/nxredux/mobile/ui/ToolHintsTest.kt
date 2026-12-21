@@ -45,8 +45,8 @@ class ToolHintsTest {
         Screen.Artwork(emptyList(), emptyList()), Screen.ArtworkConsoles(emptyList()), Screen.ArtworkSettings(emptyList()),
         Screen.ArtworkReset(emptyList()), Screen.ArtworkProgress(ScrapeState()),
         Screen.CheatDb(), Screen.DeviceSync,
-        // All Apps: the drawer and the Android games picker.
-        Screen.ToolApps(emptyList(), AppPick.TOOLS), Screen.ToolApps(emptyList(), AppPick.GAMES),
+        // The app drawer.
+        Screen.ToolApps(emptyList()),
     )
 
     private val otherPages: List<Screen> = listOf(

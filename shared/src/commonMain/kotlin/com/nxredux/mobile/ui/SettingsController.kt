@@ -44,7 +44,6 @@ internal interface SettingsHost {
     fun openSelected()
     fun back(): Boolean
     fun rememberMenuSelection()
-    fun refreshInstalled()
     /** The art layout the screens draw follows the settings again. */
     fun syncArtLayout()
     fun rebuildHomeTab()
@@ -267,7 +266,6 @@ internal class SettingsController(
         val page = settingsPage(section)
         screen.value = page
         selection.value = selectableOn(page, sectionSelections[section] ?: ListSelection(0, 0))
-        if (section == SettingsSection.LIBRARY) host.refreshInstalled()   // the Android games count: the cached one until it lands
     }
 
     /** Opens [to] from [from], keeping [from]'s highlighted row for the return. */

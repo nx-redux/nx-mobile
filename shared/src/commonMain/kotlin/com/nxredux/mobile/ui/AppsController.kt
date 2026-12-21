@@ -27,8 +27,6 @@ internal interface AppsHost {
     fun refreshInstalled()
     /** The picker listed [apps]: they are the installed list now. */
     fun installedLoaded(apps: List<InstalledApp>)
-    /** Opened from a Settings page: its row is remembered for the way back. */
-    fun rememberSettingsRow()
     fun back(): Boolean
     /** A on the drawer: opens the selected app, as a tap on it ([AppState.openSelected]). */
     fun openSelected()
@@ -49,8 +47,8 @@ internal interface AppsHost {
 }
 
 /**
- * Android apps in the launcher: the apps grid (Tools -> Apps, the drawer: open an app, its menu puts it in Tools; Settings
- * -> Library -> Android games: which apps make the Android games console) and starting an app (an Android game, a Tools
+ * Android apps in the launcher: the apps grid (Tools -> Apps, the drawer: open an app, its menu puts it in Tools; the
+ * drawer's and the games' menus put an app in the Android games console or take it out) and starting an app (an Android game, a Tools
  * app row).
  */
 internal class AppsController(
@@ -94,25 +92,19 @@ internal class AppsController(
     }
 
     /**
-     * The apps grid for [pick]. TOOLS: the app drawer, every installed app but the Android games console's, marked when
-     * it is in Tools. GAMES: the detected games, then every other app ([androidGamesPickOrder]), checked when it is in
-     * the console. [selectId]: the app highlighted first (the second display's preview tapped), else the first.
+     * The app drawer: every installed app but the Android games console's, marked when it is in Tools. [selectId]: the app
+     * highlighted first (the second display's preview tapped), else the first.
      */
-    fun openToolApps(pick: AppPick, selectId: String? = null) {
+    fun openToolApps(selectId: String? = null) {
         val l = launcher ?: return
-        host.rememberSettingsRow()
         loader.start {
             val apps = l.installedApps()
             host.installedLoaded(apps)
             // Icons stay cached between visits, so the drawer opens drawn; only uninstalled apps' go.
             appIcons?.retain(apps.map { it.id })
-            val console = settings.androidConsoleApps.toSet()
-            val rows = when (pick) {
-                AppPick.TOOLS -> host.drawerRows(apps, showHidden = false)
-                AppPick.GAMES -> androidGamesPickOrder(apps).map { ToolAppRow(it.id, it.label, it.id in console) }
-            }
-            toolAppsColumns = 0   // a new picker: it reports its own columns on its first layout
-            screen.value = Screen.ToolApps(rows, pick, hasHidden = pick == AppPick.TOOLS && anyHidden(apps), iconStyle = settings.appIconStyle)
+            val rows = host.drawerRows(apps, showHidden = false)
+            toolAppsColumns = 0   // a new drawer: it reports its own columns on its first layout
+            screen.value = Screen.ToolApps(rows, hasHidden = anyHidden(apps), iconStyle = settings.appIconStyle)
             selection.value = ListSelection(rows.indexOfFirst { it.id == selectId }.coerceAtLeast(0), rows.size)
         }
     }
@@ -122,8 +114,7 @@ internal class AppsController(
 
     /**
      * The grid ([gridStep]): the d-pad moves by tiles, UP/DOWN wrapping in the column and LEFT/RIGHT
-     * stopping at the first and last tile. The drawer: A opens the selected app, MENU its menu, B back to Tools. The
-     * games picker: A puts the app in the console or takes it out, B back to Library on its row.
+     * stopping at the first and last tile. A opens the selected app, MENU its menu, B back to Tools.
      */
     fun onToolAppsButton(button: NxButton) {
         when (button) {
@@ -167,7 +158,7 @@ internal class AppsController(
 
     private fun anyHidden(apps: List<InstalledApp>): Boolean = host.drawerRows(apps, showHidden = true).any { it.hidden }
 
-    private fun drawerScreen(): Screen.ToolApps? = (screen.value as? Screen.ToolApps)?.takeIf { it.pick == AppPick.TOOLS }
+    private fun drawerScreen(): Screen.ToolApps? = screen.value as? Screen.ToolApps
 
     /** [s] with its rows listed again; the selection follows its app, else stays at its place. */
     private fun relist(s: Screen.ToolApps) {
@@ -203,24 +194,8 @@ internal class AppsController(
     }
 
     /**
-     * The games picker's A: the selected app in or out of the console ([setInAndroidConsole]). The checks are then read
-     * back from the list, and the Consoles rows follow, with the Tools rows (an app in the console leaves them).
-     */
-    fun toggleAndroidGame(s: Screen.ToolApps) {
-        val row = s.apps.getOrNull(selection.value.index) ?: return
-        val joining = !row.shown
-        setInAndroidConsole(row.id, on = joining)
-        val shown = settings.androidConsoleApps.toSet()
-        screen.value = s.copy(apps = s.apps.map { it.copy(shown = it.id in shown) })
-        scope.launch {
-            if (joining) host.moveToolPinsToAndroid(listOf(row.id)) else host.moveAndroidPinsToTools(listOf(row.id))
-            host.applyAndroidConsole()   // a new console rebuilds the rows, the Tools tab's too
-        }
-    }
-
-    /**
-     * The drawer menu's Add to Android games: [id] joins the console (appended) and leaves the drawer, as the games
-     * picker's A puts it in; its Tools pin becomes an Android pin.
+     * The drawer menu's Add to Android games: [id] joins the console (appended) and leaves the drawer; its Tools pin
+     * becomes an Android pin.
      */
     suspend fun addToAndroidGames(id: String) {
         setInAndroidConsole(id, on = true)
@@ -229,7 +204,7 @@ internal class AppsController(
         drawerScreen()?.let(::relist)
     }
 
-    /** The game menu's Remove from Android games: [id] leaves the console, as the games picker's A takes it out; its Home pin stays as an app's. */
+    /** The game menu's Remove from Android games: [id] leaves the console and is in the drawer again; its Home pin stays as an app's. */
     suspend fun removeFromAndroidGames(id: String) {
         setInAndroidConsole(id, on = false)
         host.moveAndroidPinsToTools(listOf(id))
@@ -249,7 +224,7 @@ internal class AppsController(
         if (shown.apps.map { it.id } != host.drawerRows(installed, shown.showHidden).map { it.id }) relist(shown)
     }
 
-    /** Puts app [id] in the Android games console ([on], appended to the list) or takes it out, as the games picker's A does. */
+    /** Puts app [id] in the Android games console ([on], appended to the list) or takes it out. */
     private fun setInAndroidConsole(id: String, on: Boolean) {
         val ids = settings.androidConsoleApps
         if (on) { if (id !in ids) settings.androidConsoleApps = ids + id } else settings.androidConsoleApps = ids - id
@@ -259,9 +234,6 @@ internal class AppsController(
 /** The Android games console's tag: no folder, core or registry console has it. */
 const val ANDROID_TAG = com.nxredux.mobile.scraper.ANDROID_CONSOLE_TAG
 
-/** Which apps grid this is: the app drawer (its marks: the apps in Tools), or the Android games console's picker. */
-enum class AppPick { TOOLS, GAMES }
-
 /**
  * The Android games console's apps: the [installed] apps whose ids are in [ids] (the user's list, [AppSettings.androidConsoleApps];
  * one not installed is skipped), by label, case-insensitive. Detection never adds one.
@@ -269,12 +241,6 @@ enum class AppPick { TOOLS, GAMES }
 internal fun androidConsoleMembers(installed: List<InstalledApp>, ids: List<String>): List<InstalledApp> {
     val members = ids.toSet()
     return installed.filter { it.id in members }.sortedBy { it.label.lowercase() }
-}
-
-/** The games picker's order: the detected games, then every other app, each group by label, case-insensitive. */
-internal fun androidGamesPickOrder(installed: List<InstalledApp>): List<InstalledApp> {
-    val (games, rest) = installed.sortedBy { it.label.lowercase() }.partition { it.game }
-    return games + rest
 }
 
 /**

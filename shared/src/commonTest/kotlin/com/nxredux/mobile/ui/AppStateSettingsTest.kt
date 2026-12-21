@@ -766,12 +766,10 @@ class AppStateSettingsTest : AppStateRig() {
         }
     }
 
-    @Test fun home_screen_and_android_games_rows_show_only_with_a_launcher() = runTest {
+    @Test fun home_screen_row_shows_only_with_a_launcher() = runTest {
         val none = state(MemorySettings(ContentRef("Home"))); none.load()
         none.openSettings(SettingsSection.SYSTEM)
         assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.HOME_SCREEN })
-        none.openSettings(SettingsSection.LIBRARY)
-        assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.ANDROID_GAMES })
         val with = state(MemorySettings(ContentRef("Home")), launcher = FakeLauncher(), gpuDrivers = FakeGpuDrivers()); with.load(); with.openSettingsMenu()
         val sections = listOf(SettingsSection.LIBRARY, SettingsSection.EMULATORS, SettingsSection.APPEARANCE, SettingsSection.MAIN_MENU, SettingsSection.CONTROLS, SettingsSection.SYSTEM)
         assertEquals(sections, assertIs<Screen.SettingsMenu>(with.screen.value).sections)   // no Launcher category: its rows are on System and Library

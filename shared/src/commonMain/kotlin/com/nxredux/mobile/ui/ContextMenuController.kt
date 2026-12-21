@@ -272,9 +272,9 @@ internal class ContextMenuController(
                     show(resume)
                 }
             }
-            // The app drawer: the app's Tools and Home items (the Android games picker has no menu).
+            // The app drawer: the app's Tools, Home and Android games items.
             is Screen.ToolApps -> {
-                if (s.pick != AppPick.TOOLS || s.menu?.busy == true) return
+                if (s.menu?.busy == true) return
                 val i = index ?: _selection.value.index
                 val app = s.apps.getOrNull(i) ?: return
                 if (index != null) host.select(i)
