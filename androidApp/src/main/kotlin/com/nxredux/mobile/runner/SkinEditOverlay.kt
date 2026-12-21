@@ -90,7 +90,7 @@ internal class SkinEditOverlay(
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
-    /** The editor goes (saved or not) and the menu shows again as it was (none when the menu closed: [resumeAfterMenu]). */
+    /** The editor goes (saved or not) and the menu shows again as it was (none when the menu closed: [GameActivity.resumeAfterMenu]). */
     fun closeSkinEdit() {
         val view = skinEditView ?: return
         skinEditView = null

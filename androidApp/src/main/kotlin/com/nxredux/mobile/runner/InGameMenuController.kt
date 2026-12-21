@@ -167,9 +167,9 @@ internal class InGameMenuController(
             it.setDownloadPlayRow(host.downloadPlayRow)
             it.setLocalWirelessNow(host.localWirelessNow)
             it.setIdleSeconds(host.dsIdleSeconds)
-            it.setKidsLocked(host.kidsSettingsHidden)   // Kids Mode without Parent mode: no Options for a kid
+            it.setKidsLocked(host.kids.kidsSettingsHidden)   // Kids Mode without Parent mode: no Options for a kid
         }
-        host.refreshKidsSettings()
+        host.kids.refreshKidsSettings()
         if (host.retroView != null) {
             // Re-listed on every open so a bundled tree swapped in since launch, or a shader added to the home, is
             // picked up; on IO, the menu showing the cached lists until then (unchanged, as they almost always are,

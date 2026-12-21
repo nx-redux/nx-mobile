@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -226,8 +226,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
         const val EXTRA_FORCE_GLES = "force_gles"    // Boolean: the relaunch after Vulkan could not start (VulkanFallback)
         const val EXTRA_FORCE_SYSTEM_DRIVER = "force_system_driver"   // Boolean: the relaunch after a custom driver could not start
-        /** Kids Mode's "Games close in 10 minutes" toast stays this long. */
-        private const val KIDS_WARNING_MS = 6000L
         private const val DOWNLOAD_PLAY_HOST_GONE_MS = 4_000L   // a host restarting its wireless between menus is back within this
         /** The failure dialog's title unless a caller names another. */
         internal const val START_FAILED = "Could not start the game"
@@ -572,7 +570,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
         inputManager?.registerInputDeviceListener(input.inputDeviceListener, Handler(Looper.getMainLooper()))
         menu.menuRouter = InputRouter(lifecycleScope, menu::onMenuPress)
-        ContextCompat.registerReceiver(this, kidsWarn, IntentFilter(kidsWarnAction(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
+        kids.registerWarning()
         lifecycleScope.launch { dual.secondScreens.current.collect { dual.syncDual(); menu.menuModel?.let(menu::publishSecondScreen) } }
         // The game's window resized (a rotation, a fold): the picture screen may be the other display now.
         findViewById<View>(R.id.root).addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or_, ob ->
@@ -609,11 +607,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             ))
         }.onFailure { NxLog.w(TAG_LOG, "could not record the live game", it) }
         launchRecords.keepSwitcherReturnFor(launchId)   // a switcher mark of another launch is not this game's to end on
-        kidsReportsInput = settings.kidsEnabled
+        kids.kidsReportsInput = settings.kidsEnabled
         lifecycleScope.launch {
             // Kids Mode Locked (a recreation from Recents after Android killed this process, a launch that raced the
             // lock): the game never starts, and its screen goes.
-            if (kidsLockedHere()) {
+            if (kids.kidsLockedHere()) {
                 NxLog.i(TAG_LOG, "Kids Mode is locked: not starting $intentTitle")
                 finish()
                 return@launch
@@ -869,55 +867,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         quitWithAutoState(chosen = false)
     }
 
-    /**
-     * Kids Mode's own check in the game process: the stored state (this process's copy of the settings, read at its
-     * start) says Locked, and the main process does not hold Parent mode (asked only then; no answer counts as none).
-     */
-    private suspend fun kidsLockedHere(): Boolean {
-        if (!settings.kidsEnabled) return false
-        val app = applicationContext
-        return withContext(Dispatchers.IO) {
-            kidsGameBlocked(true, AndroidKidsPlatform.localNow(), KidsSchedule.decode(settings.kidsSchedule), settings.kidsUnlockUntil) {
-                runCatching { PrefsProvider.kidsParent(app) }.onFailure { NxLog.w(TAG_LOG, "Kids Mode: no answer on Parent mode", it) }.getOrDefault(false)
-            }
-        }
-    }
-
-    /**
-     * Kids Mode hides this game's settings from a kid (the menu's Options, the second-screen Settings tab): this process's
-     * stored copy at first, then the main process's answer ([refreshKidsSettings]), which alone knows Parent mode.
-     */
-    internal val kidsSettingsHidden: Boolean get() = kidsHidden ?: settings.kidsEnabled
-    private var kidsHidden: Boolean? = null
-    private var kidsSettingsJob: Job? = null
-
-    /** Asks the main process again (a resume, a menu opening: Parent mode or Kids Mode may have changed meanwhile). */
-    internal fun refreshKidsSettings() {
-        if (kidsSettingsJob?.isActive == true) return
-        val app = applicationContext
-        kidsSettingsJob = lifecycleScope.launch {
-            val hidden = withContext(Dispatchers.IO) {
-                runCatching { PrefsProvider.kidsSettingsHidden(app) }.onFailure { NxLog.w(TAG_LOG, "Kids Mode: no answer on game settings", it) }.getOrNull()
-            } ?: return@launch
-            if (hidden == kidsHidden || isDestroyed) return@launch
-            kidsHidden = hidden
-            withMenu { it.setKidsLocked(hidden) }
-            dual.refreshDualPanel()
-        }
-    }
-
-    /** Kids Mode is on: input here is reported to the main process for Parent mode's idle time ([kidsInputSeen]). */
-    private var kidsReportsInput = false
-    private var kidsInputAt = -1L
-
-    /** Input in the game: at most every 30 s ([kidsInputDue]) the main process hears it, so a parent playing stays Parent. */
-    private fun kidsInputSeen() {
-        if (!kidsReportsInput) return
-        val now = SystemClock.elapsedRealtime()
-        if (!kidsInputDue(kidsInputAt, now)) return
-        kidsInputAt = now
-        runCatching { sendBroadcast(Intent(this, KidsAlarmReceiver::class.java).setAction(KidsAlarms.ACTION_GAME_INPUT)) }
-    }
+    internal val kids = GameKidsMode(this, dual)
 
     private fun onKidsLock() {
         if (isDestroyed) return
@@ -958,7 +908,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         syncMotionSensors(foreground = true)
         shortcuts.onResume()
         dual.syncDual()   // Settings → Second screen may have changed meanwhile
-        refreshKidsSettings()
+        kids.refreshKidsSettings()
     }
 
     private var topResumed = true   // the last onTopResumedActivityChanged (API 29+); below that, always the top one
@@ -1205,7 +1155,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(kidsWarn) }
+        kids.unregisterWarning()
         dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
         dsCable.close()
         ownNetworks.stop()
@@ -1880,20 +1830,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
 
-    /**
-     * Kids Mode's 10-minute warning from the main process ([com.nxredux.mobile.kids.AndroidKids.warn]), an ordered
-     * broadcast: only while this screen is resumed (in front) is it the overlay's toast, answered [KIDS_WARN_SHOWN];
-     * otherwise the main process posts a notification.
-     */
-    private val kidsWarn = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-            resultCode = KIDS_WARN_SHOWN
-            notifications.push(KIDS_WARNING, null, KIDS_WARNING_MS, SystemClock.elapsedRealtime())
-            publishNotifications()
-        }
-    }
-
     // ------------------------------------------------------------------ the controllers' host
 
     override val activity: ComponentActivity get() = this
@@ -1984,7 +1920,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.
      */
     private fun openMenuPage(block: (InGameMenuModel) -> Unit) {
-        if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
+        if (quitting || !gameReady || dsWireless || kids.kidsSettingsHidden) return
         if (!menuOpen) menu.toggleMenu()
         withMenu(block)
     }
@@ -2028,7 +1964,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
         val event = SystemButtonKeys.translate(this, raw)   // a bound SELECT / START / MENU button as its role, first
         val code = event.keyCode
@@ -2042,14 +1978,14 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
         return super.dispatchTouchEvent(event)
     }
 
     /** Sticks go nowhere under the Adjust buttons editor. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
         return skinEdit.shown || super.dispatchGenericMotionEvent(event)
     }

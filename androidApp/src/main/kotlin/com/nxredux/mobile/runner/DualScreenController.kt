@@ -787,7 +787,7 @@ internal class DualScreenController(
         val tabs = GamePanelModel.tabs(
             raAvailable = list.isNotEmpty(),
             players = !owner.sessionLocked && players != null && GamePanelModel.playersShown(players.first, players.second),
-            cheats = owner.cheatsSupported && !owner.sessionLocked, settings = !owner.kidsSettingsHidden,
+            cheats = owner.cheatsSupported && !owner.sessionLocked, settings = !owner.kids.kidsSettingsHidden,
             patches = owner.cheats.patchesSupported && !owner.sessionLocked,
         )
         val cheats = owner.cheats.cheatSet
