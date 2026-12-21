@@ -93,6 +93,9 @@ private class TestClient(private val port: Int, accessKey: String) {
         }
     }
 
+    /** A new SYN from this client's address and port. */
+    fun sendSyn() = send(PrudpPacket(0xAF, 0xA1, PrudpType.SYN, PrudpFlag.NEED_ACK, 0, 0, supportedFunctions = 4, connectionSignature = ByteArray(16), maxSubstream = 0))
+
     fun close() = socket.close()
 }
 
@@ -162,6 +165,19 @@ class GameServerTest {
 
         val urls = b.call(21, 41, NexWriter().u32(sa.id).toByteArray()).list { string() }
         assertTrue(urls.any { it.contains("10.0.0.1") }, "the host's urls: $urls")
+        a.close(); b.close()
+    }
+
+    @Test fun aNewSynFromALoggedInClientTakesItsPlayerOutOfTheSession() {
+        val ports = start()
+        val a = login(ports, 1001)
+        val b = login(ports, 1002)
+        val search = NexWriter().list(listOf(0)) { struct { } }.toByteArray()
+        a.call(109, 15, search + session(4).encodeAny(true) + NexWriter().string("hi").toByteArray())
+        a.sendSyn()
+        val rb = b.call(109, 15, search + session(4).encodeAny(true) + NexWriter().string("hi").toByteArray())
+        val sb = rb.anyData().let { MatchmakeSession.decodeAny(it.first, it.second, true)!! }
+        assertEquals(1002, sb.owner, "the first player's session went with its connection")
         a.close(); b.close()
     }
 

@@ -132,6 +132,7 @@ class PrudpV0Server(
     private fun handle(from: InetSocketAddress, p: Packet) {
         val key = from to p.src
         if (p.type == PrudpType.SYN && !p.has(PrudpFlag.ACK)) {
+            connections[key]?.let(::drop)   // a client back on the same port: its old connection's player must log out
             val c = PrudpConnection(from, p.src, ByteArray(4).also { random.nextBytes(it) })
             connections[key] = c
             log.d(name, "$c SYN")

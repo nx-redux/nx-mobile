@@ -88,6 +88,12 @@ private class V0Client(port: Int, private val key: String = FriendsServer.ACCESS
     /** A DATA packet that ends after its header: no fragment id, no payload. */
     fun sendHeaderOnlyData() = send(PrudpType.DATA, 0, 0, 0) { }
 
+    /** A new SYN from this client's address and port, and its ack. */
+    fun syn() {
+        send(PrudpType.SYN, PrudpFlag.NEED_ACK, 0, 0) { u32(0) }
+        do { val type = receive()[0] } while (type != PrudpType.SYN)
+    }
+
     fun close() = socket.close()
 }
 
@@ -130,6 +136,17 @@ class FriendsServerTest {
         c.sendHeaderOnlyData()
         c.connect(ByteArray(0), "CD&ML".toByteArray())
         c.close()
+    }
+
+    @Test fun aNewSynFromALoggedInClientLogsItsPlayerOut() {
+        val auth = freePort(); val secure = freePort()
+        val server = FriendsServer("127.0.0.1", Log(verbose = false), auth, secure).also { servers += it; it.start() }
+        val a = login(auth, secure, 1001)
+        a.call(102, 1, nnaInfo(1001) + presence(0) + NexWriter().u64(0x1f18420000).toByteArray())
+        assertEquals(1, server.players())
+        a.syn()
+        assertEquals(0, server.players())
+        a.close()
     }
 
     @Test fun playersSeeEachOtherAsFriends() {

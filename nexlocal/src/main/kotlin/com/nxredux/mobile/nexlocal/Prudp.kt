@@ -179,6 +179,7 @@ class PrudpServer(
         val key = from to p.source
         if (p.type == PrudpType.SYN && !p.has(PrudpFlag.ACK)) {
             val sig = hmacMd5(signatureKey, from.address.address, NexWriter().u16(from.port).toByteArray())
+            connections[key]?.let(::drop)   // a client back on the same port: its old connection's player must log out
             val c = PrudpConnection(from, p.source, sig)
             connections[key] = c
             c.supportedFunctions = p.supportedFunctions ?: 0
