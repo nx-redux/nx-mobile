@@ -13,17 +13,20 @@ class FakeFold:
     def __init__(self, serial, verbose=False, activity_hooks=False):
         self.calls = []
         self.stop_fails = False
+        self.absent = False
+        self.started = {"state": "running"}
 
     def sh(self, cmd, timeout=120):
         self.calls.append(("sh", cmd))
         return ""
 
     def require_present(self):
-        pass
+        if self.absent:
+            raise pacing.FoldError("not on adb")
 
     def game(self, path, tag, slot=None, timeout=60):
         self.calls.append(("game", path))
-        return {"state": "running"}
+        return self.started
 
     def game_stop(self, timeout=20):
         self.calls.append(("game_stop",))
@@ -81,6 +84,36 @@ class Teardown(unittest.TestCase):
             self.assertIn("mv %s %s" % (pacing.q(f), pacing.q(f + ".nxpacing")), aside)
             self.assertIn("rm -f %s" % pacing.q(f), back)
             self.assertIn("mv %s %s" % (pacing.q(f + ".nxpacing"), pacing.q(f)), back)
+
+    def test_a_copy_an_earlier_run_left_aside_is_never_overwritten(self):
+        p = pacing.Pacing(args())
+        p.prepare()
+        aside = " ".join(c[1] for c in p.dev.calls if c[0] == "sh")
+        for f in p.auto_files():
+            self.assertIn("[ ! -e %s ]; then mv %s" % (pacing.q(f + ".nxpacing"), pacing.q(f)), aside)
+
+    def test_a_prepare_that_never_ran_leaves_the_games_files_alone(self):
+        p = pacing.Pacing(args())
+        p.dev.absent = True
+        with self.assertRaises(pacing.FoldError):
+            p.prepare()
+        p.restore()
+        back = " ".join(c[1] for c in p.dev.calls if c[0] == "sh")
+        self.assertNotIn("rm -f", back)
+        self.assertNotIn(".nxpacing", back)
+
+    def test_a_game_that_did_not_start_fails_the_run_and_is_still_stopped(self):
+        p = pacing.Pacing(args())
+        p.dev.started = None
+        with self.assertRaises(pacing.FoldError):
+            p.run("run #1")
+        self.assertTrue(any(c[0] == "sh" and "force-stop" in c[1] for c in p.dev.calls))
+        self.assertFalse(any(c[0] == "sh" and "timestats -dump" in c[1] for c in p.dev.calls))
+
+    def test_the_home_defaults_to_the_dev_builds(self):
+        import fold
+        self.assertEqual("/sdcard/NXReduxDev", fold.default_home("com.nxredux.mobile.dev"))
+        self.assertEqual("/sdcard/NXRedux", fold.default_home("com.nxredux.mobile"))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ sync.json; then B on the Brick. Every file it creates is named nxtest-*; both de
 A Device Sync also moves the user's real saves both ways (newest wins, never deletes): that is the app's normal job.
 
 usage: sync_test.py [--fold SERIAL] [--brick SERIAL] [--out FILE] [--skip-roms | --only-roms]
+(the serials default to NX_PHONE_SERIAL and NX_BRICK_SERIAL)
 """
 
 import argparse
@@ -23,7 +24,7 @@ import tempfile
 import time
 
 from brick import DEFAULT_SERIAL as BRICK_SERIAL, SDCARD, Brick, BrickGone, q
-from fold import DEFAULT_SERIAL as FOLD_SERIAL, PRIV, ROMS as PHONE_ROMS, TERMINAL_SYNC, TEST_DIR, Fold
+from fold import DEFAULT_SERIAL as FOLD_SERIAL, HOME as PHONE_HOME, ROMS as PHONE_ROMS, TERMINAL_SYNC, TEST_DIR, Fold
 
 B_ROMS = SDCARD + "/Roms"
 B_SAVES = SDCARD + "/Saves"
@@ -153,14 +154,14 @@ class Runner:
 
     def p_bytes(self, rel):
         local = os.path.join(self.tmp, "nxtest-pdown.bin")
-        if not self.f.pull_private(rel, local):
+        if not self.f.pull_home(rel, local):
             return None
         with open(local, "rb") as fh:
             return fh.read()
 
     def p_put(self, data, rel, mtime):
         local = write_local(self.tmp, "nxtest-pup.bin", data)
-        self.f.push_private(local, rel, mtime)
+        self.f.push_home(local, rel, mtime)
         return md5_bytes(data)
 
 
@@ -227,8 +228,8 @@ def saves_scenarios(r, f, b, res, tmp):
                                                        jA.get("reason") or "")]
     ev.append("phone Saves/GBA/nxtest-gba.srm md5 %s (handheld %s)" % (p_gba and md5_bytes(p_gba), fx["gba"]))
     ev.append("phone Saves/GBA/nxtest-mgba.srm md5 %s (handheld %s)" % (p_mgba and md5_bytes(p_mgba), fx["mgba"]))
-    stray = f.run_as("find %s/Saves -name 'nxtest-*gba*'" % PRIV).split()
-    ev.append("phone nxtest GBA saves: %s" % [s.replace(PRIV + "/", "") for s in stray])
+    stray = f.sh("find %s -name 'nxtest-*gba*'" % q(PHONE_HOME + "/Saves")).split()
+    ev.append("phone nxtest GBA saves: %s" % [s.replace(PHONE_HOME + "/", "") for s in stray])
     s1 = okA and p_gba and md5_bytes(p_gba) == fx["gba"] and p_mgba and md5_bytes(p_mgba) == fx["mgba"] \
         and len(stray) == 2
     res.add("1. handheld GBA + MGBA saves -> phone Saves/GBA", bool(s1), ev)
@@ -247,7 +248,8 @@ def saves_scenarios(r, f, b, res, tmp):
     stop = f.game_stop()
     ev4.append("GAME_STOP: %s" % (stop and stop.get("state")))
     after = r.p_bytes("Saves/NDS/nxtest-ds.dsv")
-    other = [s.replace(PRIV + "/", "") for s in f.run_as("find %s/Saves/NDS -name 'nxtest-ds*'" % PRIV).split()]
+    other = [s.replace(PHONE_HOME + "/", "")
+             for s in f.sh("find %s -name 'nxtest-ds*'" % q(PHONE_HOME + "/Saves/NDS")).split()]
     ev4.append("after play: phone nxtest-ds files %s; .dsv %s bytes, footer %s" % (
         other, after and len(after), after and after.endswith(DSV_FOOTER_TAIL)))
     crash = f.crash_log()
@@ -303,7 +305,7 @@ def saves_scenarios(r, f, b, res, tmp):
     watch_p = ["Saves/GBA/nxtest-gba.srm", "Saves/GBA/nxtest-mgba.srm", "Saves/NDS/nxtest-ds.dsv",
                "Saves/DC/nxtest-dc.A1.bin"]
     snap = lambda: ([(b.md5(p), b.mtime(p)) for p in watch_b],
-                    [(f.md5_private(p), f.mtime_private(p)) for p in watch_p])
+                    [(f.md5(PHONE_HOME + "/" + p), f.mtime(PHONE_HOME + "/" + p)) for p in watch_p])
     before = snap()
     jC = r.sync("C (unchanged)")
     after_c = snap()
@@ -363,10 +365,16 @@ def write_report(path, res, cleanup):
         fh.write("\n".join(lines) + "\n")
 
 
+def exit_code(rows, aborted):
+    """0 only for a run that finished with at least one scenario and none failed: a run that stopped early has
+    proved nothing about the scenarios it never reached."""
+    return 0 if rows and not aborted and all(ok for _, ok, _ in rows) else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fold", default=FOLD_SERIAL)
-    ap.add_argument("--brick", default=BRICK_SERIAL)
+    ap.add_argument("--fold", default=FOLD_SERIAL, required=not FOLD_SERIAL)
+    ap.add_argument("--brick", default=BRICK_SERIAL, required=not BRICK_SERIAL)
     ap.add_argument("--out", default=os.path.join(os.getcwd(), ".local/device-tests/sync-test-%s.md"
                                                   % time.strftime("%Y-%m-%d")))
     ap.add_argument("--skip-roms", action="store_true")
@@ -375,14 +383,17 @@ def main():
     args = ap.parse_args()
     res = Results()
     f, b = Fold(args.fold), Brick(args.brick)
+    aborted = False
     try:
         run(args, res, f, b)
     except BrickGone as e:
+        aborted = True
         res.notes.append("STOP: %s" % e)
         print("STOP: %s" % e)
     except Exception as e:
         import traceback
         traceback.print_exc()
+        aborted = True
         res.notes.append("harness exception: %r" % e)
     cleanup = "skipped (--no-cleanup)"
     if not args.no_cleanup:
@@ -391,8 +402,7 @@ def main():
             if f.game_running():
                 f.game_stop()
             parts.append("Fold removed %d nxtest file(s)" % len(f.cleanup_nxtest()))
-            left = f.sh("find /sdcard/NXRedux -name 'nxtest-*'").strip() + f.run_as(
-                "find %s -name 'nxtest-*'" % PRIV).strip()
+            left = f.sh("find %s -name 'nxtest-*'" % q(PHONE_HOME)).strip()
             parts.append("Fold nxtest left: %s" % (left or "none"))
         except Exception as e:
             parts.append("Fold cleanup error %r" % e)
@@ -412,7 +422,7 @@ def main():
     print("report: %s" % args.out)
     fails = [s for s, ok, _ in res.rows if not ok]
     print("\n%d scenario(s), %d failed: %s" % (len(res.rows), len(fails), fails))
-    return 0 if not fails else 1
+    return exit_code(res.rows, aborted)
 
 
 if __name__ == "__main__":

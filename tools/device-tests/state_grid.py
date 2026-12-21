@@ -13,6 +13,7 @@ Same tag on both sides. Output: a Markdown table on stdout and in .local/device-
 Every file it creates is named nxtest-*; both devices are cleaned at the end.
 
 usage: state_grid.py [--fold SERIAL] [--brick SERIAL] [--only core,core] [--out FILE]
+(the serials default to NX_PHONE_SERIAL and NX_BRICK_SERIAL)
 """
 
 import argparse
@@ -23,7 +24,7 @@ import time
 
 from brick import (AUTO_RESUME_PATH, DEFAULT_SERIAL as BRICK_SERIAL, ERROR_MARKERS, RESUME_SLOT_PATH, SDCARD,
                    Brick, BrickError, BrickGone, q)
-from fold import DEFAULT_SERIAL as FOLD_SERIAL, PRIV, ROMS as PHONE_ROMS, TEST_DIR, Fold
+from fold import DEFAULT_SERIAL as FOLD_SERIAL, ROMS as PHONE_ROMS, TEST_DIR, Fold
 
 B_ROMS = SDCARD + "/Roms"
 PLAY_S = 20
@@ -59,6 +60,8 @@ GRID = [
     ("ppsspp", "PSP", ["Sony Playstation Portable (PSP)"], ["iso", "cso"], []),
     ("mupen64plus_next", "N64", ["Nintendo 64 (N64)"], ["n64", "z64", "v64"], []),
 ]
+# The control: pinned differently on the two devices, so its states are not expected to cross.
+EXPECTED_FAIL = {"mupen64plus_next"}
 
 
 def pick_rom(b, folders, exts, skip):
@@ -154,7 +157,7 @@ def run_core(f, b, row, folders, exts, skip, tmp):
 
     # phone fresh run -> the phone's auto state and its path
     p_local = os.path.join(tmp, "p.state")
-    p_rel = None
+    p_state = None
     g, _ = phone_play(f, p_rom, tag)
     if not g or g.get("state") != "running":
         row.note("phone fresh launch: %s" % (g or "no game.json in 90 s"))
@@ -169,12 +172,14 @@ def run_core(f, b, row, folders, exts, skip, tmp):
         auto = stop and stop.get("autoState")
         if not alive or crash:
             row.note("phone fresh run died%s" % (": " + crash[:200].replace("\n", " | ") if crash else ""))
-        if auto and isinstance(auto, str) and auto.startswith(PRIV + "/"):
-            p_rel = auto[len(PRIV) + 1:]
-            if f.pull_private(p_rel, p_local):
+        # The path as the app reports it, so the home's place (and its /sdcard or /storage spelling) never matters.
+        if auto and isinstance(auto, str) and auto.startswith("/"):
+            p_state = auto
+            if f.exists(p_state):
+                f.pull(p_state, p_local)
                 row.p_size = os.path.getsize(p_local)
             else:
-                row.note("phone autoState %s missing" % p_rel)
+                row.note("phone autoState %s missing" % p_state)
         else:
             row.note("phone GAME_STOP wrote no auto state: %s" % stop)
 
@@ -205,11 +210,11 @@ def run_core(f, b, row, folders, exts, skip, tmp):
     # B -> P
     if row.b_size is None:
         row.bp = "n/a"
-    elif p_rel is None:
+    elif p_state is None:
         row.bp = "n/a"
         row.note("B->P skipped: no phone auto-state path")
     else:
-        f.push_private(b_local, p_rel)
+        f.push(b_local, p_state)
         g, resume = phone_play(f, p_rom, tag, slot=9)
         if not g or g.get("state") != "running":
             row.bp = "FAIL"
@@ -265,6 +270,13 @@ def run_core(f, b, row, folders, exts, skip, tmp):
     f.sh("rm -f %s" % q(p_rom))
 
 
+def exit_code(rows, stopped):
+    """0 only when the run finished and every cell passed, EXPECTED_FAIL's cores aside: a missing ROM or state is a
+    cell that proved nothing."""
+    judged = [r for r in rows if r.core not in EXPECTED_FAIL]
+    return 0 if rows and not stopped and all(r.bp == "PASS" and r.pb == "PASS" for r in judged) else 1
+
+
 def table(rows):
     out = ["| core | tag | ROM | Brick state | phone state | B->P | P->B | note |",
            "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -278,8 +290,8 @@ def table(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fold", default=FOLD_SERIAL)
-    ap.add_argument("--brick", default=BRICK_SERIAL)
+    ap.add_argument("--fold", default=FOLD_SERIAL, required=not FOLD_SERIAL)
+    ap.add_argument("--brick", default=BRICK_SERIAL, required=not BRICK_SERIAL)
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=os.path.join(os.getcwd(), ".local/device-tests/state-grid-%s.md"
                                                   % time.strftime("%Y-%m-%d")))
@@ -356,7 +368,7 @@ def main():
         fh.write(text)
     print("\n" + text)
     print("report: %s" % args.out)
-    return 0
+    return exit_code(rows, stopped)
 
 
 if __name__ == "__main__":

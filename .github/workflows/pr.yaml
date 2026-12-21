@@ -79,7 +79,7 @@ jobs:
           make -C libretrodroid/src/test/native/netplay test TESTS="test_tcp test_engine test_link test_psl"
           make -C cores test-sio-lockstep test-gwl
           make -C cores/probe test
-          (cd tools/device-tests && python3 -m unittest test_pacing test_nxtest_targets)
+          (cd tools/device-tests && python3 -m unittest test_pacing test_nxtest_targets test_exit_codes)
           python3 tools/gametdb/test_build_controls.py
 
       # The cores are built only by the release workflow: skipCoreCheck lets the app compile without them. The build cache
