@@ -34,9 +34,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import kotlin.math.ceil
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
@@ -196,7 +196,7 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
 internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
     fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
 
-/** The selection's name on a name line, in the accent, with its [badge] after it: one whole line ([HOME_NAME_LINE]) at any size. */
+/** The selection's name on a name line, in the accent, with its [badge] after it: one row ([homeNameRowPx]) at any size. */
 @Composable
 internal fun HomeNameText(text: String, modifier: Modifier = Modifier, badge: String? = null) {
     val color = LocalNxColors.current.accent
@@ -221,25 +221,37 @@ internal fun HomeNameLineWord(text: String) =
 @Composable
 private fun HomeNameLineText(
     text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
-) = Text(
-    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = HOME_NAME_LINE,
-    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier.heldToLine(HOME_NAME_LINE),
-    style = CENTRED_LINES,
+) {
+    val style = homeNameLineStyle(size)
+    Text(text, color = color, maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier.heldToRow(homeNameRowPx()), style = style)
+}
+
+@Composable
+private fun homeNameLineStyle(size: TextUnit): TextStyle = CENTRED_LINES.copy(
+    fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = HOME_NAME_LINE,
 )
 
 /**
- * A one-line text takes exactly [line], drawn centred on it: Android keeps a text's line no shorter than the system
- * font's own at that size, which for a name near its line's height is taller than the line the fixed band counts on.
+ * The name line's row, px: what a line of the facts' size measures in the line's style. An untrimmed line is never
+ * drawn shorter than the font's own, so that, not [HOME_NAME_LINE], is the row the fixed band was laid out around;
+ * measured, not computed, so it is the text engine's own rounding.
  */
-private fun Modifier.heldToLine(line: TextUnit): Modifier = layout { measurable, c ->
+@Composable
+private fun homeNameRowPx(): Int {
+    val measurer = rememberTextMeasurer()
+    val style = homeNameLineStyle(HOME_LINE_FACTS_SIZE.sp)
+    return remember(measurer, style, LocalDensity.current) { measurer.measure("A", style, maxLines = 1).size.height }
+}
+
+/** A one-line text takes exactly [row] px, drawn centred on it: a larger name's taller line adds nothing to the band. */
+private fun Modifier.heldToRow(row: Int): Modifier = layout { measurable, c ->
     val text = measurable.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val h = ceil(line.toPx()).toInt()
-    layout(text.width, h) { text.place(0, (h - text.height) / 2) }
+    layout(text.width, row) { text.place(0, (row - text.height) / 2) }
 }
 
 /** The facts beside the name on a one-line name line, and the grey words after the name. */
 private const val HOME_LINE_FACTS_SIZE = 16f
-/** The name line's text line, whatever the name's size: the band is fixed ([homeDetailsHeight]). */
+/** The line height the name line's texts ask for, whatever the name's size; the row they take is [homeNameRowPx]. */
 private val HOME_NAME_LINE = 20.sp
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
