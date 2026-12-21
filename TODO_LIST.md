@@ -42,34 +42,27 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
 
 ## Tag pill: one component (chore/ui-tag-pill): checks owed
 
-Every small word tag is now one pill (`NxTagPill`): 13 sp pinned on a 16 line, 8 × 2 dp padding (20 dp tall), a 1 dp
-outline, no fill, word and outline the ink at 38% (black at 70% on the accent pill), 12 dp after its name. The genre
-tag, BIOS missing and In use keep their looks. Unit-tested for its values only; nothing looked at on a screen.
+Every small word tag is one pill (`NxTagPill`) in one size: 10.4 sp pinned, 16 dp tall, 9.6 dp after its name, the
+word's capitals centred; shrunk only in a text row shorter than itself. Three kinds differ by colour: a badge beside
+the game name in the accent, a genre filled, a row's tag grey (dark on the pill). Seen on a phone emulator against
+main: Home List, Home Minimal, Games List / Grid / Carousel with a badged game and genres. The rest is unit-tested for
+its numbers only.
 
-- [ ] Home, List: Continue, New, Not started, a play time, "3 weeks ago" after the names: 20 dp tall in the 36 dp
-      row, grey off the pill, dark on the selected pill; the same at the largest and smallest system font size.
-- [ ] Home, Minimal: the tag sits on the name's x-height, 12 dp after it, keeps its size while the selected name
-      grows, fades with its row. It is 4 dp lower than before (20, was 24).
-- [ ] A game list, the Games tab, the Game Switcher and the Consoles tab in List: a badge (Hack, MSU-1) or a console
-      tag after the name reads on and off the pill.
-- [ ] Home Grid and a game list's Grid: the badge after the name on the name line is grey, no longer the accent; the
-      line keeps its height and the reason line under it does not move (also at the smallest font size, where the
-      pill is 3 dp taller than the name's line).
-- [ ] Carousel and Backdrop captions (horizontal, left-anchored, Vertical), a game with a badge: the tag is 13 sp grey
-      after the 16 or 18 sp name, the caption's rows do not jump when the selection moves between a game with and
-      without a badge; a long name still ends in an ellipsis before the tag. Over a Backdrop picture: the grey tag
-      still reads.
-- [ ] Tablet / TV Home and a tablet's game details, the top screen's Details title (40 sp names): the 13 sp tag
-      beside the big title. Decide whether it reads or wants its own size.
-- [ ] A Carousel card with no picture and a badge: the tag above the centred title, no dark ground behind it.
-- [ ] Context menu, Game Settings and the Details panel headers: the badge after the title is grey, 12 dp after it.
-- [ ] Achievement lists (the Details panel, the in-game panel, the RetroAchievements profile's Recent unlocks, an
-      achievement's type under its details): points, Muted and the type in the grey tag; selected rows no longer turn
-      the points accent; rows keep their height.
-- [ ] Artwork panel, "Which game is this?": MATCHED after the name and year, outlined, no grey fill; dark on the
-      selected pill.
-- [ ] Unchanged: a genre tag in an info line, BIOS missing on the top screen's console stats, In use on an artwork
-      choice.
+- [ ] Artwork panel, "Which game is this?": MATCHED after the name and year, outlined grey, dark on the selected pill.
+- [ ] Achievement lists (the Details panel, the in-game panel with a muted one, an achievement's type under its
+      details, the RetroAchievements profile's Recent unlocks): points, Muted and the type in the grey tag, selected or
+      not; rows keep their height.
+- [ ] Context menu, Game Settings and the Details panel headers: the badge after the title, grey.
+- [ ] A Carousel card with no picture and a badge: the tag above the centred title.
+- [ ] Tablet / TV Home and a tablet's game details (40 sp names, the accent badge), the top screen's Details title
+      (grey): the 16 dp tag beside the big title reads.
+- [ ] Game Switcher: the genre in its info line, also where the line is scaled down (the tag shrinks with its row).
+- [ ] A caption whose name wraps so the badge starts a line (Vertical Carousel / Backdrop, a long name): the tag's
+      place at the line's start.
+- [ ] System font size at its smallest and largest: tags keep their size on Home List, a Grid name line and a
+      caption; no line grows or clips.
+- [ ] A Backdrop caption over a bright picture: the accent badge and the genre still read.
+- [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
 
