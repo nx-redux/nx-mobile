@@ -27,6 +27,7 @@ class RaPrefetchTest {
     private val waits = ArrayList<Long>()
     private val src = raHomeSource("x (GBA)")
     private val tree = RaHomeTree(src) { ContentRef("home") }
+    private suspend fun hashesText(tree: RaHomeTree) = (tree.read(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json") as? RaRead.Text)?.text
     private val badgeDir = RaBadgeFolders.segments("x (GBA)", 42)!!
     private fun setup(): Triple<RaPrefetch, FakeRaStore, FakeRaHttp> {
         val store = FakeRaStore(); val http = FakeRaHttp()
@@ -95,7 +96,7 @@ class RaPrefetchTest {
         p.run(index, "me", "tok") { _, _, _ -> }
         assertTrue(store.exists(RaPaths.session(77))); assertTrue(!store.exists(RaPaths.session(42)))
         assertTrue(http.posts.any { it.startsWith("r=unlocks") && it.contains("g=77") })
-        assertTrue(tree.has(RaBadgeFolders.segments("x (GBA)", 77)!!, "00003.png")); assertEquals(4, http.gets.size)
+        assertTrue("00003.png" in tree.listing(RaBadgeFolders.segments("x (GBA)", 77)!!)); assertEquals(4, http.gets.size)
     }
     @Test fun without_a_home_no_badge_is_fetched() = runTest {
         val (_, store, http) = setup()
@@ -249,7 +250,7 @@ class RaPrefetchTest {
         hasher.calls.clear()
         p.run(index, "me", "tok") { _, _, _ -> }
         assertEquals(listOf("Nope.gba"), hasher.calls)   // known-unknown (game 0) is cached too; an unhashable file is retried
-        val saved = tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json")!!
+        val saved = hashesText(tree)!!
         assertTrue(saved.contains("\"Zelda.gba\"") && saved.contains("\"game\":0"))
         hasher.calls.clear(); hasher.stamps["ref:Zelda.gba"] = "11:1000000"   // the file was replaced
         p.run(index, "me", "tok") { _, _, _ -> }
@@ -262,13 +263,13 @@ class RaPrefetchTest {
         val hasher = FakeRaHasher().apply { hashes["Zelda.gba"] = h1; stamps["ref:Zelda.gba"] = "10:1000000" }   // 1000 s vs 4600 s: 1 h zone shift
         RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree)).run(index, "me", "tok") { _, _, _ -> }
         assertTrue("Zelda.gba" !in hasher.calls)
-        assertEquals(entry, tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json"))   // a hit is not restamped
+        assertEquals(entry, hashesText(tree))   // a hit is not restamped
     }
     @Test fun a_transport_error_stores_nothing() = runTest {
         val (store, http, tree) = parts(); http.offline = true
         val hasher = FakeRaHasher().apply { hashes["Zelda.gba"] = h1; stamps["ref:Zelda.gba"] = "10:1000000" }
         RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree)).run(index, "me", "tok") { _, _, _ -> }
-        assertNull(tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json"))
+        assertNull(hashesText(tree))
     }
     @Test fun prefetch_without_a_home_still_hashes() = runTest {
         val store = FakeRaStore(); val http = FakeRaHttp(); http.on("gameid", body = """{"Success":true,"GameID":0}""")
@@ -283,7 +284,7 @@ class RaPrefetchTest {
         val hasher = FakeRaHasher().apply { hashes["Zelda.gba"] = h1; stamps["ref:Zelda.gba"] = "10:1000000" }
         val p = RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree))
         p.run(index, "me", "tok") { _, _, _ -> }
-        val saved = tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json")!!
+        val saved = hashesText(tree)!!
         assertTrue(saved.contains("\"Zelda.gba\"") && saved.contains("\"game\":42"))
         hasher.calls.clear()
         p.run(index, "me", "tok") { _, _, _ -> }
@@ -296,7 +297,7 @@ class RaPrefetchTest {
         val hasher = FakeRaHasher().apply { stamps["ref:Zelda.gba"] = "10:1000000" }
         RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree)).run(index, "me", "tok") { _, _, _ -> }
         assertTrue("Zelda.gba" !in hasher.calls)   // the hit's hash was asked about
-        assertTrue(!tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json")!!.contains("Zelda.gba"))
+        assertTrue(!hashesText(tree)!!.contains("Zelda.gba"))
     }
     // storable()'s refusal of a raw DC archive is pinned in RaFingerprintsTest: here a DC zip never gets that far.
     @Test fun an_unpacked_archive_is_stored_and_a_dc_zip_is_not_walked() = runTest {
@@ -307,7 +308,7 @@ class RaPrefetchTest {
             IndexedSystem("DC", "Dreamcast", games = listOf(game("Crazy.zip"))),   // a zip has no RA console id on DC: dropped before hashing
         ))
         RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree)).run(archived, "me", "tok") { _, _, _ -> }
-        val saved = tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json")!!
+        val saved = hashesText(tree)!!
         assertTrue(saved.contains("\"Zelda.zip\"")); assertTrue(!saved.contains("Crazy.zip")); assertEquals(listOf("Zelda.zip"), hasher.calls)
     }
     @Test fun a_cancelled_walk_still_saves_the_hashes_it_made() = runTest {
@@ -318,6 +319,6 @@ class RaPrefetchTest {
         val prefetch = RaPrefetch(store, http, hasher, RaBadges(tree, http), RaFingerprints(tree))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { prefetch.run(index, "me", "tok") { _, _, _ -> } }
         job.cancel(); job.join()
-        assertTrue(tree.readText(RaBadgeFolders.dataDir("x (GBA)"), "hashes.json")!!.contains(h1))   // flushed in finally
+        assertTrue(hashesText(tree)!!.contains(h1))   // flushed in finally
     }
 }

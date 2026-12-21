@@ -8,6 +8,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ShaderBrowseTest {
+    /** The presets at [path] in the level's order: what LEFT / RIGHT step through in a preset's preview. */
+    private fun values(presets: List<String>, path: String) = ShaderBrowse.entries(presets, path).filterIsInstance<Preset>().map { it.value }
+
     private val presets = listOf(
         "crt/crt-geom.glslp", "crt/zfast-crt.glslp", "glsl/lcd-mini.glsl", "handheld/dot.glslp", "interpolation/sharp-bilinear.glslp",
         "nx/line.glslp", "slang/crt/crt-geom.slangp", "slang/crt/crt-guest-advanced-hd.slangp", "slang/edge-smoothing/scalefx/scalefx.slangp",
@@ -124,8 +127,8 @@ class ShaderBrowseTest {
     }
 
     @Test fun a_levels_values_are_its_presets_in_order() {
-        assertEquals(listOf("slang/crt/crt-geom.slangp", "slang/crt/crt-guest-advanced-hd.slangp", "nx/line.glslp", "crt/zfast-crt.glslp"), ShaderBrowse.values(presets, "@CRT"))
-        assertEquals(listOf("None"), ShaderBrowse.values(presets, ""))
+        assertEquals(listOf("slang/crt/crt-geom.slangp", "slang/crt/crt-guest-advanced-hd.slangp", "nx/line.glslp", "crt/zfast-crt.glslp"), values(presets, "@CRT"))
+        assertEquals(listOf("None"), values(presets, ""))
     }
 
     @Test fun names_drop_the_native_tag() {
@@ -151,9 +154,9 @@ class ShaderBrowseTest {
     @Test fun tagged_single_files_keep_their_group_and_formats_still_pair() {
         val tagged = listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp", "glsl/lcd-mini-native.glsl", "glsl/fast-sharpen.glsl",
             "handheld/lcd3x-native.glslp", "slang/handheld/lcd3x-native.slangp")
-        assertEquals(listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp"), ShaderBrowse.values(tagged, "@CRT"))
-        assertEquals(listOf("glsl/lcd-mini-native.glsl", "slang/handheld/lcd3x-native.slangp"), ShaderBrowse.values(tagged, "@Handheld"))
-        assertEquals(listOf("glsl/fast-sharpen.glsl"), ShaderBrowse.values(tagged, "@Smoothing"))
+        assertEquals(listOf("glsl/crt-mini-native.glsl", "nx/line-native.glslp"), values(tagged, "@CRT"))
+        assertEquals(listOf("glsl/lcd-mini-native.glsl", "slang/handheld/lcd3x-native.slangp"), values(tagged, "@Handheld"))
+        assertEquals(listOf("glsl/fast-sharpen.glsl"), values(tagged, "@Smoothing"))
         assertTrue(ShaderBrowse.isCurrent(Preset("LCD3x", "slang/handheld/lcd3x-native.slangp"), "handheld/lcd3x-native.glslp"))
     }
 }

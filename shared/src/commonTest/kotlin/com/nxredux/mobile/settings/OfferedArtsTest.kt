@@ -31,8 +31,8 @@ class OfferedArtsTest {
 
     @Test fun stepping_wraps_within_the_offered_values() {
         val offered = listOf(CarouselArt.BOX3D, CarouselArt.MIX, CarouselArt.PORTRAIT)
-        assertEquals(CarouselArt.MIX, offered.stepIn(CarouselArt.BOX3D, 1))
-        assertEquals(CarouselArt.PORTRAIT, offered.stepIn(CarouselArt.BOX3D, -1))
-        assertEquals(CarouselArt.BOX3D, offered.stepIn(CarouselArt.PORTRAIT, 1))
+        assertEquals(CarouselArt.MIX, offered.stepFrom(CarouselArt.BOX3D, 1))
+        assertEquals(CarouselArt.PORTRAIT, offered.stepFrom(CarouselArt.BOX3D, -1))
+        assertEquals(CarouselArt.BOX3D, offered.stepFrom(CarouselArt.PORTRAIT, 1))
     }
 }

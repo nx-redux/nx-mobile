@@ -25,9 +25,6 @@ enum class AccentPreset(val id: String, val label: String, val rgb: Int) {
     /** 0xFFRRGGBB. */
     val argb: Int get() = (0xFF shl 24) or rgb
 
-    /** [rgb] as six lower-case hex digits, no '#'. */
-    val hex: String get() = rgb.toString(16).padStart(6, '0')
-
     /** The preset [step] places after this one, wrapping (Settings' LEFT is -1, RIGHT and A +1). */
     fun step(step: Int): AccentPreset = entries.stepFrom(this, step)
 

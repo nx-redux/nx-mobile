@@ -51,9 +51,6 @@ class ButtonMap(private val jobOf: Map<MapKey, MapKey>) {
     /** This map with each of [keys] on its own job ([locked]); the keys that fed or took their jobs swap among the rest. */
     fun keeping(keys: Set<MapKey>): ButtonMap = keys.fold(this) { m, k -> m.bind(k, k) }
 
-    /** This map with L2 and R2 on their own keys ([analogTriggers]). */
-    fun keepingTriggers(): ButtonMap = keeping(TRIGGERS)
-
     val isDefault: Boolean get() = MapKey.entries.all { jobFor(it) == it }
 
     override fun equals(other: Any?): Boolean =

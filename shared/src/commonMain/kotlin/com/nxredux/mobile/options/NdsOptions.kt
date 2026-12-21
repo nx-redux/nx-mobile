@@ -118,7 +118,6 @@ object NdsOptions {
     const val PIP_CORNER = "nx_nds_pip_corner"
     const val PIP_SIZE = "nx_nds_pip_size"
     const val PIP_OPACITY = "nx_nds_pip_opacity"
-    const val CORE_RESOLUTION = "melonds_opengl_resolution"
     const val MODE_3D = "nx_nds_3d_resolution"
     const val MAX_SCALE_3D = "nx_nds_3d_max_scale"
     const val SCALE_3D = "nx_nds_3d_scale"

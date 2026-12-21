@@ -114,9 +114,6 @@ object ShaderBrowse {
         (it is Preset && isCurrent(it, current)) || (it is Folder && holds(presets, it.path, current))
     }
 
-    /** The values of the presets at [path], in the level's order: what LEFT / RIGHT step through in a preset's preview. */
-    fun values(presets: List<String>, path: String): List<String> = entries(presets, path).filterIsInstance<Preset>().map { it.value }
-
     /**
      * A bundled preset's group: by the folder it ships in (the slang set mirrors the layout under `slang/`), a
      * single-file shader by what it does ([SINGLE]).

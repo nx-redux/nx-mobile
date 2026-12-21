@@ -7,6 +7,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GraphicsApiOptionsTest {
+    private fun hasRow(tag: String) = ConsoleSettings.tableFor(tag).any { it.key == GraphicsApiOptions.KEY }
+
     // N64's ParaLLEl-RDP: its general shader only on an Adreno's own driver, whose compiler fails the specialised ones.
     @Test fun parallelTakesItsGeneralShaderOnlyOnAnAdrenosOwnDriver() {
         val switch = CoreRegistry.forTag("N64")!!.vulkan!!
@@ -31,8 +33,8 @@ class GraphicsApiOptionsTest {
     }
 
     @Test fun the_row_shows_for_every_console_whose_core_has_a_vulkan_path() {
-        listOf("WII", "GC", "PSP", "PSX", "N64", "DC", "3DS").forEach { assertTrue(GraphicsApiOptions.appliesTo(it), it) }
-        listOf("PS", "GBA", "NDS", "SNES", "").forEach { assertFalse(GraphicsApiOptions.appliesTo(it), it) }
+        listOf("WII", "GC", "PSP", "PSX", "N64", "DC", "3DS").forEach { assertTrue(hasRow(it), it) }
+        listOf("PS", "GBA", "NDS", "SNES", "").forEach { assertFalse(hasRow(it), it) }
         assertTrue(ConsoleSettings.tableFor("PSX").any { it.key == GraphicsApiOptions.KEY })
         assertEquals(N3dsOptions.layoutRows + N3dsOptions.resolutionRows(null) + listOf(NdsOptions.shaderScreensRow, N3dsOptions.newControlsRow, N3dsOptions.localWirelessRow, GraphicsApiOptions.row), ConsoleSettings.tableFor("3DS").filter { it !in PadOptions.all && it != BottomScreenOptions.row && it !in (SpeedOptions.table + AudioOptions.rowsFor("3DS")) })
         assertTrue(ConsoleSettings.tableFor("PS").none { it.key == GraphicsApiOptions.KEY })
@@ -283,9 +285,9 @@ class GraphicsApiOptionsTest {
     }
 
     @Test fun vulkanOnlyHasNoRow() {
-        assertFalse(GraphicsApiOptions.appliesTo("WIIU"))
+        assertFalse(hasRow("WIIU"))
         assertTrue(ConsoleSettings.tableFor("WIIU").none { it.key == GraphicsApiOptions.KEY })
-        assertTrue(GraphicsApiOptions.appliesTo("WII"))
+        assertTrue(hasRow("WII"))
     }
 
     @Test fun vulkanOnlyRefusesWithoutVulkan() {

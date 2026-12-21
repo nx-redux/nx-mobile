@@ -47,9 +47,6 @@ object Ps2Patches {
         })
     }
 
-    /** The groups in a list file ([parseList]). */
-    fun parse(text: String): List<Ps2PatchGroup>? = parseList(text)?.groups
-
     /** What turns one group on or off in the core: the switch sends this alone, so no other group's lines run again. */
     fun code(name: String): String = CODE_PREFIX + name
 

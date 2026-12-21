@@ -12,14 +12,14 @@ class Ps2PatchesTest {
     @Test fun parse_reads_live_and_boot_rows() {
         assertEquals(
             listOf(Ps2PatchGroup("60 FPS", bootOnly = false), Ps2PatchGroup("Widescreen 16:9", bootOnly = true)),
-            Ps2Patches.parse("crc=ABCD1234\nlive\t60 FPS\nboot\tWidescreen 16:9\n"),
+            Ps2Patches.parseList("crc=ABCD1234\nlive\t60 FPS\nboot\tWidescreen 16:9\n")?.groups,
         )
     }
 
     @Test fun parse_with_no_groups_is_an_empty_list() {
-        assertEquals(emptyList(), Ps2Patches.parse("crc=ABCD1234\n"))
-        assertNull(Ps2Patches.parse(""))
-        assertNull(Ps2Patches.parse("live\t60 FPS\n"))
+        assertEquals(emptyList(), Ps2Patches.parseList("crc=ABCD1234\n")?.groups)
+        assertNull(Ps2Patches.parseList("")?.groups)
+        assertNull(Ps2Patches.parseList("live\t60 FPS\n")?.groups)
     }
 
     @Test fun initial_enabled_prefers_the_saved_set() {
