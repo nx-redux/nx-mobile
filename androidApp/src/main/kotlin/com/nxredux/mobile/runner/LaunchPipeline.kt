@@ -81,7 +81,7 @@ import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FOLDER_URI
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FORCE_GLES
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_GAME_PATH
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_LOAD_MODE
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_NETPLAY_ROLE
+import com.nxredux.mobile.runner.GameNetplay.Companion.EXTRA_NETPLAY_ROLE
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_OPTIONS
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_SYSTEM_SETS
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -1765,7 +1765,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 if (code == GLRetroView.ERROR_GL_NOT_COMPATIBLE) {
                     // netplay: a relaunch would start without the session (it is gone), so the dialog says what to do. An
                     // ended link session's relaunch ([GameNetplay.local]) is a plain launch, which relaunches as any other.
-                    val netplaySession = host.activity.intent.hasExtra(GameActivity.EXTRA_NETPLAY_ROLE) && !host.gameNetplay.local
+                    val netplaySession = host.activity.intent.hasExtra(GameNetplay.EXTRA_NETPLAY_ROLE) && !host.gameNetplay.local
                     // A custom driver failed (to load, to create its device, or to share its frames): the system driver
                     // next, unless that failed here already; the system driver failed: OpenGL ES.
                     val driver = host.launchedDriver
