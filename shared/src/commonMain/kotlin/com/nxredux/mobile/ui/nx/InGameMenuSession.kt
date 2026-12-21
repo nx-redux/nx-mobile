@@ -17,8 +17,8 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
         set(value) { menu.state = value }
 
     /** The core's disc count and current disc (0-based), from [setDiscs]; the Disc row shows when [discCount] > 1. */
-    var discCount = 0
-    var discIndex = 0
+    private var discCount = 0
+    private var discIndex = 0
     /** From [setSecondScreen]: an app holds the second display, so Use top screen shows on the root. */
     var screenTaken = false
     /** The Reset dialog up was opened with the menu for it ([openResetDialog]): Cancel and B resume the game. */
@@ -157,11 +157,14 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
         menu.refreshRoot()
     }
 
-    fun changeDisc(delta: Int): MenuEffect? {
-        if (discCount < 2) return null
-        discIndex = (discIndex + delta).mod(discCount)
+    fun changeDisc(delta: Int): MenuEffect? = if (discCount < 2) null else setDisc((discIndex + delta).mod(discCount))
+
+    /** Disc [index] (0-based) put in the drive; null past the last one. */
+    fun setDisc(index: Int): MenuEffect? {
+        if (index >= discCount) return null
+        discIndex = index
         menu.refreshRoot()
-        return MenuEffect.ChangeDisc(discIndex)
+        return MenuEffect.ChangeDisc(index)
     }
 
     /**

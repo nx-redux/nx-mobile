@@ -292,21 +292,45 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     /** [setChoice]'s value for [r] on the top page: the effect, null when [index] is already set. */
-    private fun setChoiceValue(r: MenuRow.Option, index: Int): MenuEffect? {
-        if (index == r.index) return null
-        return when {
-            r.key == DISC_KEY -> {
-                if (index >= session.discCount) return null
-                session.discIndex = index
-                refreshRoot()
-                MenuEffect.ChangeDisc(index)
-            }
-            state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(r.key)?.let { slot ->
-                bindings.touchChoices().let { if (index < it.size) bindings.setTouchOverride(slot, it[index]) else null }
-            }
-            state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key, settings.frontendTag)?.values?.getOrNull(index)?.let { bindings.setTurboValue(r.key, it) }
-            isSettingsPage(state.page.kind) -> settings.settingValues(r.key)?.getOrNull(index)?.let { settings.setFrontendValue(r.key, it) }
-            else -> coreOptions.options.firstOrNull { it.key == r.key }?.let { o -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { coreOptions.setCoreOption(o, it) } }
+    private fun setChoiceValue(r: MenuRow.Option, index: Int): MenuEffect? = if (index == r.index) null else rowValue(r)?.set(index)
+
+    /**
+     * How an option row's value changes: [step] to the one a LEFT / RIGHT press reaches (each kind of row from its own
+     * current value, in its own way), [set] to its choice by index ([MenuRow.Option.choices]).
+     */
+    private class RowValue(val step: (delta: Int) -> MenuEffect?, val set: (index: Int) -> MenuEffect?)
+
+    /**
+     * The [RowValue] of [row] on the top page, by what the row holds: the disc, a touch button's action, a turbo value, an
+     * app or shader setting, else a core option. Null for a row that holds none (a bind row, a key the page no longer has).
+     */
+    private fun rowValue(row: MenuRow.Option): RowValue? = when {
+        row.key == DISC_KEY -> RowValue(session::changeDisc, session::setDisc)
+        state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(row.key)?.let { slot ->
+            val choices = bindings.touchChoices()
+            RowValue(
+                step = { delta -> bindings.setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)]) },
+                set = { index -> if (index < choices.size) bindings.setTouchOverride(slot, choices[index]) else null },
+            )
+        }
+        state.page.kind == PageKind.Turbo -> TurboOptions.row(row.key, settings.frontendTag)?.let { o ->
+            RowValue(
+                step = { delta ->
+                    val i = o.values.indexOf(bindings.turboValue(o))
+                    bindings.setTurboValue(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
+                },
+                set = { index -> o.values.getOrNull(index)?.let { bindings.setTurboValue(o.key, it) } },
+            )
+        }
+        isSettingsPage(state.page.kind) -> RowValue(
+            step = { delta -> settings.changeFrontend(row.key, delta) },
+            set = { index -> settings.settingValues(row.key)?.getOrNull(index)?.let { settings.setFrontendValue(row.key, it) } },
+        )
+        else -> coreOptions.options.firstOrNull { it.key == row.key }?.let { o ->
+            RowValue(
+                step = { delta -> CoreOptionFilter.cycle(o, delta)?.let { coreOptions.setCoreOption(o, it) } },
+                set = { index -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { coreOptions.setCoreOption(o, it) } },
+            )
         }
     }
 
@@ -572,23 +596,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             state = state.copy(slotIndex = (state.slotIndex + delta).mod(slotCount))
             null
         }
-        is MenuRow.Option -> when {
-            row.key == DISC_KEY -> session.changeDisc(delta)
-            state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(row.key)?.let { slot ->
-                val choices = bindings.touchChoices()
-                bindings.setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)])
-            }
-            state.page.kind == PageKind.Turbo -> TurboOptions.row(row.key, settings.frontendTag)?.let { o ->
-                val i = o.values.indexOf(bindings.turboValue(o))
-                bindings.setTurboValue(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
-            }
-            isSettingsPage(state.page.kind) -> settings.changeFrontend(row.key, delta)
-            else -> {
-                val option = coreOptions.options.firstOrNull { it.key == row.key }
-                val next = option?.let { CoreOptionFilter.cycle(it, delta) }
-                if (option == null || next == null) null else coreOptions.setCoreOption(option, next)
-            }
-        }
+        is MenuRow.Option -> rowValue(row)?.step(delta)
         else -> null
     }
 
