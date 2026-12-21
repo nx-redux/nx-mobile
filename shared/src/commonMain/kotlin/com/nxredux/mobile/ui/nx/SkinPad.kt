@@ -39,16 +39,11 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.misans_semibold
 import org.jetbrains.compose.resources.Font
-import com.nxredux.mobile.skin.SkinCell
-import com.nxredux.mobile.skin.SkinSeam
-import com.nxredux.mobile.skin.SkinSeamDraw
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Paint
-import com.nxredux.mobile.skin.skinTiles
 import androidx.compose.ui.graphics.drawscope.scale
 import com.nxredux.mobile.skin.SkinPackManifest
-import com.nxredux.mobile.skin.SkinPiece
 import com.nxredux.mobile.skin.SkinPlacement
 import kotlin.math.roundToInt
 
@@ -161,64 +156,57 @@ fun SkinPad(placement: SkinPlacement, picture: ImageBitmap, parts: ImageBitmap?,
 
 /**
  * A [SkinPlacement] drawn in [modifier]'s box, nothing to touch: its slices from [picture], its pieces from [parts] and its
- * buttons' labels, the screens left as holes (what is under them shows through). What [SkinPad] draws, without its shades.
+ * buttons' labels, the screens left as holes (what is under them shows through). What [SkinPad] draws, without its shades:
+ * the game's drawing ([skinDrawPlan]), each stick's knob at rest.
  */
 @Composable
 fun SkinArt(placement: SkinPlacement, picture: ImageBitmap, parts: ImageBitmap?, modifier: Modifier = Modifier) {
     val semibold = Font(Res.font.misans_semibold, FontWeight.SemiBold)
     val labelFont = remember(semibold) { FontFamily(semibold) }
     val measurer = rememberTextMeasurer()
-    val rounded = remember(placement) {   // the screens with their corners: what a frame's black leaves open
-        Path().apply { for (g in placement.glasses) addRoundRect(androidx.compose.ui.geometry.RoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, CornerRadius(g.corner))) }
+    val plan = remember(placement, parts != null) { skinDrawPlan(placement, parts = parts != null) }
+    val rounded = remember(plan) {   // the screens with their corners: what a frame's black leaves open
+        Path().apply { for (g in plan.holes) addRoundRect(androidx.compose.ui.geometry.RoundRect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height, CornerRadius(g.corner))) }
     }
-    val holes = remember(placement) {
-        Path().apply { for (g in placement.glasses) addRect(Rect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height)) }
+    val holes = remember(plan) {
+        Path().apply { for (g in plan.holes) addRect(Rect(g.rect.x, g.rect.y, g.rect.x + g.rect.width, g.rect.y + g.rect.height)) }
     }
     Canvas(modifier) {
-        // the screens are holes in the background: what is under them shows through (it runs under them otherwise)
-        clipPath(holes, ClipOp.Difference) {
-            for (c in placement.cells) drawCell(picture, c, placement.k)
-            // not half-folded: the fold board as one slab
-            if (placement.slab) for (d in SkinSeam.draws(placement, SKIN_STRETCH_MAX)) drawSeam(picture, d, placement.k)
+        fun draw(d: SkinDraw) {
+            when (d) {
+                is SkinDraw.Image -> drawSheet(if (d.sheet == SkinSheet.BOARD) picture else parts, d)
+                is SkinDraw.FadeDown -> {
+                    val r = d.bounds
+                    drawContext.canvas.saveLayer(Rect(r.x, r.y, r.x + r.width, r.y + r.height), Paint())
+                    for (i in d.draws) drawSheet(picture, i)
+                    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = r.y, endY = r.y + r.height),
+                        Offset(r.x, r.y), Size(r.width, r.height), blendMode = BlendMode.DstIn)
+                    drawContext.canvas.restore()
+                }
+                // black inside a frame where no screen is: the screens cut out of it
+                is SkinDraw.Fill -> clipPath(rounded, ClipOp.Difference) {
+                    drawRoundRect(Color.Black, Offset(d.rect.x, d.rect.y), Size(d.rect.width, d.rect.height), CornerRadius(d.corner))   // role: a screen frame's black inside
+                }
+                is SkinDraw.Word -> {
+                    val style = TextStyle(color = Color(d.ink), fontFamily = labelFont, fontWeight = FontWeight.SemiBold,
+                        fontSize = d.size.toSp())   // role: a word printed on a button, or its printed label
+                    val m = measurer.measure(d.text, style)
+                    val capTop = d.capMid - d.capH / 2f
+                    val left = when (d.align) {
+                        SkinWordAlign.RIGHT -> d.x - m.size.width
+                        SkinWordAlign.LEFT -> d.x
+                        SkinWordAlign.CENTRE -> d.x - m.size.width / 2f
+                    }
+                    drawText(m, topLeft = Offset(left, capTop + d.capH - m.firstBaseline))
+                }
+            }
         }
+        // the screens are holes in the background: what is under them shows through (it runs under them otherwise)
+        clipPath(holes, ClipOp.Difference) { for (d in plan.board) draw(d) }
         // the pieces and labels whole, over the screens as the game draws them: a button moved onto a screen's edge stays
         // on top (the frame's own hole is cut round in its art)
-        if (parts != null) for (p in placement.pieces) {
-            if (p.fill >= 0f) {   // black inside a frame where no screen is: the screens cut out of it
-                clipPath(rounded, ClipOp.Difference) {
-                    drawRoundRect(Color.Black, Offset(p.dst.x, p.dst.y), Size(p.dst.width, p.dst.height), CornerRadius(p.fill))   // role: a screen frame's black inside
-                }
-            } else drawPiece(parts, p)
-        }
-        // the marks on the caps (their art is blank): a word cap height markH, or art from the parts markH tall
-        for (c in placement.controls) {
-            if (c.spec.markH <= 0f) continue
-            if (c.spec.markSw > 0 && c.spec.markSh > 0) {
-                if (parts == null) continue
-                val h = c.spec.markH; val w = h * c.spec.markSw / c.spec.markSh; val cy = c.y + c.spec.markDy
-                drawImage(parts, IntOffset(c.spec.markSx, c.spec.markSy), IntSize(c.spec.markSw, c.spec.markSh),
-                    IntOffset((c.x - w / 2f).roundToInt(), (cy - h / 2f).roundToInt()), IntSize(w.roundToInt(), h.roundToInt()))
-                continue
-            }
-            val word = c.spec.mark ?: continue
-            val style = TextStyle(color = Color(markInk(c.spec)), fontFamily = labelFont, fontWeight = FontWeight.SemiBold,
-                fontSize = (c.spec.markH / SKIN_LABEL_CAP).toSp())   // role: a word printed on a button
-            val m = measurer.measure(word, style)
-            val capTop = c.y + c.spec.markDy - c.spec.markH / 2f
-            drawText(m, topLeft = Offset(c.x - m.size.width / 2f, capTop + c.spec.markH - m.firstBaseline))
-        }
-        // the labels under the buttons (written here, not in the picture): cap height labelH, centred labelDy below
-        for (c in placement.controls) {
-            val text = c.spec.label ?: continue
-            if (c.spec.labelH <= 0f) continue
-            val style = TextStyle(color = Color(SKIN_LABEL_GREY), fontFamily = labelFont, fontWeight = FontWeight.SemiBold,
-                fontSize = (c.spec.labelH / SKIN_LABEL_CAP).toSp())   // role: a printed button label
-            val m = measurer.measure(text, style)
-            val capTop = c.y + c.spec.labelDy - c.spec.labelH / 2f
-            val dx = c.spec.labelDx   // beside the button: right-aligned left of it, left-aligned right of it
-            val left = if (dx < 0f) c.x + dx - m.size.width else if (dx > 0f) c.x + dx else c.x - m.size.width / 2f
-            drawText(m, topLeft = Offset(left, capTop + c.spec.labelH - m.firstBaseline))
-        }
+        for (d in plan.over) draw(d)
+        if (parts != null) for (k in plan.knobs) drawSheet(parts, SkinDraw.Image(SkinSheet.PARTS, k.src, k.at(0f, 0f)))
     }
 }
 
@@ -231,41 +219,19 @@ private fun DrawScope.drawPressShape(shape: SkinPressShape) {
     }
 }
 
-/** A piece: its part of [parts] at its spot (the frame scaled, filtered). */
-private fun DrawScope.drawPiece(parts: ImageBitmap, p: SkinPiece) {
-    val src = p.src.roundedPx()
-    val dst = p.dst.roundedPx()
-    if (src.isEmpty || dst.isEmpty) return
-    drawImage(parts, src.topLeft, src.size, dst.topLeft, dst.size, filterQuality = FilterQuality.High)
+/** [d] copied from [sheet] (nothing where it is missing), mirrored about its own middle where it flips; the parts scaled at their best. */
+private fun DrawScope.drawSheet(sheet: ImageBitmap?, d: SkinDraw.Image) {
+    if (sheet == null || d.src.isEmpty || d.dst.isEmpty) return
+    val quality = if (d.sheet == SkinSheet.PARTS) FilterQuality.High else DrawScope.DefaultFilterQuality
+    val srcAt = IntOffset(d.src.left, d.src.top); val srcSize = IntSize(d.src.width, d.src.height)
+    val dstAt = IntOffset(d.dst.left, d.dst.top); val dstSize = IntSize(d.dst.width, d.dst.height)
+    if (!d.flipX && !d.flipY) { drawImage(sheet, srcAt, srcSize, dstAt, dstSize, filterQuality = quality); return }
+    val pivot = Offset(d.dst.left + d.dst.width / 2f, d.dst.top + d.dst.height / 2f)
+    scale(if (d.flipX) -1f else 1f, if (d.flipY) -1f else 1f, pivot) {
+        this@drawSheet.drawImage(sheet, srcAt, srcSize, dstAt, dstSize, filterQuality = quality)
+    }
 }
 
 /** [this] on whole px, each edge rounded on its own: rects that share an edge still meet. */
 internal fun PxRect.roundedPx(): IntRect =
     IntRect(x.roundToInt(), y.roundToInt(), (x + width).roundToInt(), (y + height).roundToInt())
-
-/** A [SkinSeam] draw: mirrored, or faded out downwards through its own layer. */
-private fun DrawScope.drawSeam(pic: ImageBitmap, d: SkinSeamDraw, k: Float) {
-    if (!d.fade) { drawCell(pic, d.cell, k, flipY = d.mirror); return }
-    val r = d.cell.dst
-    val bounds = Rect(r.x, r.y, r.x + r.width, r.y + r.height)
-    drawContext.canvas.saveLayer(bounds, Paint())
-    drawCell(pic, d.cell, k, flipY = d.mirror)
-    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = r.y, endY = r.y + r.height),
-        Offset(r.x, r.y), Size(r.width, r.height), blendMode = BlendMode.DstIn)
-    drawContext.canvas.restore()
-}
-
-/** One slice: copied where its part is fixed, laid in mirrored tiles where it repeats ([skinTiles]); [flipY] all upside down. */
-private fun DrawScope.drawCell(pic: ImageBitmap, c: SkinCell, k: Float, flipY: Boolean = false) {
-    for (t in skinTiles(c, k, SKIN_STRETCH_MAX)) {
-        val src = t.src.roundedPx()
-        val dst = t.dst.roundedPx()
-        if (src.isEmpty || dst.isEmpty) continue
-        val fy = t.flipY != flipY
-        if (!t.flipX && !fy) { drawImage(pic, src.topLeft, src.size, dst.topLeft, dst.size); continue }
-        val pivot = Offset(dst.left + dst.width / 2f, dst.top + dst.height / 2f)
-        scale(if (t.flipX) -1f else 1f, if (fy) -1f else 1f, pivot) {
-            this@drawCell.drawImage(pic, src.topLeft, src.size, dst.topLeft, dst.size)
-        }
-    }
-}
