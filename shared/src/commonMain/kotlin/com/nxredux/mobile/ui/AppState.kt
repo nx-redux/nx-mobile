@@ -148,6 +148,7 @@ import kotlin.coroutines.ContinuationInterceptor
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
+import com.nxredux.mobile.shortcuts.ShortcutBinding
 
 /** How long a notice stays before it clears itself. */
 private const val NOTICE_MILLIS = 3_000L
@@ -779,6 +780,8 @@ class AppState(
             override fun clearShortcuts() = controlBindings.clearShortcuts()
             override fun resetTurbo() = controlBindings.resetTurbo()
             override fun resetSystemButtons() = controlBindings.resetSystemButtons()
+            override fun removeExtra(extra: ExtraFolder) = this@AppState.removeExtra(extra)
+            override fun setShortcut(action: ShortcutAction, binding: ShortcutBinding?) = controlBindings.setShortcut(action, binding)
         },
     )
     val chooser: StateFlow<ValueChooser?> get() = settingsUi.chooser
@@ -2784,69 +2787,6 @@ class AppState(
         settingsContent.settingValue(SettingsRow(SettingsKind.DEFAULT_TAG, "", consoleId = consoleId))?.change(step)   // one tag (or none): nothing to pick
     }
 
-    /** Settings sections and the section menu: UP/DOWN move, A opens or acts, B goes back. */
-    private fun onSettingsButton(s: Screen, button: NxButton) {
-        (s as? Screen.Settings)?.takeIf { it.nameDraft != null }?.let { page ->
-            when (button) {
-                // An emptied name goes back to the device's; the device's own name left as it was shown is not saved, so
-                // the name keeps following the device.
-                NxButton.A -> {
-                    val typed = PlayerName.clean(page.nameDraft)
-                    if (typed != PlayerName.resolve(deps.settings.playerName, deps.deviceName())) deps.settings.playerName = typed
-                    _screen.value = page.copy(nameDraft = null)
-                    settingsUi.refreshSettings()
-                }
-                NxButton.B -> _screen.value = page.copy(nameDraft = null)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.takeIf { it.confirmReset }?.let { page ->
-            when (button) {
-                NxButton.A -> { _screen.value = page.copy(confirmReset = false); settingsUi.runSettingsReset(page) }
-                NxButton.B -> _screen.value = page.copy(confirmReset = false)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.confirmDriver?.let { driver ->
-            when (button) {
-                NxButton.A -> settingsContent.removeGpuDriver(driver)
-                NxButton.B -> _screen.value = s.copy(confirmDriver = null)
-                else -> Unit
-            }
-            return
-        }
-        (s as? Screen.Settings)?.confirmRemove?.let { extra ->
-            when (button) {
-                NxButton.A -> removeExtra(extra)
-                NxButton.B -> settingsUi.refreshSettings()
-                else -> Unit
-            }
-            return
-        }
-        when (button) {
-            // Past System's group labels and gaps.
-            NxButton.UP, NxButton.DOWN -> _selection.value = if (s is Screen.Settings) settingsUi.settingsStep(s.rows, _selection.value, if (button == NxButton.UP) -1 else 1)
-                else if (button == NxButton.UP) _selection.value.up() else _selection.value.down()
-            NxButton.A -> openSelected()
-            NxButton.B -> back()
-            NxButton.X -> (s as? Screen.Settings)?.rows?.getOrNull(_selection.value.index)?.let { row ->
-                if (row.kind == SettingsKind.SHORTCUT_BIND) row.shortcut?.let { controlBindings.setShortcut(it, null) }   // back to None
-                else if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index)
-            }
-            // A value row being changed ([onRowEditButton], after A) steps on LEFT/RIGHT; a default emulator steps through
-            // its console's tags.
-            NxButton.LEFT, NxButton.RIGHT -> if (s is Screen.SettingsMenu) {
-                // Two panes: RIGHT on a category moves into its page, like A. One page has no pane to go to.
-                if (settingsUi.settingsSplit && button == NxButton.RIGHT) openSelected()
-            } else (s as? Screen.Settings)?.rows?.getOrNull(_selection.value.index)?.let { row ->
-                if (row.enabled) settingsContent.settingValue(row)?.change(if (button == NxButton.LEFT) -1 else 1)   // a dimmed row (one tag) stays
-            }
-            else -> Unit
-        }
-    }
-
     /** The Unassigned pseudo-console when it has a visible game ([playableSystems] drops it empty); Settings -> Library opens it. */
     private fun unassignedSystem(): SystemFolder? = systemsCache.firstOrNull { it.unassigned }
 
@@ -4330,7 +4270,7 @@ class AppState(
         if (isKidsScreen(_screen.value)) return kidsUi.onKidsButton(_screen.value, button)
         (_screen.value as? Screen.KidsSetup)?.let { kidsUi.onKidsSetupButton(it, button); return }
         (_screen.value as? Screen.KidsDayEdit)?.let { kidsUi.onKidsDayButton(it, button); return }
-        _screen.value.takeIf { it is Screen.Settings || it is Screen.SettingsMenu }?.let { onSettingsButton(it, button); return }
+        _screen.value.takeIf { it is Screen.Settings || it is Screen.SettingsMenu }?.let { settingsUi.onSettingsButton(it, button); return }
         (_screen.value as? Screen.ToolApps)?.takeIf { it.menu == null }?.let { androidApps.onToolAppsButton(button); return }
         _screen.value.contextMenu?.let { contextMenus.onMenuButton(it, button); return }
         (_screen.value as? Screen.Systems)?.let { s ->
