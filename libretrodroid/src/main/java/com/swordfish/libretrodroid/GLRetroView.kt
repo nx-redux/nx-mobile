@@ -438,6 +438,9 @@ class GLRetroView(
         )
         LibretroDroid.setRumbleEnabled(data.rumbleEventsEnabled)
         reapplyDisplaySettings()
+        // create() starts every core playing with sound: a hold set on this view before it must win.
+        LibretroDroid.setFrameSpeed(frameSpeed)
+        LibretroDroid.setAudioEnabled(audioEnabled)
         pushFastForward()
         pushRewind()
         pushMicrophoneSource()
