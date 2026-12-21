@@ -291,9 +291,10 @@ ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run bet
 
 Code no caller reached is gone: unused tile, list, tab-row and detail-page options in the menu, the built-in shader's
 multi-pass framebuffers, the game view's own pad handlers, unused load paths and test-only members. Nothing should look
-or behave differently; unit and host tests only, not run on a device yet.
+or behave differently. On the Nova (2026-12-21, shrunk perf build, before the last merges of main): nine consoles
+(NES, FDS, GBA, PS1, Dreamcast, DS, N64, GameCube, PS2) launch, draw and quit with no log fault.
 
-- [ ] Nova: a smoke run of the menu and one game: Home and a game list in Carousel (cards grey and colour as before, a
+- [ ] Nova: the menu by eye: Home and a game list in Carousel (cards grey and colour as before, a
       game with no picture shows its name), the folder picker's bottom buttons, the tab row, the in-game menu's
       Shortcuts tiles.
 - [ ] Nova: the built-in Default and Sharp shaders on a software core, a GL core and a Vulkan core: the picture,
