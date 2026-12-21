@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.nxModalCaptionLine
 import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
 import androidx.compose.ui.layout.onSizeChanged
@@ -495,14 +496,15 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
 
 /**
  * The choice in use: "In use" on an accent tag. Not an [com.nxredux.mobile.ui.nx.NxTagPill]: it lies on a picture, where
- * an outlined word in the tag's grey would be lost, so it is a small solid mark.
+ * an outlined word in the tag's grey would be lost, so it is a small solid mark. Its word is pinned, as a tag's: the mark
+ * is sized for the picture's corner, not for reading at length.
  */
 @Composable
 private fun InUseBadge(modifier: Modifier) {
     val colors = LocalNxColors.current
     Text(
         "In use", modifier.background(colors.accent, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
-        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false,
+        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp.pinned(), maxLines = 1, softWrap = false,
     )
 }
 
