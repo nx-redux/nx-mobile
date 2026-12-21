@@ -22,7 +22,7 @@ namespace libretrodroid {
 size_t rewindBudget(size_t want, size_t stateSize, int pool, uint64_t availableBytes) {
     if (!availableBytes) return want;
     uint64_t budget = availableBytes / 2;
-    uint64_t fixed = static_cast<uint64_t>(stateSize) * static_cast<uint64_t>(5 + (pool > 0 ? pool : 0));
+    uint64_t fixed = static_cast<uint64_t>(stateSize) * static_cast<uint64_t>(6 + (pool > 0 ? pool : 0));
     if (fixed + want <= budget) return want;
     if (fixed >= budget) return 0;
     uint64_t room = budget - fixed;

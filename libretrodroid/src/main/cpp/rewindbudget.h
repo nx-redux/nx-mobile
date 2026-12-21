@@ -28,8 +28,8 @@ namespace libretrodroid {
 constexpr size_t REWIND_BUDGET_MIN_BUFFER = 1024 * 1024;
 
 /**
- * RAM budget for the rewind buffer. Besides the ring, rewind holds about (5 + pool) copies of the save state (state,
- * LZ4 scratch, two previous states, delta, capture pool); with a 30-40 MB state that is more than a 1 GB device can
+ * RAM budget for the rewind buffer. Besides the ring, rewind holds about (6 + pool) copies of the save state (the
+ * reference state, the encode and decode deltas, the decoded state, an LZ4 scratch of two, the capture pool); with a 30-40 MB state that is more than a 1 GB device can
  * spare. Rewind may use half of what is available: returns [want] when it fits, a smaller whole-MB size when only that
  * fits, or 0 when not even REWIND_BUDGET_MIN_BUFFER fits. [availableBytes] 0 means unknown, no limit.
  */

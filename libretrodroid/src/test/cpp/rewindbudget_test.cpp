@@ -24,13 +24,14 @@ static uint64_t parse(const char* text) {
 int main() {
     CHECK(rewindBudget(64 * MB, 200 * 1024, 3, 600 * MB) == 64 * MB, "small state keeps the asked buffer");
     CHECK(rewindBudget(256 * MB, 40 * MB, 4, 0) == 256 * MB, "unknown RAM keeps the asked buffer");
-    // 30 MB state (PPSSPP): 9 copies = 270 MB of the 300 MB budget leaves 30 MB
-    CHECK(rewindBudget(256 * MB, 30 * MB, 4, 600 * MB) == 30 * MB, "large state cuts the buffer to what is left");
-    size_t cut = rewindBudget(256 * MB, 30 * MB + 12345, 4, 600 * MB);
-    CHECK(cut > 0 && cut % MB == 0 && cut < 30 * MB, "a cut buffer is a whole number of MB");
+    // 25 MB state: 10 copies = 250 MB of the 300 MB budget leaves 50 MB
+    CHECK(rewindBudget(256 * MB, 25 * MB, 4, 600 * MB) == 50 * MB, "large state cuts the buffer to what is left");
+    size_t cut = rewindBudget(256 * MB, 25 * MB + 12345, 4, 600 * MB);
+    CHECK(cut > 0 && cut % MB == 0 && cut < 50 * MB, "a cut buffer is a whole number of MB");
     CHECK(rewindBudget(64 * MB, 40 * MB, 4, 600 * MB) == 0, "no room for the state copies turns rewind off");
-    CHECK(rewindBudget(64 * MB, 33 * MB + 300 * 1024, 4, 600 * MB) == 0, "under 1 MB left turns rewind off");
-    CHECK(rewindBudget(30 * MB, 30 * MB, 4, 600 * MB) == 30 * MB, "an exact fit keeps the asked buffer");
+    CHECK(rewindBudget(64 * MB, 30 * MB, 4, 600 * MB) == 0, "state copies that fill the budget turn rewind off");
+    CHECK(rewindBudget(64 * MB, 30 * MB - 50 * 1024, 4, 600 * MB) == 0, "under 1 MB left turns rewind off");
+    CHECK(rewindBudget(30 * MB, 27 * MB, 4, 600 * MB) == 30 * MB, "an exact fit keeps the asked buffer");
 
     CHECK(parse("MemTotal:        1013760 kB\nMemFree:          100000 kB\nMemAvailable:     614400 kB\n") == 600 * MB,
           "MemAvailable parsed in bytes");
