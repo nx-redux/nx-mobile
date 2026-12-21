@@ -230,8 +230,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
 - With no name line, a selected pinned tool shows as its icon only; nothing names it.
 - List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
   row's tag after its name (the tag pill, 1.1) says why it is there: Continue, New, Not started; a Most played game
-  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
-  shelf has a Show / Hide in Layouts → Home, Pick up again too.
+  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). A pinned game's row shows its
+  badge (Hack, MSU-1) when it has one. Every shelf has a Show / Hide in Layouts → Home, Pick up again too.
 - Minimal's names carry the same tags as List's, the same tag pill after the name, centred on the name's x-height;
   the selected name's tag stays in the ink at 38% (Minimal has no selection pill) and does not grow with the name.
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
@@ -249,7 +249,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
 ## 2.2 Name line (Grid and Carousel)
 
 - Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
-  tab has those); no badge. Continue "Continue playing", a pin "Pinned", Most played "Most played · 3h 32m",
+  tab has those), with the game's badge after the name when it has one. Continue "Continue playing", a pin
+  "Pinned", Most played "Most played · 3h 32m",
   New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
   card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
   On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
