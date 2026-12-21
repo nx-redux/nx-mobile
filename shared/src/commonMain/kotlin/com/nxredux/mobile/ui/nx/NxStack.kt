@@ -27,9 +27,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -55,8 +52,9 @@ import com.nxredux.mobile.ui.isStat
  * [NxMenuEasing]) to keep the selection there; a vertical drag moves it live by its items' positions ([rowSwipeDelta])
  * and, on release, settles on the item nearest where it would rest ([rowSwipeTarget]), the same as the row's on X.
  * A tap on a neighbour selects it, a tap on the selection opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
- * The body is clipped (the caller centres [g] in the whole body); its top and bottom fade out over [NX_SCROLL_FADE] (the items alone: the picture
- * behind a Backdrop is the caller's, so it stays whole).
+ * The body is clipped (the caller centres [g] in the whole body); its top and bottom fade out over [NX_SCROLL_FADE], each
+ * only while an item lies beyond the selection that way (the items alone: the picture behind a Backdrop is the
+ * caller's, so it stays whole).
  * [item] draws item i in its slot ([StackGeometry.slotW] × [StackGeometry.slotH]; `distance` is i − the animated
  * position, read at draw time); [overlay] draws over the stack in body coordinates (a count, a caption), inside the clip
  * and the fade. [layoutKey] / [dataKey]: a new Screen or a new list snaps the stack to its selection instead of sliding.
@@ -97,7 +95,7 @@ internal fun NxStack(
 
     Box(
         modifier.fillMaxSize().onSizeChanged { bodyH = with(density) { it.height.toDp().value } }.clipToBounds()
-            .nxStackEdgeFade()
+            .nxEdgeFades(vertical = true, start = { at() > 0f }, end = { at() < count - 1 })
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(row),
                 lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = NX_FOLLOW_MS,
@@ -167,19 +165,6 @@ private fun StackItem(
         item(i, selected, distance)
     }
 }
-
-/** The vertical stack's edge fade: the content fades to transparent over [NX_SCROLL_FADE] at the top and the bottom. */
-private fun Modifier.nxStackEdgeFade(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-        val top = nxFadeBrushY(edge = 0f, inner = f)
-        val bottom = nxFadeBrushY(edge = size.height, inner = size.height - f)
-        onDrawWithContent {
-            drawContent()
-            drawRect(top, blendMode = BlendMode.DstIn)
-            drawRect(bottom, blendMode = BlendMode.DstIn)
-        }
-    }
 
 /** A game-list caption's info rows' size as a share of its name's: the stacks' and the horizontal Carousel's. */
 internal const val STACK_INFO_SHARE = 0.8f
