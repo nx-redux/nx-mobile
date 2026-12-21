@@ -85,7 +85,6 @@ class FakeSyncPlatform(override val cable: FakeUsbCable = FakeUsbCable()) : Devi
     var fileTimesOk = true
     var remoteListing: Pair<Int, List<String>> = 0 to listOf("drwxr-xr-x 4,096 2026/10/15 12:00:00 Game Boy (GB)")
     var home: Map<String?, List<String>> = mapOf(null to listOf("Game Boy (GB)", "Nintendo 3DS (3DS)"), "Game Boy (GB)" to emptyList())
-    var extras = OwnExtras(ExtrasManifest(), emptyMap())
     val remoteTexts = mutableMapOf<String, RemoteText>()      // "module/path"
     val pushedTexts = mutableListOf<Triple<String, String, String>>()   // module, dir/name, text
     val homeTexts = mutableMapOf<String, String>()
@@ -119,7 +118,7 @@ class FakeSyncPlatform(override val cable: FakeUsbCable = FakeUsbCable()) : Devi
         return remoteFolders[folder] ?: (0 to emptyList())
     }
     override suspend fun listHomeRoms(console: String?) = home[console].orEmpty()
-    override suspend fun ownExtras() = extras
+    override suspend fun ownExtras() = OwnExtras(ExtrasManifest(), emptyMap())
     val fetched = mutableListOf<String>()
     override suspend fun fetchRemoteText(peerIp: String, module: String, path: String): RemoteText {
         fetched += "$module/$path"
@@ -176,13 +175,10 @@ class FakeSyncPlatform(override val cable: FakeUsbCable = FakeUsbCable()) : Devi
     /** The files below this phone's data root `Saves/`. */
     var homeSaves: List<SaveFile> = emptyList()
     var defaults: Map<String, String> = emptyMap()
-    var format: SaveFormat = SaveFormat.RETROARCH
     /** Per home `Roms/` folder: its `systems.txt` tags. */
     val gameTags = mutableMapOf<String, Map<String, String>>()
     /** Every stageSaves call's copies. */
     val staged = mutableListOf<List<StageCopy>>()
-    /** Every stageSaves call's receive-tree seeds. */
-    val seeded = mutableListOf<List<StageCopy>>()
     var stageOk = true
     /** The receive tree after step 4. */
     var receivedSaves: List<SaveFile> = emptyList()
@@ -191,9 +187,9 @@ class FakeSyncPlatform(override val cable: FakeUsbCable = FakeUsbCable()) : Devi
     var stagingCleared = 0
     override suspend fun listHomeSaves() = homeSaves
     override fun defaultTags() = defaults
-    override fun saveFormat() = format
+    override fun saveFormat() = SaveFormat.RETROARCH
     override suspend fun homeGameTags(folder: String) = gameTags[folder].orEmpty()
-    override suspend fun stageSaves(copies: List<StageCopy>, seeds: List<StageCopy>): Boolean { staged += copies; seeded += seeds; return stageOk }
+    override suspend fun stageSaves(copies: List<StageCopy>, seeds: List<StageCopy>): Boolean { staged += copies; return stageOk }
     override suspend fun listReceivedSaves() = receivedSaves
     override suspend fun applySaveFold(plan: FoldPlan): Boolean { folds += plan; return foldOk }
     override suspend fun clearSaveStaging() { stagingCleared++ }

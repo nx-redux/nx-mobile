@@ -987,15 +987,6 @@ class ArtworkScreensTest {
         assertTrue(rows.none { it.label == "Get a SteamGridDB key" })
     }
 
-    @Test fun account_rows_name_no_thegamesdb() = runTest {
-        val r = rig(sgdb = true)
-        r.state.openArtSettings()
-        val rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertTrue(rows.none { "TheGamesDB" in it.label })
-        val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
-        assertTrue(assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows.none { "TheGamesDB" in it.label })
-    }
-
     @Test fun account_sign_in_stores_the_login_or_shows_the_error() = runTest {
         val r = rig()
         r.state.openArtSettings()

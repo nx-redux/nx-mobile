@@ -260,11 +260,10 @@ class StackLayoutTest {
         }
     }
 
-    // The stack and its caption sit still for the whole list: the geometry comes from the body alone (no item, no hint
-    // bar), each item only moves along y, and each box is drawn centred in this fixed slot.
-    @Test fun theStackSitsStillWhateverIsSelected() {
+    // Whichever is selected sits on the stack's centre.
+    @Test fun theSelectedItemSitsOnTheStacksCentre() {
         val g = backdropStackGeometry(960f, 344f, 960f, 432f, false, 24f)
-        assertEquals(0f, stackItem(RowStyle.BACKDROP, 0f, g).dx)   // whichever is selected sits on the stack's centre
+        assertEquals(0f, stackItem(RowStyle.BACKDROP, 0f, g).dx)
     }
 
     @Test fun portraitCaptionColumnIsAtLeast45PercentAndTheItemKeepsAGutter() {

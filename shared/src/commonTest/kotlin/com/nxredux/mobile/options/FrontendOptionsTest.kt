@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FrontendOptionsTest {
-    @Test fun defaults_match_minarch() {
+    @Test fun defaults_hold_every_frontend_key() {
         assertEquals(
             mapOf(
                 FrontendOptions.SCALING to "Auto", FrontendOptions.SHARPNESS to "NEAREST", FrontendOptions.OVERLAY to "None",

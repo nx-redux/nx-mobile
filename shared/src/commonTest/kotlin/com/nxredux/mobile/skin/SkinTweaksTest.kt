@@ -15,7 +15,7 @@ class SkinTweaksTest {
         assertEquals(m, SkinTweaks.decode(SkinTweaks.encode(m)))
     }
 
-    @Test fun decode_skips_unknown_and_apply_ignores_groups_not_in_the_layout() {
+    @Test fun decode_skips_lines_it_cannot_read() {
         val s = "garbage\ngba stacked A+B 1 2 1.5\ngba stacked C x 2 1\n\ngba stacked D 3 4 1\nshort line"
         val m = SkinTweaks.decode(s)
         assertEquals(mapOf("gba" to mapOf("stacked" to mapOf("A+B" to SkinTweak(1f, 2f, 1.5f), "D" to SkinTweak(3f, 4f, 1f)))), m)

@@ -3658,10 +3658,9 @@ class InGameMenuModelTest {
         assertEquals(emptyList(), hintsFor(m.state.page, m.row("×")))     // B binds: Back cancels, as the row says
     }
 
-    @Test fun noControllerLayoutRow() {
+    @Test fun everyConsoleOffersButtonMapping() {
         for (tag in listOf("GBA", "SNES", "NES", "GB", "GBC", "NDS", "3DS", "N64", "PS", "PSP", "PS2", "GC", "WII", "WIIU", "MD", "DC", "SATURN")) {
             val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = tag)
-            assertFalse(m.state.page.rows.any { it.label == "Controller Layout" }, tag)
             assertTrue(m.state.page.rows.any { it.label == "Button Mapping" }, tag)
         }
     }

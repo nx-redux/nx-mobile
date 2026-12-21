@@ -318,7 +318,7 @@ class SkinSeamTest {
     }
 
     @Test
-    fun theUltraUprightPuts3dsStartAndSelectInTheRowAndTheDpadNearerTheStick() {
+    fun theUltraUprightPuts3dsStartAndSelectInTheRow() {
         for (v in listOf(SkinVariant.N3DS, SkinVariant.N3DS_REGULAR)) for (hinge in listOf(null, 1252f)) {
             val name = "$v $hinge"
             val p = assertNotNull(SkinChoice.place(pack, 2256, 2504, 480, tablet = true, ds = true, hingeY = hinge, foldable = true, variant = v), name)
