@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOutCubic
@@ -302,6 +303,8 @@ internal fun MinimalScreen(
     var boxH by remember { mutableFloatStateOf(0f) }
     val band = area?.let { body -> if (toBoxBottom) body.copy(bottom = boxH) else body }
     val density = LocalDensity.current
+    // Read as one switch: the flight's frames then draw without recomposing the page.
+    val flying by remember(morph) { derivedStateOf { morph.value < 1f } }
     // The names' size from the anchor band's height (a short band's smaller size), shared by the names and B's morph.
     val sizeBandH = band?.let { b -> b.bottom - b.top + with(density) { sizeRoomBelow.toPx() } } ?: 0f
     val size = nameSize ?: minimalNameSize(with(density) { sizeBandH.toDp().value })
@@ -315,7 +318,7 @@ internal fun MinimalScreen(
             }
         }
         // B from a Minimal list: its title flies down into the selected row.
-        if (back != null && morph.value < 1f) {
+        if (back != null && flying) {
             val label = names.getOrNull(selection().coerceIn(0, (names.size - 1).coerceAtLeast(0)))?.label
             if (label != null) MinimalFlight(back, label, minimalNameStyle(size), { selected.coords?.takeIf { it.isAttached }?.let(::morphPlace) }, { morph.value }, { box[0] })
         }
@@ -376,7 +379,8 @@ internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float =
  * The names over the whole box ([boxH] tall), the shown position's name centred on the band's ([area]) line
  * ([minimalAnchor]), drawn unclipped but faded to nothing at the band's edges. The position eases to the selection (a
  * far jump snaps: [MINIMAL_SNAP_STEPS]) and follows a finger's drag. Only the names in view are composed
- * ([minimalWindow]), keyed by recycled slots ([ItemSlots]).
+ * ([minimalWindow]), keyed by recycled slots ([ItemSlots]). The selection is read in small scopes only ([MinimalFollow],
+ * [MinimalItems]): a step recomposes those and the names whose look changed, not this, its geometry or the other names.
  */
 @Composable
 private fun MinimalNames(
@@ -402,12 +406,7 @@ private fun MinimalNames(
         LaunchedEffect(rows) { report(rows) }
     }
     val pos = remember(layoutKey) { Animatable(selectionNow(selection, count).toFloat()) }
-    val sel = selection().coerceIn(0, count - 1)
-    LaunchedEffect(pos, sel) {
-        // A wrap (or any far jump) snaps: gliding through every name between would race past hundreds of them.
-        if (abs(sel - pos.targetValue) > MINIMAL_SNAP_STEPS) pos.snapTo(sel.toFloat())
-        else pos.easeUnlessSettling(sel.toFloat(), tween(NX_FOLLOW_MS, easing = NxMenuEasing))
-    }
+    MinimalFollow(pos, selection, count)
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
     // Unlit (Home's strip has the selection), the name in its place is not the selection: a tap selects it.
@@ -419,7 +418,7 @@ private fun MinimalNames(
     }
     // The solid fill and the tags blend by the shown position ([fill]) over the names it is between ([near]), so nothing
     // switches mid-move.
-    val near by remember(count) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
+    val near = remember(count, at) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
     // Unlit, the solid fill and the grow ease out: the selection outlined in its place as the others.
     // Read where drawn, so the ease redraws the names without recomposing them.
     val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_LIT_MS), label = "minimal-lit")
@@ -443,7 +442,7 @@ private fun MinimalNames(
     val boxWidths = remember(names, tagStyle) {
         names.mapNotNull { it.tag }.distinct().associateWith { tag -> measurer.measure(tag, tagStyle, maxLines = 1).size.width + with(density) { (2 * MINIMAL_TAG_PAD_X).dp.toPx() } }
     }
-    val tagWidths = boxWidths.mapValues { (_, w) -> (w + lead).roundToInt() }
+    val tagWidths = remember(boxWidths, lead) { boxWidths.mapValues { (_, w) -> (w + lead).roundToInt() } }
     val placeholders = remember(tagWidths) {
         tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), MINIMAL_TAG_H.dp.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
     }
@@ -477,16 +476,9 @@ private fun MinimalNames(
             snapshotFlow { (y(0) < fadeTop - 0.5f) to (y(count - 1) + pitchPx > area.bottom + 0.5f) }.collect { (a, b) -> report(a, b) }
         }
     }
-    // The names in view: a screen's rows above the selection's place and below it, around the shown position and the
-    // selection (so a step's incoming name is there before it glides in).
+    // The names in view: a screen's rows above the selection's place and below it.
     val above = ceil(anchorPx / pitchPx).toInt() + 1
     val below = ceil((boxH - anchorPx).coerceAtLeast(0f) / pitchPx).toInt() + 1
-    val atWindow by remember(count, above, below, at) { derivedStateOf { minimalWindow(at(), count, above, below) } }
-    val selWindow = minimalWindow(sel.toFloat(), count, above, below)
-    val window = if (abs(atWindow.first - selWindow.first) > atWindow.last - atWindow.first) atWindow
-        else minOf(atWindow.first, selWindow.first)..maxOf(atWindow.last, selWindow.last)
-    val slots = remember(layoutKey) { ItemSlots() }.of(window)
-    val first = remember { window.first }   // the top name as the page came in: the names rise in from it down
     val risePx = with(density) { MINIMAL_RISE_DP.dp.toPx() }
     Box(
         Modifier.fillMaxSize()
@@ -513,8 +505,7 @@ private fun MinimalNames(
                 },
             ),
     ) {
-        for (i in window) key(slots.getValue(i)) {
-            val lit = i == sel
+        MinimalItems(count, selection, at, near, above, below, layoutKey) { i, lit, solidToo, first ->
             val row = names[i]
             val text = texts.text(i)
             Box(
@@ -559,7 +550,7 @@ private fun MinimalNames(
                 Box(Modifier.graphicsLayer { alpha = 1f - fill(i); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
                     MinimalName(text, outline, nameW, badge, slide = false)
                 }
-                if (lit || i in near) {
+                if (solidToo) {
                     // The selected name as drawn (its own box, at the text's left): where B's morph lands and where a folder's
                     // morph starts.
                     Box(
@@ -577,6 +568,40 @@ private fun MinimalNames(
             }
         }
     }
+}
+
+/** Eases [pos] to the selection (a far jump snaps). Its own scope: only this recomposes for the glide on a selection step. */
+@Composable
+private fun MinimalFollow(pos: Animatable<Float, AnimationVector1D>, selection: () -> Int, count: Int) {
+    val sel = selection().coerceIn(0, count - 1)
+    LaunchedEffect(pos, sel) {
+        // A wrap (or any far jump) snaps: gliding through every name between would race past hundreds of them.
+        if (abs(sel - pos.targetValue) > MINIMAL_SNAP_STEPS) pos.snapTo(sel.toFloat())
+        else pos.easeUnlessSettling(sel.toFloat(), tween(NX_FOLLOW_MS, easing = NxMenuEasing))
+    }
+}
+
+/**
+ * The names composed: the window around the shown position ([at]) and the selection (so a step's incoming name is there
+ * before it glides in), each [item] told whether it is the selection ([lit]), whether it draws its solid name too (the
+ * selection and the names the position is between: [near]) and the top name as the page came in ([first]: the names
+ * rise in from it down). The selection, the window and [near] are read here, so a step re-runs this loop and only the
+ * names one of those changed for.
+ */
+@Composable
+private fun MinimalItems(
+    count: Int, selection: () -> Int, at: () -> Float, near: State<IntRange>, above: Int, below: Int, layoutKey: Any?,
+    item: @Composable (i: Int, lit: Boolean, solidToo: Boolean, first: Int) -> Unit,
+) {
+    val atWindow by remember(count, above, below, at) { derivedStateOf { minimalWindow(at(), count, above, below) } }
+    val sel = selection().coerceIn(0, count - 1)
+    val selWindow = minimalWindow(sel.toFloat(), count, above, below)
+    val window = if (abs(atWindow.first - selWindow.first) > atWindow.last - atWindow.first) atWindow
+        else minOf(atWindow.first, selWindow.first)..maxOf(atWindow.last, selWindow.last)
+    val slots = remember(layoutKey) { ItemSlots() }.of(window)
+    val first = remember { window.first }
+    val between = near.value
+    for (i in window) key(slots.getValue(i)) { item(i, i == sel, i == sel || i in between, first) }
 }
 
 /**

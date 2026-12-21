@@ -4,7 +4,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,14 +34,21 @@ fun Modifier.nxScrollFade(state: ScrollableState, start: Boolean = true, end: Bo
         compositingStrategy = if (masked) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         clip = true
     }
-        .drawWithContent {
-            drawContent()
-            if (!buffered[0]) return@drawWithContent
+        .drawWithCache {
             val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-            if (start && state.canScrollBackward) drawDitheredVerticalGradient(nxFadeRamp(edge = 0f, inner = 1f), 0f, fade, BlendMode.DstIn)
-            if (end && state.canScrollForward) drawDitheredVerticalGradient(nxFadeRamp(edge = 1f, inner = 0f), size.height - fade, fade, BlendMode.DstIn)
+            val top = ditheredVerticalGradient(FADE_FROM_TOP, 0f, fade, BlendMode.DstIn)
+            val bottom = ditheredVerticalGradient(FADE_FROM_BOTTOM, size.height - fade, fade, BlendMode.DstIn)
+            onDrawWithContent {
+                drawContent()
+                if (!buffered[0]) return@onDrawWithContent
+                if (start && state.canScrollBackward) top()
+                if (end && state.canScrollForward) bottom()
+            }
         }
 }
+
+private val FADE_FROM_TOP = nxFadeRamp(edge = 0f, inner = 1f)
+private val FADE_FROM_BOTTOM = nxFadeRamp(edge = 1f, inner = 0f)
 
 /**
  * Every edge fade's mask stops, from transparent at [edge] to opaque at [inner] (gradient positions, either way round):

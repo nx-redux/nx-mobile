@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.alpha
@@ -34,8 +35,9 @@ fun GameTimeSessionsScreen(
     NxDetailListBody(
         toRow = true,
         title = toolPageTitle(screen, split).orEmpty(),
-        details = gameSessionsDetails(screen.sessions),
-        rows = screen.sessions.sessions.map { gameSessionRow(it, screen.sessions.multiDevice) },
+        // Not per d-pad move: every row formats a date, and a game's plays are unbounded.
+        details = remember(screen.sessions) { gameSessionsDetails(screen.sessions) },
+        rows = remember(screen.sessions) { gameSessionRows(screen.sessions) },
         selectedIndex = selectedIndex, hints = gameSessionsHints(screen),
         onSelect = onSelect, onOpen = {}, modifier = modifier, onHint = onHint,
         rowText = NxTextSizes::secondary,   // the date one step below the list label, so the length (and device) is a caption
@@ -62,6 +64,12 @@ internal fun gameSessionsDetails(s: GameSessions): List<String> {
         if (n == 1) "1 play" else "$n plays",
         "Last played ${formatDateTime(s.sessions.maxOf { it.endedAt })}",
     )
+}
+
+/** The page's rows, a play each ([gameSessionRow]), newest first. */
+internal fun gameSessionRows(s: GameSessions): List<NxRow> {
+    val multiDevice = s.multiDevice   // one pass over the plays, not one per row
+    return s.sessions.map { gameSessionRow(it, multiDevice) }
 }
 
 /** One session: its start date and time, then its length, and the device it ran on when the game has sessions from several. */

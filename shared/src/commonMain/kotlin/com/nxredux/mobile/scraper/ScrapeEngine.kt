@@ -759,8 +759,8 @@ class ScrapeEngine(
             val media = guard { source.findDir(home, d) } ?: continue
             for (kind in kinds) {
                 val dir = guard { source.child(media, kind.folder) }?.takeIf { it.isDirectory } ?: continue
-                val convertible = guard { source.listChildren(dir.ref) }.orEmpty()
-                    .filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in OPTIMIZE_EXTS }
+                val listed = guard { source.listChildren(dir.ref) }.orEmpty()
+                val convertible = listed.filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in OPTIMIZE_EXTS }
                 // A name with two such files is left alone: the scanner reads .png, .jpg and .jpeg before .webp, so once
                 // one became WebP the other would be shown in its place.
                 for (same in convertible.groupBy { it.name.substringBeforeLast('.') }.values) {
@@ -771,7 +771,7 @@ class ScrapeEngine(
                 // convertible twin is left to it.
                 if (kind == ArtSlot.MIX && pixels != null) {
                     val stems = convertible.mapTo(HashSet()) { it.name.substringBeforeLast('.') }
-                    for (e in guard { source.listChildren(dir.ref) }.orEmpty()) {
+                    for (e in listed) {
                         if (e.isDirectory || e.name.substringAfterLast('.', "").lowercase() != "webp" || e.name.substringBeforeLast('.') in stems) continue
                         out += OptimizeCandidate((d + kind.folder + e.name).joinToString("/"), kind, e.sizeBytes ?: 0L, e.lastModified, trim = true)
                     }

@@ -1763,7 +1763,9 @@ class AppState(
 
     /** [s] is the main menu showing tabs other than the ones last built (a swap was held back while a menu was open). */
     private fun menuStale(s: Screen): Boolean = when (s) {
-        is Screen.Systems -> s.tabs != menuTabs || s.tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows !== menuTabs.firstOrNull { it.category == MenuCategory.HOME }?.rows
+        is Screen.Systems -> menuTabs.let { tabs ->
+            s.tabs != tabs || s.tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows !== tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows
+        }
         is Screen.Games -> s.tabBar != null && menuTabs.let { tabs ->
             s.tabBar.categories != tabs.map { it.category } || tabs.firstOrNull { it.category == MenuCategory.GAMES }?.games !== s.entries
         }
@@ -3200,7 +3202,7 @@ class AppState(
      * The main menu has something for START to search (its hint shows only then). [systemsCache] is not Compose state:
      * the hint reads this on the recomposition a Screen change drives (a scan lands as a new Screen).
      */
-    val canSearch: Boolean get() = searchCorpus().any { it.games.isNotEmpty() }
+    val canSearch: Boolean get() = systemsCache.any { !it.unassigned && it.core != null && it.games.isNotEmpty() }
 
     /**
      * START on the main menu (content or tab row): the search prompt, on the last search. Not over a menu. On the Games
@@ -4164,6 +4166,23 @@ class AppState(
         }
     }
 
+    /**
+     * [gamePath]'s game alone, as [artworkGamesWithTitles] without the hidden games holds it (the first with that path):
+     * no ref is built for any other game, and a title table is read only when the game's own core uses it.
+     */
+    private suspend fun artworkGameWithTitle(gamePath: String): LibraryGameRef? {
+        for (s in libraryIndex.current()?.playableSystems(hiddenPaths.toSet()).orEmpty()) {
+            val g = s.games.firstOrNull { it.path == gamePath } ?: continue
+            val title = when (CoreRegistry.forTag(s.tag)?.id) {
+                "fbneo" -> withContext(deps.compute) { deps.arcadeSets() }.title(Names.stripExtension(g.fileName))
+                "flycast" -> if (Names.isArchive(g.fileName)) withContext(deps.compute) { deps.naomiSets() }.title(Names.stripExtension(g.fileName)) else null
+                else -> null
+            }
+            return artworkRef(s.tag, g, title, if (s.unassigned) null else ArtPaths.homeConsoleFolder(s.tag, s.folderName))
+        }
+        return androidArtworkGames().firstOrNull { it.gamePath == gamePath }
+    }
+
     /** The Android games console shown now (none without a game). */
     private fun shownAndroidConsole(): SystemFolder? = androidConsole?.takeIf { it.games.isNotEmpty() }
 
@@ -4191,6 +4210,7 @@ class AppState(
 
     private val artworkHost = object : ArtworkHost {
         override suspend fun libraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = false)
+        override suspend fun libraryGame(gamePath: String): LibraryGameRef? = artworkGameWithTitle(gamePath)
         override suspend fun allLibraryGames(): List<LibraryGameRef> = artworkGamesWithTitles(withHidden = true)
 
         /** In memory only; the write and the refresh are batched ([LibraryIndexHolder.applyArt]). */
@@ -4499,6 +4519,9 @@ class AppState(
 
     /** The page the root previews while [action] is highlighted; null for none ([ArtworkScreenController.preview]). */
     fun artworkPreview(action: ArtworkAction): Screen? = artworkScreens?.preview(action)
+
+    /** What the Fetch by console preview is counted from ([ArtworkScreenController.consolesKey]). */
+    fun artworkConsolesKey(): List<Any?> = artworkScreens?.consolesKey().orEmpty()
 
     /** A tap on [row] of the root's preview: opens that page on the row, a second tap acts ([ArtworkScreenController.previewTap]). */
     fun artworkPreviewTap(row: Int) { artworkScreens?.previewTap(row) }

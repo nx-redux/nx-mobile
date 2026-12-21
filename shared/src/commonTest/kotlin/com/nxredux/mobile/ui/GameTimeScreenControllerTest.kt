@@ -288,6 +288,9 @@ class GameTimeScreenControllerTest {
         assertEquals(listOf("1h 23m total", "2 plays", "Last played ${formatDateTime(fold.endedAt)}"), gameSessionsDetails(both))
         assertEquals("1 play", gameSessionsDetails(GameSessions(listOf(flip)))[1])   // a row is a play (schema v2): one launch's slices
         assertEquals(listOf("No plays recorded"), gameSessionsDetails(GameSessions(emptyList())))
+        // The page's rows name the device on every row when the plays ran on several, on none when on one.
+        assertEquals(listOf("1h 23m  ·  Fold", "45s  ·  Flip"), gameSessionRows(both).map { it.secondary })
+        assertEquals(listOf("1h 23m"), gameSessionRows(GameSessions(listOf(fold))).map { it.secondary })
     }
 
     @Test fun bWithoutModalIsNotHandled() = runTest {

@@ -9,6 +9,11 @@ import kotlinx.coroutines.sync.withLock
 interface ArtworkHost {
     /** The current index (playable + unassigned), hidden games left out. */
     suspend fun libraryGames(): List<LibraryGameRef>
+    /**
+     * [gamePath]'s game as [libraryGames] holds it (the first with that path), null when it is not there. A host that
+     * can find one game without building the whole list overrides this: a single game's art action asks several times.
+     */
+    suspend fun libraryGame(gamePath: String): LibraryGameRef? = libraryGames().firstOrNull { it.gamePath == gamePath }
     /** As [libraryGames] with the hidden games too (Reset clears their art as well). */
     suspend fun allLibraryGames(): List<LibraryGameRef>
     /** AppState: indexLock + setArt in memory; the write and the refresh are batched until [flushArt]. */

@@ -54,6 +54,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -2022,6 +2023,25 @@ class ArtworkScreensTest {
         assertEquals(listOf("Game Boy" to 0, "Game Boy Advance" to 1, "Sega Genesis" to 1), consoles.map { it.name to it.missing })
         r.state.onButton(NxButton.B)
         assertEquals(0, gbMissing())
+    }
+
+    // The root's preview of Fetch by console counts the library again only when its key moves: the key holds while
+    // nothing it counts changed, and moves when a fetch changed a count.
+    @Test fun the_consoles_preview_key_moves_when_a_fetch_changes_a_count() = runTest {
+        val r = rig()
+        r.http.latency = 5_000
+        r.http.on("romnom=Tetris.gb", Scrape.found("ss" to "https://m/t-ss.png", "box-2D" to "https://m/t-box.png"))
+        r.http.on("https://m/", Scrape.OK_PNG)
+        r.state.openArtwork()
+        advanceUntilIdle()
+        fun gbMissing() = assertIs<Screen.ArtworkConsoles>(r.state.artworkPreview(ArtworkAction.FETCH_BY_CONSOLE)).rows.first { it.name == "Game Boy" }.missing
+        val before = r.state.artworkConsolesKey()
+        assertEquals(1, gbMissing())
+        assertEquals(before, r.state.artworkConsolesKey())
+        r.state.pick(ArtworkAction.FETCH_MISSING)
+        advanceUntilIdle()
+        assertEquals(0, gbMissing())
+        assertNotEquals(before, r.state.artworkConsolesKey())
     }
 
     // --- Optimize images ---

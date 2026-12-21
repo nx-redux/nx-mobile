@@ -44,11 +44,14 @@ object GameSearch {
         val words = raw.map { w -> listOfNotNull(ROMAN[w], w) }
         val queries = listOf(words.joinToString(" ") { it.first() }, raw.joinToString(" ")).distinct()
         return entries
-            .mapNotNull { e -> rank(e, queries, words)?.let { e to it } }
-            .sortedWith(compareBy({ it.second }, { it.first.game.shownName.lowercase() }, { it.first.system.tag }))
-            .map { it.first }
+            .mapNotNull { e -> rank(e, queries, words)?.let { Ranked(e, it, e.game.shownName.lowercase()) } }
+            .sortedWith(compareBy({ it.rank }, { it.name }, { it.entry.system.tag }))
+            .map { it.entry }
             .toList()
     }
+
+    /** A match with its sort keys, [name] lowered once: the sort compares each match many times. */
+    private class Ranked(val entry: Listed, val rank: Int, val name: String)
 
     /**
      * [e]'s group (0 best), or null when a query word (in none of its forms, [words]) is in none of its name, tag or

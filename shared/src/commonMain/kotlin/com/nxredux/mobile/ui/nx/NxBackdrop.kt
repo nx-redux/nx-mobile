@@ -42,6 +42,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SnapshotMutationPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -688,7 +689,8 @@ fun NxBackdrop(
     val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
     // The side boxes' greying, by Appearance → Unselected art.
-    val focused = rowFocused()
+    // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose this.
+    val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
     val grey = unselectedGreys(LocalUnselectedArt.current, focused)
     val focus = nxLitness(focused)
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -819,12 +821,18 @@ fun NxBackdrop(
         // Portrait card row's gap apart and stepping down as its cards do, so the row reads the same for every Art type.
         val aspects = remember(games) { overriddenSquares(games?.size ?: 0, itemOverride, games?.firstOrNull()?.art) }
         val known = CutOutAspects.cache
-        val gameWidths = if (games != null) cutOutWidths(g, games, aspects) { known[it] } else null
+        // As State, read where the row draws: a picture that loads moves the row's layers and recomposes nothing, unless
+        // it changes the row's reach or mean width below.
+        val gameWidths = if (games != null) remember(games, g, aspects) {
+            derivedStateOf(SameFloats) { cutOutWidths(g, games, aspects) { known[it] } }
+        } else null
         val rowLook = when {
             gameWidths != null -> cutOutRow(g, maxHeight.value, maxWidth.value, captionH, usualCaptionH, maxGrow).let { cut ->
-                look.copy(g = cut, widths = gameWidths, stepped = true, reach = cutOutReach(cut, gameWidths, maxWidth.value / 2))
+                val halfW = maxWidth.value / 2
+                val reach by remember(gameWidths, cut, halfW) { derivedStateOf { cutOutReach(cut, gameWidths.value, halfW) } }
+                look.copy(g = cut, widths = remember(gameWidths) { { gameWidths.value } }, stepped = true, reach = reach)
             }
-            widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = widths)
+            widths != null -> look.copy(g = g.copy(gap = g.gap * CONTENT_SLOT_GAP_K), widths = remember(widths) { { widths } })
             else -> look
         }
         val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
@@ -835,7 +843,12 @@ fun NxBackdrop(
             PrefetchPads(pads, selectedIndex, padBox.w.dp, padBox.h.dp, CAROUSEL_PAD_DECODE_SHARE)
         }
         // A drag steps by the items' mean width (the row's widths differ; the handheld has no touch to follow).
-        val swipeG = rowLook.widths?.let { w -> rowLook.g.copy(itemW = w.average().toFloat()) } ?: g
+        val meanW = when {
+            gameWidths != null -> remember(gameWidths) { derivedStateOf { gameWidths.value.average().toFloat() } }.value
+            widths != null -> widths.average().toFloat()
+            else -> null
+        }
+        val swipeG = meanW?.let { rowLook.g.copy(itemW = it) } ?: g
 
         // No item lit: the selection shows by its size, so a step recomposes the window only, no item.
         // Games run past both screen edges, faded there, as the card row does.
@@ -869,13 +882,25 @@ private fun overriddenSquares(count: Int, itemOverride: ((Int) -> (@Composable (
  */
 internal fun statCardAspect(art: CarouselArt?): Float = if (art == CarouselArt.WHEEL) carouselCardAspect(CarouselArt.LANDSCAPE) else 1f
 
-/** What every item of one Backdrop row shares: its geometry and placement, its fade, and its slot's content sizes. */
+/** A row's widths, equal while every width is: a picture loading at the shape it was expected to have changes nothing. */
+private val SameFloats = object : SnapshotMutationPolicy<FloatArray> {
+    override fun equivalent(a: FloatArray, b: FloatArray): Boolean = a.contentEquals(b)
+}
+
+/**
+ * What every item of one Backdrop row shares: its geometry and placement, its fade, and its slot's content sizes.
+ * Compared by value (the widths by their reader, the same one while the list is), so the row's items skip when the row
+ * recomposes to the same look.
+ */
 internal data class BackdropItemLook(
     val g: RowGeometry, val nbTop: Float, val bandTop: Float, val bandH: Float, val rowH: Float,
     val fadeFurther: Boolean, val marks: Boolean, val k: Float,
     val toolLines: Int, val toolNameSp: Float, val toolNamePad: Float, val toolSplit: Boolean, val toolGap: Float,
-    /** Each item's width at full size ([rememberSlotWidths], placed by [rowItemDxVar]); null, the slot's. */
-    val widths: FloatArray? = null,
+    /**
+     * Each item's width at full size ([rememberSlotWidths], [cutOutWidths]; placed by [rowItemDxVar]), read where it is
+     * drawn or placed: a game list's change as its pictures load. Null, the slot's.
+     */
+    val widths: (() -> FloatArray)? = null,
     /** A game list's: the side items sit as the Portrait cards do ([carouselSideTop]) instead of centred in the box. */
     val stepped: Boolean = false,
     /** Steps out an item is drawn ([rowItem]); a game list's runs past the screen's edges ([cutOutReach]). */
@@ -896,7 +921,7 @@ private fun BoxScope.BackdropRowItem(
         Modifier.align(Alignment.Center).size(g.itemW.dp, g.itemH.dp)
             .graphicsLayer {
                 val r = rowItem(RowStyle.BACKDROP, i - at(), g, look.reach)
-                val widths = look.widths
+                val widths = look.widths?.invoke()
                 translationX = (if (widths != null) rowItemDxVar(g, i, at(), widths) else r.dx).dp.toPx()
                 // The row's slot at its top, the item centred in the slot as in the band (0 off a games row).
                 val top = if (look.stepped) carouselSideTop(selTop(), look.rowH, r.scale) else rowItemTop(look.nbTop, selTop(), i - at())
@@ -923,12 +948,17 @@ private fun BoxScope.BackdropRowItem(
             pad = if (look.marks) PadFrame(rowPadBox(g.itemH)) { padAlpha(i - at()) } else null,
             lit = if (look.marks) ({ slotLitness(i - at()) }) else null,   // the main menu's: the centred item in the accent
         )
-        // The touch target: the item's own width (a content-sized item's, so a neighbour's edge never takes its taps).
-        Box(
-            Modifier.size((look.widths?.getOrNull(i) ?: g.itemW).dp, g.itemH.dp)
-                .shownItemTaps(i, taps, hasLongPress) { rowItem(RowStyle.BACKDROP, i - shownAt(), current.g, current.reach).visible },
-        )
+        BackdropItemTouch(i, look, taps, hasLongPress) { rowItem(RowStyle.BACKDROP, i - shownAt(), current.g, current.reach).visible }
     }
+}
+
+/**
+ * A row item's touch target: the item's own width (a content-sized item's, so a neighbour's edge never takes its taps).
+ * Its own scope: the widths are read here, so a picture loading resizes the targets without recomposing the items.
+ */
+@Composable
+private fun BackdropItemTouch(i: Int, look: BackdropItemLook, taps: ItemTaps, hasLongPress: Boolean, shown: () -> Boolean) {
+    Box(Modifier.size((look.widths?.invoke()?.getOrNull(i) ?: look.g.itemW).dp, look.g.itemH.dp).shownItemTaps(i, taps, hasLongPress, shown))
 }
 
 /**
@@ -968,25 +998,33 @@ private fun BoxScope.LeftCutOutRow(
 
     val aspects = remember(games) { overriddenSquares(count, itemOverride, games.firstOrNull()?.art) }
     val known = CutOutAspects.cache
-    val widths = FloatArray(count)
-    val heights = FloatArray(count)
-    for (i in 0 until count) {
-        val (w, h) = place.cutOutSize(aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] })
-        widths[i] = w
-        heights[i] = h
+    // As State, read where the row draws and by each item for its own size: a picture that loads recomposes its own
+    // item when its size changed, and this row only when its reach or mean width did.
+    val sizes = remember(games, place, aspects) {
+        derivedStateOf {
+            val widths = FloatArray(games.size)
+            val heights = FloatArray(games.size)
+            for (i in games.indices) {
+                val (w, h) = place.cutOutSize(aspects[i] ?: cutOutExpectedAspect(games[i]) { known[it] })
+                widths[i] = w
+                heights[i] = h
+            }
+            CutOutSizes(widths, heights)
+        }
     }
+    val widths = remember(sizes) { { sizes.value.widths } }
     val onAspect = remember(aspects) { { i: Int, a: Float -> if (aspects[i] != a) aspects[i] = a } }
-    val sizes by rememberUpdatedState(widths)
     val pos = rememberRowPosition(selectedIndex, count, layoutKey, games)
     val glide = remember(pos) { CaptionGlide() }
-    val reach = place.cutOutReach(widths.min())
-    val swipeG = place.swipeGeometry().copy(itemW = widths.average().toFloat())
+    val reach by remember(sizes, place) { derivedStateOf { place.cutOutReach(sizes.value.widths.min()) } }
+    val meanW by remember(sizes) { derivedStateOf { sizes.value.widths.average().toFloat() } }
+    val swipeG = place.swipeGeometry().copy(itemW = meanW)
     val hasLongPress = onLongPress != null
 
-    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.cutOutMoreBefore(pos.value, sizes) }) { place.cutOutMoreAfter(pos.value, sizes) }) {
+    Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.cutOutMoreBefore(pos.value, widths()) }) { place.cutOutMoreAfter(pos.value, widths()) }) {
         NxRow(count, selectedIndex, pos, swipeG, place.selTop, place.selH, onSelect, onOpen, onLongPress, reach = reach) { i, _, at, taps ->
-            val w = widths[i]
-            val h = heights[i]
+            val size by remember(sizes, i) { derivedStateOf { sizes.value.let { it.widths[i] to it.heights[i] } } }
+            val (w, h) = size
             val shownAt by rememberUpdatedState(at)
             Box(
                 Modifier.align(Alignment.TopStart).size(w.dp, h.dp)
@@ -994,13 +1032,13 @@ private fun BoxScope.LeftCutOutRow(
                         // Scaled about its centre: the box moves so the scaled picture's left and bottom land on their places.
                         val d = i - at()
                         val s = place.scale(d)
-                        translationX = (place.cutOutLeft(i, at(), sizes) - w * (1f - s) / 2).dp.toPx()
+                        translationX = (place.cutOutLeft(i, at(), widths()) - w * (1f - s) / 2).dp.toPx()
                         translationY = (place.cutOutTop(d, h) - h * (1f - s) / 2 - place.selTop).dp.toPx()
                         scaleX = s
                         scaleY = s
-                        alpha = if (place.cutOutVisible(i, at(), sizes)) backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus()) else 0f
+                        alpha = if (place.cutOutVisible(i, at(), widths())) backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus()) else 0f
                     }
-                    .shownItemTaps(i, taps, hasLongPress) { place.cutOutVisible(i, shownAt(), sizes) },
+                    .shownItemTaps(i, taps, hasLongPress) { place.cutOutVisible(i, shownAt(), widths()) },
             ) {
                 Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) {
                     val override = itemOverride?.invoke(i)
@@ -1015,17 +1053,26 @@ private fun BoxScope.LeftCutOutRow(
     )
 }
 
+/** Each game's drawn size at full size in [LeftCutOutRow], equal while every size is. */
+private class CutOutSizes(val widths: FloatArray, val heights: FloatArray) {
+    override fun equals(other: Any?): Boolean = other is CutOutSizes && widths.contentEquals(other.widths) && heights.contentEquals(other.heights)
+    override fun hashCode(): Int = 31 * widths.contentHashCode() + heights.contentHashCode()
+}
+
 /**
  * [LeftCutOutRow]'s caption, as the Portrait cards' small-screen one: beside the selection it starts past the selected
  * picture's drawn edge and sits on the side items; under the row it starts at its place.
  */
 @Composable
 private fun LeftCutOutCaption(
-    place: LeftCarouselPlace, widths: FloatArray, selectedIndex: () -> Int,
+    place: LeftCarouselPlace, widths: () -> FloatArray, selectedIndex: () -> Int,
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>, captionBadge: () -> String?,
     glide: CaptionGlide, nameStyle: TextStyle, infoStyle: TextStyle, inset: PageInset, bodyW: Float, maxWidthPx: Int, accent: Color,
 ) {
-    val left = place.cutOutCaptionLeft(widths.getOrElse(selectedIndex().coerceIn(0, widths.size - 1)) { place.selW })
+    // Derived: a picture loading beside the selection changes the widths, not where the caption starts.
+    val left by remember(place, widths, selectedIndex) {
+        derivedStateOf { widths().let { w -> place.cutOutCaptionLeft(w.getOrElse(selectedIndex().coerceIn(0, w.size - 1)) { place.selW }) } }
+    }
     val avail = (bodyW - left).dp - inset.end
     val availPx = maxWidthPx - with(LocalDensity.current) { left.dp.roundToPx() + inset.end.roundToPx() }
     val captionAt = remember(place) { { if (place.under) place.captionTop else place.captionBottom } }

@@ -32,7 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -166,7 +166,7 @@ internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: 
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
         // role: the scroll fade's clear end
-        if (fade) Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, 0f, row.alpha), 0f, size.height) })
+        if (fade) Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawWithCache { onDrawBehind(ditheredVerticalGradient(smoothFadeStops(row, 0f, row.alpha), 0f, size.height)) })
         Box(Modifier.fillMaxWidth().weight(1f).background(row))
     }
 }
@@ -200,7 +200,7 @@ internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Flo
         ) {
             Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
             // role: the scroll fade's clear end
-            Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawBehind { drawDitheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height) })
+            Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawWithCache { onDrawBehind(ditheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height)) })
         }
     }
 }
@@ -274,7 +274,9 @@ internal fun BoxScope.HomeDock(
                 .homeTaps(mostRow, selection, onSelect, onOpen, onLongPress),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AsyncImage(mostArt, null, Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)), contentScale = ContentScale.Crop)
+            Box(Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))) {
+                InView { AsyncImage(mostArt, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
             Column(Modifier.padding(end = 12.dp)) {
                 Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

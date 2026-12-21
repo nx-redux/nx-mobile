@@ -541,7 +541,7 @@ class ArtworkController(
             singleRuns++
             refreshSharing()
             // Read after the wait: a user's fetch of this game that held the lock has written its art by now.
-            val now = host.libraryGames().firstOrNull { it.gamePath == ref.gamePath }
+            val now = host.libraryGame(ref.gamePath)
                 ?.takeIf { wantsArt(it, chains) } ?: return@withLock QuietArt.NOT_WANTED
             if (chains != null) {
                 val res = try {
@@ -580,7 +580,7 @@ class ArtworkController(
         found: suspend (List<ArtOption>) -> Unit = {},
     ): Pair<FetchResult, Map<String, String>> = withContext(work) {
         if (!available) return@withContext FetchResult(ItemStatus.SKIPPED, "Fetching isn't available") to emptyMap()
-        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
+        val ref = host.libraryGame(gamePath)
             ?: return@withContext FetchResult(ItemStatus.SKIPPED, "Not in the library") to emptyMap()
         var result: FetchResult? = null
         var notes: Map<String, String> = emptyMap()
@@ -637,13 +637,13 @@ class ArtworkController(
                 ?: r.reason.takeIf { r.status == ItemStatus.ERROR || r.status == ItemStatus.SKIPPED }
             saved = store.get(gamePath)
         }
-        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath }
+        val ref = host.libraryGame(gamePath)
         ArtOptionsResult(saved?.options.orEmpty(), ref?.let { currentKeys(it, saved) }.orEmpty(), note)
     }
 
     /** Some source's list of some kind it offers [gamePath]'s game is not in [listed] (not whole yet). */
     private suspend fun unlisted(gamePath: String, listed: Map<String, Set<ArtSlot>>): Boolean {
-        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return true
+        val ref = host.libraryGame(gamePath) ?: return true
         return engine.optionLists(ref).any { (src, kinds) -> !listed[src].orEmpty().containsAll(kinds) }
     }
 
@@ -739,7 +739,7 @@ class ArtworkController(
      * failed write puts the previous pick back. False when the image could not be had or written.
      */
     override suspend fun pickOption(gamePath: String, option: ArtOption): Boolean = withContext(work) {
-        val ref = host.libraryGames().firstOrNull { it.gamePath == gamePath } ?: return@withContext false
+        val ref = host.libraryGame(gamePath) ?: return@withContext false
         pickLock.withLock {
             refreshSharing()
             val saved = store.get(gamePath)
@@ -782,7 +782,7 @@ class ArtworkController(
         return slots.filterTo(HashSet()) { slot -> ref.art.of(slot)?.let { FileRefs.unversioned(it) != disk.of(slot)?.let(FileRefs::unversioned) } == true }
     }
 
-    private suspend fun game(gamePath: String): LibraryGameRef? = host.libraryGames().firstOrNull { it.gamePath == gamePath }
+    private suspend fun game(gamePath: String): LibraryGameRef? = host.libraryGame(gamePath)
 
     override suspend fun kindsOn(gamePath: String): List<ArtSlot> = withContext(work) {
         val ex = engine.extras()

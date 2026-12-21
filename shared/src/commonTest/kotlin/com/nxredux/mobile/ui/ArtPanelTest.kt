@@ -212,6 +212,17 @@ class ArtPanelTest {
         assertEquals(1, p.focus)   // on the picture in use
     }
 
+    // A kind that is off has no tab, so its pictures are never drawn: none of them is downloaded.
+    @Test fun a_kind_with_no_tab_downloads_no_preview() = runTest {
+        val shot = opt(ArtSlot.SCREENSHOT, SourceId.SS, "s1")
+        val port = FakePort(listOf(shot, opt(ArtSlot.WHEEL, SourceId.SS, "w1")))
+        port.kinds = listOf(ArtSlot.SCREENSHOT)
+        port.early = listOf(port.options)
+        val c = ArtPanelController(this, port, Settings(), onPicked = {}, onAskName = {}).also { it.open(game, fetchFirst = true); advanceUntilIdle() }
+        assertEquals(listOf(shot.key), port.images)
+        assertEquals(listOf(shot.key), c.panel.value!!.tabs.flatMap { it.tiles }.map { it.option.key })
+    }
+
     @Test fun a_dead_link_leaves_the_panel_an_offline_one_stays_failed() = runTest {
         val bad = ArtOption(ArtSlot.SCREENSHOT, "https://m/bad", SourceId.LIBRETRO, assetId = "s2")
         val gone = ArtOption(ArtSlot.SCREENSHOT, "https://m/gone", SourceId.LIBRETRO, assetId = "s3")

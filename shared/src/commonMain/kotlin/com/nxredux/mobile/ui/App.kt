@@ -572,7 +572,15 @@ private fun TabPager(
     val count = rememberUpdatedState(n)
     val showing = rememberUpdatedState(tab)
     val shown = listOf((tab - 1).mod(n), (tab + 1).mod(n), tab).distinct()
-    val besides = remember(screen, tabs, tab) { shown.filter { it != tab }.associateWith { state.tabPage(it) } }
+    // Asked again on every screen change, but a neighbour that comes back equal keeps its last instance: the pages
+    // compare their screen by instance, so a menu step or a search keystroke over this tab would recompose both
+    // undrawn neighbours for a copy that says the same.
+    val lastBesides = remember { arrayOfNulls<Map<Int, Pair<Screen, ListSelection>?>>(1) }
+    val besides = remember(screen, tabs, tab) {
+        val last = lastBesides[0]
+        shown.filter { it != tab }.associateWith { i -> state.tabPage(i).let { page -> last?.get(i)?.takeIf { it == page } ?: page } }
+            .also { lastBesides[0] = it }
+    }
     val dragDir by remember(swipe) {
         derivedStateOf {
             if (count.value < 2 || lastTab[0] != showing.value || swipe.drag == 0f) 0

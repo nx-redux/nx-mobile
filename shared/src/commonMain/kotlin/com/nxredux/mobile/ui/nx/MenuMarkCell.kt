@@ -3,7 +3,7 @@ package com.nxredux.mobile.ui.nx
 import com.nxredux.mobile.ui.COLLECTION_PREVIEWS
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
@@ -215,7 +215,7 @@ private fun CollectionPicturesTile(tile: GridTile.Collection, lit: Boolean, focu
         val ground = colors.background
         // role: the name's bottom fade, as the stat cards'
         val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).drawBehind { drawDitheredVerticalGradient(stops, 0f, size.height) })
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).drawWithCache { onDrawBehind(ditheredVerticalGradient(stops, 0f, size.height)) })
         Text(
             tile.name, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
             lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

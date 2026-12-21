@@ -248,10 +248,10 @@ internal class ArtworkScreenController(
     // --- Fetch by console ---
 
     private fun consoleRows(): List<ArtworkConsole> {
-        val games = host.games()
+        val byTag = host.games().groupBy { it.tag.uppercase() }
         return host.consoles().mapNotNull { (name, tags) ->
             val up = tags.mapTo(HashSet()) { it.uppercase() }
-            val mine = games.filter { it.tag.uppercase() in up }
+            val mine = up.flatMap { byTag[it].orEmpty() }
             if (mine.none { controller.fetchable(it) }) null else ArtworkConsole(name, up, controller.missingCount(mine))
         }
     }
@@ -262,6 +262,13 @@ internal class ArtworkScreenController(
      */
     private var consolesInputs: List<Any?> = emptyList()
     private var consolesChanges = 0
+
+    /**
+     * What Fetch by console's rows are counted from, as [refreshConsoles] tests it: while two of these are equal the
+     * rows would be the same, so the root's preview counts them again only when this moves, not on every step of a
+     * running fetch.
+     */
+    fun consolesKey(): List<Any?> = host.gamesInputs() + controller.detailsChanges
 
     private fun openConsoles() {
         val rows = consoleRows()

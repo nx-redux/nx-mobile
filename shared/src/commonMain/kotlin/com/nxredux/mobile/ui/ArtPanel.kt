@@ -543,6 +543,8 @@ class ArtPanelController(
         /** The dead links dropped from this load's tiles: a list read later must not show them again. */
         val dropped = MutableStateFlow(emptySet<String>())
         fun preview(o: ArtOption) {
+            // A kind that is off has no tab and so no tile ([withTiles]): its picture would be downloaded and never drawn.
+            if (_panel.value?.takeIf { it.gamePath == path }?.tabs?.none { it.slot == o.slot.fileSlot } == true) return
             if (!previewing.add(o.key)) return
             loading.launch {
                 val got = gate.withPermit {

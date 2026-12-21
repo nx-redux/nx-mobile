@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
@@ -54,7 +55,8 @@ fun NxBackdropStack(
     rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current
-    val focused = rowFocused()
+    // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose this.
+    val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
     val grey = unselectedGreys(LocalUnselectedArt.current, focused)
     val focus = nxLitness(focused)
     val window = LocalWindowSize.current
