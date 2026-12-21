@@ -45,31 +45,6 @@ scan checks a disc playlist's name is still free right before writing. Unit-test
 - [ ] Several cable syncs to a handheld end on Done, never "The network was lost."
 - [ ] Release note (the empty-save guard).
 
-## Build, CI and tooling fixes (chore/build-ci): checks owed
-
-`checkCores` reads the core list from `cores/Makefile`; libretrodroid's native code builds for arm64 only; PR checks
-also run the nexlocal tests, the native host tests and the tools' unit tests; core patches re-apply on a reset tree
-after a pin bump or a patch edit; the device scripts use the Dev app's home folder and take serials from options or
-the environment. Unit-tested and tried in a scratch folder and a Linux container; no core built, no device used.
-
-- [ ] The first PR run: the `Host tests` step passes on the x86_64 runner (clang with AddressSanitizer, the gpSP fetch
-      of `test-gwl`, `:nexlocal:test` about 20 s); if `LocalOnlineTest` ever fails there on timing, leave that class out.
-- [ ] `test_ndl` is left out of the PR checks: its `rejoin_after_leave_now_host_and_join` case fails on Linux (the
-      room port is still bound, errno 98, when the host rejoins at once). Check on a phone whether a DS room host that
-      leaves and comes back reopens its room; then fix and add `test_ndl` back.
-- [ ] Cores: `gmake -C cores gambatte` on the existing checkouts re-applies the patches once and builds; a second run
-      does nothing; editing a patch re-applies it with no `distclean`; a pin bump on a core whose patch adds files
-      (mGBA or gpSP) goes through.
-- [ ] A clean `assembleGithubDebug` and `assembleGithubPerf`: the APK holds `lib/arm64-v8a/liblibretrodroid.so`, a
-      game starts; the clean native build time against `main` (four ABIs before, one now).
-- [ ] Device scripts with `NX_PHONE_SERIAL`, `NX_BRICK_SERIAL` (and `NX_HOME` when the home is on a card):
-      `sync_test.py` and `state_grid.py` (phone and Brick), `pacing.py --state ... --work` and `slang_shaders.py`
-      (the state loads, the auto state is back after the run), `wiiu_local_online.sh` with `HOST`, `HOST_GAME`,
-      `JOINER`, the two `extra-art-*` checks with their arguments.
-- [ ] `CLAUDE.md` (not tracked, so not in the branch): the netplay test line becomes
-      `make -C libretrodroid/src/test/native/netplay test`, the CI list gains `:nexlocal:test` and the host tests, and
-      "After editing a patch, `gmake distclean-<core>`" goes (the next `gmake <core>` re-applies).
-
 ## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
 
 C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
@@ -139,6 +114,31 @@ style change, and a tab swipe cancelled by the pad all passed.
 - [ ] Dual screen with a controller: Panel / Game corner pills act only when the finger lifts on them.
 - [ ] Kids PIN: after five wrong tries the first "Try again in N s" shows the full wait.
 - [ ] Docs (nx-redux-docs): the Players tab steps (A, then LEFT / RIGHT); release note.
+
+## Build, CI and tooling fixes (chore/build-ci): checks owed
+
+`checkCores` reads the core list from `cores/Makefile`; libretrodroid's native code builds for arm64 only; PR checks
+also run the nexlocal tests, the native host tests and the tools' unit tests; core patches re-apply on a reset tree
+after a pin bump or a patch edit; the device scripts use the Dev app's home folder and take serials from options or
+the environment. Unit-tested and tried in a scratch folder and a Linux container; no core built, no device used.
+
+- [ ] The first PR run: the `Host tests` step passes on the x86_64 runner (clang with AddressSanitizer, the gpSP fetch
+      of `test-gwl`, `:nexlocal:test` about 20 s); if `LocalOnlineTest` ever fails there on timing, leave that class out.
+- [ ] `test_ndl` is left out of the PR checks: its `rejoin_after_leave_now_host_and_join` case fails on Linux (the
+      room port is still bound, errno 98, when the host rejoins at once). Check on a phone whether a DS room host that
+      leaves and comes back reopens its room; then fix and add `test_ndl` back.
+- [ ] Cores: `gmake -C cores gambatte` on the existing checkouts re-applies the patches once and builds; a second run
+      does nothing; editing a patch re-applies it with no `distclean`; a pin bump on a core whose patch adds files
+      (mGBA or gpSP) goes through.
+- [ ] A clean `assembleGithubDebug` and `assembleGithubPerf`: the APK holds `lib/arm64-v8a/liblibretrodroid.so`, a
+      game starts; the clean native build time against `main` (four ABIs before, one now).
+- [ ] Device scripts with `NX_PHONE_SERIAL`, `NX_BRICK_SERIAL` (and `NX_HOME` when the home is on a card):
+      `sync_test.py` and `state_grid.py` (phone and Brick), `pacing.py --state ... --work` and `slang_shaders.py`
+      (the state loads, the auto state is back after the run), `wiiu_local_online.sh` with `HOST`, `HOST_GAME`,
+      `JOINER`, the two `extra-art-*` checks with their arguments.
+- [ ] `CLAUDE.md` (not tracked, so not in the branch): the netplay test line becomes
+      `make -C libretrodroid/src/test/native/netplay test`, the CI list gains `:nexlocal:test` and the host tests, and
+      "After editing a patch, `gmake distclean-<core>`" goes (the next `gmake <core>` re-applies).
 
 ## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
 
