@@ -114,13 +114,9 @@ private const val GENRE_HEIGHT = 1.1f
 private val GENRE_MEASURE = 100.sp   // the pill text is measured once at this size; its width scales with the font
 
 /** [genre]'s pill width in em of the line's font size: its text at [GENRE_TEXT] and [GENRE_PAD] each side. */
-internal fun genrePillEm(measurer: TextMeasurer, density: Density, font: FontFamily, genre: String): Float =
-    pillEm(measurer, density, font, genre, GENRE_TEXT, GENRE_PAD)
-
-/** [word]'s pill width in em of the line's font size: its text at [text] em and [pad] em each side. */
-private fun pillEm(measurer: TextMeasurer, density: Density, font: FontFamily, word: String, text: Float, pad: Float): Float {
-    val w = measurer.measure(word, TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = GENRE_MEASURE), maxLines = 1, softWrap = false).size.width
-    return w / with(density) { GENRE_MEASURE.toPx() } * text + 2 * pad
+internal fun genrePillEm(measurer: TextMeasurer, density: Density, font: FontFamily, genre: String): Float {
+    val w = measurer.measure(genre, TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = GENRE_MEASURE), maxLines = 1, softWrap = false).size.width
+    return w / with(density) { GENRE_MEASURE.toPx() } * GENRE_TEXT + 2 * GENRE_PAD
 }
 
 /** A genre tag's colours ([genreTagColors]): its [fill], its [outline] and its [word]. */
@@ -138,15 +134,25 @@ internal fun genreTagColors(colors: NxColors, tint: Color): GenreTagColors {
     return GenreTagColors(colors.tagFill.copy(alpha = colors.tagFill.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a))
 }
 
-/** [genre] as a solid tag, inline in the info text: sized in em ([widthEm]), so it follows the line's font size. */
+/**
+ * [genre] as a solid tag, inline in the info text: sized in em ([widthEm]), so it follows the line's font size.
+ * Not an [NxTagPill]: a genre is a fact of the game set among the line's words, so it is solid ink with a dark word to
+ * read as a label, where an outlined tag in the line's own grey would read as one more word.
+ */
 private fun genrePill(genre: String, widthEm: Float, tag: GenreTagColors, font: FontFamily) =
-    pill(genre, widthEm, GENRE_TEXT, GENRE_HEIGHT, tag.word, font, outline = tag.outline, fill = tag.fill)
+    InlineTextContent(Placeholder(widthEm.em, GENRE_HEIGHT.em, PlaceholderVerticalAlign.TextCenter)) {
+        val shape = RoundedCornerShape(50)
+        BoxWithConstraints(Modifier.fillMaxSize().background(tag.fill, shape).border(1.dp, tag.outline, shape), contentAlignment = Alignment.Center) {
+            val size = with(LocalDensity.current) { (maxHeight * (GENRE_TEXT / GENRE_HEIGHT)).toSp() }
+            // On its natural line box, which may be taller than the pill: the font's capitals sit at that box's middle, so
+            // centring the box centres the word; a line squeezed to the pill's height would sit low.
+            Text(
+                genre, Modifier.wrapContentSize(unbounded = true), color = tag.word, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size,
+                maxLines = 1, softWrap = false, style = TextStyle(shadow = null),
+            )
+        }
+    }
 
-// A caption name's badge ([com.nxredux.mobile.library.GameEntry.badge]) against the name's font size (em): smaller than a genre pill against its
-// line, so it reads as a mark on the name rather than a second word.
-private const val BADGE_TEXT = 0.5f
-private const val BADGE_PAD = 0.4f
-private const val BADGE_HEIGHT = 0.8f
 private const val BADGE_ID = "badge"
 
 /** A caption's name with its badge as a pill after it: the text, the pill's placeholder (to measure it as drawn) and content. */
@@ -157,21 +163,30 @@ internal class BadgedTitle(
 )
 
 /**
- * [title] with [badge] as an outlined pill in [tint] after it; the plain [title] without a badge, null without a title.
+ * [title] with [badge] as a tag pill ([NxTagPill]) after it; the plain [title] without a badge, null without a title.
  * The name gives way to the badge: one too long for [maxLines] lines of [style] in [maxWidthPx] is cut short with an
  * ellipsis before the pill, which always shows (it is what tells a pack from its plain ROM of the same name).
  */
 @Composable
-internal fun rememberBadgedTitle(title: String?, badge: String?, tint: Color, style: TextStyle, maxLines: Int, maxWidthPx: Int): BadgedTitle? {
+internal fun rememberBadgedTitle(title: String?, badge: String?, style: TextStyle, maxLines: Int, maxWidthPx: Int): BadgedTitle? {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val font = LocalNxFont.current
-    return remember(title, badge, tint, font, density, style, maxLines, maxWidthPx) {
+    return remember(title, badge, font, density, style, maxLines, maxWidthPx) {
         when {
             title == null -> null
             badge == null -> BadgedTitle(AnnotatedString(title), emptyList(), emptyMap())
             else -> {
-                val content = pill(badge, pillEm(measurer, density, font, badge, BADGE_TEXT, BADGE_PAD), BADGE_TEXT, BADGE_HEIGHT, tint, font)
+                // The tag's room after the name and a space (where a long name may break), the placeholder's start
+                // making up the rest of [NX_TAG_GAP].
+                val space = measurer.measure(" ", style, maxLines = 1).size.width
+                val lead = (with(density) { NX_TAG_GAP.roundToPx() } - space).coerceAtLeast(0)
+                val width = nxTagWidthPx(badge, measurer, font, density) + lead
+                val content = with(density) {
+                    InlineTextContent(Placeholder(width.toSp(), NX_TAG_HEIGHT.toSp(), PlaceholderVerticalAlign.TextCenter)) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge) }
+                    }
+                }
                 fun badged(name: String): BadgedTitle {
                     val text = buildAnnotatedString { append(name); append(" "); appendInlineContent(BADGE_ID, badge) }
                     return BadgedTitle(text, listOf(AnnotatedString.Range(content.placeholder, name.length + 1, text.length)), mapOf(BADGE_ID to content))
@@ -203,29 +218,6 @@ internal fun ellipsizedToFit(text: String, most: Int, fits: (String) -> Boolean)
     }
     return text.take(lo).trimEnd() + "\u2026"
 }
-
-/**
- * [word] as a pill, inline in a text: [widthEm] by [heightEm] of its font size, the word at [textEm] in [tint], ringed
- * in [outline] (by default a little under the word) over [fill] (none: outlined only).
- */
-private fun pill(
-    word: String, widthEm: Float, textEm: Float, heightEm: Float, tint: Color, font: FontFamily,
-    outline: Color = tint.copy(alpha = 0.7f),   // role: the pill's outline, a little under the text
-    fill: Color? = null,
-) =
-    InlineTextContent(Placeholder(widthEm.em, heightEm.em, PlaceholderVerticalAlign.TextCenter)) {
-        val shape = RoundedCornerShape(50)
-        val ground = if (fill != null) Modifier.background(fill, shape) else Modifier
-        BoxWithConstraints(Modifier.fillMaxSize().then(ground).border(1.dp, outline, shape), contentAlignment = Alignment.Center) {
-            val size = with(LocalDensity.current) { (maxHeight * (textEm / heightEm)).toSp() }
-            // On its natural line box, which may be taller than the pill: the font's capitals sit at that box's middle, so
-            // centring the box centres the word; a line squeezed to the pill's height would sit low.
-            Text(
-                word, Modifier.wrapContentSize(unbounded = true), color = tint, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size,
-                maxLines = 1, softWrap = false, style = TextStyle(shadow = null),
-            )
-        }
-    }
 
 /**
  * [infoText]'s text: the segments joined by [separator], the trophy's inline content ([TROPHY]) before the

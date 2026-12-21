@@ -141,7 +141,7 @@ internal fun TvDetailsBlock(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val maxWidthPx = with(density) { textW.dp.roundToPx() }
-    val badged = rememberBadgedTitle(name, badge, colors.accent, nameStyle, 2, maxWidthPx)
+    val badged = rememberBadgedTitle(name, badge, nameStyle, 2, maxWidthPx)
     val nameLines = remember(badged, nameStyle, maxWidthPx) {
         if (badged == null) 1
         else measurer.measure(badged.text, nameStyle, placeholders = badged.placeholders, constraints = Constraints(maxWidth = maxWidthPx)).lineCount.coerceIn(1, 2)
