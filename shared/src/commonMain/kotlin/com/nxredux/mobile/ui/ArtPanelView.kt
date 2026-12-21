@@ -493,7 +493,10 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     }
 }
 
-/** The choice in use: "In use" on an accent tag. */
+/**
+ * The choice in use: "In use" on an accent tag. Not an [com.nxredux.mobile.ui.nx.NxTagPill]: it lies on a picture, where
+ * an outlined word in the tag's grey would be lost, so it is a small solid mark.
+ */
 @Composable
 private fun InUseBadge(modifier: Modifier) {
     val colors = LocalNxColors.current
@@ -516,7 +519,7 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
     val font = LocalNxFont.current
     val consoles = g.consoles
     val rows = if (consoles != null) ScraperSystems.searchConsoles.map { NxRow(it.name) }
-    else g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }, tagAfter = true) } + NxRow("Search another name…")
+    else g.choices.map { c -> NxRow(c.name, secondary = c.year, tag = "MATCHED".takeIf { c.id == g.current }) } + NxRow("Search another name…")
     val focus = consoles ?: g.focus
     val rowHeight = PICK_ROW
     val content = rowHeight * rows.size

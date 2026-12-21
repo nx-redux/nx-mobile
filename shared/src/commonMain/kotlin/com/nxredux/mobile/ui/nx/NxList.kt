@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -43,21 +42,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 
 /**
  * [cycleable]: on an options page ([NxRowKind.OPTIONS]), LEFT/RIGHT change [secondary], so it shows `< value >` while
  * selected. [spacer]: on an options page, half a row of empty space between groups (never selected or tapped).
  * [section]: on an options page, a group's label ("Console settings"), drawn in the hint grey rather than as a row.
- * [tag]: a small pill before the label (a game's badge); after it with [tagAfter].
+ * [tag]: a word in a tag pill ([NxTagPill]) after the label and its secondary (a game's badge, "MATCHED").
  */
 data class NxRow(
     val label: String, val enabled: Boolean = true, val secondary: String? = null, val cycleable: Boolean = false,
     val spacer: Boolean = false, val section: Boolean = false, val tag: String? = null,
     /** A leading icon (a file list's folder), in the label's ink: dark on the pill, the list text off it. */
     val icon: DrawableResource? = null,
-    /** [tag] after the label and its secondary instead of before (a game list's "MATCHED"). */
-    val tagAfter: Boolean = false,
     /** Trailing `›` inside the row pill (context-menu items that open a submenu, prompt, or screen). */
     val chevron: Boolean = false,
 )
@@ -203,10 +199,12 @@ private fun NxListRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) NxRowIcon(icon, lit, style)
-            if (tag != null && !row.tagAfter) NxRowTag(tag, lit, style)
-            // The pill wraps the icon, the tag, the label and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
+            // The pill wraps the icon, the label, the tag and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
             NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = style.word != null && row.chevron))
-            if (tag != null && row.tagAfter) NxRowTag(tag, lit, style, after = true)
+            if (tag != null) {
+                Spacer(Modifier.width(NX_TAG_GAP))
+                NxTagPill(tag, onAccentPill = lit, colors = style.colors)
+            }
             if (row.chevron) {
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -224,25 +222,6 @@ private fun NxListRow(
     }
 }
 
-/**
- * A row's [NxRow.tag]: 15 sp on a 20 sp line, padded 2 x 8 dp in a round pill, 10 dp before the label ([after]: after
- * it). Unlit: the list text at 14% behind the list text; lit: black at 14% over the pill, its text in the on-pill ink.
- */
-@Composable
-private fun NxRowTag(tag: String, lit: Boolean, style: NxListRowStyle, after: Boolean = false) {
-    val colors = style.colors
-    val fill = if (lit) Color.Black.copy(alpha = NX_TAG_FILL_ALPHA) else colors.inkFaint   // role: lit, the tag pill on the accent
-    Box(
-        Modifier.padding(start = if (after) 10.dp else 0.dp, end = if (after) 0.dp else 10.dp).background(fill, RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(
-            tag, color = if (lit) colors.onAccent else colors.listText, fontFamily = style.font, fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp.pinned(), lineHeight = 20.sp.pinned(), maxLines = 1,
-        )
-    }
-}
-
 /** A row's [NxRow.icon]: as tall as the label's cap-to-baseline line, 8 dp before it, in its ink. */
 @Composable
 private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyle) {
@@ -252,9 +231,6 @@ private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyl
         colorFilter = ColorFilter.tint(if (lit) style.colors.onAccent else style.rest),
     )
 }
-
-/** A [NxRowTag]'s fill alpha, lit or not. */
-internal const val NX_TAG_FILL_ALPHA = 0.14f
 
 /** A [NxListRow]'s label and muted secondary, scrolling (marquee) while [selected]. */
 @OptIn(ExperimentalFoundationApi::class)
