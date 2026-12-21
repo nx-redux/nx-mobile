@@ -2010,8 +2010,14 @@ class ScrapeEngine(
         val segments = t.segments(slot)
         if (!replace && guard { ls.dir(segments)?.let { fileIn(it, t.base, ls) } } != null) return true
         val name = t.name(img.encoding)
-        onWritten(listOf(t.path(slot, img.encoding) to origin))
-        val (dir, written) = writeOne(segments, name, img.bytes, ls) ?: return false
+        val path = t.path(slot, img.encoding)
+        val loggedBefore = logged.contains(path)
+        onWritten(listOf(path to origin))
+        val (dir, written) = writeOne(segments, name, img.bytes, ls) ?: run {
+            // No file came of it: an entry left behind would make a file the user later places there the app's to delete.
+            if (!loggedBefore) logged.remove(path)
+            return false
+        }
         ls.wrote(dir, written)
         if (replace) guard {
             // A name differing only in case may be the file just written (case-insensitive /sdcard, exFAT cards).
