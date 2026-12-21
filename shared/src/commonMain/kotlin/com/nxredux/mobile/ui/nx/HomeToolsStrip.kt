@@ -110,7 +110,7 @@ internal fun BoxScope.HomeToolsStrip(
     }
 }
 
-/** A bottom-row tool square's corners: a bare icon at most 32 dp across, where a tile's corner would square its ring. */
+/** A bottom-row tool square's corners: a bare icon at most 32 dp across, smaller than a tile, so its ring rounds more tightly than a tile's corner would. */
 private val HOME_BAR_RADIUS = 6.dp
 
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */

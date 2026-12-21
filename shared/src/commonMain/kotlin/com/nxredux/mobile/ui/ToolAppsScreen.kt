@@ -129,8 +129,8 @@ internal fun toolAppsTileWidth(widthDp: Float, columns: Int, sides: Float): Floa
 /**
  * The app drawer (Apps → App Drawer): every launchable app as a tile, its own icon over its name. A or a tap on the
  * selected tile opens it, MENU or a long press ([onLongPress]) its menu; hidden apps, when in view, are dimmed. Its icons
- * are drawn as its [Screen.ToolApps.iconStyle] says; in colour, the selected tile is ringed in the accent as Home's
- * instead of filled. The d-pad moves by tiles (AppState learns the columns through [onColumns]), B goes back.
+ * are drawn as its [Screen.ToolApps.iconStyle] says; the selected tile is ringed in the accent ([nxTileFrame]),
+ * whatever the style. The d-pad moves by tiles (AppState learns the columns through [onColumns]), B goes back.
  */
 @Composable
 fun ToolAppsScreen(
