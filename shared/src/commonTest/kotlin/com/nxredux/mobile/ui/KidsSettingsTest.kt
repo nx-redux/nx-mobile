@@ -16,6 +16,7 @@ import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -34,6 +35,7 @@ class KidsSettingsTest {
     private class MemorySettings(treeRef: ContentRef? = ContentRef("Home")) :
         KidsMemorySettings(treeRef, androidGamesAsked = true, kidsEnabled = false, kidsFlagHome = null, pin = null) {
         override var kidsOnWhenHome = false
+        override var gameListTipHidden = true   // the game list's first-launch tip: hidden unless a test turns it on
     }
 
     private class Flag(var seen: FlagSeen = FlagSeen.MISSING, var writes: Boolean = true) : KidsFlag {
@@ -592,5 +594,47 @@ class KidsSettingsTest {
         t.parentAgain()
         assertEquals(KIDS_FLAG_FAILED, st.page().rows.first { it.kind == SettingsKind.KIDS_FORGOT }.secondary)
         assertEquals("Flag file couldn't be created — check All files access", KIDS_FLAG_FAILED)
+    }
+
+    /** A library with a console, tips and Download Play as asked, on setup's Apps step with its "pick one" message open. */
+    private fun TestScope.underMessage(settings: MemorySettings, n3dsDownloadPlay: Boolean = false): Pair<AppState, List<MainRow.System>> {
+        val st = AppState(
+            AppDeps(
+                settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler),
+                launcher = FakeLauncher(listOf(InstalledApp("a/A", "Alpha")), true), n3dsDownloadPlay = n3dsDownloadPlay,
+            ),
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+            KidsController(settings, Platform()),
+        )
+        st.load()
+        val consoles = assertIs<Screen.Systems>(st.screen.value).tabs.flatMap { it.rows }.filterIsInstance<MainRow.System>()
+        st.openSettings(SettingsSection.KIDS)
+        st.pressRow(SettingsKind.KIDS_ENABLE)
+        st.typePin("123456"); st.typePin("123456")
+        st.next()
+        assertEquals("Allowed apps" to KIDS_PICK_ONE_APP_MESSAGE, st.message.value)
+        return st to consoles
+    }
+
+    @Test fun downloadPlayIsNotAskedUnderAMessageDialog() = runTest {
+        val (st, consoles) = underMessage(MemorySettings(ContentRef("Home")), n3dsDownloadPlay = true)
+        val n3ds = consoles.first { it.system.tag == "3DS" }.system
+        st.openSystem(n3ds)
+        assertIs<Screen.Games>(st.screen.value)
+        assertNull(st.downloadPlayAsk.value)                               // the message has the screen
+        st.dismissMessage()
+        st.openSystem(n3ds)
+        assertEquals(DownloadPlayAsk("3DS"), st.downloadPlayAsk.value)     // asked on the next visit
+    }
+
+    @Test fun aFirstLaunchTipWaitsUnderAMessageDialog() = runTest {
+        val (st, consoles) = underMessage(MemorySettings(ContentRef("Home")).apply { gameListTipHidden = false })
+        val gb = consoles.first { it.system.tag == "GB" }.system
+        st.openSystem(gb); runCurrent()
+        assertIs<Screen.Games>(st.screen.value)
+        assertNull(st.firstTip.value)                                      // the message has the screen
+        st.dismissMessage()
+        st.back(); st.openSystem(gb); runCurrent()
+        assertEquals(FirstTip.GAME_LIST, st.firstTip.value)                // still due: shown on the next visit
     }
 }

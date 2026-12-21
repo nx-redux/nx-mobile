@@ -358,8 +358,9 @@ class AppState(
     internal val updateLabel: StateFlow<String?> get() = updates.updateLabel
     /** The first-launch tips and the Download Play question. */
     private val asks = MenuAsksController(
-        scope, _screen, _error, _androidGamesAsk, _panelOpen, deps, updates,
+        scope, _screen, _panelOpen, deps,
         host = object : MenuAsksHost {
+            override fun dialogOpen(): Boolean = this@AppState.dialogOpen()
             override fun kidsToolsAllowed(): Boolean = kidsUi.kidsToolsAllowed
             override fun kidsLocked(): Boolean = kidsUi.kidsLocked
             override fun firstSetup(): Boolean = onboardingUi.firstSetup
@@ -2705,8 +2706,7 @@ class AppState(
      */
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
-            _error.value != null || _message.value != null || _androidGamesAsk.value != null || asks.firstTip.value != null ||
-            updates.updateConfirm.value != null || asks.downloadPlayAsk.value != null || updates.updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
+            dialogOpen() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The Layout icon: opens the dropdown on the layout in use, or closes it when open ([LayoutPanelController.toggleLayoutMenu]). */
@@ -3097,8 +3097,8 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || asks.firstTip.value != null || updates.updateConfirm.value != null || asks.downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return null
-        if (netplay?.page?.value != null || dialogFocus.isOpen || _message.value != null) return null
+        if (dialogOpen()) return null
+        if (netplay?.page?.value != null || dialogFocus.isOpen) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
         val stats = topScreen.topStats.value ?: return null
@@ -3895,6 +3895,49 @@ class AppState(
         else -> MenuOrientation.HORIZONTAL
     }
 
+    /** The questions and tips drawn over the menu, in the order a press reaches them. */
+    private enum class MenuAsk { ANDROID_GAMES, TIP, UPDATE_CONFIRM, DOWNLOAD_PLAY, UPDATE_POPUP }
+
+    /** The ask showing now (the first in [MenuAsk]'s order when several are); null with none. */
+    private fun openAsk(): MenuAsk? = when {
+        _androidGamesAsk.value != null -> MenuAsk.ANDROID_GAMES
+        asks.firstTip.value != null -> MenuAsk.TIP
+        updates.updateConfirm.value != null -> MenuAsk.UPDATE_CONFIRM
+        asks.downloadPlayAsk.value != null -> MenuAsk.DOWNLOAD_PLAY
+        updates.updatePopupShows() -> MenuAsk.UPDATE_POPUP
+        else -> null
+    }
+
+    /**
+     * A dialog is over the page: a Problem, a page's message or an ask ([openAsk]). Whatever must not act or ask under a
+     * dialog reads this, so a new dialog is added in one place.
+     */
+    private fun dialogOpen(): Boolean = _error.value != null || _message.value != null || openAsk() != null
+
+    /** [ask] has the pad: A and B answer it (the Download Play question lights Keep or Hide with LEFT / RIGHT first). */
+    private fun onAskButton(ask: MenuAsk, button: NxButton) {
+        when (ask) {
+            // A Yes, B Not now.
+            MenuAsk.ANDROID_GAMES -> if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
+            // A Got it, B (or its lit Don't show again) never again.
+            MenuAsk.TIP -> if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
+            MenuAsk.UPDATE_CONFIRM -> updates.onUpdateDialogButton(button, ::answerUpdateConfirm)   // About's confirm: A Update, B Cancel
+            MenuAsk.DOWNLOAD_PLAY -> asks.downloadPlayAsk.value?.let { asks.onDownloadPlayAskButton(it, button) }
+            MenuAsk.UPDATE_POPUP -> updates.onUpdateDialogButton(button, ::answerUpdate)   // the update dialog: A Update, B Not now
+        }
+    }
+
+    /** Back on [ask]: its no. */
+    private fun dismissAsk(ask: MenuAsk) {
+        when (ask) {
+            MenuAsk.ANDROID_GAMES -> answerAndroidGames(false)   // Not now
+            MenuAsk.TIP -> answerTip(hide = true)   // Don't show again
+            MenuAsk.UPDATE_CONFIRM -> answerUpdateConfirm(false)   // Cancel
+            MenuAsk.DOWNLOAD_PLAY -> dismissDownloadPlayAsk()   // asked again next visit
+            MenuAsk.UPDATE_POPUP -> answerUpdate(false)   // Not now
+        }
+    }
+
     /**
      * A pad press. [repeat]: an auto-repeat of a held direction or shoulder (the router's), not a fresh press; taps are
      * fresh. A held shoulder only jumps by letter ([jumpsByLetter]): anywhere else its repeats are dropped.
@@ -3913,17 +3956,7 @@ class AppState(
         if (controlBindings.capturingShortcut.value != null) { if (button == NxButton.B) controlBindings.cancelCapture(); return }
         if (_error.value != null) { if (button == NxButton.A || button == NxButton.B) dismissError(); return }
         if (_message.value != null) { if (button == NxButton.A || button == NxButton.B) dismissMessage(); return }
-        if (_androidGamesAsk.value != null) {   // the Android games question: A Yes, B Not now
-            if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
-            return
-        }
-        if (asks.firstTip.value != null) {   // a first-launch tip: A Got it, B (or its lit Don't show again) never again
-            if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
-            return
-        }
-        if (updates.updateConfirm.value != null) { updates.onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
-        asks.downloadPlayAsk.value?.let { asks.onDownloadPlayAskButton(it, button); return }
-        if (updates.updatePopupShows()) { updates.onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
+        openAsk()?.let { onAskButton(it, button); return }
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
         if (!answering && keyboard.entry.value != null) button = keyboard.press(button, repeat) ?: return
@@ -4160,11 +4193,7 @@ class AppState(
         if (emulatorSettings.cancelMapping()) return true   // likewise a Button Mapping wait
         if (emulatorSettings.cancelBind()) return true   // likewise an emulator page's Turbo bind row
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
-        if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
-        if (asks.firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
-        if (updates.updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
-        if (asks.downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
-        if (updates.updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
+        openAsk()?.let { dismissAsk(it); return true }
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
         if (loader.cancel()) return true   // likewise a screen load (the overlay): the screen underneath stays

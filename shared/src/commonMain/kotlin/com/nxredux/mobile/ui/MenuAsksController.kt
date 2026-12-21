@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 
 /** What the menu's asks need of the state that hosts them ([AppState]). */
 internal interface MenuAsksHost {
+    /** A dialog is over the page: nothing else asks or shows under it ([AppState.dialogOpen]). */
+    fun dialogOpen(): Boolean
     fun kidsToolsAllowed(): Boolean
     fun kidsLocked(): Boolean
     /** First setup has the screen. */
@@ -31,11 +33,8 @@ internal interface MenuAsksHost {
 internal class MenuAsksController(
     private val scope: CoroutineScope,
     private val _screen: MutableStateFlow<Screen>,
-    private val _error: StateFlow<String?>,
-    private val _androidGamesAsk: StateFlow<AndroidGamesAsk?>,
     private val _panelOpen: StateFlow<Boolean>,
     private val deps: AppDeps,
-    private val updates: UpdatePromptController,
     private val host: MenuAsksHost,
 ) {
     private val _firstTip = MutableStateFlow<FirstTip?>(null)
@@ -55,7 +54,7 @@ internal class MenuAsksController(
      */
     fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
         if (!host.kidsToolsAllowed() || _downloadPlayAsk.value != null) return
-        if (_androidGamesAsk.value != null || _firstTip.value != null || updates.updateConfirm.value != null || _error.value != null) return
+        if (host.dialogOpen()) return
         val ask = DownloadPlayAsk.askFor(systems, host::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
         downloadPlayGuard?.cancel()
         downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
@@ -104,7 +103,7 @@ internal class MenuAsksController(
      */
     fun maybeShowTip() {
         if (_firstTip.value != null || host.firstSetup() || host.loaderActive() || host.kidsLocked()) return
-        if (_androidGamesAsk.value != null || updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return
+        if (host.dialogOpen()) return
         if (host.netplayOpen()) return
         val s = _screen.value
         val free = s.contextMenu == null && when (s) {
