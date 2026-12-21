@@ -474,8 +474,12 @@ class AndroidUsbCable(context: Context) : UsbCable {
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
-            vpnCallback = cb
-            cm.registerNetworkCallback(req, cb)
+            // Under the cable's monitor: a stop() either ran before (nothing is registered) or its teardown unregisters this.
+            synchronized(this@AndroidUsbCable) {
+                if (!cont.isActive) return@suspendCancellableCoroutine
+                vpnCallback = cb
+                cm.registerNetworkCallback(req, cb)
+            }
         }
     }
 
