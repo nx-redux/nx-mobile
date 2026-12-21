@@ -73,6 +73,7 @@ class PrudpV0Server(
             PrudpType.SYN -> Packet(src, dst, type, flags, session, sig, seq, connSig = if (r.remaining >= 4) r.u32() else 0)
             PrudpType.CONNECT -> Packet(src, dst, type, flags, session, sig, seq, payload = r.rest())
             PrudpType.DATA -> {
+                if (r.remaining < 1) return null
                 val frag = r.u8()
                 if (flags and PrudpFlag.HAS_SIZE != 0 && r.remaining >= 2) r.u16()
                 Packet(src, dst, type, flags, session, sig, seq, fragment = frag, payload = r.rest())
@@ -102,7 +103,8 @@ class PrudpV0Server(
             val dp = DatagramPacket(buf, buf.size)
             try { socket.receive(dp) } catch (e: Exception) { if (running) log.e(name, "receive: $e"); continue }
             val from = InetSocketAddress(dp.address, dp.port)
-            val p = decode(dp.data, dp.length) ?: run { log.w(name, "bad V0 packet from $from (${dp.length} bytes)"); continue }
+            val p = try { decode(dp.data, dp.length) } catch (e: Throwable) { null }
+                ?: run { log.w(name, "bad V0 packet from $from (${dp.length} bytes)"); continue }
             synchronized(lock) {
                 try { handle(from, p) } catch (e: Throwable) { log.e(name, "handling from $from: $e\n${e.stackTraceToString()}") }
             }

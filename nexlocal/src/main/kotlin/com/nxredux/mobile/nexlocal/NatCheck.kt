@@ -2,6 +2,7 @@ package com.nxredux.mobile.nexlocal
 
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.nio.ByteBuffer
 
@@ -45,7 +46,7 @@ class NatCheck(private val host: String, private val log: Log) {
         while (running) {
             val dp = DatagramPacket(buf, buf.size)
             try { socket.receive(dp) } catch (e: Exception) { continue }
-            if (dp.length < 16) continue
+            if (dp.length < 16 || dp.address !is Inet4Address) continue   // the reply has room for an IPv4 address only
             val type = ByteBuffer.wrap(dp.data, 0, 4).int
             val other = if (server === nncs1) nncs2 else nncs1
             // "Answer from another port" (3, 102) goes unanswered: every console then sees port-dependent filtering
@@ -57,9 +58,13 @@ class NatCheck(private val host: String, private val log: Log) {
                 2 -> other.alternate // another address and port
                 else -> { log.w("nncs", "${server.name}: unknown type $type"); continue }
             }
-            val reply = ByteBuffer.allocate(16).putInt(type).putInt(dp.port).put(dp.address.address).put(serverIp).array()
             log.d("nncs", "${server.name}:${socket.localPort} type $type from ${dp.address.hostAddress}:${dp.port}, answered from :${from.localPort}")
-            try { from.send(DatagramPacket(reply, reply.size, dp.address, dp.port)) } catch (e: Exception) { log.e("nncs", "$e") }
+            try {
+                val reply = ByteBuffer.allocate(16).putInt(type).putInt(dp.port).put(dp.address.address).put(serverIp).array()
+                from.send(DatagramPacket(reply, reply.size, dp.address, dp.port))
+            } catch (e: Exception) {
+                log.e("nncs", "$e")
+            }
         }
     }
 

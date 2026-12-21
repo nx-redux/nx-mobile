@@ -85,6 +85,9 @@ private class V0Client(port: Int, private val key: String = FriendsServer.ACCESS
         }
     }
 
+    /** A DATA packet that ends after its header: no fragment id, no payload. */
+    fun sendHeaderOnlyData() = send(PrudpType.DATA, 0, 0, 0) { }
+
     fun close() = socket.close()
 }
 
@@ -118,6 +121,15 @@ class FriendsServerTest {
         assertEquals(NexResult.SUCCESS, s.call(11, 4, NexWriter(false).list(listOf("prudp:/port=1")) { string(it) }
             .anyData("NintendoLoginData", NexWriter(false).string("nxlocal").toByteArray()).toByteArray()).u32())
         return s
+    }
+
+    @Test fun aDataPacketCutAfterItsHeaderIsDroppedAndTheServerKeepsAnswering() {
+        val auth = freePort()
+        servers += FriendsServer("127.0.0.1", Log(verbose = false), auth, freePort()).also { it.start() }
+        val c = V0Client(auth)
+        c.sendHeaderOnlyData()
+        c.connect(ByteArray(0), "CD&ML".toByteArray())
+        c.close()
     }
 
     @Test fun playersSeeEachOtherAsFriends() {
