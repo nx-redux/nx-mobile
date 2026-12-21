@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
@@ -630,6 +631,9 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     }
 }
 
+/** The scroll of an achievement's details where the panel's host steps it with a pad (the in-game menu); null: touch alone moves it. */
+internal val LocalAchievementDetailScroll = compositionLocalOf<StepScroll?> { null }
+
 /**
  * The achievements as [AchievementRow]s, a tap asking for one's details ([GamePanelEvent.OpenAchievement]); while
  * [GamePanelState.achievementDetail] is set, that one in full ([AchievementDetail]) in place of the list. No rows:
@@ -641,7 +645,10 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected:
     if (detail != null) {
         Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
             if (state.achievementBack) BackPill(Modifier.padding(start = GP_GUTTER, top = 6.dp)) { onEvent(GamePanelEvent.CloseAchievement) }
-            AchievementDetail(detail, raBadgeModel(state.badges, detail), detail.id in state.mutedAchievements, Modifier.weight(1f).fillMaxWidth())
+            AchievementDetail(
+                detail, raBadgeModel(state.badges, detail), detail.id in state.mutedAchievements, Modifier.weight(1f).fillMaxWidth(),
+                scroll = LocalAchievementDetailScroll.current ?: rememberStepScroll(),
+            )
         }
         return
     }

@@ -177,9 +177,11 @@ private class PanelUi(val state: GamePanelState, val onEvent: (GamePanelEvent) -
 
 /** The panel's current tab body in [modifier]'s box (the header and the tab row are the menu's, across its top). */
 @Composable
-private fun MenuGamePanel(panel: PanelUi, modifier: Modifier) {
+private fun MenuGamePanel(panel: PanelUi, detailScroll: StepScroll?, modifier: Modifier) {
     // The body sits on the menu's surface with the list.
-    GamePanel(panel.state, panel.onEvent, modifier, showHeader = false, opaque = false, showTabs = false)
+    CompositionLocalProvider(LocalAchievementDetailScroll provides detailScroll) {
+        GamePanel(panel.state, panel.onEvent, modifier, showHeader = false, opaque = false, showTabs = false)
+    }
 }
 
 /** The menu's tab row under the header ([menuTabsShown]): the panel's tabs, Shortcuts as Menu ([menuLabel]). */
@@ -300,6 +302,9 @@ private fun InGameMenuContent(
     // A message's scroll, held here for the hint bar's Scroll: a new message starts at its top. Controller UP/DOWN (the
     // model counts them in scrollSeq): one step per press.
     val messageScroll = if (page.kind == PageKind.Message) key(page.footer) { rememberStepScroll(page.scrollSeq, page.scrollDir) } else null
+    // An open achievement's details, as a message: each from its top, stepped by the model's count.
+    val detailScroll = state.achievementDetail?.let { id -> key(id) { rememberStepScroll(state.detailScrollSeq, state.detailScrollDir) } }
+    val readScroll = messageScroll ?: detailScroll
     Column(
         Modifier
             .fillMaxSize()
@@ -327,7 +332,7 @@ private fun InGameMenuContent(
         val slotSwipe = remember(slots.size, slotScope) { SlotSwipe(slots.size, slotScope) }
         CompositionLocalProvider(LocalMenuTabsAbove provides (tabsAbove || breadcrumb.isNotEmpty()), LocalMenuEditing provides state.editing, LocalSlotSwipe provides slotSwipe) {
             if (offMenuTab) {
-                MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
+                MenuGamePanel(beside, detailScroll, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
                 SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else if (split != null) {
@@ -364,10 +369,10 @@ private fun InGameMenuContent(
         MenuHintBar(
             page,
             hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail)
-                .withScrollHint(messageScroll?.canScroll == true),
+                .withScrollHint(readScroll?.canScroll == true),
             hintModifier, panelTab = state.panelTab.takeIf { panelFocus != null }, achievementDetail = detail,
-            // The Scroll hint's tap is the message's own: a step down, and back to the top from the end.
-            onHint = { if (it == NxButton.DOWN && messageScroll != null) messageScroll.onScrollHint() else onPress(menuHintButton(it)) },
+            // The Scroll hint's tap is the text's own: a step down, and back to the top from the end.
+            onHint = { if (it == NxButton.DOWN && readScroll != null) readScroll.onScrollHint() else onPress(menuHintButton(it)) },
         )
     }
 }

@@ -1737,6 +1737,26 @@ class InGameMenuModelTest {
         assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)                  // B again: the Menu tab, as ever
     }
 
+    // Details longer than the tab are read with the pad: UP and DOWN count as scroll steps, the details staying open on
+    // their row, and the next one opened starts from its top.
+    @Test fun up_and_down_scroll_the_open_details() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.intoAchievements(); m.press(NxButton.DOWN)
+        m.press(NxButton.A)
+        assertEquals(0, m.state.detailScrollSeq)
+        assertNull(m.press(NxButton.DOWN))
+        assertEquals(1 to 1, m.state.detailScrollSeq to m.state.detailScrollDir)
+        assertNull(m.press(NxButton.UP))
+        assertEquals(2 to -1, m.state.detailScrollSeq to m.state.detailScrollDir)
+        assertEquals(2, m.state.achievementDetail)                              // still open
+        m.press(NxButton.B)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)                    // on its row: the presses moved nothing under it
+        m.press(NxButton.UP); m.press(NxButton.A)
+        assertEquals(1, m.state.achievementDetail)
+        assertEquals(0, m.state.detailScrollSeq)
+    }
+
     @Test fun l1_r1_and_menu_close_the_details() {
         val m = model()
         m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
