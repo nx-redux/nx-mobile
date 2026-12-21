@@ -92,19 +92,22 @@ void FramebufferRenderer::onNewFrame(const void *data, unsigned width, unsigned 
 void FramebufferRenderer::initializeBuffers() {
     LOGI("Core framebuffer %u x %u (base %u x %u, largest frame %u x %u, GL limit %u)",
          width, height, baseWidth, baseHeight, largestFrameWidth, largestFrameHeight, maxSize);
-    // The pass framebuffers being replaced are deleted, not just dropped: their GL names would leak.
-    ES3Utils::deleteFramebuffers(*framebuffers);
-    framebuffers = ES3Utils::buildShaderPasses(width, height, shaders);
+    // The new set is built before the old one goes, so a size the GPU refuses leaves the core a framebuffer that
+    // still works instead of none.
+    auto newFramebuffer = ES3Utils::createFramebuffer(width, height, shaders.linearTexture, false, depth, stencil);
+    std::unique_ptr<ES3Utils::Framebuffers> newPasses;
+    try {
+        newPasses = ES3Utils::buildShaderPasses(width, height, shaders);
+    } catch (...) {
+        ES3Utils::deleteFramebuffer(std::move(newFramebuffer));
+        throw;
+    }
 
+    // The framebuffers being replaced are deleted, not just dropped: their GL names would leak.
+    ES3Utils::deleteFramebuffers(*framebuffers);
     ES3Utils::deleteFramebuffer(std::move(framebuffer));
-    framebuffer = ES3Utils::createFramebuffer(
-        width,
-        height,
-        shaders.linearTexture,
-        false,
-        depth,
-        stencil
-    );
+    framebuffers = std::move(newPasses);
+    framebuffer = std::move(newFramebuffer);
 }
 
 void FramebufferRenderer::releaseGlObjects() {
