@@ -27,7 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
@@ -170,13 +170,15 @@ private fun StackItem(
 
 /** The vertical stack's edge fade: the content fades to transparent over [NX_SCROLL_FADE] at the top and the bottom. */
 private fun Modifier.nxStackEdgeFade(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.height / 2)
-        drawRect(nxFadeBrushY(edge = 0f, inner = f), blendMode = BlendMode.DstIn)
-        drawRect(
-            nxFadeBrushY(edge = size.height, inner = size.height - f), blendMode = BlendMode.DstIn,
-        )
+        val top = nxFadeBrushY(edge = 0f, inner = f)
+        val bottom = nxFadeBrushY(edge = size.height, inner = size.height - f)
+        onDrawWithContent {
+            drawContent()
+            drawRect(top, blendMode = BlendMode.DstIn)
+            drawRect(bottom, blendMode = BlendMode.DstIn)
+        }
     }
 
 /** A game-list caption's info rows' size as a share of its name's: the stacks' and the horizontal Carousel's. */

@@ -24,7 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
@@ -262,21 +262,19 @@ private fun BoxScope.LeftGameListCarousel(
  * cards (from [place]'s row top to its bottom) fade to nothing over [NX_SCROLL_FADE] at the left (or right) edge.
  */
 internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, edge: Dp, before: () -> Boolean, after: () -> Boolean): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         // Inside the screen's edge margins, as [rowEdgeFade]'s.
         val e = edge.toPx().coerceAtMost(size.width / 4)
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2 - e)
         val top = place.rowTop.dp.toPx()
         val h = place.selBottom.dp.toPx() - top
-        if (before()) drawRect(
-            nxFadeBrushX(edge = e, inner = e + f),
-            topLeft = Offset(0f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
-        )
-        if (after()) drawRect(
-            nxFadeBrushX(edge = size.width - e, inner = size.width - e - f),
-            topLeft = Offset(size.width - e - f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn,
-        )
+        val left = nxFadeBrushX(edge = e, inner = e + f)
+        val right = nxFadeBrushX(edge = size.width - e, inner = size.width - e - f)
+        onDrawWithContent {
+            drawContent()
+            if (before()) drawRect(left, topLeft = Offset(0f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn)
+            if (after()) drawRect(right, topLeft = Offset(size.width - e - f, top), size = Size(e + f, h), blendMode = BlendMode.DstIn)
+        }
     }
 
 /**
@@ -284,14 +282,16 @@ internal fun Modifier.leftRowEdgeFades(place: LeftCarouselPlace, edge: Dp, befor
  * ([com.nxredux.mobile.ui.menuEdge], solid black: [com.nxredux.mobile.ui.ScreenEdges]), nothing drawn in them.
  */
 internal fun Modifier.rowEdgeFade(edge: Dp = 0.dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val e = edge.toPx().coerceAtMost(size.width / 4)
         val f = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2 - e)
-        drawRect(nxFadeBrushX(edge = e, inner = e + f), blendMode = BlendMode.DstIn)
-        drawRect(
-            nxFadeBrushX(edge = size.width - e, inner = size.width - e - f), blendMode = BlendMode.DstIn,
-        )
+        val left = nxFadeBrushX(edge = e, inner = e + f)
+        val right = nxFadeBrushX(edge = size.width - e, inner = size.width - e - f)
+        onDrawWithContent {
+            drawContent()
+            drawRect(left, blendMode = BlendMode.DstIn)
+            drawRect(right, blendMode = BlendMode.DstIn)
+        }
     }
 
 @Composable
