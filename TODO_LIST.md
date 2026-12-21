@@ -80,6 +80,31 @@ no Toggle Turbo X / Y.
       still works.
 - [ ] Release note (NES TA / TB Turbo row).
 
+## Menu performance: fades, Minimal, Backdrop rows, settings rows, pager (perf/menu): checks owed
+
+Cost only, nothing should look or act differently: the scroll and edge fades build their gradient once per size; a
+Minimal step recomposes only the names it changes; a Backdrop picture that loads moves the row without recomposing its
+items; the pager's neighbour tabs, the settings rows, the Fetch by console preview, the Game Tracker sessions page and
+single-game art actions do less per step. Not run on a device; measure on the perf build.
+
+- [ ] Every list with a scroll fade (Settings, a game list, the in-game menu options) and the Home top / bottom fades
+      look as before, over art too: no banding, no seam, the fade gone at each end of the list.
+- [ ] Carousel row, vertical stack, a short-box Carousel and a long tab row: the edge fades look as before.
+- [ ] Minimal (Home and a game list): step, hold, wrap, drag and a far jump; the solid name and its tag follow the
+      selection with no name left outlined or solid in the wrong place; B from a list still flies its title back.
+- [ ] Backdrop game list, landscape and the short-box row, with art not seen before: the boxes space by their real
+      widths as they load, a tap lands on the box under the finger, the caption starts past the selected box.
+- [ ] Home Carousel / Backdrop with the bottom row: moving to the bottom row and back greys and colours the row
+      (Appearance → Unselected art: Row focus).
+- [ ] Dock on a tablet: the Most played picture shows when Home comes into view from another tab.
+- [ ] Main menu, swipe between tabs after opening and closing a context menu and after a search: both neighbours show
+      their current rows.
+- [ ] Settings and Game Settings touch rows: selection, a switch, segments beside and under the text look as before.
+- [ ] Artwork with a fetch running and Fetch by console highlighted: the preview's counts follow the fetch.
+- [ ] Change art with Wheel or Mix off: the tabs shown fill with previews as before.
+- [ ] Measure before / after (ui_bench, perf build): a held scroll in Settings and a game List (frame time), a held
+      step in Minimal, a first scroll through a Backdrop list of unseen art, a step on a long Settings page.
+
 ## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
 
 Save state / Load state are no longer on the touch slots out of the box (a player who never set the shortcuts loses
