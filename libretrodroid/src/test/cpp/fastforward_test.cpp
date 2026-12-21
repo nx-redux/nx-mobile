@@ -4,6 +4,7 @@
 //     libretrodroid/src/main/cpp/fastforward.cpp -o "$out" && "$out"
 #include "fastforward.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 

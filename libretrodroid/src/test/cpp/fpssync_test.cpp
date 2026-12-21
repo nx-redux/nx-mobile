@@ -5,6 +5,7 @@
 //     libretrodroid/src/main/cpp/fpssync.cpp libretrodroid/src/main/cpp/logflag.cpp -o "$out" && "$out"
 #include "fpssync.h"
 
+#include <cmath>
 #include <cstdio>
 
 #include "check.h"
