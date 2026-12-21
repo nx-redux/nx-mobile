@@ -189,15 +189,13 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
         /** How long a chosen Save & Quit may take before the frozen menu says it is saving: a quick one shows nothing. */
         private const val QUIT_SAVING_NOTICE_MS = 300L
-        /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
-        private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
         /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself (Scaling & Overlay stay shown unavailable). */
@@ -520,12 +518,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     // ---- RetroAchievements (see the "achievements" block) ----
     internal var achievements: AchievementsBridge? = null   // null: off, signed out, or a console RA does not cover
         private set
-    override val notifications = NotificationQueue()
+    private val notices = GameNotices(this, input, padLayout, renderer, dual, menu, gameNetplay)
+    override val notifications: NotificationQueue get() = notices.notifications
     private val unlockMoments by lazy { UnlockMoments(applicationContext) }
-    private val notificationState = mutableStateOf(Pair<List<NxToast>, NxProgressPill?>(emptyList(), null))
-    override var notificationsView: ComposeView? = null
-        private set
-    private var tickJob: Job? = null
+    override val notificationsView: ComposeView? get() = notices.notificationsView
+    override fun publishNotifications() = notices.publishNotifications()
+    override fun toast(msg: String): android.widget.Toast? = notices.toast(msg)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -2014,112 +2012,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    private val coreToasts = CoreMessageToasts()
-
-    /**
-     * A core's on-screen message as the in-game toast, when [CoreMessageToasts] lets it through; the game's own news
-     * also on the picture when that is on the second display ([CoreMessages.alsoOnPicture]), where the player looks.
-     */
-    fun showCoreMessage(m: GLRetroView.CoreMessage) {
-        gameNetplay.lastCoreText = m.text.trim()
-        val t = coreToasts.show(notifications, gameCoreId, m.text, m.durationMs, m.status, SystemClock.elapsedRealtime(), menuOpen) ?: return
-        publishNotifications()
-        if (CoreMessages.alsoOnPicture(gameCoreId) && dual.pictureOnSecond()) dual.pictureToast(t.text)
-    }
-
-    /** Publishes the queue and keeps a 250 ms expiry tick running while anything is shown. */
-    override fun publishNotifications() {
-        notificationState.value = notifications.toasts to notifications.pill
-        if (tickJob?.isActive == true) return
-        tickJob = lifecycleScope.launch {
-            while (notifications.toasts.isNotEmpty() || notifications.pill != null) {
-                delay(250)
-                if (notifications.tick(SystemClock.elapsedRealtime())) notificationState.value = notifications.toasts to notifications.pill
-            }
-        }
-    }
-
-    /** Display-only overlay over the game area (portrait: above the pad band while it is shown), below the menu; takes no input. */
-    private fun ensureNotificationsView() {
-        if (notificationsView != null) return
-        val view = ComposeView(this).apply {
-            isClickable = false
-            isFocusable = false
-            setContent {
-                val config = LocalConfiguration.current
-                // the Accent setting, as the in-game menu has it: a toast's primary button is drawn in it
-                NxTheme(remember { nxColorsFor(settings.accent, settings.secondaryAccent) }) {
-                    val (toasts, pill) = notificationState.value
-                    // The overlay starts at the screen top (under a portrait cutout). In portrait with the pad band shown
-                    // it ends above the band, not at the bottom edge, so the bottom is not inset; otherwise (landscape, or
-                    // the band dropped for a controller) it reaches the bottom edge and every side is inset.
-                    val band = config.orientation == Configuration.ORIENTATION_PORTRAIT && padLayout.portraitBandPx() > 0
-                    val sides = if (band) WindowInsetsSides.Horizontal + WindowInsetsSides.Top
-                        else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-                    // Over a pad (bare buttons or a skin, whose shoulders or shell hold the corners) the pill and the
-                    // toasts go top-centre below any cutout, the toasts under the pill: never down on a DS / 3DS touch
-                    // screen or over the pad. Elsewhere the corners.
-                    val overPad = padLayout.overlayPadShown.value || padLayout.skinShownState.value
-                    val picture = renderer.pictureBox.value
-                    val onPicture = overPad && picture != null && config.orientation == Configuration.ORIENTATION_PORTRAIT
-                    val placement = nxNotificationPlacement(overPad, onPicture)
-                    // Kept off the top corners ([nxTopCentreMaxWidth]) from the cutout inset and this view's size.
-                    val density = LocalDensity.current
-                    val dir = LocalLayoutDirection.current
-                    val cutout = WindowInsets.displayCutout
-                    val inset = with(density) {
-                        symmetricCutoutInset(cutout.getLeft(density, dir).toFloat(), cutout.getRight(density, dir).toFloat()).toDp().value
-                    }
-                    var origin by remember { mutableStateOf(IntOffset.Zero) }   // this view's top-left in the window
-                    // Its constraints are this view's own size: in landscape the root's.
-                    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow().round() }) {
-                        // the landscape pad's system rows only; in portrait the whole width (less the margins)
-                        val maxW = if (onPicture) androidx.compose.ui.unit.Dp.Infinity else nxTopCentreMaxWidth(maxWidth.value, maxHeight.value, inset).dp
-                        val underPicture = if (onPicture) with(density) { (constraints.maxHeight - (picture.bottom - origin.y)).coerceAtLeast(0).toDp() } else 0.dp
-                        NxNotifications(
-                            toasts, pill, modifier = Modifier.padding(bottom = underPicture),
-                            safeSides = if (underPicture > 0.dp) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else sides,
-                            placement = placement, topCentreMaxWidth = maxW, onAction = input::onNoticeAction, onDismiss = input::onNoticeDismiss,
-                        )
-                        // Top-right of the picture ([pictureIndicatorAnchor]); not under the menu. This view sits over
-                        // the pad skin, so a skin's shell never covers them. The speed indicator and a Cable Link
-                        // session's delay share the corner: shortcuts do nothing in a session, so never both.
-                        val kind = speed.indicator.value
-                        val delay = gameNetplay.delayShown.value
-                        val pic = renderer.pictureBox.value
-                        if ((kind != null || delay != null) && pic != null && !menuOpenState.value) {
-                            val (right, top) = pictureIndicatorAnchor(
-                                pic.right - origin.x, pic.top - origin.y, constraints.maxWidth,
-                                cutout.getRight(density, dir), cutout.getTop(density), with(density) { 8.dp.roundToPx() },
-                            )
-                            val atAnchor = Modifier.layout { m, c ->
-                                val p = m.measure(c)
-                                layout(0, 0) { p.place(right - p.width, top) }
-                            }
-                            if (kind != null) NxSpeedIndicator(kind, atAnchor)
-                            else if (delay != null) NxDelayIndicator(NetplayText.inputDelay(delay), atAnchor)
-                        }
-                    }
-                }
-            }
-        }
-        notificationsView = view
-        findViewById<FrameLayout>(R.id.root).addView(view, menu.menuLayoutParams(resources.configuration.orientation))
-    }
-
-    /**
-     * Shows [msg] briefly: the in-game notice over the game, or Android's toast where that would not be seen
-     * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
-     */
-    override fun toast(msg: String): android.widget.Toast? {
-        if (noticeInGame(overlayUp = notificationsView != null, shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), menuOpen = menuOpen, leaving = quitting || isFinishing)) {
-            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
-            publishNotifications()
-            return null
-        }
-        return android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
-    }
-
     // ------------------------------------------------------------------ the controllers' host
 
     override val activity: ComponentActivity get() = this
@@ -2461,7 +2353,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun applyFrontend(values: Map<String, String>) = game.applyFrontend(values)
         override fun sendSegaPad(setting: String) = game.sendSegaPad(setting)
         override fun offerLayoutTip() = game.offerLayoutTip()
-        override fun ensureNotificationsView() = game.ensureNotificationsView()
+        override fun ensureNotificationsView() = game.notices.ensureNotificationsView()
         override fun publishMenuFrontend() = game.publishMenuFrontend()
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
@@ -2469,7 +2361,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) =
             game.prepareAchievements(tag, romFileName, content, inner)
         override fun onAchievementEvent(e: RaEvent) = game.onAchievementEvent(e)
-        override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.showCoreMessage(m)
+        override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.notices.showCoreMessage(m)
         override fun onCoreTextInput(t: GLRetroView.TextInput) = game.dialogs.onCoreTextInput(t)
     }
 }
