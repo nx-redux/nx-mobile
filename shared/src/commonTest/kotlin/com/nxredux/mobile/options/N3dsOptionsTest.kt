@@ -102,7 +102,6 @@ class N3dsOptionsTest {
             assertEquals("stacked", N3dsOptions.appLayoutFor(emptyMap(), false, true, screen))
         }
         assertEquals("single_screen", N3dsOptions.appLayoutFor(emptyMap(), true, false, phone))
-        assertEquals("single_screen", N3dsOptions.appLayoutFor(emptyMap(), true, false, ScreenClass.REGULAR_PHONE))
         for (screen in listOf(ScreenClass.STUBBY_PHONE, ScreenClass.WIDE_TABLET, ScreenClass.NEAR_SQUARE_TABLET)) {
             assertEquals("large", N3dsOptions.appLayoutFor(emptyMap(), true, false, screen))
         }

@@ -22,7 +22,7 @@ import com.nxredux.mobile.scraper.QuietMatch
 import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.nx.NxButton
@@ -41,16 +41,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtPanelTest {
-    private class Settings : FakeAppSettings(ContentRef("Home"), padSkin = false) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
-        override var artMix = false
-    }
+    private class Settings : ArtMemorySettings(padSkin = false)
 
     /**
      * Records every call; [options] is what artOptions answers, [fetchGate] holds fetchGame until completed. [early]: the

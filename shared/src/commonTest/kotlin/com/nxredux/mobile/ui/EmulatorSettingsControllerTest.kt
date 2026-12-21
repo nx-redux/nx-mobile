@@ -104,7 +104,7 @@ class EmulatorSettingsControllerTest {
         assertEquals(turbo, EmulatorRows.step(rows, core, -1))
     }
 
-    @Test fun the_section_headers_are_grey_labels_not_rows() {
+    @Test fun the_section_headers_are_labels_not_rows() {
         assertFalse(EmulatorRow.Header("Emulator").selectable)
     }
 

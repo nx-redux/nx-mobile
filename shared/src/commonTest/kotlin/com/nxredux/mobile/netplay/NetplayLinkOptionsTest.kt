@@ -11,34 +11,6 @@ class NetplayLinkOptionsTest {
         role: NetplayRole, core: String, peer: String = "192.168.1.7", usb: Boolean = false, mixed: Boolean = false, peerWl: String? = null,
     ) = NetplaySession(role, peer, core, core, overUsb = usb, mixed = mixed, peerWl = peerWl)
 
-    @Test fun gpsp_serial_follows_the_handhelds_rewrite() {
-        assertEquals("auto_cable", NetplayLinkOptions.gpspSerial("auto", overUsb = true, mixed = false))
-        assertEquals("auto", NetplayLinkOptions.gpspSerial("auto", overUsb = false, mixed = false))
-        assertEquals("auto", NetplayLinkOptions.gpspSerial("lockstep", overUsb = false, mixed = false))
-        assertEquals("lockstep", NetplayLinkOptions.gpspSerial("lockstep", overUsb = true, mixed = false))
-        assertEquals("rfu", NetplayLinkOptions.gpspSerial("rfu", overUsb = true, mixed = false))
-        assertEquals("mul_poke", NetplayLinkOptions.gpspSerial("mul_poke", overUsb = false, mixed = false))
-    }
-
-    @Test fun a_mixed_session_runs_the_games_own_mode_whatever_is_pinned() {
-        assertEquals("auto", NetplayLinkOptions.gpspSerial("disabled", overUsb = false, mixed = true))
-        assertEquals("auto", NetplayLinkOptions.gpspSerial("mul_aw1", overUsb = false, mixed = true))
-        assertEquals("auto_cable", NetplayLinkOptions.gpspSerial("lockstep", overUsb = true, mixed = true))
-        assertEquals("auto", NetplayLinkOptions.mgbaMode("cable", overUsb = false, peerHasWl = true, mixed = true))
-        assertEquals("auto_cable", NetplayLinkOptions.mgbaMode("rfu", overUsb = true, peerHasWl = true, mixed = true))
-    }
-
-    @Test fun mgba_mode_follows_the_handhelds_rewrite() {
-        // A peer that sent no wl= speaks only the real cable.
-        assertEquals("cable", NetplayLinkOptions.mgbaMode("auto", overUsb = true, peerHasWl = false, mixed = false))
-        assertEquals("cable", NetplayLinkOptions.mgbaMode("rfu", overUsb = false, peerHasWl = false, mixed = false))
-        assertEquals("auto_cable", NetplayLinkOptions.mgbaMode("auto", overUsb = true, peerHasWl = true, mixed = false))
-        assertEquals("auto", NetplayLinkOptions.mgbaMode("auto", overUsb = false, peerHasWl = true, mixed = false))
-        assertEquals("auto", NetplayLinkOptions.mgbaMode("cable", overUsb = false, peerHasWl = true, mixed = false))
-        assertEquals("mul_poke", NetplayLinkOptions.mgbaMode("mul_poke", overUsb = false, peerHasWl = true, mixed = false))
-        assertEquals("disabled", NetplayLinkOptions.mgbaMode("disabled", overUsb = true, peerHasWl = true, mixed = false))
-    }
-
     /** gbalink_mode.c's mgba_link_mode rows (test_mgba_option_table there): one truth table on both frontends. */
     @Test fun mgba_mode_matches_the_handhelds_table() {
         val values = listOf("cable", "auto", "auto_cable", "rfu", "mul_poke", "mul_aw1", "mul_aw2", "disabled")
@@ -47,14 +19,14 @@ class NetplayLinkOptionsTest {
             assertEquals(if (usb) "auto_cable" else "auto", NetplayLinkOptions.mgbaMode(v, usb, peerHasWl = true, mixed = true), "$v usb=$usb mixed")
         }
         val usb = mapOf("cable" to "auto_cable", "auto" to "auto_cable", "auto_cable" to "auto_cable", "rfu" to "rfu", "mul_poke" to "mul_poke", "disabled" to "disabled")
-        val wifi = mapOf("cable" to "auto", "auto" to "auto", "auto_cable" to "auto", "rfu" to "rfu", "mul_aw2" to "mul_aw2", "disabled" to "disabled")
+        val wifi = mapOf("cable" to "auto", "auto" to "auto", "auto_cable" to "auto", "rfu" to "rfu", "mul_poke" to "mul_poke", "mul_aw2" to "mul_aw2", "disabled" to "disabled")
         usb.forEach { (v, want) -> assertEquals(want, NetplayLinkOptions.mgbaMode(v, overUsb = true, peerHasWl = true, mixed = false), "$v usb") }
         wifi.forEach { (v, want) -> assertEquals(want, NetplayLinkOptions.mgbaMode(v, overUsb = false, peerHasWl = true, mixed = false), "$v wifi") }
     }
 
     /** gbalink_mode.c's gpsp_serial rows (test_gpsp_option_table there). */
     @Test fun gpsp_serial_matches_the_handhelds_table() {
-        for (v in listOf("auto", "auto_cable", "lockstep", "rfu", "mul_poke", "disabled")) {
+        for (v in listOf("auto", "auto_cable", "lockstep", "rfu", "mul_poke", "mul_aw1", "disabled")) {
             assertEquals("auto_cable", NetplayLinkOptions.gpspSerial(v, overUsb = true, mixed = true), v)
             assertEquals("auto", NetplayLinkOptions.gpspSerial(v, overUsb = false, mixed = true), v)
             assertEquals(if (v == "auto") "auto_cable" else v, NetplayLinkOptions.gpspSerial(v, overUsb = true, mixed = false), v)

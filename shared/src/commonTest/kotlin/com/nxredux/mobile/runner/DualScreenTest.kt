@@ -60,7 +60,7 @@ class DualScreenTest {
         assertFalse(DualScreen.ndsScreen(1240f, 1080f, NdsScreen.BOTTOM.other).single().touch)
     }
     @Test fun nds_split_main_follows_area() =
-        assertEquals(PxRect(0f, 0f, 1080f, 810f), DualScreen.ndsScreen(1080f, 1920f, NdsScreen.TOP).single().dst.let { it.copy(y = 0f) })
+        assertEquals(PxRect(0f, 555f, 1080f, 810f), DualScreen.ndsScreen(1080f, 1920f, NdsScreen.TOP).single().dst)
     @Test fun nds_panel_up_keeps_the_picture_screen_as_it_was_split() {
         // the panel covers the other display and the game is paused: the picture display keeps its one screen
         assertEquals(DualScreen.ndsScreen(1920f, 1080f, NdsScreen.TOP), DualScreen.ndsPanelUp(1920f, 1080f, NdsSettings(landscape = NdsLayoutChoice.PIP)))

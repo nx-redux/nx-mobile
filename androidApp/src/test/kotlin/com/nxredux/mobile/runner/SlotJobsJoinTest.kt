@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -11,7 +12,7 @@ import org.junit.Test
 
 class SlotJobsJoinTest {
     @Test fun returnsAtOnceWithNoJobs() = runBlocking {
-        joinSlotJobs(emptyList())
+        withTimeout(1_000) { joinSlotJobs(emptyList()) }
     }
 
     @Test fun waitsForARunningJob() = runBlocking {
@@ -51,6 +52,6 @@ class SlotJobsJoinTest {
         val cancelled = launch { CompletableDeferred<Unit>().await() }
         cancelled.cancel()
         cancelled.join()
-        joinSlotJobs(listOf(done, cancelled))
+        withTimeout(1_000) { joinSlotJobs(listOf(done, cancelled)) }
     }
 }

@@ -1,6 +1,5 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.netplay.cablelink.CheckpointFiles
 import com.nxredux.mobile.netplay.cablelink.PairSaveCheckpoint
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.Rzip
@@ -25,21 +24,10 @@ class PairSaveFilesTest {
         root.deleteRecursively()
     }
 
-    /** Records commits and writes; [post] runs at once, in call order. */
-    private class Files0 : CheckpointFiles {
-        var session: ByteArray? = null
-        var real: ByteArray? = null
-        val log = ArrayList<String>()
-        override fun readSession() = session
-        override fun writeSession(bytes: ByteArray) { session = bytes; log += "checkpoint ${bytes[0]}" }
-        override fun deleteSession() { session = null }
-        override fun writeReal(bytes: ByteArray) { real = bytes; log += "commit ${bytes[0]}" }
-    }
-
     private fun save(b: Int) = ByteArray(4) { b.toByte() }
 
     @Test fun ended_then_destroyed_commits_once_with_the_last_verdict_first() {
-        val files = Files0()
+        val files = RecordingCheckpointFiles()
         val session = PairSaveSession(PairSaveCheckpoint(files)) { it.run() }
         session.afterFrame(120, -1) { save(1) }
         session.afterFrame(121, 120) { save(9) }                 // verified: the frame-120 save
@@ -53,7 +41,7 @@ class PairSaveFilesTest {
     }
 
     @Test fun leave_then_destroyed_commits_once() {
-        val files = Files0()
+        val files = RecordingCheckpointFiles()
         val posted = ArrayList<Runnable>()
         val session = PairSaveSession(PairSaveCheckpoint(files)) { posted += it }
         session.afterFrame(120, -1) { save(5) }
@@ -64,7 +52,7 @@ class PairSaveFilesTest {
     }
 
     @Test fun destroyed_without_a_verdict_commits_the_last_checkpoint_only() {
-        val files = Files0()
+        val files = RecordingCheckpointFiles()
         val session = PairSaveSession(PairSaveCheckpoint(files)) { it.run() }
         session.afterFrame(120, -1) { save(1) }
         session.afterFrame(130, 120) { save(1) }

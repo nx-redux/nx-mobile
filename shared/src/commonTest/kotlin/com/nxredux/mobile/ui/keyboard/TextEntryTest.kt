@@ -10,17 +10,6 @@ class TextEntryTest {
     private val signIn = TextEntry(listOf(EntryField("Username", ""), EntryField("Password", "", password = true)))
     private fun one(value: String, cursor: Int = value.length) = TextEntry(listOf(EntryField("Name", value)), cursor = cursor)
 
-    /** Applies each step's edit to the entry's own values, as the host's setter echoes it back. */
-    private fun TextEntry.run(vararg buttons: NxButton): EntryStep {
-        var e = this
-        var last = EntryStep(e, EntryOutcome.None)
-        for (b in buttons) {
-            last = e.press(b)
-            e = last.entry
-        }
-        return last
-    }
-
     @Test fun aTypesHighlightedKeyAtCursor() {
         val step = one("").press(NxButton.A)
         assertEquals(EntryOutcome.Edit(0, "g"), step.outcome)

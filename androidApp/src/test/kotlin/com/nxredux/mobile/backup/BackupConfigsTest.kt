@@ -1,5 +1,6 @@
 package com.nxredux.mobile.backup
 
+import com.nxredux.mobile.writeFile
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import org.junit.After
@@ -27,11 +28,7 @@ class BackupConfigsTest {
 
     private fun android(path: String) = File(root, ".userdata/android/$path")
 
-    private fun write(f: File, text: String = "x"): File {
-        f.parentFile?.mkdirs()
-        f.writeText(text)
-        return f
-    }
+    private fun write(f: File, text: String = "x") = writeFile(f.parentFile!!, f.name, text)
 
     private fun relFiles(dir: File): Set<String> =
         dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.toSet()

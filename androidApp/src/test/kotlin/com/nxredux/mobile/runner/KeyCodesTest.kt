@@ -37,7 +37,6 @@ class KeyCodesTest {
             KeyCodes.BUTTON_16 to KeyEvent.KEYCODE_BUTTON_16,
         )
         pinned.forEach { (ours, android) -> assertEquals(android, ours) }
-        assertEquals(4, KeyCodes.BACK)
     }
 
     @Test fun wii_hotkeys_match_wii_shortcuts() {

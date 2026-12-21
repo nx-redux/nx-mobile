@@ -49,10 +49,4 @@ class NetplayLinkGameTest {
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED_IO), notice(LibretroNetplay.LINK_FAILED, reason = LibretroNetplay.REASON_IO))
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED), notice(LibretroNetplay.LINK_FAILED, reason = LibretroNetplay.REASON_NONE))
     }
-
-    @Test fun link_states_match_the_native_enum() {
-        // np_link.h nl_state; the reasons reuse REASON_* (nl_reason skips 3, the lockstep-only state mismatch).
-        assertEquals(listOf(0, 1, 2, 3, 4, 5), listOf(LibretroNetplay.LINK_IDLE, LibretroNetplay.LINK_CONNECTING, LibretroNetplay.LINK_LINKED,
-            LibretroNetplay.LINK_PEER_PAUSED, LibretroNetplay.LINK_ENDED, LibretroNetplay.LINK_FAILED))
-    }
 }

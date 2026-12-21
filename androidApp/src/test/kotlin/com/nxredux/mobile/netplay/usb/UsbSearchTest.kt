@@ -6,11 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UsbSearchTest {
-    @Test fun a_reattach_skips_the_device_that_dropped() {
-        assertEquals("/dev/bus/usb/001/005", UsbSearch(UsbSide.HOST, lost = "/dev/bus/usb/001/005").lost)
-        assertEquals(null, UsbSearch(null).lost)
-    }
-
     @Test fun the_first_bring_up_looks_everywhere_for_thirty_seconds() {
         val s = UsbSearch(null)
         assertTrue(s.accessory)

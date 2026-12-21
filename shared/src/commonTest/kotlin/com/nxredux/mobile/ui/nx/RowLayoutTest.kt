@@ -230,14 +230,12 @@ class RowLayoutTest {
         assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
     }
 
-    // Every Art type's horizontal caption, cards and cut-outs alike, reads name, release, then the genre's pills last.
+    // The horizontal caption takes no Art type, so cards and cut-outs alike read name, release, then the genre's pills last.
     @Test fun everyArtTypesCaptionIsThePyramid() {
         val genre = InfoLine(InfoKind.GENRE, "Racing / Driving")
         val release = InfoLine(InfoKind.RELEASE, "2001 · Nintendo")
-        for (art in com.nxredux.mobile.settings.CarouselArt.entries) {
-            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release)), "$art")
-            assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre)), "$art")
-        }
+        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release)))
+        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre)))
     }
 
     // Whole info rows, in order, while the name and the rows (each with the gap before it) fit; the name always shows.

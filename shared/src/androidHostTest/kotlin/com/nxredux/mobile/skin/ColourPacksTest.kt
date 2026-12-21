@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * red, green, blue): built from Carbon's layouts, so each has Carbon's layouts (ids, sizes, controls) with its own
  * pictures, and every picture it names is there.
  */
-class NxOnyxPackTest {
+class ColourPacksTest {
     private val skins = File("../androidApp/src/main/assets/skins")
 
     @Test

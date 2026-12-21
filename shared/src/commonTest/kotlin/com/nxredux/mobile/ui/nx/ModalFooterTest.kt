@@ -11,7 +11,7 @@ class ModalFooterTest {
         assertEquals(FooterMode.BUTTONS, footerModeFor(controllerConnected = false, padVisible = false))
     }
 
-    @Test fun the_menu_shows_back_and_select_hints_and_never_buttons() {
+    @Test fun the_menu_shows_no_footer() {
         assertEquals(ModalFooter.None, modalFooter(ModalKind.MENU, FooterMode.HINTS))   // its rows are the actions: A selects, B goes back, no hints
         assertEquals(ModalFooter.None, modalFooter(ModalKind.MENU, FooterMode.BUTTONS))
     }

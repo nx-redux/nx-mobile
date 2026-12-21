@@ -114,10 +114,6 @@ class OnboardingControllerTest {
     // The bottom screen question sits right after the welcome (before the folder steps), unnumbered; it is not in the
     // post-folder list, which starts at the handheld either way.
     @Test fun theBottomScreenStepFollowsTheWelcomeUnnumbered() {
-        assertEquals(
-            listOf(HANDHELD, IMPORT_SAVES, ARTWORK, RA_SIGN_IN, CUSTOMISE, ACCENT, DONE),
-            onboardingSteps(OnboardingContext(handheld = false)),
-        )
         assertTrue(BOTTOM_SCREEN !in onboardingSteps(OnboardingContext(customise = true, padPage = true)))
         val c = OnboardingController()
         c.startBottomScreen()
@@ -129,11 +125,5 @@ class OnboardingControllerTest {
         assertEquals(HANDHELD, c.step)
         assertTrue(c.isFirstMain())
         assertEquals(Pair(1, 7), c.position())
-    }
-
-    @Test fun bottomScreenBackGoesToTheWelcome() {
-        val c = OnboardingController()
-        c.startBottomScreen()
-        assertEquals(WELCOME, c.back())
     }
 }

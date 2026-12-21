@@ -11,18 +11,13 @@ import com.nxredux.mobile.kids.PinResult
 import com.nxredux.mobile.kids.UnlockChip
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -40,34 +35,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateKidsTest {
     private class MemorySettings(treeRef: ContentRef? = ContentRef("Home")) :
-        FakeAppSettings(treeRef, padSkin = false, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-
-        override var kidsEnabled = true
-        override var kidsSchedule: String? = null   // the default: Mon–Thu locked, Fri–Sun 9:00–20:00
-        override var kidsAllowedApps: Set<String> = emptySet()
-        override var kidsUnlockUntil = 0L
-        override var kidsFlagHome: String? = "Home"
-        private var pin: String? = "123456"   // a fake: the real one keeps a salted hash
-        override fun setKidsPin(pin: String) { this.pin = pin }
-        override fun kidsPinMatches(pin: String) = pin == this.pin
-        override val kidsPinSet get() = pin != null
-        override fun clearKidsPin() { pin = null }
-    }
-
-    private class Runner : EmulatorRunner {
-        val launched = mutableListOf<GameSession>()
-        override suspend fun launch(session: GameSession, recent: com.nxredux.mobile.storage.Recent) { launched += session }
+        KidsMemorySettings(treeRef, kidsEnabled = true, kidsFlagHome = "Home", pin = "123456") {
+        override var showGamesTab = true
     }
 
     /** [inner], with [child] (the launch's "still there" check) held at [gate] while one is set. */
@@ -111,19 +80,9 @@ class AppStateKidsTest {
         texts = mapOf("Home/Collections/Mix.txt" to "/Roms/Game Boy (GB)/Tetris.gb\n"),
     )
 
-    private class Launcher(val apps: List<InstalledApp>) : AppLauncher {
-        val launched = mutableListOf<String>()
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = apps.firstOrNull { it.id == id }?.label
-        override suspend fun icon(id: String): ImageBitmap? = null
-        override fun launch(id: String): Boolean { launched += id; return true }
-        override fun isHome() = false
-        override fun setHome(on: Boolean) {}
-    }
-
     private fun TestScope.state(
         settings: AppSettings, kids: KidsController?, launcher: AppLauncher? = null,
-        roms: com.nxredux.mobile.library.RomsSource = source, runner: EmulatorRunner = Runner(),
+        roms: com.nxredux.mobile.library.RomsSource = source, runner: EmulatorRunner = RecordingRunner(),
         phone: com.nxredux.mobile.launcher.PhoneShortcuts? = null, userData: com.nxredux.mobile.storage.UserDataStore = com.nxredux.mobile.storage.NoUserData,
         netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null,
     ) = AppState(
@@ -260,7 +219,7 @@ class AppStateKidsTest {
     /** Games open: an Apps tab with the allowed apps installed (A to Z), no Tools; A on one opens it. */
     @Test fun openShowsAppsTab() = runTest {
         val settings = MemorySettings().apply { kidsAllowedApps = setOf("c", "a", "gone") }
-        val launcher = Launcher(kidApps)
+        val launcher = FakeLauncher(kidApps)
         val st = state(settings, KidsController(settings, Platform(SAT, 10 * 60)), launcher)
         st.load(); st.onForeground()
         assertEquals(listOf("a", "c"), appsTab(st))
@@ -274,17 +233,17 @@ class AppStateKidsTest {
     /** An app hidden from the drawer leaves the Apps tab too, allowed or not. */
     @Test fun hiddenAppsLeaveTheAppsTab() = runTest {
         val settings = MemorySettings().apply { kidsAllowedApps = setOf("a", "c"); hiddenApps = listOf("c") }
-        val st = state(settings, KidsController(settings, Platform(SAT, 10 * 60)), Launcher(kidApps))
+        val st = state(settings, KidsController(settings, Platform(SAT, 10 * 60)), FakeLauncher(kidApps))
         st.load(); st.onForeground()
         assertEquals(listOf("a"), appsTab(st))
     }
 
     @Test fun noAppsTabWhenOffOrLocked() = runTest {
         val off = MemorySettings().apply { kidsEnabled = false; kidsAllowedApps = setOf("a") }
-        val st = state(off, KidsController(off, Platform(SAT, 10 * 60)), Launcher(kidApps))
+        val st = state(off, KidsController(off, Platform(SAT, 10 * 60)), FakeLauncher(kidApps))
         st.load(); st.onForeground()
         assertNull(appsTab(st))
-        val (locked, kids, platform) = lockedState(MemorySettings().apply { kidsAllowedApps = setOf("a") }, launcher = Launcher(kidApps))
+        val (locked, kids, platform) = lockedState(MemorySettings().apply { kidsAllowedApps = setOf("a") }, launcher = FakeLauncher(kidApps))
         locked.onForeground()
         assertSame(Screen.KidsHome, locked.screen.value)                   // locked: the tiles, no menu and no Apps tab
         kids.enterParent(platform.epochMs)                                 // a parent: Apps beside Tools
@@ -444,7 +403,7 @@ class AppStateKidsTest {
         val platform = Platform(SAT, 19 * 60 + 59)
         val kids = KidsController(settings, platform)
         val roms = GatedSource(source)
-        val runner = Runner()
+        val runner = RecordingRunner()
         val st = state(settings, kids, roms = roms, runner = runner)
         st.load()
         st.openConsole("GB")
@@ -639,10 +598,6 @@ class AppStateKidsTest {
         assertEquals("Games close in 10 minutes. Save your game now.", st.notice.value)
     }
 
-    @Test fun lockedSecondScreenShowsTheBackdrop() {
-        assertEquals(TopContent.Backdrop, DualMenu.top(Screen.KidsHome, 0))
-    }
-
     // --- The kid-facing screens: the tiles, the PIN pad and the unlock sheet ---
 
     /** Locked on a Monday morning, on the tiles screen. */
@@ -763,7 +718,7 @@ class AppStateKidsTest {
     }
 
     @Test fun kidsOpenAppLaunchesOnlyAllowed() = runTest {
-        val launcher = Launcher(listOf(InstalledApp("a", "Alpha"), InstalledApp("b", "Beta"), InstalledApp("c", "Gamma")))
+        val launcher = FakeLauncher(listOf(InstalledApp("a", "Alpha"), InstalledApp("b", "Beta"), InstalledApp("c", "Gamma")))
         val settings = MemorySettings().apply { kidsAllowedApps = setOf("c", "a", "gone") }
         val (st) = lockedState(settings, launcher = launcher)
         assertEquals(listOf(KidsTile("a", "Alpha"), KidsTile("c", "Gamma")), st.kidsTiles.value)   // installed and allowed, by label

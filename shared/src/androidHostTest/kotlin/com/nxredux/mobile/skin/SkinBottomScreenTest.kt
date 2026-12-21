@@ -25,7 +25,7 @@ class SkinBottomScreenTest {
         assertEquals(944f, g.rect.width, 1f)
     }
 
-    private val pack = assertNotNull(SkinPackManifest.parse(text))
+    private val pack = skinPack()
 
     @Test
     fun theFoldBoardGlassIsThePanelWithoutASecondDisplay() {

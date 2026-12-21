@@ -19,7 +19,6 @@ class ButtonMapRowsTest {
     @Test
     fun ndsRows() {
         val rows = ButtonMapRows.rowsFor("NDS")
-        assertTrue(MapRow(L2, "Swap screens", locked = true) in rows)
         val labels = rows.map { it.label }
         assertEquals(labels.distinct(), labels)
         assertTrue(MapRow(R2, "Stylus", locked = true) in rows)

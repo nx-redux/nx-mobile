@@ -2,6 +2,7 @@ package com.nxredux.mobile.shaders
 
 import java.io.File
 import java.security.MessageDigest
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -12,8 +13,11 @@ import kotlin.test.assertTrue
  */
 class SlangLibraryDump {
     @Test fun dump() {
-        val library = System.getenv("NX_SLANG_LIBRARY")?.let(::File) ?: return
-        val out = System.getenv("NX_SLANG_DUMP")?.let(::File) ?: return
+        val libraryPath: String? = System.getenv("NX_SLANG_LIBRARY")
+        val outPath: String? = System.getenv("NX_SLANG_DUMP")
+        assumeTrue("set NX_SLANG_LIBRARY and NX_SLANG_DUMP to run", libraryPath != null && outPath != null)
+        val library = File(libraryPath!!)
+        val out = File(outPath!!)
         out.mkdirs()
         val read: (String) -> String? = { p -> File(library, p).takeIf { it.isFile }?.readText() }
         val presets = library.walkTopDown().filter { it.isFile && it.extension == "slangp" }.map { it.relativeTo(library).path }.sorted().toList()

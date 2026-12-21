@@ -1,14 +1,12 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.netplay.FakeNetplayPlatform
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.update.AppRelease
@@ -37,25 +35,7 @@ import kotlin.test.assertTrue
 /** The updater in a real [AppState]: the main menu's popup, Settings → System's About update row and the host's install gate. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppUpdateUiTest {
-    private class Settings : FakeAppSettings(ContentRef("Home"), androidGamesAsked = true) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
-        override var artMix = false
-    }
-
-    private class Launcher(private val apps: List<InstalledApp>) : AppLauncher {
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = apps.firstOrNull { it.id == id }?.label
-        override fun launch(id: String) = true
-        override fun isHome() = false
-        override fun setHome(on: Boolean) {}
-        override suspend fun icon(id: String): ImageBitmap? = null
-    }
+    private class Settings : ArtMemorySettings(androidGamesAsked = true)
 
     /** UpdateControllerTest's platform, cut down: the feed, a download that can hold at 50 of 100, and the busy reason. */
     private class FakePlatform : UpdatePlatform {
@@ -205,7 +185,7 @@ class AppUpdateUiTest {
 
     @Test fun the_android_games_question_goes_first() = runTest {
         val settings = Settings().apply { androidGamesAsked = false }
-        val r = rig(launcher = Launcher(listOf(InstalledApp("a/A", "Alpha", game = true))), settings = settings)
+        val r = rig(launcher = FakeLauncher(listOf(InstalledApp("a/A", "Alpha", game = true))), settings = settings)
         assertNotNull(r.state.androidGamesAsk.value)
         assertNotNull(r.updater.popup.value)                                // the controller has one to ask
         assertNull(r.state.updatePopup.value)                               // but the games question shows

@@ -22,6 +22,9 @@ class NxCarbonPackTest {
     /** How far (picture px) the frame's touch slots keep below the screen, so a press on one never lands on the picture. */
     private val SLOT_SCREEN_GAP = 12f
 
+    /** A cap or a stick: kept apart from another as circles (a d-pad by its box). */
+    private val roundCap: (PlacedControl) -> Boolean = { it.spec.shape == ControlShape.CIRCLE || it.spec.shape == ControlShape.STICK }
+
     /** A landscape layout with each side's small caps in one column (a `_col` twin, or a tall shell). */
     private fun SkinPlacement.columns() = spec.family == SkinFamily.GRIP && (spec.id.endsWith("_col") || spec.id.contains("_tall"))
 
@@ -322,29 +325,10 @@ class NxCarbonPackTest {
             val base = setOf("STICK", "DPAD", "CU", "CL", "CR", "CD", "A", "B", "L2", "L", "R", "START", "MENU")
             assertEquals(if (name in roomy) base else base + "STICK_SWAP", ids, name)
             fun c(id: String) = p.controls.first { it.spec.id == id }
-            fun box(pc: PlacedControl): FloatArray {
-                val r = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh
-                return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
-            }
-            fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            fun reach(pc: PlacedControl) = if (pc.spec.shape == ControlShape.STICK) pc.spec.r * 1.25f else pc.spec.r
-            fun round(a: PlacedControl, b: PlacedControl) = kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-            fun circle(pc: PlacedControl) = pc.spec.shape == ControlShape.CIRCLE || pc.spec.shape == ControlShape.STICK
-            val face = setOf("CU", "CL", "CR", "CD", "A", "B")   // round caps: kept apart as circles (the diamond's touch areas share edges)
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) {
-                        if (setOf(a.spec.id, b.spec.id) == setOf("A", "B")) assertTrue(round(a, b), "$name A B")
-                        continue
-                    }
-                    // round touch areas (the stick's, the caps') as circles: B / A sit on the diagonal by the stick and the switch cap
-                    assertTrue(if (circle(a) && circle(b)) round(a, b) else apart(box(a), box(b)), "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            // round touch areas (the stick's, the caps') as circles: B / A sit on the diagonal by the stick and the switch cap;
+            // the C buttons' and A / B's touch areas share edges, so only A and B are kept apart among them
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("CU", "CL", "CR", "CD", "A", "B"), round = roundCap, touchSlots = false)
+            assertTrue(kotlin.math.hypot(c("A").x - c("B").x, c("A").y - c("B").y) >= c("A").spec.r + c("B").spec.r - 1f, "$name A B")
             if (name in roomy) assertTrue(c("STICK").y < c("DPAD").y, "$name stick above the d-pad")
             // B and A apart: 8 dp between their edges
             assertTrue(kotlin.math.hypot(c("A").x - c("B").x, c("A").y - c("B").y) - c("A").spec.r - c("B").spec.r >= 8f * (if (tablet) 280 else 420) / 160f - 1f, "$name B A apart")
@@ -384,20 +368,7 @@ class NxCarbonPackTest {
             assertEquals(listOf("−", "+", "HOME"), listOf(c("SELECT"), c("START"), c("HOME")).map { it.spec.label }, name)
             assertTrue(c("CSTICK").spec.r > c("X").spec.capR, "$name the right stick's nub bigger than a face cap")
             if (name != "flip") assertTrue(c("SELECT").spec.labelH > 2 * c("MENU").spec.labelH && c("START").spec.labelH == c("SELECT").spec.labelH, "$name − + drawn larger than the words")
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                val face = setOf("A", "B", "X", "Y")
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    fun reach(pc: PlacedControl) = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                    fun box(pc: PlacedControl): FloatArray { val r = reach(pc); val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh; return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
-                    val round = a.spec.shape != ControlShape.RECT && b.spec.shape != ControlShape.RECT
-                    val ok = if (round) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-                        else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
-                    assertTrue(ok, "$name ${a.spec.id} ${b.spec.id}")
-                }
-            }
+            assertNoOverlaps(p, d.first, d.second, name, touchSlots = false, window = false)
         }
     }
 
@@ -449,19 +420,7 @@ class NxCarbonPackTest {
             assertEquals("KEYPAD", c("L").spec.label, name)
             if (p.columns() && p.spec.id.contains("_tall")) stacked(c("START"), c("L"), "$name KEYPAD under PAUSE / START")   // (the Fold cover: a row by MENU)
             else assertEquals(c("MENU").y, c("L").y, 1f, "$name KEYPAD beside MENU")
-            for (useStick in listOf(true, false)) {
-                val sc = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in sc.indices) for (j in i + 1 until sc.size) {
-                    val a = sc[i]; val b = sc[j]
-                    fun reach(pc: PlacedControl) = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                    fun box(pc: PlacedControl): FloatArray { val r = reach(pc); val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh; return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
-                    val round = a.spec.shape != ControlShape.RECT && b.spec.shape != ControlShape.RECT
-                    val ok = if (round) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-                        else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
-                    assertTrue(ok, "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in sc) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            assertNoOverlaps(p, d.first, d.second, name, face = emptySet(), touchSlots = false)
             if (name in roomy) {
                 assertTrue(c("STICK").y < c("DPAD").y, "$name the stick above the d-pad")
                 assertEquals(c("STICK").y, (c("A").y + c("B").y) / 2f, 1f, "$name the pair level with the stick")
@@ -510,25 +469,7 @@ class NxCarbonPackTest {
             val base = setOf("DPAD", "STICK", "A", "B", "X", "Y", "L", "R", "SELECT", "START", "MENU")
             assertEquals(if (name in roomy) base else base + "STICK_SWAP", ids, name)
             fun c(id: String) = p.controls.first { it.spec.id == id }
-            fun box(pc: PlacedControl): FloatArray {
-                val r = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh
-                return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
-            }
-            fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            fun reach(pc: PlacedControl) = if (pc.spec.shape == ControlShape.STICK) pc.spec.r * 1.25f else pc.spec.r
-            fun round(a: PlacedControl, b: PlacedControl) = kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-            fun circle(pc: PlacedControl) = pc.spec.shape == ControlShape.CIRCLE || pc.spec.shape == ControlShape.STICK
-            val face = setOf("A", "B", "X", "Y")
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    assertTrue(if (circle(a) && circle(b)) round(a, b) else apart(box(a), box(b)), "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("A", "B", "X", "Y"), round = roundCap, touchSlots = false)
             assertEquals(1, p.pieces.count { it.knob }, name)
             if (name in roomy) {   // the d-pad on top, the stick (smaller) close under it
                 assertTrue(c("DPAD").y < c("STICK").y, "$name d-pad above the stick")
@@ -615,20 +556,7 @@ class NxCarbonPackTest {
             for (i in 1 until row.size) { assertEquals(row[0].y, row[i].y, 1f, "$name bottom row"); assertTrue(row[i].x > row[i - 1].x, "$name bottom row order") }
             assertTrue(c("CSTICK").x > c("X").x && c("CSTICK").y < c("A").y, "$name the right stick nub up and right of △")
             assertTrue(c("STICK").spec.r > c("DPAD").spec.r, "$name the swapped stick full size")
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                val face = setOf("A", "B", "X", "Y")
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    fun reach(pc: PlacedControl) = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                    fun box(pc: PlacedControl): FloatArray { val r = reach(pc); val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh; return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
-                    val round = a.spec.shape != ControlShape.RECT && b.spec.shape != ControlShape.RECT
-                    val ok = if (round) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-                        else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
-                    assertTrue(ok, "$name ${a.spec.id} ${b.spec.id}")
-                }
-            }
+            assertNoOverlaps(p, d.first, d.second, name, touchSlots = false, window = false)
         }
     }
 
@@ -651,20 +579,7 @@ class NxCarbonPackTest {
             assertTrue(c("START").y < c("A").y && c("SELECT").x < c("A").x && c("B").y > c("A").y, "$name 1 top, 2 left, B bottom, A right")
             val row = (listOf("STICK_SWAP", "MENU", "HOME", "MOTION") + if (phone) listOf("L", "R") else emptyList()).map(::c)
             for (i in 1 until row.size) { assertEquals(row[0].y, row[i].y, 1f, "$name bottom row"); assertTrue(row[i].x > row[i - 1].x, "$name bottom row order") }
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                val face = setOf("A", "B", "START", "SELECT")
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    fun reach(pc: PlacedControl) = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                    fun box(pc: PlacedControl): FloatArray { val r = reach(pc); val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh; return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
-                    val round = a.spec.shape != ControlShape.RECT && b.spec.shape != ControlShape.RECT
-                    val ok = if (round) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-                        else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
-                    assertTrue(ok, "$name ${a.spec.id} ${b.spec.id}")
-                }
-            }
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("A", "B", "START", "SELECT"), touchSlots = false, window = false)
         }
     }
 
@@ -739,25 +654,7 @@ class NxCarbonPackTest {
             val base = setOf("STICK", "DPAD", "A", "B", "START", "SELECT", "L2", "Y", "X", "R2", "L", "R", "MENU", "HOME", "MOTION")
             assertEquals(if (name in roomy) base else base + "STICK_SWAP", ids, name)
             fun c(id: String) = p.controls.first { it.spec.id == id }
-            fun box(pc: PlacedControl): FloatArray {
-                val r = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh
-                return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
-            }
-            fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            fun reach(pc: PlacedControl) = if (pc.spec.shape == ControlShape.STICK) pc.spec.r * 1.25f else pc.spec.r
-            fun round(a: PlacedControl, b: PlacedControl) = kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-            fun circle(pc: PlacedControl) = pc.spec.shape == ControlShape.CIRCLE || pc.spec.shape == ControlShape.STICK
-            val face = setOf("A", "B", "START", "SELECT")
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    assertTrue(if (circle(a) && circle(b)) round(a, b) else apart(box(a), box(b)), "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("A", "B", "START", "SELECT"), round = roundCap, touchSlots = false)
             assertEquals(1, p.pieces.count { it.knob }, name)
             assertTrue(c("L2").x < c("Y").x && c("X").x < c("R2").x, "$name SHAKE N Z on the left, C SHAKE on the right")
             assertTrue(c("START").y < c("A").y && c("SELECT").x < c("A").x && c("B").y > c("A").y, "$name 1 top, 2 left, B bottom, A right")
@@ -795,25 +692,7 @@ class NxCarbonPackTest {
             val base = setOf("STICK", "DPAD", "A", "B", "X", "Y", "L", "L2", "R2", "R", "CSTICK", "SELECT", "START", "HOME", "MENU")
             assertEquals(if (name in roomy) base else base + "STICK_SWAP", ids, name)
             fun c(id: String) = p.controls.first { it.spec.id == id }
-            fun box(pc: PlacedControl): FloatArray {
-                val r = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh
-                return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
-            }
-            fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            fun reach(pc: PlacedControl) = if (pc.spec.shape == ControlShape.STICK) pc.spec.r * 1.25f else pc.spec.r
-            fun round(a: PlacedControl, b: PlacedControl) = kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-            fun circle(pc: PlacedControl) = pc.spec.shape == ControlShape.CIRCLE || pc.spec.shape == ControlShape.STICK
-            val face = setOf("A", "B", "X", "Y")
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    assertTrue(if (circle(a) && circle(b)) round(a, b) else apart(box(a), box(b)), "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("A", "B", "X", "Y"), round = roundCap, touchSlots = false)
             assertEquals(2, p.pieces.count { it.knob }, name)
             // (a column only on the tablet sideways: the Fold's and the Ultra's inner sideways keep them in a row under the stick)
             if (p.columns() && name == "tablet_land") stacked(c("MENU"), c("HOME"), "$name MENU over HOME")
@@ -854,25 +733,8 @@ class NxCarbonPackTest {
             val base = setOf("STICK", "DPAD", "A", "B", "X", "Y", "L2", "R2", "R", "CSTICK", "START", "MENU")
             assertEquals(if (name in roomy) base else base + "STICK_SWAP", ids, name)
             fun c(id: String) = p.controls.first { it.spec.id == id }
-            fun box(pc: PlacedControl): FloatArray {
-                val r = when (pc.spec.shape) { ControlShape.STICK -> pc.spec.r * 1.25f; ControlShape.RECT -> 0f; else -> pc.spec.r }
-                val hw = if (r > 0f) r else pc.spec.hw; val hh = if (r > 0f) r else pc.spec.hh
-                return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
-            }
-            fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            fun reach(pc: PlacedControl) = if (pc.spec.shape == ControlShape.STICK) pc.spec.r * 1.25f else pc.spec.r
-            fun round(a: PlacedControl, b: PlacedControl) = kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-            fun circle(pc: PlacedControl) = pc.spec.shape == ControlShape.CIRCLE || pc.spec.shape == ControlShape.STICK
-            val face = setOf("A", "B", "X", "Y")   // the diamond's caps share their edges (as on every layout)
-            for (useStick in listOf(true, false)) {
-                val cs = p.forStick(useStick).controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    val a = cs[i]; val b = cs[j]
-                    if (a.spec.id in face && b.spec.id in face) continue
-                    assertTrue(if (circle(a) && circle(b)) round(a, b) else apart(box(a), box(b)), "$name ${a.spec.id} ${b.spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            // the diamond's caps share their edges (as on every layout)
+            assertNoOverlaps(p, d.first, d.second, name, face = setOf("A", "B", "X", "Y"), round = roundCap, touchSlots = false)
             if (name in roomy) assertTrue(c("STICK").y < c("DPAD").y, "$name stick above the d-pad")
             assertTrue(c("R").x < c("R2").x || c("R").y < c("R2").y, "$name Z inside R or above it")
             assertEquals(2, p.pieces.count { it.knob }, name)
@@ -901,17 +763,9 @@ class NxCarbonPackTest {
                 return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh)
             }
             fun apart(a: FloatArray, b: FloatArray) = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]
-            for (useStick in listOf(true, false)) {
-                val shown = p.forStick(useStick)
-                if (name !in roomy) assertEquals(1, shown.controls.count { it.spec.id == "STICK" || it.spec.id == "DPAD" }, "$name $useStick")
-                val cs = shown.controls.filterNot { it.spec.id.startsWith("TOUCH_") }
-                val face = setOf("A", "B", "X", "Y")   // the diamond's caps share their edges (as on every layout)
-                for (i in cs.indices) for (j in i + 1 until cs.size) {
-                    if (cs[i].spec.id in face && cs[j].spec.id in face) continue
-                    assertTrue(apart(box(cs[i]), box(cs[j])), "$name ${cs[i].spec.id} ${cs[j].spec.id}")
-                }
-                for (x in cs) assertTrue(x.x >= 0f && x.x <= d.first && x.y >= 0f && x.y <= d.second, "$name ${x.spec.id} off the window")
-            }
+            if (name !in roomy) for (useStick in listOf(true, false)) assertEquals(1, p.forStick(useStick).controls.count { it.spec.id == "STICK" || it.spec.id == "DPAD" }, "$name $useStick")
+            // every pair by its box, round ones too; the diamond's caps share their edges (as on every layout)
+            assertNoOverlaps(p, d.first, d.second, name, round = { false }, touchSlots = false)
             if (name in roomy) assertTrue(c("STICK").y < c("DPAD").y, "$name stick above the d-pad")
             else {   // swapped: the stick where the d-pad is, its well and knob too (inward shift and all)
                 assertEquals(c("DPAD").x, c("STICK").x, 0.5f, "$name stick x")
@@ -1637,7 +1491,7 @@ class NxCarbonPackTest {
             val ids = listOf("L", "L2", "R2", "R")
             for (i in ids.indices) for (j in i + 1 until ids.size) assertTrue(apart(box(ids[i]), box(ids[j])), "$name ${ids[i]} ${ids[j]}")
             for (s in ids) for (c in listOf("DPAD", "A", "B", "X", "Y")) {
-                val o = p.controls.first { it.spec.id == c }; val r = if (c == "DPAD") o.spec.r else o.spec.r
+                val o = p.controls.first { it.spec.id == c }; val r = o.spec.r
                 assertTrue(apart(box(s), floatArrayOf(o.x - r, o.y - r, o.x + r, o.y + r)), "$name $s $c")
             }
         }
@@ -1733,21 +1587,18 @@ class NxCarbonPackTest {
             assertTrue(ds.spec.id.startsWith("grip_ds"), "$name ${ds.spec.id}")
             val dsIds = ds.controls.map { it.spec.id }
             assertTrue(dsIds.containsAll(listOf("MIC", "MENU", "TOUCH_1", "TOUCH_4", "DPAD", "A")) && "SWAP" !in dsIds, "$name $dsIds")
-            val stack = assertNotNull(ds.glass(GlassScreen.STACK), name).rect
-            println("$name ds glass $stack")
+            assertNotNull(ds.glass(GlassScreen.STACK), name)
             val gba = assertNotNull(place(name + "_gba", w, h, dpi = dpi, tablet = true, ds = false, picture = 240f to 160f), name)
             assertTrue(gba.spec.id.startsWith("grip_single"), "$name ${gba.spec.id}")
             assertNotNull(gba.glass(GlassScreen.PICTURE), name)
             val gbaIds = gba.controls.map { it.spec.id }
             assertTrue("TOUCH_1" in gbaIds && "MIC" !in gbaIds, "$name $gbaIds")
-            println("$name gba glass ${gba.glasses.single().rect}")
         }
         // phones sideways too (the Fold cover, the Flip, a 20:9 phone), a DS's screens stacked in the glass
         for ((name, w, h) in listOf(Triple("cover_land", 2520 - 100, 1080), Triple("flip_land", 2520, 1032), Triple("p20x9_land", 2400, 1080))) {
             val gba = assertNotNull(place(name + "_gba", w, h, ds = false, picture = 240f to 160f), name)
             assertTrue(gba.spec.id.startsWith("grip_single"), "$name ${gba.spec.id}")
-            val ds = assertNotNull(place(name + "_ds", w, h), name)
-            println("$name ds glass ${assertNotNull(ds.glass(GlassScreen.STACK), name).rect} gba ${gba.glasses.single().rect}")
+            assertNotNull(assertNotNull(place(name + "_ds", w, h), name).glass(GlassScreen.STACK), name)
         }
     }
 
@@ -1768,9 +1619,7 @@ class NxCarbonPackTest {
     private class RowPieces(val lRing: List<SkinPiece>, val rRing: List<SkinPiece>, val l: List<SkinPiece>, val r: List<SkinPiece>, val col: List<SkinPiece>)
 
     private fun rowPieces(p: SkinPlacement): RowPieces {
-        val spec = p.spec
-        fun held(a: PieceAnchor, ids: Set<String>) = p.pieces.filter { pc -> pc.piece >= 0 && spec.pieces[pc.piece].anchor == a && spec.pieces[pc.piece].glass == null &&
-            spec.controls.any { c -> c.id in ids && c.anchor == a && spec.pieces[pc.piece].let { s -> c.x >= s.x && c.x <= s.x + s.w * s.scale && c.y >= s.y && c.y <= s.y + s.h * s.scale } } }
+        fun held(a: PieceAnchor, ids: Set<String>) = piecesHolding(p, ids, a)
         return RowPieces(held(PieceAnchor.LEFT, setOf("DPAD")), held(PieceAnchor.RIGHT, setOf("X", "Y", "A", "B")), held(PieceAnchor.LEFT, setOf("L")),
             held(PieceAnchor.RIGHT, setOf("R")), held(PieceAnchor.RIGHT, setOf("START", "SELECT")))
     }
@@ -1864,7 +1713,7 @@ class NxCarbonPackTest {
             if (six) {
                 assertEquals(setOf("DPAD", "Y", "X", "A", "B", "L", "R", "SELECT", "START", "MENU"), c.keys.filterNot { it.startsWith("TOUCH_") }.toSet(), "${d.name} $v")
                 assertTrue(listOf("B", "L", "R").all { c.getValue(it).y < b.y }, "${d.name} X Y Z above")
-                assertEquals("MODE", c.getValue("SELECT").spec.label ?: "MODE", "${d.name} MODE")
+                assertEquals("MODE", c.getValue("SELECT").spec.label, "${d.name} MODE")
                 for (id in listOf("SELECT", "START", "MENU")) {
                     assertEquals(menu.getValue(id).x, c.getValue(id).x, 1f, "${d.name} $id x"); assertEquals(menu.getValue(id).y, c.getValue(id).y, 1f, "${d.name} $id y")
                 }

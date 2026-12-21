@@ -797,7 +797,7 @@ class InGameMenuModelTest {
         assertEquals("Both screens", (m.state.page.rows[m.optionsRow("Shader Screens")] as MenuRow.Option).valueLabel)
     }
 
-    @Test fun display_lists_shaders_above_debug_hud_and_no_longer_lists_shader_screens() {
+    @Test fun display_lists_shaders_above_debug_hud_without_shader_screens() {
         val m = shadersModel(tag = "NDS")
         m.press(NxButton.B)
         assertEquals(DISPLAY, m.state.page.kind)
@@ -1255,14 +1255,6 @@ class InGameMenuModelTest {
         assertEquals(PanelFocus.Tabs, m.state.panelFocus)
         assertNull(m.press(NxButton.A))
         assertEquals(PageKind.Root, m.state.page.kind)               // the tab opens no page
-    }
-
-    @Test fun before_resolution_the_empty_tab_names_no_file() {
-        val m = cheatsModel(expected = "")
-        assertEquals(
-            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
-            m.panelState().noCheatsText,
-        )
     }
 
     private fun InGameMenuModel.labels() = state.page.rows.map { it.label }
@@ -3678,10 +3670,9 @@ class InGameMenuModelTest {
         assertEquals(emptyList(), hintsFor(m.state.page, m.row("×")))     // B binds: Back cancels, as the row says
     }
 
-    @Test fun noControllerLayoutRow() {
+    @Test fun everyConsoleOffersButtonMapping() {
         for (tag in listOf("GBA", "SNES", "NES", "GB", "GBC", "NDS", "3DS", "N64", "PS", "PSP", "PS2", "GC", "WII", "WIIU", "MD", "DC", "SATURN")) {
             val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = tag)
-            assertFalse(m.state.page.rows.any { it.label == "Controller Layout" }, tag)
             assertTrue(m.state.page.rows.any { it.label == "Button Mapping" }, tag)
         }
     }

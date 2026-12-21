@@ -233,8 +233,7 @@ class SkinSeamTest {
         assertTrue(edge <= 32f * dp + 1f && inner <= 16f * dp + 1f && edge >= inner - 1f && inner >= 4f * dp - 1f, "$name edge $edge inner $inner")
         if (w > 1848) { assertEquals(32f * dp, edge, 1f, "$name edge"); assertEquals(16f * dp, inner, 1f, "$name inner") }
         val gaps = listOf(edge, inner)
-        fun held(a: PieceAnchor, ids: Set<String>) = p.pieces.filter { pc -> pc.piece >= 0 && spec.pieces[pc.piece].anchor == a && spec.pieces[pc.piece].glass == null &&
-            spec.controls.any { c -> c.id in ids && c.anchor == a && spec.pieces[pc.piece].let { s -> c.x >= s.x && c.x <= s.x + s.w * s.scale && c.y >= s.y && c.y <= s.y + s.h * s.scale } } }
+        fun held(a: PieceAnchor, ids: Set<String>) = piecesHolding(p, ids, a)
         val lRing = held(PieceAnchor.LEFT, setOf("DPAD", "STICK")); val rRing = held(PieceAnchor.RIGHT, setOf("X", "Y", "A", "B"))
         held(PieceAnchor.LEFT, setOf("L")).takeIf { it.isNotEmpty() }?.let { l ->
             assertEquals(lRing.minOf { it.dst.x } + 16f * dp, l.minOf { it.dst.x }, 2f, "$name L 16 dp in from the d-pad's box")
@@ -287,8 +286,7 @@ class SkinSeamTest {
             assertEquals(c.getValue("R").y, c.getValue("L").y, 1f, "$name L level with R")
             assertEquals((c.getValue("X").y + c.getValue("B").y) / 2f, c.getValue("STICK").y, 1f, "$name stick level with the face")
             // (the d-pad's size and place: the pack draws them)
-            fun ring(id: String) = c.getValue(id).let { k -> p.pieces.filter { it.piece >= 0 && p.spec.pieces[it.piece].glass == null &&
-                kotlin.math.abs(it.dst.x + it.dst.width / 2f - k.x) < 2f && kotlin.math.abs(it.dst.y + it.dst.height / 2f - k.y) < 2f }.maxOf { it.dst.width } }
+            fun ring(id: String) = c.getValue(id).let { k -> ringAt(p.pieces.filter { it.piece >= 0 && p.spec.pieces[it.piece].glass == null }.map { it.dst }, k.x, k.y, 2f).width }
             val s = c.getValue("STICK"); val d = c.getValue("DPAD")
             assertTrue(d.spec.r < s.spec.r, "$name d-pad smaller than the stick")
             // (the boxes' least gap to the bottom: 4 dp)
@@ -318,7 +316,7 @@ class SkinSeamTest {
     }
 
     @Test
-    fun theUltraUprightPuts3dsStartAndSelectInTheRowAndTheDpadNearerTheStick() {
+    fun theUltraUprightPuts3dsStartAndSelectInTheRow() {
         for (v in listOf(SkinVariant.N3DS, SkinVariant.N3DS_REGULAR)) for (hinge in listOf(null, 1252f)) {
             val name = "$v $hinge"
             val p = assertNotNull(SkinChoice.place(pack, 2256, 2504, 480, tablet = true, ds = true, hingeY = hinge, foldable = true, variant = v), name)
@@ -371,8 +369,7 @@ class SkinSeamTest {
                 assertEquals(m.x - gc.getValue("SELECT").x, gc.getValue("START").x - m.x, 1f, "${w}x$h evenly")
             }
             // TB on L's inner side, TA on R's, 8 dp apart, level with them
-            fun piece(id: String) = game.pieces.single { pc -> pc.piece >= 0 && game.spec.pieces[pc.piece].let { s -> s.glass == null &&
-                game.spec.controls.any { c -> c.id == id && c.anchor == s.anchor && c.x >= s.x && c.x <= s.x + s.w * s.scale && c.y >= s.y && c.y <= s.y + s.h * s.scale } } }.dst
+            fun piece(id: String) = piecesHolding(game, setOf(id)).single().dst
             val dp = dpi / 160f
             val l = piece("L"); val tb = piece("TURBO_B"); val r = piece("R"); val ta = piece("TURBO_A")
             assertEquals(8f * dp, tb.x - (l.x + l.width), 1.5f, "${w}x$h L TB"); assertEquals(l.y, tb.y, 1.5f, "${w}x$h TB level with L")
@@ -395,14 +392,12 @@ class SkinSeamTest {
             else for (id in listOf("DPAD", "X", "Y", "A", "B")) {
                 assertEquals(mc.getValue(id).x, gc.getValue(id).x, 1.5f, "${w}x$h ${game.spec.id} $id x"); assertEquals(mc.getValue(id).y, gc.getValue(id).y, 1.5f, "${w}x$h $id y")
             }
-            fun ringAt(x: Float, y: Float) = game.pieces.filter { pc -> pc.piece >= 0 && !pc.knob && game.spec.pieces[pc.piece].glass == null }.map { it.dst }
-                .filter { kotlin.math.abs(it.x + it.width / 2f - x) < 2f && kotlin.math.abs(it.y + it.height / 2f - y) < 2f }.maxBy { it.width }
-            fun ringOf(id: String) = ringAt(gc.getValue(id).x, gc.getValue(id).y)
-            fun piece(id: String) = game.pieces.filter { pc -> pc.piece >= 0 && game.spec.pieces[pc.piece].let { s -> s.glass == null &&
-                game.spec.controls.any { c -> c.id == id && c.anchor == s.anchor && c.x >= s.x && c.x <= s.x + s.w * s.scale && c.y >= s.y && c.y <= s.y + s.h * s.scale } } }.map { it.dst }
+            val rings = game.pieces.filter { pc -> pc.piece >= 0 && !pc.knob && game.spec.pieces[pc.piece].glass == null }.map { it.dst }
+            fun ringOf(id: String) = ringAt(rings, gc.getValue(id).x, gc.getValue(id).y, 2f)
+            fun piece(id: String) = piecesHolding(game, setOf(id)).map { it.dst }
             val dp = dpi / 160f
             val m = gc.getValue("MENU"); val start = gc.getValue("START")
-            val face = ringAt(gc.getValue("X").x, gc.getValue("Y").y)
+            val face = ringAt(rings, gc.getValue("X").x, gc.getValue("Y").y, 2f)
             val ring = if (fold) {
                 // the d-pad under the stick; MENU under START on the right, right of the bottom screen
                 val st = ringOf("STICK"); val pad = ringOf("DPAD")

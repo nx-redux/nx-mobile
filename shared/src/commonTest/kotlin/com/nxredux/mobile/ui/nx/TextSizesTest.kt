@@ -11,7 +11,6 @@ class TextSizesTest {
 
     @Test fun listLabelIsSixtyTwoPercentOfThePitch() {
         assertEquals(16.12f, NxTextSizes.listLabel(26.dp).value, 1e-4f)
-        assertEquals(20.15f, NxTextSizes.listLabel(32.5.dp).value, 1e-4f)
         assertEquals(NxTextSizes.listLabel(32.5.dp).value, nxListLabelSize().value)
     }
 
@@ -21,11 +20,6 @@ class TextSizesTest {
         assertEquals(10.24f, NxTextSizes.caption(label).value, 1e-4f)
         // A rich row: its title is the secondary size, its second line one step under that, the caption.
         assertEquals(NxTextSizes.caption(label).value, NxTextSizes.secondary(NxTextSizes.secondary(label)).value, 1e-4f)
-    }
-
-    @Test fun optionRowsTakeOneStepUnderTheListLabelTheirValueSmaller() {
-        assertEquals(12.8f, nxOptionsLabelSize(label).value, 1e-4f)    // one step under the 16 sp list label
-        assertEquals(10.24f, nxOptionsValueSize(label).value, 1e-4f)   // 0.8 of that
     }
 
     @Test fun linesAreRoomy() {

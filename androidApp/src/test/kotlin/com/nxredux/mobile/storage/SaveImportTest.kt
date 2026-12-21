@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.IndexedGame
 import com.nxredux.mobile.library.IndexedSystem
 import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.writeFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,8 +21,7 @@ class SaveImportTest {
     @get:Rule val tmp = TemporaryFolder()
     private val t0 = 1_700_000_000_000L
 
-    private fun file(root: File, path: String, text: String, mtime: Long = t0) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(mtime) }
+    private fun file(root: File, path: String, text: String, mtime: Long = t0) = writeFile(root, path, text, mtime)
 
     private fun zipOf(vararg entries: Triple<String, String, Long>): ByteArray {
         val out = ByteArrayOutputStream()
@@ -125,7 +125,8 @@ class SaveImportTest {
         val big = ByteArray(20 * 1024 * 1024).also { java.util.Random(7).nextBytes(it) }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("Saves/PS/Big.mcd").apply { time = t0 }); z.write(big); z.closeEntry() }
-        val summary = SaveImporter(sd).run(ZipImportFiles { ByteArrayInputStream(out.toByteArray()) })
+        val zip = out.toByteArray()
+        val summary = SaveImporter(sd).run(ZipImportFiles { ByteArrayInputStream(zip) })
         assertEquals(1, summary.saves)
         assertTrue(big.contentEquals(File(sd, "Saves/PS/Big.mcd").readBytes()))
     }
@@ -421,8 +422,7 @@ class SaveImportTest {
     private val raw = ByteArray(4096) { (it % 11).toByte() }
     private val states = ".userdata/shared/MGBA-mgba"
 
-    private fun bytes(root: File, path: String, data: ByteArray, mtime: Long = t0) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeBytes(data); setLastModified(mtime) }
+    private fun bytes(root: File, path: String, data: ByteArray, mtime: Long = t0) = writeFile(root, path, data, mtime)
 
     private fun importRa(src: File, sd: File, naming: SaveNaming = ra) =
         SaveImporter(sd, now = { t0 }, naming = naming, matcher = SaveMatcher(library)).run(DirImportFiles(src))

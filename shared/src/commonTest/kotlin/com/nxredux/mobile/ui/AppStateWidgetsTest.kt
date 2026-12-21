@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.kids.FlagSeen
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.kids.KidsFlag
@@ -28,17 +29,8 @@ import kotlin.test.assertTrue
 /** The Widgets page in the main menu's loop: off by default, first in the row when on, never the start page. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateWidgetsTest {
-    private class MemorySettings : WidgetsTestSettings() {
-        override var kidsEnabled = false
-        override var kidsSchedule: String? = null   // the default: Mon–Thu locked, Fri–Sun 9:00–20:00
-        override var kidsAllowedApps: Set<String> = emptySet()
-        override var kidsUnlockUntil = 0L
-        override var kidsFlagHome: String? = "Home"
-        private var pin: String? = "123456"
-        override fun setKidsPin(pin: String) { this.pin = pin }
-        override fun kidsPinMatches(pin: String) = pin == this.pin
-        override val kidsPinSet get() = pin != null
-        override fun clearKidsPin() { pin = null }
+    private class MemorySettings : KidsMemorySettings(kidsEnabled = false, kidsFlagHome = "Home", pin = "123456") {
+        override var showGamesTab = true
     }
 
     private class Flag : KidsFlag {

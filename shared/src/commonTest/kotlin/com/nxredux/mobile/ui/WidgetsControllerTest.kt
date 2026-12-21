@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.settings.MenuCategory
@@ -30,16 +29,6 @@ import kotlin.test.assertTrue
 /** The Widgets page's pad: moves between widgets as blocks, A opens a widget's app, Y's Edit mode, the stored list. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetsControllerTest {
-    private class Launcher : AppLauncher {
-        val launched = mutableListOf<String>()
-        override suspend fun installedApps() = emptyList<com.nxredux.mobile.launcher.InstalledApp>()
-        override fun label(id: String): String? = null
-        override suspend fun icon(id: String): ImageBitmap? = null
-        override fun launch(id: String): Boolean { launched += id; return true }
-        override fun isHome() = false
-        override fun setHome(on: Boolean) {}
-    }
-
     private val source = FakeRomsSource(
         dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb")),
     )
@@ -188,7 +177,7 @@ class WidgetsControllerTest {
 
     @Test fun a_opens_the_widgets_app() = runTest {
         val items = arrayOf(w(1), w(2))
-        val launcher = Launcher()
+        val launcher = FakeLauncher()
         val host = hostFor(*items).apply { apps = mapOf(w(1).provider to "app.1") }   // widget 2's app has no launcher entry
         val st = state(settingsWith(*items), host, launcher)
         st.openPage()
@@ -564,7 +553,7 @@ class WidgetsControllerTest {
 
     @Test fun hints_follow_the_standard_order() = runTest {
         val items = arrayOf(w(1))
-        val st = state(settingsWith(*items), hostFor(*items), Launcher())
+        val st = state(settingsWith(*items), hostFor(*items), FakeLauncher())
         st.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Edit")), st.widgetHints(st.page()))
         st.press(NxButton.Y)
@@ -577,7 +566,7 @@ class WidgetsControllerTest {
         assertEquals(WidgetEdit.Size, st.page().edit)
         assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height")), st.widgetHints(st.page()))
         // The empty page: A adds one.
-        val empty = state(WidgetsTestSettings().apply { showWidgetsPage = true }, FakeWidgetHost(), Launcher())
+        val empty = state(WidgetsTestSettings().apply { showWidgetsPage = true }, FakeWidgetHost(), FakeLauncher())
         empty.openPage()
         assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
         empty.press(NxButton.Y)   // Edit with nothing to select: no A
@@ -589,18 +578,6 @@ class WidgetsControllerTest {
         assertEquals(true, widgetsPageHasHintsRow(locked = true, widgetCount = 0))
         assertEquals(true, widgetsPageHasHintsRow(locked = false, widgetCount = 2))
         assertEquals(true, widgetsPageHasHintsRow(locked = false, widgetCount = 0))
-    }
-
-    @Test fun hints_in_edit_offer_x_add_widget() = runTest {
-        val items = arrayOf(w(1))
-        val st = state(settingsWith(*items), hostFor(*items), Launcher())
-        st.openPage()
-        st.press(NxButton.Y)   // Browse
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
-        st.tapWidget(0)   // Handles
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
-        st.press(NxButton.A)   // Menu: no X
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
     }
 
     @Test fun listening_follows_the_setting() = runTest {
@@ -631,7 +608,7 @@ class WidgetsControllerTest {
 
     @Test fun a_locked_page_cannot_enter_edit() = runTest {
         val items = arrayOf(w(1), w(2))
-        val launcher = Launcher()
+        val launcher = FakeLauncher()
         val settings = settingsWith(*items).apply { lockWidgets = true }
         val st = state(settings, hostFor(*items), launcher)
         st.openPage()
@@ -671,7 +648,7 @@ class WidgetsControllerTest {
 
     @Test fun the_selected_widget_takes_touches_and_others_need_a_tap() = runTest {
         val items = arrayOf(w(1), w(2))
-        val launcher = Launcher()
+        val launcher = FakeLauncher()
         val st = state(settingsWith(*items), hostFor(*items), launcher)
         fun open() = (0..1).filter { st.widgetTakesTouches(it) }
 

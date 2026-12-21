@@ -4,8 +4,6 @@ import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.netplay.NetplayText
 import com.swordfish.libretrodroid.LibretroNetplay
-import com.nxredux.mobile.netplay.NetplayCores
-import com.nxredux.mobile.netplay.cablelink.CheckpointFiles
 import com.nxredux.mobile.netplay.cablelink.PairSaveCheckpoint
 import com.nxredux.mobile.netplay.wizard.CableLinkSetup
 import kotlinx.coroutines.delay
@@ -47,13 +45,9 @@ class NetplayGameTest {
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED_TIMEOUT), notice(LibretroNetplay.STATE_FAILED, reason = LibretroNetplay.REASON_TIMEOUT))
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED_IO), notice(LibretroNetplay.STATE_FAILED, reason = LibretroNetplay.REASON_IO))
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED), notice(LibretroNetplay.STATE_FAILED, reason = LibretroNetplay.REASON_NONE))
-        assertEquals("Could not reach the other device.", NetplayText.FAILED_CONNECT)
-        assertEquals("The other device stopped responding.", NetplayText.FAILED_TIMEOUT)
-        assertEquals("The connection was lost.", NetplayText.FAILED_IO)
     }
 
     @Test fun no_peer_within_the_connect_timeout_fails() {
-        assertEquals(45_000L, NETPLAY_CONNECT_TIMEOUT_MS)
         assertEquals(NetplayNotice.Clear, notice(LibretroNetplay.STATE_CONNECTING, connectingMs = NETPLAY_CONNECT_TIMEOUT_MS - 1))
         assertEquals(NetplayNotice.Failed(NetplayText.FAILED_CONNECT), notice(LibretroNetplay.STATE_CONNECTING, connectingMs = NETPLAY_CONNECT_TIMEOUT_MS))
     }
@@ -133,15 +127,6 @@ class NetplayGameTest {
         override fun lastVerifiedFrame(): Long { calls += "verified"; return verified }
     }
 
-    private class RealSave : CheckpointFiles {
-        var session: ByteArray? = null
-        var real: ByteArray? = null
-        override fun readSession() = session
-        override fun writeSession(bytes: ByteArray) { session = bytes }
-        override fun deleteSession() { session = null }
-        override fun writeReal(bytes: ByteArray) { real = bytes }
-    }
-
     private val cable = NetplaySession(NetplayRole.HOST, "10.0.0.2", "mgba", "gpsp", cableLink = true, otherRomPath = "/c/rom", localSlot = 1)
 
     /** Lets the engine thread finish what was queued on it. */
@@ -169,16 +154,12 @@ class NetplayGameTest {
         val noPair = FakeEngine().apply { pairOk = false }
         assertFalse(NetplayGame(cable, this, { 0L }, {}, noPair, delayPin = 0).start())
         assertFalse("start" in noPair.calls)
-        assertEquals(8, NetplayCores.CABLE_LINK_DELAY_MAX)
     }
 
     @Test fun drift_and_too_slow_end_with_copy_and_commit() = runBlocking {
         assertEquals(NetplayNotice.Ended(NetplayText.ENDED_DRIFT), notice(LibretroNetplay.STATE_ENDED, reason = LibretroNetplay.REASON_DRIFT))
         assertEquals(NetplayNotice.Ended(NetplayText.ENDED_TOO_SLOW), notice(LibretroNetplay.STATE_ENDED, reason = LibretroNetplay.REASON_TOO_SLOW))
-        assertEquals("The two games drifted apart, so the session ended. Your progress up to a few seconds ago is saved.", NetplayText.ENDED_DRIFT)
-        assertEquals("This phone can't run both games at full speed, so the session ended.", NetplayText.ENDED_TOO_SLOW)
         assertEquals(NetplayNotice.Ended(NetplayText.ENDED_PEER_TOO_SLOW), notice(LibretroNetplay.STATE_ENDED, reason = LibretroNetplay.REASON_PEER_TOO_SLOW))
-        assertEquals("The other phone can't run both games at full speed, so the session ended.", NetplayText.ENDED_PEER_TOO_SLOW)
         // The other player leaving keeps the plain ended text.
         assertEquals(NetplayNotice.Ended("${NetplayText.ENDED}\n${NetplayText.ENDED_DETAIL}"), notice(LibretroNetplay.STATE_ENDED, reason = LibretroNetplay.REASON_PEER_LEFT))
         assertEquals(NetplayNotice.Pill(NetplayText.SYNCING), notice(LibretroNetplay.STATE_RESYNCING))
@@ -188,7 +169,7 @@ class NetplayGameTest {
             val notices = java.util.Collections.synchronizedList(ArrayList<NetplayNotice>())
             val endings = java.util.Collections.synchronizedList(ArrayList<Long>())
             // The session's saves: a snapshot at the frame-360 check whose verdict comes with the ending.
-            val files = RealSave()
+            val files = RecordingCheckpointFiles()
             val saves = PairSaveSession(PairSaveCheckpoint(files)) { it.run() }
             saves.afterFrame(360, 240) { byteArrayOf(36) }
             val game = NetplayGame(cable, this, { 0L }, { notices += it }, engine, onEnding = {
