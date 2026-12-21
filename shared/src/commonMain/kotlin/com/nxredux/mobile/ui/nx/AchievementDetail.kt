@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,11 +46,11 @@ internal fun achievementBadgeSize(available: Dp, textHeight: Dp): Dp =
  * muted, then its type as a small pill. Sizes are the shared roles of the list label of the space it
  * gets: the name a headline, the description and the info lines the secondary size. The text keeps its size and the
  * badge takes the height left (up to [AchievementBadgeMax]), so the page fits without scrolling; it only scrolls where
- * even the smallest badge does not fit. Shared by the game list's Details panel and the Tools achievement browser
- * (page and pane).
+ * even the smallest badge does not fit, by [scroll] (a host with a pad steps it by UP and DOWN). Shared by the game
+ * list's Details panel and the Tools achievement browser (page and pane).
  */
 @Composable
-fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier) {
+internal fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier, scroll: StepScroll = rememberStepScroll()) {
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val bounded = maxHeight.value.isFinite()
@@ -79,9 +77,8 @@ fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modi
                 NxCountPill(it.label, lit = false, fontSize = body * 0.85f)
             }
         }
-        val scroll = rememberScrollState()
         // A long description fades where more scrolls in (the lists' cue).
-        Box(Modifier.fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().nxStepScroll(scroll).padding(horizontal = 28.dp, vertical = padV), contentAlignment = Alignment.Center) {
             Layout(
                 content = {
                     NxBadge(badgePath, AchievementBadgeMax, corner = 12.dp)

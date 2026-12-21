@@ -7872,6 +7872,22 @@ class AppStateTest {
         seen.cancel()
     }
 
+    // One achievement in full is read too: UP and DOWN scroll a long one, and B still returns to the row it was opened from.
+    @Test fun up_and_down_on_an_achievement_scroll_it() = runTest {
+        val state = raBrowser()
+        state.openSelected(); state.openSelected(); state.openSelected()                  // Achievements → Game Boy Advance → Alpha
+        state.onButton(NxButton.DOWN); state.openSelected()
+        val page = assertIs<Screen.RaAchievement>(state.screen.value)
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.raReadScroll.collect { steps += it } }
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.UP); state.onButton(NxButton.A)
+        assertEquals(listOf(1, -1), steps)
+        assertEquals(page, state.screen.value)
+        state.onButton(NxButton.B)
+        assertIs<Screen.RaGame>(state.screen.value); assertEquals(1, state.selection.value.index)
+        seen.cancel()
+    }
+
     @Test fun tools_lists_retroachievements_by_name_and_opens_its_page() = runTest {
         val (state, _) = stateWithAchievements()
         state.openTools()

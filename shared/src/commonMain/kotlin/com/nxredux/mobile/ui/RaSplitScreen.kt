@@ -100,7 +100,7 @@ internal fun RaLevelPage(state: AppState, s: Screen, selection: State<ListSelect
         is Screen.RaConsoles -> WithIndex(selection) { RaConsolesScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, split = split) }
         is Screen.RaGames -> WithIndex(selection) { RaGamesScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, split = split) }
         is Screen.RaGame -> c?.let { WithIndex(selection) { RaGameScreen(s, c, it, state::select, { state.openSelected() }, onHint = state::onButton, split = split) } } ?: Box(Modifier.fillMaxSize())
-        is Screen.RaAchievement -> c?.let { RaAchievementScreen(s, c, onHint = state::onButton, split = split) } ?: Box(Modifier.fillMaxSize())
+        is Screen.RaAchievement -> c?.let { RaAchievementScreen(s, c, onHint = state::onButton, split = split, scrollSteps = state.raReadScroll) } ?: Box(Modifier.fillMaxSize())
         Screen.RaProfile -> RaProfileScreen(state, onHint = state::onButton, split = split)
         is Screen.RaSettings -> {
             val truncated by state.settingInfoTruncated.collectAsState()   // the selected row's cut-off line: its X Info hint
