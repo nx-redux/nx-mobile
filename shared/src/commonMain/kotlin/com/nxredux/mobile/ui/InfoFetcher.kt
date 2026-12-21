@@ -37,9 +37,9 @@ class InfoFetcher(
     /** ScreenScraper's info-only lookup; null: not asked (a run started meanwhile or ScreenScraper off). May throw [SourceStop] or a pause. */
     private val lookup: suspend (LibraryGameRef) -> InfoResult?,
     /** The game lacks relevant art for the active layout's chains. */
-    private val wantsArt: (LibraryGameRef, List<ArtChain>?) -> Boolean = { _, _ -> false },
+    private val wantsArt: (LibraryGameRef, List<ArtChain>) -> Boolean = { _, _ -> false },
     /** The quiet single-game art run, storing any info its lookup brings. May throw [SourceStop] or a pause, as [lookup]. */
-    private val fetchArt: suspend (LibraryGameRef, List<ArtChain>?) -> QuietArt = { _, _ -> QuietArt.NOT_WANTED },
+    private val fetchArt: suspend (LibraryGameRef, List<ArtChain>) -> QuietArt = { _, _ -> QuietArt.NOT_WANTED },
     private val enabled: () -> Boolean,
     private val runActive: () -> Boolean,
     /** ScreenScraper's last quota read and when (epoch millis); null when none was read. */
@@ -54,7 +54,7 @@ class InfoFetcher(
         const val RETRY_MS = 5 * 60_000L
     }
 
-    private data class QueuedGame(val ref: LibraryGameRef, val chains: List<ArtChain>?)
+    private data class QueuedGame(val ref: LibraryGameRef, val chains: List<ArtChain>)
 
     private val _fetched = MutableSharedFlow<String>(extraBufferCapacity = 16)
     /** The game path whose info was just stored. */
@@ -65,21 +65,21 @@ class InfoFetcher(
     private var worker: Job? = null
     private val queue = ArrayDeque<QueuedGame>()
     private val queuedPaths = HashSet<String>()
-    private var inFlightKey: Pair<String, List<ArtChain>?>? = null
+    private var inFlightKey: Pair<String, List<ArtChain>>? = null
     private var stoppedUntil = Long.MIN_VALUE
     /** Found but not storable (a library folder that can't be written): not asked again this process. */
     private val unstorable = HashSet<String>()
     /** The (gamePath, chains) pairs whose art run finished, or was not wanted, this process. */
-    private val artTried = HashSet<Pair<String, List<ArtChain>?>>()
+    private val artTried = HashSet<Pair<String, List<ArtChain>>>()
 
     /** True when [gamePath] is currently in flight or waiting in the prefetch queue. */
     internal fun isQueued(gamePath: String): Boolean = inFlightKey?.first == gamePath || gamePath in queuedPaths
 
     /**
      * The game now highlighted (or null for none), its nearest [neighbors] (ordered nearest-first, queued after [ref]
-     * once the highlight rests for [restMs]), and the active layout's [chains] (null: legacy default).
+     * once the highlight rests for [restMs]), and the active layout's [chains].
      */
-    fun follow(ref: LibraryGameRef?, neighbors: List<LibraryGameRef> = emptyList(), chains: List<ArtChain>? = null) {
+    fun follow(ref: LibraryGameRef?, neighbors: List<LibraryGameRef> = emptyList(), chains: List<ArtChain> = emptyList()) {
         resting?.cancel(); resting = null
         followed = ref?.gamePath
         if (ref == null || !enabled()) {
@@ -102,7 +102,7 @@ class InfoFetcher(
      * Replaces any unstarted items from an earlier focus with [selected] followed by [neighbors], deduplicating within
      * the batch and skipping any (gamePath, chains) currently in flight so no game is fetched twice.
      */
-    private fun enqueueBatch(selected: LibraryGameRef, neighbors: List<LibraryGameRef>, chains: List<ArtChain>?) {
+    private fun enqueueBatch(selected: LibraryGameRef, neighbors: List<LibraryGameRef>, chains: List<ArtChain>) {
         val batch = ArrayList<QueuedGame>(1 + neighbors.size)
         val seen = HashSet<String>()
         fun add(r: LibraryGameRef) {

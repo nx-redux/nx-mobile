@@ -2040,6 +2040,8 @@ class ArtworkControllerTest {
         assertFalse(rig.host.applied.last { it.first == tetris.gamePath }.second.heroShot)
     }
 
+    private val shotChain = listOf(ArtChain(listOf(ArtSlot.SCREENSHOT)))
+
     /** A jeuInfos answer (game id 42) with a synopsis and the given media. */
     private fun withInfo(vararg media: Pair<String, String>) = Scrape.json(
         """{"response":{"jeu":{"id":"42","synopsis":[{"langue":"en","text":"Blocks fall."}],""" +
@@ -2052,9 +2054,9 @@ class ArtworkControllerTest {
         rig.http.on("romnom=Tetris.gb", withInfo("ss" to "https://m/s.png", "box-2D" to "https://m/b.png"))
         rig.http.on("https://m/", OK_PNG)
         val before = rig.controller.state.value
-        assertTrue(rig.controller.wantsArt(boxOnly))
-        assertFalse(rig.controller.wantsArt(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART)))
-        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(boxOnly))
+        assertTrue(rig.controller.wantsArt(boxOnly, shotChain))
+        assertFalse(rig.controller.wantsArt(Scrape.homeGame("Tetris.gb", have = Scrape.HAS_ART).copy(art = ArtRefs(boxart = "b", screenshot = "s")), shotChain))
+        assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(boxOnly, shotChain))
         assertEquals(1, rig.http.count("jeuInfos"))
         assertEquals(0, rig.http.count("ssuserInfos"))   // no job start: no quota read beside the lookup
         assertEquals(1, rig.http.count("https://m/s.png"))
@@ -2072,26 +2074,26 @@ class ArtworkControllerTest {
         for ((answer, note) in listOf(HttpResult(430, null) to ScreenScraperSource.DAILY_LIMIT, HttpResult(503, null) to ScreenScraperSource.UNAVAILABLE)) {
             val rig = Rig(this, listOf(tetris))
             rig.http.on("romnom=Tetris.gb", answer)
-            val e = assertFailsWith<SourceStop> { rig.controller.fetchArtQuietly(tetris) }
+            val e = assertFailsWith<SourceStop> { rig.controller.fetchArtQuietly(tetris, shotChain) }
             assertEquals(note, e.note)
             assertEquals(ScrapeState(), rig.controller.state.value)
         }
         val offline = Rig(this, listOf(tetris))
         offline.http.on("romnom=Tetris.gb", HttpResult(-1, null))
-        assertEquals(ScrapeEngine.NO_CONNECTION, assertFailsWith<JobPause> { offline.controller.fetchArtQuietly(tetris) }.reason)
+        assertEquals(ScrapeEngine.NO_CONNECTION, assertFailsWith<JobPause> { offline.controller.fetchArtQuietly(tetris, shotChain) }.reason)
     }
 
     @Test fun a_browse_fetch_is_not_made_for_a_game_no_source_fetches_or_while_a_job_runs() = runTest {
         val loose = Scrape.homeGame("Loose.gb", tag = "", dir = "Roms")
         val rig = Rig(this, listOf(loose, tetris, zelda))
-        assertFalse(rig.controller.wantsArt(loose))
-        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(loose))
+        assertFalse(rig.controller.wantsArt(loose, shotChain))
+        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(loose, shotChain))
         rig.answerAll()
         rig.http.latency = 1_000
         rig.controller.fetchMissing()
         advanceTimeBy(500)
         assertTrue(rig.controller.busy)
-        assertEquals(QuietArt.BUSY, rig.controller.fetchArtQuietly(zelda))
+        assertEquals(QuietArt.BUSY, rig.controller.fetchArtQuietly(zelda, shotChain))
         advanceUntilIdle()
         assertEquals(1, rig.http.count("romnom=Zelda.gb"))   // the job's own
         assertEquals(0, rig.http.count("romnom=Loose.gb"))
@@ -2105,7 +2107,7 @@ class ArtworkControllerTest {
         rig.http.latency = 1_000
         val user = launch { rig.controller.fetchGame(tetris.gamePath) }
         advanceTimeBy(500)   // the user's lookup is in flight
-        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris))
+        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris, shotChain))
         user.join()
         assertEquals(1, rig.http.count("jeuInfos"))
         assertEquals(1, rig.http.count("https://m/s.png"))
@@ -2114,7 +2116,7 @@ class ArtworkControllerTest {
     @Test fun a_hidden_game_is_not_wanted_by_a_browse_fetch() = runTest {
         val rig = Rig(this, emptyList())
         rig.host.hidden = listOf(tetris)
-        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris))
+        assertEquals(QuietArt.NOT_WANTED, rig.controller.fetchArtQuietly(tetris, shotChain))
         assertEquals(0, rig.http.count("jeuInfos"))
     }
 

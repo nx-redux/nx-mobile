@@ -211,7 +211,7 @@ internal class TopScreenController(
             DualMenu.browseNeighbors(currentScreen, index, radius = BROWSE_NEIGHBOR_RADIUS, mostPlayed = mostPlayed) { infoRef(it) != null }
                 .mapNotNull(::infoRef)
         } else emptyList()
-        host.infoFetcher()?.follow(ref, neighbors, chains)
+        host.infoFetcher()?.follow(ref, neighbors, chains.orEmpty())
         if (ref == null || path == null || path in _gameMeta.value) return
         scope.launch { host.gameInfoStore()?.read(ref)?.let { keepGameMeta(path, it) } }
     }
