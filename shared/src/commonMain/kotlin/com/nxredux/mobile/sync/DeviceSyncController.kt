@@ -478,6 +478,7 @@ class DeviceSyncController(
                     planned { saves.fold(received, home) }.takeIf { platform.applySaveFold(it) }
                 } ?: return DeviceSyncPage.Failed(link, DeviceSyncText.stepError(SyncStep.RECEIVE_SAVES))
                 if (fold.skipped > 0) notes += DeviceSyncText.savesSkipped(fold.skipped)
+                if (fold.empty > 0) notes += DeviceSyncText.savesEmpty(fold.empty)
             }
         } finally {
             if (saves != null) withContext(NonCancellable) {

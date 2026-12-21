@@ -95,6 +95,23 @@ class SyncSavesRsyncTest {
         assertFalse(send.exists() || recv.exists())
     }
 
+    @Test fun an_empty_handheld_save_leaves_the_phones_copies() {
+        val s = serve()
+        write(s.saves, "MGBA/Emerald.gba.sav", "", t3)
+        val phone = tmp.newFolder("phone")
+        val saves = File(phone, "Saves")
+        write(saves, "GBA/Emerald.srm", "MID", t2)
+        write(saves, "GBA/Emerald.sav", "OLD", t1)
+        val send = File(phone, "work/saves-send")
+        val recv = File(phone, "work/saves-recv")
+        val files = SyncSaveFiles(saves, send, recv)
+        val run = sync(s, files, saves, send, recv, mapOf(mgba to setOf("Emerald.gba")))
+
+        assertEquals(FoldPlan(emptyList(), emptyList(), 0, empty = 1), run.fold)
+        assertEquals("MID", File(saves, "GBA/Emerald.srm").readText())
+        assertEquals("OLD", File(saves, "GBA/Emerald.sav").readText())
+    }
+
     @Test fun an_older_phone_save_does_not_replace_the_handhelds() {
         val s = serve()
         write(s.saves, "GBA/Emerald.srm", "HANDHELD", t3)
@@ -186,7 +203,7 @@ class SyncSavesRsyncTest {
         write(saves, "GBA/Ruby.srm.part", "CUT", t1)
         write(saves, "GBA/._Emerald.srm", "MAC", t1)
         val files = SyncSaveFiles(saves, File(phone, "send"), File(phone, "recv"))
-        assertEquals(listOf("GBA/Emerald.srm"), files.listSaves().map { it.path })
+        assertEquals(listOf(SaveFile("GBA/Emerald.srm", t1, size = 2)), files.listSaves())
     }
 
     @Test fun per_device_files_neither_reach_the_handheld_nor_fold_back() {

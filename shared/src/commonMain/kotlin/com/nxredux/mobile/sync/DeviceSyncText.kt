@@ -73,6 +73,9 @@ object DeviceSyncText {
     /** Done note: saves in the handheld's shared `Saves/GPGX` that no single phone console claims. */
     fun savesSkipped(n: Int) =
         "$n Sega ${if (n == 1) "save was" else "saves were"} left on the handheld: the game is in more than one console's GPGX folder, or in none."
+    /** Done note: handheld saves that are empty files, left there instead of replacing this phone's. */
+    fun savesEmpty(n: Int) =
+        "$n empty ${if (n == 1) "save" else "saves"} on the handheld ${if (n == 1) "was" else "were"} not copied: this phone's ${if (n == 1) "save is" else "saves are"} kept."
     fun onlyOneSide(tags: List<String>) = "Only on one device, not synced: ${tags.joinToString(", ")}."
     fun step(step: SyncStep, total: Int = 4, console: String? = null) = "${step.number}/$total ${step.label}" + (console?.let { ": $it" } ?: "")
     fun files(done: Int, total: Int) = "$done/$total files"

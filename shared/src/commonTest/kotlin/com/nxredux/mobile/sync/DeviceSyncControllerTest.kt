@@ -1787,6 +1787,19 @@ class DeviceSyncControllerTest {
         assertEquals(1, p.folds.single().skipped)
     }
 
+    @Test fun an_empty_handheld_save_is_left_and_adds_a_done_note() = runTest {
+        val p = FakeSyncPlatform().apply {
+            remoteListing = 0 to listOf(dir(gbaHandheld))
+            remoteFolders[gbaHandheld] = 0 to listOf(dir("."), file("Emerald.gba"))
+            homeSaves = listOf(SaveFile("GBA/Emerald.srm", 1_000_000L))
+            receivedSaves = listOf(SaveFile("MGBA/Emerald.gba.sav", 9_000_000L, size = 0))
+        }
+        val c = romClient(p, toggle = false)
+        val done = assertIs<DeviceSyncPage.Done>(c.page.value)
+        assertEquals(DeviceSyncText.savesEmpty(1), done.notes.last())
+        assertEquals(FoldPlan(emptyList(), emptyList(), 0, empty = 1), p.folds.single())
+    }
+
     @Test fun staging_is_cleared_when_step_4_fails() = runTest {
         val p = FakeSyncPlatform().apply { steps[SyncStep.RECEIVE_SAVES] = emptyList<String>() to 12 }
         val c = romClient(p, toggle = false)
