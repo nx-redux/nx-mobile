@@ -6,7 +6,6 @@ import com.nxredux.mobile.cheats.CheatEntry
 import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.layout.ScreenClass
-import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.options.OptionGroup
 import com.nxredux.mobile.options.CoreOption
 import com.nxredux.mobile.options.CoreOptionFilter
@@ -48,9 +47,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             get() = this@InGameMenuModel.state
             set(value) { this@InGameMenuModel.state = value }
         override val frontendTag: String get() = settings.frontendTag
-        override val quitSaves: Boolean get() = this@InGameMenuModel.quitSaves
-        override val sessionLocked: Boolean get() = this@InGameMenuModel.sessionLocked
-        override val downloadPlayClient: Boolean get() = this@InGameMenuModel.downloadPlayClient
+        override val quitSaves: Boolean get() = session.quitSaves
+        override val sessionLocked: Boolean get() = session.sessionLocked
+        override val downloadPlayClient: Boolean get() = session.downloadPlayClient
         override val panelBeside: Boolean get() = this@InGameMenuModel.panelBeside
         override val inPanel: Boolean get() = this@InGameMenuModel.inPanel
         override fun push(page: MenuPage) = this@InGameMenuModel.push(page)
@@ -58,37 +57,18 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         override fun rebuilt(old: MenuPage, new: MenuPage): MenuPage = this@InGameMenuModel.rebuilt(old, new)
         override fun message(title: String, text: String): MenuPage = this@InGameMenuModel.message(title, text)
         override fun refreshRoot() = this@InGameMenuModel.refreshRoot()
-        override fun askReset() = this@InGameMenuModel.askReset()
+        override fun askReset() = session.askReset()
         override fun adjustable(): Boolean = bindings.adjustable()
         override fun fixPanel() = panel.fixPanel()
     }
 
+    private val session = InGameMenuSession(core, gameTitle)
     private val settings = InGameMenuSettings(core)
     private val coreOptions = InGameMenuCoreOptions(core)
     private val bindings = InGameMenuBindings(core)
     private val panel = InGameMenuPanel(core, gameTitle)
 
-    /** The core's disc count and current disc (0-based), from [setDiscs]; the Disc row shows when [discCount] > 1. */
-    private var discCount = 0
-    private var discIndex = 0
-    /** From [setSecondScreen]: an app holds the second display, so Use top screen shows on the root. */
-    private var screenTaken = false
-    /** The Reset dialog up was opened with the menu for it ([openResetDialog]): Cancel and B resume the game. */
-    private var resetClosesOnCancel = false
-
-    /**
-     * Settings → Emulation → Save on quit: off, leaving writes no hidden save state, so the root's Quit is the plain
-     * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then [refresh].
-     */
-    var saveOnQuit: Boolean = true
-
-    /**
-     * The core can save states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]): without, the root has no Save /
-     * Load and its Quit is the plain [MenuAction.QUIT_ONLY], as no resume point is written. Set before the menu shows, then [refresh].
-     */
-    var saveStates: Boolean = true
-
-    var state: MenuState = MenuState(listOf(rootPage()), initialSlot.coerceIn(0, slotCount - 1))
+    var state: MenuState = MenuState(listOf(session.rootPage()), initialSlot.coerceIn(0, slotCount - 1))
         private set(value) { field = withPreview(keptEdit(value)).let { if (it.inPanel != inPanel) it.copy(inPanel = inPanel) else it } }
 
     /** The option row A started changing ([MenuState.editing]), by key. */
@@ -114,117 +94,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         return if (preview == s.preview) s else s.copy(preview = preview)
     }
 
-    /**
-     * netplay: a Wi-Fi netplay session is running, so the root page is only "Leave netplay?" (Continue / Leave): states,
-     * options, cheats and the rest would desync the other device. Set before the menu shows, then [refresh].
-     */
-    var netplay: Boolean = false
-
-    /**
-     * netplay: the session is over and the game plays on alone: the root is the plain Continue / Quit (still no states,
-     * options, cheats or discs). Quit leaves without an auto state (a netplay launch has no save states), so it is the
-     * plain [MenuAction.QUIT_ONLY], with no Save & Quit.
-     */
-    var netplayEnded: Boolean = false
-
-    /** Quitting writes a resume point: Save on quit is on and the core has save states. */
-    private val quitSaves: Boolean get() = saveOnQuit && saveStates
-
-    /**
-     * netplay: the session is a link one (GB/GBC/GBA, each player on their own save): Leave ends the link and the game
-     * plays on as a local one, which the root's footer says. Set with [netplay], then [refresh].
-     */
-    var netplayLink: Boolean = false
-
-    /**
-     * netplay: an ended Cable Link session ([netplayEnded] too): the game has stopped and its save is committed, so the
-     * root is Quit alone and nothing closes the menu.
-     */
-    var netplayQuitOnly: Boolean = false
-
     /** Rebuilds the root page after a host-side flag ([netplay]) changed. */
     fun refresh() = refreshRoot()
-
-    /**
-     * A DS game's local wireless is on: the root is Continue / Disconnect / Quit, and what would break the link (speed,
-     * reset, options, cheats, players) is hidden as in [netplay]. Set through [setDsWireless].
-     */
-    var dsWireless: Boolean = false
-        private set
-
-    /** Netplay's session-breaking things are hidden for a live session and for DS wireless alike. */
-    private val sessionLocked: Boolean get() = netplay || dsWireless
-
-    /**
-     * The DS wireless went on or off. A sheet session ([netplay]) keeps its own root. Going on returns an open page to the
-     * root, whose Options and Reset are gone; going off brings the full root back.
-     */
-    fun setDsWireless(on: Boolean) {
-        if (on == dsWireless || netplay) return
-        dsWireless = on
-        if (on) { resetClosesOnCancel = false; popTo(PageKind.Root) }
-        refreshRoot()
-    }
-
-    /**
-     * A Download Play client is showing (until the game it receives starts): the root is Continue / Quit. The client has
-     * no settings of its own, a reset only restarts it, and cheats mean nothing to it.
-     */
-    private var downloadPlayClient = false
-
-    fun setDownloadPlayClient(on: Boolean) {
-        if (on == downloadPlayClient) return
-        downloadPlayClient = on
-        if (on) popTo(PageKind.Root)
-        refreshRoot()
-    }
-
-    /** A Download Play row's session: no Reset, which would boot its client again under the game it received. */
-    private var downloadPlayRow = false
-
-    fun setDownloadPlayRow(on: Boolean) {
-        if (on == downloadPlayRow) return
-        downloadPlayRow = on
-        refreshRoot()
-    }
-
-    /** From [setKidsLocked]: Kids Mode is on without Parent mode, so the root has no Options (a kid changes no settings). */
-    private var kidsLocked = false
-
-    /** Kids Mode on without Parent mode ([kidsLocked]) or not: going on returns an open Options page (and what is under it) to the root. */
-    fun setKidsLocked(on: Boolean) {
-        if (on == kidsLocked) return
-        kidsLocked = on
-        if (on && state.stack.any { it.kind == PageKind.Options }) popTo(PageKind.Root)
-        refreshRoot()
-    }
-
-    /**
-     * Seconds until a menu left open in a DS room leaves it by itself, shown on the Disconnect row; null when nothing
-     * counts down.
-     */
-    var idleSeconds: Int? = null
-        private set
-
-    fun setIdleSeconds(seconds: Int?) {
-        if (seconds == idleSeconds) return
-        idleSeconds = seconds
-        // The Disconnect row's label carries the count, and a refreshed root finds its selected row by label.
-        val selected = state.stack.firstOrNull { it.kind == PageKind.Root }?.selected
-        refreshRoot()
-        if (selected != null) state = state.copy(stack = state.stack.map { if (it.kind == PageKind.Root) it.copy(selected = selected) else it })
-    }
-
-    /**
-     * netplay: the session ended. [local] (a link session, [com.nxredux.mobile.netplay.NetplaySession.endsAsLocalGame]):
-     * the game is a normal local one from now on, so the full root and the panel beside it; otherwise the plain
-     * Continue / Quit ([netplayEnded]), or Quit alone with [quitOnly] ([netplayQuitOnly]). The host sets [cheatsAvailable] first.
-     */
-    fun endNetplay(local: Boolean, quitOnly: Boolean = false) {
-        if (!netplay) return
-        if (local) { netplay = false; netplayEnded = false } else { netplayEnded = true; netplayQuitOnly = quitOnly }
-        refreshRoot()
-    }
 
     /**
      * The Save / Load slot shown, 0-based: what the constructor's initialSlot is for a menu that was open before the
@@ -241,7 +112,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     var split: Boolean = false
 
     fun press(button: NxButton): MenuEffect? =
-        pressMenu(button).takeUnless { it == MenuEffect.Close && netplayQuitOnly }
+        pressMenu(button).takeUnless { it == MenuEffect.Close && session.netplayQuitOnly }
             .also { if (it == MenuEffect.Close) state = state.copy(panelFocus = null, popup = null, achievementDetail = null, panelEntry = null) }
 
     private fun pressMenu(button: NxButton): MenuEffect? {
@@ -422,8 +293,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         if (index == r.index) return null
         return when {
             r.key == DISC_KEY -> {
-                if (index >= discCount) return null
-                discIndex = index
+                if (index >= session.discCount) return null
+                session.discIndex = index
                 refreshRoot()
                 MenuEffect.ChangeDisc(index)
             }
@@ -539,30 +410,20 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     fun showMessage(title: String, text: String) = push(message(title, text))
 
     /**
-     * The disc state the core reports (disk-control interface): with more than one disc the root page shows "Disc N/M"
-     * under Continue. Called by the host after the menu opens; keeps the selected root row.
-     */
-    fun setDiscs(current: Int, count: Int) {
-        discCount = count.coerceAtLeast(0)
-        discIndex = current.coerceIn(0, (discCount - 1).coerceAtLeast(0))
-        refreshRoot()
-    }
-
-    /**
      * A second display is [connected]; shows (or hides) Display's Bottom screen row, keeping the selection. [taken]: an
      * app the player opened holds it (Use top screen).
      */
     fun setSecondScreen(connected: Boolean, taken: Boolean = false) {
         val changed = connected != settings.secondConnected
         settings.secondConnected = connected
-        screenTaken = taken
+        session.screenTaken = taken
         refreshRoot()
         if (changed) settings.refreshFrontendPages()
     }
 
     /** The second-screen panel's All options: the menu on its Options page. Nothing in netplay (its root has no Options). */
     fun openOptions() {
-        if (sessionLocked || kidsLocked) return
+        if (session.sessionLocked || session.kidsLocked) return
         popTo(PageKind.Root)
         push(settings.optionsPage())
     }
@@ -573,41 +434,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * [openOptions].
      */
     fun openShaderPicker() {
-        if (sessionLocked || kidsLocked) return
+        if (session.sessionLocked || session.kidsLocked) return
         popTo(PageKind.Root)
         push(settings.browsePage(""))
         state = state.copy(panelEntry = state.stack.size - 1)
-    }
-
-    /**
-     * A Reset binding or the second-screen panel's Reset tile: the menu shows the Reset dialog, as its own panel's Reset
-     * tile does. [closesOnCancel]: the menu opened for it, so Cancel and B close the menu and the game plays on (the
-     * player never asked for the menu); otherwise they come back to the root. Nothing in netplay (reset would desync the
-     * players) or while the dialog is already up.
-     */
-    fun openResetDialog(closesOnCancel: Boolean = false) {
-        if (sessionLocked || state.page.kind == PageKind.ResetGame) return
-        popTo(PageKind.Root)
-        push(resetPage())
-        resetClosesOnCancel = closesOnCancel
-    }
-
-    /** The Reset dialog over the page shown (the root's Reset row, the panel's Reset game button): Cancel and B come back to the root. */
-    private fun askReset() { push(resetPage()); resetClosesOnCancel = false }
-
-    /** Leaving the Reset dialog without a reset: the menu closes if it opened for the dialog, else back to the root. */
-    private fun cancelReset(): MenuEffect? {
-        val close = resetClosesOnCancel
-        resetClosesOnCancel = false
-        popTo(PageKind.Root)
-        return if (close) MenuEffect.Close else null
-    }
-
-    private fun changeDisc(delta: Int): MenuEffect? {
-        if (discCount < 2) return null
-        discIndex = (discIndex + delta).mod(discCount)
-        refreshRoot()
-        return MenuEffect.ChangeDisc(discIndex)
     }
 
     /**
@@ -617,7 +447,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     private fun refreshRoot() {
         state = state.copy(stack = state.stack.map { p ->
             val fresh = when (p.kind) {
-                PageKind.Root -> rootPage()
+                PageKind.Root -> session.rootPage()
                 PageKind.Options -> settings.optionsPage()
                 PageKind.Settings(OptionGroup.CONTROLS) -> settings.groupPage(OptionGroup.CONTROLS)
                 else -> null
@@ -634,7 +464,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * Whether the root draws the game panel beside its list: not in netplay ([netplay], also once it ended), where the
      * menu is the game header over Continue / Leave (or Quit) and an empty right side.
      */
-    val panelBeside: Boolean get() = !sessionLocked && !inPanel
+    val panelBeside: Boolean get() = !session.sessionLocked && !inPanel
 
     /** Hosted in the dual-screen panel ([setInPanel]): under the panel's header, no tabs, and visual rows change in place. */
     var inPanel: Boolean = false
@@ -683,12 +513,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun actionEffect(action: MenuAction): MenuEffect? = when (action) {
         MenuAction.CONTINUE -> MenuEffect.Close
-        MenuAction.QUIT -> { push(quitPage()); null }
+        MenuAction.QUIT -> { push(session.quitPage()); null }
         MenuAction.SAVE_AND_QUIT -> MenuEffect.Quit
         MenuAction.QUIT_ONLY -> MenuEffect.QuitWithoutResume
-        MenuAction.RESET -> { resetClosesOnCancel = false; popTo(PageKind.Root); MenuEffect.ResetGame }
-        MenuAction.ASK_RESET -> { askReset(); null }
-        MenuAction.CANCEL -> cancelReset()
+        MenuAction.RESET -> { session.resetClosesOnCancel = false; popTo(PageKind.Root); MenuEffect.ResetGame }
+        MenuAction.ASK_RESET -> { session.askReset(); null }
+        MenuAction.CANCEL -> session.cancelReset()
         MenuAction.ADJUST_BUTTONS -> MenuEffect.AdjustButtons
         MenuAction.USE_TOP_SCREEN -> MenuEffect.UseTopScreen
         MenuAction.LEAVE_NETPLAY -> MenuEffect.LeaveNetplay
@@ -729,7 +559,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun back(): MenuEffect? {
         if (state.stack.size == 1 || state.stack.size - 1 == state.panelEntry) return MenuEffect.Close
-        if (state.page.kind == PageKind.ResetGame) return cancelReset()
+        if (state.page.kind == PageKind.ResetGame) return session.cancelReset()
         pop()
         return null
     }
@@ -740,7 +570,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             null
         }
         is MenuRow.Option -> when {
-            row.key == DISC_KEY -> changeDisc(delta)
+            row.key == DISC_KEY -> session.changeDisc(delta)
             state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(row.key)?.let { slot ->
                 val choices = bindings.touchChoices()
                 bindings.setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)])
@@ -821,55 +651,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         else -> false
     }
 
-    private fun rootPage() = if (netplay && netplayEnded && netplayQuitOnly) MenuPage(
-        PageKind.Root, gameTitle, listOf(MenuRow.Action("Quit", MenuAction.QUIT_ONLY)), footer = NetplayText.CABLE_LINK_ENDED,
-    ) else if (netplay && netplayEnded) MenuPage(
-        PageKind.Root, gameTitle,
-        // No save states after netplay, so no resume point to choose about: Quit quits.
-        listOf(MenuRow.Action("Continue", MenuAction.CONTINUE), MenuRow.Action("Quit", MenuAction.QUIT_ONLY)),
-    ) else if (netplay && netplayLink) MenuPage(
-        // A link session, each player on their own game and save: the root a DS game's own wireless gets ([dsWireless]).
-        // Disconnect ends the link here; a DS room's idle count shows on it.
-        PageKind.Root, gameTitle,
-        listOf(
-            MenuRow.Action(NetplayText.CONTINUE, MenuAction.CONTINUE),
-            MenuRow.Action(idleSeconds?.let { NetplayText.dsDisconnectIn(it) } ?: NetplayText.DS_DISCONNECT, MenuAction.LEAVE_NETPLAY),
-            // No resume point from a linked game: resumed alone, it would be in the middle of the link.
-            MenuRow.Action("Quit", MenuAction.QUIT_ONLY),
-        ),
-        footer = NetplayText.LINK_DISCONNECT_TEXT,
-    ) else if (netplay) MenuPage(
-        PageKind.Root, NetplayText.LEAVE_TITLE,
-        listOf(MenuRow.Action(NetplayText.CONTINUE, MenuAction.CONTINUE), MenuRow.Action(NetplayText.LEAVE, MenuAction.LEAVE_NETPLAY)),
-        footer = NetplayText.LEAVE_TEXT,
-    ) else if (downloadPlayClient) MenuPage(
-        PageKind.Root, gameTitle,
-        listOf(MenuRow.Action("Continue", MenuAction.CONTINUE), MenuRow.Action("Quit", MenuAction.QUIT_ONLY)),
-    ) else if (dsWireless) MenuPage(
-        PageKind.Root, gameTitle,
-        listOf(
-            MenuRow.Action(NetplayText.CONTINUE, MenuAction.CONTINUE),
-            MenuRow.Action(idleSeconds?.let { NetplayText.dsDisconnectIn(it) } ?: NetplayText.DS_DISCONNECT, MenuAction.DISCONNECT_DS),
-            // No save states mid-session, so no resume point to choose about: Quit quits.
-            MenuRow.Action("Quit", MenuAction.QUIT_ONLY),
-        ),
-        footer = NetplayText.DS_WIRELESS_TEXT,
-    ) else MenuPage(
-        PageKind.Root, gameTitle,
-        buildList {
-            add(MenuRow.Action("Continue", MenuAction.CONTINUE))
-            if (discCount > 1) add(MenuRow.Option(DISC_LABEL, DISC_KEY, "${discIndex + 1}/$discCount", choices = (1..discCount).map { "Disc $it" }, index = discIndex, detail = DISC_INFO))
-            if (saveStates) {
-                add(MenuRow.Slot("Save", SlotAction.SAVE))
-                add(MenuRow.Slot("Load", SlotAction.LOAD))
-            }
-            if (!downloadPlayRow) add(MenuRow.Action("Reset", MenuAction.ASK_RESET))   // asks first ([resetPage])
-            if (screenTaken) add(MenuRow.Action(USE_TOP_SCREEN_LABEL, MenuAction.USE_TOP_SCREEN))
-            if (!kidsLocked) add(MenuRow.Submenu("Options", PageKind.Options))
-            add(MenuRow.Action("Quit", if (quitSaves) MenuAction.QUIT else MenuAction.QUIT_ONLY))
-        },
-    )
-
     private fun saveChangesPage() = MenuPage(
         PageKind.SaveChanges, "Save Changes",
         listOf(
@@ -879,22 +660,27 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         ),
     )
 
-    private fun quitPage() = MenuPage(
-        PageKind.QuitGame, "Quit Game",
-        listOf(
-            MenuRow.Action("Save & Quit", MenuAction.SAVE_AND_QUIT),
-            MenuRow.Action("Quit", MenuAction.QUIT_ONLY),
-        ),
-        footer = QUIT_TEXT,
-    )
-
-    private fun resetPage() = MenuPage(
-        PageKind.ResetGame, "Reset game?",
-        listOf(MenuRow.Action("Reset", MenuAction.RESET), MenuRow.Action("Cancel", MenuAction.CANCEL)),
-        footer = RESET_TEXT,
-    )
-
     private fun message(title: String, text: String) = MenuPage(PageKind.Message, title, emptyList(), footer = text)
+
+    // ------------------------------------------------------------------ the session and its root page ([InGameMenuSession])
+
+    var saveOnQuit: Boolean by session::saveOnQuit
+    var saveStates: Boolean by session::saveStates
+    var netplay: Boolean by session::netplay
+    var netplayEnded: Boolean by session::netplayEnded
+    var netplayLink: Boolean by session::netplayLink
+    var netplayQuitOnly: Boolean by session::netplayQuitOnly
+    val dsWireless: Boolean get() = session.dsWireless
+    val idleSeconds: Int? get() = session.idleSeconds
+
+    fun endNetplay(local: Boolean, quitOnly: Boolean = false) = session.endNetplay(local, quitOnly)
+    fun setDsWireless(on: Boolean) = session.setDsWireless(on)
+    fun setDownloadPlayClient(on: Boolean) = session.setDownloadPlayClient(on)
+    fun setDownloadPlayRow(on: Boolean) = session.setDownloadPlayRow(on)
+    fun setKidsLocked(on: Boolean) = session.setKidsLocked(on)
+    fun setIdleSeconds(seconds: Int?) = session.setIdleSeconds(seconds)
+    fun setDiscs(current: Int, count: Int) = session.setDiscs(current, count)
+    fun openResetDialog(closesOnCancel: Boolean = false) = session.openResetDialog(closesOnCancel)
 
     // ------------------------------------------------------------------ the app's settings and shaders ([InGameMenuSettings])
 
@@ -975,8 +761,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val SCALING_SKIN_INFO = "The pad skin sizes the screen to its frame.\nTurn Pad skin off in Appearance settings to change scaling."
         const val OVERLAY_SKIN_LINE = "Turn Pad skin off to use overlays"
         const val OVERLAY_SKIN_INFO = "The pad skin already frames the game.\nTurn Pad skin off in Appearance settings to use overlays."
-        private const val RESET_TEXT = "Progress since your last save will be lost."
-        private const val QUIT_TEXT = "Save & Quit keeps your place for next time. Quit keeps the last resume point."
         internal const val NO_LIVE_OPTIONS = "This emulator has no options that\ncan be changed while running."
 
         internal const val CORE_OPTIONS_INTRO = "Only options that change while you play are listed. For the rest, which apply when a " +
