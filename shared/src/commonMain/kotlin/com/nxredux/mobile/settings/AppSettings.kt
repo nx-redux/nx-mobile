@@ -283,7 +283,7 @@ interface AppSettings {
     var hideAppConfirmOff: Boolean
     /**
      * The Android console's members ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added: by the onboarding
-     * question or Settings → Library → Android games. One no longer installed is skipped but kept.
+     * question or the app drawer's Add to Android games. One no longer installed is skipped but kept.
      */
     var androidConsoleApps: List<String>
     /** An Android game's own name by app id ([com.nxredux.mobile.launcher.InstalledApp.id]), when the user renamed it; kept for an app not installed. */

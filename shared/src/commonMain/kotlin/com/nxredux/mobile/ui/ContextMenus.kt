@@ -12,7 +12,7 @@ import com.nxredux.mobile.settings.MenuCategory
 /** How an options-menu row is grouped: a row added later takes its place by its group. */
 enum class ContextGroup { PLAY, ORGANISE, SET_UP, SOURCE }
 
-enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP, ADD_TO_PHONE }
+enum class ContextKind { PIN, UNPIN, HIDE, RENAME, ADD_TO_COLLECTION, GAME_SETTINGS, REMOVE_FROM_COLLECTION, REMOVE_RECENT, EMULATOR, CONSOLE, FETCH_ART, CHANGE_ART, PIN_TOOL, UNPIN_TOOL, ADD_TO_TOOLS, REMOVE_FROM_TOOLS, HIDE_APP, UNHIDE_APP, RENAME_COLLECTION, DELETE_COLLECTION, NETPLAY, PLAY_FROM_START, RESUME, OPEN_GAMES, OPEN_CONSOLES, OPEN_COLLECTIONS, OPEN_TOOLS, ACHIEVEMENTS, SWAP_SCREENS, MOVE_TOP_APP_DOWN, MOVE_BOTTOM_APP_UP, CLOSE_TOP_APP, ADD_TO_PHONE, ADD_TO_ANDROID_GAMES, REMOVE_FROM_ANDROID_GAMES, APP_INFO, UNINSTALL_APP }
 
 /** Whether picking [this] opens a submenu, prompt, sheet, or page rather than acting in place. */
 val ContextKind.opensView: Boolean
@@ -30,8 +30,9 @@ val ContextKind.group: ContextGroup
         ContextKind.PLAY_FROM_START, ContextKind.RESUME, ContextKind.NETPLAY -> ContextGroup.PLAY
         ContextKind.PIN, ContextKind.UNPIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME,
         ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS,
-        ContextKind.HIDE_APP, ContextKind.UNHIDE_APP, ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.ADD_TO_PHONE -> ContextGroup.ORGANISE
-        ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION -> ContextGroup.SOURCE
+        ContextKind.HIDE_APP, ContextKind.UNHIDE_APP, ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.ADD_TO_PHONE,
+        ContextKind.ADD_TO_ANDROID_GAMES -> ContextGroup.ORGANISE
+        ContextKind.REMOVE_RECENT, ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_FROM_ANDROID_GAMES -> ContextGroup.SOURCE
         else -> ContextGroup.SET_UP
     }
 
@@ -212,8 +213,8 @@ object ContextMenus {
      * Settings (a game with a core), then Emulator (multi-emulator consoles) or Console (Unassigned: no pin, no collection,
      * no Game Settings, since the game cannot launch). Recently Played: Remove only, after the lead items. A collection:
      * the console items plus Remove from collection. A search list: a collection's items without Remove from collection.
-     * Hidden: none (A unhides). The Android games console: Pin or Unpin, Rename, then the art item (Settings › Library › Android
-     * games is the only way out of the console; [pinned]: in the Android pins).
+     * Hidden: none (A unhides). The Android games console: Pin or Unpin, Rename, the art item, then Remove from Android
+     * games ([pinned]: in the Android pins).
      * [netplay]: the platform has Wi-Fi netplay, so Netplay follows the lead items for a game whose tag has it.
      * [art]: an enabled art source knows the game, so Fetch art (no art yet) or Change art (it has art) follows Game Settings
      * (console, collection and search lists).
@@ -231,7 +232,7 @@ object ContextMenus {
         val below = netplay && !netplayLeads && hasNetplay(entry)
         return when (source) {
         is ListSource.Console -> when {
-            source.system.android -> listOfNotNull(if (pinned) unpin else pin, rename, artItem(art))
+            source.system.android -> androidItems(pinned, art)
             source.system.unassigned -> listOf(hide, rename, ContextItem(ContextKind.CONSOLE, "Console"))
             else -> libraryItems(lead, entry, pinned, below, art)
         }
@@ -242,11 +243,15 @@ object ContextMenus {
         is ListSource.Filtered -> itemsFor(source.parent, entry, pinned, art, netplay, canResume, netplayLeads, aResumes)   // its list's own
         // Every console's games: a ROM's items are a search's, an Android game's those of the Android console's list.
         ListSource.AllGames ->
-            if (entry.system.android) listOfNotNull(if (pinned) unpin else pin, rename, artItem(art))
+            if (entry.system.android) androidItems(pinned, art)
             else itemsFor(ListSource.Search(""), entry, pinned, art, netplay, canResume, netplayLeads, aResumes)
         ListSource.Hidden -> emptyList()   // A unhides directly
         }
     }
+
+    /** An Android game's items, in its console's list or any list of every game. */
+    private fun androidItems(pinned: Boolean, art: ArtMenuItem): List<ContextItem> =
+        listOfNotNull(if (pinned) unpin else pin, rename, artItem(art), ContextItem(ContextKind.REMOVE_FROM_ANDROID_GAMES, "Remove from Android games"))
 
     /** A launchable game's items in a console, collection or search list, before what only that list adds. */
     private fun libraryItems(
@@ -335,15 +340,19 @@ object ContextMenus {
 
     /**
      * MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is
-     * on or the Home tab is hidden, [pin] false), then Hide app. A [hidden] app offers Unhide app alone: it is in neither.
+     * on or the Home tab is hidden, [pin] false), Add to Android games, Hide app, then App info and Uninstall (only an
+     * app the user installed, [uninstall]). A [hidden] app offers Unhide app in place of the organising items: it is in none.
      */
-    fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true, hidden: Boolean = false): List<ContextItem> =
-        if (hidden) listOf(ContextItem(ContextKind.UNHIDE_APP, "Unhide app"))
+    fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true, hidden: Boolean = false, uninstall: Boolean = false): List<ContextItem> {
+        val own = if (hidden) listOf(ContextItem(ContextKind.UNHIDE_APP, "Unhide app"))
         else listOfNotNull(
             if (inTools) ContextItem(ContextKind.REMOVE_FROM_TOOLS, "Remove from Apps") else ContextItem(ContextKind.ADD_TO_TOOLS, "Add to Apps"),
             (if (pinned) ContextItem(ContextKind.UNPIN_TOOL, "Unpin from Home") else ContextItem(ContextKind.PIN_TOOL, "Pin to Home")).takeIf { pin },
+            ContextItem(ContextKind.ADD_TO_ANDROID_GAMES, "Add to Android games"),
             ContextItem(ContextKind.HIDE_APP, "Hide app"),
         )
+        return own + listOfNotNull(ContextItem(ContextKind.APP_INFO, "App info"), ContextItem(ContextKind.UNINSTALL_APP, "Uninstall").takeIf { uninstall })
+    }
 
     /** MENU on a Collections-tab row: Rename (the name prompt) and Delete (a confirm; the games are never touched). */
     fun collectionItems(): List<ContextItem> =

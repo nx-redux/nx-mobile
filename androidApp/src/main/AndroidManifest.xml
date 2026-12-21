@@ -16,6 +16,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- The on-screen pad's press tick (Settings → Controls → Pad vibration). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The app drawer's Uninstall: Android's own confirm for an app the user installed. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- All files access, for the sideloaded build (a Play build drops this line and stays on SAF): ROM sync,
          the library read as plain paths, and the app's own folder picker. Asked in first setup; optional. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />

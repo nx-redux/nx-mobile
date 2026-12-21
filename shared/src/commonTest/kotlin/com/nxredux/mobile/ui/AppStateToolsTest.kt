@@ -211,7 +211,6 @@ class AppStateToolsTest : AppStateRig() {
         assertEquals(listOf("App Drawer", "Cheats & Patches", "NX Settings"), state.screen.value.toolRows().map { it.label })
         openToolApps(state)
         val drawer = assertIs<Screen.ToolApps>(state.screen.value)
-        assertEquals(AppPick.TOOLS, drawer.pick)
         assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false)), drawer.apps)
         state.select(1); state.onButton(NxButton.A)                       // A opens Beta
         assertEquals(listOf("b/B"), launcher.launched)
@@ -245,7 +244,7 @@ class AppStateToolsTest : AppStateRig() {
         openToolApps(state)
         state.select(1); choose(state, ContextKind.PIN_TOOL); advanceUntilIdle()
         assertEquals(listOf("APP:b/B"), state.toolPins)
-        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.UNPIN_TOOL, ContextKind.HIDE_APP), run { state.onButton(NxButton.MENU); menuKinds(state) })
+        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.HIDE_APP, ContextKind.APP_INFO), run { state.onButton(NxButton.MENU); menuKinds(state) })
         assertEquals("Unpin from Home", assertIs<Screen.ToolApps>(state.screen.value).menu?.items?.get(1)?.label)
         state.onButton(NxButton.B)                                        // closes the menu, not the drawer
         assertIs<Screen.ToolApps>(state.screen.value)
@@ -268,6 +267,56 @@ class AppStateToolsTest : AppStateRig() {
     }
 
     private fun drawer(state: AppState) = assertIs<Screen.ToolApps>(state.screen.value)
+
+    @Test fun the_drawer_adds_an_app_to_android_games_and_its_home_pin_follows() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B") }
+        val state = pinningState(settings, FakeLauncher(listOf(alpha, beta)))
+        state.load(); advanceUntilIdle()
+        openToolApps(state)
+        state.select(1); choose(state, ContextKind.PIN_TOOL); advanceUntilIdle()
+        choose(state, ContextKind.ADD_TO_ANDROID_GAMES)
+        assertEquals("Added to Android games", state.notice.value)
+        advanceUntilIdle()
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("b/B"), settings.androidConsoleApps)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })     // a console app leaves the drawer
+        assertEquals(emptyList(), state.toolPins)                          // its Home pin is the game's now
+        assertEquals(listOf("b/B"), settings.androidPins)
+        state.onButton(NxButton.B)
+        assertFalse(state.screen.value.toolRows().any { it.appId == "b/B" })   // nor in Tools
+    }
+
+    @Test fun the_drawer_uninstalls_an_app_the_user_installed_and_drops_it_once_gone() = runTest {
+        val launcher = FakeLauncher(listOf(alpha, beta)).apply { userInstalled = setOf("b/B") }
+        val state = state(MemorySettings(ContentRef("Home")), launcher = launcher)
+        state.load()
+        openToolApps(state)
+        state.select(0); state.onButton(NxButton.MENU)
+        assertFalse(ContextKind.UNINSTALL_APP in menuKinds(state))          // a system app: App info alone
+        state.onButton(NxButton.B)
+        state.select(1); choose(state, ContextKind.UNINSTALL_APP)
+        assertEquals(listOf("b/B"), launcher.uninstallAsks)
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("a/A", "b/B"), drawer(state).apps.map { it.id }) // Android's confirm decides; nothing leaves yet
+        launcher.apps = listOf(alpha)
+        state.onPackagesChanged(); advanceUntilIdle()
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+        assertEquals(0, state.selection.value.index)
+        state.select(0); choose(state, ContextKind.APP_INFO)
+        assertEquals(listOf("a/A"), launcher.appInfoAsks)
+    }
+
+    @Test fun a_drawer_menu_on_an_app_uninstalled_elsewhere_closes() = runTest {
+        val launcher = FakeLauncher(listOf(alpha, beta))
+        val state = state(MemorySettings(ContentRef("Home")), launcher = launcher)
+        state.load()
+        openToolApps(state)
+        state.select(1); state.onButton(NxButton.MENU)
+        launcher.apps = listOf(alpha)
+        state.onPackagesChanged(); advanceUntilIdle()
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+    }
 
     @Test fun the_drawer_hides_an_app_at_once_when_it_is_nowhere_else() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
@@ -343,7 +392,7 @@ class AppStateToolsTest : AppStateRig() {
         assertTrue(drawer(state).showHidden)
         assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("b/B", "Beta", false, hidden = true)), drawer(state).apps)
         state.select(1); state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNHIDE_APP), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNHIDE_APP, ContextKind.APP_INFO), menuKinds(state))
         state.onButton(NxButton.A)
         assertEquals("Unhidden", state.notice.value)
         assertEquals(emptyList(), settings.hiddenApps)
@@ -472,8 +521,8 @@ class AppStateToolsTest : AppStateRig() {
         val state = state(androidSettings(), launcher = FakeLauncher(listOf(gAlpha, gBeta)))
         state.load()
         openToolApps(state)
-        assertEquals(AppPick.TOOLS, assertIs<Screen.ToolApps>(state.screen.value).pick)
-        assertEquals("App Drawer", toolAppsTitle(AppPick.TOOLS)); assertEquals("Android games", toolAppsTitle(AppPick.GAMES))
+        assertIs<Screen.ToolApps>(state.screen.value)
+        assertEquals("App Drawer", toolAppsTitle())
         assertEquals(listOf(false, false), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown })   // detected games are not Tools apps
     }
 

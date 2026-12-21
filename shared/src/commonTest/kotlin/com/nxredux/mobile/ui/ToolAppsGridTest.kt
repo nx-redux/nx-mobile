@@ -30,39 +30,25 @@ class ToolAppsGridTest {
         assertEquals(122f, toolAppsScrollDelta(6, 2, -30f, 100f, 10f, 400f, below = 12f))          // below: its bottom to 388
     }
 
-    // The drawer: Y Icons and X Show hidden (Hide hidden while on) lead its hints; the games picker has neither.
+    // The drawer: Y Icons and X Show hidden (Hide hidden while on) lead its hints.
     @Test fun drawerHintsOfferIconsAndHidden() {
-        val off = toolAppsHints(drawer = true, showHidden = false)
+        val off = toolAppsHints(showHidden = false)
         assertEquals(listOf("Icons", "Show hidden", "Options", "Back", "Open"), off.map { it.label })
         assertEquals(listOf(NxButton.Y, NxButton.X, NxButton.MENU, NxButton.B, NxButton.A), off.map { it.button })
-        assertEquals("Hide hidden", toolAppsHints(drawer = true, showHidden = true)[1].label)
-        assertEquals(listOf("Back", "Select"), toolAppsHints(drawer = false, showHidden = false).map { it.label })
+        assertEquals("Hide hidden", toolAppsHints(showHidden = true)[1].label)
     }
 
-    // The drawer carries no in-Tools badge and fades hidden apps; the games picker badges and fades by membership.
-    @Test fun drawerTilesFadeHiddenAppsAndCarryNoBadge() {
-        val inTools = ToolAppRow("a", "A", shown = true)
-        val hidden = ToolAppRow("b", "B", shown = false, hidden = true)
-        assertFalse(toolAppBadged(drawer = true, inTools))
-        assertTrue(toolAppBadged(drawer = false, inTools))
-        assertFalse(toolAppDimmed(drawer = true, inTools))
-        assertTrue(toolAppDimmed(drawer = true, hidden))
-        assertTrue(toolAppDimmed(drawer = false, hidden))
-    }
-
-    // A hidden drawer app fades further than a picker app not yet added.
-    @Test fun hiddenDrawerAppsFadeFurtherThanPickerApps() {
-        val hidden = ToolAppRow("b", "B", shown = false, hidden = true)
-        assertEquals(0.25f, toolAppAlpha(drawer = true, hidden))
-        assertEquals(0.5f, toolAppAlpha(drawer = false, hidden))
-        assertEquals(1f, toolAppAlpha(drawer = true, ToolAppRow("a", "A", shown = true)))
+    // Only a hidden app fades; one in Tools draws whole.
+    @Test fun hiddenDrawerAppsFade() {
+        assertEquals(0.25f, toolAppAlpha(ToolAppRow("b", "B", shown = false, hidden = true)))
+        assertEquals(1f, toolAppAlpha(ToolAppRow("a", "A", shown = true)))
     }
 
     // An empty drawer whose apps are all hidden says so and offers X; otherwise nothing else is installed.
     @Test fun anEmptyDrawerOffersHiddenApps() {
-        assertEquals("Every app is hidden", toolAppsEmpty(drawer = true, hasHidden = true).title)
-        assertEquals(listOf(NxButton.X, NxButton.B), toolAppsEmpty(drawer = true, hasHidden = true).hints.map { it.button })
-        assertEquals("No apps to show", toolAppsEmpty(drawer = true, hasHidden = false).title)
-        assertEquals(listOf(NxButton.B), toolAppsEmpty(drawer = false, hasHidden = true).hints.map { it.button })
+        assertEquals("Every app is hidden", toolAppsEmpty(hasHidden = true).title)
+        assertEquals(listOf(NxButton.X, NxButton.B), toolAppsEmpty(hasHidden = true).hints.map { it.button })
+        assertEquals("No apps to show", toolAppsEmpty(hasHidden = false).title)
+        assertEquals(listOf(NxButton.B), toolAppsEmpty(hasHidden = false).hints.map { it.button })
     }
 }

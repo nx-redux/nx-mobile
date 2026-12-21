@@ -45,7 +45,6 @@ class SettingsBlockTest {
         assertTrue(settingsBlockPage(Screen.EmulatorList(emptyList())))
         // A Layouts group too, narrow or wide (its picture under the rows); the Android games picker keeps its grid.
         assertTrue(settingsBlockPage(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))
-        assertFalse(settingsBlockPage(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 
     // A narrow page's first line names every page above it, so a Layouts group's "Home" doesn't read as the Home tab.
@@ -128,7 +127,6 @@ class SettingsBlockTest {
         assertTrue(settingsNarrowBlock(Screen.EmulatorList(emptyList())))
         assertTrue(settingsNarrowBlock(Screen.Settings(SettingsSection.LAYOUT_HOME, emptyList())))   // its picture under the rows
         // The Android games picker draws whole.
-        assertFalse(settingsNarrowBlock(Screen.ToolApps(emptyList(), AppPick.GAMES)))
     }
 
     @Test fun blockLine() {

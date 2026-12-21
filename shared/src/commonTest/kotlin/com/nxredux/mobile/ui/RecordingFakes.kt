@@ -49,4 +49,10 @@ internal class FakeLauncher(var apps: List<InstalledApp> = emptyList(), @set:Jvm
     override fun setHome(on: Boolean) { homeRequests += on }
     val iconAsks = mutableListOf<String>()
     override suspend fun icon(id: String): ImageBitmap? { iconAsks += id; return null }   // no icon: tiles draw the generic app glyph
+    var userInstalled = emptySet<String>()
+    val uninstallAsks = mutableListOf<String>()
+    val appInfoAsks = mutableListOf<String>()
+    override fun canUninstall(id: String) = id in userInstalled
+    override fun uninstall(id: String): Boolean { uninstallAsks += id; return true }
+    override fun openAppInfo(id: String): Boolean { appInfoAsks += id; return true }
 }

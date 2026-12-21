@@ -347,7 +347,6 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "On, Android asks whether to make NX Redux your home app; Home then brings you back to the main menu's Home " +
             "tab. Off opens Android's home settings, so you can pick your old launcher again.",
     )
-    SettingsKind.ANDROID_GAMES -> quiet("Pick the apps in the Android games console")
     // Library (the home, extras and game rows describe themselves: [settingsTouchRow]).
     SettingsKind.ALL_FILES -> SettingText(row.note.orEmpty(), "Lets cores and saves use your home folder's real path")   // a line only for the warning
     SettingsKind.MIC_ACCESS -> quiet("Lets DS and 3DS games hear the Mic toggle's live mic")

@@ -46,67 +46,6 @@ class AppStateAndroidTest : AppStateRig() {
             androidConsoleMembers(listOf(InstalledApp("b/B", "Beta", true), InstalledApp("a/A", "alpha", true)), listOf("b/B", "a/A")))   // case-insensitive
     }
 
-    @Test fun android_games_pick_order_lists_detected_games_first() {
-        val other = InstalledApp("c/C", "aardvark")
-        assertEquals(listOf(gAlpha, gGamma, other, gBeta), androidGamesPickOrder(listOf(gGamma, gBeta, other, gAlpha)))
-    }
-
-    @Test fun games_count_label_counts() {
-        assertEquals("None", gamesCountLabel(0)); assertEquals("1 game", gamesCountLabel(1)); assertEquals("3 games", gamesCountLabel(3))
-    }
-
-    @Test fun library_lists_android_games_right_after_saves() = runTest {
-        val state = state(androidSettings("b/B"), launcher = FakeLauncher(listOf(gAlpha, gBeta, gGamma)))
-        state.load()
-        state.openSettings(SettingsSection.LIBRARY)
-        testScheduler.advanceUntilIdle()
-        val page = assertIs<Screen.Settings>(state.screen.value)
-        val at = rowIndex(state, SettingsKind.ANDROID_GAMES)
-        assertEquals(SettingsKind.SAVES, page.rows[at - 1].kind)                             // after Saves, before the other game lists
-        assertEquals(SettingsRow(SettingsKind.ANDROID_GAMES, "Android games", "1 game"), page.rows[at])
-    }
-
-    @Test fun android_games_count_waits_for_the_first_load() = runTest {
-        val gate = CompletableDeferred<Unit>()
-        val launcher = object : AppLauncher by FakeLauncher(listOf(gAlpha)) {
-            override suspend fun installedApps(): List<InstalledApp> { gate.await(); return listOf(gAlpha) }
-        }
-        val state = state(androidSettings("a/A"), launcher = launcher)
-        state.load()
-        state.openSettings(SettingsSection.LIBRARY)
-        assertEquals("…", libraryRow(state, SettingsKind.ANDROID_GAMES).secondary)
-        gate.complete(Unit); testScheduler.advanceUntilIdle()
-        assertEquals("1 game", libraryRow(state, SettingsKind.ANDROID_GAMES).secondary)
-    }
-
-    @Test fun android_games_picker_adds_and_removes_console_apps() = runTest {
-        val settings = androidSettings("b/B")
-        val state = state(settings, launcher = FakeLauncher(listOf(gAlpha, gBeta, gGamma)))
-        state.load()
-        state.openSettings(SettingsSection.LIBRARY)
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A)
-        testScheduler.advanceUntilIdle()
-        val picker = assertIs<Screen.ToolApps>(state.screen.value)
-        assertEquals(AppPick.GAMES, picker.pick)
-        // Detected games first (Alpha, Gamma), then the rest; checked = in the console, detected or not.
-        assertEquals(listOf(ToolAppRow("a/A", "Alpha", false), ToolAppRow("g/G", "Gamma", false), ToolAppRow("b/B", "Beta", true)), picker.apps)
-        fun shown() = assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown }
-        state.select(0); state.onButton(NxButton.A)                       // Alpha in: appended
-        assertEquals(listOf("b/B", "a/A"), settings.androidConsoleApps)
-        assertEquals(listOf(true, false, true), shown())
-        state.select(2); state.onButton(NxButton.A)                       // Beta out
-        assertEquals(listOf("a/A"), settings.androidConsoleApps)
-        assertEquals(listOf(true, false, false), shown())
-        state.onButton(NxButton.A)                                        // Beta in again: last
-        assertEquals(listOf("a/A", "b/B"), settings.androidConsoleApps)
-        assertEquals(emptyList(), settings.toolApps)                      // the Tools list is untouched
-        state.onButton(NxButton.B)
-        val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(SettingsSection.LIBRARY, page.section)                // B: back on Library's Android games row
-        assertEquals(SettingsKind.ANDROID_GAMES, page.rows[state.selection.value.index].kind)
-        assertEquals("2 games", libraryRow(state, SettingsKind.ANDROID_GAMES).secondary)
-    }
-
     // --- Consoles -> Android ---
 
     private val androidSource = FakeRomsSource(
@@ -234,14 +173,12 @@ class AppStateAndroidTest : AppStateRig() {
         val state = state(settings, src = androidSource, launcher = launcher)
         state.load(); advanceUntilIdle()
         assertEquals(listOf("Alpha", "Gamma"), androidRow(state)?.games?.map { it.shownName })
-        state.openSettings(SettingsSection.LIBRARY); advanceUntilIdle()
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()        // the games picker: Alpha, Gamma, Beta
-        state.select(2); state.onButton(NxButton.A)                            // Beta added
+        openToolApps(state)                                                    // the drawer: Beta alone
+        state.select(0); choose(state, ContextKind.ADD_TO_ANDROID_GAMES); advanceUntilIdle()
         state.goHome()
         assertEquals(listOf("Alpha", "Beta", "Gamma"), androidRow(state)?.games?.map { it.shownName })
-        state.openSettings(SettingsSection.LIBRARY); advanceUntilIdle()
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()
-        repeat(3) { state.select(it); state.onButton(NxButton.A) }             // all three out
+        state.openSystem(assertNotNull(androidRow(state)))
+        repeat(3) { state.select(0); choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle() }   // all three out
         assertEquals(emptyList(), settings.androidConsoleApps)
         state.goHome()
         assertNull(androidRow(state))                                          // empty: hidden
@@ -252,15 +189,14 @@ class AppStateAndroidTest : AppStateRig() {
         assertEquals(listOf("a/A", "b/B", "g/G"), settings.androidConsoleApps)   // skipped, kept
     }
 
-    // Leaving the games picker keeps every installed app's icon, a console game's or not: none loads again.
-    @Test fun leaving_the_picker_keeps_the_console_games_icons() = runTest {
+    // Leaving the drawer keeps every installed app's icon, a console game's or not: none loads again.
+    @Test fun leaving_the_drawer_keeps_the_console_games_icons() = runTest {
         val launcher = FakeLauncher(listOf(gAlpha, gBeta, gGamma))
         val state = state(androidSettings("a/A"), src = androidSource, launcher = launcher)
         state.load(); advanceUntilIdle()
         val icons = assertNotNull(state.appIcons)
         icons.load("a/A"); icons.load("b/B")
-        state.openSettings(SettingsSection.LIBRARY); advanceUntilIdle()
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()
+        openToolApps(state)
         state.onButton(NxButton.B)
         icons.load("a/A"); icons.load("b/B")
         assertEquals(1, launcher.iconAsks.count { it == "a/A" })   // a console game's icon is kept
@@ -303,14 +239,14 @@ class AppStateAndroidTest : AppStateRig() {
         state.load(); advanceUntilIdle()
         state.openSystem(assertNotNull(androidRow(state)))
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A)                                             // no idle wait: the notice clears itself
         assertEquals(listOf("a/A"), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)                     // shortcuts.txt untouched
         assertEquals("Pinned", state.notice.value)
         assertNull(assertIs<Screen.Games>(state.screen.value).menu)
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.B)
 
         state.goHome()
@@ -324,7 +260,7 @@ class AppStateAndroidTest : AppStateRig() {
         assertTrue(runner.launched.isEmpty())
         assertEquals(listOf(Recent(tetris)), data.recents)                     // no recent
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(emptyList(), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)
@@ -333,6 +269,24 @@ class AppStateAndroidTest : AppStateRig() {
 
     private fun TestScope.androidState(settings: MemorySettings, vararg apps: InstalledApp, data: FakeUserData = FakeUserData()): AppState =
         state(settings, src = androidSource, data = data, launcher = FakeLauncher(apps.toList()))
+
+    @Test fun remove_from_android_games_takes_the_app_out_of_the_console_and_into_the_drawer() = runTest {
+        val settings = androidSettings("a/A", "g/G")
+        val state = androidState(settings, gAlpha, gGamma)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES)
+        assertEquals("Removed from Android games", state.notice.value)
+        advanceUntilIdle()
+        assertEquals(listOf("g/G"), settings.androidConsoleApps)
+        assertEquals(listOf("g/G"), assertIs<Screen.Games>(state.screen.value).games.map { it.fileName })
+        assertNull(assertIs<Screen.Games>(state.screen.value).menu)
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // the last one: the emptied list leaves
+        assertEquals(emptyList(), settings.androidConsoleApps)
+        assertFalse(state.screen.value is Screen.Games)
+        openToolApps(state)
+        assertEquals(listOf("a/A", "g/G"), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.id })    // apps in the drawer again
+    }
 
     private fun androidNames(state: AppState) = assertNotNull(state.androidConsole).games.map { it.shownName }
 
@@ -657,15 +611,14 @@ class AppStateAndroidTest : AppStateRig() {
         AppState(AppDeps(settings, androidSource, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
-    @Test fun joining_by_the_picker_moves_its_tools_pin_to_an_android_pin() = runTest {
+    @Test fun joining_from_the_drawer_moves_its_tools_pin_to_an_android_pin_and_leaving_moves_it_back() = runTest {
         val files = MemoryPrivateFiles().apply { files[ToolPins.FILE] = "CHEAT_DB\nAPP:a/A\nAPP:b/B" }
         val settings = androidSettings().apply { toolApps = listOf("a/A", "b/B"); androidPins = listOf("g/G") }
         val state = pinState(settings, files, FakeLauncher(listOf(gAlpha, gBeta, gGamma)))
         state.load(); advanceUntilIdle()
         assertEquals(listOf("a/A", "b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().mapNotNull { it.row.appId })
-        state.openSettings(SettingsSection.LIBRARY)
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()      // the games picker: Alpha, Gamma, Beta
-        state.select(0); state.onButton(NxButton.A); advanceUntilIdle()      // Alpha in
+        openToolApps(state)                                                   // the drawer: Alpha, Beta, Gamma
+        state.select(0); choose(state, ContextKind.ADD_TO_ANDROID_GAMES); advanceUntilIdle()      // Alpha in
         assertEquals(listOf("g/G", "a/A"), settings.androidPins)              // appended
         assertEquals("CHEAT_DB\nAPP:b/B", files.files[ToolPins.FILE])
         assertEquals(listOf("CHEAT_DB", "APP:b/B"), state.toolPins)
@@ -673,14 +626,30 @@ class AppStateAndroidTest : AppStateRig() {
         assertEquals(listOf("a/A"), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.fileName })   // g/G not in the console
         assertEquals(listOf("b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().mapNotNull { it.row.appId })
 
-        state.openSettings(SettingsSection.LIBRARY)
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()
-        state.select(0); state.onButton(NxButton.A); advanceUntilIdle()      // Alpha out: the pin stays an Android pin
+        state.openSystem(assertNotNull(androidRow(state)))
+        state.select(0); choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // Alpha out: its pin is an app's again
+        assertEquals(listOf("g/G"), settings.androidPins)
+        assertEquals("CHEAT_DB\nAPP:b/B\nAPP:a/A", files.files[ToolPins.FILE])
+        openToolApps(state)
+        state.select(0); choose(state, ContextKind.ADD_TO_ANDROID_GAMES); advanceUntilIdle()      // in again: not doubled
         assertEquals(listOf("g/G", "a/A"), settings.androidPins)
         assertEquals("CHEAT_DB\nAPP:b/B", files.files[ToolPins.FILE])
-        state.onButton(NxButton.A); advanceUntilIdle()                        // in again: not doubled
-        assertEquals(listOf("g/G", "a/A"), settings.androidPins)
     }
+
+    @Test fun remove_from_android_games_keeps_its_home_pin_as_an_app() = runTest {
+        val files = MemoryPrivateFiles()
+        val settings = androidSettings("a/A", "g/G").apply { androidPins = listOf("a/A") }
+        val state = pinState(settings, files, FakeLauncher(listOf(gAlpha, gGamma)))
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // Alpha, the first row
+        assertEquals(emptyList(), settings.androidPins)
+        assertEquals(listOf("APP:a/A"), state.toolPins)
+        state.goHome()
+        assertEquals(emptyList(), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.fileName })
+        assertEquals(listOf("a/A"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().mapNotNull { it.row.appId })
+    }
+
 
     @Test fun joining_by_the_question_moves_tools_pins_and_not_now_keeps_them() = runTest {
         val files = MemoryPrivateFiles().apply { files[ToolPins.FILE] = "APP:g/G\nAPP:b/B\nAPP:a/A" }
@@ -719,7 +688,7 @@ class AppStateAndroidTest : AppStateRig() {
 
     // --- No duplicates with Tools ---
 
-    @Test fun console_apps_leave_the_tools_tab_its_pins_and_the_tools_picker() = runTest {
+    @Test fun console_apps_leave_the_tools_tab_its_pins_and_the_drawer() = runTest {
         val files = MemoryPrivateFiles().apply { files[ToolPins.FILE] = "APP:a/A\nAPP:b/B" }
         val settings = androidSettings("a/A").apply { toolApps = listOf("a/A", "b/B") }
         val launcher = FakeLauncher(listOf(gAlpha, gBeta))
@@ -735,9 +704,9 @@ class AppStateAndroidTest : AppStateRig() {
         state.onButton(NxButton.B)
         assertEquals(listOf("a/A", "b/B"), settings.toolApps)                  // kept
 
-        state.openSettings(SettingsSection.LIBRARY)
-        state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()      // the games picker
-        state.select(0); state.onButton(NxButton.A)                           // Alpha out of the console
+        state.goHome()
+        state.openSystem(assertNotNull(androidRow(state)))
+        state.select(0); choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // Alpha out of the console
         assertEquals(emptyList(), settings.androidConsoleApps)
         state.goHome()
         assertEquals(listOf("a/A", "b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().map { it.row.appId })
