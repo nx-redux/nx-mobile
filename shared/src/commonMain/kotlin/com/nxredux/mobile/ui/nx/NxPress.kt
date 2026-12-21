@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.collectLatest
 
 internal const val NX_PRESS_SCALE = 0.97f
@@ -44,3 +46,17 @@ internal fun Modifier.nxPressOrHold(onTap: (() -> Unit)?, onLongPress: (() -> Un
     return if (onLongPress != null) dip.combinedClickable(source, indication = null, onLongClick = onLongPress, onClick = onTap ?: {})
     else dip.clickable(source, indication = null, onClick = onTap ?: {})
 }
+
+/**
+ * A tap ([onTap]) and, when given, a long press ([onLongPress]) with no pressed look: for a row or a tile of a set one
+ * is chosen from, whose moving selection is its answer to the finger.
+ */
+internal fun Modifier.nxPlainTap(onLongPress: (() -> Unit)? = null, onTap: () -> Unit): Modifier =
+    if (onLongPress != null) combinedClickable(interactionSource = null, indication = null, onLongClick = onLongPress, onClick = onTap)
+    else clickable(interactionSource = null, indication = null, onClick = onTap)
+
+/** Taps on this surface end here, so a panel's own ground does not pass them to the scrim or the page under it. */
+internal fun Modifier.swallowTaps(): Modifier = pointerInput(Unit) { detectTapGestures { } }
+
+/** Every touch on this surface ends here, whatever the gesture: a cover over a layer that must not be touched now. */
+internal fun Modifier.inert(): Modifier = pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
