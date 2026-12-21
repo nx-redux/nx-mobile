@@ -71,7 +71,7 @@ sealed interface EmulatorRow {
     /** Half a row of space between two groups (the app's settings, the core settings): drawn empty, never selected. */
     data object Gap : EmulatorRow
     /**
-     * An app-wide Settings row the page hosts after the emulator's own ([EmulatorAppSection]: mGBA's Cable Link), with its
+     * A row the page hosts after the emulator's own ([EmulatorAppSection]: mGBA's Cable Link, a game's Badge), with its
      * [choices] as its Settings page would draw them; it changes that setting as Settings does ([EmulatorSettingsHost]).
      */
     data class App(val row: SettingsRow, val choices: SettingChoices?) : EmulatorRow
@@ -102,10 +102,12 @@ sealed interface EmulatorRow {
     data class TurboValue(val option: FrontendOption, val value: String, val inherited: Boolean) : EmulatorRow
 }
 
-/** App-wide Settings rows a page shows last, under [label]: Cable Link's on mGBA's page ([EmulatorRows.hostsCableLink]). */
+/**
+ * Rows a page shows last, under [label]: Cable Link's on mGBA's page ([EmulatorRows.hostsCableLink]), a game's Badge.
+ */
 data class EmulatorAppSection(val label: String, val rows: List<EmulatorRow.App>)
 
-/** Rows the selection can land on (headers and notices are skipped). */
+/** Rows the selection can land on (headers, notices and gaps are skipped). */
 val EmulatorRow.selectable: Boolean get() = this !is EmulatorRow.Header && this !is EmulatorRow.Notice && this != EmulatorRow.Gap
 
 object EmulatorRows {

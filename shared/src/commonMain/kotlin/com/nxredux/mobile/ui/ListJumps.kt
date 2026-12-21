@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 /**
- * A game list's jumps, as NX Redux's (nextui gamelist.c): L1 / R1 by letter, LEFT / RIGHT by a page of rows.
+ * A game list's jumps, as NX Redux's (nextui gamelist.c): a shoulder pair by letter, LEFT / RIGHT by a page of rows.
  */
 object ListJumps {
     /**
@@ -18,8 +18,9 @@ object ListJumps {
     }
 
     /**
-     * The row L1 ([dir] -1) or R1 (+1) lands on from [index] in [names] (the rows' shown names, in list order): the first
-     * row of the previous or next run of one [group], from anywhere in the run. Past the first or last run it stays.
+     * The row a letter jump back ([dir] -1) or on (+1) lands on from [index] in [names] (the rows' shown names, in list
+     * order): the first row of the previous or next run of one [group], from anywhere in the run. Past the first or
+     * last run it stays.
      */
     fun letter(names: List<String>, index: Int, dir: Int): Int {
         if (index !in names.indices) return index

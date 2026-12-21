@@ -12,7 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/** The home pick's refusal, the list-style picker's and Android's picker's alike (MainActivity). */
+/** The home pick's refusal at the phone's storage root. */
 const val HOME_NOT_INTERNAL_ROOT = "The phone's storage root can't be the home. Pick or create a folder in it, like NXRedux."
 /** The home picker's status at the phone's storage root. */
 const val INTERNAL_ROOT_STATUS = "Storage root: pick or create a folder in it"

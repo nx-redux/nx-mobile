@@ -93,8 +93,9 @@ fun followsButtonHints(screen: Screen): Boolean = when (screen) {
 fun pageHintBarHidden(screen: Screen, buttonHints: Boolean): Boolean = !buttonHints && followsButtonHints(screen)
 
 /**
- * How far the NX-mark watermark moves right (the column browsers only; Settings has its own, [SettingsBackground]), as a share of the width: split, it centres on the right pane (the left
- * pane's share plus half the rest, less the middle); one page, it stays centred.
+ * How far the NX-mark watermark moves right (the column browsers only; Settings' background has none,
+ * [SettingsBackground]), as a share of the width: split, it centres on the right pane (the left pane's share plus half
+ * the rest, less the middle); one page, it stays centred.
  */
 fun settingsMarkShift(split: Boolean): Float =
     if (split) SETTINGS_SPLIT_LEFT + (1f - SETTINGS_SPLIT_LEFT) / 2f - 0.5f else 0f

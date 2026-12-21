@@ -78,18 +78,18 @@ internal fun SettingsSplitScreen(state: AppState, s: Screen, selection: State<Li
 }
 
 /**
- * Settings' wide stage: one stage, nothing above but the small mark (the background's). The word block ([title] and
- * [words], [SettingsRootScreen]) rests bottom-left, the status [lines] at the left pane's top; the page is the rows block
- * ([LocalSettingsBlock], while [blockPage]) in a fixed frame at the right ([settingsFrameWidth], [settingsFrameLeft]: up
- * to 560 dp, its right edge the gutter in), its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's
- * length, then scrolling; without [blockPage] the page draws whole from [SETTINGS_SPLIT_LEFT]. On the [root] the words have the
- * focus, [current] is the highlighted word and the right side is its [preview]; on a page the right side is the [page]
- * and [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a
- * d-pad move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The
- * root's hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block
- * keeps that row clear under it and sits on it, or rests at the foot with hints hidden ([settingsContentBottom]).
- * [over] is drawn over the whole stage (a dialog's scrim takes every tap). [rootHints]: the root's hints; [top]: drawn
- * across the whole stage above both sides (Artwork's key card), which take the height left under it.
+ * Settings' wide stage: one stage, nothing above it. The word block ([title] and [words], [SettingsRootScreen]) rests
+ * bottom-left, the status [lines] at the left pane's top; the page is the rows block ([LocalSettingsBlock], while
+ * [blockPage]) in a fixed frame at the right ([settingsFrameWidth], [settingsFrameLeft]: up to 560 dp, its right edge
+ * the gutter in), its first line at [SETTINGS_ROWS_TOP] under the top whatever the page's length, then scrolling;
+ * without [blockPage] the page draws whole from [SETTINGS_SPLIT_LEFT]. On the [root] the words have the focus,
+ * [current] is the highlighted word and the right side is its [preview]; on a page the right side is the [page] and
+ * [current] drops to the open grey with a "›". [current] is read only by the word block ([WithCurrent]), so a d-pad
+ * move on the root recomposes the words and the preview, not the stage. A tap on a word calls [onWordTap]. The root's
+ * hints ([onHint] answers a tap on one) and a page's both sit at the foot of the right side; the word block keeps that
+ * row clear under it and sits on it, or rests at the foot with hints hidden ([settingsContentBottom]). [over] is drawn
+ * over the whole stage (a dialog's scrim takes every tap). [rootHints]: the root's hints; [top]: drawn across the whole
+ * stage above both sides (Artwork's key card), which take the height left under it.
  */
 @Composable
 internal fun SettingsStage(

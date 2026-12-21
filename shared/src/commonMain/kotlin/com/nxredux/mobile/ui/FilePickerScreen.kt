@@ -39,7 +39,7 @@ internal fun filePickerHints(s: Screen.FilePicker, selected: Int = -1): List<Hin
         else -> if (row == null) add(Hint(NxButton.A, "Open"))   // a file or Nothing here: no A
     }
     add(Hint(NxButton.B, "Back"))
-    // Touch has the Create new folder row; X stays for a pad.
+    // Touch has the New folder row; X stays for a pad.
     if (s.dir != null && s.mode != FilePickMode.ImportZip) add(Hint(NxButton.X, "New folder"))
 }
 

@@ -268,8 +268,8 @@ internal class KidsScreensController(
     }
 
     /**
-     * The PIN prompt closed: the unlock one back to the tiles; the confirmation back to the new PIN; setup's and Change
-     * PIN's new PIN back to the Kids Mode page (setup cancelled, Kids Mode still off).
+     * The PIN prompt closed: the unlock one back to the kid's screen ([kidsBackToKid]); the confirmation back to the
+     * new PIN; setup's and Change PIN's new PIN back to the Kids Mode page (setup cancelled, Kids Mode still off).
      */
     fun kidsPinLeave(s: Screen.KidsPin) {
         when (s.purpose) {
@@ -358,7 +358,8 @@ internal class KidsScreensController(
     /**
      * The pad on a Kids Mode page. The tiles: the d-pad by tiles (UP from the first row to the lock), A opens, MENU the
      * lock, B nothing. The PIN pad: the d-pad by keys, A presses one, B is Back, START Enter. The sheet: LEFT / RIGHT
-     * along the chips, UP / DOWN between the chips and the two rows, A chooses, B back to the tiles.
+     * along the chips, UP / DOWN between the chips and the two rows, A chooses, B back to the kid's screen
+     * ([kidsBackToKid]).
      */
     fun onKidsButton(s: Screen, button: NxButton) {
         kidsUnlockInput()
@@ -690,9 +691,9 @@ internal class KidsScreensController(
     }
 
     /**
-     * The pad on a setup step: UP / DOWN along its rows, A on an app's switch flips it (LEFT / RIGHT leave it alone, as on
-     * every settings page), B out. B leaves setup for
-     * the Kids Mode page (Kids Mode stays off, nothing stored but the apps and times chosen); Allowed apps' B is its Done.
+     * The pad on a setup step: UP / DOWN along its rows, A acts (an app's switch flips), LEFT / RIGHT between two
+     * side-by-side buttons, X to Continue, Y the step's info. B leaves setup for the Kids Mode page (Kids Mode stays
+     * off, only the apps and times chosen are kept); Allowed apps' B is its Done.
      */
     fun onKidsSetupButton(s: Screen.KidsSetup, button: NxButton) {
         val sel = selection.value

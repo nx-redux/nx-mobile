@@ -75,10 +75,9 @@ private fun connectionLabel(link: NetplayLink?): String = when (link) {
 }
 
 /**
- * The Netplay side panel sliding in from the right edge ([SlidePanel]), matching the context menu, Game Settings,
- * Details, and Art panels. Kept mounted while closed so [SlidePanel] animates both in and out. [scrollSteps]: the host's
- * UP and DOWN for a page that is a text (the Join anyway question, an error), which then says Scroll beside its buttons
- * while the text is longer than the panel, as a dialog does.
+ * The Netplay side panel sliding in from the right edge ([SlidePanel]). Kept mounted while closed so [SlidePanel]
+ * animates both in and out. [scrollSteps]: the host's UP and DOWN for a page that is a text (the Join anyway question,
+ * an error), which then says Scroll beside its buttons while the text is longer than the panel, as a dialog does.
  */
 @Composable
 fun NetplaySheet(

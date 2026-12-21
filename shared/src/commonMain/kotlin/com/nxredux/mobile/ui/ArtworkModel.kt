@@ -39,16 +39,12 @@ data class ArtworkRow(val action: ArtworkAction, val label: String)
 /** A main-menu console group on Fetch by console: its name, its tags and how many of its games lack art. */
 data class ArtworkConsole(val name: String, val tags: Set<String>, val missing: Int = 0)
 
-/**
- * Artwork → Settings' rows: Replace existing art, the optional art (2D box, wheel, mix, SteamGridDB's square, landscape,
- * portrait and hero art), the art sources' accounts, Reset artwork; [SECTION] a group's label and [GAP] the space before one,
- * never selected.
- */
+/** Artwork → Settings' rows; [SECTION] a group's label and [GAP] the space before one, never selected. */
 enum class ArtworkSettingKind {
     SECTION, GAP, REPLACE, BOX2D, WHEEL, MIX, SQUARE, LANDSCAPE, PORTRAIT, HERO, FETCH_INFO,
     SS_LOGIN, SS_LOGOUT, SS_SIGNUP, SGDB_KEY, SGDB_GET, SGDB_REMOVE, CLEAR_CACHE, OPTIMIZE, RESET;
 
-    /** The On/Off rows that step on A / LEFT / RIGHT (when enabled). */
+    /** The On/Off rows that A flips (when enabled). */
     val toggle: Boolean get() = this in TOGGLES
 }
 
@@ -66,7 +62,7 @@ internal fun formatBytes(bytes: Long): String = when {
 }
 
 /**
- * [enabled] false: dimmed and A / LEFT / RIGHT do nothing. [hint]: a line under the label saying why it is dimmed.
+ * [enabled] false: dimmed and A does nothing. [hint]: a line under the label saying why it is dimmed.
  * [action]: A's hint word when it is not Select.
  */
 data class ArtworkSettingRow(
@@ -163,8 +159,8 @@ internal fun resetConfirmText(size: String, kind: ArtSlot?, stillOn: Boolean): S
 /** The Artwork page's status lines: the stopped sources' notes, or why the build can't fetch. */
 internal fun artworkDetails(available: Boolean, state: ScrapeState): List<String> = buildList {
     if (!available) { add("Artwork fetching isn't available in this build."); return@buildList }
-    // No job line (Progress shows it) and no per-source account lines (the Account page has them): here they
-    // cost rows on a narrow screen.
+    // No job line (Progress shows it) and no per-source account lines (Settings' account groups have them): here
+    // they cost rows on a narrow screen.
     state.notes.values.forEach(::add)
 }
 

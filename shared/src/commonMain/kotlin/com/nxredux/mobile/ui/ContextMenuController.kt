@@ -146,7 +146,10 @@ internal interface ContextMenuHost {
     /** The menu's Play from start: launches [entry] without its save state. */
     fun playFromStart(entry: Listed) {}
 
-    /** A starts games fresh (Settings → Emulation → A resumes off): a game's menu offers Resume instead of Play from start. */
+    /**
+     * A resumes a game's save state (Settings → Emulation → A resumes); off, a game's menu offers Resume instead of
+     * Play from start.
+     */
     val aResumes: Boolean get() = true
 
     /** The menu's Resume: continues [entry] from its save state. */
@@ -172,10 +175,6 @@ internal interface ContextMenuHost {
  * The context menu, hosted by a game list or the main menu (a game or tool row): its navigation, prompts and actions
  * (pin, hide, rename, collections, Game Settings, the Emulator / Console switch). The menu itself lives in the host screen
  * ([Screen.Games.menu], [Screen.Systems.menu]) of [AppState]'s screen flow; this class keeps no state of its own.
- *
- * Handed in: AppState's [_screen] (read and written), [_selection] (read), [_error] (written), its [scope], the
- * [userData], [settings] (default tags, Android pins), [sidecars] and [collections] stores, the process-wide
- * [recentsLock], and the [host] for everything else.
  */
 internal class ContextMenuController(
     private val scope: CoroutineScope,
@@ -595,8 +594,8 @@ internal class ContextMenuController(
 
     private fun removeFromCollection(m: ContextMenu, name: String) = menuAction(m) {
         if (!m.game.game.lines.all { collections.remove(name, it) }) { fail("Could not save the collection"); return@menuAction }
-        host.collectionChanged(name)
-        done("Removed from $name")   // the collection's count on the Collections tab
+        host.collectionChanged(name)   // the collection's count on the Collections tab
+        done("Removed from $name")
     }
 
     /** Rename: a blank, invalid or unchanged name closes the menu with no write. */

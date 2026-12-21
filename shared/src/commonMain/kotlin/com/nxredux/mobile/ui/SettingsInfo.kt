@@ -341,7 +341,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "while your finger stays on it, toggles flip on each tap. All four sit in the row under the pad skin's " +
             "screen (Adjust buttons in the in-game Controls moves them); over a full-screen game they show as see-through pills.",
     )
-    // System's Launcher and Developer groups.
+    // System's Use as home screen, then Library's Android games.
     SettingsKind.HOME_SCREEN -> quiet(
         "Make the app your Android home screen",
         "On, Android asks whether to make NX Redux your home app; Home then brings you back to the main menu's Home " +

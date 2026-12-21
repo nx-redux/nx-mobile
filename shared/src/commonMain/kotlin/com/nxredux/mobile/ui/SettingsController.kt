@@ -45,11 +45,8 @@ internal interface SettingsHost {
     /** The art layout the screens draw follows the settings again. */
     fun syncArtLayout()
     fun rebuildHomeTab()
-    /** Shortcuts' Clear all: every binding it lists cleared in the draft (written when the page closes). */
     fun clearShortcuts()
-    /** Turbo's Reset to defaults: its bindings cleared in the draft, its values the defaults. */
     fun resetTurbo()
-    /** System buttons' Reset: the connected pad model's SELECT / START / MENU back to its defaults. */
     fun resetSystemButtons()
 }
 
@@ -472,5 +469,8 @@ internal class SettingsController(
     }
 }
 
-/** The deepest a Settings right pane goes below its category (Library -> Emulator Settings -> consoles -> options), and some. */
+/**
+ * The deepest a Settings right pane goes below its category (Library -> Emulator Settings -> consoles -> options), with
+ * room to spare.
+ */
 private const val SETTINGS_MAX_DEPTH = 6

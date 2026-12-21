@@ -41,7 +41,7 @@ internal val ONBOARDING_TAB_STEPS = mapOf(
     OnboardingStep.TAB_HOME to MenuCategory.HOME, OnboardingStep.TAB_CONSOLES to MenuCategory.CONSOLES,
     OnboardingStep.TAB_COLLECTIONS to MenuCategory.COLLECTIONS, OnboardingStep.TAB_TOOLS to MenuCategory.TOOLS,
 )
-/** The artwork step's rows: the sources' accounts, then its two buttons. */
+/** The artwork step's rows (the sources' accounts, then its two buttons) and its key line. */
 private const val ART_SCREENSCRAPER = "ScreenScraper"
 private const val ART_SS_SIGNUP = "Create a ScreenScraper account"
 private const val ART_SGDB_KEY = "SteamGridDB key"
@@ -119,7 +119,7 @@ internal class OnboardingScreensController(
     var storageHome: String? = null   // first setup took that storage's NXRedux folder without a pick (its path to show); null once the pick shows
     var onboardingSync = false   // Device Sync was opened from the sync offer: leaving it returns there
     private var onboardingSigningIn = false   // onboarding's RetroAchievements sign-in is running: its end moves the step on
-    var onboardingSynced: String? = null   // the sync offer's last result ("done", "failed", "stopped"; "" left before one ended)
+    var onboardingSynced: String? = null   // the sync offer's last ended sync: "done", "failed" or "stopped"
     private var onboardingImporting: String? = null   // the save import step's running import: its progress text
     private var onboardingImported: ImportResult? = null   // the save import step's last result, cleared when the step is left
     var firstSetup = false   // a first home pick is on its folder steps: the menu's dialog waits (the setup asks as a step)
@@ -205,7 +205,10 @@ internal class OnboardingScreensController(
         return "Setup · Step $at/${setupPreSteps() + setupFolderSteps() + main}"
     }
 
-    /** The row a step opens on: the first (a layout page's layout row, a value page's first value). */
+    /**
+     * The row a step opens on: the first, except the artwork step (Fetch now) and the save import (Skip, or its
+     * summary's Continue).
+     */
     private fun onboardingCurrentRow(): Int = when (onboarding.step) {
         // The artwork step opens on Fetch now (else Skip), past its accounts' rows.
         OnboardingStep.ARTWORK -> onboardingArtRows().size

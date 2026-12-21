@@ -42,12 +42,12 @@ import com.nxredux.mobile.ui.nx.nxListLabel
 import com.nxredux.mobile.ui.nx.nxOptionsLabelSize
 
 /**
- * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from Library
- * the index is loaded first, and rescanned only when it no longer fits the settings) or, from a sub-page, to its
- * section. A page without a value row draws plain rows under its name. A page of only navigation rows uses list rows, one with a value row NX Redux's options rows
- * ([listRowKind]). A page with a value row ([settingsTouchPage]) draws touch rows instead, as the in-game menu's options
- * ([NxSettingsList]): [onSetting] takes their controls' and info icons' taps, [onTruncated] whether the selected row's
- * description fits. [hints] (null: its own): the two-pane Settings' right pane's.
+ * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from
+ * Library the index is loaded first, and rescanned only when it no longer fits the settings) or, from a sub-page, to
+ * its section. A touch page ([settingsTouchPage]) draws touch rows, as the in-game menu's options ([NxSettingsList]):
+ * [onSetting] takes their controls' and info icons' taps, [onTruncated] whether the selected row's description fits.
+ * Any other page draws plain rows under its name ([listRowKind]). [hints] (null: its own): the two-pane Settings' right
+ * pane's.
  */
 @Composable
 fun SettingsScreen(
@@ -92,8 +92,8 @@ fun SettingsScreen(
 
 /**
  * A Settings value page as touch rows ([settingsTouchRow]): a Layouts group above its picture, Library under its counts
- * and last scan, Default emulators under its lines, the others under their name (and banner). The hints follow the selected row ([settingsHints]), X Info while
- * its description is cut off or says more.
+ * and last scan, Default emulators under its lines, the others under their name (and banner). The hints follow the
+ * selected row ([settingsHints]), X Info while its description is cut off or says more.
  */
 @Composable
 private fun SettingsTouchPage(
@@ -175,9 +175,9 @@ internal fun SettingsDetailLines(lines: List<String>, separator: String = " ", o
 }
 
 /**
- * Whether [screen] draws as touch rows: a page with a value row ([Screen.Settings.choices]), Library and System (their
- * groups, System's licence paragraphs), Default emulators (a value page even when every console has one emulator) and
- * System buttons (without a controller its one line is a paragraph, not a row to choose).
+ * Whether [screen] draws as touch rows: a page with a value row ([Screen.Settings.choices]), Layouts, Library and
+ * System (their groups, System's licence paragraphs), Default emulators (a value page even when every console has one
+ * emulator), System buttons (without a controller its one line is a paragraph, not a row to choose) and GPU driver.
  * Emulators, Import saves and its results keep their rows.
  */
 internal fun settingsTouchPage(screen: Screen.Settings): Boolean =

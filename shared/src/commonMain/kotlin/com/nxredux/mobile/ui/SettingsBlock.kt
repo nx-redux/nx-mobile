@@ -304,10 +304,7 @@ fun SettingsMark(modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * The Settings screens' background: plain, with no mark, so a page's rows can fill its height without one over them;
- * the large centred mark the other tool pages have is not drawn either.
- */
+/** The Settings screens' background: plain, no mark, so a page's rows can fill its height. */
 @Composable
 internal fun SettingsBackground() {
     Box(Modifier.fillMaxSize().background(LocalNxColors.current.background))

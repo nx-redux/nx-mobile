@@ -174,7 +174,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS) {
         val editFade = rememberEditFade(s.edit)
         val showHints = widgetsPageHasHintsRow(state.widgetsLocked, s.items.size) && menuRowHintsShown(shown.buttonHints, shown.noBar, s)
-        val barRoom = if (showHints) menuBarHeight() else 0.dp   // none reserved where no hints are drawn
+        val barRoom = if (showHints) menuBarHeight() else 0.dp
         Box(Modifier.fillMaxSize().tabSwipe(pagedTabs(s) != null && s.edit == null, state::swipeTab)) {
             WidgetFlow(
                 state, s, selection, editFade,
@@ -275,16 +275,10 @@ private fun WidgetFlow(state: AppState, s: Screen.Widgets, selection: State<List
 }
 
 /**
- * The flow's cell [index] at [bounds]: widget [item] live through [host]. [lit]: Home Grid's ring on it, scrolled clear
- * of the fades. Out of Edit the selected widget ([open]) takes its own taps and drags, the others lie under a clear
- * layer whose tap selects them (a drag still scrolls or turns the page); a long press on any selects it in Edit (the
- * same touch dragging it on). In Edit ([edit]) each is dimmed under a veil that takes its taps (selecting it) and,
- * selected, its drags (moving it). The selected widget wears its resize handles and remove button
- * ([WidgetEdit.Handles]), or the handles as marks in the pad's Move and Size. The veil and these are drawn for
- * [drawnEdit] at [editFade]'s strength, which outlasts [edit] by Edit's fade out: they take nothing then. [held]: what
- * a drag of it pulls, or pulled until it has settled in its cell; the frame then takes the size the drag gives while
- * the widget keeps its own. Its cell changed under it, it glides there from where it was drawn; on a new [grid] (the
- * column count) it starts in place. A neighbour page's cell ([showing] false) takes nothing.
+ * The flow's cell [index] at [bounds]: widget [item] live through [host]. Edit's veil, handles and remove button are
+ * drawn for [drawnEdit] at [editFade]'s strength, which outlasts [edit] by Edit's fade out: they take nothing then.
+ * While [held] (a drag, until the widget settles in its cell) the frame takes the drag's size and the widget keeps its
+ * own.
  */
 @Composable
 private fun WidgetBlock(
@@ -350,7 +344,7 @@ private fun WidgetBlock(
             val fading = Modifier.graphicsLayer { alpha = widgetControlFade(editFade()) }
             when (drawnEdit) {
                 WidgetEdit.Handles -> {
-                    // Drawn only once Edit has ended: a handle fading out pulls nothing.
+                    // Once Edit has ended, only drawn: a handle fading out pulls nothing.
                     HANDLES.forEach { part -> EditHandle(part, if (edit != null) fading.dragsOf(id, part, drags) { selected } else fading) }
                     RemoveButton(fading, if (edit != null) ({ state.removeWidget(at) }) else null)
                 }

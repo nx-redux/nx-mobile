@@ -1243,12 +1243,8 @@ internal fun PageBackground(
                 return
             }
             if (back == GameListBack.BACKDROP && ambientBackdrop) return
-            // The selected game's own picture: its hero, else its screenshot, else (with the Backdrop switch on, [gameBackground];
-            // never List, [listBackground]) its landscape art; on a portrait screen wide art fills the height at
-            // [TALL_WIDE_ART_BIAS] ([isWideArt]). Backdrop: under its shade. List: shifted right of centre so the middle shows, with the
-            // diagonal fade. Any list (Recently Played, a collection, a console): never a folder or console background.
-            // Last its generated abstract picture, as a screenshot, an Android game's too. List: Layouts → List art
-            // picks that picture, a boxed one on the right, or none ([listArtShown]).
+            // Backdrop: [gameBackground]'s picture; List: Layouts → List art ([listArtShown]). A game list never shows
+            // a console background.
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val portrait = maxHeight > maxWidth
                 if (back == GameListBack.BACKDROP) {
@@ -1282,9 +1278,7 @@ internal fun PageBackground(
         is Screen.StorageUpgrade, is Screen.CopySaves, is Screen.BiosImportResult -> SettingsBackground()
         // The folder picker: the small mark only, so the large one never sits behind its names.
         is Screen.FilePicker -> SettingsBackground()
-        // Settings and every Artwork page (the root drawn as Settings' root, the others as its rows block or on its wide
-        // stage): the small mark at the top right alone ([SettingsBackground]); the large centred mark is not drawn. RetroAchievements and Cheats & Patches (Settings' root too) and Device Sync (a
-        // setup page) have it as well.
+        // Settings, Artwork and the tools drawn as Settings' root: the small mark only ([SettingsBackground]).
         is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings, is Screen.ArtworkReset,
         is Screen.RetroAchievements, is Screen.CheatDb, Screen.DeviceSync -> SettingsBackground()
         // RetroAchievements' levels drawn as the rows block (a narrow window; its detail page keeps its own).
@@ -1301,15 +1295,15 @@ private fun MarkBackground(s: Screen) = NxScreenBackground(
     markShift = settingsMarkShift(twoPaneView(splitWindow(), s)),
 )
 
+@Composable
+private fun Modifier.pageGround(ambientBackdrop: Boolean): Modifier =
+    if (ambientBackdrop) this else background(LocalNxColors.current.background)
+
 /**
  * A List's background ([ListArtShown]; a game list's and List Home's): the full-screen picture (shifted right of
  * centre, the diagonal fade, dimmed by [LIST_ART_DIM]), the NX mark for none; a boxed picture whole on the right over
  * plain black at full strength, falling back to the full-screen picture when it fails to load; or plain black.
  */
-@Composable
-private fun Modifier.pageGround(ambientBackdrop: Boolean): Modifier =
-    if (ambientBackdrop) this else background(LocalNxColors.current.background)
-
 @Composable
 private fun ListArtBackground(shown: ListArtShown, width: Dp, ambientBackdrop: Boolean = false) {
     when (shown) {
@@ -1376,8 +1370,7 @@ private fun MainMenuBackground(
         // Carousel Home's Backdrop, Carousel Consoles on Background: as a game list's Backdrop.
         is MenuBackground.Backdrop -> if (!ambientBackdrop) NxBackdropPicture(bg.url, Modifier.fillMaxSize())
         is MenuBackground.Logo -> Box(Modifier.fillMaxSize().pageGround(ambientBackdrop)) {
-            // The selected console's logo, white at 16% through its mask, 40% wide (44% portrait) and 60% tall,
-            // right-aligned; the logos vary in height, so each fits its box.
+            // The logos vary in height, so each fits its box.
             val portrait = LocalPortrait.current
             Image(
                 painterResource(bg.res), contentDescription = null,

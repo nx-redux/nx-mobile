@@ -273,5 +273,5 @@ internal class TopScreenController(
 /** The games whose stored info [TopScreenController.gameMeta] holds at most: the highlighted one and those lately browsed. */
 internal const val GAME_META_KEPT = 64
 
-/** Nearest neighbors before and after the highlighted game prefetched after it (2 before + 2 after = 4 extra, 5 total). */
+/** Games prefetched on each side of the highlighted one. */
 internal const val BROWSE_NEIGHBOR_RADIUS = 2

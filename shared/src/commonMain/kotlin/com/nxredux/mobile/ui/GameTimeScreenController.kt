@@ -227,7 +227,6 @@ internal class GameTimeScreenController(
         if (acting) return
         acting = true
         scope.launch {
-            // A cancellation (the page left) is not a failure.
             try { tryOrAny({ error.value = "Couldn't change game time"; setModal(null) }) { block() } }
             finally { acting = false }
         }

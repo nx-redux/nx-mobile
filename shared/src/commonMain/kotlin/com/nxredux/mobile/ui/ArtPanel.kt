@@ -475,8 +475,9 @@ class ArtPanelController(
         load = scope.launch { list(path, fetchFirst = false, searchAgain = true, autoSearch = true) }
     }
 
+    /** [tile] becomes the art in use; the one in use is pickable too, as a pick protects it from later fetches. */
     private fun pick(p: ArtPanel, tile: ArtTile) {
-        if (picking?.isActive == true) return   // the current one too: picking it protects it from later fetches
+        if (picking?.isActive == true) return
         val path = p.gamePath
         val shown = load   // the list the tile is from: a pick finishing after Search again or a reopen marks nothing
         picking = scope.launch {

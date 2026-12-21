@@ -101,8 +101,8 @@ internal fun tagLine(listed: Listed): String? =
     else listOfNotNull(CoreRegistry.handheldTag(listed.system.tag), listed.game.subtitle).joinToString(" · ")
 
 /**
- * Whether a list of [source] shows each game's console tag ([tagLine]): only a mixed list whose title doesn't name the
- * selected game's console. The Games tab's does ([gamesTabTitle]), a search's and the hidden list's don't.
+ * Whether a list of [source] shows each game's console tag ([tagLine]): only the hidden list and a search's results.
+ * The Games tab's title names the selected game's console instead ([gamesTabTitle]).
  */
 internal fun listShowsConsoleTag(source: ListSource): Boolean = source == ListSource.Hidden || source is ListSource.Search
 
@@ -203,9 +203,9 @@ internal fun gameListHints(
     menuAvailable: Boolean, panel: Boolean, netplay: Boolean, canOpen: Boolean, resume: Boolean, openLabel: String, jump: Boolean,
     panelLabel: String,
 ): List<Hint> = buildList {
-    if (jump) add(Hint(NxButton.R2, "Jump"))   // R2: a tap jumps to the next letter (L2's previous does nothing at the top)
+    if (jump) add(Hint(NxButton.R2, "Jump"))   // R2 alone: at the top, L2 has no letter to go back to
     if (menuAvailable) add(Hint(NxButton.MENU, "Options"))
-    if (panel) add(Hint(NxButton.X, panelLabel))   // the panel (no touch stand-in: its icon is one)
+    if (panel) add(Hint(NxButton.X, panelLabel))
     if (netplay) add(Hint(NxButton.Y, "Netplay"))
     add(Hint(NxButton.B, "Back"))
     // A resumes a game's save state. An unassigned game has no emulator yet: Options is the only action.
