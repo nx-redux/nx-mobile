@@ -1,12 +1,10 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -16,12 +14,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -31,12 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,7 +39,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -60,10 +52,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.TextUnit
 
 /** The tab row's height (the main menu's top band fades from its top edge past it): touch-sized. */
@@ -72,11 +61,11 @@ internal val MENU_TAB_ROW_HEIGHT = 44.dp
 /** The main menu's and game lists' top and bottom rows with a controller or the pad skin, where they are seldom tapped ([com.nxredux.mobile.ui.menuBarHeight]). */
 internal val MENU_FRAMED_ROW_HEIGHT = 35.dp
 
-/** The room under each tab word, which the selected tab's 3 dp underline sits at the bottom of. */
-private val TAB_WORD_BOTTOM = 7.dp
+/** How far above the tab row's middle the in-game menu's root list centres its first pill ([menuTabWordCentre]). */
+private val TAB_WORD_LIFT = 3.5.dp
 
-/** The tab words' centre in dp from the tab row's top: the words' box is centred, the underline room below the words. */
-internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_BOTTOM / 2
+/** The line beside the tab words a list next to them centres its first row on, in dp from the tab row's top. */
+internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_LIFT
 
 /** The easing every main menu glide uses (CSS cubic-bezier(.2,.8,.2,1)). */
 internal val NxMenuEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -88,20 +77,16 @@ internal const val NX_FOLLOW_MS = 300
 /**
  * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
  * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
- * orientation. Words that do not fit the row scroll, keeping the current tab in view. [overArt] (a Backdrop game tab,
- * over its picture): the inactive words are the ink at 62% instead, and every word gets a dark shadow
- * ([overArtShadow]). [focused] (the d-pad is on the tab row): the current word sits on the accent pill ([TAB_PLATE_X] ×
- * [TAB_PLATE_Y] round it) in place of the underline. [onLongPress]: a long press anywhere on the row opens the
- * hidden-tab menu. [underline]: the current word in the ink with a 3 dp pill under it that glides to the next tab,
- * in place of the accent word. [trailing]: drawn at the row's right end (the touch-only Recent and Search icons,
- * [launcherTopActions]); the words keep the rest of the row. [notes]: a word's count after it ("0 of 72"), in the hint
- * grey while its tab is current, else dim with its word.
+ * orientation. Words that do not fit the row scroll, keeping the current tab in view. [focused] (the d-pad is on the
+ * tab row): the current word sits on the accent pill ([TAB_PLATE_X] × [TAB_PLATE_Y] round it). [onLongPress]: a long
+ * press anywhere on the row opens the hidden-tab menu. [notes]: a word's count after it ("0 of 72"), in the hint grey
+ * while its tab is current, else dim with its word.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MenuTabRow(
-    labels: List<String>, selected: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier, overArt: Boolean = false, focused: Boolean = false,
-    onLongPress: (() -> Unit)? = null, underline: Boolean = false, trailing: (@Composable () -> Unit)? = null,
+    labels: List<String>, selected: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier, focused: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
     labelSize: TextUnit = NxTextSizes.pageTitle.pinned(),   // the words' size: the page title's, or (the bottom tabs) a hint's
     hints: (@Composable (room: Dp) -> Unit)? = null,   // at the row's right end, given the room the words leave ([TAB_HINTS_GAP] clear of them)
     gutter: Dp? = null,   // the first word's inset and the row's end, in place of the page's (a panel's own gutter)
@@ -113,21 +98,6 @@ fun MenuTabRow(
     val density = LocalDensity.current
     val bounds = remember(labels) { mutableStateMapOf<Int, Pair<Int, Int>>() }   // tab -> (x, width) in px, in the words' row
     val target = bounds[selected]
-    // The pill's x and width in px. A freshly composed page (back from a list, the switcher, start-up) snaps it to the
-    // first measured tab, so it never grows in from the left edge during the page slide; later changes glide.
-    val x = remember { Animatable(0f) }
-    val w = remember { Animatable(0f) }
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(target) {
-        val (tx, tw) = target ?: return@LaunchedEffect
-        if (!placed) {
-            x.snapTo(tx.toFloat()); w.snapTo(tw.toFloat()); placed = true
-        } else {
-            val spec = tween<Float>(NX_MENU_GLIDE_MS, easing = NxMenuEasing)
-            launch { x.animateTo(tx.toFloat(), spec) }
-            launch { w.animateTo(tw.toFloat(), spec) }
-        }
-    }
     val scroll = rememberScrollState()
     LaunchedEffect(target, scroll.viewportSize, focused) {
         val (tx, tw) = target ?: return@LaunchedEffect
@@ -154,17 +124,14 @@ fun MenuTabRow(
         // The first word starts on the gutter (as a Grid game list's MenuTitleRow name does). The words scroll when they
         // do not fit (five tabs on a narrow portrait phone); the pill scrolls with them, and the selected tab is scrolled
         // into view. A word cut at the room's edge fades out there.
-        val wordBottom = if (underline) TAB_WORD_BOTTOM else 0.dp
         Box(Modifier.weight(1f)) { Box(Modifier.nxScrollEdgeFade(scroll).horizontalScroll(scroll).padding(horizontal = TAB_PLATE_X, vertical = TAB_PLATE_Y)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                val shadow = if (overArt) overArtShadow(colors.background) else null
                 labels.forEachIndexed { i, label ->
                     val lit = focused && i == selected
                     val tabColor = animateColorAsState(
                         when {
                             lit -> colors.onAccent
-                            i == selected -> if (underline) colors.main else colors.accent
-                            overArt -> colors.main
+                            i == selected -> colors.accent
                             else -> colors.inkDim
                         },
                         tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing),
@@ -173,7 +140,6 @@ fun MenuTabRow(
                     // Read while drawing, so the ease redraws the word without recomposing the row.
                     val tabInk = remember(tabColor) { ColorProducer { tabColor.value } }
                     val note = notes.getOrNull(i)
-                    val wordStyle = if (shadow == null || lit) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = shadow)
                     BasicText(
                         if (note == null) AnnotatedString(label) else buildAnnotatedString {
                             append(label)
@@ -182,30 +148,21 @@ fun MenuTabRow(
                         },
                         color = tabInk,
                         maxLines = 1,
-                        style = wordStyle.merge(TextStyle(fontFamily = LocalNxFont.current, fontSize = labelSize)),
-                        // role: an unselected word over art, brighter than inkDim; the alpha fades its shadow with it
-                        modifier = Modifier.alpha(if (i != selected && overArt) 0.62f else 1f)
+                        style = LocalTextStyle.current.merge(TextStyle(fontFamily = LocalNxFont.current, fontSize = labelSize)),
+                        modifier = Modifier
                             .onGloballyPositioned { val v = it.positionInParent().x.toInt() to it.size.width; if (bounds[i] != v) bounds[i] = v }
                             .combinedClickable(onClick = { onTab(i) }, onLongClick = onLongPress)
-                            .padding(bottom = wordBottom)
                             .then(if (lit) Modifier.tabPlate(colors.accent) else Modifier),
                     )
                 }
             }
-            if (placed && !focused && underline) Box(
-                Modifier.align(Alignment.BottomStart).offset { IntOffset(x.value.roundToInt(), 0) }
-                    .width(with(density) { w.value.toDp() }).height(3.dp).background(colors.accent, RoundedCornerShape(2.dp)),
-            )
         } }
-        // The row's end padding is the gutter less [TAB_PLATE_X]; the icons' own inset takes the rest, so they end near the gutter.
-        trailing?.invoke()
         // The words' own width as laid out (their box's plate room each side): what is left beside them is the hints'.
         hints?.let { h ->
             val plate = with(density) { TAB_PLATE_X.roundToPx() }
             val wordsPx = (bounds.values.maxOfOrNull { it.first + it.second } ?: 0) + plate * 2
             val room = with(density) { (rowPx - wordsPx - TAB_HINTS_GAP.roundToPx() - plate).coerceAtLeast(0).toDp() }
-            // Match the words' bottom room so the hints sit level with them.
-            Box(Modifier.padding(end = TAB_PLATE_X, bottom = wordBottom)) { h(room) }
+            Box(Modifier.padding(end = TAB_PLATE_X)) { h(room) }
         }
     }
 }
@@ -216,20 +173,18 @@ fun MenuTabRow(
  * letter sits [textStart] in, where the text of the page below starts: the list labels' inset ([nxListInset]) by
  * default, a Grid, Carousel or Backdrop body's gutter on those game lists. It is at most [NX_TITLE_MAX_SHARE] of the
  * row's width (from its first letter): a longer title cuts its middle with "…", keeping the tool or list's name before
- * the first " | " ([splitTitleLead]) and the [suffix] (a count, "(3/20)") whole. [overArt] (a Backdrop game list, over
- * its picture): the name gets the tabs' dark shadow ([overArtShadow]). [trailing]: drawn at the row's right end, on the
- * right gutter (the touch-only Recent and Search icons, [launcherTopActions]).
+ * the first " | " ([splitTitleLead]) and the [suffix] (a count, "(3/20)") whole. [trailing]: drawn at the row's right
+ * end, on the right gutter (the touch-only Recent and Search icons, [launcherTopActions]).
  */
 @Composable
 fun MenuTitleRow(
-    title: String, modifier: Modifier = Modifier, overArt: Boolean = false, textStart: Dp = nxListInset(), suffix: String? = null,
+    title: String, modifier: Modifier = Modifier, textStart: Dp = nxListInset(), suffix: String? = null,
     textModifier: Modifier = Modifier,   // on the title's text alone, not [place] (a Minimal morph finds it, and hides it while it lands)
     place: (@Composable () -> Unit)? = null,   // after the title's text, never cut
     trailing: (@Composable () -> Unit)? = null,
-    endInset: Dp = 0.dp,   // the trailing icons this much further in (a List: its names' inset, so both sides match)
     height: Dp = MENU_TAB_ROW_HEIGHT,
 ) {
-    val style = menuTitleStyle(overArt)
+    val style = menuTitleStyle()
     val (lead, body) = splitTitleLead(title)
     BoxWithConstraints(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.padding(start = textStart).widthIn(max = maxWidth * NX_TITLE_MAX_SHARE)) {
@@ -241,20 +196,18 @@ fun MenuTitleRow(
             place?.invoke()
         }
         if (trailing != null) {
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end - TOP_ICON_INSET + endInset)) { trailing() }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = nxPageInset().end - TOP_ICON_INSET)) { trailing() }
         }
     }
 }
 
-/** A page title's text style ([MenuTitleRow]), shadowed over art. */
+/** A page title's text style ([MenuTitleRow]). */
 @Composable
-internal fun menuTitleStyle(overArt: Boolean = false): TextStyle {
-    val shadow = if (overArt) overArtShadow(LocalNxColors.current.background) else null
-    return LocalTextStyle.current.let { if (shadow == null) it else it.copy(shadow = shadow) }.copy(
+internal fun menuTitleStyle(): TextStyle =
+    LocalTextStyle.current.copy(
         color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
         fontSize = NxTextSizes.pageTitle.pinned(),
     )
-}
 
 /** The most of the title row's width a page title takes, measured from its first letter. */
 internal const val NX_TITLE_MAX_SHARE = 0.8f
@@ -308,11 +261,6 @@ internal fun tabScrollTarget(tx: Int, tw: Int, scroll: Int, view: Int, max: Int,
     }.coerceIn(0, maxOf(0, max))
     return to.takeIf { it != scroll }
 }
-
-/** The dark shadow the tab row's words and the title row's name take over art (as the info line's). */
-private fun overArtShadow(ground: Color) = Shadow(ground, blurRadius = OVER_ART_BLUR_PX)
-
-private const val OVER_ART_BLUR_PX = 6f
 
 /** The least room between the last tab word and the hints beside the tabs ([MenuTabRow]'s hints). */
 private val TAB_HINTS_GAP = 24.dp

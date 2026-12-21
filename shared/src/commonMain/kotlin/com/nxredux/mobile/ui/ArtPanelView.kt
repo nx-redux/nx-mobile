@@ -239,7 +239,7 @@ private fun ArtTabRow(p: ArtPanel, onTab: (Int) -> Unit) {
     val glyph = HINT_GLYPH_SIZE
     val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
-        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER, underline = false,
+        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER,
         hints = { room ->
             if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Shoulders(shoulders, glyph, colors.inkDim)
         },
