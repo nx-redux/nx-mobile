@@ -14,6 +14,7 @@ Prerequisites: Android NDK 29.0.14206865 and cmake 3.22.1 from the Android SDK
     gmake install          # verify, then copy cores + assets into androidApp (implies cores via verify)
     gmake all              # cores + verify + install
     gmake clone-<core>     # clone/fetch and check out the pinned commit only
+    gmake patch-<core>     # clone-<core>, then apply its patches on a reset tree
     gmake status-<core>    # show the checked-out commit
     gmake clean-<core>     # remove build outputs only (obj/, libs/, build/, output .so); keeps src/<core>
     gmake distclean-<core> # clean-<core> plus removal of the src/<core> checkout
@@ -23,11 +24,14 @@ Prerequisites: Android NDK 29.0.14206865 and cmake 3.22.1 from the Android SDK
 Pins live in `Makefile` as `<core>_HASH` (must be a 40-character lowercase commit SHA; the build
 errors otherwise). Bump one per commit: the next `gmake <core>` re-fetches and checks out the new
 SHA automatically -- the checkout is tracked by a `src/<core>/.checkout-<hash>` stamp, so changing
-the hash re-runs the checkout and re-applies the patch on the fresh tree (no manual re-clone). The
-re-checkout is forced (`git checkout -f`), so any local modifications in `src/<core>` -- including a
-previously applied patch -- are discarded on a bump; use `distclean-<core>` to remove a checkout.
-Patches go in `patches/<core>.patch`, then `patches/<core>/*.patch` in name order, applied once after each checkout.
-After a patch failure, or after editing a patch or a NOTICE it adds, run `gmake distclean-<core>` before building again.
+the hash re-runs the checkout and re-applies the patches on the new tree (no manual re-clone).
+Patches go in `patches/<core>.patch`, then `patches/<core>/*.patch` in name order. They are tracked by a
+`src/<core>/.patched-<checksum of the patch files>` stamp: after a pin bump, or after a patch is edited, added or
+removed, the next `gmake <core>` resets `src/<core>` to the pinned commit (`git checkout -f .` and `git clean -fdx`:
+local edits, the files a patch added and build outputs inside the checkout all go), applies every patch again and
+rebuilds. A patch that fails leaves no stamp, so fixing it and running `gmake <core>` again is enough;
+`gmake patch-<core>` stops after the patches. Use `distclean-<core>` only to drop a checkout. An edited NOTICE that
+the licence text is built from still needs `gmake clean-<core>`.
 
 Every pinned source (cores, melonDS DS's dependencies, the app's submodules and all their submodules) is mirrored as a
 private repo in nx-redux, `nx-emu-<core>` or `nx-emu-dep-<owner>--<repo>`, with a `nx-pins/<sha>` branch per pinned
