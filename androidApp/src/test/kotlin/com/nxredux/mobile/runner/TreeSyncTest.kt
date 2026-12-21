@@ -20,7 +20,7 @@ class TreeSyncTest {
         File(bios, "sub").mkdir(); File(bios, "sub/x.bin").apply { writeText("x"); setLastModified(t0) }
         val system = tmp.newFolder("system")
         File(system, "gba_bios.bin").writeText("bundled")
-        TreeSync(FileImportTree).importDir(FileRefs.of(bios.absolutePath), system, recursive = true, whenDiffers = true)
+        TreeSync(FileImportTree).importDir(FileRefs.of(bios.absolutePath), system)
         assertEquals("dump", File(system, "gba_bios.bin").readText())
         assertEquals(t0, File(system, "gba_bios.bin").lastModified())
         assertEquals("x", File(system, "sub/x.bin").readText())

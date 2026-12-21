@@ -34,7 +34,7 @@ object BiosImport {
                 val tagDir = tree.child(bios.ref, tag)?.takeIf { it.isDirectory }
                 if (tagDir == null) { found[tag] = emptySet<String>() to true; continue }
                 val f = TreeSync.Found()
-                runCatching { sync.importDir(tagDir.ref, biosDir, recursive = true, whenDiffers = true, extraNames = names, found = f) }
+                runCatching { sync.importDir(tagDir.ref, biosDir, extraNames = names, found = f) }
                     .onFailure { f.complete = false; NxLog.w("BiosImport", "Bios/$tag import failed", it) }
                 found[tag] = f.seen to f.complete
             }

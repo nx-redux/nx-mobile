@@ -1,14 +1,10 @@
 package com.nxredux.mobile.storage
 
 /**
- * The BIOS import's newer-wins rule ([treeIsNewer]) and the `.part`/`.tmp` names sync skips ([isTransient]). Saves are not
- * imported this way: they are read and written in place under the data root.
+ * The `.part`/`.tmp` names the BIOS import skips ([isTransient]). Saves are not imported this way: they are read and
+ * written in place under the data root.
  */
 object MirrorRules {
-    /** The tree's copy comes in: it is there, and the local one is missing or older. */
-    fun treeIsNewer(localMtime: Long?, treeMtime: Long?): Boolean =
-        treeMtime != null && (localMtime == null || treeMtime > localMtime)
-
     /** The suffix of a tree document written before it replaces the file ([isTransient]). */
     const val PART = ".part"
 
