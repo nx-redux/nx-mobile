@@ -106,9 +106,6 @@ ndl_link* ndl_create(const ndl_config* cfg);
 /* Stops and joins the thread, then sends LEAVE when in a room. NULL is fine. */
 void ndl_destroy(ndl_link* l);
 
-/* Leaves the current room at once (OFF stays out), then starts the new mode. */
-void ndl_set_mode(ndl_link* l, ndl_mode m);
-
 void ndl_radio_changed(ndl_link* l, ndl_radio r);
 
 /* A phone-to-phone cable: its own two-address network (a /30) beside the Wi-Fi. */
@@ -131,8 +128,8 @@ typedef struct {
  * each too, and a send there goes through route_socket. Replaces the last list; n = 0 clears it. */
 void ndl_set_local(ndl_link* l, const ndl_subnet* nets, int n);
 
-/* Leaves at once, without the radio-off linger. The link then stays out of rooms until ndl_set_mode or ndl_rejoin,
- * whatever the game's wireless does. */
+/* Leaves at once, without the radio-off linger. The link then stays out of rooms until ndl_rejoin, whatever the
+ * game's wireless does. */
 void ndl_leave_now(ndl_link* l);
 
 /* Undoes ndl_leave_now: HOST reopens its room, JOIN starts asking its holder again, AUTO looks for rooms again while the
@@ -178,6 +175,8 @@ int ndl_send(ndl_link* l, const void* buf, size_t len, uint16_t dest);
 int ndl_take(ndl_link* l, ndl_deliver_fn fn, void* ctx);
 
 #ifdef NDL_TESTING
+/* Leaves the current room at once (OFF stays out), then starts the new mode. */
+void ndl_set_mode(ndl_link* l, ndl_mode m);
 /* Freezes the network thread (no receive, no keepalive, no timeout) and makes ndl_destroy skip its LEAVE, as if the
  * phone vanished. */
 void ndl_test_freeze(ndl_link* l, bool frozen);

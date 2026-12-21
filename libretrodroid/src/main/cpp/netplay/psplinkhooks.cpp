@@ -404,7 +404,6 @@ void runFinder() {
         const uint32_t probed = probe ? probeCableSelf(probeOn) : 0;
         struct Packet {
             uint8_t data[PSL_PACKET];
-            ssize_t len;
             uint32_t from;
         } packets[MAX_DRAIN];
         int count = 0;
@@ -417,7 +416,6 @@ void runFinder() {
             if (n < 0) break;
             if (n != PSL_PACKET) continue;
             std::memcpy(packets[count].data, buf, PSL_PACKET);
-            packets[count].len = n;
             packets[count].from = from.sin_addr.s_addr;
             count++;
         }
@@ -431,7 +429,7 @@ void runFinder() {
             LOGI("PSP link: cable up, self %s", text(cableSelf).c_str());
         }
         // Packets from either network go in: the module keeps those from the network it is on.
-        for (int i = 0; i < count; i++) psl_heard(&election, packets[i].data, (size_t) packets[i].len, packets[i].from, now);
+        for (int i = 0; i < count; i++) psl_heard(&election, packets[i].data, PSL_PACKET, packets[i].from, now);
         const psl_choice choice = psl_step(&election, now);   // before psl_pack: it reads what the step updates
         // Before the choice is published, and before serve(1) below makes the listen socket: the core's sockets for
         // this choice are made on its network.

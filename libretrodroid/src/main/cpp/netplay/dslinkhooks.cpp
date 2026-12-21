@@ -115,7 +115,6 @@ struct Stats {
     Clock::time_point frameStart, firstPoll, lastPoll, windowStart;
     bool windowOpen = false;
     unsigned polls = 0;                   // this frame
-    uint64_t framePktsIn = 0, framePktsOut = 0;
 
     uint64_t frames = 0, over17 = 0, over33 = 0;
     uint64_t sumUs = 0, maxUs = 0, sumPolls = 0, maxPolls = 0, maxSpanUs = 0;
