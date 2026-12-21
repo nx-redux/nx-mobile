@@ -349,6 +349,46 @@ keeps the selected row clear.
 - [ ] Game Tracker, MENU on a game, Merge into with more than 8 other games: the list fades at its cut edge and the
       highlight stays clear of it; a list of 8 or fewer looks as before.
 
+## In-game menu model split into parts (refactor/in-game-menu-model): checks owed
+
+Code moved, nothing should act differently: the menu's types, the session's flags with the root page, the app
+settings and shader pages, the core's options, Shortcuts / Turbo / Button Mapping and the game panel left
+`InGameMenuModel` for files of their own; the model keeps the page stack, the keys and the functions the game screen
+calls. Two repeats went with it: one helper rebuilds the open pages, and one place tells the option rows' kinds apart
+for LEFT / RIGHT and for a tap. Built and unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, a NES game, pad): Screen Sharpness changes only after A and steps in the live
+adjust strip, Fast Forward Audio flips on A, the Controls page lists its rows, B backs out page by page and the game
+resumes.
+
+- [ ] Root page: Continue, Save / Load (LEFT / RIGHT step the slot at once, the card follows), Reset (asks; Cancel and
+      B come back), Options (the preview beside it, RIGHT and A open it), Quit (A saves and quits, X quits without, a
+      tap asks); MENU and B close. A multi-disc game: LEFT / RIGHT on Disc swap at once, A shows its text.
+- [ ] Tabs: L1 / R1 and the tab row step Menu, Achievements, Cheats, Patches, Players; UP from Continue reaches the tab
+      row; B comes back to the Menu tab's words. Cheats and patches toggle with A and a tap; a patch that waits for a
+      reset shows Reset game and it asks.
+- [ ] Achievements tab: A opens one, UP / DOWN scroll it, X mutes, B back on its row, Y Locked only keeps the row.
+- [ ] Players tab, two pads: LEFT / RIGHT do nothing until A; then they step the pad, A or B stop, UP / DOWN hold.
+- [ ] An options page with each kind of row, on Display and Controls: a switch (A flips), segments (A, then LEFT /
+      RIGHT, A or B stop; a tap sets at once), a picker (A opens, UP / DOWN, A picks), a visual row (A opens the strip,
+      LEFT / RIGHT change the picture, UP / DOWN go to the next visual row, B back), a dimmed row (nothing), X on a
+      long description. B goes back one level each time, LEFT too where the menu is split.
+- [ ] Shaders: the Shader row opens the picker, a folder opens its level, a preset is used and its strip steps through
+      that level; Shader Parameters rows adjust; Reset Parameters says so. With no shader, no Parameters row.
+- [ ] Emulator: the page opens after a moment, a category opens, a value changes (A first), an option that hides
+      others keeps the highlight on its row.
+- [ ] Shortcuts and Turbo: A waits for a press and binds it (SELECT / START and the console's hotkeys refused with
+      the reason), X sets None, Y goes back to the default, a touch button row steps after A; a turbo value steps
+      after A and Y gives it back. With no controller the bind rows are gone and the intro text shows.
+- [ ] Button Mapping: A waits for a key, a key the console keeps is refused, Back cancels, Reset to default.
+- [ ] Save Changes: Save for console, Save for game and Restore defaults each come back to Options; after Restore
+      defaults the Shortcuts, Turbo and Button Mapping pages show the defaults.
+- [ ] Session roots: a Wi-Fi netplay match (Continue / Leave only, no tabs), a Cable Link match and after it ends, DS
+      local wireless on (Continue / Disconnect with the count / Quit) and off again, a Download Play client, Kids Mode
+      for a kid (no Options).
+- [ ] Two screens (Nova with the second display): the panel's All options opens Options, its Shader row opens the
+      picker alone and B on its top level closes the menu, its Reset tile asks and Cancel resumes the game; in the
+      panel a visual row changes in place with no strip.
+
 ## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
 
 Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
