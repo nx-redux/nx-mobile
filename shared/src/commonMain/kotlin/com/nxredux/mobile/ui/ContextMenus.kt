@@ -341,7 +341,7 @@ object ContextMenus {
     /**
      * MENU on an app in the drawer: in or out of Tools ([inTools]), then on or off Home ([pinned]; not while Kids Mode is
      * on or the Home tab is hidden, [pin] false), Add to Android games, Hide app, then App info and Uninstall (only an
-     * app the user installed, [uninstall]). A [hidden] app offers Unhide app in place of the first four: it is in none.
+     * app the user installed, [uninstall]). A [hidden] app offers Unhide app in place of the organising items: it is in none.
      */
     fun drawerItems(inTools: Boolean, pinned: Boolean, pin: Boolean = true, hidden: Boolean = false, uninstall: Boolean = false): List<ContextItem> {
         val own = if (hidden) listOf(ContextItem(ContextKind.UNHIDE_APP, "Unhide app"))

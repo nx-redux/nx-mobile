@@ -4353,7 +4353,7 @@ class AppState(
         return deps.settings.androidPins.mapNotNull { id -> console.games.firstOrNull { it.fileName == id }?.let { Listed(console, it) } }
     }
 
-    /** The platform saw an app installed, updated or removed: the apps are listed again, an open drawer following. */
+    /** The platform saw an app installed or removed: the apps are listed again, an open drawer following. */
     fun onPackagesChanged() = refreshInstalled()
 
     /** [refreshAndroidConsole] in its own job (a newer call replaces an older one). */

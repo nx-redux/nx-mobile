@@ -163,12 +163,13 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
     /** Android's own uninstall confirm (REQUEST_DELETE_PACKAGES lets this app ask for it). */
     override fun uninstall(id: String): Boolean = startForPackage(Intent.ACTION_DELETE, id)
 
-    override fun openAppInfo(id: String): Boolean = startForPackage(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, id)
+    /** In its own task: this app as home is kept out of Recents, and App info should get its own card there. */
+    override fun openAppInfo(id: String): Boolean = startForPackage(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, id, Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private fun startForPackage(action: String, id: String): Boolean {
+    private fun startForPackage(action: String, id: String, flags: Int = 0): Boolean {
         val pkg = component(id)?.packageName ?: return false
         return try {
-            activity.startActivity(Intent(action, Uri.fromParts("package", pkg, null)))
+            activity.startActivity(Intent(action, Uri.fromParts("package", pkg, null)).addFlags(flags))
             true
         } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
     }

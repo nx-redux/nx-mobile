@@ -236,10 +236,17 @@ internal class AppsController(
         host.applyAndroidConsole()
     }
 
-    /** The installed apps were listed again: an open drawer drops an app uninstalled meanwhile and shows a new one. */
+    /**
+     * The installed apps were listed again: an open drawer drops an app uninstalled meanwhile and shows a new one; a menu
+     * on a gone app closes, so none of its items acts on it.
+     */
     fun installedChanged() {
         val s = drawerScreen() ?: return
-        if (s.apps.map { it.id } != host.installed?.let { host.drawerRows(it, s.showHidden).map { r -> r.id } }) relist(s)
+        val installed = host.installed ?: return
+        val gone = s.menu?.tool?.appId?.let { id -> installed.none { it.id == id } } == true
+        if (gone) screen.value = s.copy(menu = null)
+        val shown = drawerScreen() ?: return
+        if (shown.apps.map { it.id } != host.drawerRows(installed, shown.showHidden).map { it.id }) relist(shown)
     }
 
     /** Puts app [id] in the Android games console ([on], appended to the list) or takes it out, as the games picker's A does. */

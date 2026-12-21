@@ -465,7 +465,7 @@ internal class ContextMenuController(
                 closeContextMenu()
                 val tool = m.tool ?: return
                 val id = tool.appId ?: return
-                // The drawer lists the app again when Android says it is gone (the platform's package watch).
+                // The platform's package receiver relists the drawer once the app is gone.
                 val asked = if (kind == ContextKind.APP_INFO) host.openAppInfo(id) else host.uninstallApp(id)
                 if (!asked) host.showNotice(if (kind == ContextKind.APP_INFO) "Could not open App info" else "Could not uninstall ${tool.label}")
                 return

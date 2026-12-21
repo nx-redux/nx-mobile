@@ -307,6 +307,18 @@ class AppStateToolsTest : AppStateRig() {
         assertEquals(listOf("a/A"), launcher.appInfoAsks)
     }
 
+    @Test fun a_drawer_menu_on_an_app_uninstalled_elsewhere_closes() = runTest {
+        val launcher = FakeLauncher(listOf(alpha, beta))
+        val state = state(MemorySettings(ContentRef("Home")), launcher = launcher)
+        state.load()
+        openToolApps(state)
+        state.select(1); state.onButton(NxButton.MENU)
+        launcher.apps = listOf(alpha)
+        state.onPackagesChanged(); advanceUntilIdle()
+        assertNull(drawer(state).menu)
+        assertEquals(listOf("a/A"), drawer(state).apps.map { it.id })
+    }
+
     @Test fun the_drawer_hides_an_app_at_once_when_it_is_nowhere_else() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings, launcher = FakeLauncher(listOf(alpha, beta)))
