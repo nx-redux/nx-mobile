@@ -1061,6 +1061,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         focusPaused = true
         syncDsMenuCap()
         syncKeepScreenOn()
+        syncMotionSensors()
         if (menuOpen) return
         input.releaseAllGameInput()
         holdCore()
@@ -1071,6 +1072,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!focusPaused) return
         focusPaused = false
         syncDsMenuCap()
+        syncMotionSensors()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rejoinSessionRoom()
         syncKeepScreenOn()
         if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
