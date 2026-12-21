@@ -644,7 +644,7 @@ class AppState(
     fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
-    /** The top screen's details and stats pages and the highlighted game's info. Before [init]: its collectors call it. */
+    /** The top screen's details and stats pages and the highlighted game's info. */
     private val topScreen: TopScreenController = TopScreenController(
         scope, _screen, _selection, _dualMenu, _gameInfo, deps, ra,
         host = object : TopScreenHost {
@@ -859,132 +859,12 @@ class AppState(
     /** The RetroAchievements tool, for its screens (null on a platform without it). */
     val achievements: RaController? get() = deps.achievements
 
-    /** The library index in memory and stored, its lock and the lookups built from it; art results' flush shows here. Declared before
-     * [init]: its collectors run during construction on the main dispatcher. */
+    /** The library index in memory and stored, its lock and the lookups built from it; art results' flush shows here. */
     private val libraryIndex = LibraryIndexHolder(scope, deps.indexStore, deps.compute) { shown ->
         afterIndexChange(shown, IndexRefresh(rows = true, openList = true, ui = true))
     }
-    /** The library's games as the scraper sees them. Before [init], with [libraryIndex]. */
+    /** The library's games as the scraper sees them. */
     private val artLibrary = ArtworkLibrary(deps, libraryIndex, { hiddenPaths }, { androidConsole })
-
-    init {
-        switcher.restoreReturn()
-        updates.start()
-        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
-        // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
-        // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
-        scope.launch {
-            recents.written.collect {
-                refreshMainRows()
-                refreshGameInfo()   // a game was just played
-                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
-            }
-        }
-        // The Details panel follows the game list's selection, and closes off the game list.
-        scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
-        // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
-        scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
-        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
-        scope.launch {
-            ra.detailsRa.collect { r ->
-                topScreen.onDetailsRa(r)
-            }
-        }
-        scope.launch {
-            _screen.collect {
-                topScreen.followTopDetails()
-                topScreen.followTopStats()
-                topScreen.followGameMeta()
-                // The Details and Art panels follow their own page (a game list, or Home); another page closes them.
-                val page = panelPage(it)
-                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
-                lastPanelPage = page
-                val artHost = artPanelHost(it)
-                if (artHost == null || (lastArtHost != null && artHost != lastArtHost)) closeArtPanel()
-                lastArtHost = artHost
-            }
-        }
-        deps.achievements?.let { c ->
-            scope.launch {
-                var wasBusy = false
-                c.state.collect { s ->
-                    // A job (Download all, a sync, sign-in, sign-out, a reset) just ended: the menus' achievement info
-                    // reads the cache again, so a game list shows the new progress without a game played first; the
-                    // Achievements snapshot too.
-                    val busy = s !is RaState.Idle
-                    if (wasBusy && !busy) { refreshGameInfo(); ra.raDataChanged() }
-                    wasBusy = busy
-                    when (_screen.value) {
-                        // Busy shows no rows; back to idle it lands on the row that started the job. The settings page's rows follow.
-                        is Screen.RetroAchievements, is Screen.RaSettings -> ra.onRaState(s, c)
-                        is Screen.Onboarding -> if (s is RaState.Idle) onboardingUi.onRaIdleOnboarding(s.status)   // onboarding's sign-in ended
-                        else -> Unit
-                    }
-                }
-            }
-            // The download's progress: its page's rows come and go (a finished game leaves), the RetroAchievements page gains its row.
-            scope.launch {
-                c.download.collect { d ->
-                    when (_screen.value) {
-                        is Screen.RaDownload -> _selection.value = _selection.value.clampedTo(d?.items?.size ?: 0)
-                        is Screen.RetroAchievements -> _selection.value = _selection.value.clampedTo(raRows(c.state.value, d).size)
-                        else -> Unit
-                    }
-                }
-            }
-            scope.launch {
-                c.messages.collect { m ->
-                    when (m) {
-                        is RaMessage.Notice -> showNotice(m.text)
-                        is RaMessage.Failure -> _error.value = m.text
-                    }
-                }
-            }
-        }
-        deps.cheatDb?.let { c ->
-            scope.launch {
-                c.state.collect { s ->
-                    when (_screen.value) {
-                        is Screen.CheatDb -> _selection.value = _selection.value.clampedTo(cheatDbRows(s).size)
-                        else -> Unit
-                    }
-                }
-            }
-            scope.launch {
-                c.messages.collect { m ->
-                    when (m) {
-                        is CheatDbMessage.Notice -> showNotice(m.text)
-                        is CheatDbMessage.Failure -> _error.value = m.text
-                    }
-                }
-            }
-        }
-        deps.deviceSync?.let { c ->
-            scope.launch { c.notices.collect { showNotice(it) } }
-            // Files arrived (saves, states, their pictures): Continue's resume point and slot picture are read again. Game
-            // info files may be among them: a cached absence would have the top screen fetch one and write over it.
-            scope.launch { c.received.collect { gameInfoStore?.forgetCached(); topScreen.forgetGameMeta(); refreshMainRows() } }
-            // Collections changed (merged by this phone's writer, or pushed by a peer phone into its home `Collections/`): a
-            // store copy takes in a daemon-written home file, then the tab is listed again and those counts redone.
-            scope.launch {
-                c.collectionsArrived.collect { synced ->
-                    synced.received.forEach { collections.storeFollowsHome(it) }
-                    collectionCounter.refreshCollectionNames()
-                    (synced.written + synced.received).forEach { collectionCounter.invalidateCollectionCounts(it) }
-                    refreshMainRows()
-                }
-            }
-            // ROM files arrived: the main menu with nothing over it (the Games tab too) rescans at once; anywhere else (the
-            // tool itself) waits until it is left.
-            scope.launch { c.romsArrived.collect { if (menuFree(_screen.value)) rescan() else { romsPending = true; libraryDirty = true } } }
-            // Pending ROMs scan as soon as the main menu shows again with nothing over it, however the user got there: B on the tool,
-            // Home, Back from a list the sync ended under, the end of a Loading the sync ended during. B on the tool and
-            // leaving setup's sync step take them first themselves.
-            scope.launch {
-                combine(_screen, _panelOpen) { s, _ -> s }.collect { s -> if (romsPending && menuFree(s)) { romsPending = false; rescan() } }
-            }
-        }
-    }
 
     fun dismissNotice() { noticeJob?.cancel(); noticeSticky = false; _notice.value = null }
 
@@ -4723,7 +4603,124 @@ class AppState(
     fun kidsDaySetting(event: NxSettingEvent) = kidsUi.kidsDaySetting(event)
 
     init {
-        // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
+        // Last in the class: the scope may run a collector up to its first suspension right here, during construction, so
+        // every property the collectors below read is set by now.
+        switcher.restoreReturn()
+        updates.start()
+        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
+        // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
+        // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
+        scope.launch {
+            recents.written.collect {
+                refreshMainRows()
+                refreshGameInfo()   // a game was just played
+                if (libraryShown) scope.launch { syncPhoneShortcuts() }   // before it, every game would read as gone
+            }
+        }
+        // The Details panel follows the game list's selection, and closes off the game list.
+        scope.launch { _selection.collect { ra.followRaPanel(); topScreen.followTopDetails(); topScreen.followTopStats(); topScreen.followGameMeta() } }
+        // The top screen's details: new play time re-reads the shown game; its achievements land in place. Stats too.
+        scope.launch { _gameInfo.collect { topScreen.followTopDetails(reread = true); topScreen.followTopStats() } }
+        scope.launch { gameMeta.collect { ra.followRaPanelDetails() } }   // the highlighted game's info read after the panel followed it
+        scope.launch {
+            ra.detailsRa.collect { r ->
+                topScreen.onDetailsRa(r)
+            }
+        }
+        scope.launch {
+            _screen.collect {
+                topScreen.followTopDetails()
+                topScreen.followTopStats()
+                topScreen.followGameMeta()
+                // The Details and Art panels follow their own page (a game list, or Home); another page closes them.
+                val page = panelPage(it)
+                if (page != null && page == lastPanelPage) ra.followRaPanel() else ra.closeRaPanel()
+                lastPanelPage = page
+                val artHost = artPanelHost(it)
+                if (artHost == null || (lastArtHost != null && artHost != lastArtHost)) closeArtPanel()
+                lastArtHost = artHost
+            }
+        }
+        deps.achievements?.let { c ->
+            scope.launch {
+                var wasBusy = false
+                c.state.collect { s ->
+                    // A job (Download all, a sync, sign-in, sign-out, a reset) just ended: the menus' achievement info
+                    // reads the cache again, so a game list shows the new progress without a game played first; the
+                    // Achievements snapshot too.
+                    val busy = s !is RaState.Idle
+                    if (wasBusy && !busy) { refreshGameInfo(); ra.raDataChanged() }
+                    wasBusy = busy
+                    when (_screen.value) {
+                        // Busy shows no rows; back to idle it lands on the row that started the job. The settings page's rows follow.
+                        is Screen.RetroAchievements, is Screen.RaSettings -> ra.onRaState(s, c)
+                        is Screen.Onboarding -> if (s is RaState.Idle) onboardingUi.onRaIdleOnboarding(s.status)   // onboarding's sign-in ended
+                        else -> Unit
+                    }
+                }
+            }
+            // The download's progress: its page's rows come and go (a finished game leaves), the RetroAchievements page gains its row.
+            scope.launch {
+                c.download.collect { d ->
+                    when (_screen.value) {
+                        is Screen.RaDownload -> _selection.value = _selection.value.clampedTo(d?.items?.size ?: 0)
+                        is Screen.RetroAchievements -> _selection.value = _selection.value.clampedTo(raRows(c.state.value, d).size)
+                        else -> Unit
+                    }
+                }
+            }
+            scope.launch {
+                c.messages.collect { m ->
+                    when (m) {
+                        is RaMessage.Notice -> showNotice(m.text)
+                        is RaMessage.Failure -> _error.value = m.text
+                    }
+                }
+            }
+        }
+        deps.cheatDb?.let { c ->
+            scope.launch {
+                c.state.collect { s ->
+                    when (_screen.value) {
+                        is Screen.CheatDb -> _selection.value = _selection.value.clampedTo(cheatDbRows(s).size)
+                        else -> Unit
+                    }
+                }
+            }
+            scope.launch {
+                c.messages.collect { m ->
+                    when (m) {
+                        is CheatDbMessage.Notice -> showNotice(m.text)
+                        is CheatDbMessage.Failure -> _error.value = m.text
+                    }
+                }
+            }
+        }
+        deps.deviceSync?.let { c ->
+            scope.launch { c.notices.collect { showNotice(it) } }
+            // Files arrived (saves, states, their pictures): Continue's resume point and slot picture are read again. Game
+            // info files may be among them: a cached absence would have the top screen fetch one and write over it.
+            scope.launch { c.received.collect { gameInfoStore?.forgetCached(); topScreen.forgetGameMeta(); refreshMainRows() } }
+            // Collections changed (merged by this phone's writer, or pushed by a peer phone into its home `Collections/`): a
+            // store copy takes in a daemon-written home file, then the tab is listed again and those counts redone.
+            scope.launch {
+                c.collectionsArrived.collect { synced ->
+                    synced.received.forEach { collections.storeFollowsHome(it) }
+                    collectionCounter.refreshCollectionNames()
+                    (synced.written + synced.received).forEach { collectionCounter.invalidateCollectionCounts(it) }
+                    refreshMainRows()
+                }
+            }
+            // ROM files arrived: the main menu with nothing over it (the Games tab too) rescans at once; anywhere else (the
+            // tool itself) waits until it is left.
+            scope.launch { c.romsArrived.collect { if (menuFree(_screen.value)) rescan() else { romsPending = true; libraryDirty = true } } }
+            // Pending ROMs scan as soon as the main menu shows again with nothing over it, however the user got there: B on the tool,
+            // Home, Back from a list the sync ended under, the end of a Loading the sync ended during. B on the tool and
+            // leaving setup's sync step take them first themselves.
+            scope.launch {
+                combine(_screen, _panelOpen) { s, _ -> s }.collect { s -> if (romsPending && menuFree(s)) { romsPending = false; rescan() } }
+            }
+        }
         kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) scope.launch { syncPhoneShortcuts() } } } }
         // The first-launch tips follow the screen (and a panel closing over it).
         scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { asks.maybeShowTip() } }
