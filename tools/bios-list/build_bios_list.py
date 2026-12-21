@@ -12,8 +12,9 @@ import sys
 
 import yaml
 
-# NX Redux core id -> retrobios profile name, for every core CoreRegistry ships. Dolphin is left out: its BIOS
-# (GC IPL) sits at nested paths we do not map, and its flat entries are Wii NAND/key files, not Bios/GC files.
+# NX Redux core id -> retrobios profile name, for every core CoreRegistry ships but two. Dolphin: its BIOS (GC IPL)
+# sits at nested paths we do not map, and its flat entries are Wii NAND/key files, not Bios/GC files. Cemu: its system
+# files are matched by name (NAMED_ONLY below).
 CORE_PROFILES = {c: c for c in (
     "a5200 armsx2 azahar fake08 fbneo fceumm flycast gambatte gearcoleco genesis_plus_gx gpsp handy "
     "mednafen_pce_fast mednafen_supafaust mednafen_vb mednafen_wswan mgba mupen64plus_next pcsx_rearmed picodrive "

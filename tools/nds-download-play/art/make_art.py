@@ -1,4 +1,4 @@
-"""Builds the DS Download Play row's art, as tools/n3ds-download-play/art/make_art.py built the 3DS row's.
+"""Builds the DS Download Play row's 3D box, wheel and mix.
 
 Usage: make_art.py <art dir> <client capture.png> <out dir>
 

@@ -200,7 +200,7 @@ def saves_scenarios(r, f, b, res, tmp):
                                          q(B_MGBA + "/Flappy Bird.gba"), q(B_MGBA + "/nxtest-mgba.gba")))
     fx["gba"] = r.b_put(os.urandom(131072), B_SAVES + "/GBA/nxtest-gba.srm", t_hand)
     fx["mgba"] = r.b_put(os.urandom(131072), B_SAVES + "/MGBA/nxtest-mgba.srm", t_hand)
-    # DS: a 512-byte save with the real DeSmuME footer of the Brick's Contra 4 save (also 512 bytes)
+    # DS: 512 random bytes, then the real DeSmuME footer of the Brick's Contra 4 save (whose data is 512 bytes too)
     contra = r.b_bytes(B_SAVES + "/NDS/Contra 4.dsv")
     if not contra or not contra.endswith(DSV_FOOTER_TAIL) or len(contra) != 634:
         raise SystemExit("FAIL: Saves/NDS/Contra 4.dsv is not the 634-byte DeSmuME save expected as the footer source")

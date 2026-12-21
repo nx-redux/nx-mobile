@@ -1,5 +1,5 @@
 import struct, sys
-# pixel.py <file.bmp> <fx> <fy>: RGB at fractional position (0..1) of a 24/32-bit BMP
+# wiiu_pixel.py <file.bmp> <fx> <fy>: RGB at fractional position (0..1) of a 24/32-bit BMP
 d = open(sys.argv[1], 'rb').read()
 off = struct.unpack_from('<I', d, 10)[0]
 w, h = struct.unpack_from('<ii', d, 18)

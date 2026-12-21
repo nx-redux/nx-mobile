@@ -4,7 +4,7 @@ Usage: make_art.py <ds art dir> <client capture.png> <out dir>
 
 Kept from the DS art: the case and its paper cover. Replaced: the title (3DS Download Play), the
 DS menu's Download Play tile and the DS Lite (our own two-handheld icon and a plain handheld showing our client),
-and the spine. The 2D box, screenshot and tile art: tools/download-play-tile-art. The client capture is a phone screenshot of the client; its top screen is found by its black margin.
+and the spine. The 2D box, screenshot and tile art: tools/download-play-tile-art. The client capture is a phone screenshot of the client; its top screen is its upper two thirds.
 Fonts are macOS's (Arial Rounded Bold, Avenir Next), as the DS art's.
 """
 import sys
@@ -74,9 +74,8 @@ def halo(img, px):
 
 
 def client_top(capture):
-    """The client's top screen from a phone screenshot: the biggest non-black 5:3 area's bounds, cropped."""
+    """The client's top screen: the capture's upper two thirds, centred at 5:3."""
     cap = Image.open(capture).convert('RGB')
-    # The capture is the game screen: the 3DS top screen is the upper band; take the frame from the layout's margins.
     w, h = cap.size
     top_h = int(h * 2 / 3)
     band = cap.crop((0, 0, w, top_h))

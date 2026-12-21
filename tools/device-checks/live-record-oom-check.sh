@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Issue #362 on an emulator shaped like the AYANEO Pocket Air Mini: a huge files/game-process/live crashed every start
+# On an emulator shaped like the AYANEO Pocket Air Mini: a huge files/game-process/live crashed every start
 # of v0.9.0 with an OutOfMemoryError; the fixed build starts and deletes it.
 #
 # Usage: live-record-oom-check.sh setup                 make and start the AVD (Apple Silicon: arm64 image, runs natively)

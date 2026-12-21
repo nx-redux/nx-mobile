@@ -173,7 +173,7 @@ class Fold(AdbDevice):
         self.broadcast("SYNC_STOP")
 
     def game(self, path, tag, slot=None, timeout=60):
-        """GAME hook; waits for game.json state running (or refused). Returns game.json."""
+        """GAME hook; waits for game.json state running (or refused, or stopped). Returns game.json."""
         for name in ("game", "battery", "resume"):
             self.rm_result(name)
         extras = "--es path %s --es tag %s" % (q(path), tag)
