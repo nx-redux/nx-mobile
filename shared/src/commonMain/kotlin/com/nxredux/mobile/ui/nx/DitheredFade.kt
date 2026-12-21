@@ -6,10 +6,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
  * A vertical gradient over the full width from [top], [height] px tall, through [stops] (0 to 1, a colour each), with
- * [blendMode] (SrcOver, or DstIn for a mask). Dithered: a fade over a dark picture spans only a few of the screen's
- * shades, which a plain gradient shows as bands.
+ * [blendMode] (SrcOver, or DstIn for a mask), as a draw to keep and call: built once per size (`drawWithCache`), since
+ * it sits over scrolling content and so draws on every frame of a scroll. Dithered: a fade over a dark picture spans
+ * only a few of the screen's shades, which a plain gradient shows as bands.
  */
-internal expect fun DrawScope.drawDitheredVerticalGradient(stops: List<Pair<Float, Color>>, top: Float, height: Float, blendMode: BlendMode = BlendMode.SrcOver)
+internal expect fun ditheredVerticalGradient(stops: List<Pair<Float, Color>>, top: Float, height: Float, blendMode: BlendMode = BlendMode.SrcOver): DrawScope.() -> Unit
 
 /**
  * [color] fading from [from] alpha to [to] alpha along a smoothstep curve: flat at both ends, so the fade meets the
