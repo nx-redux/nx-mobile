@@ -5,11 +5,9 @@ import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import kotlinx.serialization.json.Json
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.storage.Recent
@@ -43,21 +41,7 @@ import kotlin.test.assertTrue
 /** Apps → Device Sync in a real [AppState]: the row, the screen's buttons, the launch guard and the home refresh. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSyncToolTest {
-    private class Settings : FakeAppSettings(ContentRef("Home"), androidGamesAsked = true) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
-        override var artMix = false
-    }
-
-    private class RecordingRunner : EmulatorRunner {
-        val launched = ArrayList<GameSession>()
-        override suspend fun launch(session: GameSession, recent: com.nxredux.mobile.storage.Recent) { launched += session }
-    }
+    private class Settings : ArtMemorySettings(androidGamesAsked = true)
 
     /** Tetris was played last, so Home has a Continue row; [resumeReads] counts the main-row rebuilds that re-read it. */
     private class CountingUserData : UserDataStore {

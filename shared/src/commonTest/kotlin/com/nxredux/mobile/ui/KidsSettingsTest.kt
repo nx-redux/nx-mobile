@@ -9,16 +9,11 @@ import com.nxredux.mobile.kids.KidsSchedule
 import com.nxredux.mobile.kids.LocalNow
 import com.nxredux.mobile.kids.PinPurpose
 import com.nxredux.mobile.kids.PlayWindow
-import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
-import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -37,30 +32,8 @@ import kotlin.test.assertTrue
 class KidsSettingsTest {
     // androidGamesAsked: no "Add Android games?" over the page (Beta is a game).
     private class MemorySettings(treeRef: ContentRef? = ContentRef("Home")) :
-        FakeAppSettings(treeRef, padSkin = false, gameListStyle = MenuStyle.LIST, androidGamesAsked = true) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-
-        override var kidsEnabled = false
-        override var kidsSchedule: String? = null   // the default: Mon–Thu locked, Fri–Sun 9:00–20:00
-        override var kidsAllowedApps: Set<String> = emptySet()
-        override var kidsUnlockUntil = 0L
-        override var kidsFlagHome: String? = null
+        KidsMemorySettings(treeRef, androidGamesAsked = true, kidsEnabled = false, kidsFlagHome = null, pin = null) {
         override var kidsOnWhenHome = false
-        var pin: String? = null   // a fake: the real one keeps a salted hash
-        override fun setKidsPin(pin: String) { this.pin = pin }
-        override fun kidsPinMatches(pin: String) = pin == this.pin
-        override val kidsPinSet get() = pin != null
-        override fun clearKidsPin() { pin = null }
     }
 
     private class Flag(var seen: FlagSeen = FlagSeen.MISSING, var writes: Boolean = true) : KidsFlag {
@@ -92,25 +65,15 @@ class KidsSettingsTest {
         ),
     )
 
-    private class Launcher(val apps: List<InstalledApp>, var homeNow: Boolean = false) : AppLauncher {
-        var homeAsked = 0
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = apps.firstOrNull { it.id == id }?.label
-        override suspend fun icon(id: String): ImageBitmap? = null
-        override fun launch(id: String) = true
-        override fun isHome() = homeNow
-        override fun setHome(on: Boolean) { if (on) homeAsked++ }
-    }
-
     private val apps = listOf(InstalledApp("a/A", "Alpha"), InstalledApp("b/B", "Beta", game = true))
 
-    private class Setup(val st: AppState, val settings: MemorySettings, val kids: KidsController, val platform: Platform, val launcher: Launcher)
+    private class Setup(val st: AppState, val settings: MemorySettings, val kids: KidsController, val platform: Platform, val launcher: FakeLauncher)
 
     private fun TestScope.setup(usage: Boolean = true, alarms: Boolean = true, home: Boolean = true): Setup {
         val settings = MemorySettings()
         val platform = Platform(usage, alarms)
         val kids = KidsController(settings, platform)
-        val launcher = Launcher(apps, home)
+        val launcher = FakeLauncher(apps, home)
         val st = AppState(
             AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -190,7 +153,7 @@ class KidsSettingsTest {
         assertEquals(KidsSetupStep.ALARMS, st.setupStep())
         assertFalse(t.settings.kidsEnabled)
         st.skip()
-        assertEquals(0, t.launcher.homeAsked)                              // already home: setup never asks
+        assertEquals(0, t.launcher.homeRequests.count { it })                              // already home: setup never asks
         // Done: the PIN stored, Kids Mode on with its flag, and straight into the schedule: Monday 10:00 is locked.
         assertEquals("123456", t.settings.pin)
         assertTrue(t.settings.kidsEnabled)
@@ -209,11 +172,11 @@ class KidsSettingsTest {
         assertEquals(KidsSetupStep.HOME, st.setupStep())
         assertEquals(listOf(KidsSetupRow.UseHome, KidsSetupRow.Cancel), kidsSetupRows(assertIs(st.screen.value)))
         st.pressSetup { it == KidsSetupRow.UseHome }
-        assertEquals(1, t.launcher.homeAsked)
+        assertEquals(1, t.launcher.homeRequests.count { it })
         assertEquals("123456", t.settings.pin)                             // kept before Android asks: the relaunch keeps it
         assertTrue(t.settings.kidsOnWhenHome)
         assertFalse(t.settings.kidsEnabled)
-        t.launcher.homeNow = true                                          // accepted
+        t.launcher.home = true                                          // accepted
         st.onForeground()
         assertTrue(t.settings.kidsEnabled)
         assertFalse(t.settings.kidsOnWhenHome)
@@ -250,7 +213,7 @@ class KidsSettingsTest {
         st.pressSetup { it == KidsSetupRow.Cancel }
         assertFalse(t.settings.kidsEnabled)
         assertNull(t.settings.pin)                                         // nothing stored: a cancelled setup
-        assertEquals(0, t.launcher.homeAsked)
+        assertEquals(0, t.launcher.homeRequests.count { it })
         assertEquals(SettingsSection.KIDS, st.page().section)
     }
 
@@ -264,11 +227,11 @@ class KidsSettingsTest {
         assertTrue(t.settings.kidsEnabled)
         t.parentAgain()
         assertFalse(st.page().rows.any { it.kind == SettingsKind.KIDS_HOME })
-        t.launcher.homeNow = false                                         // another launcher picked meanwhile
+        t.launcher.home = false                                         // another launcher picked meanwhile
         st.onLauncherChanged()
         assertTrue(st.page().rows.any { it.kind == SettingsKind.KIDS_HOME })
         st.pressRow(SettingsKind.KIDS_HOME)
-        assertEquals(1, t.launcher.homeAsked)
+        assertEquals(1, t.launcher.homeRequests.count { it })
     }
 
     @Test fun pinMismatchRestartsPinStep() = runTest {
@@ -420,7 +383,7 @@ class KidsSettingsTest {
         assertEquals(KidsSetupStep.HOME, t.st.setupStep())                 // home last
         t.st.pressSetup { it == KidsSetupRow.UseHome }
         assertEquals(OnboardingStep.DONE.name, t.settings.onboardingStep)  // a relaunch resumes on Done
-        t.launcher.homeNow = true
+        t.launcher.home = true
         t.st.onForeground()                                                // accepted in this instance
         assertTrue(t.settings.kidsEnabled)
         assertEquals(OnboardingStep.DONE, assertIs<Screen.Onboarding>(t.st.screen.value).step)

@@ -4,16 +4,13 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.ExtraFolder
-import com.nxredux.mobile.settings.FakeAppSettings
-import com.nxredux.mobile.settings.FolderPicker
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.FakeAllFilesAccess
 import com.nxredux.mobile.storage.FakeLocalFiles
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.HomeChoice
 import com.nxredux.mobile.storage.HomeLocator
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.storage.StorageUpgradePlatform
 import com.nxredux.mobile.ui.Screen.StorageUpgrade.Stage
 import com.nxredux.mobile.ui.nx.NxButton
@@ -33,26 +30,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class StorageUpgradeTest {
     private class MemorySettings(treeRef: ContentRef? = null) :
-        FakeAppSettings(treeRef, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true   // an install from before the upgrade
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-    }
-    private class Picker : FolderPicker {
-        var homePicks = 0
-        override fun pickHome() { homePicks++ }
-        override fun pickExtra() {}
-        override fun forget(ref: ContentRef) {}
-    }
-
+        MemoryAppSettings(treeRef, gameListStyle = MenuStyle.LIST)
     /** The platform's choice ([HomeChoice.effective]) on the settings now, with [dirs] the file folders that exist. */
     private class Homes(val settings: AppSettings, val access: FakeAllFilesAccess, val dirs: Set<String>, override val media: ContentRef) : HomeLocator {
         override fun current(): ContentRef? = HomeChoice.effective(settings.treeRef, access.granted(), { FileRefs.path(it) in dirs }, media)
@@ -94,11 +72,11 @@ class StorageUpgradeTest {
         }.toMap(),
     )
 
-    private class Rig(val state: AppState, val settings: MemorySettings, val access: FakeAllFilesAccess, val platform: Platform, val seen: List<Screen>, val picker: Picker)
+    private class Rig(val state: AppState, val settings: MemorySettings, val access: FakeAllFilesAccess, val platform: Platform, val seen: List<Screen>, val picker: RecordingPicker)
 
     private fun TestScope.rig(saved: ContentRef?, granted: Boolean = false, dirs: Set<String> = emptySet(), platform: Platform = Platform(), settings: MemorySettings = MemorySettings(saved)): Rig {
         val access = FakeAllFilesAccess(declared = true, isGranted = granted)
-        val picker = Picker()
+        val picker = RecordingPicker()
         val state = AppState(
             AppDeps(
                 settings, source, NoopRunner, picker, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = access,
@@ -307,7 +285,7 @@ class StorageUpgradeTest {
     @Test fun pickHomeWithoutAccessAsksForAccess() = runTest {
         val r = rig(null, platform = Platform(done = true))
         r.state.pickHome()
-        assertEquals(0, r.picker.homePicks)
+        assertEquals(0, r.picker.picks)
         assertEquals(1, r.access.opened)
     }
 

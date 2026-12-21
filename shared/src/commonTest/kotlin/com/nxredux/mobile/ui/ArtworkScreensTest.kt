@@ -1,15 +1,13 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.SgdbFixtures
@@ -61,15 +59,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtworkScreensTest {
-    private class Settings : FakeAppSettings(ContentRef("Home")) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artMix = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
+    private class Settings : ArtMemorySettings() {
         override var artHero = true
         override var artWheelMigrated = false
         override var fetchGameInfo = true
@@ -91,15 +81,6 @@ class ArtworkScreensTest {
     }
 
     /** The installed [apps] (no icons, nothing starts). */
-    private class Launcher(private val apps: List<InstalledApp>) : AppLauncher {
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = apps.firstOrNull { it.id == id }?.label
-        override suspend fun icon(id: String): ImageBitmap? = null
-        override fun launch(id: String) = false
-        override fun isHome() = false
-        override fun setHome(on: Boolean) {}
-    }
-
     private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>, val opened: MutableList<String> = ArrayList(), val source: FakeRomsSource? = null)
 
     /**
@@ -173,7 +154,7 @@ class ArtworkScreensTest {
         val state = AppState(
             AppDeps(
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
-                launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
+                launcher = apps?.let { FakeLauncher(it, launches = false) }, androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
                 arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
                 ownKeyboard = ownKeyboard,
             ),
