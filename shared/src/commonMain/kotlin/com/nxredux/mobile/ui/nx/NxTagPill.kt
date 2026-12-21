@@ -25,39 +25,71 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-// The tag at its largest, beside a name of 20 sp or more: the look every smaller tag is scaled down from. The word's
-// size and line are sp at font scale 1: pinned, so they are dp on every device and the pill's height is fixed.
-internal const val NX_TAG_TEXT_SP = 13f
-internal const val NX_TAG_LINE_SP = 16f
-internal val NX_TAG_PAD_X = 8.dp
-internal val NX_TAG_PAD_Y = 2.dp
+// The one tag size, for every kind and beside every name: small enough to read as a mark on the smallest name it
+// follows (a 16 sp name line), and the same beside a bigger one so tags look alike across screens. The word's size and
+// line are sp at font scale 1: pinned, so they are dp on every device and the pill's height is fixed.
+internal const val NX_TAG_TEXT_SP = 10.4f
+internal const val NX_TAG_LINE_SP = 12.8f
+internal val NX_TAG_PAD_X = 6.4.dp
+internal val NX_TAG_PAD_Y = 1.6.dp
 internal val NX_TAG_OUTLINE = 1.dp
 
-/** Between a name and the largest tag after it. The caller's to place ([NxTagSize.gap]): the pill carries no outer room of its own. */
-internal val NX_TAG_GAP = 12.dp
+/** Between a name and the tag after it. The caller's to place ([NxTagSize.gap]): the pill carries no outer room of its own. */
+internal val NX_TAG_GAP = 9.6.dp
 
-/** The largest tag's height: its pinned line and its padding. */
+/** The tag's height: its pinned line and its padding. */
 internal val NX_TAG_HEIGHT = NX_TAG_LINE_SP.dp + NX_TAG_PAD_Y * 2
 
 /**
- * What a tag says, which alone picks its colours ([nxTagColors]) and its size against the text it sits with
- * ([nxTagSize]). Every kind is the same pill: one shape, one set of proportions.
+ * The font's own line (ascent and descent) as a share of its size (MiSans: 1044 + 282 of 1000 units): how tall a one-line
+ * text is drawn when its style does not hold it to a whole line of its own.
  */
-internal enum class NxTagKind(
-    /** The word's size against the text the tag sits with, so it always reads as the smaller of the two. */
-    val ofText: Float,
-) {
+private const val NX_FONT_LINE = 1.326f
+
+/**
+ * What a tag says, which alone picks its colours ([nxTagColors]). Every kind is the same pill: one shape, one size.
+ */
+internal enum class NxTagKind {
     /** A word about a row or a plain name: why a game is on Home, a console's folder, MATCHED, an achievement's points. */
-    LABEL(0.65f),
+    LABEL,
     /** A game's badge (Hack, MSU-1) after its name where that name is the selection's, drawn in the accent. */
-    NAME_BADGE(0.65f),
-    /** A game's genre among the words of its info line: larger against its line, as the line is already small text. */
-    GENRE(0.78f),
+    NAME_BADGE,
+    /** A game's genre among the words of its info line. */
+    GENRE,
 }
 
-// Never over the largest tag's word and never too small to read.
-private const val NX_TAG_MIN_SP = 9f
-private val NX_TAG_MIN_PAD_Y = 1.dp
+/**
+ * A tag's measures ([nxTagSize]): its word's size and line (sp at font scale 1, drawn pinned), its padding, and the
+ * [gap] the caller leaves between the name and the pill.
+ */
+internal data class NxTagSize(val textSp: Float, val lineSp: Float, val padX: Dp, val padY: Dp, val gap: Dp) {
+    /** The pill's height: its pinned line and its padding, so a text can keep room for one before it is drawn. */
+    val height: Dp get() = lineSp.dp + padY * 2
+}
+
+/**
+ * The height of the text row a tag sits in ([nxTagSize]'s cap), in dp at font scale 1: a one-line text of [fontSize]
+ * (sp at font scale 1, not a pinned size) is as tall as the font's own line, unless its style keeps a whole line of
+ * [wholeLine] (a line height with no trimming).
+ */
+internal fun nxTagRowHeight(fontSize: TextUnit, wholeLine: TextUnit = TextUnit.Unspecified): Dp =
+    (if (wholeLine.isSpecified) wholeLine.value else fontSize.value * NX_FONT_LINE).dp
+
+/** [nxTagRowHeight] of a text drawn in [style]. */
+internal fun nxTagRowHeight(style: TextStyle): Dp = nxTagRowHeight(
+    style.fontSize,
+    if (style.lineHeight.isSp && style.lineHeightStyle?.trim == LineHeightStyle.Trim.None) style.lineHeight else TextUnit.Unspecified,
+)
+
+/**
+ * The tag's measures: the one size, or, in a text row shorter than the pill ([rowHeight], [nxTagRowHeight]), the whole
+ * tag scaled down to that row (word, line, padding and gap alike), so a tag never grows a line or reaches out of it.
+ * It never scales up: beside a big name it is the same tag.
+ */
+internal fun nxTagSize(rowHeight: Dp = Dp.Unspecified): NxTagSize {
+    val k = if (rowHeight.isSpecified && rowHeight < NX_TAG_HEIGHT) rowHeight / NX_TAG_HEIGHT else 1f
+    return NxTagSize(NX_TAG_TEXT_SP * k, NX_TAG_LINE_SP * k, NX_TAG_PAD_X * k, NX_TAG_PAD_Y * k, NX_TAG_GAP * k)
+}
 
 /**
  * The font's capital height as a share of its size (MiSans: 759 of 1000 units), which the pill centres: a tag holds
@@ -68,27 +100,6 @@ private const val NX_TAG_CAP_HEIGHT = 0.759f
 
 /** A tag's ink on the accent pill, of [NxColors.onAccent]. */
 internal const val NX_TAG_ON_ACCENT = 0.70f
-
-/**
- * A tag's measures beside one name ([nxTagSize]): its word's size and line (sp at font scale 1, drawn pinned), its
- * padding, and the [gap] the caller leaves between the name and the pill.
- */
-internal data class NxTagSize(val textSp: Float, val lineSp: Float, val padX: Dp, val padY: Dp, val gap: Dp) {
-    /** The pill's height: its pinned line and its padding, so a text can keep room for one before it is drawn. */
-    val height: Dp get() = lineSp.dp + padY * 2
-}
-
-/**
- * The tag of [kind] for a name or a line of [nameSize] (sp at font scale 1, not a pinned size): its word
- * [NxTagKind.ofText] of that text, held between [NX_TAG_MIN_SP] and [NX_TAG_TEXT_SP]; its line, padding and gap scaled
- * with the word from the largest tag's, so every tag is the same shape. No [nameSize] (a tag with no name beside it):
- * the largest tag.
- */
-internal fun nxTagSize(nameSize: TextUnit = TextUnit.Unspecified, kind: NxTagKind = NxTagKind.LABEL): NxTagSize {
-    val text = if (nameSize.isSpecified) (nameSize.value * kind.ofText).coerceIn(NX_TAG_MIN_SP, NX_TAG_TEXT_SP) else NX_TAG_TEXT_SP
-    val k = text / NX_TAG_TEXT_SP
-    return NxTagSize(text, NX_TAG_LINE_SP * k, NX_TAG_PAD_X * k, maxOf(NX_TAG_PAD_Y * k, NX_TAG_MIN_PAD_Y), NX_TAG_GAP * k)
-}
 
 /** A name badge's outline against its word, a little under it so the word leads. */
 private const val NX_TAG_BADGE_OUTLINE = 0.7f
@@ -137,16 +148,16 @@ internal fun nxTagWidthPx(word: String, measurer: TextMeasurer, font: FontFamily
         2 * with(density) { size.padX.roundToPx() }
 
 /**
- * The app's one tag: [word] in a full pill, its colours by its [kind] ([nxTagColors]), sized by the name or line it
- * sits with ([nameSize], [nxTagSize]). [colors]: the list's own when it swaps the pill's inks.
+ * The app's one tag: [word] in a full pill, its colours by its [kind] ([nxTagColors]), its one size held to the text
+ * row it sits in ([rowHeight], [nxTagSize]). [colors]: the list's own when it swaps the pill's inks.
  */
 @Composable
 internal fun NxTagPill(
     word: String, modifier: Modifier = Modifier, kind: NxTagKind = NxTagKind.LABEL, onAccentPill: Boolean = false,
-    colors: NxColors = LocalNxColors.current, nameSize: TextUnit = TextUnit.Unspecified, alpha: Float = 1f,
+    colors: NxColors = LocalNxColors.current, rowHeight: Dp = Dp.Unspecified, alpha: Float = 1f,
 ) {
     val ink = nxTagColors(colors, kind, onAccentPill, alpha)
-    val size = nxTagSize(nameSize, kind)
+    val size = nxTagSize(rowHeight)
     val shape = RoundedCornerShape(percent = 50)
     val style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink.word)
     Layout(

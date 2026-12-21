@@ -420,7 +420,8 @@ private fun MinimalNames(
     // of the tag's gap. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
     // drawn ([tagDrop]).
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
-    val tagSize = nxTagSize(size.sp)
+    val tagRow = nxTagRowHeight(size.sp)
+    val tagSize = nxTagSize(tagRow)
     val lead = (with(density) { tagSize.gap.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
     val tagWidths = remember(names, font, density, lead, tagSize) {
         names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density, tagSize) + lead).roundToInt() }
@@ -517,7 +518,7 @@ private fun MinimalNames(
                 val badge = tag?.let {
                     mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(it)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                            NxTagPill(it, nameSize = size.sp, modifier = Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
+                            NxTagPill(it, rowHeight = tagRow, modifier = Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
                         }
                     })
                 }.orEmpty()

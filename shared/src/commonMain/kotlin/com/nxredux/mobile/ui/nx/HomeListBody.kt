@@ -140,8 +140,8 @@ internal fun MainListBody(
                                 modifier = if (selected) Modifier.basicMarquee() else Modifier,
                             )
                         },
-                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, nameSize = nameSize) } },
-                        gap = nxTagSize(nameSize).gap,
+                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, rowHeight = nxTagRowHeight(nameStyle)) } },
+                        gap = nxTagSize(nxTagRowHeight(nameStyle)).gap,
                     )
                 }
             }

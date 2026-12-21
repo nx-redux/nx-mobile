@@ -202,8 +202,8 @@ private fun NxListRow(
             // The pill wraps the icon, the label, the tag and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
             NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = style.word != null && row.chevron))
             if (tag != null) {
-                Spacer(Modifier.width(nxTagSize(style.listFont).gap))
-                NxTagPill(tag, onAccentPill = lit, colors = style.colors, nameSize = style.listFont)
+                Spacer(Modifier.width(nxTagSize(nxTagRowHeight(style.listFont)).gap))
+                NxTagPill(tag, onAccentPill = lit, colors = style.colors, rowHeight = nxTagRowHeight(style.listFont))
             }
             if (row.chevron) {
                 Spacer(Modifier.width(8.dp))

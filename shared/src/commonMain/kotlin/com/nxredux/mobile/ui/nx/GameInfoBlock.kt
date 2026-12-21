@@ -128,13 +128,14 @@ internal fun rememberBadgedTitle(
             else -> {
                 // The tag's room after the name and a space (where a long name may break), the placeholder's start
                 // making up the rest of the tag's gap.
-                val size = nxTagSize(style.fontSize, kind)
+                val row = nxTagRowHeight(style)
+                val size = nxTagSize(row)
                 val space = measurer.measure(" ", style, maxLines = 1).size.width
                 val lead = (with(density) { size.gap.roundToPx() } - space).coerceAtLeast(0)
                 val width = nxTagWidthPx(badge, measurer, font, density, size) + lead
                 val content = with(density) {
                     InlineTextContent(Placeholder(width.toSp(), size.height.toSp(), PlaceholderVerticalAlign.TextCenter)) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, kind = kind, nameSize = style.fontSize) }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, kind = kind, rowHeight = row) }
                     }
                 }
                 fun badged(name: String): BadgedTitle {
@@ -207,7 +208,7 @@ internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String
 /**
  * The info [lines] (gameInfoLines' segments in order) joined by [separator], an icon's segment (achievements, play
  * time) led by its icon ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the
- * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([NxTagKind.GENRE]) sized by the line's [size]. One
+ * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([NxTagKind.GENRE]) held to the line's height (its font [size]). One
  * builder for the switcher's info, the game list header and the Carousel and Backdrop captions.
  */
 @Composable
@@ -228,12 +229,13 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, size: TextUnit, icon: 
     val genres = remember(lines) { lines.filter { it.kind == InfoKind.GENRE }.flatMap { genreParts(it.text) } }
     val alpha = tint.alpha
     val pills = remember(genres, alpha, font, density, size) {
-        val tag = nxTagSize(size, NxTagKind.GENRE)
+        val row = nxTagRowHeight(size)
+        val tag = nxTagSize(row)
         genres.associate { g ->
             val width = nxTagWidthPx(g, measurer, font, density, tag)
             genreId(g) to with(density) {
                 InlineTextContent(Placeholder(width.toSp(), tag.height.toSp(), PlaceholderVerticalAlign.TextCenter)) {
-                    NxTagPill(g, kind = NxTagKind.GENRE, nameSize = size, alpha = alpha)
+                    NxTagPill(g, kind = NxTagKind.GENRE, rowHeight = row, alpha = alpha)
                 }
             }
         }
@@ -299,7 +301,7 @@ internal fun rememberFittedCaptionRows(
     return remember(rows, merged, icon, avail, spare, density, font) {
         with(density) {
             val iconW = (icon + INFO_ICON_GAP).toPx()   // infoText's placeholder, before the achievements and before the play time
-            val tag = nxTagSize(infoLineSize(merged), NxTagKind.GENRE)
+            val tag = nxTagSize(nxTagRowHeight(infoLineSize(merged)))
             val space = measurer.measure(" ", merged, maxLines = 1).size.width.toFloat()
             fun plain(row: List<InfoLine>): Float = measurer.measure(row.joinToString(INFO_SEPARATOR) { it.text }, merged, maxLines = 1, softWrap = false).size.width +
                 row.count { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.TIME } * iconW

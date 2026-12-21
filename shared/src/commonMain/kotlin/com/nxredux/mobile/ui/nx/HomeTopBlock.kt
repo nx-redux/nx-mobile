@@ -198,24 +198,26 @@ internal fun HomeNameText(
 ) {
     if (badge == null) {
         Text(
-            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = 20.sp,
+            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
             maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
             style = CENTRED_LINES,
         )
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = 20.sp,
+                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
                 maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
                 style = CENTRED_LINES,
             )
-            Spacer(Modifier.width(nxTagSize(HOME_NAME_SIZE).gap))
-            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, nameSize = HOME_NAME_SIZE)
+            Spacer(Modifier.width(nxTagSize(HOME_NAME_ROW).gap))
+            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, rowHeight = HOME_NAME_ROW)
         }
     }
 }
 
 private val HOME_NAME_SIZE = 16.sp
+private val HOME_NAME_LINE = 20.sp
+private val HOME_NAME_ROW = nxTagRowHeight(HOME_NAME_SIZE, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
