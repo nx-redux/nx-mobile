@@ -1,13 +1,13 @@
 package com.nxredux.mobile.ui.nx
 
 /**
- * [InGameMenuModel] as its parts use it ([InGameMenuBindings], [InGameMenuPanel]): the page stack they rebuild their open pages on, and what
- * they read of the rest of the menu.
+ * [InGameMenuModel] as its parts use it ([InGameMenuSettings], [InGameMenuBindings], [InGameMenuPanel]): the page stack
+ * they rebuild their open pages on, and what they read of the rest of the menu.
  */
 internal interface MenuCore {
     /** [InGameMenuModel.state]; a part sets it as the model does. */
     var state: MenuState
-    /** The console's tag ([InGameMenuModel.setFrontend]). */
+    /** The console's tag ([InGameMenuSettings.frontendTag]). */
     val frontendTag: String
     /** Quitting writes a resume point. */
     val quitSaves: Boolean
@@ -16,6 +16,8 @@ internal interface MenuCore {
     val downloadPlayClient: Boolean
     /** [InGameMenuModel.panelBeside]. */
     val panelBeside: Boolean
+    /** [InGameMenuModel.inPanel]. */
+    val inPanel: Boolean
 
     fun push(page: MenuPage)
     fun popTo(kind: PageKind)
@@ -26,4 +28,8 @@ internal interface MenuCore {
     fun refreshRoot()
     /** The Reset dialog pushed over the page shown. */
     fun askReset()
+    /** Adjust buttons is offered ([InGameMenuBindings.adjustable]). */
+    fun adjustable(): Boolean
+    /** [InGameMenuPanel.fixPanel]. */
+    fun fixPanel()
 }
