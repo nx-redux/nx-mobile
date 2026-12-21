@@ -13,6 +13,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.DisplayMetrics
@@ -152,6 +153,25 @@ class AndroidAppLauncher(private val activity: ComponentActivity, private val re
         activity.startActivity(app, if (usual) null else ActivityOptions.makeBasic().setLaunchDisplayId(activity.currentDisplayId()).toBundle())
         true
     } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+
+    override fun canUninstall(id: String): Boolean {
+        val pkg = component(id)?.packageName ?: return false
+        val app = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return false
+        return app.flags and ApplicationInfo.FLAG_SYSTEM == 0
+    }
+
+    /** Android's own uninstall confirm (REQUEST_DELETE_PACKAGES lets this app ask for it). */
+    override fun uninstall(id: String): Boolean = startForPackage(Intent.ACTION_DELETE, id)
+
+    override fun openAppInfo(id: String): Boolean = startForPackage(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, id)
+
+    private fun startForPackage(action: String, id: String): Boolean {
+        val pkg = component(id)?.packageName ?: return false
+        return try {
+            activity.startActivity(Intent(action, Uri.fromParts("package", pkg, null)))
+            true
+        } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+    }
 
     private fun appIntent(c: ComponentName) =
         launcherIntent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)

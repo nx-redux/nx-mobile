@@ -298,7 +298,7 @@ class AppStateKidsTest {
     @Test fun noPinItemsWhileKidsOn() {
         assertEquals(listOf(ContextKind.REMOVE_FROM_TOOLS), ContextMenus.toolItems(pinned = false, app = true, pin = false).map { it.kind })
         assertTrue(ContextMenus.toolItems(pinned = true, pin = false).isEmpty())
-        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.HIDE_APP), ContextMenus.drawerItems(inTools = false, pinned = false, pin = false).map { it.kind })
+        assertEquals(listOf(ContextKind.ADD_TO_TOOLS, ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.HIDE_APP, ContextKind.APP_INFO), ContextMenus.drawerItems(inTools = false, pinned = false, pin = false).map { it.kind })
     }
 
     @Test fun settingsUnreachableWhileOpen() = runTest {

@@ -20,6 +20,12 @@ interface AppLauncher {
     suspend fun silhouette(id: String): ImageBitmap? = null
     /** Starts [id]; false when it cannot be started. */
     fun launch(id: String): Boolean
+    /** [id] is an app the user installed, so Android can uninstall it (a system app can only be disabled). */
+    fun canUninstall(id: String): Boolean = false
+    /** Asks Android to uninstall [id] (its own confirm shows); false when it cannot be asked. */
+    fun uninstall(id: String): Boolean = false
+    /** Opens Android's App info page for [id]; false when it cannot be opened. */
+    fun openAppInfo(id: String): Boolean = false
     /** This app is the default home app right now. */
     fun isHome(): Boolean
     /** On: offer this app as a home app and ask the system to make it the default. Off: stop offering it. */

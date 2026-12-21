@@ -42,6 +42,8 @@ internal interface AppsHost {
     fun swapMainRows()
     /** Apps [ids] joined the Android games console: their Tools pins on Home become Android pins. */
     suspend fun moveToolPinsToAndroid(ids: List<String>)
+    /** Apps [ids] left the Android games console: their Android pins on Home become Tools pins. */
+    suspend fun moveAndroidPinsToTools(ids: List<String>)
     /** The Android games console rebuilt from the settings now; the rows and an open Android list follow. */
     suspend fun applyAndroidConsole()
 }
@@ -211,9 +213,33 @@ internal class AppsController(
         val shown = settings.androidConsoleApps.toSet()
         screen.value = s.copy(apps = s.apps.map { it.copy(shown = it.id in shown) })
         scope.launch {
-            if (joining) host.moveToolPinsToAndroid(listOf(row.id))
+            if (joining) host.moveToolPinsToAndroid(listOf(row.id)) else host.moveAndroidPinsToTools(listOf(row.id))
             host.applyAndroidConsole()   // a new console rebuilds the rows, the Tools tab's too
         }
+    }
+
+    /**
+     * The drawer menu's Add to Android games: [id] joins the console (appended) and leaves the drawer, as the games
+     * picker's A puts it in; its Tools pin becomes an Android pin.
+     */
+    suspend fun addToAndroidGames(id: String) {
+        setInAndroidConsole(id, on = true)
+        host.moveToolPinsToAndroid(listOf(id))
+        host.applyAndroidConsole()
+        drawerScreen()?.let(::relist)
+    }
+
+    /** The game menu's Remove from Android games: [id] leaves the console, as the games picker's A takes it out; its Home pin stays as an app's. */
+    suspend fun removeFromAndroidGames(id: String) {
+        setInAndroidConsole(id, on = false)
+        host.moveAndroidPinsToTools(listOf(id))
+        host.applyAndroidConsole()
+    }
+
+    /** The installed apps were listed again: an open drawer drops an app uninstalled meanwhile and shows a new one. */
+    fun installedChanged() {
+        val s = drawerScreen() ?: return
+        if (s.apps.map { it.id } != host.installed?.let { host.drawerRows(it, s.showHidden).map { r -> r.id } }) relist(s)
     }
 
     /** Puts app [id] in the Android games console ([on], appended to the list) or takes it out, as the games picker's A does. */

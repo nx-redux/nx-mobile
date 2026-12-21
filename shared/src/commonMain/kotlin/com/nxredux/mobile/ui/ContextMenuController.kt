@@ -98,6 +98,21 @@ internal interface ContextMenuHost {
     /** Hides the app [id] from the drawer (and takes it out of Tools) or unhides it; an open drawer is listed again. */
     fun setAppHidden(id: String, hidden: Boolean) {}
 
+    /** Puts the app [id] in the Android games console: it leaves the drawer and Tools, its Home pin becomes the game's. */
+    suspend fun addToAndroidGames(id: String) {}
+
+    /** Takes the app [id] out of the Android games console: it is an app in the drawer again. */
+    suspend fun removeFromAndroidGames(id: String) {}
+
+    /** [id] is an app the user installed: the drawer offers Uninstall. */
+    fun canUninstall(id: String): Boolean = false
+
+    /** Asks Android to uninstall [id]; false when it cannot be asked. */
+    fun uninstallApp(id: String): Boolean = false
+
+    /** Opens Android's App info page for [id]; false when it cannot be opened. */
+    fun openAppInfo(id: String): Boolean = false
+
     /** Hides or unhides [entry]'s game (shared with the hidden list's direct unhide). */
     suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean)
 
@@ -264,7 +279,7 @@ internal class ContextMenuController(
                 val app = s.apps.getOrNull(i) ?: return
                 if (index != null) host.select(i)
                 val tool = ToolRow(ToolKind.APP, app.label, null, appId = app.id)
-                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown, hidden = app.hidden), tool = tool))
+                _screen.value = s.copy(menu = ContextMenu(null, ContextMenus.drawerItems(inTools = app.shown, pinned = tool.pinKey in host.toolPins, pin = !host.kidsOn && host.homeShown, hidden = app.hidden, uninstall = host.canUninstall(app.id)), tool = tool))
             }
             else -> Unit
         }
@@ -445,6 +460,16 @@ internal class ContextMenuController(
             ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS -> { m.tool?.appId?.let { setInTools(m, it, kind == ContextKind.ADD_TO_TOOLS) } ?: closeContextMenu(); return }
             ContextKind.HIDE_APP -> { m.tool?.let { askHideApp(m, it) } ?: closeContextMenu(); return }
             ContextKind.UNHIDE_APP -> { m.tool?.appId?.let { id -> menuAction(m) { host.setAppHidden(id, false); done("Unhidden") } } ?: closeContextMenu(); return }
+            ContextKind.ADD_TO_ANDROID_GAMES -> { m.tool?.appId?.let { id -> menuAction(m) { host.addToAndroidGames(id); closeContextMenu(); host.showNotice("Added to Android games") } } ?: closeContextMenu(); return }
+            ContextKind.APP_INFO, ContextKind.UNINSTALL_APP -> {
+                closeContextMenu()
+                val tool = m.tool ?: return
+                val id = tool.appId ?: return
+                // The drawer lists the app again when Android says it is gone (the platform's package watch).
+                val asked = if (kind == ContextKind.APP_INFO) host.openAppInfo(id) else host.uninstallApp(id)
+                if (!asked) host.showNotice(if (kind == ContextKind.APP_INFO) "Could not open App info" else "Could not uninstall ${tool.label}")
+                return
+            }
             ContextKind.RENAME_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.RenameCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
             // A confirm has no field: its focus starts on Delete.
             ContextKind.DELETE_COLLECTION -> { m.collection?.let { setMenu(m.copy(prompt = MenuPrompt.DeleteCollection(it), promptFocus = -1)) } ?: closeContextMenu(); return }
@@ -468,6 +493,7 @@ internal class ContextMenuController(
         }
         when (kind) {
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
+            ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.APP_INFO, ContextKind.UNINSTALL_APP,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> Unit   // handled above
             ContextKind.EMULATOR -> ContextMenus.emulatorMenu(m.game.system)?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
@@ -479,6 +505,7 @@ internal class ContextMenuController(
             ContextKind.UNPIN -> unpin(m)
             ContextKind.HIDE -> hide(m)
             ContextKind.REMOVE_RECENT -> removeRecent(m)
+            ContextKind.REMOVE_FROM_ANDROID_GAMES -> menuAction(m) { host.removeFromAndroidGames(m.game.game.fileName); done("Removed from Android games") }
             ContextKind.REMOVE_FROM_COLLECTION -> ((_screen.value as? Screen.Games)?.source?.base as? ListSource.Collection)?.let { removeFromCollection(m, it.name) } ?: closeContextMenu()
             ContextKind.RENAME -> setMenu(m.copy(prompt = MenuPrompt.Rename(m.game.game.shownName), promptFocus = -1))
             ContextKind.ADD_TO_COLLECTION -> openCollectionPicker(m)
@@ -650,6 +677,7 @@ internal class ContextMenuController(
             ContextKind.PIN, ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME,
             ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART, ContextKind.CHANGE_ART,
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
+            ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.REMOVE_FROM_ANDROID_GAMES, ContextKind.APP_INFO, ContextKind.UNINSTALL_APP,
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.NETPLAY, ContextKind.PLAY_FROM_START, ContextKind.RESUME,
             ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP, ContextKind.ADD_TO_PHONE -> closeContextMenu()

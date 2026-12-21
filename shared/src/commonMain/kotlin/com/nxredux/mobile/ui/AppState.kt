@@ -444,6 +444,7 @@ class AppState(
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override fun swapMainRows() = this@AppState.swapMainRows()
             override suspend fun moveToolPinsToAndroid(ids: List<String>) = this@AppState.moveToolPinsToAndroid(ids)
+            override suspend fun moveAndroidPinsToTools(ids: List<String>) = this@AppState.moveAndroidPinsToTools(ids)
             override suspend fun applyAndroidConsole() = this@AppState.applyAndroidConsole()
         },
     )
@@ -3593,6 +3594,11 @@ class AppState(
             override suspend fun refreshOpenList(select: String?) = this@AppState.refreshOpenList(select)
             override suspend fun setInTools(id: String, on: Boolean) = androidApps.setInTools(id, on)
             override fun setAppHidden(id: String, hidden: Boolean) = androidApps.setHidden(id, hidden)
+            override suspend fun addToAndroidGames(id: String) = androidApps.addToAndroidGames(id)
+            override suspend fun removeFromAndroidGames(id: String) = androidApps.removeFromAndroidGames(id)
+            override fun canUninstall(id: String): Boolean = deps.launcher?.canUninstall(id) == true
+            override fun uninstallApp(id: String): Boolean = deps.launcher?.uninstall(id) == true
+            override fun openAppInfo(id: String): Boolean = deps.launcher?.openAppInfo(id) == true
             override fun rescan() = this@AppState.rescan()
             override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
             override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
@@ -4347,6 +4353,9 @@ class AppState(
         return deps.settings.androidPins.mapNotNull { id -> console.games.firstOrNull { it.fileName == id }?.let { Listed(console, it) } }
     }
 
+    /** The platform saw an app installed, updated or removed: the apps are listed again, an open drawer following. */
+    fun onPackagesChanged() = refreshInstalled()
+
     /** [refreshAndroidConsole] in its own job (a newer call replaces an older one). */
     private fun refreshInstalled() {
         if (deps.launcher == null) return
@@ -4364,6 +4373,7 @@ class AppState(
         val appsTab = kidsUi.withKidsApps(emptyList())
         installedCache = apps
         if (kidsUi.withKidsApps(emptyList()) != appsTab) swapMainRows()   // Kids Mode's Apps tab: an allowed app installed or removed
+        androidApps.installedChanged()
         onLauncherChanged()
         // Read again: a file manager or Device Sync may have changed the apps' art folder while the app was away.
         tryQuietly { deps.androidArtStore?.load(fresh = true) }
@@ -4466,8 +4476,8 @@ class AppState(
 
     /**
      * Apps [ids] joined the Android games console: each one's Tools pin on Home ("APP:" and its id, [ToolPins]) becomes
-     * an Android pin ([AppSettings.androidPins], appended unless there), so it stays on Home. The pin is not moved back
-     * when the app leaves the console (an Android pin out of the console is skipped and kept).
+     * an Android pin ([AppSettings.androidPins], appended unless there), so it stays on Home ([moveAndroidPinsToTools] the
+     * other way).
      */
     private suspend fun moveToolPinsToAndroid(ids: List<String>) {
         val keys = readToolPins()
@@ -4476,6 +4486,17 @@ class AppState(
         val pins = deps.settings.androidPins
         deps.settings.androidPins = pins + moved.map { it.removePrefix("APP:") }.filter { it !in pins }
         writeToolPins(keys - moved.toSet())   // a failed write keeps the Tools pin, hidden while the app is in the console
+    }
+
+    /**
+     * Apps [ids] left the Android games console: each one's Android pin becomes a Tools pin ("APP:" and its id), so the
+     * app stays on Home. A failed write keeps the Android pin, which shows again if the app goes back into the console.
+     */
+    private suspend fun moveAndroidPinsToTools(ids: List<String>) {
+        val moved = deps.settings.androidPins.filter { it in ids }
+        if (moved.isEmpty()) return
+        if (!writeToolPins(moved.fold(readToolPins()) { keys, id -> ToolPins.add(keys, "APP:$id") })) return
+        deps.settings.androidPins = deps.settings.androidPins - moved.toSet()
     }
 
     // --- Android apps: the picker and app launches live in AppsController ---

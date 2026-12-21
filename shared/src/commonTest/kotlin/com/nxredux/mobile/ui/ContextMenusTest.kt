@@ -208,13 +208,13 @@ class ContextMenusTest {
         assertNull(ContextMenus.consoleMenu("notes.txt"))
     }
 
-    @Test fun android_games_offer_pin_or_unpin_rename_and_the_art_item() {
+    @Test fun android_games_offer_pin_or_unpin_rename_the_art_item_and_remove() {
         val s = SystemFolder("Android", ANDROID_TAG, null, emptyList(), android = true)
         val e = Listed(s, GameEntry(ContentRef("app:a/A"), "a/A", "Alpha", folder = ContentRef("app:"), sourceId = "android", relativeDir = ""))
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME), kinds(ListSource.Console(s), e))
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), kinds(ListSource.Console(s), e, pinned = true))
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = false, art = ArtMenuItem.FETCH).map { it.kind })
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.CHANGE_ART), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = true, art = ArtMenuItem.CHANGE).map { it.kind })
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), kinds(ListSource.Console(s), e))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), kinds(ListSource.Console(s), e, pinned = true))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART, ContextKind.REMOVE_FROM_ANDROID_GAMES), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = false, art = ArtMenuItem.FETCH).map { it.kind })
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.CHANGE_ART, ContextKind.REMOVE_FROM_ANDROID_GAMES), ContextMenus.itemsFor(ListSource.Console(s), e, pinned = true, art = ArtMenuItem.CHANGE).map { it.kind })
     }
 
     @Test fun allGamesOffersSearchItemsForRomsAndAndroidItemsForApps() {
@@ -420,11 +420,20 @@ class ContextMenusTest {
     }
 
     @Test fun drawer_menu_hides_and_unhides() {
-        assertEquals(listOf("Add to Apps", "Pin to Home", "Hide app"), ContextMenus.drawerItems(inTools = false, pinned = false).map { it.label })
-        assertEquals(listOf("Unhide app"), ContextMenus.drawerItems(inTools = false, pinned = false, hidden = true).map { it.label })
+        assertEquals(listOf("Add to Apps", "Pin to Home", "Add to Android games", "Hide app", "App info"), ContextMenus.drawerItems(inTools = false, pinned = false).map { it.label })
+        assertEquals(listOf("Unhide app", "App info"), ContextMenus.drawerItems(inTools = false, pinned = false, hidden = true).map { it.label })
         assertEquals(listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { ContextGroup.ORGANISE }, listOf(ContextKind.HIDE_APP, ContextKind.UNHIDE_APP).map { it.group })
         assertFalse(ContextMenus.kidsMayPick(ContextKind.HIDE_APP))
         assertFalse(ContextMenus.kidsMayPick(ContextKind.UNHIDE_APP))
+    }
+
+    @Test fun drawer_menu_offers_uninstall_only_for_an_app_the_user_installed() {
+        assertEquals(listOf("App info", "Uninstall"), ContextMenus.drawerItems(inTools = false, pinned = false, uninstall = true).takeLast(2).map { it.label })
+        assertEquals(listOf("Unhide app", "App info", "Uninstall"), ContextMenus.drawerItems(inTools = false, pinned = false, hidden = true, uninstall = true).map { it.label })
+        assertFalse(ContextKind.APP_INFO.opensView)   // Android's own pages: no chevron
+        assertFalse(ContextKind.UNINSTALL_APP.opensView)
+        listOf(ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.APP_INFO, ContextKind.UNINSTALL_APP).forEach { assertFalse(ContextMenus.kidsMayPick(it)) }
+        assertEquals(emptyList(), contextMenuTabs(ContextMenus.drawerItems(inTools = true, pinned = true, uninstall = true)))   // one plain list
     }
 
     @Test fun hide_app_text_names_only_where_it_is() {
@@ -485,7 +494,7 @@ class ContextMenusTest {
         }
         // Short untabbed menu: horizontal and shoulder buttons do nothing; UP/DOWN loop.
         val short = ContextMenus.drawerItems(inTools = false, pinned = false)
-        assertEquals(2, contextMenuStep(short, 0, NxButton.UP))
+        assertEquals(short.size - 1, contextMenuStep(short, 0, NxButton.UP))
         assertEquals(1, contextMenuStep(short, 0, NxButton.DOWN))
         assertEquals(1, contextMenuStep(short, 1, NxButton.RIGHT))
         assertEquals(1, contextMenuStep(short, 1, NxButton.R1))

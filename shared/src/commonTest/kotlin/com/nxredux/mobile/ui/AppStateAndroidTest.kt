@@ -303,14 +303,14 @@ class AppStateAndroidTest : AppStateRig() {
         state.load(); advanceUntilIdle()
         state.openSystem(assertNotNull(androidRow(state)))
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A)                                             // no idle wait: the notice clears itself
         assertEquals(listOf("a/A"), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)                     // shortcuts.txt untouched
         assertEquals("Pinned", state.notice.value)
         assertNull(assertIs<Screen.Games>(state.screen.value).menu)
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.B)
 
         state.goHome()
@@ -324,7 +324,7 @@ class AppStateAndroidTest : AppStateRig() {
         assertTrue(runner.launched.isEmpty())
         assertEquals(listOf(Recent(tetris)), data.recents)                     // no recent
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(emptyList(), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)
@@ -333,6 +333,24 @@ class AppStateAndroidTest : AppStateRig() {
 
     private fun TestScope.androidState(settings: MemorySettings, vararg apps: InstalledApp, data: FakeUserData = FakeUserData()): AppState =
         state(settings, src = androidSource, data = data, launcher = FakeLauncher(apps.toList()))
+
+    @Test fun remove_from_android_games_takes_the_app_out_of_the_console_and_into_the_drawer() = runTest {
+        val settings = androidSettings("a/A", "g/G")
+        val state = androidState(settings, gAlpha, gGamma)
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES)
+        assertEquals("Removed from Android games", state.notice.value)
+        advanceUntilIdle()
+        assertEquals(listOf("g/G"), settings.androidConsoleApps)
+        assertEquals(listOf("g/G"), assertIs<Screen.Games>(state.screen.value).games.map { it.fileName })
+        assertNull(assertIs<Screen.Games>(state.screen.value).menu)
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // the last one: the emptied list leaves
+        assertEquals(emptyList(), settings.androidConsoleApps)
+        assertFalse(state.screen.value is Screen.Games)
+        openToolApps(state)
+        assertEquals(listOf("a/A", "g/G"), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.id })    // apps in the drawer again
+    }
 
     private fun androidNames(state: AppState) = assertNotNull(state.androidConsole).games.map { it.shownName }
 
@@ -675,12 +693,28 @@ class AppStateAndroidTest : AppStateRig() {
 
         state.openSettings(SettingsSection.LIBRARY)
         state.select(rowIndex(state, SettingsKind.ANDROID_GAMES)); state.onButton(NxButton.A); advanceUntilIdle()
-        state.select(0); state.onButton(NxButton.A); advanceUntilIdle()      // Alpha out: the pin stays an Android pin
-        assertEquals(listOf("g/G", "a/A"), settings.androidPins)
-        assertEquals("CHEAT_DB\nAPP:b/B", files.files[ToolPins.FILE])
+        state.select(0); state.onButton(NxButton.A); advanceUntilIdle()      // Alpha out: its pin is an app's again
+        assertEquals(listOf("g/G"), settings.androidPins)
+        assertEquals("CHEAT_DB\nAPP:b/B\nAPP:a/A", files.files[ToolPins.FILE])
         state.onButton(NxButton.A); advanceUntilIdle()                        // in again: not doubled
         assertEquals(listOf("g/G", "a/A"), settings.androidPins)
+        assertEquals("CHEAT_DB\nAPP:b/B", files.files[ToolPins.FILE])
     }
+
+    @Test fun remove_from_android_games_keeps_its_home_pin_as_an_app() = runTest {
+        val files = MemoryPrivateFiles()
+        val settings = androidSettings("a/A", "g/G").apply { androidPins = listOf("a/A") }
+        val state = pinState(settings, files, FakeLauncher(listOf(gAlpha, gGamma)))
+        state.load(); advanceUntilIdle()
+        state.openSystem(assertNotNull(androidRow(state)))
+        choose(state, ContextKind.REMOVE_FROM_ANDROID_GAMES); advanceUntilIdle()   // Alpha, the first row
+        assertEquals(emptyList(), settings.androidPins)
+        assertEquals(listOf("APP:a/A"), state.toolPins)
+        state.goHome()
+        assertEquals(emptyList(), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.fileName })
+        assertEquals(listOf("a/A"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().mapNotNull { it.row.appId })
+    }
+
 
     @Test fun joining_by_the_question_moves_tools_pins_and_not_now_keeps_them() = runTest {
         val files = MemoryPrivateFiles().apply { files[ToolPins.FILE] = "APP:g/G\nAPP:b/B\nAPP:a/A" }

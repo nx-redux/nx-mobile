@@ -498,6 +498,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (handOverToHome()) return   // nothing built: onStart/onStop never run for an activity finished in onCreate
         PictureHolders.register(menuSkinHolder, releaseSkinBoards)
         ContextCompat.registerReceiver(this, launchStarted, IntentFilter(LaunchRecords.action(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, packagesChanged, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package")
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         readWindow()
         if (asHome) { closeOtherInstances(); hideTaskFromRecents() }
         thread(name = "nx-temp-sweep") {
@@ -1074,12 +1077,24 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (::state.isInitialized && NxTestApp.state === state) NxTestApp.state = null
         if (::state.isInitialized) state.releaseUpdater()   // the updater outlives this activity; a newer instance's hook stays
         runCatching { unregisterReceiver(launchStarted) }   // never registered when finished in onCreate
+        runCatching { unregisterReceiver(packagesChanged) }
         scope.cancel(); super.onDestroy()
     }
 
     /** The game screen's "started" broadcast (no extras): the launch records say which games. */
     private val launchStarted = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = recordStartedLaunches()
+    }
+
+    /**
+     * An app installed or uninstalled while the menu is up: Android's uninstall confirm is a dialog over it, so the
+     * menu is never stopped and [onStart] does not list the apps again.
+     */
+    private val packagesChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return   // an update: the app stays
+            if (::state.isInitialized) state.onPackagesChanged()
+        }
     }
 
     /** Started launch records become Recents; the recorder serialises the write and its flow refreshes the Recently Played row. */
