@@ -175,41 +175,25 @@ dependencies {
     testImplementation(libs.coil.compose)   // AndroidArtFilesTest: how Coil reads a versioned file:// ref
 }
 
-val requiredCores = listOf(
-    "libmelondsds_libretro_android.so",
-    "libmupen64plus_next_gles3_libretro_android.so",
-    "libppsspp_libretro_android.so",
-    "libgambatte_libretro_android.so",
-    "libmgba_libretro_android.so",
-    "libfceumm_libretro_android.so",
-    "libsnes9x_libretro_android.so",
-    "libgenesis_plus_gx_libretro_android.so",
-    "librace_libretro_android.so",
-    "libmednafen_pce_fast_libretro_android.so",
-    "libmednafen_vb_libretro_android.so",
-    "libhandy_libretro_android.so",
-    "libstella2014_libretro_android.so",
-    "libprosystem_libretro_android.so",
-    "liba5200_libretro_android.so",
-    "libmednafen_wswan_libretro_android.so",
-    "libmednafen_supafaust_libretro_android.so",
-    "libpokemini_libretro_android.so",
-    "libfake08_libretro_android.so",
-    "libprboom_libretro_android.so",
-    "libgpsp_libretro_android.so",
-    "libpcsx_rearmed_libretro_android.so",
-    "libswanstation_libretro_android.so",
-    "libpicodrive_libretro_android.so",
-    "libgearcoleco_libretro_android.so",
-    "libfbneo_libretro_android.so",
-    "libflycast_libretro_android.so",
-)
+// The cores the app ships are cores/Makefile's CORES, each as lib<core>_CORE (default <core>_libretro_android.so), the
+// name `gmake -C cores install` stages it under: read from the Makefile so a core added there is checked here too.
+val requiredCores: List<String> = run {
+    val makefile = providers.fileContents(rootProject.layout.projectDirectory.file("cores/Makefile")).asText.get()
+    val cores = Regex("""(?m)^CORES\s*=((?:.*\\\n)*.*)$""").find(makefile)?.groupValues?.get(1)
+        ?.replace("\\\n", " ")?.trim()?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }.orEmpty()
+    if (cores.isEmpty()) throw GradleException("checkCores: no CORES list found in cores/Makefile")
+    cores.map { core ->
+        val named = Regex("""(?m)^${Regex.escape(core)}_CORE\s*[:?]?=\s*(\S+)""").find(makefile)?.groupValues?.get(1)
+        "lib" + (named ?: "${core}_libretro_android.so")
+    }
+}
 
 val checkCores = tasks.register("checkCores") {
     val dir = layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a").asFile
     val skip = project.hasProperty("skipCoreCheck")
+    val required = requiredCores
     doLast {
-        val missing = requiredCores.filter { !dir.resolve(it).exists() }
+        val missing = required.filter { !dir.resolve(it).exists() }
         if (missing.isNotEmpty() && !skip) {
             throw GradleException(
                 "Missing libretro cores in $dir: $missing\n" +
