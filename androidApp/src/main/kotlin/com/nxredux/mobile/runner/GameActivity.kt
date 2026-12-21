@@ -1413,7 +1413,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * launch ends with a message and nothing is recorded.
      */
     private fun relaunchOnGles(record: Boolean = true, notice: String = VulkanFallback.NOTICE) {
-        if (isFinishing || relaunching || failShown) return
+        // quitting: a quit waiting to be hidden ([finish]) is not finishing yet, and a recreation would start the game again.
+        if (isFinishing || quitting || relaunching || failShown) return
         if (CoreRegistry.forId(gameCoreId)?.vulkan?.vulkanOnly == true) return fail(GpuDriverChoice.VULKAN_ONLY_FAIL, START_FAILED)
         relaunching = true
         clearDriverMarker()
@@ -1432,7 +1433,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * OpenGL ES ([GpuDriverChoice.afterStartFailure]).
      */
     private fun relaunchOnSystemDriver() {
-        if (isFinishing || relaunching || failShown) return
+        if (isFinishing || quitting || relaunching || failShown) return
         val driver = launchedDriver ?: return relaunchOnGles()
         relaunching = true
         clearDriverMarker()
