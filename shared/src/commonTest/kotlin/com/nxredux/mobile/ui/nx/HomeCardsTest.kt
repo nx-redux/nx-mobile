@@ -15,6 +15,14 @@ class HomeCardsTest {
     private val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
     private val game = Listed(gba, GameEntry(ContentRef("r/aw"), "aw.gba", "Advance Wars", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/GBA", screenshotRef = ContentRef("shot.png")))
 
+    @Test fun oneGameAndOneConsoleReadInTheSingular() {
+        assertEquals("1 game ready", homeWelcomeTitle(1))
+        assertEquals("12 games ready", homeWelcomeTitle(12))
+        assertEquals("game · 1 console", homeAllGamesLine(1, 1))
+        assertEquals("games · 1 console", homeAllGamesLine(5, 1))
+        assertEquals("games · 3 consoles", homeAllGamesLine(40, 3))
+    }
+
     @Test fun gameTilesTakeSquareArtFirstAndTrimSaveFrame() {
         val sq = game.copy(game = game.game.copy(squareRef = ContentRef("sq.png")))
         val shelf = tilePictures(MainRow.Shelf(sq, HomeShelf.NEW), portrait = false)

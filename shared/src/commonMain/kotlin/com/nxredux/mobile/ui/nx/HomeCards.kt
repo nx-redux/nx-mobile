@@ -44,6 +44,7 @@ import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.gameShotBackground
+import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.continueFrame
 import com.nxredux.mobile.ui.continuePictures
@@ -229,10 +230,16 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
             Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("games · $consoles consoles", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(homeAllGamesLine(count, consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/** The All games card's line under its count of [games]: the count's noun, then the consoles. */
+internal fun homeAllGamesLine(games: Int, consoles: Int): String =
+    "${if (games == 1) "game" else "games"} · $consoles ${if (consoles == 1) "console" else "consoles"}"
+
+internal fun homeWelcomeTitle(games: Int): String = "${gamesLabel(games)} ready"
 
 /** A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. */
 @Composable
@@ -240,7 +247,7 @@ internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier =
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(modifier.homeFrame(selected, 12.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
-        Text("$count games ready", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(homeWelcomeTitle(count), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
     }
 }
