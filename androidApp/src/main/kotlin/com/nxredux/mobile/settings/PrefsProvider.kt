@@ -28,7 +28,7 @@ class PrefsProvider : ContentProvider() {
             METHOD_DATA_ROOT_SETTLED -> return encode(mapOf(RESULT_PATH to DataRoot.settled(context).path))   // blocks while a move runs: a binder thread
             METHOD_DATA_ROOT_USE -> {
                 // Recorded per calling pid: a game process killed before its end stops counting (DataRoot.gameUseBegin).
-                if (decode(extras ?: Bundle())[ARG_BEGIN] == true) DataRoot.gameUseBegin(context, Binder.getCallingPid())
+                if (decode(extras ?: Bundle())[ARG_BEGIN] == true) DataRoot.gameUseBegin(Binder.getCallingPid())
                 else DataRoot.gameUseEnd(context, Binder.getCallingPid())
                 return encode(mapOf(RESULT_OK to true))
             }

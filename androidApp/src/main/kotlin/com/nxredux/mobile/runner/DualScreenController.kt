@@ -172,13 +172,13 @@ internal class DualScreenController(
     private var orientationBeforeDual: Int? = null   // requestedOrientation before the second screen locked landscape
     // The game panel on the second display (PANEL, PANEL_UP), or on main while the picture is on the second one: its tab
     // and what it draws ([panelState], rebuilt by [refreshDualPanel] while it is up).
-    var dualPanelTab = GamePanelTab.SHORTCUTS
+    private var dualPanelTab = GamePanelTab.SHORTCUTS
     /** The achievement the panel's Achievements tab shows in full in place of its list; null for the list. */
     private var dualAchievement: Int? = null
     private val dualPanel = mutableStateOf<GamePanelState?>(null)
     private var panelWasShown = false            // at the last syncPanel: it re-reads the discs as the panel comes up
     // The game panel's data, shared by the in-game menu's panel and the dual-screen one.
-    var discs: Pair<Int, Int>? = null    // the core's (current disc 0-based, count), once asked ([refreshDiscs])
+    private var discs: Pair<Int, Int>? = null    // the core's (current disc 0-based, count), once asked ([refreshDiscs])
     private var playTotalMs = 0L                 // this game's total play time before this launch ([readPlayTotal], once)
     private var panelClockJob: Job? = null       // the header's minute tick while a panel shows ([syncPanelClock])
     // The header's clock text and battery level, read once a minute (the first header of each minute) for every refresh.
@@ -681,7 +681,7 @@ internal class DualScreenController(
      * which it hides anyway); the Panel pill alone, or a panel in a skin's glass, right above the skin's view, and still
      * under the menu and the notifications. Moved only when its place changed.
      */
-    fun placeMainPanelHost() {
+    private fun placeMainPanelHost() {
         val host = mainPanelHost ?: return
         val root = findViewById<FrameLayout>(R.id.root)
         val pillOnly = !mainPanelShown.value && mainPanelPill.value

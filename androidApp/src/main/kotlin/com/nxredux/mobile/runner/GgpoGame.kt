@@ -32,8 +32,6 @@ internal class GgpoGame(
 ) : NetplayRun {
     @Volatile override var live = false
         private set
-    /** The goodbye channel is open (never without [goodbye]). */
-    val listening: Boolean get() = listener != null
     private var socket: DatagramSocket? = null
     private var listener: Job? = null
     private var grace: Job? = null
