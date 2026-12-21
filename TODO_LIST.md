@@ -98,6 +98,29 @@ scan checks a disc playlist's name is still free right before writing. Unit-test
 - [ ] Several cable syncs to a handheld end on Done, never "The network was lost."
 - [ ] Release note (the empty-save guard).
 
+## Tile frame: one component (chore/ui-tile-frame): checks owed
+
+Every selectable tile takes one frame ([nxTileFrame]): an 8 dp corner, a 1 dp hairline of the ink at 14% dropped when
+selected, the ring outside (3 dp black, 2 dp accent), nothing filled. The App Drawer's and Kids Mode's accent fill is
+now the ring; main-menu tiles, the drawer, Kids, the art picker and the key card round at 8 dp, not 14 or 12. Seen on a
+phone emulator against main: Consoles Grid, Apps Grid, Home Grid's Continue tile, the drawer with Original and Minimal
+icons. Unit-tested: the numbers and which mark a tile wears.
+
+- [ ] A game → Artwork panel: the selected choice is ringed outside its picture, the picture does not resize as the
+      selection moves, and the ring stays clear of the label under it; the In use box and a "Looking…" tile match.
+- [ ] Apps → Artwork with the SteamGridDB key card, a pad on its buttons: the card's ring is whole on every side, on
+      a phone and on the split stage (a wide screen).
+- [ ] Two screens, a game running: the panel's Save states strip, the picked slot ringed whole (first and last slot
+      too), an empty slot and one with a screenshot; a tap still picks.
+- [ ] Kids Mode home with a pad: the selected tile ringed, its name in the accent; with more tiles than fit, the ring
+      at the top and bottom rows against the scroll fade. Kids Mode's Apps tab the same.
+- [ ] Collections in Grid: a collection with pictures has its hairline unlit and the ring selected.
+- [ ] Add widget: a widget selected in an open app's card, ringed, its preview on the tile ground.
+- [ ] Tablet: the dock's tool squares and the two stat chips, selected and not (8 dp corners).
+- [ ] Carousel Home: a side stat card's dim layer follows the card's corners (no undimmed corner).
+- [ ] The drawer with Minimal icons on the default accent: the selected app still reads at a glance (ring, name and
+      glyph in the accent).
+
 ## Game launch and input costs (perf/game-launch-and-input): checks owed
 
 The pad skin's pack is read off the main thread from the start of a launch (not at all with a controller), a game keeps

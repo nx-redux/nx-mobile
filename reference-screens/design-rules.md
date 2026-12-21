@@ -80,6 +80,25 @@ The rules are in three layers, each adding to the one above:
   ([NX_TAG_HEIGHT]); a 1 outline; 9.6 after the name ([NX_TAG_GAP]). Pinned: the system font size does not move it.
 - A tag is never taller than the text row it sits in ([nxTagRowHeight]): in a shorter row the whole tag shrinks to
   the row's height, its word, padding and gap with it. It never grows beside a bigger name.
+- One tile frame everywhere ([nxTileFrame]): a selectable tile is framed the same on every screen (Home's and the
+  Grids' game tiles and stat cards, the main menu's logo, name, tool and collection tiles, the App Drawer, Kids Mode's
+  tiles, widgets and the widget picker, the tablet dock, the Pinned tools sheet, the art picker, the game panel's save
+  slots, the Artwork key card):
+  - one corner, 8 ([NX_TILE_RADIUS]), whatever the tile's size;
+  - unlit, one hairline over the tile: 1 of the ink at 14% ([NX_TILE_HAIRLINE], [NX_TILE_HAIRLINE_ALPHA]). The
+    selected tile drops it, so no faint line shows inside its ring. A bare tile (a bottom-row tool, a widget outside
+    Edit) has none;
+  - selected, the ring outside the tile: 3 of the ground's colour (black; a panel's own colour on a panel), then 2 of
+    the accent ([NX_TILE_RING_GAP], [NX_TILE_RING_WIDTH], [HOME_RING_OUT] = 5). Nothing is scaled, filled or drawn
+    inside the tile; the tile's name or glyph may take the accent (the App Drawer, Kids Mode, a save slot);
+  - a picture's ground, where there is no picture or it does not fill the tile: #121212 ([nxTileGround]); the art
+    panel's tiles, on a panel of that colour, keep #1A1A1A. A tile with no picture of its own (a logo, a tool, a stat
+    card) stays on the page's black.
+- Not tiles, each keeping its own frame: a Carousel card (14 corners, a black plate, a 2 edge of the ink at 8%, no
+  ring: its place and size are the selection, [NxMenuTile]) and List Home's Pick a game card drawn like it; Carousel
+  Home's stat cards (the hairline, no ring, below); the bottom row's bare tools (6 corners, the ring only); a Layouts
+  picture; the Game Switcher's picture; the in-game menu's save slot card; a list row's round picture; the game
+  panel's shortcut buttons.
 - The word's capitals are centred in the pill ([NX_TAG_CAP_HEIGHT]), not its line box, so a word of capitals and
   digits does not sit low.
 - BIOS missing (alert colours) and In use (a small solid mark on a picture) are not this tag.
@@ -182,9 +201,10 @@ under a wide card it goes under the row ([leftCarouselPlace]).
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
 the name and its games ("34 games"). A collection with games shows its first two games' pictures side by side
 (their square art, else the screenshot), its name at the lower left over a bottom fade; an empty one keeps its name
-alone. Tools keep the drawer's smaller square tiles, 80 on every screen and never stretched to the width (so the Fold
-cover upright and the Nova match), in the fewest columns that fill the rows in view (a small screen: 64 wide at least,
-stretched to its width), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
+alone. Tools take square tiles smaller than the drawer's: 68 on every screen ([TOOLS_TAB_TILE]), 8 apart, never
+stretched to the width and never smaller on a small screen (so the Fold cover upright and the Nova match), the icon
+0.6 of the tile; in the fewest columns that hold every tool in the rows in view, never fewer than a square block's
+([toolsColumns]; more tools than fit: every column that fits, the rest scrolls), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
 game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.

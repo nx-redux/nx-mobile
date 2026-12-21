@@ -83,7 +83,7 @@ data class NxColors(
     /** Uppercase section headers in options lists: quieter on pure black, slightly lifted on lighter side panels. */
     val sectionHeader: Color = main.copy(alpha = 0.30f)
     val sectionHeaderOnPanel: Color = main.copy(alpha = 0.36f)
-    /** Hairlines: a tile's edge, a placeholder spine, a sheet's edge. The [main] ink at 8%. */
+    /** Hairlines: a Carousel card's edge, a placeholder spine, a sheet's edge (a tile's is [nxTileFrame]'s). The [main] ink at 8%. */
     val inkEdge: Color = main.copy(alpha = 0.08f)
     /** The small NX mark on the top screen (SettingsMark): the [main] ink at 9%. */
     val inkMark: Color = main.copy(alpha = 0.09f)

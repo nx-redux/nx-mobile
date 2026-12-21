@@ -1,10 +1,16 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.HOME_RING_OUT
 import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,6 +41,9 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileKeepRect
+import com.nxredux.mobile.ui.nx.nxTileGround
 import com.nxredux.mobile.ui.nx.toolIcon
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,19 +127,24 @@ private val KEY_CARD_STACKED = 460.dp
 /**
  * The Artwork page's SteamGridDB key card: the accent's icon tile, [SGDB_TIP_TITLE] over [SGDB_TIP_DESCRIPTION] (its
  * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxPillButton]). [focus]: the button the pad is
- * on (-1: none), lit in the accent and the card ringed in it. A tap on a button calls [onButton] with its index.
+ * on (-1: none), lit in the accent and the card ringed as a selected tile ([nxTileFrame]). A tap on a button calls [onButton] with its index.
  */
 @Composable
 internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(12.dp)
     val focused = focus >= 0
     // On a short screen the page scrolls: the card comes into view when the pad reaches it.
     val inView = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused) { if (focused) inView.bringIntoView() }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    LaunchedEffect(focused, bounds) {
+        if (focused && bounds != IntSize.Zero) with(density) {
+            inView.bringIntoView(nxTileKeepRect(bounds.width, bounds.height, HOME_RING_OUT.dp.toPx(), NX_SCROLL_FADE.toPx()))
+        }
+    }
     val description = remember(colors.accent) { linked(SGDB_TIP_DESCRIPTION, SGDB_TIP_LINK, colors.accent, onLink) }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).bringIntoViewRequester(inView)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         val stacked = maxWidth < KEY_CARD_STACKED
         val buttons = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,9 +154,7 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
             }
         }
         Column(
-            Modifier.fillMaxWidth().clip(shape)
-                .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.inkLine, shape)
-                .background(colors.inkEdge).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().onSizeChanged { bounds = it }.bringIntoViewRequester(inView).nxTileFrame(focused, ringGround = colors.background).nxTileGround().padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {

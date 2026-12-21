@@ -8,9 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,16 +49,13 @@ import kotlin.math.sqrt
 
 /*
  * The main menu's Consoles, Collections and Tools tabs in the Grid style: each tile its mark on the ground (a console's
- * logo, a collection's name, a tool's icon) inside a faint edge ([MARK_EDGE_ALPHA]), no plate or ring.
+ * logo, a collection's name, a tool's icon) inside the tile's hairline, no plate; the selected one ringed ([nxTileFrame]).
  * Every logo fills the same optical area ([consoleLogoBox]), so a thin wordmark and a two-line logo read at one weight.
  * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases over
  * [NX_DRAIN_MS] ([MenuMarkCell]).
  */
 
 private const val CONSOLE_DIM_ALPHA = 0.42f   // role: an unselected console logo
-
-/** A Grid mark tile's edge: a touch over an unlit game tile's ([NxColors.inkEdge]), as the mark tile has no picture to edge. */
-private const val MARK_EDGE_ALPHA = 0.12f   // role: a Grid mark tile's edge
 
 /** A logo's optical area, as a share of its cell's, and the most of the cell's width and height it may take. */
 private const val CONSOLE_LOGO_AREA = 0.15f
@@ -85,18 +80,18 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
 }
 
 /**
- * One main menu tile in the Grid, [cellW] × [cellH] dp, as its mark on the ground in a faint edge (no plate or ring): a
+ * One main menu tile in the Grid, [cellW] × [cellH] dp, as its mark on the ground in the tile's hairline (no plate): a
  * console's logo ([consoleLogoBox]) or, without one, its name; a collection's name; a tool's icon alone (its name in the
  * Grid's title, [gridTitle]).
  * The mark is the ink at [CONSOLE_DIM_ALPHA], easing to full as it is selected ([lit]), in the tile's centre; the
- * selection ringed as Home's ([homeFrame]); no game count (it is in the Grid's name line).
+ * selection ringed as every tile's ([nxTileFrame]); no game count (it is in the Grid's name line).
  */
 @Composable
 internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier, focused: Boolean = true) {
     // A collection with games: its first games' pictures ([CollectionPicturesTile]).
     if (tile is GridTile.Collection && tile.previews.isNotEmpty()) return CollectionPicturesTile(tile, lit, focused, modifier)
     if (tile is GridTile.Tool) {
-        // App icons Original: an app's own colours, which cannot take the accent, so the selection is ringed as Home's.
+        // App icons Original: an app's own colours, which cannot take the accent, so its ink is only its fallback glyph's.
         if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
             ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
         } else ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m, whole = true) }
@@ -109,7 +104,6 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
     // Read while drawing, so the ease redraws the mark without recomposing the tile.
     val ink = remember(litness, main, dim) { { lerp(dim, main, litness()) } }
     val inkOf = remember(ink) { ColorProducer { ink() } }
-    val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
     // A name broken only between words ([markNameLines]), each line on its own: one wider than the tile ends in "…".
     val nameStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxListLabel(), textAlign = TextAlign.Center)
     val measurer = rememberTextMeasurer()
@@ -123,8 +117,7 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
         }
     }
     Column(
-        modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true)
-            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).wrapContentHeight(Alignment.CenterVertically),
+        modifier.fillMaxSize().nxTileFrame(lit, ringGround = colors.background).wrapContentHeight(Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (tile) {
@@ -141,8 +134,8 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
 
 /**
  * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and the ink it is given, read while drawing)
- * alone in its middle, in the mark tiles' faint edge (the selected tool's name is in the page's title, [gridTitle]);
- * the ink eases to full as it is [lit], the lit tile ringed in the accent as Home's ([homeFrame]).
+ * alone in its middle, in the tile's hairline (the selected tool's name is in the page's title, [gridTitle]);
+ * the ink eases to full as it is [lit], the lit tile ringed in the accent ([nxTileFrame]).
  */
 @Composable
 internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, mark: @Composable (Modifier, () -> Color) -> Unit) {
@@ -152,10 +145,8 @@ internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modif
     val dim = main.copy(alpha = CONSOLE_DIM_ALPHA)   // role: an unselected tool tile's mark
     // Read while drawing, so the ease redraws the mark without recomposing the tile.
     val ink = remember(litness, main, dim) { { lerp(dim, main, litness()) } }
-    val edge = colors.main.copy(alpha = MARK_EDGE_ALPHA)   // role: a Grid mark tile's edge
     Box(
-        modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true)
-            .border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp)).padding(TOOL_TILE_PAD_V.dp),
+        modifier.fillMaxSize().nxTileFrame(lit, ringGround = colors.background).padding(TOOL_TILE_PAD_V.dp),
         contentAlignment = Alignment.Center,
     ) {
         // A tile short of its height (a skin's glass) shrinks the icon to fit.
@@ -204,7 +195,7 @@ internal fun gridTitle(tile: GridTile?, place: String? = null): GridTitle? = whe
 private fun CollectionPicturesTile(tile: GridTile.Collection, lit: Boolean, focused: Boolean, modifier: Modifier) {
     val colors = LocalNxColors.current
     val tint = homeArtTint(LocalUnselectedArt.current, lit, focused)
-    Box(modifier.fillMaxSize().homeFrame(lit, NX_TILE_CORNER.dp, colors.background, bare = true).clip(RoundedCornerShape(NX_TILE_CORNER.dp)).background(colors.background)) {
+    Box(modifier.fillMaxSize().nxTileFrame(lit, ringGround = colors.background).clip(NX_TILE_SHAPE).background(colors.background)) {
         Row(Modifier.fillMaxSize().homeArt(tint, instant = false), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             tile.previews.take(COLLECTION_PREVIEWS).forEach { url ->
                 Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {

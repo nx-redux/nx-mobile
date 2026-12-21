@@ -52,8 +52,13 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 
-internal const val NX_TILE_CORNER = 14f      // a menu tile's corner radius, dp
-internal const val NX_TILE_RING = 3f         // the room kept around a tile for a selected game's ring, dp
+/** A Carousel card's corner, and a box's that holds tiles or words: larger than a tile's ([NX_TILE_RADIUS]), as they are. */
+internal const val NX_CARD_CORNER = 14f
+/**
+ * The clear room kept round a Carousel card or a Backdrop box, dp ([GRID_RING_ROOM]), so its edge never sits flush on
+ * the body's clip. Not a ring's room: these rows draw none, and a tile's ring has its own reach ([HOME_RING_OUT]).
+ */
+internal const val NX_CARD_CLEAR = 3f
 private const val LINE_HEIGHT = 1.15f        // a tile text's line height, times its size
 private val TITLE_SP = 14.sp                 // a card with no picture: its name
 private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon, of the tile's smaller side
@@ -63,11 +68,13 @@ private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon,
  * is in colour when lit and grey otherwise ([nxDrain], where [LocalDrainGrey] says so), with a subtle edge that keeps
  * its rounded shape off a dark ground; a game with no picture shows its name. The caption sits outside the card.
  * A [GridTile.Collection] is the plain plate under a card Home draws itself.
+ * Not a tile ([nxTileFrame]): its place and size in the row are the selection, so it takes no ring, and keeps its
+ * black plate and its own edge ([NX_DRAIN_EDGE]).
  */
 @Composable
 internal fun NxMenuTile(tile: GridTile, lit: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    val shape = RoundedCornerShape(NX_CARD_CORNER.dp)
     val edge = if (tile is GridTile.Game) Modifier.border(NX_DRAIN_EDGE, colors.inkEdge, shape) else Modifier
     Box(modifier.clip(shape).then(edge)) {
         when (tile) {
@@ -128,9 +135,9 @@ private fun GameTile(tile: GridTile.Game, lit: Boolean) {
     }
 }
 
-/** An unlit tile's ground: [ground] (black) with a 1 dp inset [edge] ([NxColors.inkEdge]), on the tile's rounded shape. */
+/** A plate that is not a selectable tile (a Carousel's plain card, a box holding tiles): [ground] (black) with a 1 dp inset [edge] ([NxColors.inkEdge]), on a card's corner. */
 internal fun Modifier.tilePlate(ground: Color, edge: Color): Modifier =
-    background(ground).border(1.dp, edge, RoundedCornerShape(NX_TILE_CORNER.dp))
+    background(ground).border(1.dp, edge, RoundedCornerShape(NX_CARD_CORNER.dp))
 
 /** A logo's aspect (height over width) from its intrinsic size; null while unknown. */
 @Composable
@@ -199,7 +206,7 @@ internal class Litness(val start: Boolean) {
  * ([nxSaturation]), so an unlit tile takes one GPU surface, not two.
  */
 internal fun Modifier.nxDrain(litness: () -> Float): Modifier = graphicsLayer {
-    shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    shape = RoundedCornerShape(NX_CARD_CORNER.dp)
     clip = true
 }.nxSaturation(alpha = { DRAIN_PICTURE_ALPHA + (1f - DRAIN_PICTURE_ALPHA) * litness() }, saturation = litness)   // clipped to the card: no reach past it
 

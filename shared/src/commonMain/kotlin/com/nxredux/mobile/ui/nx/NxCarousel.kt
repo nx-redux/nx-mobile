@@ -295,10 +295,10 @@ private fun BoxScope.CarouselItem(
     ) {
         if (override != null) override()
         else NxMenuTile(tile, lit = lit, modifier = Modifier.fillMaxSize())
-        // A neighbour's black layer, on the tile's own rounded shape: the greyscale dims a game's picture already, a
-        // card Home draws itself still takes the dim layer.
+        // A neighbour's black layer, on the tile's own rounded shape (a card Home draws itself is a tile, not a Carousel
+        // card): the greyscale dims a game's picture already, a card Home draws itself still takes the dim layer.
         if (tile !is GridTile.Game) Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp))
+            Modifier.fillMaxSize().clip(if (override != null) NX_TILE_SHAPE else RoundedCornerShape(NX_CARD_CORNER.dp))
                 .graphicsLayer { alpha = left?.dim(i - at()) ?: rowItem(RowStyle.CAROUSEL, i - at(), g, reach).dim }
                 .background(colors.background),
         )

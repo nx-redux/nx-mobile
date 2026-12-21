@@ -131,8 +131,9 @@ internal fun HomePageShell(
     }
 }
 
+/** List Home's Pick a game card: a Carousel card's look ([NxMenuTile]), not a tile's, as the list's row is the selection. */
 private fun Modifier.homeCardFrame(colors: NxColors): Modifier {
-    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
+    val shape = RoundedCornerShape(NX_CARD_CORNER.dp)
     return clip(shape).background(colors.background).border(NX_DRAIN_EDGE, colors.inkEdge, shape)
 }
 

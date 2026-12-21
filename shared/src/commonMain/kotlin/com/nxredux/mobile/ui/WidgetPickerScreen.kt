@@ -51,7 +51,7 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NX_PILL_PAD
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
+import com.nxredux.mobile.ui.nx.NX_CARD_CORNER
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxEmptyState
 import com.nxredux.mobile.ui.nx.NxKeepSelectedInView
@@ -61,7 +61,8 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.TOOL_TILE_LINE
 import com.nxredux.mobile.ui.nx.TOOL_TILE_NAME_SP
 import com.nxredux.mobile.ui.nx.ToolIconOriginal
-import com.nxredux.mobile.ui.nx.homeFrame
+import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileGround
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.nxListInset
 import com.nxredux.mobile.ui.nx.nxListLabel
@@ -91,7 +92,6 @@ internal const val WIDGET_PICKER_TITLE = "Add widget"
 internal val WIDGET_PICKER_EMPTY = ToolAppsEmpty("No widgets", "No installed app offers widgets.", listOf(Hint(NxButton.B, "Back")))
 
 private val PICKER_PANEL_PAD = 8.dp
-private val PICKER_PREVIEW_CORNER = 8.dp
 private const val PICKER_ICON_OF_ROW = 0.6f   // an app row's icon, of the row's height
 
 /** The hints on [item]: an app's row opens it, or closes it when it is the [open] one; a widget is picked. */
@@ -235,7 +235,7 @@ private fun WidgetCard(
     modifier: Modifier, onTap: (Int) -> Unit,
 ) {
     val colors = LocalNxColors.current
-    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(NX_TILE_CORNER.dp)).tilePlate(colors.background, colors.inkEdge).padding(PICKER_PANEL_PAD)) {
+    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(NX_CARD_CORNER.dp)).tilePlate(colors.background, colors.inkEdge).padding(PICKER_PANEL_PAD)) {
         val gridLeft = widgetGridLeft(maxWidth.value, columns)
         Layout(content = { cells.forEach { c -> WidgetTile(app.widgets[c.index], app.icon, c, c.index == lit, host, sizeOf) { onTap(c.index) } } }) { measurables, constraints ->
             val tiles = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
@@ -272,11 +272,11 @@ private fun WidgetTile(
     val width = widgetSpanDp(cell.span)
     val height = widgetSpanDp(cell.rows)
     Column(
-        Modifier.width(width.dp).onSizeChanged { size = it }.bringIntoViewRequester(inView).homeFrame(lit, PICKER_PREVIEW_CORNER, colors.background)
+        Modifier.width(width.dp).onSizeChanged { size = it }.bringIntoViewRequester(inView).nxTileFrame(lit, ringGround = colors.background)
             .nxPlainTap(onTap = onTap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(PICKER_PREVIEW_CORNER)).background(colors.pictureGround), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(height.dp).nxTileGround(), contentAlignment = Alignment.Center) {
             val preview by produceState<ImageBitmap?>(null, host, w.provider) { value = host?.preview(w.provider) }
             preview?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit) }
                 ?: ToolIconOriginal(toolIcon(ToolKind.APP), appIcon, colors.listText, Modifier.size(40.dp))

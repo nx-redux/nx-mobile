@@ -22,7 +22,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,7 +75,8 @@ import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.NxSettingPicker
 import com.nxredux.mobile.ui.nx.NxTouchButtons
 import com.nxredux.mobile.ui.nx.PageView
-import com.nxredux.mobile.ui.nx.homeFrame
+import com.nxredux.mobile.ui.nx.NX_TILE_SHAPE
+import com.nxredux.mobile.ui.nx.nxTileFrame
 import com.nxredux.mobile.ui.nx.mainMenuBodyChrome
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -101,9 +101,6 @@ internal fun widgetBounds(cell: WidgetCell): DpRect {
     return DpRect(left.dp, top.dp, (left + widgetSpanDp(cell.span)).dp, (top + widgetSpanDp(cell.rows)).dp)
 }
 
-/** Home's card corner: a widget is clipped to it and the ring follows it. */
-private val WIDGET_CORNER = 8.dp
-private val WIDGET_SHAPE = RoundedCornerShape(WIDGET_CORNER)
 private const val EDIT_DIM = 0.35f
 /** A resize handle's touch target and the dot drawn in it, ringed in the accent's ink to show on any widget. */
 private val HANDLE_TOUCH = 44.dp
@@ -317,8 +314,8 @@ private fun WidgetBlock(
                     translationX = shift.x
                     translationY = shift.y
                 }
-                .homeFrame(lit, WIDGET_CORNER, bare = edit == null)
-                .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, WIDGET_SHAPE, clip = false) else Modifier)
+                .nxTileFrame(lit, bare = edit == null)
+                .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, NX_TILE_SHAPE, clip = false) else Modifier)
                 .then(
                     if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
                     else Modifier,
@@ -328,10 +325,10 @@ private fun WidgetBlock(
             // Against the frame's fixed edge: a left drag keeps the right one.
             val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
             Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
-                host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(WIDGET_SHAPE))
+                host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(NX_TILE_SHAPE))
                 // Drawn apart from its touches: the veil fades out after Edit has ended, and takes nothing then.
                 if (drawnEdit != null) Box(
-                    Modifier.fillMaxSize().clip(WIDGET_SHAPE).drawBehind { drawRect(veil.copy(alpha = EDIT_DIM * editFade())) },   // role: Edit's veil
+                    Modifier.fillMaxSize().clip(NX_TILE_SHAPE).drawBehind { drawRect(veil.copy(alpha = EDIT_DIM * editFade())) },   // role: Edit's veil
                 )
                 if (edit != null) Box(
                     Modifier.fillMaxSize()
