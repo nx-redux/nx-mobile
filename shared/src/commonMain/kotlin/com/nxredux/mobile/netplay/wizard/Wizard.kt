@@ -233,7 +233,7 @@ object Wizard {
             if (line != "START" && !line.startsWith("START ")) return ClientOutcome.Refused(NetplayText.UNEXPECTED)
             ch.writeLine("START")
             return ClientOutcome.Started(
-                core, h.player, emptySaves = false, mixed = mixed, peerWl = h.wl, peerName = tradeNames(ch, offer.name, h), peerDcBios = h.dcBios, pad = h.pad?.takeIf { padSent },
+                core, h.player, mixed = mixed, peerWl = h.wl, peerName = tradeNames(ch, offer.name, h), peerDcBios = h.dcBios, pad = h.pad?.takeIf { padSent },
             )
         } catch (e: CancellationException) {
             if (syncing) sink.abort()
@@ -281,7 +281,7 @@ object Wizard {
             Reject.parse(line)?.let { return ClientOutcome.Refused(rejectText(it, offer)) }
             if (line != "START" && !line.startsWith("START ")) return ClientOutcome.Refused(NetplayText.UNEXPECTED)
             ch.writeLine("START")
-            return ClientOutcome.Started(NetplayCores.CABLE_LINK_CORE, h.player, emptySaves = false, cableLink = setup, peerName = tradeNames(ch, offer.name, h))
+            return ClientOutcome.Started(NetplayCores.CABLE_LINK_CORE, h.player, cableLink = setup, peerName = tradeNames(ch, offer.name, h))
         } catch (e: NetplayIoException) {
             return ClientOutcome.Refused(NetplayText.NO_ANSWER)
         }

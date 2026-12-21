@@ -50,7 +50,7 @@ class WizardTest {
         val hostJob = async { Wizard.host(h, hostGba, saves = { error("a link session copies no saves") }) }
         val sink = FakeSaveSink()
         val joinGba = ClientOffer("Pokemon Ruby (USA)", any = false, tag = "GBA", core = "gpsp", pick = null, usb = false)
-        assertEquals(ClientOutcome.Started("gpsp", 2, emptySaves = false), Wizard.client(c, joinGba, sink))
+        assertEquals(ClientOutcome.Started("gpsp", 2), Wizard.client(c, joinGba, sink))
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false), hostJob.await())
         assertFalse(sink.begun)
     }
@@ -60,7 +60,7 @@ class WizardTest {
         val served = FakeHostSaves(files = listOf("nxsave.srm"))
         val hostJob = async { Wizard.host(h, hostSfc, saves = { served }) }
         val sink = FakeSaveSink()
-        assertEquals(ClientOutcome.Started("snes9x", 2, emptySaves = false), Wizard.client(c, joinSfc, sink))
+        assertEquals(ClientOutcome.Started("snes9x", 2), Wizard.client(c, joinSfc, sink))
         assertEquals(HostOutcome.Started("snes9x", "10.0.0.2", emptySaves = false), hostJob.await())
         assertEquals(listOf("10.0.0.1" to "nxsave.srm"), sink.pulled)
         assertTrue(sink.committed)
@@ -89,7 +89,7 @@ class WizardTest {
         assertEquals("SYNC-DONE", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("snes9x", 2, emptySaves = false), clientJob.await())
+        assertEquals(ClientOutcome.Started("snes9x", 2), clientJob.await())
         assertEquals(listOf("10.0.0.1" to "nxsave.srm"), sink.pulled)
         assertTrue(sink.committed)
     }
@@ -126,7 +126,7 @@ class WizardTest {
         assertEquals("SYNC-DONE", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("snes9x", 2, emptySaves = false), clientJob.await())
+        assertEquals(ClientOutcome.Started("snes9x", 2), clientJob.await())
         assertFalse(sink.begun)
     }
 
@@ -146,7 +146,7 @@ class WizardTest {
     @Test fun a_host_with_no_saves_skips_sync_and_keeps_its_real_saves() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostSfc, saves = { FakeHostSaves(files = emptyList(), canServe = false) }) }
-        assertEquals(ClientOutcome.Started("snes9x", 2, emptySaves = false), Wizard.client(c, joinSfc, FakeSaveSink()))
+        assertEquals(ClientOutcome.Started("snes9x", 2), Wizard.client(c, joinSfc, FakeSaveSink()))
         assertEquals(HostOutcome.Started("snes9x", "10.0.0.2", emptySaves = false), hostJob.await())
     }
 
@@ -239,7 +239,7 @@ class WizardTest {
         offerSaves(h, "nxsave.srm", "nxsave.sav")
         assertEquals("SYNC-DONE", h.readLine(60_000))
         h.writeLine("START 2")
-        assertEquals(ClientOutcome.Started("snes9x", 2, emptySaves = false), clientJob.await())
+        assertEquals(ClientOutcome.Started("snes9x", 2), clientJob.await())
         assertEquals(2, sink.pulled.size)
     }
 
@@ -346,7 +346,7 @@ class WizardTest {
         h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX")
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("genesis_plus_gx", 2, emptySaves = false), job.await())
+        assertEquals(ClientOutcome.Started("genesis_plus_gx", 2), job.await())
     }
 
     @Test fun a_pinned_joiner_stops_on_another_core_and_sends_nothing() = runTest {
@@ -372,7 +372,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMd.copy(pad = "6"), saves = { FakeHostSaves() }) }
         val out = Wizard.client(c, joinMd.copy(pad = "3"), FakeSaveSink())
-        assertEquals(ClientOutcome.Started("picodrive", 2, emptySaves = false, pad = "6"), out)
+        assertEquals(ClientOutcome.Started("picodrive", 2, pad = "6"), out)
         assertEquals(HostOutcome.Started("picodrive", "10.0.0.2", emptySaves = false, pad = "6"), hostJob.await())
     }
 
@@ -414,7 +414,7 @@ class WizardTest {
         h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD")
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("picodrive", 2, emptySaves = false), job.await())
+        assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
     }
 
     @Test fun a_host_pad_the_joiner_never_asked_for_is_ignored() = runTest {
@@ -424,7 +424,7 @@ class WizardTest {
         h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=6")
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("picodrive", 2, emptySaves = false), job.await())
+        assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
     }
 
     @Test fun an_unknown_host_pad_value_is_no_pad() = runTest {
@@ -434,7 +434,7 @@ class WizardTest {
         h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=9")
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
-        assertEquals(ClientOutcome.Started("picodrive", 2, emptySaves = false), job.await())
+        assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
     }
 
     // ---- core check, hosting ----
@@ -484,7 +484,7 @@ class WizardTest {
     @Test fun phone_to_phone_on_auto_follows_the_host() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaUsb, saves = { error("a link session copies no saves") }) }
-        assertEquals(ClientOutcome.Started("gpsp", 2, emptySaves = false), Wizard.client(c, joinMgbaUsb, FakeSaveSink()))
+        assertEquals(ClientOutcome.Started("gpsp", 2), Wizard.client(c, joinMgbaUsb, FakeSaveSink()))
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false), hostJob.await())
     }
 
@@ -636,7 +636,7 @@ class WizardTest {
             if (want) {
                 h.writeLine("START 2")
                 assertEquals("START", h.readLine(1000))
-                assertEquals(ClientOutcome.Started("mgba", 2, emptySaves = false, mixed = true, peerWl = "rfu"), job.await())
+                assertEquals(ClientOutcome.Started("mgba", 2, mixed = true, peerWl = "rfu"), job.await())
             } else {
                 assertTrue(job.await() is ClientOutcome.Refused, hostWl)
             }
@@ -647,7 +647,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
         val joinMgba = ClientOffer("Pokemon Ruby (USA)", any = false, tag = "MGBA", core = "mgba", pick = "mgba", usb = false, wl = "rfu")
-        assertEquals(ClientOutcome.Started("mgba", 2, emptySaves = false, mixed = true, peerWl = "rfu"), Wizard.client(c, joinMgba, FakeSaveSink()))
+        assertEquals(ClientOutcome.Started("mgba", 2, mixed = true, peerWl = "rfu"), Wizard.client(c, joinMgba, FakeSaveSink()))
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false, mixed = true, peerWl = "rfu"), hostJob.await())
     }
 
@@ -656,7 +656,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
         val joinAuto = ClientOffer("Pokemon Ruby (USA)", any = false, tag = "MGBA", core = "mgba", pick = null, usb = false, wl = "rfu")
-        assertEquals(ClientOutcome.Started("gpsp", 2, emptySaves = false, mixed = true, peerWl = "rfu"), Wizard.client(c, joinAuto, FakeSaveSink()))
+        assertEquals(ClientOutcome.Started("gpsp", 2, mixed = true, peerWl = "rfu"), Wizard.client(c, joinAuto, FakeSaveSink()))
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false, mixed = true, peerWl = "rfu"), hostJob.await())
     }
 
@@ -670,7 +670,7 @@ class WizardTest {
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         val out = job.await()
-        assertEquals(ClientOutcome.Started("mgba", 2, emptySaves = false, mixed = true, peerWl = "rfu"), out)
+        assertEquals(ClientOutcome.Started("mgba", 2, mixed = true, peerWl = "rfu"), out)
         val session = com.nxredux.mobile.netplay.NetplaySession(
             com.nxredux.mobile.netplay.NetplayRole.CLIENT, "10.0.0.1", "mgba", "gpsp", overUsb = true, mixed = true, peerWl = "rfu",
         )
@@ -682,7 +682,7 @@ class WizardTest {
         h2.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=MGBA,wl=none")
         h2.writeLine("START 2")
         h2.readLine(1000)
-        assertEquals(ClientOutcome.Started("mgba", 2, emptySaves = false, mixed = false, peerWl = "none"), job2.await())
+        assertEquals(ClientOutcome.Started("mgba", 2, mixed = false, peerWl = "none"), job2.await())
     }
 
     @Test fun a_host_keeping_its_core_for_a_joiner_that_sent_the_other_one_runs_the_mixed_rules() = runTest {

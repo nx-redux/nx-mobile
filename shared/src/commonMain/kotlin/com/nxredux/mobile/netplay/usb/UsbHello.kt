@@ -18,9 +18,6 @@ class UsbHello(val side: UsbSide) {
 
     var phase = Phase.IDLE
         private set
-    /** The other end's version after a mismatch; -1 otherwise. */
-    var peerVersion = -1
-        private set
     private var lastRx = 0L
     private var lastHello = 0L
     private var helloSent = false
@@ -71,7 +68,6 @@ class UsbHello(val side: UsbSide) {
         val v = version.toInt() and 0xff
         if (v != VERSION) {
             phase = Phase.ERROR
-            peerVersion = v
             return setOf(UsbAct.ERROR)
         }
         return when (phase) {

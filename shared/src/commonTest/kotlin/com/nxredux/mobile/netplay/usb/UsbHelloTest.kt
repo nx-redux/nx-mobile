@@ -57,7 +57,6 @@ class UsbHelloTest {
         val d = UsbHello(UsbSide.DEVICE)
         assertEquals(setOf(UsbAct.SEND_ACK, UsbAct.ERROR), d.onFrame(UsbFrame.HELLO, bad, 10))
         assertEquals(UsbHello.Phase.ERROR, d.phase)
-        assertEquals(UsbHello.VERSION + 1, d.peerVersion)
         val h = UsbHello(UsbSide.HOST)
         assertEquals(setOf(UsbAct.ERROR), h.onFrame(UsbFrame.HELLO_ACK, bad, 10))
         assertEquals(emptySet(), h.tick(9999))                                      // terminal
