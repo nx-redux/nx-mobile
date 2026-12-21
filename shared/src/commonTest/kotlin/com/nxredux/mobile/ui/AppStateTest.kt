@@ -195,15 +195,6 @@ class AppStateTest {
         override var gpuDriver = GpuDriverChoice.SYSTEM
         override var gpuDriverCrashes: String? = null
     }
-    /** Settings → Emulation → GPU driver's platform side: [drivers] installed, [reason] its unavailableReason, [next] what Add driver's pick gives. */
-    private class FakeGpuDrivers(var drivers: List<GpuDriver> = emptyList(), var reason: String? = null) : GpuDriverStore {
-        var next: PackageCheck? = null
-        val removed = ArrayList<String>()
-        override fun unavailableReason(): String? = reason
-        override fun installed(): List<GpuDriver> = drivers
-        override suspend fun add(): PackageCheck? = next.also { r -> if (r is PackageCheck.Ok) drivers = (drivers + r.driver).sortedBy { it.name.lowercase() } }
-        override fun remove(id: String) { removed += id; drivers = drivers.filter { it.id != id } }
-    }
 
     /** The RetroAchievements page with the highlight on Achievements (it opens on Profile, the row above), where these tests count their rows from. */
     private fun openRa(state: AppState) {
@@ -1567,24 +1558,6 @@ class AppStateTest {
         state.openSelected(); assertIs<Screen.Games>(state.screen.value)
     }
 
-    private class FakeUserData(
-        var recents: List<Recent> = emptyList(),
-        val resumable: Map<Pair<String, String>, ResumeInfo> = emptyMap(),
-        var pins: List<Shortcut> = emptyList(),
-        var hidden: List<String> = emptyList(),
-        var failWrites: Boolean = false,
-    ) : UserDataStore {
-        override suspend fun readRecents() = recents
-        override suspend fun writeRecents(list: List<Recent>) { recents = list }
-        override suspend fun readPins() = pins
-        override suspend fun writePins(list: List<Shortcut>): Boolean { if (failWrites) return false; pins = list; return true }
-        override suspend fun readHidden() = hidden
-        override suspend fun writeHidden(list: List<String>): Boolean { if (failWrites) return false; hidden = list; return true }
-        override suspend fun resumeInfo(tag: String, fileName: String) = resumable[tag to fileName] ?: ResumeInfo.NONE
-        override suspend fun hiddenStateShot(tag: String, fileName: String) =
-            resumable[tag to fileName]?.takeIf { it.slot == 9 }?.let { "file:///$fileName.9.png" }
-    }
-
     private fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope) =
         AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
 
@@ -2249,21 +2222,6 @@ class AppStateTest {
         assertTrue(sw.entries.isEmpty() && !sw.confirmRemove)
     }
 
-    /** readRecents suspends, so input can arrive while the switcher / a launch is still loading. */
-    private class SlowUserData(
-        var recents: List<Recent> = emptyList(),
-        val resumable: Map<Pair<String, String>, ResumeInfo> = emptyMap(),
-    ) : UserDataStore {
-        var reads = 0
-        override suspend fun readRecents(): List<Recent> { reads++; delay(100); return recents }
-        override suspend fun writeRecents(list: List<Recent>) { recents = list }
-        override suspend fun readPins(): List<Shortcut> = emptyList()
-        override suspend fun writePins(list: List<Shortcut>) = true
-        override suspend fun readHidden(): List<String> = emptyList()
-        override suspend fun writeHidden(list: List<String>) = true
-        override suspend fun resumeInfo(tag: String, fileName: String) = resumable[tag to fileName] ?: ResumeInfo.NONE
-    }
-
     private fun slowState(data: SlowUserData, runner: RecordingRunner, scope: CoroutineScope) =
         AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
 
@@ -2477,32 +2435,6 @@ class AppStateTest {
         assertEquals("Lost access to Gone; add it again in Apps → Settings → Library", state.notice.value)
         state.onButton(NxButton.DOWN)
         assertNull(state.notice.value)
-    }
-
-    /**
-     * [src] with "sd/Loose" and "Home" on removable cards: an unmounted card lists as the provider answers for it (no
-     * root row, so "Folder no longer exists", as for a deleted folder) and reports itself offline. [looseLag] /
-     * [homeLag]: that many more listings fail the same way once mounted (the provider's roots lag the mount) while the
-     * card no longer reports offline. [hold]: isOffline waits for it (a slow platform check).
-     */
-    private class CardSource(private val src: RomsSource, var looseMounted: Boolean = true, var homeMounted: Boolean = true) : RomsSource by src {
-        var looseLag = 0
-        var homeLag = 0
-        var hold: CompletableDeferred<Unit>? = null
-        private fun loose(ref: ContentRef) = ref.value.startsWith("sd/Loose")
-        private fun home(ref: ContentRef) = ref.value.startsWith("Home")
-        private fun out(ref: ContentRef) = (!looseMounted && loose(ref)) || (!homeMounted && home(ref))
-        private fun lagging(ref: ContentRef) = (loose(ref) && looseLag > 0) || (home(ref) && homeLag > 0)
-        override suspend fun listChildren(dir: ContentRef): List<Entry> {
-            if (out(dir)) throw IllegalArgumentException("Folder no longer exists")
-            if (lagging(dir)) {
-                if (loose(dir)) looseLag-- else homeLag--
-                throw IllegalArgumentException("Folder no longer exists")
-            }
-            return src.listChildren(dir)
-        }
-        override suspend fun child(dir: ContentRef, name: String): Entry? = if (out(dir) || lagging(dir)) null else src.child(dir, name)
-        override suspend fun isOffline(tree: ContentRef): Boolean { hold?.await(); return out(tree) }
     }
 
     private fun gbaCount(st: AppState) = assertIs<Screen.Systems>(st.screen.value).systems.first { it.tag == "GBA" }.gameCount
@@ -4340,13 +4272,6 @@ class AppStateTest {
         assertEquals("Library rescanned: 4 games", st.notice.value)
         advanceTimeBy(1_000); runCurrent()                                                  // 5 s: three after the second
         assertNull(st.notice.value)
-    }
-
-    /** A source whose listings wait on [gate] while [hold] is set: a rescan held mid-scan. */
-    private class HeldSource(private val inner: RomsSource) : RomsSource by inner {
-        var hold = false
-        val gate = CompletableDeferred<Unit>()
-        override suspend fun listChildren(dir: ContentRef): List<Entry> { if (hold) gate.await(); return inner.listChildren(dir) }
     }
 
     @Test fun the_rescan_row_scans_under_the_overlay_which_b_cannot_cancel() = runTest {
@@ -7630,8 +7555,6 @@ class AppStateTest {
     }
 
     // --- RetroAchievements tool ---
-
-    private class RaFixture(val state: AppState, val store: FakeRaStore, val http: FakeRaHttp, val controller: RaController, val hasher: FakeRaHasher = FakeRaHasher())
 
     /** The Tools setup plus an achievements controller on fakes (no cheat DB controller). */
     private fun TestScope.raFixture(
@@ -11678,17 +11601,6 @@ class AppStateTest {
     }
 
     // --- Home ---
-
-    /** Game time answering the stats reads from [window] and [paths]; [gate] holds each window read until completed. */
-    private class HomeGameTime(var window: WindowTotals = WindowTotals(0L, null), var paths: Set<String> = emptySet()) : GameTimeData by NoGameTime {
-        var windowCalls = 0
-        val windows = ArrayList<Pair<Long, Long>>()
-        var gate: CompletableDeferred<Unit>? = null
-        override suspend fun window(sinceMs: Long, nowMs: Long): WindowTotals { windowCalls++; windows += sinceMs to nowMs; gate?.await(); return window }
-        /** The Game Tracker page opened from a Home pin reads its list: empty, so the page loads without an error. */
-        override suspend fun totals(): List<GameTotal> = emptyList()
-        override suspend fun playedPaths(sinceMs: Long, nowMs: Long): Set<String> = paths
-    }
 
     /** Home's body frames: a 960 × 344 landscape phone (the wide face: 3 games a row, 1–2 inline) and a 475 × 291 portrait one (the portrait type: 2 games a row). */
     private val LAND = HomeFrame(960f, 344f, false)
