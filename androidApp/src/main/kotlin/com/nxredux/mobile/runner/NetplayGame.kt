@@ -77,7 +77,7 @@ internal fun netplayNotice(state: Int, secondsLeft: Int, reason: Int, onCopy: Bo
 }
 
 /**
- * netplay: the session GameActivity's launch extras carry ([GameActivity.EXTRA_NETPLAY_ROLE] and the rest), or null for
+ * netplay: the session GameActivity's launch extras carry ([GameNetplay.EXTRA_NETPLAY_ROLE] and the rest), or null for
  * every other launch (and for extras that do not make one: an unknown role, a peer that is not an IPv4 address). Both
  * roles need the peer: the client connects to it, the host's engine accepts only it (an IPv4-mapped one is normalised).
  * [emptySaves]: no save copy happened although one was due ([NetplaySession.emptySaves]); [overUsb]: the session runs

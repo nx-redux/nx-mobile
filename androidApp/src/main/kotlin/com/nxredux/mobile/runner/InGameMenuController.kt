@@ -146,8 +146,8 @@ internal class InGameMenuController(
             // Cached from the post-first-frame warm-up; if still null, refreshSlots below moves to the real slot off-main.
             initialSlot = (host.lastSlotCache ?: 1) - 1,
         ).also {
-            it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.patchesSupported
-            it.dolphinPatchCodes = host.dolphinPatchCodes; it.launchNotes = host.launchNotes
+            it.cheatsAvailable = host.cheatsSupported; it.patchesAvailable = host.cheats.patchesSupported
+            it.dolphinPatchCodes = host.cheats.dolphinPatchCodes; it.launchNotes = host.cheats.launchNotes
             it.saveOnQuit = host.settings.saveOnQuit; it.saveStates = host.canSaveStates; it.refresh()
             it.screen = activity.screenClass()   // the DS / 3DS layout rows: this window's values and defaults
             it.wideWindow = activity.windowShape().wide
@@ -162,14 +162,14 @@ internal class InGameMenuController(
             if (host.netplayNow != null) {
                 it.netplay = true; it.netplayLink = host.netplay?.endsAsLocalGame == true; it.netplayEnded = host.netplayEnded; it.netplayQuitOnly = host.netplayQuitOnly; it.refresh()
             }
-            it.setDsWireless(host.dsWireless)   // a DS game's wireless on the automatic route: Continue, Disconnect, Quit
-            it.setDownloadPlayClient(host.downloadPlayClientShowing)
-            it.setDownloadPlayRow(host.downloadPlayRow)
-            it.setLocalWirelessNow(host.localWirelessNow)
-            it.setIdleSeconds(host.dsIdleSeconds)
-            it.setKidsLocked(host.kidsSettingsHidden)   // Kids Mode without Parent mode: no Options for a kid
+            it.setDsWireless(host.wireless.dsWireless)   // a DS game's wireless on the automatic route: Continue, Disconnect, Quit
+            it.setDownloadPlayClient(host.wireless.downloadPlayClientShowing)
+            it.setDownloadPlayRow(host.wireless.downloadPlayRow)
+            it.setLocalWirelessNow(host.wireless.localWirelessNow)
+            it.setIdleSeconds(host.wireless.dsIdleSeconds)
+            it.setKidsLocked(host.kids.kidsSettingsHidden)   // Kids Mode without Parent mode: no Options for a kid
         }
-        host.refreshKidsSettings()
+        host.kids.refreshKidsSettings()
         if (host.retroView != null) {
             // Re-listed on every open so a bundled tree swapped in since launch, or a shader added to the home, is
             // picked up; on IO, the menu showing the cached lists until then (unchanged, as they almost always are,
@@ -198,18 +198,18 @@ internal class InGameMenuController(
         publishFrontend(model)
         host.publishNds3d(model)
         publishShaders(model)
-        host.ensureCheatsLoaded()
-        model.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected)
-        model.setPatches(host.patchSet)
+        host.cheats.ensureCheatsLoaded()
+        model.setCheats(host.cheats.cheatSet.entries, host.cheats.cheatsFolder, host.cheats.cheatSet.expected)
+        model.setPatches(host.cheats.patchSet)
         // The core lists the patches once the game itself has booted, after the BIOS, and again for another disc.
-        if (host.patchesSupported) lifecycleScope.launch { host.refreshPatchList() }
+        if (host.cheats.patchesSupported) lifecycleScope.launch { host.cheats.refreshPatchList() }
         host.shortcuts.publishShortcuts(model)
         publishButtonMap(model)
         model.setPadDrawn(padDrawn())   // Adjust buttons: only over a drawn skin or its bare buttons
         model.setControllerConnected(padLayout.controllerConnected.value)
         publishPlayers(model)
         publishSecondScreen(model)
-        host.applyAchievements(model)
+        host.ra.applyAchievements(model)
         model.setPanelHeader(dual.panelHeader())
         menuModel = model
         // Multi-disc content (an m3u, a multi-disc PBP): the core reports its discs through the disk-control interface.
@@ -458,10 +458,10 @@ internal class InGameMenuController(
                 host.quitWithAutoState(chosen = true, autoState = false)
             }
             MenuEffect.LeaveNetplay -> host.gameNetplay.leave()
-            MenuEffect.DisconnectDs -> host.disconnectDs()
+            MenuEffect.DisconnectDs -> host.wireless.disconnectDs()
             is MenuEffect.SaveSlot -> host.saveToSlot(effect.slot)
             is MenuEffect.LoadSlot -> host.loadFromSlot(effect.slot)
-            is MenuEffect.ToggleMute -> host.toggleMute(effect.id)
+            is MenuEffect.ToggleMute -> host.ra.toggleMute(effect.id)
             MenuEffect.OpenCoreOptions -> {
                 val locked = host.lockedOptions + host.graphicsForcedOptions + host.restartOnlyOptions + dualForcedOptions()
                 // Always answer the request, even without a view: the model blocks further opens while one is pending.
@@ -499,21 +499,21 @@ internal class InGameMenuController(
             is MenuEffect.SetShader -> renderer.applyShader(renderer.shaderValues + (effect.key to effect.value))
             is MenuEffect.SetShaders -> renderer.applyShader(renderer.shaderValues + effect.entries)
             is MenuEffect.SetCheat -> {
-                if (host.launchNotes is DolphinPatches.GameCubeSwitches) {
-                    host.cheatSet.entries.getOrNull(effect.index)?.let { host.gameCubeSwitches = host.gameCubeSwitches.code(effect.index, it.desc, it.enabled) }
+                if (host.cheats.launchNotes is DolphinPatches.GameCubeSwitches) {
+                    host.cheats.cheatSet.entries.getOrNull(effect.index)?.let { host.cheats.gameCubeSwitches = host.cheats.gameCubeSwitches.code(effect.index, it.desc, it.enabled) }
                 }
-                host.cheatSet = host.cheatSet.toggle(effect.index, effect.enabled)
+                host.cheats.cheatSet = host.cheats.cheatSet.toggle(effect.index, effect.enabled)
                 // A toggle during load must not reach retro_cheat_reset before retro_load_game; the first-frame block re-applies the full set.
-                if (host.gameReady) host.retroView?.let(host::applyCheats)
+                if (host.gameReady) host.retroView?.let(host.cheats::applyCheats)
                 // The set is the one owner: the open menu's panel (a toggle from the dual-screen panel) and that panel follow it.
-                updateModel { it.launchNotes = host.launchNotes; it.setCheats(host.cheatSet.entries, host.cheatsFolder, host.cheatSet.expected) }
+                updateModel { it.launchNotes = host.cheats.launchNotes; it.setCheats(host.cheats.cheatSet.entries, host.cheats.cheatsFolder, host.cheats.cheatSet.expected) }
                 dual.refreshDualPanel()
             }
             is MenuEffect.SetPatch -> {
-                if (host.launchNotes is DolphinPatches.GameCubeSwitches) host.gameCubeSwitches = host.gameCubeSwitches.group(effect.name, host.patchSet.isOn(effect.name))
-                host.patchSet = host.patchSet.toggle(effect.name, effect.on)
-                if (host.gameReady) host.retroView?.let { host.applyPatch(it, effect.name, effect.on) }
-                updateModel { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet) }
+                if (host.cheats.launchNotes is DolphinPatches.GameCubeSwitches) host.cheats.gameCubeSwitches = host.cheats.gameCubeSwitches.group(effect.name, host.cheats.patchSet.isOn(effect.name))
+                host.cheats.patchSet = host.cheats.patchSet.toggle(effect.name, effect.on)
+                if (host.gameReady) host.retroView?.let { host.cheats.applyPatch(it, effect.name, effect.on) }
+                updateModel { it.launchNotes = host.cheats.launchNotes; it.setPatches(host.cheats.patchSet) }
                 dual.refreshDualPanel()
             }
             is MenuEffect.ChangeDisc -> dual.changeDisc(effect.index, effect.toast)
@@ -528,7 +528,7 @@ internal class InGameMenuController(
             is MenuEffect.SetSpeed -> { host.speed.setToggle(effect.ff, effect.rewind); closeMenu() }
             is MenuEffect.SetMicButton -> { host.shortcuts.setMicButton(effect.shown); closeMenu() }
             MenuEffect.ResetGame -> { host.resetGame(); closeMenu() }
-            MenuEffect.AdjustButtons -> host.adjustButtons()
+            MenuEffect.AdjustButtons -> host.skinEdit.adjustButtons()
             MenuEffect.UseTopScreen -> { dual.useTakenScreen(); closeMenu() }
             is MenuEffect.SetPlayer -> input.slots?.let { s ->
                 val benchedBefore = s.outOfPlay
@@ -572,7 +572,7 @@ internal class InGameMenuController(
             // frontend keys; render() keeps every existing line it isn't given.
             val all = readCoreOptions() ?: run { host.toast("Could not save options"); return@launch }
             // A game save before the cheat load lands would write an empty nx_cheats and wipe the saved list.
-            if (game) host.cheatsLoad?.join()
+            if (game) host.cheats.cheatsLoad?.join()
             // Under the hotkey saves' lock, and with the frontend values read once it is held: a hotkey pressed
             // meanwhile has already applied its value, so this write keeps it instead of bringing back the old one.
             var savedRows: Pair<List<String>?, List<String>?> = null to null
@@ -587,15 +587,15 @@ internal class InGameMenuController(
                 val turbo = host.shortcuts.turboOverrides
                 val edited = host.buttonMap
                 val playedAs = if (host.padProfile().kind == PadProfile.Kind.GC) "GC" else host.gameTag
-                val running = all.map { it.key to it.value }.let { if (host.patchesSupported) Ps2Patches.withoutRetired(it) else it }
-                val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.frontendValuesToSave().toList() +
+                val running = all.map { it.key to it.value }.let { if (host.cheats.patchesSupported) Ps2Patches.withoutRetired(it) else it }
+                val values = CoreConfig.valuesToSave(running, host.storedValues, host.graphicsForcedOptions + dualForcedOptions()) + host.wireless.frontendValuesToSave().toList() +
                     ShaderOptions.activeParamEntries(renderer.shaderValues, renderer.shaderParams) + Shortcuts.toConfig(overrides) + TurboValues.toConfig(turbo) +
-                    if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheatSet.enabledKeys())) else emptyList()
+                    if (game) listOf(FrontendOptions.CHEATS to CheatSet.encode(host.cheats.cheatSet.enabledKeys())) else emptyList()
                 // Null while Dolphin's list is not read yet: the stored line stays.
-                val patchValues = host.patchSet.savedKeys()?.takeIf { game && host.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
+                val patchValues = host.cheats.patchSet.savedKeys()?.takeIf { game && host.cheats.patchesSupported }?.let { listOf(FrontendOptions.PATCHES to CheatSet.encode(it)) }.orEmpty()
                 // What a fresh start will read; before Dolphin's list the stored line stays, and the set still holds that line's names.
-                val patchLine = host.patchSet.savedKeys() ?: (host.patchSet.enabled.toList() + host.patchSet.savedOff.map { Ps2PatchSet.OFF_PREFIX + it })
-                savedRows = if (game) patchLine to host.cheatSet.enabledKeys() else null to null
+                val patchLine = host.cheats.patchSet.savedKeys() ?: (host.cheats.patchSet.enabled.toList() + host.cheats.patchSet.savedOff.map { Ps2PatchSet.OFF_PREFIX + it })
+                savedRows = if (game) patchLine to host.cheats.cheatSet.enabledKeys() else null to null
                 val dropShortcuts = Shortcuts.droppedOnSave(overrides)
                 val dropTurbo = TurboValues.droppedOnSave(turbo)
                 withContext(Dispatchers.IO) {
@@ -614,7 +614,7 @@ internal class InGameMenuController(
             if (written == null) host.toast("Could not save options") else {
                 host.configSource = if (game) ConfigSource.GAME else ConfigSource.CONSOLE
                 host.lockedOptions = written.locked + host.forcedOptions
-                if (host.dolphinPatchCodes) rowsSaved(savedRows)
+                if (host.cheats.dolphinPatchCodes) rowsSaved(savedRows)
                 updateModel { it.showMessage("Save Changes", if (game) "Saved for game." else "Saved for console.") }
             }
         }
@@ -665,7 +665,7 @@ internal class InGameMenuController(
                 host.shortcuts.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
                 host.shortcuts.applyTurbo(TurboValues.fromConfig(next.values))
                 host.buttonMap = restored.second
-                if (host.dolphinPatchCodes) rowsSaved(Ps2Patches.savedFrom(next.values, next.source) to CheatSet.savedFrom(next.values, next.source))
+                if (host.cheats.dolphinPatchCodes) rowsSaved(Ps2Patches.savedFrom(next.values, next.source) to CheatSet.savedFrom(next.values, next.source))
             }
             updateModel { model ->
                 republishEdits(model)   // the model dropped its overrides; a failed restore puts the ones in effect back
@@ -680,8 +680,8 @@ internal class InGameMenuController(
 
     /** The Patches tab's notes follow what a fresh start will read, in the menu's panel and the dual-screen one. */
     private fun rowsSaved(saved: Pair<List<String>?, List<String>?>) {
-        host.patchRowsSaved(saved.first, saved.second)
-        updateModel { it.launchNotes = host.launchNotes; it.setPatches(host.patchSet) }
+        host.cheats.patchRowsSaved(saved.first, saved.second)
+        updateModel { it.launchNotes = host.cheats.launchNotes; it.setPatches(host.cheats.patchSet) }
         dual.refreshDualPanel()
     }
 

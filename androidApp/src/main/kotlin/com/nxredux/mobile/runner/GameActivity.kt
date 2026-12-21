@@ -2,14 +2,9 @@ package com.nxredux.mobile.runner
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlertDialog
-import android.content.BroadcastReceiver
-import android.content.DialogInterface
 import android.content.Context
-import android.content.IntentFilter
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.os.Build
@@ -18,47 +13,21 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
-import android.text.InputFilter
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.core.graphics.drawable.toDrawable
-import com.nxredux.mobile.ui.nx.symmetricCutoutInset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.round
-import com.nxredux.mobile.ui.nx.NxDelayIndicator
-import com.nxredux.mobile.ui.nx.NxSpeedIndicator
-import com.nxredux.mobile.ui.nx.pictureIndicatorAnchor
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -66,22 +35,6 @@ import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.AppProcess
 import com.nxredux.mobile.BuildConfig
 import com.nxredux.mobile.R
-import com.nxredux.mobile.achievements.AchievementsService
-import com.nxredux.mobile.achievements.AndroidRaHasher
-import com.nxredux.mobile.achievements.RaAchievement
-import com.nxredux.mobile.achievements.RaNotices
-import com.nxredux.mobile.achievements.RaBadgeFolders
-import com.nxredux.mobile.achievements.RaConsoles
-import com.nxredux.mobile.achievements.RaFingerprintKeys
-import com.nxredux.mobile.achievements.RaGamePointer
-import com.nxredux.mobile.achievements.RaLaunchFingerprint
-import com.nxredux.mobile.achievements.RaLaunchHash
-import com.nxredux.mobile.achievements.RaLaunchTarget
-import com.nxredux.mobile.cheats.CheatSet
-import com.nxredux.mobile.cheats.DolphinCheats
-import com.nxredux.mobile.cheats.DolphinPatches
-import com.nxredux.mobile.cheats.Ps2PatchSet
-import com.nxredux.mobile.cheats.Ps2Patches
 import com.nxredux.mobile.gametime.GameTimeRecorder
 import com.nxredux.mobile.gametime.GameTimeService
 import com.nxredux.mobile.gametime.GameTimeStore
@@ -89,10 +42,8 @@ import com.nxredux.mobile.launcher.bringHomeTaskToFront
 import com.nxredux.mobile.layout.DsKind
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.library.Names
-import com.nxredux.mobile.netplay.LocalWirelessText
 import com.nxredux.mobile.netplay.NetplayLinkKind
 import com.nxredux.mobile.netplay.NetplayLinkOptions
-import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.options.ShaderOptions
@@ -122,14 +73,11 @@ import com.nxredux.mobile.gpudriver.GpuDriverMarkerGuard
 import com.nxredux.mobile.settings.ProviderPreferences
 import com.nxredux.mobile.settings.Prefs
 import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.settings.PrefsProvider
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.ui.nx.TouchShortcut
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.NxPaths
-import com.nxredux.mobile.storage.AndroidLibraryIndexStore
 import com.nxredux.mobile.storage.AndroidRefs
-import com.nxredux.mobile.storage.AndroidRomsSources
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.test.NxTestResults
 import com.swordfish.libretrodroid.GLRetroView
@@ -140,35 +88,13 @@ import com.swordfish.libretrodroid.ScaleMode
 import com.swordfish.libretrodroid.ScreenRegion
 import com.swordfish.libretrodroid.Variable
 import com.nxredux.mobile.ui.nx.PadProfile
-import com.nxredux.mobile.ui.nx.NxTheme
-import com.nxredux.mobile.ui.nx.nxColorsFor
-import androidx.compose.ui.graphics.asImageBitmap
-import com.nxredux.mobile.ui.skinlayout.SkinEditorState
-import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
-import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
 import com.nxredux.mobile.ui.nx.InGameMenuModel
 import com.nxredux.mobile.ui.nx.InputRouter
 import com.nxredux.mobile.ui.nx.MenuEffect
 import com.nxredux.mobile.ui.nx.NotificationQueue
-import com.nxredux.mobile.kids.KIDS_WARNING
-import com.nxredux.mobile.kids.KIDS_WARN_SHOWN
-import com.nxredux.mobile.kids.kidsWarnAction
-import com.nxredux.mobile.kids.AndroidKidsPlatform
-import com.nxredux.mobile.kids.KidsAlarmReceiver
-import com.nxredux.mobile.kids.KidsAlarms
-import com.nxredux.mobile.kids.KidsSchedule
-import com.nxredux.mobile.kids.kidsGameBlocked
-import com.nxredux.mobile.kids.kidsInputDue
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxNotifications
-import com.nxredux.mobile.ui.nx.NxProgressPill
-import com.nxredux.mobile.ui.nx.NxToast
-import com.nxredux.mobile.ui.nx.nxNotificationPlacement
-import com.nxredux.mobile.ui.nx.nxTopCentreMaxWidth
 import com.nxredux.mobile.ui.nx.SlotUi
 import com.nxredux.mobile.ui.nx.PadMic
 import com.nxredux.mobile.ui.nx.PadMotion
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -179,7 +105,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.isActive
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -189,15 +114,13 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
         /** How long a chosen Save & Quit may take before the frozen menu says it is saving: a quick one shows nothing. */
         private const val QUIT_SAVING_NOTICE_MS = 300L
-        /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
-        private const val GAME_NOTICE_MS = 2000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
         /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself (Scaling & Overlay stay shown unavailable). */
@@ -228,30 +151,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
         const val EXTRA_FORCE_GLES = "force_gles"    // Boolean: the relaunch after Vulkan could not start (VulkanFallback)
         const val EXTRA_FORCE_SYSTEM_DRIVER = "force_system_driver"   // Boolean: the relaunch after a custom driver could not start
-        // netplay: a Wi-Fi netplay launch (GameSession.netplay); all absent for every other launch. The run core is EXTRA_CORE_ID.
-        const val EXTRA_NETPLAY_ROLE = "netplay_role"            // NetplayRole name: "HOST" | "CLIENT"
-        const val EXTRA_NETPLAY_PEER = "netplay_peer"            // the other device's IPv4 address
-        const val EXTRA_NETPLAY_FOLDER_CORE = "netplay_folder_core"  // the game folder's own core id (saves belong to it)
-        const val EXTRA_NETPLAY_EMPTY_SAVES = "netplay_empty_saves"   // Boolean: no save copy happened although one was due
-        const val EXTRA_NETPLAY_USB = "netplay_usb"              // Boolean: the session runs over the USB cable
-        const val EXTRA_NETPLAY_MIXED = "netplay_mixed"          // Boolean: a GBA link with the other side on the other core
-        const val EXTRA_NETPLAY_PEER_WL = "netplay_peer_wl"      // the other side's GBA link mode token; absent: it sent none
-        const val EXTRA_NETPLAY_PEER_NAME = "netplay_peer_name"  // the other player's name; absent: none traded
-        const val EXTRA_NETPLAY_SEGA_PAD = "netplay_sega_pad"  // the host's Sega Controller Type both play; absent: the fixed pad
-        const val EXTRA_NETPLAY_DC_HLE = "netplay_dc_hle"        // a Dreamcast session boots the HLE BIOS on both sides
-        const val EXTRA_NETPLAY_USB_TOKEN = "netplay_usb_token"  // Long: the menu's cable start this session runs on (UsbCables.token)
-        // Cable Link over Wi-Fi (NetplaySession.cableLink and what its handshake settled)
-        const val EXTRA_NETPLAY_CABLE_LINK = "netplay_cable_link"        // Boolean
-        const val EXTRA_NETPLAY_OTHER_ROM = "netplay_other_rom"          // the other player's ROM, a filesystem path
-        const val EXTRA_NETPLAY_OTHER_SAVE = "netplay_other_save"        // its save in a session dir; absent: none
-        const val EXTRA_NETPLAY_LOCAL_SLOT = "netplay_local_slot"        // Int: 1 = GBA 1 (host), 2 = GBA 2
-        const val EXTRA_NETPLAY_BIOS = "netplay_bios"                    // "real" | "hle"
-        const val EXTRA_NETPLAY_RTC = "netplay_rtc"                      // Long: the session clock, epoch seconds
-        /** Kids Mode's "Games close in 10 minutes" toast stays this long. */
-        private const val KIDS_WARNING_MS = 6000L
-        private const val DOWNLOAD_PLAY_HOST_GONE_MS = 4_000L   // a host restarting its wireless between menus is back within this
-        /** After the core text box's Cancel: the game's keyboard is still waiting. */
-        private const val CORE_TEXT_CANCELLED = "The game's keyboard is still open. Start on the pad answers with the account's name."
         /** The failure dialog's title unless a caller names another. */
         internal const val START_FAILED = "Could not start the game"
         /** [onCoreHung]: between the hung game's finish and the process kill. */
@@ -335,8 +234,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private var segaPad: SegaPad? = null
     /** The cart header's pad type read at launch (null = none read), kept so Auto can be resolved again mid-game. */
     private var segaHeader: SegaPad? = null
-    /** The Controller Type the core was launched with (Sega pad tags only), to catch up a change made during load. */
-    private var launchedSegaSetting: String? = null
     /** The 3DS game's title read from its file at launch (null = not read: compressed, homebrew, unreadable). */
     private var n3dsTitle: N3dsTitle? = null
     /** The 3DS pad draws the New 3DS controls (ZL, ZR, the C-stick): New 3DS Controls resolved ([N3dsNewControls]). */
@@ -346,11 +243,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private var coreWatchdog: CoreWatchdog? = null
     override val isWii: Boolean get() = WiiOptions.appliesTo(gameTag) && !wii.gameCube
     override val isDolphin: Boolean get() = gameCoreId == WiiDolphinController.DOLPHIN_ID
-    /** This launch asked the core for Vulkan (Display → Graphics API): a failure to start it relaunches on GLES. */
-    @Volatile private var launchedOnVulkan = false
     /** The custom GPU driver this launch loads ([GpuDriverChoice]); null: the system driver (or not on Vulkan). */
     @Volatile private var launchedDriver: GpuDriver? = null
-    @Volatile private var launchedAutoForDriver = false
     /** This launch's custom-driver crash marker ([GpuDriverCrash]): written by the launch, cleared by this screen. */
     private val driverMarker = GpuDriverMarkerGuard { settings.gpuDriverMarker = it }
     /** Clears the marker once the game has presented frames for [GpuDriverCrash.CLEAR_AFTER_MS]. */
@@ -361,7 +255,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * and shows no failure dialog.
      */
     private var relaunching = false
-    @Volatile private var launchEnv: Map<String, String?> = emptyMap()   // Graphics API's core environment for this launch
     /**
      * The core options this launch's Graphics API forced (SwanStation's renderer on Vulkan), and a netplay link session's
      * (NetplayLinkOptions, still set once the game is local): locked for the session, so hidden from Core Options, never
@@ -396,14 +289,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private val wii = WiiDolphinController(this, input, saves, motion)
     private val wiiuMotion = WiiuMotionController(this, motion)
     private val launchPipeline = LaunchPipeline(LaunchState())
-    private val dsRoom = DsRoomWatcher(lifecycleScope, { DsPresence.of(LibretroNetplay.dsPresence()) }, ::onDsPresenceChanged,
-        readOthers = { LibretroNetplay.dsOthers() }, onOthers = ::onDsOthersChanged)
-    private val ownNetworks by lazy { OwnNetworksWatcher(this, this) }
-    private val dsCable = DsCable(this, lifecycleScope)
-    // The cap is the Disconnect row pressed for the player: the automatic route leaves the room, a sheet session ends its link.
-    private val dsMenuCap = DsMenuCap(lifecycleScope, onTick = { seconds -> withMenu { it.setIdleSeconds(seconds) } }) {
-        if (launchPipeline.dsAutoRoute) disconnectDs() else gameNetplay.leave()
-    }
+    internal val wireless = LocalWirelessController(this, launchPipeline, dual, shortcuts)
     internal val slotsUi: androidx.compose.runtime.State<List<SlotUi>> get() = saves.slotsUi
     override var lastSlotCache: Int?
         get() = saves.lastSlotCache
@@ -413,8 +299,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private lateinit var dataRoot: File
     /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
     private var usingData = false
-    /** Bundled overlays and shaders: app-private for good ([DataRoot.private]). */
-    private lateinit var privateRoot: File
     override lateinit var overlayRoots: Overlays.Roots
         private set
     override lateinit var shaderRoots: Shaders.Roots
@@ -436,8 +320,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     var launchCoreValues: Map<String, String> = emptyMap()
         set(value) { field = value; appliedCoreValues = emptyMap() }
     private var appliedCoreValues: Map<String, String> = emptyMap()   // set mid-game ([applyOptions]), over the launch's
-    override var cheatsSupported = true   // false for a core that ignores cheats (the panels hide their Cheats tab); set at launch
-        private set
+    override val cheatsSupported: Boolean get() = cheats.cheatsSupported
     @Volatile override var gameReady = false   // set on the first rendered frame; SRAM is only valid after load
         private set
     // This launch's record: marked started on the first frame (the game is recent), dropped on a refusal or finish.
@@ -468,8 +351,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         private set
     override var frontendValues: Map<String, String> = FrontendOptions.defaults()   // every frontend key, as in effect now
         private set
-    /** The player's layout while a Download Play client shows the top screen alone ([DownloadPlayScreen]). */
-    var downloadPlayLayout: Map<String, String>? = null
     /** The core can rewind ([com.nxredux.mobile.runner.CoreDescriptor.rewind]); false until the launch resolves the core. */
     override var canRewind = false
         private set
@@ -525,71 +406,26 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun padProfile(): PadProfile =
         padProfileCache ?: PadProfile.forTag(layoutTag(), segaPad, n3dsNew, wiiPad, gameCube = wii.gameCube).also { padProfileCache = it }
 
-    // ---- cheats ----
-    internal var cheatSet: CheatSet = CheatSet.EMPTY   // resolved on IO after start; toggles live here until Save Changes
-    private var dolphinPlayerCheats: CheatSet? = null  // the player's own set; kept while Dolphin's built-in file is not written yet
-    private var dolphinSavedCheats: List<String> = emptyList()
-    private var dolphinBuiltInPath: String? = null     // named after the ROM-cache copy Dolphin loads
-    internal var cheatsLoad: Job? = null               // done once cheatSet holds the resolved (and saved-state-applied) set
-        private set
-    private var pendingCheatsLoad: (() -> Job)? = null // deferred when no cheats are saved until menu or dual panel opens
-    internal var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
-        private set
-
-    /** Starts the deferred cheat scan (no saved active cheats at launch) once the in-game menu or dual panel needs it. */
-    internal fun ensureCheatsLoaded() {
-        val load = pendingCheatsLoad ?: return
-        pendingCheatsLoad = null
-        cheatsLoad = load()
-    }
-
-    // ---- PS2 and GameCube / Wii patches ----
-    internal var patchesSupported = false   // the panels' Patches tab; set at launch
-        private set
-    internal var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
-    private var patchListPath: String? = null   // the core's list of the game's patches (Ps2Patches.listPath, DolphinPatches.listPath)
-    // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
-    // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
-    private var patchListText: String? = null
-    private val patchListReads = Mutex()
-    internal var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
-    internal fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.SavedRows(savedPatches, savedCheats))
-    internal val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
-    internal val launchNotes: DolphinPatches.LaunchNotes? get() = when {
-        !dolphinPatchCodes -> null
-        isWii -> wii.launchShape
-        else -> gameCubeSwitches
-    }
+    internal val cheats = GameCheats(this, dual, wii)
 
     // ---- netplay (see the "netplay" block) ----
-    internal val gameNetplay = GameNetplay(this)
+    override val gameNetplay = GameNetplay(this)
     override val netplay: NetplaySession? get() = gameNetplay.session
     internal val netplayEnded: Boolean get() = gameNetplay.ended
     internal val netplayQuitOnly: Boolean get() = gameNetplay.quitOnly
-    /**
-     * The automatic route plays as a session: DS or 3DS with another device in the room (alone in one plays as on its
-     * own), PSP whenever it is in ad hoc (its core refuses states there anyway).
-     */
-    internal val dsWireless: Boolean get() = launchPipeline.dsAutoRoute &&
-        if (gameCoreId == "ppsspp") dsRoom.current != DsPresence.OUT else dsRoom.current == DsPresence.ROOM
-    internal val dsIdleSeconds: Int? get() = dsMenuCap.secondsLeft
-    /** Beside the Local Wireless row on the automatic route (DS, 3DS); null elsewhere (PSP, a sheet session, no link). */
-    internal val localWirelessNow: String? get() = if (!launchPipeline.dsAutoRoute || gameCoreId == "ppsspp") null else
-        LocalWirelessText.now(dsRoom.current == DsPresence.ROOM, dsRoom.current == DsPresence.SEEKING, dsRoom.others)
     override fun showMenu() { if (!menuOpen) menu.toggleMenu() }
     override fun sessionChanged() = dual.refreshDualPanel()
     override val netplayNow: NetplaySession? get() = gameNetplay.now
-    internal val sessionLocked: Boolean get() = netplayNow != null || dsWireless
+    internal val sessionLocked: Boolean get() = netplayNow != null || wireless.dsWireless
 
     // ---- RetroAchievements (see the "achievements" block) ----
-    internal var achievements: AchievementsBridge? = null   // null: off, signed out, or a console RA does not cover
-        private set
-    override val notifications = NotificationQueue()
-    private val unlockMoments by lazy { UnlockMoments(applicationContext) }
-    private val notificationState = mutableStateOf(Pair<List<NxToast>, NxProgressPill?>(emptyList(), null))
-    override var notificationsView: ComposeView? = null
-        private set
-    private var tickJob: Job? = null
+    internal val ra = GameAchievements(this, saves, dual)
+    internal val achievements: AchievementsBridge? get() = ra.achievements
+    private val notices = GameNotices(this, input, padLayout, renderer, dual, menu, gameNetplay)
+    override val notifications: NotificationQueue get() = notices.notifications
+    override val notificationsView: ComposeView? get() = notices.notificationsView
+    override fun publishNotifications() = notices.publishNotifications()
+    override fun toast(msg: String): android.widget.Toast? = notices.toast(msg)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -639,7 +475,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
         inputManager?.registerInputDeviceListener(input.inputDeviceListener, Handler(Looper.getMainLooper()))
         menu.menuRouter = InputRouter(lifecycleScope, menu::onMenuPress)
-        ContextCompat.registerReceiver(this, kidsWarn, IntentFilter(kidsWarnAction(this)), ContextCompat.RECEIVER_NOT_EXPORTED)
+        kids.registerWarning()
         lifecycleScope.launch { dual.secondScreens.current.collect { dual.syncDual(); menu.menuModel?.let(menu::publishSecondScreen) } }
         // The game's window resized (a rotation, a fold): the picture screen may be the other display now.
         findViewById<View>(R.id.root).addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or_, ob ->
@@ -676,11 +512,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             ))
         }.onFailure { NxLog.w(TAG_LOG, "could not record the live game", it) }
         launchRecords.keepSwitcherReturnFor(launchId)   // a switcher mark of another launch is not this game's to end on
-        kidsReportsInput = settings.kidsEnabled
+        kids.kidsReportsInput = settings.kidsEnabled
         lifecycleScope.launch {
             // Kids Mode Locked (a recreation from Recents after Android killed this process, a launch that raced the
             // lock): the game never starts, and its screen goes.
-            if (kidsLockedHere()) {
+            if (kids.kidsLockedHere()) {
                 NxLog.i(TAG_LOG, "Kids Mode is locked: not starting $intentTitle")
                 finish()
                 return@launch
@@ -708,220 +544,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             }
             launchPipeline.start()
             if (launchPipeline.dsLinked && !isDestroyed) {
-                dsRoom.start()
-                ownNetworks.start()
+                wireless.dsRoom.start()
+                wireless.ownNetworks.start()
             }
-            if (launchPipeline.dsCableAuto && !isDestroyed) dsCable.watch(launchPipeline.dsCableWithGame)
-            launchPipeline.n3dsDownloadPlayDirs?.let { (azahar, config) -> if (!isDestroyed) watchDownloadPlayPick(azahar, config) }
-            if (launchPipeline.ndsDownloadPlay && !isDestroyed) watchDsDownloadPlay()
+            if (launchPipeline.dsCableAuto && !isDestroyed) wireless.dsCable.watch(launchPipeline.dsCableWithGame)
+            launchPipeline.n3dsDownloadPlayDirs?.let { (azahar, config) -> if (!isDestroyed) wireless.watchDownloadPlayPick(azahar, config) }
+            if (launchPipeline.ndsDownloadPlay && !isDestroyed) wireless.watchDsDownloadPlay()
         }
-    }
-
-    /**
-     * DS, 3DS and PSP local wireless: the game's radio went out, seeking (hosting or looking for a room, or alone in one) or
-     * into a room with another device. The low-latency Wi-Fi lock is held only in a room and the broadcasts lock only while
-     * not out; a sheet session has both from its launch, a PSP game on the automatic route the broadcasts lock. On the
-     * automatic route a room ([dsWireless]; for PSP seeking too) plays as a session (no save, load, speed or reset
-     * shortcuts: they would break it for every member) and the menu is Continue, Disconnect, Quit; otherwise the full
-     * menu and shortcuts. A menu open meanwhile holds the core the way the room now asks: running for the members, or
-     * paused once alone.
-     */
-    private fun onDsPresenceChanged(presence: DsPresence) {
-        launchPipeline.dsRoomChanged(presence == DsPresence.ROOM)
-        retroView?.runWhilePaused = keepsRoomWhilePaused
-        launchPipeline.dsWirelessChanged(presence != DsPresence.OUT)
-        if (launchPipeline.dsAutoRoute) {
-            if (launchPipeline.dsCableAuto) dsCable.wireless = presence != DsPresence.OUT
-            speed.setSession(netplay = dsWireless)
-            shortcuts.refreshTouchShortcuts()
-            withMenu { it.setDsWireless(dsWireless) }
-        }
-        if (corePaused() && !quitting) holdCore()
-        syncDsMenuCap()
-        withMenu { it.setLocalWirelessNow(localWirelessNow) }
-    }
-
-    /** DS: a toast as devices join and leave the room (the 3DS core sends its own, with names). */
-    private fun onDsOthersChanged(before: Int, now: Int) {
-        if (launchPipeline.dsAutoRoute && gameCoreId == "melondsds") LocalWirelessText.change(before, now)?.let(dual::pictureToast)
-        followDownloadPlayHost(now)
-        dual.refreshDualPanel()   // the session card says how many are linked
-        withMenu { it.setLocalWirelessNow(localWirelessNow) }
-    }
-
-    /** 3DS or DS Download Play: the downloaded game has started; its host is all it can play with. */
-    @Volatile private var downloadPlayChildStarted = false
-    private var downloadPlayHostGone: Job? = null
-
-    /**
-     * A Download Play child with no host left can only show its communication error, so the session ends as a quit:
-     * when the core says the host left the room (other guests may stay), or once the room has stayed empty a few
-     * seconds (a host restarting its wireless comes back within that). Not after the player's own Disconnect (the cap's
-     * too), nor while the app is in the background, which leaves the room too, or lost the focus: back, the room is
-     * checked afresh ([recheckDownloadPlayHost]), as a host that left meanwhile is never seen leaving.
-     */
-    private fun followDownloadPlayHost(others: Int) {
-        if (!downloadPlayChildStarted || quitting) return
-        if (others > 0) { downloadPlayHostGone?.cancel(); downloadPlayHostGone = null; return }
-        if (downloadPlayHostGone?.isActive == true) return
-        downloadPlayHostGone = lifecycleScope.launch { endDownloadPlaySession(DOWNLOAD_PLAY_HOST_GONE_MS) }
-    }
-
-    private suspend fun endDownloadPlaySession(afterMs: Long) {
-        delay(afterMs)
-        if (quitting || focusPaused || !localWirelessShownOn() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        NxLog.i(TAG_LOG, "Download Play: the host left, quitting")
-        dual.pictureToast("The host left")
-        delay(1500)
-        if (!quitting) quitWithAutoState(chosen = false, autoState = false)
-    }
-
-    private val keepsRoomWhilePaused: Boolean get() = isN3ds && dsRoom.current == DsPresence.ROOM
-
-    private fun syncDsMenuCap() = dsMenuCap.sync(dsHeldInRoom(menuOpen, focusPaused, quitting, dsRoom.current == DsPresence.ROOM))
-
-    /**
-     * The room again after a leave for the background or a lost focus (a system dialog, such as the USB cable's). On the
-     * automatic route only while Local Wireless shows On: a session that fell back to it shows Off ([leaveLinkSession])
-     * and may still be a session in Azahar until its next frame, where a rejoin would put it back in the room it left.
-     */
-    private fun rejoinSessionRoom() {
-        if (!launchPipeline.dsAutoRoute || localWirelessShownOn()) LibretroNetplay.dsRejoin()
-        recheckDownloadPlayHost()
-    }
-
-    /** The empty-room wait again: a rejoin that finds the host cancels it ([followDownloadPlayHost]). */
-    private fun recheckDownloadPlayHost() {
-        downloadPlayHostGone?.cancel(); downloadPlayHostGone = null
-        followDownloadPlayHost(dsRoom.others)
-    }
-
-    private fun localWirelessShownOn(): Boolean = when {
-        isNds -> NdsOptions.localWireless(frontendValues)
-        isN3ds -> N3dsOptions.localWireless(frontendValues)
-        else -> false
-    }
-
-    /**
-     * 3DS Download Play: the client names the child it is about to start ([N3dsDownloadPlayHandoff.PICK_FILE]); the full
-     * game's own core options go to the core before the restart, then the answer lets the client go on. A game never
-     * launched here, or one with no settings of its own, starts on the row's.
-     */
-    private fun watchDownloadPlayPick(azahar: File, config: File) {
-        val pick = File(azahar, N3dsDownloadPlayHandoff.PICK_FILE)
-        val failed = File(azahar, N3dsDownloadPlayHandoff.FAILED_FILE)
-        lifecycleScope.launch(Dispatchers.IO) {
-            pick.delete()   // a stale one from a session that ended mid-hand-off
-            failed.delete()
-            var hostLeft = -1
-            while (isActive) {
-                if (downloadPlayChildStarted) hostLeft = checkDownloadPlayHostLeft(hostLeft)
-                // The named game did not start: the client is back, on its one screen.
-                if (failed.isFile) {
-                    failed.delete()
-                    if (downloadPlayChildStarted) {
-                        downloadPlayChildStarted = false
-                        withContext(Dispatchers.Main) { showDownloadPlayClient() }
-                    }
-                }
-                if (pick.isFile) {
-                    val child = runCatching { pick.readText() }.getOrDefault("")
-                    pick.delete()
-                    val live = N3dsDownloadPlayHandoff.parentOf(child)?.let { parent ->
-                        val name = runCatching { N3dsDownloadPlayHandoff.titles(File(config, N3dsDownloadPlayHandoff.INDEX_FILE).readText())[parent] }.getOrNull()
-                        val game = name?.let { File(config, "$it.cfg") }?.takeIf { it.isFile }
-                        game?.let { NxLog.i(TAG_LOG, "3DS Download Play: ${it.name}'s own settings for the child") }
-                        game?.let { N3dsDownloadPlayHandoff.liveOptions(CoreConfig.parse(it.readText()).values) }
-                    }.orEmpty()
-                    val ack = { runCatching { File(azahar, N3dsDownloadPlayHandoff.ACK_FILE).apply { parentFile?.mkdirs() }.writeText("ok") } }
-                    // The ack lets the client restart into the child: only once the options are with the core, which
-                    // reads them at its next frame's start, before the restart that frame can run.
-                    val queued = live.isNotEmpty() && withContext(Dispatchers.Main) {
-                        val view = retroView ?: return@withContext false
-                        // The full game's values, for this session only: a save keeps the row's own.
-                        graphicsForcedOptions = graphicsForcedOptions + live.keys
-                        view.queueEvent {
-                            runCatching { view.updateVariables(*live.map { (k, v) -> Variable(k, v) }.toTypedArray()) }
-                            ack()
-                        }
-                        true
-                    }
-                    if (!queued) ack()
-                    downloadPlayChildStarted = true
-                    withContext(Dispatchers.Main) { restoreDownloadPlayLayout() }
-                }
-                delay(250)
-            }
-        }
-    }
-
-    /** DS Download Play: the core says when the game it received booted; from then on its host is followed as on 3DS. */
-    private fun watchDsDownloadPlay() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            var hostLeft = -1
-            while (isActive) {
-                if (!downloadPlayChildStarted && LibretroNetplay.dsDownloadPlayStarted()) {
-                    downloadPlayChildStarted = true
-                    withContext(Dispatchers.Main) { restoreDownloadPlayLayout() }
-                }
-                if (downloadPlayChildStarted) hostLeft = checkDownloadPlayHostLeft(hostLeft)
-                delay(250)
-            }
-        }
-    }
-
-    internal val downloadPlayClientShowing: Boolean get() = downloadPlayLayout != null
-    internal val downloadPlayRow: Boolean get() = launchPipeline.ndsDownloadPlay || launchPipeline.n3dsDownloadPlayDirs != null
-
-    internal fun frontendValuesToSave(): Map<String, String> = DownloadPlayScreen.toSave(frontendValues, downloadPlayLayout, n3ds = isN3ds)
-
-    /** The client again (a game that did not start): its one screen and its menu, the player's layout kept aside. */
-    private fun showDownloadPlayClient() {
-        if (downloadPlayLayout != null) return
-        downloadPlayLayout = frontendValues
-        applyFrontend(DownloadPlayScreen.single(frontendValues, n3ds = isN3ds))
-        withMenu { it.setDownloadPlayClient(true) }
-    }
-
-    /** The received game plays on both screens, as the player lays them out. */
-    private fun restoreDownloadPlayLayout() {
-        val stored = downloadPlayLayout ?: return
-        downloadPlayLayout = null
-        applyFrontend(DownloadPlayScreen.restored(frontendValues, stored, n3ds = isN3ds))
-        withMenu { it.setDownloadPlayClient(false) }
-    }
-
-    /** The core's count of hosts gone, against the last one [seen]: a new one ends the session at once. The count now. */
-    private suspend fun checkDownloadPlayHostLeft(seen: Int): Int {
-        val now = LibretroNetplay.dsHostLeft()
-        if (seen in 0 until now) withContext(Dispatchers.Main) {
-            downloadPlayHostGone?.cancel()
-            downloadPlayHostGone = lifecycleScope.launch { endDownloadPlaySession(0) }
-        }
-        return now
-    }
-
-    /** Leaves the room with the game running: on the automatic route, Local Wireless switched off (PSP has no row). */
-    internal fun disconnectDs() {
-        val values = if (launchPipeline.dsAutoRoute) localWirelessShownOff() else null
-        if (values != null) return switchLocalWireless(values)
-        LibretroNetplay.dsLeaveNow()
-        dsRoom.check()
-    }
-
-    /** The DS or 3DS console's Local Wireless row key; null for any other console. */
-    private val localWirelessKey: String? get() = when { isNds -> NdsOptions.LOCAL_WIRELESS; isN3ds -> N3dsOptions.LOCAL_WIRELESS; else -> null }
-
-    /**
-     * A leave shows Local Wireless Off for this launch (the stored setting untouched), so switching it on joins again.
-     * The new values; null with no row, or one already off.
-     */
-    private fun localWirelessShownOff(): Map<String, String>? {
-        val key = localWirelessKey ?: return null
-        if (frontendValues[key] == N3dsOptions.LOCAL_WIRELESS_OFF) return null
-        frontendValues = frontendValues + (key to N3dsOptions.LOCAL_WIRELESS_OFF)
-        withMenu { it.showFrontendValue(key, N3dsOptions.LOCAL_WIRELESS_OFF) }
-        return frontendValues
     }
 
     /**
@@ -936,55 +565,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         quitWithAutoState(chosen = false)
     }
 
-    /**
-     * Kids Mode's own check in the game process: the stored state (this process's copy of the settings, read at its
-     * start) says Locked, and the main process does not hold Parent mode (asked only then; no answer counts as none).
-     */
-    private suspend fun kidsLockedHere(): Boolean {
-        if (!settings.kidsEnabled) return false
-        val app = applicationContext
-        return withContext(Dispatchers.IO) {
-            kidsGameBlocked(true, AndroidKidsPlatform.localNow(), KidsSchedule.decode(settings.kidsSchedule), settings.kidsUnlockUntil) {
-                runCatching { PrefsProvider.kidsParent(app) }.onFailure { NxLog.w(TAG_LOG, "Kids Mode: no answer on Parent mode", it) }.getOrDefault(false)
-            }
-        }
-    }
-
-    /**
-     * Kids Mode hides this game's settings from a kid (the menu's Options, the second-screen Settings tab): this process's
-     * stored copy at first, then the main process's answer ([refreshKidsSettings]), which alone knows Parent mode.
-     */
-    internal val kidsSettingsHidden: Boolean get() = kidsHidden ?: settings.kidsEnabled
-    private var kidsHidden: Boolean? = null
-    private var kidsSettingsJob: Job? = null
-
-    /** Asks the main process again (a resume, a menu opening: Parent mode or Kids Mode may have changed meanwhile). */
-    internal fun refreshKidsSettings() {
-        if (kidsSettingsJob?.isActive == true) return
-        val app = applicationContext
-        kidsSettingsJob = lifecycleScope.launch {
-            val hidden = withContext(Dispatchers.IO) {
-                runCatching { PrefsProvider.kidsSettingsHidden(app) }.onFailure { NxLog.w(TAG_LOG, "Kids Mode: no answer on game settings", it) }.getOrNull()
-            } ?: return@launch
-            if (hidden == kidsHidden || isDestroyed) return@launch
-            kidsHidden = hidden
-            withMenu { it.setKidsLocked(hidden) }
-            dual.refreshDualPanel()
-        }
-    }
-
-    /** Kids Mode is on: input here is reported to the main process for Parent mode's idle time ([kidsInputSeen]). */
-    private var kidsReportsInput = false
-    private var kidsInputAt = -1L
-
-    /** Input in the game: at most every 30 s ([kidsInputDue]) the main process hears it, so a parent playing stays Parent. */
-    private fun kidsInputSeen() {
-        if (!kidsReportsInput) return
-        val now = SystemClock.elapsedRealtime()
-        if (!kidsInputDue(kidsInputAt, now)) return
-        kidsInputAt = now
-        runCatching { sendBroadcast(Intent(this, KidsAlarmReceiver::class.java).setAction(KidsAlarms.ACTION_GAME_INPUT)) }
-    }
+    internal val kids = GameKidsMode(this, dual)
 
     private fun onKidsLock() {
         if (isDestroyed) return
@@ -1025,7 +606,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         syncMotionSensors(foreground = true)
         shortcuts.onResume()
         dual.syncDual()   // Settings → Second screen may have changed meanwhile
-        refreshKidsSettings()
+        kids.refreshKidsSettings()
     }
 
     private var topResumed = true   // the last onTopResumedActivityChanged (API 29+); below that, always the top one
@@ -1043,12 +624,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      */
     private fun focusPause() {
         if (focusPaused || quitting) return
-        if (!keepsRoomWhilePaused) {
+        if (!wireless.keepsRoomWhilePaused) {
             LibretroNetplay.dsLeaveNow()
-            dsRoom.check()   // an open menu pauses the core now that the room is gone
+            wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
         }
         focusPaused = true
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         syncKeepScreenOn()
         syncMotionSensors()
         if (menuOpen) return
@@ -1060,9 +641,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private fun focusResume() {
         if (!focusPaused) return
         focusPaused = false
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         syncMotionSensors()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rejoinSessionRoom()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
         if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
@@ -1072,7 +653,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * Stops the core for the menu or a focus pause. Netplay: native runs a session at speed 1 whatever frameSpeed says; a
      * local pause stops this device's input instead. The core stops with its rumble latched: still while held, back on release.
      */
-    private fun holdCore() {
+    override fun holdCore() {
         if (LibretroNetplay.dsInRoom()) {
             // A DS room keeps the core running (its members expect packets); the player just stops playing.
             input.releaseAllGameInput()
@@ -1115,11 +696,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /** The opening menu holds the game ([InGameMenuController.openMenu]), as [focusPause] does. */
     internal fun pauseForMenu() {
-        dsRoom.check()   // the menu opened on the watcher's last poll: a presence changed since reaches the open menu now
+        wireless.dsRoom.check()   // the menu opened on the watcher's last poll: a presence changed since reaches the open menu now
         syncKeepScreenOn()
         syncMotionSensors()
         holdCore()   // the phone mic closes under the menu too
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         lifecycleScope.launch(Dispatchers.IO) { saves.writeBatterySave(notify = true) }
     }
 
@@ -1127,9 +708,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal fun resumeAfterMenu() {
         // the menu can close under the Adjust buttons editor (the second screen's panel, netplay, a state load): it goes
         // with it, unsaved, so the game never plays on under it and a menu opened again is not drawn beneath it
-        closeSkinEdit()
+        skinEdit.closeSkinEdit()
         syncKeepScreenOn()
-        syncDsMenuCap()
+        wireless.syncDsMenuCap()
         if (focusPaused) { syncMotionSensors(); shortcuts.pushMicSource(); return }   // another app has the focus: focusResume plays on later
         syncMotionSensors()
         releaseCore()
@@ -1181,7 +762,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             while (true) { delay(CARE_TICK_MS); care.tick(running = !corePaused() && !quitting) }
         }
         // onStop left the DS room; still focus paused, focusResume goes back instead.
-        if (!focusPaused) rejoinSessionRoom()
+        if (!focusPaused) wireless.rejoinSessionRoom()
         // onStop closed the session: back in the foreground, a new one on the same game (background time is not play)
         gameTime?.let { if (!isFinishing && !quitting) { it.resume(); startGameTimeTicker(it) } }
     }
@@ -1191,8 +772,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // gone. A wireless that is only on (a game that keeps it on while played alone) still gets its resume point.
         val inRoom = launchPipeline.dsAutoRoute && DsPresence.of(LibretroNetplay.dsPresence()) == DsPresence.ROOM
         LibretroNetplay.dsLeaveNow()
-        dsRoom.check()   // an open menu pauses the core now that the room is gone
-        dsMenuCap.sync(false)
+        wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
+        wireless.dsMenuCap.sync(false)
         careTicker?.cancel(); careTicker = null
         gameTime?.pause()   // the session ends here: a kill in the background loses nothing, a return opens a new one
         gameTimeTicker?.cancel()
@@ -1207,7 +788,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             writeAuto = !quitting && !wii.endedByCore && !relaunching && !(isFinishing && failShown) && !inRoom && saveOnQuit,
             unlinkAuto = !saveOnQuit,
         )
-        if (isFinishing) { input.gcClearTriggers(); stopAchievements() }
+        if (isFinishing) { input.gcClearTriggers(); ra.stopAchievements() }
         input.onStop()   // the pen and 3DS hotkey ticks stop; onStart restarts them
         // A Presentation stays up while its activity is stopped: no second screen in the background.
         dual.onStop()
@@ -1272,10 +853,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(kidsWarn) }
-        dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
-        dsCable.close()
-        ownNetworks.stop()
+        kids.unregisterWarning()
+        wireless.dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
+        wireless.dsCable.close()
+        wireless.ownNetworks.stop()
         renderer.cancelGeometryWatch()
         res3d.cancelTick()
         rumbles.forEach { it.release() }
@@ -1292,7 +873,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         val over = isFinishing || quitting
         if (BuildConfig.TEST_HOOKS && over) debugReportStopped()
         input.gcClearTriggers()   // a latched soft press never outlives the game
-        stopAchievements()
+        ra.stopAchievements()
         inputManager?.unregisterInputDeviceListener(input.inputDeviceListener)
         dual.hidePresentation()
         launchPipeline.onDestroy()
@@ -1476,129 +1057,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             if (driverMarker.abandon()) thread(name = "gpu-marker-clear") { driverMarker.clear() }
         }
         rumbles.forEach { it.release() }
-        // A controller's A only focuses the button (Android clicks on ENTER): A, B and BACK leave ([releaseKeyListener]).
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("Back") { _, _ -> finish() }
-            .setOnKeyListener(releaseKeyListener(back = true) { dialog, _ -> dialog.dismiss(); finish() })
-            .show()
-            .also { dialog ->
-                // Android 16+ (targetSdk 36) sends Back to the dialog's callbacks, not its key listener: leave the same way.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) dialog.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-                ) { dialog.dismiss(); finish() }
-            }
+        dialogs.showFailure(title, message)
     }
 
-    /**
-     * A dialog's controller keys: A or B (and BACK with [back]) act on release, given the button (null for BACK). A
-     * release needs its press here first, so a button held from the game as the dialog opens does not act unseen.
-     */
-    private fun releaseKeyListener(back: Boolean, onRelease: (DialogInterface, NxButton?) -> Unit): DialogInterface.OnKeyListener {
-        var pressed = -1
-        return DialogInterface.OnKeyListener { dialog, keyCode, event ->
-            val button = PadKeymap.buttonFor(keyCode).takeIf { it == NxButton.A || it == NxButton.B }
-            if (button == null && !(back && keyCode == KeyEvent.KEYCODE_BACK)) return@OnKeyListener false
-            when (event.action) {
-                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) pressed = keyCode
-                KeyEvent.ACTION_UP -> if (pressed == keyCode) onRelease(dialog, button)
-            }
-            true
-        }
-    }
-
-    /** A one-button notice the launch waits on; false when it was not shown. A controller's A or B leaves ([releaseKeyListener]). */
-    suspend fun confirmNotice(message: String): Boolean {
-        if (isFinishing || isDestroyed) return false
-        val answered = CompletableDeferred<Unit>()
-        val dialog = AlertDialog.Builder(this)
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("OK") { _, _ -> answered.complete(Unit) }
-            .setOnKeyListener(releaseKeyListener(back = true) { dialog, _ -> dialog.dismiss(); answered.complete(Unit) })
-            .setOnDismissListener { answered.complete(Unit) }
-            .show()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) dialog.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-        ) { dialog.dismiss() }
-        try { answered.await() } finally { if (dialog.isShowing) dialog.dismiss() }
-        return true
-    }
-
-    /** The core's text entry open now (its box may be down, after Cancel); null: none. */
-    private var coreTextInput: GLRetroView.TextInput? = null
-    private var coreTextBox: AlertDialog? = null
-    /** The notice after the box's Cancel; -1: none up. */
-    private var coreTextNotice = -1L
-
-    /** The core's text entry opened or closed: its box comes up, or goes with it (answered elsewhere, as by Start). */
-    fun onCoreTextInput(t: GLRetroView.TextInput) {
-        coreTextInput = t.takeIf { it.open }
-        coreTextBox?.let { coreTextBox = null; it.dismiss() }
-        dropCoreTextNotice()
-        if (t.open) showCoreTextBox(t)
-    }
-
-    private fun dropCoreTextNotice() {
-        if (coreTextNotice >= 0) input.onNoticeDismiss(coreTextNotice)
-        coreTextNotice = -1L
-    }
-
-    /**
-     * The text box for the core's open entry: OK types the answer into the core ([CoreTextInput]: the account's name with
-     * nothing typed); Cancel leaves the game's keyboard open, its Start still answering, with a notice to bring the box
-     * back. A controller's A answers OK and B cancels ([releaseKeyListener]).
-     */
-    private fun showCoreTextBox(t: GLRetroView.TextInput) {
-        if (isFinishing || isDestroyed) return
-        val field = EditText(this).apply {
-            setSingleLine(true)
-            setText(t.text)
-            setSelection(text.length)
-            if (t.name.isNotEmpty()) hint = t.name
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            if (t.maxLength > 0) filters = arrayOf(InputFilter.LengthFilter(t.maxLength))
-        }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val frame = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(field) }
-        var settled = false
-        lateinit var dialog: AlertDialog
-        val answer = { ok: Boolean ->
-            if (!settled) {
-                settled = true
-                if (coreTextBox === dialog) coreTextBox = null
-                dialog.dismiss()
-                if (ok) {
-                    val keys = CoreTextInput.keys(t.text, CoreTextInput.answer(field.text.toString(), t.name, t.maxLength))
-                    retroView?.sendKeyboardKeys(keys.map { it.keycode }.toIntArray(), keys.map { it.character }.toIntArray())
-                } else {
-                    // Up until the keyboard is answered (Start in the game), the box is back, or it is closed.
-                    coreTextNotice = input.showNotice(CORE_TEXT_CANCELLED, NotificationQueue.UNTIL_CLOSED, "Type") {
-                        coreTextNotice = -1L
-                        coreTextInput?.takeIf { coreTextBox == null }?.let(::showCoreTextBox)
-                    }
-                }
-            }
-        }
-        field.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_DONE).also { if (it) answer(true) } }
-        dialog = AlertDialog.Builder(this)
-            .setTitle("Keyboard")
-            .setView(frame)
-            .setPositiveButton("OK") { _, _ -> answer(true) }
-            .setNegativeButton("Cancel") { _, _ -> answer(false) }
-            .setOnCancelListener { answer(false) }
-            .setOnKeyListener(releaseKeyListener(back = false) { _, button -> answer(button == NxButton.A) })
-            .create()
-        dialog.setCanceledOnTouchOutside(false)
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        coreTextBox = dialog
-        // The box takes key focus mid-press (a game opens its keyboard on A's press): the release would not reach the core.
-        input.releaseAllGameInput()
-        dialog.show()
-        field.requestFocus()
-    }
+    private val dialogs = GameDialogs(this, input)
 
     /** Opens the game's content and companions, SAF documents or file refs. */
     private val refs by lazy { AndroidRefs(contentResolver) }
@@ -1629,73 +1091,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun isLandscape(): Boolean = isLandscape(resources.configuration.orientation)
 
-    /**
-     * 3DS: the core's layout from the row in use (orientation, controller) and the cursor kept shown in stylus mode.
-     * A value the core has is not sent again.
-     */
-    override fun syncN3dsCore() {
-        if (!isN3ds) return
-        val screen = screenClass()
-        if (renderer.n3dsViews) {
-            // The core keeps its Default: a layout, proportion, rotation or fold is the app's to draw, at once.
-            renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screen, n3dsSkinStack())
-            renderer.n3dsProportion = n3dsProportion(screen = screen)
-            applyOptions(listOf(
-                Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(input.n3dsHotkeys.stylus)),
-                // Stylus mode steers the core's pointer with the right stick, which is the C-stick alone outside it.
-                Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(input.n3dsHotkeys.stylus)),
-            ))
-            renderer.relayoutFrontend()
-            return
-        }
-        val options = listOf(
-            Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screen, n3dsSkinStack())),
-            // Large screen halves the touch screen (portrait: fills the height left), Stacked keeps both alike: a layout
-            // change updates it too.
-            Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsProportion(screen = screen)),
-            Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(input.n3dsHotkeys.stylus)),
-            Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(input.n3dsHotkeys.stylus)),
-        ).withN3dsSplit(DualScreen.n3dsForcedOptions(dual.dualMode, n3dsSkinStack()))
-        // Half-folded pins the swap (the app's SWAP moves the screens across the hinge): the user's values are noted as it
-        // starts and put back when flat again. A second screen's split holds them meanwhile, and puts back none while
-        // half-folded ([DualScreenController.restoreN3dsScreen]).
-        val pinned = n3dsHalfFoldedPin(dual.dualMode)
-        if (pinned && !n3dsSwapPinnedHalfFolded) dual.captureN3dsSwap()
-        // Azahar reports the new frame size some frames after its layout changes (a hotkey or menu cycle, a rotation, a
-        // second screen's split or its restore): lay out again when it arrives, if the view's geometry flow has not.
-        // Large screen and Stacked share the core layout and differ only in the touch screen's proportion, so either counts.
-        // A fold or unfold moves the screens' regions at once, ahead of the new frame: the picture is held until it comes.
-        val layout = options.filter { it.key == N3dsOptions.LAYOUT || it.key == N3dsOptions.STACKED_SMALL_PROPORTION }.associate { it.key to it.value }
-        val halfFolded = n3dsSkinStack()
-        if (lastN3dsLayout != null && layout != lastN3dsLayout) renderer.watchGeometry(holdPicture = halfFolded != lastN3dsHalfFolded)
-        lastN3dsLayout = layout
-        lastN3dsHalfFolded = halfFolded
-        applyOptions(options)
-        if (!pinned && n3dsSwapPinnedHalfFolded && DualScreen.n3dsCoreOptions(dual.dualMode) == null) dual.restoreN3dsScreen()
-        n3dsSwapPinnedHalfFolded = pinned
-    }
-
-    /**
-     * Half-folded with no second screen in use pins the core's swap ([DualScreen.n3dsForcedOptions]); never under netplay,
-     * whose core options stay as the session launched them.
-     */
-    private fun n3dsHalfFoldedPin(mode: DualMode): Boolean = n3dsSkinStack() && mode == DualMode.OFF && !netplayLocks
-
-    /** The core's swap was last pinned by half-folding ([syncN3dsCore]): flat again puts the user's values back. */
-    private var n3dsSwapPinnedHalfFolded = false
-    /** The player's Swap Screen Mode (Toggle / Hold), which the app's SWAP follows under video views. */
-    private var n3dsSwapMode = "Toggle"
-
-    /**
-     * A 3DS under a pad skin cuts its screens from the Stacked frame: the core is then Stacked with equal screens
-     * ([N3dsOptions.coreLayoutFor]), whatever layout the player saved. Every layout ([PadLayoutController.applyLayout])
-     * calls [syncN3dsCore]. A second screen's split still wins ([withN3dsSplit]). Not under netplay, which keeps the
-     * player's layout (drawn whole in the skin).
-     */
-    private fun n3dsSkinStack(): Boolean = isN3ds && padLayout.skinShown && !netplayLocks
+    private val n3dsSync = N3dsCoreSync(this, input, padLayout, renderer, dual)
+    override fun syncN3dsCore() = n3dsSync.syncN3dsCore()
+    override fun onN3dsPictureSpace() = n3dsSync.onN3dsPictureSpace()
 
     /** A running session that allows no option changes ([NetplaySession.locksOptions]); a 3DS link is not one. */
-    private val netplayLocks: Boolean get() = netplayNow?.locksOptions == true
+    override val netplayLocks: Boolean get() = netplayNow?.locksOptions == true
 
     /**
      * On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from
@@ -1724,59 +1125,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override val n3dsStackPinned: Boolean get() = !netplayLocks
 
-    /**
-     * The 3DS touch screen's proportion for the row in use ([N3dsOptions.stackedSmallProportion]): Large screen in portrait
-     * fills the height left in the picture's space when it is known ([FrontendRenderer.n3dsPictureSpace]).
-     */
-    private fun n3dsProportion(landscape: Boolean = isLandscape(), screen: ScreenClass = screenClass()): String =
-        N3dsOptions.stackedSmallProportion(frontendValues, landscape, renderer.ndsControllerMode(), screen, n3dsSkinStack(), renderer.n3dsPictureSpace)
-
-    /**
-     * The 3DS was laid out flat: a Large screen in portrait whose space now gives another proportion than the core has
-     * ([FrontendRenderer.n3dsProportion]) sends it, as a layout switch ([syncN3dsCore]): the new frame is watched for and
-     * the 3D scale held until it comes. Not while a second screen's split or the half-folded pin holds the core's options,
-     * nor under netplay (no option changes mid-session).
-     */
-    override fun onN3dsPictureSpace() {
-        if (!isN3ds || netplayLocks || DualScreen.n3dsForcedOptions(dual.dualMode, n3dsSkinStack()) != null) return
-        val proportion = n3dsProportion()
-        if (proportion != renderer.n3dsProportion) NxLog.i(TAG_LOG, "3DS proportion ${renderer.n3dsProportion} -> $proportion " +
-            "(layout ${N3dsOptions.appLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass())}, ${screenClass()}, space ${renderer.n3dsPictureSpace})")
-        if (renderer.n3dsViews) {
-            if (proportion != renderer.n3dsProportion) { renderer.n3dsProportion = proportion; renderer.relayoutFrontend() }
-            return
-        }
-        if (proportion == renderer.n3dsProportion) return
-        lastN3dsLayout = lastN3dsLayout?.plus(N3dsOptions.STACKED_SMALL_PROPORTION to proportion)
-        renderer.watchGeometry(why = "3DS Large screen proportion $proportion sent")
-        applyOptions(listOf(Variable(N3dsOptions.STACKED_SMALL_PROPORTION, proportion)))
-    }
-
-    /**
-     * Local Wireless switched in the game: the new mode reaches the core on its next frame; off also leaves the room at
-     * once, so the menu and locks follow now.
-     */
-    private fun switchLocalWireless(values: Map<String, String>) {
-        val on = if (isNds) NdsOptions.localWireless(values) else N3dsOptions.localWireless(values)
-        val vars = launchPipeline.localWirelessSwitched(on)
-        if (vars.isEmpty()) return
-        if (!on) {
-            LibretroNetplay.dsLeaveNow()
-            dsRoom.check()
-        }
-        retroView?.let { view ->
-            view.queueEvent { runCatching { view.updateVariables(*vars.map { (k, v) -> Variable(k, v) }.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "switching local wireless failed", it) } }
-        }
-        // Directly: the menu holds frames, so an off and on there (or Disconnect then on) reach the core as no change.
-        if (on) LibretroNetplay.dsRejoin()
-        NxLog.i(TAG_LOG, "local wireless switched ${if (on) "on" else "off"}")
-    }
-
-    /** The core layout and touch-screen proportion last sent for the 3DS ([syncN3dsCore]); null before the first. */
-    private var lastN3dsLayout: Map<String?, String?>? = null
-    /** Whether that layout was the half-folded one: a change between the two holds the picture for the new frame. */
-    private var lastN3dsHalfFolded = false
-
     /** The intent's tag (onCreate lays out before the launch sets [gameTag]); [gameTag] only without one. */
     override fun layoutTag(): String = intentTag ?: gameTag
 
@@ -1799,7 +1147,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         val oldBottomScreen = frontendValues[BottomScreenOptions.KEY]
         val oldMicButton = AudioOptions.micButtonShown(frontendValues)
-        val oldLocalWireless = localWirelessKey?.let { frontendValues[it] }
+        val oldLocalWireless = wireless.localWirelessKey?.let { frontendValues[it] }
         val res3dKeys = res3d.console?.keys.orEmpty()
         val old3d = res3dKeys.map { frontendValues[it] }
         frontendValues = values
@@ -1810,7 +1158,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // Audio → Mic button (the menu or the Mic tile, live): the pad's row and the mic follow.
         if (AudioOptions.micButtonShown(values) != oldMicButton) shortcuts.onMicButtonChanged()
         // Multiplayer → Local Wireless (the menu, live).
-        if (localWirelessKey?.let { values[it] } != oldLocalWireless) switchLocalWireless(values)
+        if (wireless.localWirelessKey?.let { values[it] } != oldLocalWireless) wireless.switchLocalWireless(values)
         val segaSetting = values[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         // In a session the pad is the session's (both phones agreed it): a Controller Type change waits for the next launch.
         if (segaSetting != oldSegaSetting && PadMap.isSegaPadTag(gameTag) && netplayNow == null) applySegaPad(segaSetting)
@@ -1971,102 +1319,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         view.queueEvent { runCatching { view.updateVariables(*vars.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "setting options failed", it) } }
     }
 
-    private suspend fun readDolphinBuiltIn(): String? = withContext(Dispatchers.IO) {
-        val file = File(dolphinBuiltInPath ?: return@withContext null)
-        if (file.isFile) runCatching { file.readText() }.onFailure { NxLog.w(TAG_LOG, "cannot read Dolphin's cheats", it) }.getOrNull() else null
-    }
-
-    /** First launch of a Wii/GameCube game: Dolphin has written its built-in list by the first frame, so combine again. */
-    private suspend fun refreshDolphinCheats() {
-        val player = dolphinPlayerCheats ?: return
-        val builtIn = readDolphinBuiltIn() ?: return
-        dolphinPlayerCheats = null
-        cheatSet = DolphinCheats.refresh(builtIn, player, cheatSet.enabledKeys(), dolphinSavedCheats)
-        publishCheats()
-    }
-
-    private fun publishCheats() {
-        withMenu { it.setCheats(cheatSet.entries, cheatsFolder, cheatSet.expected) }
-        dual.refreshDualPanel()
-    }
-
-    /**
-     * PS2: the enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls).
-     * Dolphin: every listed patch's wanted state (so a default-on one can be switched off), never a reset, which would
-     * drop the player's cheats; before the list, the enabled names. The PS2 reset clears the core's whole list: safe
-     * because the PS2 core takes no code cheats (its descriptor's cheats = false), so applyCheats never resets it after
-     * this.
-     */
-    fun applyPatches(view: GLRetroView) {
-        if (isDolphin) {
-            val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
-            view.queueEvent {
-                runCatching {
-                    states.forEachIndexed { i, (name, on) -> view.setCheat(i, on, Ps2Patches.code(name), useEmulationThread = false) }
-                }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
-            }
-            return
-        }
-        val codes = patchSet.codes()
-        view.queueEvent {
-            runCatching {
-                LibretroDroid.resetCheat()
-                codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
-            }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
-        }
-    }
-
-    internal suspend fun refreshPatchList() {
-        val path = patchListPath ?: return
-        patchListReads.withLock { readPatchList(path) }
-    }
-
-    private suspend fun readPatchList(path: String) {
-        val text = withContext(Dispatchers.IO) { runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull() }
-        if (text == null || text == patchListText) return
-        val list = Ps2Patches.parseList(text) ?: return
-        patchListText = text
-        val before = patchSet
-        patchSet = patchSet.withList(list)
-        publishPatches()
-        if (!gameReady) return
-        val resend = if (isDolphin) DolphinPatches.resendAfterList(patchSet) else Ps2PatchSet.resendAfterList(before, patchSet)
-        if (resend) retroView?.let(::applyPatches)
-    }
-
-    private fun publishPatches() {
-        withMenu { it.setPatches(patchSet) }
-        dual.refreshDualPanel()
-    }
-
-    internal fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
-        val code = Ps2Patches.code(name)
-        view.queueEvent {
-            runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
-        }
-    }
-
     override fun onStateLoaded() {
-        if (patchesSupported) retroView?.let(::applyPatches)
-    }
-
-    /**
-     * Sends the enabled cheats to the core on the emulation thread in one job: a reset, then only the enabled
-     * ones with contiguous indices (PCSX-ReARMed treats the index as a slot and skips a cheat behind a gap,
-     * libretro issue #116), and the enabled RAM patches, which replace the last set. Caught so a JNI failure never kills
-     * the GL thread.
-     */
-    internal fun applyCheats(view: GLRetroView) {
-        val codes = cheatSet.enabledCodes()
-        // RetroArch RAM patches: the native side writes them before every frame, never in a netplay or link session.
-        val patches = cheatSet.enabledPatches().flatMap { it.packed().asList() }.toIntArray()
-        view.queueEvent {
-            runCatching {
-                LibretroDroid.resetCheat()
-                codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
-                LibretroDroid.setMemoryCheats(patches)
-            }.onFailure { NxLog.w(TAG_LOG, "applying cheats failed", it) }
-        }
+        if (cheats.patchesSupported) retroView?.let(cheats::applyPatches)
     }
 
     /**
@@ -2077,7 +1331,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
         quitting = true
         val chosenAt = SystemClock.elapsedRealtime()
-        syncDsMenuCap()   // the cap must not leave the room mid-quit
+        wireless.syncDsMenuCap()   // the cap must not leave the room mid-quit
         markClosing()
         GameHeartbeat.start(this)   // the menu may be waiting for this process to end: its saves can take a while
         rumbles.forEach { it.release() }
@@ -2087,9 +1341,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         input.gcClearTriggers()   // a latched soft press never outlives the game
         // Detached now: its events stop reaching the screen (no toast during the quit). Its native unload takes the core's
         // lock, so it waits off the main thread for the quit's read of the core.
-        val ach = achievements
+        val ach = ra.achievements
         ach?.detach()
-        achievements = null
+        ra.achievements = null
         if (view == null || !gameReady) { ach?.stop(); finish(); return }   // not running yet: no save to write
         // No auto state (Quit without resume, the Kids Mode lock): the resume point stays, the battery save is written.
         if (!autoState) { saves.writeOnQuit(view, chosen, false, release = { live -> ach?.stop(native = live) }, finish = ::finish); return }
@@ -2115,25 +1369,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     // ------------------------------------------------------------------ netplay
 
-    /**
-     * The launch's link state (Local Wireless, the Wi-Fi addresses, the route) lives in the pipeline. A DS or 3DS game that
-     * falls back to the automatic route leaves its room now: Azahar reads the new mode only on its next frame, which an
-     * open menu holds back, and until then its session would still count as in a room for the menu, states and locks
-     * ([rejoinSessionRoom] keeps it out meanwhile). The check lands the presence at once, and the cable watcher a launch
-     * on that route starts (once) starts here. A PSP game is not taken out here: the runner takes it out of ad hoc on
-     * the variables sent, and its presence going out and back in tells the watcher when the game's wireless is on.
-     */
-    override fun leaveLinkSession(kind: NetplayLinkKind): Map<String, String> {
-        val left = launchPipeline.leaveLinkSession(kind)
-        if (kind != NetplayLinkKind.PSPLINK && launchPipeline.dsAutoRoute) {
-            localWirelessShownOff()
-            LibretroNetplay.dsLeaveNow()
-            dsRoom.check()
-            if (launchPipeline.dsCableAuto) dsCable.watch(launchPipeline.dsCableWithGame)
-        }
-        if (kind == NetplayLinkKind.PSPLINK && launchPipeline.dsCableAuto) dsCable.watch(launchPipeline.dsCableWithGame)
-        return left
-    }
+    override fun putFrontendValue(key: String, value: String) { frontendValues = frontendValues + (key to value) }
+    override fun addForcedOptions(keys: Set<String>) { graphicsForcedOptions = graphicsForcedOptions + keys }
+    override fun leaveLinkSession(kind: NetplayLinkKind): Map<String, String> = wireless.leaveLinkSession(kind)
 
     /**
      * netplay link: the session ended (the other player left, it dropped, or this player left). Each player ran their own game on their own
@@ -2148,10 +1386,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         shortcuts.onSessionEnded()
         if (canSaveStates) saves.openLocal(dataRoot, paths) { slot -> withMenu { it.showSlot(slot - 1) } }
         localCheats?.let { load ->
-            val job = load().also { cheatsLoad = it }
+            val job = load().also { cheats.cheatsLoad = it }
             lifecycleScope.launch {
                 job.join()
-                if (!quitting && cheatSet.hasEnabled()) retroView?.let(::applyCheats)
+                if (!quitting && cheats.cheatSet.hasEnabled()) retroView?.let(cheats::applyCheats)
             }
         }
         dual.refreshDiscs()
@@ -2160,247 +1398,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (res3d.applies()) res3d.offer(sizeChange = false)
     }
 
-    // ------------------------------------------------------------------ achievements
-
-    /**
-     * Before the view exists: an RA console, signed in and enabled, gets a bridge and a background hash. An archive's
-     * unpacked [inner] ROM is what is hashed, and its name refines the console.
-     */
-    private fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) {
-        if (!settings.raEnabled || settings.raToken == null) return
-        val consoleId = RaConsoles.consoleId(tag, inner?.name ?: romFileName) ?: return
-        val controller = AchievementsService.controller(this, settings, AndroidLibraryIndexStore(this))
-        val hasher = AndroidRaHasher(this, AndroidRomsSources.of(this))
-        val folder = intent.getStringExtra(EXTRA_FOLDER_URI) ?: ""
-        val pointer = intent.getStringExtra(EXTRA_GAME_PATH)?.let(GamePath::split)?.let { ref ->
-            RaGamePointer(tag, ref.sourceId, ref.relativeDir, ref.fileName, intentTitle ?: ref.fileName)
-        }
-        // The launch's place in hashes.json; always completed (null on a failure) so the bridge's await never hangs.
-        val launch = CompletableDeferred<RaLaunchFingerprint?>()
-        val hashJob = lifecycleScope.async(Dispatchers.IO) {
-            try {
-                val ref = content.value
-                // The shared per-folder hashes.json, so a game is hashed once while its file is unchanged (a disc takes a while).
-                val target = pointer?.let {
-                    RaLaunchTarget(it, hasher.stamp(ref), consoleId, RaFingerprintKeys.storable(tag, romFileName, consoleId, unpacked = inner != null))
-                }
-                var computed = false
-                val (h, l) = RaLaunchHash.of(controller.fingerprints, target) {
-                    computed = true
-                    if (inner != null) hasher.hashUnpacked(tag, inner) else hasher.hash(tag, ref, romFileName, folder)
-                }
-                launch.complete(l)
-                NxLog.i(TAG_LOG, if (!computed) "RA hash: cached" else if (h == null) "RA hash: unidentified" else "RA hash: computed")
-                h
-            } finally {
-                launch.complete(null)   // no-op once completed above
-            }
-        }
-        achievements = AchievementsBridge(controller, settings, lifecycleScope).also { it.prepare(consoleId, hashJob, pointer, launch) }
-        if (settings.raUnlockSound) unlockMoments.prepare()
-    }
-
-    /** Idempotent; onDestroy and a finishing onStop both reach it (a quit detaches it itself: quitWithAutoState). */
-    private fun stopAchievements() {
-        achievements?.stop()
-        achievements = null
-        unlockMoments.release()
-    }
-
-    /** The panel's Achievements tab: hidden without a session, "Not recognised" while there is no set. */
-    internal fun applyAchievements(model: InGameMenuModel) {
-        val b = achievements?.takeIf { it.available } ?: return model.setAchievementsAvailable(false)
-        val summary = b.summary()
-        model.setAchievements(if (summary != null) b.list() else null, summary, settings.raSortOrder, b.muted, b.badges)
-    }
-
-    private fun refreshMenuAchievements() {
-        withMenu { applyAchievements(it) }
-        dual.refreshDualPanel()
-    }
-
-    internal fun toggleMute(id: Int) {
-        val b = achievements ?: return
-        lifecycleScope.launch {
-            runCatching { b.toggleMute(id) }.onFailure { NxLog.w(TAG_LOG, "mute toggle failed", it) }
-            refreshMenuAchievements()
-        }
-    }
-
-    /** An unlock's chime and screenshot, each by its own setting (never tied to the toast's). Main thread. */
-    private fun onUnlockMoment(a: RaAchievement) {
-        if (settings.raUnlockSound) unlockMoments.play()
-        if (!settings.raUnlockScreenshot) return
-        val game = intentTitle ?: "Game"
-        // The game's picture alone, at its own size: the toast is drawn over the view, never in its surface.
-        saves.captureThumbnail(fullSize = true) { picture ->
-            picture ?: return@captureThumbnail
-            lifecycleScope.launch(Dispatchers.IO) {
-                try { unlockMoments.save(picture, game, a.title) } finally { picture.recycle() }
-            }
-        }
-    }
-
-    private fun onAchievementEvent(e: RaEvent) {
-        val b = achievements ?: return
-        val now = SystemClock.elapsedRealtime()
-        val toastMs = settings.raNotificationSeconds * 1000L
-        fun badge(a: RaAchievement) = RaBadgeFolders.fileName(a.badge, locked = false)?.let(b.badges::get)
-        fun notice(text: String) { notifications.push(text, null, toastMs, now) }
-        // Off: only the session notices (loaded, unknown, sign-in, offline, first-time setup, synced) still show.
-        val shown = settings.raShowNotifications
-        when (e) {
-            is RaEvent.Unlocked -> {
-                if (shown) notifications.push("Achievement Unlocked\n${e.a.title}", badge(e.a), toastMs, now)
-                onUnlockMoment(e.a)
-            }
-            is RaEvent.Progress -> if (shown) notifications.progress(e.a.title, e.a.progress ?: "", badge(e.a), settings.raProgressSeconds * 1000L, now)
-            RaEvent.ProgressHide -> notifications.hideProgress()
-            RaEvent.Mastered -> if (shown) notice("Game Mastered!")
-            is RaEvent.ServerError -> if (shown) notice("RA server error: ${e.message}")
-            RaEvent.Disconnected -> if (shown) notice("RetroAchievements: connection lost")
-            RaEvent.Reconnected -> if (shown) notice("RetroAchievements: reconnected")
-            is RaEvent.GameLoaded -> notice("${e.title} · ${e.unlocked}/${e.total} achievements")
-            is RaEvent.GameUnknown -> notice(RaNotices.unknownGame(intent.getStringExtra(EXTRA_FILE_NAME), e.hashUnknown))
-            is RaEvent.LoginFailed -> notice("RetroAchievements sign-in failed")
-            RaEvent.SessionOffline -> notice("RetroAchievements: offline")
-            RaEvent.SessionDisabled -> notice("RetroAchievements needs a network connection for first-time setup")
-            is RaEvent.Synced -> notice("${e.count} offline achievement${if (e.count == 1) "" else "s"} synced")
-            RaEvent.BadgesReady -> Unit
-        }
-        // The session changed what the menu shows (row, summary, the set): refresh it if it is open.
-        when (e) {
-            is RaEvent.GameLoaded, is RaEvent.GameUnknown, is RaEvent.LoginFailed, RaEvent.SessionDisabled, RaEvent.SessionOffline,
-            is RaEvent.Unlocked, is RaEvent.Synced, RaEvent.BadgesReady -> refreshMenuAchievements()
-            else -> Unit
-        }
-        publishNotifications()
-    }
-
-    /**
-     * Kids Mode's 10-minute warning from the main process ([com.nxredux.mobile.kids.AndroidKids.warn]), an ordered
-     * broadcast: only while this screen is resumed (in front) is it the overlay's toast, answered [KIDS_WARN_SHOWN];
-     * otherwise the main process posts a notification.
-     */
-    private val kidsWarn = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-            resultCode = KIDS_WARN_SHOWN
-            notifications.push(KIDS_WARNING, null, KIDS_WARNING_MS, SystemClock.elapsedRealtime())
-            publishNotifications()
-        }
-    }
-
-    private val coreToasts = CoreMessageToasts()
-
-    /**
-     * A core's on-screen message as the in-game toast, when [CoreMessageToasts] lets it through; the game's own news
-     * also on the picture when that is on the second display ([CoreMessages.alsoOnPicture]), where the player looks.
-     */
-    fun showCoreMessage(m: GLRetroView.CoreMessage) {
-        gameNetplay.lastCoreText = m.text.trim()
-        val t = coreToasts.show(notifications, gameCoreId, m.text, m.durationMs, m.status, SystemClock.elapsedRealtime(), menuOpen) ?: return
-        publishNotifications()
-        if (CoreMessages.alsoOnPicture(gameCoreId) && dual.pictureOnSecond()) dual.pictureToast(t.text)
-    }
-
-    /** Publishes the queue and keeps a 250 ms expiry tick running while anything is shown. */
-    override fun publishNotifications() {
-        notificationState.value = notifications.toasts to notifications.pill
-        if (tickJob?.isActive == true) return
-        tickJob = lifecycleScope.launch {
-            while (notifications.toasts.isNotEmpty() || notifications.pill != null) {
-                delay(250)
-                if (notifications.tick(SystemClock.elapsedRealtime())) notificationState.value = notifications.toasts to notifications.pill
-            }
-        }
-    }
-
-    /** Display-only overlay over the game area (portrait: above the pad band while it is shown), below the menu; takes no input. */
-    private fun ensureNotificationsView() {
-        if (notificationsView != null) return
-        val view = ComposeView(this).apply {
-            isClickable = false
-            isFocusable = false
-            setContent {
-                val config = LocalConfiguration.current
-                // the Accent setting, as the in-game menu has it: a toast's primary button is drawn in it
-                NxTheme(remember { nxColorsFor(settings.accent, settings.secondaryAccent) }) {
-                    val (toasts, pill) = notificationState.value
-                    // The overlay starts at the screen top (under a portrait cutout). In portrait with the pad band shown
-                    // it ends above the band, not at the bottom edge, so the bottom is not inset; otherwise (landscape, or
-                    // the band dropped for a controller) it reaches the bottom edge and every side is inset.
-                    val band = config.orientation == Configuration.ORIENTATION_PORTRAIT && padLayout.portraitBandPx() > 0
-                    val sides = if (band) WindowInsetsSides.Horizontal + WindowInsetsSides.Top
-                        else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-                    // Over a pad (bare buttons or a skin, whose shoulders or shell hold the corners) the pill and the
-                    // toasts go top-centre below any cutout, the toasts under the pill: never down on a DS / 3DS touch
-                    // screen or over the pad. Elsewhere the corners.
-                    val overPad = padLayout.overlayPadShown.value || padLayout.skinShownState.value
-                    val picture = renderer.pictureBox.value
-                    val onPicture = overPad && picture != null && config.orientation == Configuration.ORIENTATION_PORTRAIT
-                    val placement = nxNotificationPlacement(overPad, onPicture)
-                    // Kept off the top corners ([nxTopCentreMaxWidth]) from the cutout inset and this view's size.
-                    val density = LocalDensity.current
-                    val dir = LocalLayoutDirection.current
-                    val cutout = WindowInsets.displayCutout
-                    val inset = with(density) {
-                        symmetricCutoutInset(cutout.getLeft(density, dir).toFloat(), cutout.getRight(density, dir).toFloat()).toDp().value
-                    }
-                    var origin by remember { mutableStateOf(IntOffset.Zero) }   // this view's top-left in the window
-                    // Its constraints are this view's own size: in landscape the root's.
-                    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow().round() }) {
-                        // the landscape pad's system rows only; in portrait the whole width (less the margins)
-                        val maxW = if (onPicture) androidx.compose.ui.unit.Dp.Infinity else nxTopCentreMaxWidth(maxWidth.value, maxHeight.value, inset).dp
-                        val underPicture = if (onPicture) with(density) { (constraints.maxHeight - (picture.bottom - origin.y)).coerceAtLeast(0).toDp() } else 0.dp
-                        NxNotifications(
-                            toasts, pill, modifier = Modifier.padding(bottom = underPicture),
-                            safeSides = if (underPicture > 0.dp) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else sides,
-                            placement = placement, topCentreMaxWidth = maxW, onAction = input::onNoticeAction, onDismiss = input::onNoticeDismiss,
-                        )
-                        // Top-right of the picture ([pictureIndicatorAnchor]); not under the menu. This view sits over
-                        // the pad skin, so a skin's shell never covers them. The speed indicator and a Cable Link
-                        // session's delay share the corner: shortcuts do nothing in a session, so never both.
-                        val kind = speed.indicator.value
-                        val delay = gameNetplay.delayShown.value
-                        val pic = renderer.pictureBox.value
-                        if ((kind != null || delay != null) && pic != null && !menuOpenState.value) {
-                            val (right, top) = pictureIndicatorAnchor(
-                                pic.right - origin.x, pic.top - origin.y, constraints.maxWidth,
-                                cutout.getRight(density, dir), cutout.getTop(density), with(density) { 8.dp.roundToPx() },
-                            )
-                            val atAnchor = Modifier.layout { m, c ->
-                                val p = m.measure(c)
-                                layout(0, 0) { p.place(right - p.width, top) }
-                            }
-                            if (kind != null) NxSpeedIndicator(kind, atAnchor)
-                            else if (delay != null) NxDelayIndicator(NetplayText.inputDelay(delay), atAnchor)
-                        }
-                    }
-                }
-            }
-        }
-        notificationsView = view
-        findViewById<FrameLayout>(R.id.root).addView(view, menu.menuLayoutParams(resources.configuration.orientation))
-    }
-
-    /**
-     * Shows [msg] briefly: the in-game notice over the game, or Android's toast where that would not be seen
-     * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
-     */
-    override fun toast(msg: String): android.widget.Toast? {
-        if (noticeInGame(overlayUp = notificationsView != null, shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), menuOpen = menuOpen, leaving = quitting || isFinishing)) {
-            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
-            publishNotifications()
-            return null
-        }
-        return android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
-    }
-
     // ------------------------------------------------------------------ the controllers' host
 
     override val activity: ComponentActivity get() = this
-    internal fun screenClass(): ScreenClass = windowShape().screenClass
+    override fun screenClass(): ScreenClass = windowShape().screenClass
 
     // The second display's state, owned by [dual]: read by the layout and picture code.
     override val dualMode: DualMode get() = dual.dualMode
@@ -2410,7 +1411,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun secondWholeFrame(g: FloatArray): com.nxredux.mobile.options.PxRect? = dual.secondWholeFrame(g)
     override fun secondRegions(g: FloatArray, ds: List<NdsRegion>?): List<ScreenRegion> = dual.secondRegions(g, ds)
     internal fun onN3dsSwapPressed(down: Boolean): Boolean =
-        dual.onN3dsSwapPressed(down) || renderer.onSkinN3dsSwap(down) || renderer.onN3dsViewsSwap(down, n3dsSwapMode)
+        dual.onN3dsSwapPressed(down) || renderer.onSkinN3dsSwap(down) || renderer.onN3dsViewsSwap(down, n3dsSync.n3dsSwapMode)
     override fun mainPanelCoversWindow(): Boolean = dual.mainPanelCoversWindow()
     override fun mainShowsNoPicture(): Boolean = dual.mainShowsNoPicture()
     /** A NAOMI / Atomiswave set (flycast's set table, the launcher's rule): read once, the table only for a DC archive. */
@@ -2429,7 +1430,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     // The in-game menu's view, input and layout, owned by [menu].
     override val menuView: ComposeView? get() = menu.menuView
     override fun menuLayoutParams(orientation: Int, overPanel: Boolean, glass: Boolean): FrameLayout.LayoutParams = menu.menuLayoutParams(orientation, overPanel, glass)
-    internal fun backPressed() = if (skinEditView != null) skinEditBack() else menu.backPressed()
+    internal fun backPressed() = if (skinEdit.shown) skinEdit.skinEditBack() else menu.backPressed()
 
     override val padShortcuts: Map<TouchSlot, TouchShortcut> get() = shortcuts.padShortcuts
 
@@ -2469,85 +1470,16 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             runCatching { view.reset() }.onFailure { NxLog.w(TAG_LOG, "reset failed", it) }
             // A reset console leaves its room as a real one would; on the automatic route it looks for rooms again
             // (only switching Local Wireless on would bring it back otherwise).
-            withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && localWirelessShownOn()) LibretroNetplay.dsRejoin() }
+            withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && wireless.localWirelessShownOn()) LibretroNetplay.dsRejoin() }
         }
-        if (patchesSupported) {
-            patchSet = patchSet.afterReset()
-            publishPatches()
-            applyPatches(view)
+        if (cheats.patchesSupported) {
+            cheats.patchSet = cheats.patchSet.afterReset()
+            cheats.publishPatches()
+            cheats.applyPatches(view)
         }
     }
 
-    /** The Adjust buttons editor over the paused game ([adjustButtons]) and its state; null while it isn't up. */
-    private var skinEditView: ComposeView? = null
-    private var skinEditState: SkinEditorState? = null
-
-    /**
-     * The menu's Adjust buttons: the paused frame grabbed, then the skin layout editor for the layout being played over
-     * everything, the menu hidden under it. The game stays paused; Save and Cancel both come back to the menu as it was.
-     */
-    internal fun adjustButtons() {
-        if (!menuOpen || quitting || skinEditView != null) return
-        val edit = padLayout.skinEdit() ?: run { toast("No button layout fits this screen"); return }
-        saves.captureThumbnail(fullSize = true) { frame -> showSkinEdit(edit, frame) }
-    }
-
-    /** The editor for [edit], [frame] behind it (black without one); only over the open menu (it closes with it). */
-    private fun showSkinEdit(edit: PadLayoutController.SkinEdit, frame: Bitmap?) {
-        if (!menuOpen || quitting || skinEditView != null) { frame?.recycle(); return }
-        val root = findViewById<FrameLayout>(R.id.root)
-        // the layout drawn now: the bare buttons are the overlay's, edited apart from the skin's
-        val state = SkinLayoutEdit.state(settings, edit.consoleId, edit.placement, edit.w, edit.h, overlay = edit.bare, minTouchPx = resources.displayMetrics.density * MIN_TOUCH_DP, useStick = edit.useStick)
-        val colors = nxColorsFor(settings.accent, settings.secondaryAccent)
-        val title = CoreRegistry.consoles.firstOrNull { it.id == edit.consoleId }?.displayName ?: "Adjust buttons"
-        val picture = edit.picture.asImageBitmap()
-        val parts = edit.parts?.asImageBitmap()
-        val backdrop = frame?.asImageBitmap()
-        menu.menuRouter.releaseAll()
-        val view = ComposeView(this).apply {
-            setContent {
-                NxTheme(colors = colors) {
-                    BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-                        // a new window size (a turn, a fold) is another layout: the edit ends unsaved
-                        if (constraints.maxWidth != edit.w || constraints.maxHeight != edit.h) {
-                            androidx.compose.runtime.LaunchedEffect(Unit) { closeSkinEdit() }
-                            return@BoxWithConstraints
-                        }
-                        SkinLayoutEditor(
-                            state, picture, parts, edit.bare, backdrop, title,
-                            onSave = { saved ->
-                                SkinLayoutEdit.save(settings, edit.consoleId, edit.placement.spec.id, saved)
-                                closeSkinEdit()
-                                relayoutPad()
-                            },
-                            onClose = ::closeSkinEdit,
-                        )
-                    }
-                }
-            }
-        }
-        skinEditView = view
-        skinEditState = state
-        menu.menuView?.visibility = View.INVISIBLE
-        // last: over the game, the pad, the menu and the notifications
-        root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-    }
-
-    /** The editor goes (saved or not) and the menu shows again as it was (none when the menu closed: [resumeAfterMenu]). */
-    private fun closeSkinEdit() {
-        val view = skinEditView ?: return
-        skinEditView = null
-        skinEditState = null
-        val root = findViewById<FrameLayout>(R.id.root)
-        root.post { root.removeView(view) }   // not from inside its own touch or composition
-        menu.menuView?.visibility = View.VISIBLE
-    }
-
-    /** Back or B over the editor: while "Discard changes?" shows they keep editing; else a cancel (asking first when changed). */
-    private fun skinEditBack() {
-        val e = skinEditState ?: return closeSkinEdit()
-        if (e.confirmDiscard) e.keepEditing() else if (e.requestCancel()) closeSkinEdit()
-    }
+    internal val skinEdit = SkinEditOverlay(this, padLayout, menu, saves)
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
 
@@ -2556,7 +1488,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.
      */
     private fun openMenuPage(block: (InGameMenuModel) -> Unit) {
-        if (quitting || !gameReady || dsWireless || kidsSettingsHidden) return
+        if (quitting || !gameReady || wireless.dsWireless || kids.kidsSettingsHidden) return
         if (!menuOpen) menu.toggleMenu()
         withMenu(block)
     }
@@ -2600,30 +1532,30 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")   // raw: the key as it came, before SystemButtonKeys.translate
     override fun dispatchKeyEvent(raw: KeyEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
         val event = SystemButtonKeys.translate(this, raw)   // a bound SELECT / START / MENU button as its role, first
         val code = event.keyCode
         // The Adjust buttons editor is touch-driven: Back / B leave it, every other key waits (the menu under it and the
         // paused game get none).
-        if (skinEditView != null) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B)) skinEditBack()
+        if (skinEdit.shown) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B)) skinEdit.skinEditBack()
             return true
         }
         return super.dispatchKeyEvent(event)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
         return super.dispatchTouchEvent(event)
     }
 
     /** Sticks go nowhere under the Adjust buttons editor. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        kidsInputSeen()
+        kids.kidsInputSeen()
         care.input()
-        return skinEditView != null || super.dispatchGenericMotionEvent(event)
+        return skinEdit.shown || super.dispatchGenericMotionEvent(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent?): Boolean = input.onGenericMotionEvent(event)
@@ -2648,6 +1580,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override val shortcuts get() = game.shortcuts
         override val saves get() = game.saves
         override val wii get() = game.wii
+        override val cheats get() = game.cheats
+        override val n3dsSync get() = game.n3dsSync
         override val wiiuMotion get() = game.wiiuMotion
         override val res3d get() = game.res3d
         override val gameNetplay get() = game.gameNetplay
@@ -2672,7 +1606,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
         override var usingData by game::usingData
         override var dataRoot by game::dataRoot
-        override var privateRoot by game::privateRoot
         override var overlayRoots by game::overlayRoots
         override var shaderRoots by game::shaderRoots
         override var paths by game::paths
@@ -2686,20 +1619,17 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var buttonMap by game::buttonMap
         override var segaPad by game::segaPad
         override var segaHeader by game::segaHeader
-        override var launchedSegaSetting by game::launchedSegaSetting
         override var n3dsTitle by game::n3dsTitle
         override var n3dsNew by game::n3dsNew
-        override var n3dsSwapMode by game::n3dsSwapMode
-        override var n3dsSwapPinnedHalfFolded by game::n3dsSwapPinnedHalfFolded
         override var ndsRenderMode by game::ndsRenderMode
         override var ndsFellBack by game::ndsFellBack
-        override var launchedOnVulkan by game::launchedOnVulkan
         override var launchedDriver by game::launchedDriver
-        override var launchedAutoForDriver by game::launchedAutoForDriver
-        override var launchEnv by game::launchEnv
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
-        override var downloadPlayLayout by game::downloadPlayLayout
+        // Read at each use, not bound here: this is built before [wireless].
+        override var downloadPlayLayout: Map<String, String>?
+            get() = game.wireless.downloadPlayLayout
+            set(value) { game.wireless.downloadPlayLayout = value }
         override var configStore by game::configStore
         override var configSource by game::configSource
         override var lockedOptions by game::lockedOptions
@@ -2709,17 +1639,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var forcedOptions by game::forcedOptions
         override var hiddenValues by game::hiddenValues
         override var descriptorDefaults by game::descriptorDefaults
-        override var cheatsSupported by game::cheatsSupported
-        override var cheatsFolder by game::cheatsFolder
-        override var cheatSet by game::cheatSet
-        override var cheatsLoad by game::cheatsLoad
-        override var pendingCheatsLoad by game::pendingCheatsLoad
-        override var dolphinPlayerCheats by game::dolphinPlayerCheats
-        override var dolphinSavedCheats by game::dolphinSavedCheats
-        override var dolphinBuiltInPath by game::dolphinBuiltInPath
-        override var patchesSupported by game::patchesSupported
-        override var patchSet by game::patchSet
-        override var patchListPath by game::patchListPath
 
         override fun onViewCreated(view: GLRetroView) { game.retroView = view }
         override fun onGameReady() { game.gameReady = true }
@@ -2735,7 +1654,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
 
         override fun fail(message: String, title: String) = game.fail(message, title)
-        override suspend fun confirmNotice(message: String) = game.confirmNotice(message)
+        override suspend fun confirmNotice(message: String) = game.dialogs.confirmNotice(message)
         override fun relaunchOnGles(record: Boolean, notice: String) = game.relaunchOnGles(record, notice)
         override fun relaunchOnSystemDriver() = game.relaunchOnSystemDriver()
         override fun clearDriverMarkerLater() = game.clearDriverMarkerLater()
@@ -2745,30 +1664,21 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun toast(msg: String) = game.toast(msg)
         override fun isLandscape() = game.isLandscape()
         override fun screenClass() = game.screenClass()
-        override fun n3dsSkinStack() = game.n3dsSkinStack()
-        override fun n3dsHalfFoldedPin(mode: DualMode) = game.n3dsHalfFoldedPin(mode)
-        override fun n3dsProportion() = game.n3dsProportion()
         override fun relayoutPad() = game.relayoutPad()
         override fun dropPadProfile() = game.dropPadProfile()
         override fun applyFrontend(values: Map<String, String>) = game.applyFrontend(values)
         override fun sendSegaPad(setting: String) = game.sendSegaPad(setting)
         override fun offerLayoutTip() = game.offerLayoutTip()
-        override fun ensureNotificationsView() = game.ensureNotificationsView()
+        override fun ensureNotificationsView() = game.notices.ensureNotificationsView()
         override fun publishMenuFrontend() = game.publishMenuFrontend()
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)
-        override fun publishCheats() = game.publishCheats()
-        override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
-        override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
-        override suspend fun refreshPatchList() = game.refreshPatchList()
-        override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
-        override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()
         override fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) =
-            game.prepareAchievements(tag, romFileName, content, inner)
-        override fun onAchievementEvent(e: RaEvent) = game.onAchievementEvent(e)
-        override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.showCoreMessage(m)
-        override fun onCoreTextInput(t: GLRetroView.TextInput) = game.onCoreTextInput(t)
+            game.ra.prepareAchievements(tag, romFileName, content, inner)
+        override fun onAchievementEvent(e: RaEvent) = game.ra.onAchievementEvent(e)
+        override fun showCoreMessage(m: GLRetroView.CoreMessage) = game.notices.showCoreMessage(m)
+        override fun onCoreTextInput(t: GLRetroView.TextInput) = game.dialogs.onCoreTextInput(t)
     }
 }
 

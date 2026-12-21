@@ -64,13 +64,13 @@ internal interface GameNetplayHost : GameScreenHost {
 internal class GameNetplay(private val host: GameNetplayHost) {
     /** The intent's Cable Link fields, or null for any other launch. */
     private fun cableLinkFrom(intent: Intent): CableLinkSetup? {
-        if (!intent.getBooleanExtra(GameActivity.EXTRA_NETPLAY_CABLE_LINK, false)) return null
+        if (!intent.getBooleanExtra(GameNetplay.EXTRA_NETPLAY_CABLE_LINK, false)) return null
         return CableLinkSetup(
-            otherRomPath = intent.getStringExtra(GameActivity.EXTRA_NETPLAY_OTHER_ROM).orEmpty(),
-            otherSavePath = intent.getStringExtra(GameActivity.EXTRA_NETPLAY_OTHER_SAVE),
-            localSlot = intent.getIntExtra(GameActivity.EXTRA_NETPLAY_LOCAL_SLOT, 0),
-            biosMode = intent.getStringExtra(GameActivity.EXTRA_NETPLAY_BIOS).orEmpty(),
-            rtcEpoch = intent.getLongExtra(GameActivity.EXTRA_NETPLAY_RTC, 0L),
+            otherRomPath = intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_OTHER_ROM).orEmpty(),
+            otherSavePath = intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_OTHER_SAVE),
+            localSlot = intent.getIntExtra(GameNetplay.EXTRA_NETPLAY_LOCAL_SLOT, 0),
+            biosMode = intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_BIOS).orEmpty(),
+            rtcEpoch = intent.getLongExtra(GameNetplay.EXTRA_NETPLAY_RTC, 0L),
         )
     }
 
@@ -128,23 +128,23 @@ internal class GameNetplay(private val host: GameNetplayHost) {
     /** onCreate: the session this launch plays (a session launches cold: no saved or requested resume slot). */
     fun onCreate(intent: Intent, savedInstanceState: Bundle?) {
         val launchSession = netplaySessionFrom(
-            intent.getStringExtra(GameActivity.EXTRA_NETPLAY_ROLE), intent.getStringExtra(GameActivity.EXTRA_NETPLAY_PEER),
-            intent.getStringExtra(GameActivity.EXTRA_CORE_ID) ?: "", intent.getStringExtra(GameActivity.EXTRA_NETPLAY_FOLDER_CORE),
-            intent.getBooleanExtra(GameActivity.EXTRA_NETPLAY_EMPTY_SAVES, false),
-            intent.getBooleanExtra(GameActivity.EXTRA_NETPLAY_USB, false),
-            intent.getBooleanExtra(GameActivity.EXTRA_NETPLAY_MIXED, false),
-            intent.getStringExtra(GameActivity.EXTRA_NETPLAY_PEER_WL),
+            intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_ROLE), intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_PEER),
+            intent.getStringExtra(GameActivity.EXTRA_CORE_ID) ?: "", intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_FOLDER_CORE),
+            intent.getBooleanExtra(GameNetplay.EXTRA_NETPLAY_EMPTY_SAVES, false),
+            intent.getBooleanExtra(GameNetplay.EXTRA_NETPLAY_USB, false),
+            intent.getBooleanExtra(GameNetplay.EXTRA_NETPLAY_MIXED, false),
+            intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_PEER_WL),
             cableLinkFrom(intent),
-            intent.getStringExtra(GameActivity.EXTRA_NETPLAY_PEER_NAME),
-            intent.getStringExtra(GameActivity.EXTRA_NETPLAY_SEGA_PAD),
-        )?.copy(dcHle = intent.getBooleanExtra(GameActivity.EXTRA_NETPLAY_DC_HLE, true))
+            intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_PEER_NAME),
+            intent.getStringExtra(GameNetplay.EXTRA_NETPLAY_SEGA_PAD),
+        )?.copy(dcHle = intent.getBooleanExtra(GameNetplay.EXTRA_NETPLAY_DC_HLE, true))
         // netplay link: recreated after a process kill once its session had ended: the local game it had become, as a
         // normal launch (its resume slot below), not a session.
         local = launchSession?.endsAsLocalGame == true && savedInstanceState?.getBoolean(KEY_NETPLAY_LOCAL) == true
         session = launchSession.takeUnless { local }
         restored = session != null && savedInstanceState != null
         // The cable is the menu process's: never instantiated here (a fresh, unstarted one would stop the menu's VPN).
-        if (session?.overUsb == true) usbToken = intent.getLongExtra(GameActivity.EXTRA_NETPLAY_USB_TOKEN, -1L).takeIf { it >= 0 }
+        if (session?.overUsb == true) usbToken = intent.getLongExtra(GameNetplay.EXTRA_NETPLAY_USB_TOKEN, -1L).takeIf { it >= 0 }
     }
 
     fun onSaveInstanceState(outState: Bundle) {
@@ -447,10 +447,29 @@ internal class GameNetplay(private val host: GameNetplayHost) {
 
     private fun showDelay(frames: Int?) { delayShown.value = frames }
 
-    private companion object {
-        const val KEY_NETPLAY_LOCAL = "nx_netplay_local"   // netplay link: the session had ended ([local])
-        const val NETPLAY_NOTICE_MS = 5000L   // netplay: "Netplay ended ...", "Using <core> for this match ..."
-        const val NETPLAY_PILL_MS = 1000L     // netplay: a countdown pill outlives one 250 ms status tick
+    companion object {
+        private const val KEY_NETPLAY_LOCAL = "nx_netplay_local"   // netplay link: the session had ended ([local])
+        private const val NETPLAY_NOTICE_MS = 5000L   // netplay: "Netplay ended ...", "Using <core> for this match ..."
+        private const val NETPLAY_PILL_MS = 1000L     // netplay: a countdown pill outlives one 250 ms status tick
+        // netplay: a Wi-Fi netplay launch (GameSession.netplay); all absent for every other launch. The run core is [GameActivity.EXTRA_CORE_ID].
+        const val EXTRA_NETPLAY_ROLE = "netplay_role"            // NetplayRole name: "HOST" | "CLIENT"
+        const val EXTRA_NETPLAY_PEER = "netplay_peer"            // the other device's IPv4 address
+        const val EXTRA_NETPLAY_FOLDER_CORE = "netplay_folder_core"  // the game folder's own core id (saves belong to it)
+        const val EXTRA_NETPLAY_EMPTY_SAVES = "netplay_empty_saves"   // Boolean: no save copy happened although one was due
+        const val EXTRA_NETPLAY_USB = "netplay_usb"              // Boolean: the session runs over the USB cable
+        const val EXTRA_NETPLAY_MIXED = "netplay_mixed"          // Boolean: a GBA link with the other side on the other core
+        const val EXTRA_NETPLAY_PEER_WL = "netplay_peer_wl"      // the other side's GBA link mode token; absent: it sent none
+        const val EXTRA_NETPLAY_PEER_NAME = "netplay_peer_name"  // the other player's name; absent: none traded
+        const val EXTRA_NETPLAY_SEGA_PAD = "netplay_sega_pad"  // the host's Sega Controller Type both play; absent: the fixed pad
+        const val EXTRA_NETPLAY_DC_HLE = "netplay_dc_hle"        // a Dreamcast session boots the HLE BIOS on both sides
+        const val EXTRA_NETPLAY_USB_TOKEN = "netplay_usb_token"  // Long: the menu's cable start this session runs on (UsbCables.token)
+        // Cable Link over Wi-Fi (NetplaySession.cableLink and what its handshake settled)
+        const val EXTRA_NETPLAY_CABLE_LINK = "netplay_cable_link"        // Boolean
+        const val EXTRA_NETPLAY_OTHER_ROM = "netplay_other_rom"          // the other player's ROM, a filesystem path
+        const val EXTRA_NETPLAY_OTHER_SAVE = "netplay_other_save"        // its save in a session dir; absent: none
+        const val EXTRA_NETPLAY_LOCAL_SLOT = "netplay_local_slot"        // Int: 1 = GBA 1 (host), 2 = GBA 2
+        const val EXTRA_NETPLAY_BIOS = "netplay_bios"                    // "real" | "hle"
+        const val EXTRA_NETPLAY_RTC = "netplay_rtc"                      // Long: the session clock, epoch seconds
     }
 }
 

@@ -81,7 +81,7 @@ import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FOLDER_URI
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FORCE_GLES
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_GAME_PATH
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_LOAD_MODE
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_NETPLAY_ROLE
+import com.nxredux.mobile.runner.GameNetplay.Companion.EXTRA_NETPLAY_ROLE
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_OPTIONS
 import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_SYSTEM_SETS
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -144,6 +144,8 @@ internal interface LaunchHost : GameScreenHost {
     val shortcuts: ShortcutsMicController
     val saves: SaveSession
     val wii: WiiDolphinController
+    val cheats: GameCheats
+    val n3dsSync: N3dsCoreSync
     val wiiuMotion: WiiuMotionController
     val res3d: Res3dController
     val gameNetplay: GameNetplay
@@ -166,7 +168,6 @@ internal interface LaunchHost : GameScreenHost {
 
     var usingData: Boolean
     var dataRoot: File
-    var privateRoot: File
     var overlayRoots: Overlays.Roots
     var shaderRoots: Shaders.Roots
     var paths: NxPaths
@@ -180,19 +181,12 @@ internal interface LaunchHost : GameScreenHost {
     var buttonMap: ButtonMap
     var segaPad: SegaPad?
     var segaHeader: SegaPad?
-    var launchedSegaSetting: String?
     var n3dsTitle: N3dsTitle?
     var n3dsNew: Boolean
-    var n3dsSwapMode: String
-    var n3dsSwapPinnedHalfFolded: Boolean
     var ndsRenderMode: String?
     var ndsFellBack: Boolean
-    var launchedOnVulkan: Boolean
     /** The custom GPU driver this launch loads; null: the system driver, or not on Vulkan. */
     var launchedDriver: GpuDriver?
-    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
-    var launchedAutoForDriver: Boolean
-    var launchEnv: Map<String, String?>
     var graphicsForcedOptions: Set<String>
     var frontendValues: Map<String, String>
     /** A Download Play row's own layout while its client shows the top screen alone ([DownloadPlayScreen]); null otherwise. */
@@ -207,17 +201,6 @@ internal interface LaunchHost : GameScreenHost {
     var forcedOptions: Set<String>
     var hiddenValues: Map<String, Set<String>>
     var descriptorDefaults: Map<String, String>
-    var cheatsSupported: Boolean
-    var cheatsFolder: String
-    var cheatSet: CheatSet
-    var cheatsLoad: Job?
-    var pendingCheatsLoad: (() -> Job)?
-    var dolphinPlayerCheats: CheatSet?
-    var dolphinSavedCheats: List<String>
-    var dolphinBuiltInPath: String?
-    var patchesSupported: Boolean
-    var patchSet: Ps2PatchSet
-    var patchListPath: String?
 
     /** The game's view exists: from here the saves, the quit and every controller act on it. */
     fun onViewCreated(view: GLRetroView)
@@ -247,9 +230,6 @@ internal interface LaunchHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun isLandscape(): Boolean
     fun screenClass(): ScreenClass
-    fun n3dsSkinStack(): Boolean
-    fun n3dsHalfFoldedPin(mode: DualMode): Boolean
-    fun n3dsProportion(): String
     fun relayoutPad()
     fun dropPadProfile()
     fun applyFrontend(values: Map<String, String>)
@@ -260,12 +240,6 @@ internal interface LaunchHost : GameScreenHost {
     fun publishMenuShaders()
     fun withMenu(block: (InGameMenuModel) -> Unit)
     fun publishNds3d(model: InGameMenuModel)
-    fun publishCheats()
-    fun applyCheats(view: GLRetroView)
-    fun applyPatches(view: GLRetroView)
-    suspend fun refreshPatchList()
-    suspend fun readDolphinBuiltIn(): String?
-    suspend fun refreshDolphinCheats()
     fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?)
     fun onAchievementEvent(e: RaEvent)
     /** A core's on-screen message, shown as the in-game toast when it is worth it ([CoreMessageToasts]). */
@@ -283,6 +257,13 @@ internal interface LaunchHost : GameScreenHost {
  * entries the launch took until the screen is destroyed ([onDestroy]). The state it sets is [host]'s.
  */
 internal class LaunchPipeline(private val host: LaunchHost) {
+    /** The Controller Type the core was launched with (Sega pad tags only), to catch up a change made during load. */
+    private var launchedSegaSetting: String? = null
+    /** This launch asked the core for Vulkan (Display → Graphics API): a failure to start it relaunches on GLES. */
+    @Volatile private var launchedOnVulkan = false
+    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
+    @Volatile private var launchedAutoForDriver = false
+    @Volatile private var launchEnv: Map<String, String?> = emptyMap()   // Graphics API's core environment for this launch
     /** A 3DS launch's player name (Settings → System → Player name, else the device's). */
     private var playerName = ""
     /**
@@ -648,8 +629,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             rumbles = Array(players) { RumbleMotor(activity, gameRumble, phoneFallback = it == 0) }
             // A core that ignores codes still takes RAM patches (ramCheats).
             val cheatsOk = descriptor?.let { it.cheats || it.ramCheats } ?: true
-            cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
-            patchesSupported = np == null && descriptor?.patches != null
+            cheats.cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
+            cheats.patchesSupported = np == null && descriptor?.patches != null
             // A SAF document URI, or a file ref with All files access: opened only through [refs], never Uri.parse.
             val content = ContentRef(activity.intent.getStringExtra(EXTRA_CONTENT_URI) ?: return refuse("No content given"))
             val romFileName = activity.intent.getStringExtra(EXTRA_FILE_NAME)
@@ -661,10 +642,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     DataRoot.settled(host.activity)   // waits for a move still running
                 }.onFailure { NxLog.w(TAG_LOG, "data root unavailable", it) }.getOrNull()
             } ?: return refuse("The game's storage could not be reached. Try again.")
-            privateRoot = DataRoot.private(activity)
+            // Bundled overlays and shaders: app-private for good.
+            val privateRoot = DataRoot.private(activity)
             overlayRoots = Overlays.Roots.of(privateRoot, dataRoot)
             shaderRoots = Shaders.Roots.of(privateRoot, dataRoot)
-            cheatsFolder = CheatFolders.primary(tag, romFileName)
+            cheats.cheatsFolder = CheatFolders.primary(tag, romFileName)
             // The battery-save, clock and state names follow the handheld's save settings. The save setup waits
             // for the unpack (after the inner-file check below), since Use extracted file name names them after the
             // archive's inner file; the config and marker names never depend on the settings.
@@ -724,12 +706,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             ndsRenderMode = resolved.values[NdsRenderer.RENDER_MODE]
             input.n3dsCoreValues(resolved.values)
             val savedCheats = CheatSet.savedFrom(resolved.values, resolved.source)
-            if (descriptor?.patches == PatchSource.PS2_CARD && patchesSupported) {
+            if (descriptor?.patches == PatchSource.PS2_CARD && cheats.patchesSupported) {
                 // The retired Widescreen / No-Interlacing options' stored values: the resolve drops locked keys.
                 val raw = Ps2Patches.layered(rawConsole?.values, rawGame?.values)
-                patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
-            } else if (patchesSupported) {
-                patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
+                cheats.patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
+            } else if (cheats.patchesSupported) {
+                cheats.patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
             }
             val dolphinContent = CompletableDeferred<String>()
             // Off the critical path: deferred when the game explicitly saved all cheats off (and no dual panel is up);
@@ -743,26 +725,26 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     }.let { if (descriptor?.cheats == false) it.ramPatchesOnly() else it }   // its codes would do nothing
                 }
                 val combined = if (isDolphin) {
-                    dolphinBuiltInPath = DolphinCheats.builtInFile(activity.filesDir.absolutePath, CoreRegistry.contentName(tag, dolphinContent.await()))
-                    val builtIn = readDolphinBuiltIn()
+                    cheats.dolphinBuiltInPath = DolphinCheats.builtInFile(activity.filesDir.absolutePath, CoreRegistry.contentName(tag, dolphinContent.await()))
+                    val builtIn = cheats.readDolphinBuiltIn()
                     // Dolphin writes its list at boot, only if absent: a first launch has none yet (see the first-frame re-resolve).
-                    if (builtIn == null) { dolphinPlayerCheats = resolvedSet; dolphinSavedCheats = savedCheats.orEmpty() }
+                    if (builtIn == null) { cheats.dolphinPlayerCheats = resolvedSet; cheats.dolphinSavedCheats = savedCheats.orEmpty() }
                     DolphinCheats.combine(builtIn, resolvedSet)
                 } else resolvedSet
-                cheatSet = savedCheats?.let(combined::withSaved) ?: combined
-                publishCheats()
+                cheats.cheatSet = savedCheats?.let(combined::withSaved) ?: combined
+                cheats.publishCheats()
                 // A lazy load that finishes after first frame must stay in sync with the core.
-                if (gameReady && !quitting && cheatSet.hasEnabled()) retroView?.let(::applyCheats)
+                if (gameReady && !quitting && cheats.cheatSet.hasEnabled()) retroView?.let(cheats::applyCheats)
             } }
             if (np == null) {
                 if (savedCheats != null && savedCheats.isEmpty() && !dual.panelShown()) {
-                    pendingCheatsLoad = loadCheats
+                    cheats.pendingCheatsLoad = loadCheats
                 } else {
-                    cheatsLoad = loadCheats()
+                    cheats.cheatsLoad = loadCheats()
                 }
             }
             // netplay link: the cheats come once the session has ended and the game is a local one.
-            if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheatsSupported = cheatsOk; loadCheats() }
+            if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheats.cheatsSupported = cheatsOk; loadCheats() }
             // Resolved and decoded before the view exists, so the first frame already has its overlay. Only the
             // configured one (none by default): the full list is scanned when the in-game menu opens.
             // A DS or Wii U game starts split (every layout draws its screens as regions), which shows no overlay: none is
@@ -817,14 +799,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val n3dsViews = N3dsOptions.appliesTo(tag) && !npLocks && LibretroDroid.videoViewsOffered()
             renderer.n3dsViews = n3dsViews
             if (n3dsViews) {
-                n3dsSwapMode = resolved.values[DualScreen.N3DS_SWAP_MODE_KEY] ?: "Toggle"
+                n3dsSync.n3dsSwapMode = resolved.values[DualScreen.N3DS_SWAP_MODE_KEY] ?: "Toggle"
                 renderer.n3dsSwapped = N3dsSwap.initial(resolved.values)
             }
             val n3dsSplit = if (!N3dsOptions.appliesTo(tag)) null
                 else if (n3dsViews) DualScreen.N3DS_VIEWS_CORE
-                else DualScreen.n3dsForcedOptions(launchDual, n3dsSkinStack() && !npLocks)
+                else DualScreen.n3dsForcedOptions(launchDual, n3dsSync.n3dsSkinStack() && !npLocks)
             if (n3dsSplit != null && !n3dsViews) dual.n3dsSwapBeforeSplit = DualScreen.n3dsSwapRestore(null, resolved.values)
-            n3dsSwapPinnedHalfFolded = N3dsOptions.appliesTo(tag) && !npLocks && n3dsHalfFoldedPin(launchDual)
+            n3dsSync.n3dsSwapPinnedHalfFolded = N3dsOptions.appliesTo(tag) && !npLocks && n3dsSync.n3dsHalfFoldedPin(launchDual)
             val options = FrontendOptions.coreValues(resolved.values)
                 .filterNot { (k, _) -> k == N3dsOptions.LAYOUT && N3dsOptions.appliesTo(tag) }   // set from the row below
                 .filterNot { (k, _) -> n3dsSplit?.containsKey(k) == true }
@@ -832,17 +814,17 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 // 3DS Large screen: the touch screen at half size (onConfigurationChanged follows a rotation); in portrait the
                 // first layout makes it fill the height left ([onN3dsPictureSpace]).
                 if (N3dsOptions.appliesTo(tag)) listOf(
-                    Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsProportion()),
+                    Variable(N3dsOptions.STACKED_SMALL_PROPORTION, n3dsSync.n3dsProportion()),
                     Variable(N3dsOptions.TOUCH_MAIN_ONLY, N3dsOptions.TOUCH_MAIN_ONLY_OFF),
                     Variable(N3dsOptions.CURSOR_VISIBLE, N3dsOptions.cursorVisible(false)),   // stylus mode is off at launch
                     Variable(N3dsOptions.ANALOG_FUNCTION, N3dsOptions.analogFunction(false)),   // the C-stick only until stylus mode (it maps the C-stick at load)
                     // The locked core layout ([N3dsOptions.LAYOUT]) from the row in use; the descriptor's default is replaced.
-                    Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSkinStack())),
+                    Variable(N3dsOptions.LAYOUT, N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSync.n3dsSkinStack())),
                 ).withN3dsSplit(n3dsSplit) else emptyList()
             options.firstOrNull { it.key == N3dsOptions.STACKED_SMALL_PROPORTION }?.value?.let { renderer.n3dsProportion = it }
             if (n3dsViews) {
-                renderer.n3dsProportion = n3dsProportion()
-                renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSkinStack())
+                renderer.n3dsProportion = n3dsSync.n3dsProportion()
+                renderer.n3dsComposeLayout = N3dsOptions.coreLayoutFor(frontendValues, isLandscape(), renderer.ndsControllerMode(), screenClass(), n3dsSync.n3dsSkinStack())
             }
             // The options the DS / 3DS screens are laid out by are known: the resume cover can go where its screen will be.
             renderer.layoutOptionsKnown = true
@@ -1138,7 +1120,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      * default-on patches are not known before its list, which comes after the boot.
      */
     private fun wiiSavedRows(): DolphinPatches.SavedRows =
-        if (!host.patchesSupported) DolphinPatches.SavedRows()
+        if (!host.cheats.patchesSupported) DolphinPatches.SavedRows()
         else DolphinPatches.SavedRows(Ps2Patches.savedFrom(host.storedValues, host.configSource), CheatSet.savedFrom(host.storedValues, host.configSource))
 
     /**
@@ -1357,7 +1339,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // Read on the main thread (the menu can open while the game loads), so set there.
             launchCoreValues = data.variables.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }.toMap()
             // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
-            if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
+            if (cheats.patchesSupported) cheats.patchListPath = when (cfg.descriptor?.patches) {
                 PatchSource.DOLPHIN_CHEATS ->
                     DolphinPatches.listPath(activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
                 else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
@@ -1656,23 +1638,23 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (cfg.np != null && !gameNetplay.onFirstFrame(cfg.np, cfg.descriptor?.name ?: cfg.coreId)) return
             // Patches before the resume: they only set the core's enabled list, which a state load keeps, and a
             // widescreen group's aspect is then in place before the cover lifts.
-            if (patchesSupported) applyPatches(view)
+            if (cheats.patchesSupported) cheats.applyPatches(view)
             saves.resumeAtFirstFrame(view, dataRoot, paths)
             dropResumeCover(view)
             // Single-screen launches warm the 9 save slots only after the first frame is on screen, never competing with ROM load.
             if (!dual.panelShown() && saves.slotsUi.value.isEmpty()) saves.refreshSlots()
             // Cheats sit on top of the resumed state, as minarch applies them after load.
-            cheatsLoad?.join()
-            refreshDolphinCheats()
-            if (cheatSet.hasEnabled()) applyCheats(view)
-            if (patchesSupported) {
+            cheats.cheatsLoad?.join()
+            cheats.refreshDolphinCheats()
+            if (cheats.cheatSet.hasEnabled()) cheats.applyCheats(view)
+            if (cheats.patchesSupported) {
                 // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
                 // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
                 lifecycleScope.launch {
                     host.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         while (true) {
-                            refreshPatchList()
-                            delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                            cheats.refreshPatchList()
+                            delay(Ps2Patches.pollDelayMs(listed = cheats.patchSet.groups != null))
                         }
                     }
                 }
@@ -1765,14 +1747,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 if (code == GLRetroView.ERROR_GL_NOT_COMPATIBLE) {
                     // netplay: a relaunch would start without the session (it is gone), so the dialog says what to do. An
                     // ended link session's relaunch ([GameNetplay.local]) is a plain launch, which relaunches as any other.
-                    val netplaySession = host.activity.intent.hasExtra(GameActivity.EXTRA_NETPLAY_ROLE) && !host.gameNetplay.local
+                    val netplaySession = host.activity.intent.hasExtra(GameNetplay.EXTRA_NETPLAY_ROLE) && !host.gameNetplay.local
                     // A custom driver failed (to load, to create its device, or to share its frames): the system driver
                     // next, unless that failed here already; the system driver failed: OpenGL ES.
                     val driver = host.launchedDriver
                     val switch = CoreRegistry.forId(host.gameCoreId)?.vulkan
                     val next = GpuDriverChoice.afterStartFailure(
-                        host.launchedOnVulkan, driver?.id,
-                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || host.launchedAutoForDriver,
+                        launchedOnVulkan, driver?.id,
+                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || launchedAutoForDriver,
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
                     val gamePath = host.activity.intent.getStringExtra(EXTRA_GAME_PATH)

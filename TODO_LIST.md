@@ -142,6 +142,36 @@ no Toggle Turbo X / Y.
       still works.
 - [ ] Release note (NES TA / TB Turbo row).
 
+## Game screen split into controllers (refactor/game-activity): checks owed
+
+Code moved, nothing should act differently: cheats and patches, the dialogs, the in-game notices, RetroAchievements,
+the Adjust buttons editor, Kids Mode, the 3DS layout sync and local wireless with Download Play left `GameActivity`
+for classes of their own, called from the same places. Built and unit-tested only; nothing run on a device.
+On the Nova (2026-12-21): thirteen consoles launch, draw and quit on the shrunk perf build (NES, FDS, GBA, PS1,
+Dreamcast, DS, N64, GameCube, PS2, 3DS, Wii, PSP, Wii U); the in-game menu's tabs, a confirm dialog and a clean quit
+work on a NES game.
+
+- [ ] Launch sweep (`tools/device-tests/launch_sweep.sh`, perf build) over the nine consoles: each game starts, the
+      in-game menu opens and closes, Save & Quit and a resume work.
+- [ ] Cheats and patches: a game with a saved cheat starts with it on; toggle one in the menu and on the second-screen
+      panel, Save Changes, relaunch; PS2 and GameCube / Wii Patches tab lists, toggles, survives Reset and a state load.
+- [ ] A launch that cannot start (a missing BIOS): the dialog shows once; Back, A and B on a controller leave it. Wii U
+      software keyboard: OK types, Cancel leaves the notice, its Type button brings the box back.
+- [ ] Notices: a core message, a toast with the menu open (Android's) and closed (in game), the speed indicator
+      (hidden under the menu), a rotation and a pad skin (the toasts top-centre); a Cable Link delay indicator.
+- [ ] RetroAchievements: game loaded notice, an unlock (toast, chime, screenshot), the menu's and the panel's tab,
+      mute, quit while a session is live.
+- [ ] Adjust buttons: open from the menu, Back / B, Save, Cancel, a rotation closes it; keys do not reach the game.
+- [ ] Kids Mode: Locked blocks a launch; the menu's Options hidden for a kid and back in Parent mode; the 10-minute
+      warning shows over a game in front, and as a notification with the game behind.
+- [ ] 3DS: SELECT + Left / Right layouts, Large screen in portrait, a rotation, a half-fold and back, a second
+      screen's split and its restore, stylus mode's cursor.
+- [ ] DS and 3DS local wireless on two devices: join, the menu's Continue / Disconnect / Quit and its cap, Local
+      Wireless off and on from the menu, Home and back, another window's focus; PSP ad hoc; the DS cable route.
+- [ ] Download Play, DS and 3DS: the client's one screen, the child starts on both screens, the host quits (the
+      guest's game ends with "The host left"), a game that fails to start shows the client again.
+- [ ] Netplay launch (Wi-Fi and USB) and Cable Link still start: their launch extras moved with `GameNetplay`.
+
 ## Menu performance: fades, Minimal, Backdrop rows, settings rows, pager (perf/menu): checks owed
 
 Cost only, nothing should look or act differently: the scroll and edge fades build their gradient once per size; a

@@ -79,26 +79,26 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
             .putExtras(postureSeedExtras())   // the game's process has no PostureHint of its own
             .apply {
                 session.netplay?.let {
-                    putExtra(GameActivity.EXTRA_NETPLAY_ROLE, it.role.name)
-                    putExtra(GameActivity.EXTRA_NETPLAY_PEER, it.peerIp)
-                    putExtra(GameActivity.EXTRA_NETPLAY_FOLDER_CORE, it.folderCoreId)
-                    putExtra(GameActivity.EXTRA_NETPLAY_EMPTY_SAVES, it.emptySaves)
-                    putExtra(GameActivity.EXTRA_NETPLAY_USB, it.overUsb)
-                    putExtra(GameActivity.EXTRA_NETPLAY_MIXED, it.mixed)
-                    it.peerWl?.let { wl -> putExtra(GameActivity.EXTRA_NETPLAY_PEER_WL, wl) }
-                    it.peerName?.let { name -> putExtra(GameActivity.EXTRA_NETPLAY_PEER_NAME, name) }
-                    it.segaPad?.let { pad -> putExtra(GameActivity.EXTRA_NETPLAY_SEGA_PAD, pad) }
-                    if (it.ggpo) putExtra(GameActivity.EXTRA_NETPLAY_DC_HLE, it.dcHle)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_ROLE, it.role.name)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_PEER, it.peerIp)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_FOLDER_CORE, it.folderCoreId)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_EMPTY_SAVES, it.emptySaves)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_USB, it.overUsb)
+                    putExtra(GameNetplay.EXTRA_NETPLAY_MIXED, it.mixed)
+                    it.peerWl?.let { wl -> putExtra(GameNetplay.EXTRA_NETPLAY_PEER_WL, wl) }
+                    it.peerName?.let { name -> putExtra(GameNetplay.EXTRA_NETPLAY_PEER_NAME, name) }
+                    it.segaPad?.let { pad -> putExtra(GameNetplay.EXTRA_NETPLAY_SEGA_PAD, pad) }
+                    if (it.ggpo) putExtra(GameNetplay.EXTRA_NETPLAY_DC_HLE, it.dcHle)
                     if (it.cableLink) {
-                        putExtra(GameActivity.EXTRA_NETPLAY_CABLE_LINK, true)
-                        putExtra(GameActivity.EXTRA_NETPLAY_OTHER_ROM, it.otherRomPath)
-                        it.otherSavePath?.let { p -> putExtra(GameActivity.EXTRA_NETPLAY_OTHER_SAVE, p) }
-                        putExtra(GameActivity.EXTRA_NETPLAY_LOCAL_SLOT, it.localSlot)
-                        putExtra(GameActivity.EXTRA_NETPLAY_BIOS, it.biosMode)
-                        putExtra(GameActivity.EXTRA_NETPLAY_RTC, it.rtcEpoch)
+                        putExtra(GameNetplay.EXTRA_NETPLAY_CABLE_LINK, true)
+                        putExtra(GameNetplay.EXTRA_NETPLAY_OTHER_ROM, it.otherRomPath)
+                        it.otherSavePath?.let { p -> putExtra(GameNetplay.EXTRA_NETPLAY_OTHER_SAVE, p) }
+                        putExtra(GameNetplay.EXTRA_NETPLAY_LOCAL_SLOT, it.localSlot)
+                        putExtra(GameNetplay.EXTRA_NETPLAY_BIOS, it.biosMode)
+                        putExtra(GameNetplay.EXTRA_NETPLAY_RTC, it.rtcEpoch)
                     }
                     // The cable lives in this process: the game's stop names this start, sent back here (PrefsProvider).
-                    if (it.overUsb) putExtra(GameActivity.EXTRA_NETPLAY_USB_TOKEN, UsbCables.get(context).token())
+                    if (it.overUsb) putExtra(GameNetplay.EXTRA_NETPLAY_USB_TOKEN, UsbCables.get(context).token())
                 }
             }
             .addFlags(gameLaunchFlags(ownTask()))
