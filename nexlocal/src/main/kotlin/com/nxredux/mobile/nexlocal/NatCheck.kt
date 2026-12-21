@@ -63,9 +63,8 @@ class NatCheck(private val host: String, private val log: Log) {
             if (dp.length < 16 || dp.address !is Inet4Address) continue   // the reply has room for an IPv4 address only
             val type = ByteBuffer.wrap(dp.data, 0, 4).int
             val other = if (server === nncs1) nncs2 else nncs1
-            // "Answer from another port" (3, 102) goes unanswered: every console then sees port-dependent filtering
-            // (natf=2). When the reply did arrive, a host measured open filtering and the consoles' NAT traversal
-            // failed (both kept probing, neither answered); with natf=2 on the host it went through every time.
+            // "Answer from another port" (3, 102) stays unanswered: consoles then see port-dependent filtering
+            // (natf=2), and NAT traversal between them only works with natf=2 on the host.
             if (type == 3 || type == 102) { log.d("nncs", "${server.name}: type $type left unanswered"); continue }
             val from = when (type) {
                 1, 4, 5, 101, 103 -> socket // from the address and port it was sent to

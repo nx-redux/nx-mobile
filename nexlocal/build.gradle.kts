@@ -1,8 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// A Wii U game server for the local network: the NEX authentication and secure servers and the NAT check server,
-// enough for a game's online mode to match two devices running Cemu. Plain JVM (java.net only), so it runs on a
-// computer for testing (./gradlew :nexlocal:run --args="<this machine's LAN address>") and inside the app.
+// Plain JVM (java.net only): runs on a computer for testing and inside the app.
 plugins {
     alias(libs.plugins.kotlinJvm)
     application
