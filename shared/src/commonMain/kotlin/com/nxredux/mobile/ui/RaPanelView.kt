@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,17 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,10 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import com.nxredux.mobile.ui.nx.AchievementDetail
 import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
 import com.nxredux.mobile.ui.nx.LocalControllerConnected
@@ -56,6 +51,7 @@ import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.nxListLabelSize
+import com.nxredux.mobile.ui.nx.rememberStepScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -194,17 +190,9 @@ internal fun DrawerShoulderHints(room: androidx.compose.ui.unit.Dp) {
 private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScroll>) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val text = rememberScrollState()
     val step = with(LocalDensity.current) { PANEL_SCROLL_STEP.toPx() }
-    val scope = rememberCoroutineScope()
-    var press by remember { mutableStateOf<Job?>(null) }
-    // Each press cuts the last one's glide short, so a held key never queues. A step past the text's end stops there.
-    LaunchedEffect(text, scroll) {
-        scroll.collect { to ->
-            press?.cancel()
-            press = scope.launch { text.animateScrollBy(if (to == PanelScroll.UP) -step else step) }
-        }
-    }
+    val steps = remember(scroll) { scroll.map { if (it == PanelScroll.UP) -1 else 1 } }
+    val text = rememberStepScroll(step, steps = steps).state
     var failed by remember { mutableStateOf(emptySet<String>()) }
     val banner = detailsBanner(art, failed)
     val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo) } }
