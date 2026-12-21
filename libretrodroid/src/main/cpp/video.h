@@ -137,6 +137,12 @@ public:
         return renderer->rendersInVideoCallback();
     }
 
+    // The frame is a copy that stays whole after the core's run (a Vulkan core's bridged buffer), so it may be drawn
+    // later than its video callback. A GL core's framebuffer may not: the core can be drawing the next frame into it.
+    bool frameOutlivesRun() const {
+        return ahbRenderer != nullptr;
+    }
+
     bool hasCoreGlState() {
         return renderer->hasCoreGlState();
     }

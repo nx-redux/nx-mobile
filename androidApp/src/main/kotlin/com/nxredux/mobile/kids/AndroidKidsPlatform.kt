@@ -106,8 +106,12 @@ object AndroidKids {
     fun parentNow(): Boolean = controller?.mode?.value == KidsMode.Parent
 
     /** For the game process: hide the game's settings from a kid ([kidsHidesGameSettings]). Any thread. */
-    fun gameSettingsHiddenNow(context: Context): Boolean =
-        kidsHidesGameSettings(controller?.mode?.value, com.nxredux.mobile.settings.AndroidAppSettings(context).kidsEnabled)
+    fun gameSettingsHiddenNow(context: Context): Boolean {
+        val settings = askedSettings ?: AndroidAppSettings(context).also { askedSettings = it }
+        return kidsHidesGameSettings(controller?.mode?.value, settings.kidsEnabled)
+    }
+    /** Kept for [gameSettingsHiddenNow]: the game process asks it again and again. */
+    @Volatile private var askedSettings: AndroidAppSettings? = null
 
     /** Lock now (the lock alarm's own lock, [lockOnAlarm]); repeating it is safe (the game quits once, the menu moves once more). */
     fun lockNow(context: Context) {

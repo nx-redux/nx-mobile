@@ -455,6 +455,12 @@ private:
     std::atomic<long> presentationLeadMicros { 0 };
     std::atomic<double> contentFps { 0.0 };
     unsigned videoCallbacks = 0;   // the core's video callbacks so far (GL thread): a step with none drew nothing
+    // A step that runs several frames (fast forward, a catch-up) shows only its last one. While false, a video callback
+    // whose frame outlives the run (Video::frameOutlivesRun) takes its frame and leaves the draw to the last run's
+    // callback, or to the step if that run makes none. GL thread.
+    bool presentInCallback = true;
+    bool presentOwed = false;     // a callback of this step left its draw
+    bool secondaryOwed = false;   // and it had a new frame, which the second surface has not been given
     std::atomic<float> pendingScreenRate { 0.0f };
     unsigned perfHintSteps = 0;
     void updatePerfHint(std::chrono::steady_clock::time_point stepStart, unsigned runs);

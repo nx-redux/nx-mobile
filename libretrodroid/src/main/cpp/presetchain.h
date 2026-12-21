@@ -184,9 +184,9 @@ public:
     // 0 inside the foreground rect (clip-space vertices, 12 floats). Pass 0's TextureSize and Orig's texture size are the
     // texture's; InputSize, OrigInputSize and "source" scaling use the frame size. defaultLinear is the Screen Sharpness
     // filter used where a pass leaves filter_linear unspecified and for the final blit of a scaled last pass. One
-    // instance may be run for several regions per frame: it keeps no frame history, and its FBOs follow the last
-    // (frame size, viewport size) it was run with. bottomLeftOrigin and slot are not needed: the picture's row order
-    // comes with the coordinates, and nothing is kept between draws.
+    // instance may be run for several regions per frame, each under its own slot: a region's FBOs follow the
+    // (frame size, viewport size) it was last run with, so regions of different sizes do not rebuild each other's.
+    // It keeps no frame history. bottomLeftOrigin is not needed: the picture's row order comes with the coordinates.
     void render(GLuint source, unsigned srcW, unsigned srcH, unsigned frameW, unsigned frameH,
                 const std::array<float, 12>& sourceCoords,
                 const std::array<float, 12>& foreground, const std::array<float, 12>& screenQuad,
@@ -221,8 +221,18 @@ private:
         std::vector<std::pair<const float*, GLint>> params;
 
         bool toScreen = false;                            // last pass without a scale: no FBO
-        GLuint fbo = 0, fboTexture = 0;
+    };
+
+    // A pass's output for one region: its FBO (none for a pass drawn to the screen) and size.
+    struct Target {
+        GLuint fbo = 0, texture = 0;
         unsigned width = 0, height = 0;
+    };
+
+    struct Slot {
+        std::vector<Target> targets;                      // per pass
+        // Inputs the targets were last sized for; any change rebuilds them.
+        std::optional<std::array<unsigned, 4>> sizedFor;
     };
 
     struct Blit {
@@ -230,17 +240,16 @@ private:
         GLint vertexCoord = -1, texCoord = -1, texture = -1;
     };
 
-    void resize(unsigned srcW, unsigned srcH, unsigned viewportW, unsigned viewportH);
+    void resize(Slot& slot, unsigned srcW, unsigned srcH, unsigned viewportW, unsigned viewportH);
     void release();
 
     std::vector<Pass> passes;
+    std::vector<Slot> slots;
     std::vector<GLuint> lutTextures;
     std::unordered_map<std::string, float> params;
     std::optional<Blit> blit;
 
     unsigned maxTextureSize = 4096;
-    // Inputs the FBOs were last sized for; any change rebuilds them.
-    std::optional<std::array<unsigned, 4>> sizedFor;
 
     bool preserveTextureBindings = true;
     // Reused by render() so a frame allocates nothing.

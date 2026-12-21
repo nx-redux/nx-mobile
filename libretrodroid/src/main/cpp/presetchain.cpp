@@ -428,23 +428,24 @@ PresetChainRenderer::~PresetChainRenderer() {
 void PresetChainRenderer::release() {
     for (auto& pass : passes) {
         if (pass.program) glDeleteProgram(pass.program);
-        if (pass.fbo) glDeleteFramebuffers(1, &pass.fbo);
-        if (pass.fboTexture) glDeleteTextures(1, &pass.fboTexture);
     }
     passes.clear();
+    for (auto& slot : slots) {
+        for (auto& target : slot.targets) {
+            if (target.fbo) glDeleteFramebuffers(1, &target.fbo);
+            if (target.texture) glDeleteTextures(1, &target.texture);
+        }
+    }
+    slots.clear();
     if (!lutTextures.empty()) glDeleteTextures((GLsizei) lutTextures.size(), lutTextures.data());
     lutTextures.clear();
     if (blit) glDeleteProgram(blit->program);
     blit.reset();
-    sizedFor.reset();
 }
 
 void PresetChainRenderer::abandonGlObjects() {
-    for (auto& pass : passes) {
-        pass.program = 0;
-        pass.fbo = 0;
-        pass.fboTexture = 0;
-    }
+    for (auto& pass : passes) pass.program = 0;
+    slots.clear();
     lutTextures.clear();
     if (blit) blit->program = 0;
 }
@@ -453,10 +454,12 @@ void PresetChainRenderer::setParameter(const std::string& id, float value) {
     params[id] = value;
 }
 
-void PresetChainRenderer::resize(unsigned srcW, unsigned srcH, unsigned viewportW, unsigned viewportH) {
+void PresetChainRenderer::resize(Slot& slot, unsigned srcW, unsigned srcH, unsigned viewportW, unsigned viewportH) {
+    slot.targets.resize(passes.size());
     unsigned previousW = srcW, previousH = srcH;
     for (size_t i = 0; i < passes.size(); ++i) {
-        Pass& pass = passes[i];
+        const Pass& pass = passes[i];
+        Target& target = slot.targets[i];
         unsigned width, height;
         if (pass.toScreen) {
             width = viewportW;
@@ -470,18 +473,18 @@ void PresetChainRenderer::resize(unsigned srcW, unsigned srcH, unsigned viewport
             width = passSize(typeX, scaleX, previousW, viewportW, maxTextureSize);
             height = passSize(typeY, scaleY, previousH, viewportH, maxTextureSize);
 
-            if (!pass.fbo || width != pass.width || height != pass.height) {
-                if (pass.fbo) glDeleteFramebuffers(1, &pass.fbo);
-                if (pass.fboTexture) glDeleteTextures(1, &pass.fboTexture);
+            if (!target.fbo || width != target.width || height != target.height) {
+                if (target.fbo) glDeleteFramebuffers(1, &target.fbo);
+                if (target.texture) glDeleteTextures(1, &target.texture);
 
-                glGenTextures(1, &pass.fboTexture);
-                glBindTexture(GL_TEXTURE_2D, pass.fboTexture);
+                glGenTextures(1, &target.texture);
+                glBindTexture(GL_TEXTURE_2D, target.texture);
                 glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, (GLsizei) width, (GLsizei) height);
                 setSampling(false, 0);
 
-                glGenFramebuffers(1, &pass.fbo);
-                glBindFramebuffer(GL_FRAMEBUFFER, pass.fbo);
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pass.fboTexture, 0);
+                glGenFramebuffers(1, &target.fbo);
+                glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.texture, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
                     LOGE("Preset pass %zu framebuffer (%u x %u) is incomplete", i, width, height);
                 }
@@ -489,8 +492,8 @@ void PresetChainRenderer::resize(unsigned srcW, unsigned srcH, unsigned viewport
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
             }
         }
-        pass.width = width;
-        pass.height = height;
+        target.width = width;
+        target.height = height;
         previousW = width;
         previousH = height;
     }
@@ -510,10 +513,10 @@ void PresetChainRenderer::render(
     bool defaultLinear,
     unsigned frameCount,
     bool /*bottomLeftOrigin*/,
-    unsigned /*slot*/
+    unsigned slotIndex
 ) {
     // No frame yet: nothing to draw, and no point sizing FBOs from it.
-    if (passes.empty() || srcW == 0 || srcH == 0 || frameW == 0 || frameH == 0) return;
+    if (passes.empty() || srcW == 0 || srcH == 0 || frameW == 0 || frameH == 0 || slotIndex > 64) return;
 
     // Units: 0 = Texture, 1 = Orig, 2.. = LUTs in order, then Pass1..PassN outputs.
     const unsigned lutBase = 2;
@@ -537,10 +540,13 @@ void PresetChainRenderer::render(
     auto viewportW = (unsigned) rect[sideways ? 3 : 2];
     auto viewportH = (unsigned) rect[sideways ? 2 : 3];
     std::array<unsigned, 4> inputs = { frameW, frameH, viewportW, viewportH };
-    if (sizedFor != inputs) {
-        resize(frameW, frameH, viewportW, viewportH);
-        sizedFor = inputs;
+    if (slots.size() <= slotIndex) slots.resize(slotIndex + 1);
+    Slot& slot = slots[slotIndex];
+    if (slot.sizedFor != inputs) {
+        resize(slot, frameW, frameH, viewportW, viewportH);
+        slot.sizedFor = inputs;
     }
+    const auto& targets = slot.targets;
 
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, source);
@@ -551,9 +557,10 @@ void PresetChainRenderer::render(
 
     for (size_t i = 0; i < passes.size(); ++i) {
         Pass& pass = passes[i];
-        GLuint input = i == 0 ? source : passes[i - 1].fboTexture;
-        unsigned inputW = i == 0 ? frameW : passes[i - 1].width;
-        unsigned inputH = i == 0 ? frameH : passes[i - 1].height;
+        const Target& target = targets[i];
+        GLuint input = i == 0 ? source : targets[i - 1].texture;
+        unsigned inputW = i == 0 ? frameW : targets[i - 1].width;
+        unsigned inputH = i == 0 ? frameH : targets[i - 1].height;
 
         // The previous output stays bound on its PassN unit for every later pass.
         if (i > 0) {
@@ -565,8 +572,8 @@ void PresetChainRenderer::render(
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             glViewport(0, 0, screenW, screenH);
         } else {
-            glBindFramebuffer(GL_FRAMEBUFFER, pass.fbo);
-            glViewport(0, 0, (GLsizei) pass.width, (GLsizei) pass.height);
+            glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+            glViewport(0, 0, (GLsizei) target.width, (GLsizei) target.height);
         }
 
         glUseProgram(pass.program);
@@ -578,7 +585,7 @@ void PresetChainRenderer::render(
         glUniform1i(pass.texture, 0);
         glUniform2f(pass.textureSize, (float) (i == 0 ? srcW : inputW), (float) (i == 0 ? srcH : inputH));
         glUniform2f(pass.inputSize, (float) inputW, (float) inputH);
-        glUniform2f(pass.outputSize, (float) pass.width, (float) pass.height);
+        glUniform2f(pass.outputSize, (float) target.width, (float) target.height);
         glUniformMatrix4fv(pass.mvpMatrix, 1, GL_FALSE, identityMatrix);
         glUniform1i(pass.frameCount, (GLint) (pass.cfg.frameCountMod ? frameCount % pass.cfg.frameCountMod : frameCount));
         glUniform1i(pass.frameDirection, 1);
@@ -591,7 +598,7 @@ void PresetChainRenderer::render(
             glUniform1i(pass.luts[l], (GLint) (lutBase + l));
         }
         for (auto& ref : pass.outputs) {
-            auto& output = passes[ref.pass];
+            auto& output = targets[ref.pass];
             glUniform1i(ref.texture, (GLint) (passBase + ref.pass));
             glUniform2f(ref.textureSize, (float) output.width, (float) output.height);
             glUniform2f(ref.inputSize, (float) output.width, (float) output.height);
@@ -632,7 +639,7 @@ void PresetChainRenderer::render(
         glUseProgram(blit->program);
 
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, last.fboTexture);
+        glBindTexture(GL_TEXTURE_2D, targets.back().texture);
         setSampling(defaultLinear, 0);
         glUniform1i(blit->texture, 0);
 

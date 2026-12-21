@@ -101,7 +101,7 @@ class SkinLayoutActivity : ComponentActivity() {
                     SideEffect { editor = state }
                     SkinLayoutEditor(
                         state, spec.picture, spec.parts, spec.bare, backdrop = null, title = SkinLayoutEdit.title(title, spec.bare),
-                        onSave = { saved -> SkinLayoutEdit.save(AndroidAppSettings(this@SkinLayoutActivity), console.id, spec.layoutId, saved); setResult(RESULT_OK); finish() },
+                        onSave = { saved -> SkinLayoutEdit.save(settings, console.id, spec.layoutId, saved); setResult(RESULT_OK); finish() },
                         onClose = ::finish,
                     )
                 }

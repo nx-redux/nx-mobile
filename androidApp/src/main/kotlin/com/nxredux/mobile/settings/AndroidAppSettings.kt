@@ -26,8 +26,9 @@ class AndroidAppSettings(context: Context) : AppSettings {
     private val prefs = Prefs.open(context, PREFS_NAME)
 
     init {
-        prefs.edit { remove("tgdb_api_key"); remove("option_text_size") }   // settings of earlier versions, no longer used
-        if (!AppProcess.isGame()) { moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }   // the game process only reads: its cached copy may lag and re-run the move over newer picks
+        // The game process only reads: its cached copy may lag and re-run a move over newer picks, and each write from
+        // it is a call into the main process.
+        if (!AppProcess.isGame()) { dropRetiredKeys(prefs); moveGameListStyleToCarouselArt(prefs); moveExtraInfoToInfoToggles(prefs) }
     }
 
     private fun bool(key: String, default: Boolean): ReadWriteProperty<Any?, Boolean> = object : ReadWriteProperty<Any?, Boolean> {
@@ -412,6 +413,12 @@ class AndroidAppSettings(context: Context) : AppSettings {
         }
 
     companion object {
+        /** Settings of earlier versions, no longer used. Writes only while one is still stored: this runs for every instance. */
+        internal fun dropRetiredKeys(prefs: SharedPreferences) {
+            if (RETIRED_KEYS.any(prefs::contains)) prefs.edit { RETIRED_KEYS.forEach(::remove) }
+        }
+        private val RETIRED_KEYS = listOf("tgdb_api_key", "option_text_size")
+
         /**
          * Once each, while not stored yet: the old Extra info and Game info become every page's Info toggles, the old Page title every
          * page's Page title toggles ([InfoToggles]). The old keys stay.

@@ -26,10 +26,16 @@ namespace libretrodroid {
 
 std::mutex CoreLog::lock;
 std::deque<std::string> CoreLog::lines;
+std::atomic<bool> CoreLog::closed { false };
 
 void CoreLog::clear() {
     std::lock_guard<std::mutex> guard(lock);
     lines.clear();
+    closed.store(false, std::memory_order_relaxed);
+}
+
+void CoreLog::close() {
+    closed.store(true, std::memory_order_relaxed);
 }
 
 void CoreLog::add(char level, const char* fmt, ...) {
@@ -40,7 +46,7 @@ void CoreLog::add(char level, const char* fmt, ...) {
 }
 
 void CoreLog::append(char level, const char* fmt, va_list args) {
-    if (fmt == nullptr) return;
+    if (fmt == nullptr || closed.load(std::memory_order_relaxed)) return;
     char buffer[1024];
     int n = vsnprintf(buffer, sizeof(buffer), fmt, args);
     if (n < 0) return;
