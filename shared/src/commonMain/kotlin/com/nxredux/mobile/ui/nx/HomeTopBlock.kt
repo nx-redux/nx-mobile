@@ -210,7 +210,7 @@ internal fun HomeNameText(
                 style = CENTRED_LINES,
             )
             Spacer(Modifier.width(nxTagSize(HOME_NAME_SIZE).gap))
-            NxTagPill(badge, nameSize = HOME_NAME_SIZE)
+            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, nameSize = HOME_NAME_SIZE)
         }
     }
 }

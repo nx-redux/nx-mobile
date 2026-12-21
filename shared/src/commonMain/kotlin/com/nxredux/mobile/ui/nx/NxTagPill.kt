@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,9 +35,23 @@ internal val NX_TAG_GAP = 12.dp
 /** The largest tag's height: its pinned line and its padding. */
 internal val NX_TAG_HEIGHT = NX_TAG_LINE_SP.dp + NX_TAG_PAD_Y * 2
 
-// A tag's word against the name it follows, so it always reads as the smaller of the two; never over the largest tag's
-// and never too small to read.
-private const val NX_TAG_OF_NAME = 0.65f
+/**
+ * What a tag says, which alone picks its colours ([nxTagColors]) and its size against the text it sits with
+ * ([nxTagSize]). Every kind is the same pill: one shape, one set of proportions.
+ */
+internal enum class NxTagKind(
+    /** The word's size against the text the tag sits with, so it always reads as the smaller of the two. */
+    val ofText: Float,
+) {
+    /** A word about a row or a plain name: why a game is on Home, a console's folder, MATCHED, an achievement's points. */
+    LABEL(0.65f),
+    /** A game's badge (Hack, MSU-1) after its name where that name is the selection's, drawn in the accent. */
+    NAME_BADGE(0.65f),
+    /** A game's genre among the words of its info line: larger against its line, as the line is already small text. */
+    GENRE(0.78f),
+}
+
+// Never over the largest tag's word and never too small to read.
 private const val NX_TAG_MIN_SP = 9f
 private val NX_TAG_MIN_PAD_Y = 1.dp
 
@@ -53,23 +68,47 @@ internal data class NxTagSize(val textSp: Float, val lineSp: Float, val padX: Dp
 }
 
 /**
- * The tag for a name of [nameSize] (sp at font scale 1, not a pinned size): its word [NX_TAG_OF_NAME] of the name,
- * held between [NX_TAG_MIN_SP] and [NX_TAG_TEXT_SP]; its line, padding and gap scaled with the word from the largest
- * tag's, so every tag is the same shape. No [nameSize] (a tag with no name beside it): the largest tag.
+ * The tag of [kind] for a name or a line of [nameSize] (sp at font scale 1, not a pinned size): its word
+ * [NxTagKind.ofText] of that text, held between [NX_TAG_MIN_SP] and [NX_TAG_TEXT_SP]; its line, padding and gap scaled
+ * with the word from the largest tag's, so every tag is the same shape. No [nameSize] (a tag with no name beside it):
+ * the largest tag.
  */
-internal fun nxTagSize(nameSize: TextUnit = TextUnit.Unspecified): NxTagSize {
-    val text = if (nameSize.isSpecified) (nameSize.value * NX_TAG_OF_NAME).coerceIn(NX_TAG_MIN_SP, NX_TAG_TEXT_SP) else NX_TAG_TEXT_SP
+internal fun nxTagSize(nameSize: TextUnit = TextUnit.Unspecified, kind: NxTagKind = NxTagKind.LABEL): NxTagSize {
+    val text = if (nameSize.isSpecified) (nameSize.value * kind.ofText).coerceIn(NX_TAG_MIN_SP, NX_TAG_TEXT_SP) else NX_TAG_TEXT_SP
     val k = text / NX_TAG_TEXT_SP
     return NxTagSize(text, NX_TAG_LINE_SP * k, NX_TAG_PAD_X * k, maxOf(NX_TAG_PAD_Y * k, NX_TAG_MIN_PAD_Y), NX_TAG_GAP * k)
 }
 
+/** A name badge's outline against its word, a little under it so the word leads. */
+private const val NX_TAG_BADGE_OUTLINE = 0.7f
+
 /**
- * A tag's one colour, its word and its outline alike: the secondary ink of what it sits on. [NxColors.inkDim] on the
- * menu's ground, a card or a panel; [NxColors.onAccent] at [NX_TAG_ON_ACCENT] on the accent selection pill
- * ([onAccentPill]). Never the accent itself: a tag says less than the name it follows.
+ * A [NxTagKind.LABEL]'s one colour, its word and its outline alike: the secondary ink of what it sits on.
+ * [NxColors.inkDim] on the menu's ground, a card or a panel; [NxColors.onAccent] at [NX_TAG_ON_ACCENT] on the accent
+ * selection pill ([onAccentPill]). Never the accent itself: a label says less than the name it follows.
  */
 internal fun nxTagInk(colors: NxColors, onAccentPill: Boolean): Color =
     if (onAccentPill) colors.onAccent.copy(alpha = NX_TAG_ON_ACCENT) else colors.inkDim   // role: a tag on the accent pill
+
+/** A tag's colours ([nxTagColors]): its [word], and its [outline] or its [fill] (a tag has one or the other). */
+internal data class NxTagColors(val word: Color, val outline: Color?, val fill: Color?)
+
+/**
+ * A tag's colours by its [kind] alone. A label: outlined in [nxTagInk]. A name badge: outlined in the accent of the
+ * name it follows. A genre: solid ([NxColors.tagFill], its word [NxColors.tagInk]) whatever its line's grey, so it
+ * reads as a label among the line's words, not as one more of them. [alpha]: the strength of the text the tag sits in,
+ * so a line drawn see-through (an unselected Grid tile's) fades its tag with it.
+ */
+internal fun nxTagColors(colors: NxColors, kind: NxTagKind, onAccentPill: Boolean = false, alpha: Float = 1f): NxTagColors {
+    val full = when (kind) {
+        NxTagKind.LABEL -> nxTagInk(colors, onAccentPill).let { NxTagColors(it, it, null) }
+        NxTagKind.NAME_BADGE -> NxTagColors(colors.accent, colors.accent.copy(alpha = NX_TAG_BADGE_OUTLINE), null)   // role: a name badge's outline
+        NxTagKind.GENRE -> NxTagColors(colors.tagInk, null, colors.tagFill)
+    }
+    if (alpha >= 1f) return full
+    fun Color.faded() = copy(alpha = this.alpha * alpha)   // role: a tag fading with its see-through line
+    return NxTagColors(full.word.faded(), full.outline?.faded(), full.fill?.faded())
+}
 
 /**
  * A tag's word at [size], divided by [fontScale] so the system font size does not move it. The line is kept whole and
@@ -87,21 +126,23 @@ internal fun nxTagWidthPx(word: String, measurer: TextMeasurer, font: FontFamily
         2 * with(density) { size.padX.roundToPx() }
 
 /**
- * The app's one tag: [word] (why a game is on Home, a game's badge, an achievement's points) in a thin outlined full
- * pill with no fill, word and outline in [nxTagInk], sized by the name it follows ([nameSize], [nxTagSize]).
- * [colors]: the list's own when it swaps the pill's inks.
+ * The app's one tag: [word] in a full pill, its colours by its [kind] ([nxTagColors]), sized by the name or line it
+ * sits with ([nameSize], [nxTagSize]). [colors]: the list's own when it swaps the pill's inks.
  */
 @Composable
 internal fun NxTagPill(
-    word: String, modifier: Modifier = Modifier, onAccentPill: Boolean = false, colors: NxColors = LocalNxColors.current,
-    nameSize: TextUnit = TextUnit.Unspecified,
+    word: String, modifier: Modifier = Modifier, kind: NxTagKind = NxTagKind.LABEL, onAccentPill: Boolean = false,
+    colors: NxColors = LocalNxColors.current, nameSize: TextUnit = TextUnit.Unspecified, alpha: Float = 1f,
 ) {
-    val ink = nxTagInk(colors, onAccentPill)
-    val size = nxTagSize(nameSize)
+    val ink = nxTagColors(colors, kind, onAccentPill, alpha)
+    val size = nxTagSize(nameSize, kind)
+    val shape = RoundedCornerShape(percent = 50)
     BasicText(
         word,
-        modifier.border(NX_TAG_OUTLINE, ink, RoundedCornerShape(percent = 50)).padding(horizontal = size.padX, vertical = size.padY),
-        style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink),
+        modifier.then(if (ink.fill != null) Modifier.background(ink.fill, shape) else Modifier)
+            .then(if (ink.outline != null) Modifier.border(NX_TAG_OUTLINE, ink.outline, shape) else Modifier)
+            .padding(horizontal = size.padX, vertical = size.padY),
+        style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink.word),
         maxLines = 1, softWrap = false,
     )
 }

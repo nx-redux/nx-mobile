@@ -90,7 +90,7 @@ internal fun TopTitle(text: String, maxLines: Int = 2, badge: String? = null) {
         Text(text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style)
     } else {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val badged = rememberBadgedTitle(text, badge, style, maxLines, constraints.maxWidth)
+            val badged = rememberBadgedTitle(text, badge, style, maxLines, constraints.maxWidth, NxTagKind.LABEL)
             if (badged != null) Text(
                 badged.text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
                 style = style, inlineContent = badged.inlineContent,

@@ -221,7 +221,7 @@ internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modi
     val label = colors.hint
     val icon = with(LocalDensity.current) { size.toDp() }
     Crossfade(remember(lines) { firstGenre(lines) }, modifier, animationSpec = tween(HOME_LIST_CAPTION_MS), label = "facts") { shown ->
-        val info = infoText(shown, label, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
+        val info = infoText(shown, label, size, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
         val text = remember(shown, colors) {
             buildAnnotatedString {
                 homeCaptionParts(shown).forEach { p ->

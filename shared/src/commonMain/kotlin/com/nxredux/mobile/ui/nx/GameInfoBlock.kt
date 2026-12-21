@@ -2,9 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalTextStyle
@@ -42,12 +38,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.isSpecified
 import com.nxredux.mobile.ui.GENRE_JOIN
@@ -93,7 +87,7 @@ private fun GameInfoBlock(lines: List<InfoLine>, alignEnd: Boolean, modifier: Mo
     val style = base.copy(color = colors.hint, shadow = Shadow(color = colors.background, blurRadius = 6f), fontSize = base.fontSize * scale)
     val wraps = maxLines > 1
     val shown = remember(lines, wraps) { firstGenre(lines).let { if (wraps) wholeSegments(it) else it } }   // not fitted: the first genre
-    val info = infoText(shown, colors.hint, icon = ICON * scale, separator = if (wraps) INFO_SEPARATOR_KEPT else INFO_SEPARATOR)
+    val info = infoText(shown, colors.hint, style.fontSize, icon = ICON * scale, separator = if (wraps) INFO_SEPARATOR_KEPT else INFO_SEPARATOR)
     Text(
         info.text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start, inlineContent = info.inlineContent,
@@ -106,53 +100,6 @@ internal const val CLOCK = "clock"   // the play time segment's, as Home's facts
 /** The inline content id of [genre]'s pill. */
 internal fun genreId(genre: String): String = "genre:$genre"
 
-// A genre pill against the line's font size (em): its text, the room each side of it, and its height (under a line's,
-// so a pill never grows the line).
-private const val GENRE_TEXT = 0.78f
-private const val GENRE_PAD = 0.5f
-private const val GENRE_HEIGHT = 1.1f
-private val GENRE_MEASURE = 100.sp   // the pill text is measured once at this size; its width scales with the font
-
-/** [genre]'s pill width in em of the line's font size: its text at [GENRE_TEXT] and [GENRE_PAD] each side. */
-internal fun genrePillEm(measurer: TextMeasurer, density: Density, font: FontFamily, genre: String): Float {
-    val w = measurer.measure(genre, TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = GENRE_MEASURE), maxLines = 1, softWrap = false).size.width
-    return w / with(density) { GENRE_MEASURE.toPx() } * GENRE_TEXT + 2 * GENRE_PAD
-}
-
-/** A genre tag's colours ([genreTagColors]): its [fill], its [outline] and its [word]. */
-internal data class GenreTagColors(val fill: Color, val outline: Color, val word: Color)
-
-/**
- * A genre tag's colours in a line drawn in [tint]: solid ([NxColors.tagFill], its outline and word [NxColors.tagInk])
- * whatever the line's grey or accent, at the line's own alpha, so a line drawn see-through (an unselected Grid tile's)
- * fades its tag with it.
- */
-internal fun genreTagColors(colors: NxColors, tint: Color): GenreTagColors {
-    val a = tint.alpha
-    if (a >= 1f) return GenreTagColors(colors.tagFill, colors.tagInk, colors.tagInk)
-    // role: a genre tag fading with its see-through line
-    return GenreTagColors(colors.tagFill.copy(alpha = colors.tagFill.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a), colors.tagInk.copy(alpha = colors.tagInk.alpha * a))
-}
-
-/**
- * [genre] as a solid tag, inline in the info text: sized in em ([widthEm]), so it follows the line's font size.
- * Not an [NxTagPill]: a genre is a fact of the game set among the line's words, so it is solid ink with a dark word to
- * read as a label, where an outlined tag in the line's own grey would read as one more word.
- */
-private fun genrePill(genre: String, widthEm: Float, tag: GenreTagColors, font: FontFamily) =
-    InlineTextContent(Placeholder(widthEm.em, GENRE_HEIGHT.em, PlaceholderVerticalAlign.TextCenter)) {
-        val shape = RoundedCornerShape(50)
-        BoxWithConstraints(Modifier.fillMaxSize().background(tag.fill, shape).border(1.dp, tag.outline, shape), contentAlignment = Alignment.Center) {
-            val size = with(LocalDensity.current) { (maxHeight * (GENRE_TEXT / GENRE_HEIGHT)).toSp() }
-            // On its natural line box, which may be taller than the pill: the font's capitals sit at that box's middle, so
-            // centring the box centres the word; a line squeezed to the pill's height would sit low.
-            Text(
-                genre, Modifier.wrapContentSize(unbounded = true), color = tag.word, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size,
-                maxLines = 1, softWrap = false, style = TextStyle(shadow = null),
-            )
-        }
-    }
-
 private const val BADGE_ID = "badge"
 
 /** A caption's name with its badge as a pill after it: the text, the pill's placeholder (to measure it as drawn) and content. */
@@ -163,29 +110,31 @@ internal class BadgedTitle(
 )
 
 /**
- * [title] with [badge] as a tag pill ([NxTagPill]) after it; the plain [title] without a badge, null without a title.
+ * [title] with [badge] as a tag pill ([NxTagPill] of [kind]: a name badge beside an accent name) after it; the plain [title] without a badge, null without a title.
  * The name gives way to the badge: one too long for [maxLines] lines of [style] in [maxWidthPx] is cut short with an
  * ellipsis before the pill, which always shows (it is what tells a pack from its plain ROM of the same name).
  */
 @Composable
-internal fun rememberBadgedTitle(title: String?, badge: String?, style: TextStyle, maxLines: Int, maxWidthPx: Int): BadgedTitle? {
+internal fun rememberBadgedTitle(
+    title: String?, badge: String?, style: TextStyle, maxLines: Int, maxWidthPx: Int, kind: NxTagKind = NxTagKind.NAME_BADGE,
+): BadgedTitle? {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val font = LocalNxFont.current
-    return remember(title, badge, font, density, style, maxLines, maxWidthPx) {
+    return remember(title, badge, font, density, style, maxLines, maxWidthPx, kind) {
         when {
             title == null -> null
             badge == null -> BadgedTitle(AnnotatedString(title), emptyList(), emptyMap())
             else -> {
                 // The tag's room after the name and a space (where a long name may break), the placeholder's start
                 // making up the rest of the tag's gap.
-                val size = nxTagSize(style.fontSize)
+                val size = nxTagSize(style.fontSize, kind)
                 val space = measurer.measure(" ", style, maxLines = 1).size.width
                 val lead = (with(density) { size.gap.roundToPx() } - space).coerceAtLeast(0)
                 val width = nxTagWidthPx(badge, measurer, font, density, size) + lead
                 val content = with(density) {
                     InlineTextContent(Placeholder(width.toSp(), size.height.toSp(), PlaceholderVerticalAlign.TextCenter)) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, nameSize = style.fontSize) }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, kind = kind, nameSize = style.fontSize) }
                     }
                 }
                 fun badged(name: String): BadgedTitle {
@@ -258,11 +207,11 @@ internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String
 /**
  * The info [lines] (gameInfoLines' segments in order) joined by [separator], an icon's segment (achievements, play
  * time) led by its icon ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the
- * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One
+ * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([NxTagKind.GENRE]) sized by the line's [size]. One
  * builder for the switcher's info, the game list header and the Carousel and Backdrop captions.
  */
 @Composable
-internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separator: String = INFO_SEPARATOR): InfoText {
+internal fun infoText(lines: List<InfoLine>, tint: Color, size: TextUnit, icon: Dp = ICON, separator: String = INFO_SEPARATOR): InfoText {
     val density = LocalDensity.current
     // Kept while the colours and sizes are the same (smooth scrolling at 120 Hz): each icon's inline content is one
     // instance, so a new line re-lays the text out without recomposing the icons.
@@ -277,9 +226,17 @@ internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separ
     val font = LocalNxFont.current
     val measurer = rememberTextMeasurer()
     val genres = remember(lines) { lines.filter { it.kind == InfoKind.GENRE }.flatMap { genreParts(it.text) } }
-    val tag = genreTagColors(LocalNxColors.current, tint)
-    val pills = remember(genres, tag, font, density) {
-        genres.associate { g -> genreId(g) to genrePill(g, genrePillEm(measurer, density, font, g), tag, font) }
+    val alpha = tint.alpha
+    val pills = remember(genres, alpha, font, density, size) {
+        val tag = nxTagSize(size, NxTagKind.GENRE)
+        genres.associate { g ->
+            val width = nxTagWidthPx(g, measurer, font, density, tag)
+            genreId(g) to with(density) {
+                InlineTextContent(Placeholder(width.toSp(), tag.height.toSp(), PlaceholderVerticalAlign.TextCenter)) {
+                    NxTagPill(g, kind = NxTagKind.GENRE, nameSize = size, alpha = alpha)
+                }
+            }
+        }
     }
     return remember(lines, inline, pills, separator) { InfoText(infoAnnotatedString(lines, separator), inline + pills) }
 }
@@ -342,11 +299,11 @@ internal fun rememberFittedCaptionRows(
     return remember(rows, merged, icon, avail, spare, density, font) {
         with(density) {
             val iconW = (icon + INFO_ICON_GAP).toPx()   // infoText's placeholder, before the achievements and before the play time
-            val fontPx = (if (merged.fontSize.isSpecified) merged.fontSize else 14.sp).toPx()
+            val tag = nxTagSize(infoLineSize(merged), NxTagKind.GENRE)
             val space = measurer.measure(" ", merged, maxLines = 1).size.width.toFloat()
             fun plain(row: List<InfoLine>): Float = measurer.measure(row.joinToString(INFO_SEPARATOR) { it.text }, merged, maxLines = 1, softWrap = false).size.width +
                 row.count { it.kind == InfoKind.ACHIEVEMENTS || it.kind == InfoKind.TIME } * iconW
-            fun pills(genres: List<String>): Float = genres.sumOf { (genrePillEm(measurer, density, font, it) * fontPx).toDouble() }.toFloat() + space * (genres.size - 1).coerceAtLeast(0)
+            fun pills(genres: List<String>): Float = genres.sumOf { nxTagWidthPx(it, measurer, font, density, tag) }.toFloat() + space * (genres.size - 1).coerceAtLeast(0)
             // A row's genres are pills: only those that fit beside the rest of the row are kept ([genresThatFit]).
             val fitted = rows.map { row ->
                 val rest = row.filter { it.kind != InfoKind.GENRE }
@@ -375,13 +332,16 @@ internal fun rememberFittedCaptionRows(
 internal fun CaptionFittedRows(fitted: List<CaptionInfoRow>, style: TextStyle, icon: Dp) {
     val colors = LocalNxColors.current
     for (row in fitted) {
-        val info = infoText(row.lines, colors.hint, icon = icon)
+        val info = infoText(row.lines, colors.hint, infoLineSize(LocalTextStyle.current.merge(style)), icon = icon)
         Text(
             info.text, color = colors.hint, maxLines = row.maxLines, overflow = TextOverflow.Ellipsis,
             inlineContent = info.inlineContent, style = style,
         )
     }
 }
+
+/** An info line's font size as its genre tags are sized by: [style]'s, or the default text's where it sets none. */
+private fun infoLineSize(style: TextStyle): TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
 
 /** The info lines' text style, without colour or shadow. */
 @Composable
