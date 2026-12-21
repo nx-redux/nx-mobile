@@ -131,8 +131,6 @@ internal fun HomePageShell(
     }
 }
 
-internal const val HOME_HERO_NAME_PLUS = 4f
-
 private fun Modifier.homeCardFrame(colors: NxColors): Modifier {
     val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     return clip(shape).background(colors.background).border(NX_DRAIN_EDGE, colors.inkEdge, shape)
