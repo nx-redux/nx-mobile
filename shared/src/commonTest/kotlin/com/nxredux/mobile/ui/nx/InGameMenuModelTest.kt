@@ -1628,7 +1628,7 @@ class InGameMenuModelTest {
             hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab))
         m.press(NxButton.DOWN)
         assertEquals(
-            listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.LEFT, "Change"), Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
+            listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.A, "Change"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")),
             hintsFor(m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab),
         )
     }
@@ -2488,37 +2488,68 @@ class InGameMenuModelTest {
         assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)   // back, but not shown again by itself
     }
 
-    @Test fun a_on_a_player_row_in_the_panel_cycles_its_pad() {
-        val m = model()
-        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
-        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS)
-        m.press(NxButton.DOWN)                                                   // Player 1
-        assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.A))
-        m.press(NxButton.DOWN); m.press(NxButton.DOWN)                           // stays on Player 2: no pad rows after the slots
-        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
-        assertEquals(PageKind.Root, m.state.page.kind)
-    }
-
-    @Test fun left_right_on_a_player_row_step_its_pad_back_and_on() {
+    // A value changes only after A: on a Players row A starts the change, LEFT / RIGHT step the pad, A or B end it.
+    @Test fun a_on_a_player_row_starts_a_change_and_left_right_step_its_pad() {
         val m = model()
         m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
         m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN)   // Player 1
+        assertNull(m.press(NxButton.A))
+        assertEquals(PanelFocus.Item(0, editing = true), m.state.panelFocus)
         // Player 1 holds k1; candidates are [Empty, k1, k2, k3]: a benched pad too (the host puts it back in play).
         assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.RIGHT))
         assertEquals(MenuEffect.SetPlayer(0, null), m.press(NxButton.LEFT))     // Empty: the host benches k1
-        assertEquals(PanelFocus.Item(0), m.state.panelFocus)                    // LEFT steps the pad, not the focus
-        m.press(NxButton.DOWN)                                                   // Player 2, Empty
+        assertEquals(PanelFocus.Item(0, editing = true), m.state.panelFocus)    // LEFT steps the pad, not the focus
+        assertNull(m.press(NxButton.A))                                          // done
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+        m.press(NxButton.DOWN); m.press(NxButton.A)                              // Player 2, Empty
         assertEquals(MenuEffect.SetPlayer(1, "k3"), m.press(NxButton.LEFT))     // wraps to the last candidate
         assertEquals(GamePanelTab.PLAYERS, m.state.panelTab)
         assertEquals(PageKind.Root, m.state.page.kind)
     }
 
+    @Test fun left_right_on_a_player_row_change_nothing_before_a() {
+        val m = model()
+        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN); m.press(NxButton.DOWN)   // Player 2
+        assertNull(m.press(NxButton.RIGHT))
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        assertNull(m.press(NxButton.LEFT))                                       // as any tab's list: one item back
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+        m.press(NxButton.DOWN); m.press(NxButton.DOWN)                           // stays on Player 2: no pad rows after the slots
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+    }
+
+    @Test fun a_player_rows_change_ends_on_b_and_holds_through_up_down_and_the_pads_update() {
+        val m = model()
+        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN); m.press(NxButton.A)
+        m.press(NxButton.DOWN); m.press(NxButton.UP)                             // only A or B end the change
+        assertEquals(PanelFocus.Item(0, editing = true), m.state.panelFocus)
+        assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.RIGHT))
+        m.setPlayers(listOf(PlayerSlotRow("k2", "Xbox Wireless Controller", connected = true), PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))   // the host applied it
+        assertEquals(PanelFocus.Item(0, editing = true), m.state.panelFocus)
+        assertEquals(MenuEffect.SetPlayer(0, "k3"), m.press(NxButton.RIGHT))
+        assertNull(m.press(NxButton.B))                                          // done: still on the row and its tab
+        assertEquals(PanelFocus.Item(0), m.state.panelFocus)
+        assertEquals(GamePanelTab.PLAYERS, m.state.panelTab)
+        m.press(NxButton.A); m.press(NxButton.R1)                                // a tab step ends it too
+        assertFalse((m.state.panelFocus as? PanelFocus.Item)?.editing == true)
+    }
+
+    // A tap changes the row at once, as every touch row.
+    @Test fun a_tap_on_a_player_row_steps_its_pad_at_once() {
+        val m = model()
+        m.setPlayers(listOf(p1, PlayerSlotRow(null, "", connected = false)), listOf(padA, padB, padC))
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN); m.press(NxButton.A)
+        assertEquals(MenuEffect.SetPlayer(1, "k2"), m.panelEvent(GamePanelEvent.SetPlayer(1, "k2")))
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)                    // the focus follows the tap, the change over
+    }
+
     @Test fun a_held_slot_cycles_from_empty() {
         val m = model()
         m.setPlayers(listOf(PlayerSlotRow("k9", "DualSense", connected = false), PlayerSlotRow(null, "", connected = false)), listOf(padA, padB))
-        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN)
+        m.press(NxButton.UP); m.toTab(GamePanelTab.PLAYERS); m.press(NxButton.DOWN); m.press(NxButton.A)
         assertEquals(MenuEffect.SetPlayer(0, "k1"), m.press(NxButton.RIGHT))   // the held pad is not a candidate
-        assertEquals(MenuEffect.SetPlayer(0, "k1"), m.press(NxButton.A))
         assertEquals(MenuEffect.SetPlayer(0, "k2"), m.press(NxButton.LEFT))
     }
 

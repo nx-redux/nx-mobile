@@ -902,10 +902,12 @@ internal fun hintsFor(
 
 /**
  * The game panel's hints, L1 / R1 the tabs around the rest: an achievement's details X Mute and B Back; an Achievements
- * row A Open, Y Locked only and X Mute (its tab row Y alone: Locked only can leave no row to open or mute); a Players row LEFT
- * Change and A Select; another tab's row A Select; and B back to the Menu tab.
+ * row A Open, Y Locked only and X Mute (its tab row Y alone: Locked only can leave no row to open or mute); a Players row A
+ * Change, and while it is being changed ([PanelFocus.Item.editing]) an option row's own ([NX_EDIT_HINTS]); another
+ * tab's row A Select; and B back to the Menu tab.
  */
 private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail: Boolean): List<Hint> = buildList {
+    if ((focus as? PanelFocus.Item)?.editing == true) { addAll(NX_EDIT_HINTS); return@buildList }
     add(Hint(NxButton.L1, "Tab"))
     val item = focus is PanelFocus.Item
     when {
@@ -915,7 +917,7 @@ private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail:
             add(Hint(NxButton.Y, "Locked only"))
             if (item) add(Hint(NxButton.X, "Mute"))
         }
-        tab == GamePanelTab.PLAYERS && item -> { add(Hint(NxButton.LEFT, "Change")); add(Hint(NxButton.A, "Select")) }
+        tab == GamePanelTab.PLAYERS && item -> add(Hint(NxButton.A, "Change"))
         item -> add(Hint(NxButton.A, "Select"))
     }
     add(Hint(NxButton.B, "Back"))

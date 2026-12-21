@@ -96,6 +96,7 @@ fun GamePanel(
     val colors = LocalNxColors.current
     val tab = GamePanelModel.resolveTab(state.tab, state.tabs)
     val focused = (state.focus as? PanelFocus.Item)?.index
+    val editing = (state.focus as? PanelFocus.Item)?.editing == true
     val dimUnselected = state.focus != null
     // The lists' bottom room: clear of the Game pill when it is drawn.
     val bottom = if (state.showGamePill) GP_LIST_BOTTOM else GP_LIST_END
@@ -126,7 +127,7 @@ fun GamePanel(
                     GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, dimUnselected, bottom, onEvent)
                     GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, dimUnselected, bottom, onEvent)
                     GamePanelTab.PATCHES -> PatchesTab(state.patches, state.patchesText, state.patchesReset, focused, dimUnselected, bottom, onEvent)
-                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, editing, dimUnselected, bottom, onEvent)
                 }
             }
         }
@@ -745,10 +746,10 @@ private fun PatchesTab(
  * Empty benches the pad that was there, a benched pad chosen plays again. Under the rows, [note] when there is one.
  */
 @Composable
-private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, editing: Boolean, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
     PanelLazyList(focused, players.size + if (note.isNotEmpty()) 1 else 0, bottom) {
         itemsIndexed(players) { i, s ->
-            PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), selected = focused == i, dimmed = dimUnselected && focused != i, Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
+            PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), selected = focused == i, editing = editing && focused == i, dimmed = dimUnselected && focused != i, modifier = Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
         }
         if (note.isNotEmpty()) item {
             Text(
@@ -775,10 +776,10 @@ private fun PanelLazyList(
 }
 
 @Composable
-private fun PlayerRow(label: String, value: String, selected: Boolean, dimmed: Boolean, modifier: Modifier) {
+private fun PlayerRow(label: String, value: String, selected: Boolean, editing: Boolean, dimmed: Boolean, modifier: Modifier) {
     PanelListRow(modifier) {
         RowText(label, selected, dimmed, Modifier.weight(1f))
-        RowSubText(value, dimmed = dimmed)
+        NxEditArrows(editing, GP_SMALL_SIZE) { RowSubText(value, dimmed = dimmed) }
     }
 }
 
