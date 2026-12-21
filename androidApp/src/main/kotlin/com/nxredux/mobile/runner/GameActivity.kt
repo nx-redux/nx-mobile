@@ -1626,7 +1626,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var launchedDriver by game::launchedDriver
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
-        override var downloadPlayLayout by game.wireless::downloadPlayLayout
+        // Read at each use, not bound here: this is built before [wireless].
+        override var downloadPlayLayout: Map<String, String>?
+            get() = game.wireless.downloadPlayLayout
+            set(value) { game.wireless.downloadPlayLayout = value }
         override var configStore by game::configStore
         override var configSource by game::configSource
         override var lockedOptions by game::lockedOptions
