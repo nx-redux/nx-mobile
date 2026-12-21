@@ -174,17 +174,17 @@ internal fun MainListBody(
 @Composable
 private fun MainListFollow(state: LazyListState, selection: () -> Int, count: Int, pitchPx: Int, viewport: Int, clearPx: Int) {
     val sel = selection()
-    val placed = remember(state) { BooleanArray(1) }
-    LaunchedEffect(sel, count, pitchPx, viewport, clearPx) {
-        if (sel !in 0 until count) return@LaunchedEffect
-        snapshotFlow { state.layoutInfo }.first { it.totalItemsCount == count && it.visibleItemsInfo.isNotEmpty() }
-        val current = state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset
-        val target = homeListScrollUniform(count, pitchPx, sel, viewport, current, margin = 1, clear = clearPx)
-        val (index, offset) = homeListAnchorUniform(count, pitchPx, target)
-        val animate = placed[0]
-        placed[0] = true
-        if (target != current) { if (animate) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset) }
-    }
+    NxKeepInViewEffect(
+        state, sel, count, pitchPx, viewport, clearPx,
+        layout = { if (sel !in 0 until count) null else state.nxLaidOut(count, viewport = false) },
+    ) { homeListKeepScroll(count, pitchPx, sel, viewport, state.firstVisibleItemIndex * pitchPx + state.firstVisibleItemScrollOffset, clearPx) }
+}
+
+/** [homeListScrollUniform] with a row and [clear] px kept past [selected], as the jump from [current] to it; none when already there. */
+internal fun homeListKeepScroll(count: Int, pitch: Int, selected: Int, viewport: Int, current: Int, clear: Int): NxKeepInView {
+    val target = homeListScrollUniform(count, pitch, selected, viewport, current, margin = 1, clear = clear)
+    val (index, offset) = homeListAnchorUniform(count, pitch, target)
+    return if (target != current) NxKeepInView.ToItem(index, offset) else NxKeepInView.None
 }
 
 /** Measures [tag] first so [name] ellipsizes in the remaining width and [tag] sits right after the rendered text end. */
