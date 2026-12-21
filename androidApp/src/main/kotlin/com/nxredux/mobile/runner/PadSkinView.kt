@@ -63,27 +63,39 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A pad skin pack: its [manifest] and its pictures, read through [open] by file name and decoded once each (a game
- * uses one or two: portrait and landscape). The built-in packs live in the app's assets under `skins/<id>/`.
+ * Pictures by name, decoded once each while kept ([keepOnly] drops the others: a skin board is 13 to 22 MB decoded, and
+ * every window shape has its own). One that cannot be decoded is asked for again the next time.
+ */
+internal class KeptPictures<T : Any>(private val decode: (String) -> T?) {
+    private val kept = HashMap<String, T>()
+
+    operator fun get(name: String): T? = kept[name] ?: decode(name)?.also { kept[name] = it }
+
+    fun keepOnly(names: Collection<String>) { kept.keys.retainAll(names.toSet()) }
+}
+
+/**
+ * A pad skin pack: its [manifest] and its pictures, read through [open] by file name and decoded once each while a
+ * view draws them ([keepOnly]). One too large ([skinPictureFits]) reads as missing. The built-in packs live in the
+ * app's assets under `skins/<id>/`.
  */
 internal class PadSkinPack(val manifest: SkinPackManifest, private val open: (String) -> InputStream) {
-    private val pictures = HashMap<String, Bitmap?>()
+    private val pictures = KeptPictures(::decode)
 
     /** The picture [name], or null (logged) when it cannot be read. */
-    fun picture(name: String): Bitmap? = pictures.getOrPut(name) {
-        runCatching { open(name).use { BitmapFactory.decodeStream(it) } }
-            .onFailure { NxLog.w(TAG, "skin ${manifest.id}: can't read $name: ${it.message}") }.getOrNull()
-    }
+    fun picture(name: String): Bitmap? = pictures[name]
+
+    /** Only the pictures [names] stay decoded: the boards of the window shapes left behind (a rotation, a fold) go. */
+    fun keepOnly(names: Collection<String>) = pictures.keepOnly(names)
 
     /**
      * This pack for the menu's Compose skin ([SkinPackSource]), the boards decoded ahead on [background] ([urgency] while a
-     * frame waits on one). Its pictures are decoded apart from [picture]'s, so they go with the pack; one too large
-     * ([skinPictureFits]) reads as missing.
+     * frame waits on one). Its pictures are decoded apart from [picture]'s, so they go with the pack.
      */
     fun toSource(background: Executor, urgency: DecodeUrgency): SkinPackSource =
-        SkinPackSource(manifest, PrefetchedPictures({ menuPicture(it)?.asImageBitmap() }, background, urgency))
+        SkinPackSource(manifest, PrefetchedPictures({ decode(it)?.asImageBitmap() }, background, urgency))
 
-    private fun menuPicture(name: String): Bitmap? = runCatching {
+    private fun decode(name: String): Bitmap? = runCatching {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(name).use { BitmapFactory.decodeStream(it, null, size) }
         check(skinPictureFits(size.outWidth, size.outHeight)) { "${size.outWidth}x${size.outHeight} px is past the cap" }
@@ -171,8 +183,10 @@ internal class PadSkinView(
         set(value) {
             if (field == value) return
             field = value
-            picture = if (bare) null else value?.let { pack.picture(it.spec.image) }
+            val board = if (bare) null else value?.spec?.image
+            picture = board?.let { pack.picture(it) }
             parts = value?.spec?.parts?.let { pack.picture(it) }
+            if (value != null) pack.keepOnly(listOfNotNull(board, value.spec.parts))
             refresh()
         }
     /** The touch shortcut slots' actions: the strip's TOUCH_n buttons write theirs; an empty slot is plain strip, not pressed. */
