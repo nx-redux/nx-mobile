@@ -220,6 +220,24 @@ class FilePickerControllerTest {
         assertEquals(beta, h.selection.value.index)
     }
 
+    // The entry LEFT goes back to belongs to the folder it was left in: in another folder that place may hold a file,
+    // which never takes the highlight.
+    @Test fun left_from_the_actions_of_another_folder_does_not_land_on_the_place_left_in_the_last_one() = runTest {
+        val h = harness(FakeLocalFiles(
+            volumes = listOf(internal),
+            dirs = listOf("$root/A", "$root/B", "$root/C", "$root/A/Sub"),
+            files = listOf("$root/A/x.txt", "$root/A/y.txt"),
+        ))
+        h.open(FilePickMode.ImportFolder)
+        h.selection.value = h.selection.value.copy(index = h.labels.indexOf("C"))
+        h.press(NxButton.RIGHT)
+        h.choose("A")
+        assertIs<PickerRow.File>(h.page.rows[h.labels.indexOf("y.txt")])
+        h.selection.value = h.selection.value.copy(index = h.labels.indexOf("Use A"))
+        h.press(NxButton.LEFT)
+        assertEquals(h.labels.indexOf("Sub"), h.selection.value.index)
+    }
+
     // The two actions sit side by side: LEFT / RIGHT move between them and leave them for the entries at either end;
     // UP / DOWN take them as one line (UP to the entry above, DOWN wrapping to the top).
     @Test fun the_side_by_side_actions_are_one_line_for_the_pad() = runTest {
