@@ -64,6 +64,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private val settings = InGameMenuSettings(core)
+    private val coreOptions = InGameMenuCoreOptions(core)
     private val bindings = InGameMenuBindings(core)
     private val panel = InGameMenuPanel(core, gameTitle)
 
@@ -112,9 +113,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         // The same page object while its inputs hold, so the check is usually an identity one.
         return if (preview == s.preview) s else s.copy(preview = preview)
     }
-
-    private var options: List<CoreOption> = emptyList()
-    private var locked: Set<String> = emptySet()
 
     /**
      * netplay: a Wi-Fi netplay session is running, so the root page is only "Leave netplay?" (Continue / Leave): states,
@@ -241,9 +239,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * that opens a page opens it, as A, and LEFT / RIGHT hold on a setting only off the two panes ([holdsSides]).
      */
     var split: Boolean = false
-
-    /** An [MenuEffect.OpenCoreOptions] was emitted and its [showCoreOptions] has not arrived yet. */
-    private var coreOptionsPending = false
 
     fun press(button: NxButton): MenuEffect? =
         pressMenu(button).takeUnless { it == MenuEffect.Close && netplayQuitOnly }
@@ -437,7 +432,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
             state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key, settings.frontendTag)?.values?.getOrNull(index)?.let { bindings.setTurboValue(r.key, it) }
             isSettingsPage(state.page.kind) -> settings.settingValues(r.key)?.getOrNull(index)?.let { settings.setFrontendValue(r.key, it) }
-            else -> options.firstOrNull { it.key == r.key }?.let { o -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { setCoreOption(o, it) } }
+            else -> coreOptions.options.firstOrNull { it.key == r.key }?.let { o -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { coreOptions.setCoreOption(o, it) } }
         }
     }
 
@@ -539,32 +534,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val effect = activate(state.page.selected)
         select(index)
         return effect
-    }
-
-    /**
-     * Called by the host after [MenuEffect.OpenCoreOptions] with every option the core declared. Ignored when
-     * nothing is pending or the user has left the Options page meanwhile (the host loads asynchronously).
-     */
-    fun showCoreOptions(all: List<CoreOption>, locked: Set<String>) {
-        val pending = coreOptionsPending
-        coreOptionsPending = false
-        if (!pending || state.page.kind != PageKind.Options) return
-        options = all
-        this.locked = locked
-        val page = coreOptionsPage()
-        push(if (page.rows.isEmpty()) message(CoreOptionFilter.EMULATOR_LABEL, NO_LIVE_OPTIONS) else page)
-    }
-
-    /** Refreshes option pages after values or visibility changed, keeping selections in range. */
-    fun updateOptions(all: List<CoreOption>) {
-        options = all
-        state = state.copy(stack = state.stack.map { p ->
-            when (val k = p.kind) {
-                PageKind.CoreOptions -> rebuilt(p, coreOptionsPage())
-                is PageKind.Category -> rebuilt(p, categoryPage(k.key))
-                else -> p
-            }
-        })
     }
 
     fun showMessage(title: String, text: String) = push(message(title, text))
@@ -747,12 +716,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             is PageKind.ShaderBrowse -> push(settings.browsePage(target.path))
             is PageKind.ShaderPick -> return settings.pickShader(target.value)
             PageKind.CoreOptions -> {
-                if (coreOptionsPending) return null
-                coreOptionsPending = true
+                if (coreOptions.coreOptionsPending) return null
+                coreOptions.coreOptionsPending = true
                 return MenuEffect.OpenCoreOptions
             }
             PageKind.SaveChanges -> push(saveChangesPage())
-            is PageKind.Category -> push(categoryPage(target.key))
+            is PageKind.Category -> push(coreOptions.categoryPage(target.key))
             is PageKind.Adjust, PageKind.Root, PageKind.Message, PageKind.QuitGame, PageKind.ResetGame -> Unit
         }
         return null
@@ -782,17 +751,12 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             }
             isSettingsPage(state.page.kind) -> settings.changeFrontend(row.key, delta)
             else -> {
-                val option = options.firstOrNull { it.key == row.key }
+                val option = coreOptions.options.firstOrNull { it.key == row.key }
                 val next = option?.let { CoreOptionFilter.cycle(it, delta) }
-                if (option == null || next == null) null else setCoreOption(option, next)
+                if (option == null || next == null) null else coreOptions.setCoreOption(option, next)
             }
         }
         else -> null
-    }
-
-    private fun setCoreOption(option: CoreOption, value: String): MenuEffect {
-        updateOptions(options.map { if (it.key == option.key) it.copy(value = value) else it })
-        return MenuEffect.SetOption(option.key, value)
     }
 
     /** Pages whose Option rows are console, frontend or shader settings (not core options). */
@@ -930,27 +894,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         footer = RESET_TEXT,
     )
 
-    private fun coreOptionsPage(): MenuPage {
-        val live = CoreOptionFilter.live(options, locked)
-        val rows = CoreOptionFilter.categories(live).map { MenuRow.Submenu(it.label, PageKind.Category(it.key), detail = it.info) } +
-            CoreOptionFilter.uncategorized(live).map { optionRow(it, inCategory = false) }
-        return MenuPage(PageKind.CoreOptions, CoreOptionFilter.EMULATOR_LABEL, rows, intro = CORE_OPTIONS_INTRO)
-    }
-
-    private fun categoryPage(key: String): MenuPage {
-        val live = CoreOptionFilter.live(options, locked)
-        val title = CoreOptionFilter.categories(live).firstOrNull { it.key == key }?.label ?: key
-        return MenuPage(PageKind.Category(key), title, CoreOptionFilter.inCategory(live, key).map { optionRow(it, inCategory = true) })
-    }
-
-    private fun optionRow(o: CoreOption, inCategory: Boolean): MenuRow.Option {
-        val visible = CoreOptionFilter.visibleValues(o)
-        return MenuRow.Option(
-            CoreOptionFilter.rowLabel(o, inCategory), o.key, CoreOptionFilter.valueLabel(o), detail = o.info,   // the core's text: info icon only
-            choices = visible.map { v -> CoreOptionFilter.valueLabel(o.copy(value = v)) }, index = visible.indexOf(o.value),
-        )
-    }
-
     private fun message(title: String, text: String) = MenuPage(PageKind.Message, title, emptyList(), footer = text)
 
     // ------------------------------------------------------------------ the app's settings and shaders ([InGameMenuSettings])
@@ -969,6 +912,11 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     fun setShaders(values: Map<String, String>, presets: List<String>, params: List<ShaderParam>) = settings.setShaders(values, presets, params)
     fun setNds3d(now: Int?, software: Boolean) = settings.setNds3d(now, software)
     fun setLocalWirelessNow(now: String?) = settings.setLocalWirelessNow(now)
+
+    // ------------------------------------------------------------------ the core's options ([InGameMenuCoreOptions])
+
+    fun showCoreOptions(all: List<CoreOption>, locked: Set<String>) = coreOptions.showCoreOptions(all, locked)
+    fun updateOptions(all: List<CoreOption>) = coreOptions.updateOptions(all)
 
     // ------------------------------------------------------------------ the game panel ([InGameMenuPanel])
 
@@ -1029,7 +977,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val OVERLAY_SKIN_INFO = "The pad skin already frames the game.\nTurn Pad skin off in Appearance settings to use overlays."
         private const val RESET_TEXT = "Progress since your last save will be lost."
         private const val QUIT_TEXT = "Save & Quit keeps your place for next time. Quit keeps the last resume point."
-        private const val NO_LIVE_OPTIONS = "This emulator has no options that\ncan be changed while running."
+        internal const val NO_LIVE_OPTIONS = "This emulator has no options that\ncan be changed while running."
 
         internal const val CORE_OPTIONS_INTRO = "Only options that change while you play are listed. For the rest, which apply when a " +
             "game starts, use Game Settings in the game's context menu, or Apps → Settings → Emulation → Default settings."

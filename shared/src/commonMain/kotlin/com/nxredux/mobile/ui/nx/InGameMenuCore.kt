@@ -1,8 +1,8 @@
 package com.nxredux.mobile.ui.nx
 
 /**
- * [InGameMenuModel] as its parts use it ([InGameMenuSettings], [InGameMenuBindings], [InGameMenuPanel]): the page stack
- * they rebuild their open pages on, and what they read of the rest of the menu.
+ * [InGameMenuModel] as its parts use it ([InGameMenuSettings], [InGameMenuCoreOptions], [InGameMenuBindings],
+ * [InGameMenuPanel]): the page stack they rebuild their open pages on, and what they read of the rest of the menu.
  */
 internal interface MenuCore {
     /** [InGameMenuModel.state]; a part sets it as the model does. */
