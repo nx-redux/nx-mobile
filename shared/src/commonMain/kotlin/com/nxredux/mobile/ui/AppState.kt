@@ -1763,7 +1763,9 @@ class AppState(
 
     /** [s] is the main menu showing tabs other than the ones last built (a swap was held back while a menu was open). */
     private fun menuStale(s: Screen): Boolean = when (s) {
-        is Screen.Systems -> s.tabs != menuTabs || s.tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows !== menuTabs.firstOrNull { it.category == MenuCategory.HOME }?.rows
+        is Screen.Systems -> menuTabs.let { tabs ->
+            s.tabs != tabs || s.tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows !== tabs.firstOrNull { it.category == MenuCategory.HOME }?.rows
+        }
         is Screen.Games -> s.tabBar != null && menuTabs.let { tabs ->
             s.tabBar.categories != tabs.map { it.category } || tabs.firstOrNull { it.category == MenuCategory.GAMES }?.games !== s.entries
         }
@@ -3200,7 +3202,7 @@ class AppState(
      * The main menu has something for START to search (its hint shows only then). [systemsCache] is not Compose state:
      * the hint reads this on the recomposition a Screen change drives (a scan lands as a new Screen).
      */
-    val canSearch: Boolean get() = searchCorpus().any { it.games.isNotEmpty() }
+    val canSearch: Boolean get() = systemsCache.any { !it.unassigned && it.core != null && it.games.isNotEmpty() }
 
     /**
      * START on the main menu (content or tab row): the search prompt, on the last search. Not over a menu. On the Games
