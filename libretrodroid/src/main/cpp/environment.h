@@ -152,11 +152,9 @@ public:
     bool isScreenRotationUpdated() const;
     void clearScreenRotationUpdated();
 
-    unsigned int getGameGeometryWidth() const;
-    unsigned int getGameGeometryHeight() const;
-    float getGameGeometryAspectRatio() const;
-    bool isGameGeometryUpdated() const;
-    void clearGameGeometryUpdated();
+    // Base size from RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO / SET_GEOMETRY. True once per new report, with its size.
+    // Thread-safe, for the same reason as consumeTimingUpdate().
+    bool consumeGameGeometryUpdate(unsigned &width, unsigned &height);
 
     // Video views. Enabled per core before its load; the map is written on the core's thread inside retro_run
     // and taken by the GL thread after the step.
@@ -185,6 +183,7 @@ private:
     bool environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback);
     bool environment_handle_get_vfs_interface(struct retro_vfs_interface_info* vfs_interface_info);
     bool environment_handle_get_microphone_interface(struct retro_microphone_interface* microphone_interface);
+    void setGameGeometry(const struct retro_game_geometry& geometry);
 
 private:
     retro_hw_context_reset_t hw_context_reset = nullptr;
@@ -225,7 +224,10 @@ private:
     float screenRotation = 0;
     bool screenRotationUpdated = false;
 
-    bool gameGeometryUpdated = false;
+    // The fields are written by the core's thread and read by the GL thread under the mutex; the flag is raised inside
+    // it, after the fields, so a reader that takes the flag never reads a size older than the one that raised it.
+    std::mutex gameGeometryMutex;
+    std::atomic<bool> gameGeometryUpdated { false };
     unsigned gameGeometryWidth = 0;
     unsigned gameGeometryHeight = 0;
     float gameGeometryAspectRatio = -1.0f;

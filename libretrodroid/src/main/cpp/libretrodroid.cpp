@@ -954,15 +954,11 @@ void LibretroDroid::step() {
     }
 
     // Some games override the core geometry at runtime. These fields get updated in retro_run().
-    if (video && Environment::getInstance().isGameGeometryUpdated()) {
-        Environment::getInstance().clearGameGeometryUpdated();
-
-        video->updateRendererSize(
-            Environment::getInstance().getGameGeometryWidth(),
-            Environment::getInstance().getGameGeometryHeight()
-        );
-        geometryWidth = (float) Environment::getInstance().getGameGeometryWidth();
-        geometryHeight = (float) Environment::getInstance().getGameGeometryHeight();
+    unsigned gameWidth = 0, gameHeight = 0;
+    if (video && Environment::getInstance().consumeGameGeometryUpdate(gameWidth, gameHeight)) {
+        video->updateRendererSize(gameWidth, gameHeight);
+        geometryWidth = (float) gameWidth;
+        geometryHeight = (float) gameHeight;
         geometryChanged = true;
 
         dirtyVideo = true;

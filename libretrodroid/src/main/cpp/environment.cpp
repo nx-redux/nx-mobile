@@ -140,10 +140,13 @@ void Environment::deinitialize() {
     screenRotation = 0;
     screenRotationUpdated = false;
 
-    gameGeometryUpdated = false;
-    gameGeometryWidth = 0;
-    gameGeometryHeight = 0;
-    gameGeometryAspectRatio = -1.0f;
+    {
+        std::lock_guard<std::mutex> lock(gameGeometryMutex);
+        gameGeometryWidth = 0;
+        gameGeometryHeight = 0;
+        gameGeometryAspectRatio = -1.0f;
+        gameGeometryUpdated.store(false);
+    }
     timingUpdated.store(false);
     timingFps.store(0.0);
     fastForwarding.store(false);
@@ -794,21 +797,14 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
                 timingFps.store(avInfo->timing.fps, std::memory_order_relaxed);
                 timingUpdated.store(true, std::memory_order_release);
             }
-            // Racy: the geometry fields below are plain and read on the GL thread.
-            gameGeometryHeight = avInfo->geometry.base_height;
-            gameGeometryWidth = avInfo->geometry.base_width;
-            gameGeometryAspectRatio = avInfo->geometry.aspect_ratio;
-            gameGeometryUpdated = true;
+            setGameGeometry(avInfo->geometry);
             libretrodroid::VulkanBridge::get().setMaxFrame(avInfo->geometry.max_width, avInfo->geometry.max_height);
             return true;
         }
 
         case RETRO_ENVIRONMENT_SET_GEOMETRY: {
             struct retro_game_geometry *geometry = static_cast<struct retro_game_geometry *>(data);
-            gameGeometryHeight = geometry->base_height;
-            gameGeometryWidth = geometry->base_width;
-            gameGeometryAspectRatio = geometry->aspect_ratio;
-            gameGeometryUpdated = true;
+            setGameGeometry(*geometry);
             return true;
         }
 
@@ -950,30 +946,26 @@ float Environment::getScreenRotation() const {
     return screenRotation;
 }
 
-bool Environment::isGameGeometryUpdated() const {
-    return gameGeometryUpdated;
+void Environment::setGameGeometry(const struct retro_game_geometry& geometry) {
+    std::lock_guard<std::mutex> lock(gameGeometryMutex);
+    gameGeometryWidth = geometry.base_width;
+    gameGeometryHeight = geometry.base_height;
+    gameGeometryAspectRatio = geometry.aspect_ratio;
+    gameGeometryUpdated.store(true);
 }
 
-void Environment::clearGameGeometryUpdated() {
-    gameGeometryUpdated = false;
+bool Environment::consumeGameGeometryUpdate(unsigned &width, unsigned &height) {
+    if (!gameGeometryUpdated.exchange(false)) return false;
+    std::lock_guard<std::mutex> lock(gameGeometryMutex);
+    width = gameGeometryWidth;
+    height = gameGeometryHeight;
+    return true;
 }
 
 bool Environment::consumeTimingUpdate(double &fps) {
     if (!timingUpdated.exchange(false, std::memory_order_acquire)) return false;
     fps = timingFps.load(std::memory_order_relaxed);
     return true;
-}
-
-unsigned int Environment::getGameGeometryWidth() const {
-    return gameGeometryWidth;
-}
-
-unsigned int Environment::getGameGeometryHeight() const {
-    return gameGeometryHeight;
-}
-
-float Environment::getGameGeometryAspectRatio() const {
-    return gameGeometryAspectRatio;
 }
 
 const std::vector<struct Variable> Environment::getVariables() const {
@@ -1002,12 +994,13 @@ const std::vector<struct Variable> Environment::getVariables() const {
 }
 
 float Environment::retrieveGameSpecificAspectRatio() {
-    if (getGameGeometryAspectRatio() > 0) {
-        return getGameGeometryAspectRatio();
+    std::lock_guard<std::mutex> lock(gameGeometryMutex);
+    if (gameGeometryAspectRatio > 0) {
+        return gameGeometryAspectRatio;
     }
 
-    if (getGameGeometryWidth() > 0 && getGameGeometryHeight() > 0) {
-        return (float) getGameGeometryWidth() / (float) getGameGeometryHeight();
+    if (gameGeometryWidth > 0 && gameGeometryHeight > 0) {
+        return (float) gameGeometryWidth / (float) gameGeometryHeight;
     }
 
     return -1.0f;
