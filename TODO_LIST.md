@@ -1,5 +1,14 @@
 # TODO list
 
+## RetroAchievements: an online unlock is kept on disk (fix/ra-online-unlock): check owed
+
+An unlock the server takes during play is written to the confirmed journal, so the menu shows it unlocked without a
+sync, and an offline start does not pop it again. Unit-tested.
+
+- [ ] Unlock an achievement online, quit: Achievements and the game's progress show it unlocked at once; start the game
+      offline: no second pop-up.
+- [ ] Release note ("achievements unlocked online show at once in the menu").
+
 ## Menu and game motion, second pass (feat/motion-pass-2): checks and docs owed
 
 Fades, glides and finger-following swipes across the menu and the game screen: overlays fade out, in-game toasts and
