@@ -89,6 +89,9 @@ ringed. Touch-only pages' buttons ("Add folder", "Add widget") go from 36 to 40 
 Settings button row from 42 to about 41 dp; Kids Home's Parent button from 38 to 40 dp; a toast's buttons from 12 dp
 corners to full pills. Buttons and button-like controls that showed Compose's grey press overlay, or nothing, now dip
 to 97%; `NxList` and `NxRichList` rows lose the grey overlay. Nothing a tap does changed. Not run on a device.
+On the Nova (2026-12-21, debug build): a dialog's buttons (Reset on the accent with the pad ring, Cancel outlined),
+Settings' Rescan button and the folder picker's New folder button look right; the press dip and the touch-only
+40 dp buttons were not seen (a still picture, and the Nova is always framed).
 
 - [ ] Touch only (no pad, no skin): an empty Games tab ("Add folder"), the Widgets page with none ("Add widget"), a
       detail list's buttons: 40 dp pills, the main one on the accent with black text, the other ringed; the row under
