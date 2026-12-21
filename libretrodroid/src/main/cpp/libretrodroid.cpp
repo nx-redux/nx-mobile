@@ -835,6 +835,9 @@ void LibretroDroid::step() {
     // FF runs the frames its pacer has due, never fpsSync's catch-up × a speed, which would make the speed follow the display.
     unsigned runs = frames * speed;
     const unsigned videoCallbacksBefore = videoCallbacks;
+    presentInCallback = true;   // a step left by a core's exception may have left these set
+    presentOwed = false;
+    secondaryOwed = false;
     if (rewinding) {
         runs = stepRewinding(frameSeconds);
         hitchProbe.ranCore(HitchProbe::Clock::now(), runs);
@@ -849,9 +852,13 @@ void LibretroDroid::step() {
             }
         }
         for (size_t i = 0; i < runs; i++) {
+            // Only the last frame of the step reaches the screen: the draws of the ones before it (the composition,
+            // every shader pass, the second surface) would be drawn over unseen.
+            presentInCallback = i + 1 == runs;
             runFrame(np, lk, frameSeconds);
             if (!np && !lk && !dsRoom) rewind.capture(rewindSerialize);
         }
+        presentInCallback = true;
         rewindPlayed += runs;   // the probe's clock (RewindProbe): a paused step plays none
         hitchProbe.ranCore(HitchProbe::Clock::now(), runs);
         // Fill Audio Gaps: a game that falls behind (Frame Skip Off lets it slow down) makes its sound slower than real
@@ -886,11 +893,15 @@ void LibretroDroid::step() {
             if (video->rendersInVideoCallback() && frameDrawnHook) frameDrawnHook();
         } else if (!video->rendersInVideoCallback()) {
             video->renderFrame();
-        } else if (videoCallbacks == videoCallbacksBefore) {
+        } else if (videoCallbacks == videoCallbacksBefore || presentOwed) {
             // The core ran without a video callback at all, not even a duplicate (Dolphin on Vulkan between a 30 fps
-            // game's frames): redraw its last frame, or the swap shows a buffer that doesn't hold it (flicker).
+            // game's frames), or its last run made none after an earlier one left its draw: draw its last frame, or
+            // the swap shows a buffer that doesn't hold it (flicker).
             video->renderFrame();
             if (Environment::getInstance().isUseVulkan()) VulkanBridge::get().afterGlDraw();
+            if (secondaryOwed && frameDrawnHook) frameDrawnHook();
+            presentOwed = false;
+            secondaryOwed = false;
         }
     }
 
@@ -1264,10 +1275,18 @@ void LibretroDroid::handleVideoRefresh(
             video->onNewFrame(data, width, height, pitch);
 
             if (video->rendersInVideoCallback()) {
-                video->renderFrame();
-                if (vulkan) VulkanBridge::get().afterGlDraw();
-                // The second surface gets the frame now, while it is whole (see setFrameDrawnHook).
-                if (frameDrawnHook && data != nullptr) frameDrawnHook();   // a duplicate leaves its last frame up
+                if (!presentInCallback && video->frameOutlivesRun()) {
+                    presentOwed = true;
+                    if (data != nullptr) secondaryOwed = true;
+                } else {
+                    video->renderFrame();
+                    if (vulkan) VulkanBridge::get().afterGlDraw();
+                    // The second surface gets the frame now, while it is whole (see setFrameDrawnHook). A duplicate
+                    // leaves its last frame up, unless a frame before it in this step was never given to it.
+                    if (frameDrawnHook && (data != nullptr || secondaryOwed)) frameDrawnHook();
+                    presentOwed = false;
+                    secondaryOwed = false;
+                }
             }
         }
     } catch (...) {
