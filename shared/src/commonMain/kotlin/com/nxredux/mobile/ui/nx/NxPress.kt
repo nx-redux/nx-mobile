@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
@@ -21,7 +22,15 @@ internal const val NX_PRESS_UP_MS = 160
  * back on release ([NxMenuEasing]). Drawn only, so its tap target keeps its size.
  */
 @Composable
-internal fun Modifier.nxPress(onClick: () -> Unit): Modifier {
+internal fun Modifier.nxPress(onClick: () -> Unit): Modifier = nxPressOrHold(onClick, null)
+
+/**
+ * [nxPress] for a control that may take no tap ([onTap] null) and may take a long press ([onLongPress]); neither:
+ * [this] as it is.
+ */
+@Composable
+internal fun Modifier.nxPressOrHold(onTap: (() -> Unit)?, onLongPress: (() -> Unit)?): Modifier {
+    if (onTap == null && onLongPress == null) return this
     val source = remember { MutableInteractionSource() }
     val scale = remember { Animatable(1f) }
     // Read from the interactions, not as state: a press then redraws the button alone, not the row that holds it.
@@ -31,6 +40,7 @@ internal fun Modifier.nxPress(onClick: () -> Unit): Modifier {
             else if (it is PressInteraction.Release || it is PressInteraction.Cancel) scale.animateTo(1f, tween(NX_PRESS_UP_MS, easing = NxMenuEasing))
         }
     }
-    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-        .clickable(source, indication = null, onClick = onClick)
+    val dip = graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+    return if (onLongPress != null) dip.combinedClickable(source, indication = null, onLongClick = onLongPress, onClick = onTap ?: {})
+    else dip.clickable(source, indication = null, onClick = onTap ?: {})
 }
