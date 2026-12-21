@@ -69,7 +69,6 @@ internal class FolderSummaryController(
         homeOutside = emptyList()
     }
 
-    /** B while a summary's move runs: the move stops after the current game. */
     fun cancelMove() {
         moveCancelled = true
     }

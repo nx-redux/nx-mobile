@@ -12,7 +12,7 @@ data class Placement(val screen: NdsScreen, val dst: PxRect)
 data class Composition(val width: Int, val height: Int, val placements: List<Placement>)
 
 /**
- * Azahar's single-display layouts as the libretro core composes them today: the frame size from
+ * Azahar's single-display layouts as the libretro core composes them at the pin: the frame size from
  * ComputeLayoutGeometry and the screen rectangles from its FramebufferLayout, with the core's integer
  * truncation and float maths kept so the rectangles match pixel for pixel.
  */

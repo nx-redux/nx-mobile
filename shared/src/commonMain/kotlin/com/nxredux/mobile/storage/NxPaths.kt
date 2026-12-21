@@ -61,7 +61,7 @@ class NxPaths(
 
     private fun batteryName(format: SaveFormat, alt: String): String = SaveKeys.batteryName(format, alt)
 
-    /** minarch `SavePaths_state` (ma_save_paths.c:14-41); disk slots 0..7, auto = [AUTO_SLOT]. */
+    /** minarch `SavePaths_state` (ma_save_paths.c); disk slots 0..7, auto = [AUTO_SLOT]. */
     private fun stateName(format: StateFormat, slot: Int, alt: String = saveName): String {
         require(slot in 0 until SLOT_COUNT || slot == AUTO_SLOT) { "slot $slot" }
         val stem = minarchStem(alt)

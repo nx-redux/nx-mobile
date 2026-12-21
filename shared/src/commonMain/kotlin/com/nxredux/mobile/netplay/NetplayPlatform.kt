@@ -144,16 +144,15 @@ data class NetplaySession(
     val coreOwned: Boolean get() = ggpo || linkKind == NetplayLinkKind.DOLPHINLINK
 
     /**
-     * A link session (GB/GBC/GBA) never plays on a copy: each player keeps their own save, which a trade needs. Nor does
-     * Cable Link: the player's own GBA boots from their real save, which only verified checkpoints write
-     * ([savesAtCheckpoints]).
-     */
-    /**
      * A Dolphin joiner plays the host's save and never writes its own, so its own resume point outlives the session (a
      * session's real save writes would otherwise make it stale).
      */
     val keepsOwnResume: Boolean get() = linkKind == NetplayLinkKind.DOLPHINLINK && role == NetplayRole.CLIENT
 
+    /**
+     * A link session never plays on a copy: each player keeps their own save, which a trade needs. Nor does Cable Link:
+     * the player's own GBA boots from their real save, which only verified checkpoints write ([savesAtCheckpoints]).
+     */
     val onCopy: Boolean get() = !cableLink && !NetplayCores.isLink(coreId) && (emptySaves || NetplaySaves.playsOnCopy(role, coreId, folderCoreId))
 
     /**

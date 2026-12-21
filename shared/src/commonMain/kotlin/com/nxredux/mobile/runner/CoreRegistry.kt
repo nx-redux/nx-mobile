@@ -5,11 +5,17 @@ import com.nxredux.mobile.library.NaomiSets
 import com.nxredux.mobile.library.Names
 
 object CoreRegistry {
+    // Each descriptor's extensions are its core's retro_get_system_info valid_extensions at its pin. No core lists an
+    // archive except fbneo, whose zip/7z is the game (loadsArchive); for every other core the app unpacks zip/7z at
+    // launch and checks the inner file (Names.ARCHIVE_EXTENSIONS). Defaults follow the Brick paks' default.cfg where
+    // the Brick has the core.
+
     // melonDS DS (JesseTG/melonds-ds v1.4.0). The core draws the plain top-over-bottom 256x384 stack and takes the
     // touchscreen as a pointer; the frontend lays the two screens out (NdsLayout), so those options are locked. Keys and
     // values: src/libretro/config/constants.hpp and config/definitions/screen.hpp at the pin. BIOS and firmware are
-    // optional (built-in free ones); Bios/NDS/ is copied into the system dir when present. The renderer's default comes from the device's GLES version at load (NdsRenderer). The mic options are locked too: the
-    // app's Mic toggle drives the frontend feed, so the core always reads the microphone interface, always active, no overlay.
+    // optional (built-in free ones); Bios/NDS/ is copied into the system dir when present. The renderer's default comes
+    // from the device's GLES version at load (NdsRenderer). The mic options are locked too: the app's Mic toggle drives
+    // the frontend feed, so the core always reads the microphone interface, always active, no overlay.
     // One plain top-bottom frame: the app sets the internal resolution from the on-screen size (at launch from the
     // window's size, then from each layout; the 4x default is never run).
     // The screen options that frame never reads are locked at the core's own defaults, so a cfg cannot bring them back.
@@ -116,12 +122,12 @@ object CoreRegistry {
         // The ad hoc network is the app's (PspOptions.LOCAL_WIRELESS and a Netplay sheet session; the launch sends these
         // through NetplayLinkOptions.pspNetwork): WLAN stays off unless the link is on, and the server, UPnP, port, MAC and
         // channel rows are locked, so hidden, whether or not it is.
-        // ppsspp_internal_resolution is the app's (PSP 3D Resolution rows); 1x until the launch sends the scale.
+        // ppsspp_internal_resolution is the app's (PSP 3D Resolution rows, PspOptions): 1x until the launch sends the
+        // scale, sent again as the picture's size changes.
         defaultOptions = mapOf(
             "ppsspp_backend" to "auto", "ppsspp_cheats" to "enabled", "ppsspp_vr_mode" to "Off", "ppsspp_enable_wlan" to "disabled",
             "ppsspp_internal_resolution" to "480x272",
         ),
-        // The resolution is the app's (PSP 3D Resolution, PspOptions), sent at launch and as the picture's size changes.
         lockedOptions = setOf("ppsspp_cheats", "ppsspp_backend", "ppsspp_vr_mode", "ppsspp_internal_resolution") + PSP_NETWORK_OPTIONS,
         hiddenValues = mapOf("ppsspp_backend" to setOf("vulkan", "none")),
         // Auto is Vulkan on Mali, where OpenGL ES falls behind: the AYANEO's Mali-G76 held 3x at 60 fps on Vulkan, 42 on GLES.
@@ -169,9 +175,6 @@ object CoreRegistry {
         players = 2,
         name = "Genesis Plus GX",
     )
-    // Extensions below are each core's retro_get_system_info valid_extensions at its pin. No core lists an archive except
-    // fbneo, whose zip/7z is the game (loadsArchive); for every other core the app unpacks zip/7z at launch and checks the
-    // inner file (Names.ARCHIVE_EXTENSIONS). Defaults are the Brick paks' default.cfg values.
     private val gpsp = CoreDescriptor(
         "gpsp", "libgpsp_libretro_android.so", setOf("gba", "bin", "agb", "gbz", "u1"),
         // The cartridge clock follows the device clock, so a resumed state keeps the real time (the core's
@@ -200,10 +203,11 @@ object CoreRegistry {
         name = "PCSX-ReARMed",
     )
     // SwanStation (libretro's DuckStation fork), the PSX folder's core as on the Brick (PSX.pak). Content through the
-    // runner's VFS (the core's vfs_hybrid falls back to the frontend when a local open fails). It needs a real BIOS:
-    // Bios/PSX/scph5500.bin (JP), scph5501.bin (US) or scph5502.bin (EU). Its DualShock is 261
-    // (CoreDescriptor.SWANSTATION_DUALSHOCK): the Brick's 517 (minarch_gamepad_type 1) is swanstation's Analog Joystick, a
-    // flight stick most games ignore (Marvel Super Heroes took no buttons). Netplay with a handheld on 517 mismatches.
+    // runner's VFS (the core's vfs_hybrid falls back to the frontend when a local open fails). Its BIOS is
+    // Bios/PSX/scph5500.bin (JP), scph5501.bin (US) or scph5502.bin (EU); without one it boots its built-in OpenBIOS.
+    // Its DualShock is 261 (CoreDescriptor.SWANSTATION_DUALSHOCK): the Brick's 517 (minarch_gamepad_type 1) is
+    // swanstation's Analog Joystick, a flight stick most games ignore (Marvel Super Heroes took no buttons). Netplay
+    // with a handheld on 517 mismatches.
     private val swanstation = CoreDescriptor(
         "swanstation", "libswanstation_libretro_android.so",
         setOf("exe", "psexe", "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "psf", "m3u"),
@@ -238,7 +242,7 @@ object CoreRegistry {
             "armsx2_widescreen_patches" to "disabled", "armsx2_no_interlacing_patches" to "disabled", "armsx2_cheats" to "disabled", "armsx2_sw_threads" to "2",
             "armsx2_multitap" to "disabled",
         ),
-        // Widescreen / No-Interlacing: rows of the Patches tab now, never the core's own name-matching (Ps2Patches).
+        // Widescreen / No-Interlacing: rows of the Patches tab, never the core's own name-matching (Ps2Patches).
         lockedOptions = setOf("armsx2_renderer", "armsx2_bios", "armsx2_upscale", "armsx2_sw_threads", "armsx2_multitap") + Ps2Patches.RETIRED_OPTIONS,
         vulkan = VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true,
             adrenoAutoWithCustomDriver = true),
@@ -459,7 +463,7 @@ object CoreRegistry {
         rewind = false,
     )
 
-    // Nintendo 3DS on Azahar (azahar-emu/azahar 2126.2, src/citra_libretro, patched; cores/Makefile), GLES or Vulkan
+    // Nintendo 3DS on Azahar (azahar-emu/azahar, src/citra_libretro, patched; cores/Makefile), GLES or Vulkan
     // (Graphics API). Content through the runner's VFS: the game is /rom/<name>, read from the SAF descriptor in place, not
     // a multi-GB copy into the cache. FileUtil's plain stat misses that file, so the patch asks the VFS when stat finds
     // nothing (cores/patches/azahar.patch). Decrypted games only; the AES keyblob and the open-source shared font are

@@ -6,8 +6,8 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.Res3dConsole
 
 /**
- * App-owned settings that belong to a console: shown on the in-game Options → Console Settings page,
- * saved like the Frontend rows (`nx_` keys, per game or console). Static and pure, so a settings screen outside a game
+ * App-owned settings that belong to a console: shown on the in-game Options pages (by [OptionGroup]), saved like the
+ * Frontend rows (`nx_` keys, per game or console). Static and pure, so a settings screen outside a game
  * can offer them without a core. Keyed by console tag, not core: the DS screen rows follow the console's screens; the
  * controller rows ([PadOptions]) and Bottom screen ([BottomScreenOptions]) are shared.
  */

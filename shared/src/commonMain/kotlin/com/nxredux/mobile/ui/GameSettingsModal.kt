@@ -29,9 +29,9 @@ import com.nxredux.mobile.ui.nx.pinned
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * A game's own Game Settings ([gameSettingsModal]) sliding in from the right edge ([SlidePanel]), matching the context
- * menu, Details, and Netplay panels: shared [SlidePanelHeader] and [NxSettingsList] scrolling underneath.
- * Kept mounted while closed so [SlidePanel] animates both in and out; [selection] and [rowEdit] are read only while visible.
+ * A game's own Game Settings ([gameSettingsModal]) sliding in from the right edge ([SlidePanel]): [SlidePanelHeader]
+ * and [NxSettingsList] scrolling underneath. Kept mounted while closed so [SlidePanel] animates both in and out;
+ * [selection] and [rowEdit] are read only while visible.
  */
 @Composable
 internal fun GameSettingsModal(

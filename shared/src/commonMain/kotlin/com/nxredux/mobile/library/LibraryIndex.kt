@@ -259,10 +259,7 @@ fun artKey(game: IndexedGame): ArtKey = Triple(game.source, game.dir, game.file)
 /** [IndexedGame]'s art refs as [ArtRefs]. */
 val IndexedGame.artRefs: ArtRefs get() = ArtRefs(boxart, box2d, screenshot, wheel, mix, heroShot, square, landscape, portrait, hero)
 
-/**
- * This game with all its art refs replaced by [a], every other field kept. With [artRefs] and [ArtRefs] itself, the
- * only places that name each art kind: a new kind is added here, not at every copy.
- */
+/** This game with all its art refs replaced by [a], every other field kept. */
 fun IndexedGame.withArt(a: ArtRefs): IndexedGame =
     copy(boxart = a.boxart, box2d = a.box2d, screenshot = a.screenshot, wheel = a.wheel, mix = a.mix, square = a.square,
         landscape = a.landscape, portrait = a.portrait, hero = a.hero, heroShot = a.heroShot)

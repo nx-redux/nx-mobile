@@ -53,7 +53,7 @@ import kotlin.math.sqrt
  * in the system's back-gesture zone at either edge is left to it.
  */
 
-/** Critically damped settle spring stiffness (zero overshoot, velocity-continuous). */
+/** The settle spring's stiffness (ω 30 rad/s); the no-bounce damping keeps it from overshooting. */
 internal const val TAB_SWIPE_STIFFNESS = 900f
 
 /** Stop settling once within a pixel of rest so the commit does not wait on sub-pixel tails. */

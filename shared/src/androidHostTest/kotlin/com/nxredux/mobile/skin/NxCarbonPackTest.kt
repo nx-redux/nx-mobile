@@ -13,7 +13,6 @@ import kotlin.test.assertTrue
  * each placement is written there as JSON (for preview pictures).
  */
 class NxCarbonPackTest {
-    /** The 3DS's twins of the DS layouts (stacked, large and its wide, flex and its wide, the fold board, both landscapes), the fold board and the tall landscape with both sticks shown. */
     private val N3DS_LAYOUTS = 16   // the New 3DS twins and the regular 3DS twins, 8 each
     private val GRIP_COLUMNS = 21   // each landscape shell's twin with the small caps in a column (the Fold cover)
     private val WIIU_LAYOUTS = 10   // the GamePad's, its column twin too
@@ -1441,7 +1440,7 @@ class NxCarbonPackTest {
                 assertEquals(d.first / 2f, c("MENU").x, 30f * p.k, "$name MENU in the middle")
                 row("L", "L2", "R2", "R")
             }
-            // (the tablet's own board: its caps' rows are still to review)
+            // (the tablet's own board: its caps' rows are not checked here)
             if (foldBoard && name != "tablet") {   // one row under the bottom screen, SELECT / START in it
                 // (MIC, MENU, SELECT, START, the row's middle under the screen's)
                 val order = listOf("MIC", "MENU", "SELECT", "START")

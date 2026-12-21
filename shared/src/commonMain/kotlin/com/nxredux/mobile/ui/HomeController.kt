@@ -149,7 +149,6 @@ internal class HomeController(
         fun build(shown: List<Pair<HomeShelf, List<Listed>>>) =
             buildHome(last, games, tools, homeStats, shown, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
         when (host.homeStyle()) {
-            // List, Minimal and Carousel: every pinned tool is shown (Carousel places them to the left of Continue).
             MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return build(shelves)
             MenuStyle.GRID -> Unit
         }
@@ -246,7 +245,7 @@ internal class HomeController(
     /** [row] in the new Home [rows] ([homeRowIn]). */
     fun homeFind(row: MainRow?, rows: List<MainRow>): Int? = homeRowIn(row, rows)
 
-    /** Home's focus moved to [index] of [rows]: a new local day recomputes the stats. */
+    /** Home's focus moved: a new local day recomputes the stats. */
     fun noteHomeFocus(index: Int, rows: List<MainRow>) { refreshStatsOnNewDay() }
 
     /**

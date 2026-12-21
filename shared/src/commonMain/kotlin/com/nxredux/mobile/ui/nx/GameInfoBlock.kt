@@ -83,7 +83,7 @@ internal fun Modifier.captionTap(): Modifier {
 /**
  * The selected item's info on one line (gameInfoLines' segments in order: the achievements with the trophy, the next
  * goal, the time), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (a fade sits behind). One
- * text, the trophy inline, so the whole line ellipsizes at its end and no segment overflows another. [alignEnd]:
+ * text, its icons inline, so the whole line ellipsizes at its end and no segment overflows another. [alignEnd]:
  * right-aligned. [maxLines] over 1: it wraps between whole segments ([wholeSegments]) before it
  * ellipsizes.
  */
@@ -249,9 +249,9 @@ internal fun infoAnnotatedString(lines: List<InfoLine>, separator: String = INFO
 internal const val INFO_SEPARATOR_KEPT = "\u00A0\u00B7 "
 
 /**
- * [lines] for an info text that wraps: each segment's words held together (no-break spaces), the achievements' count
- * joined to the trophy before it, so a line breaks only between segments (a release's year and publisher are two).
- * Genres stay pills.
+ * [lines] for an info text that wraps: each segment's words held together (no-break spaces), an icon's segment
+ * (achievements, play time) joined to its icon, so a line breaks only between segments (a release's year and publisher
+ * are two). Genres stay pills.
  */
 internal fun wholeSegments(lines: List<InfoLine>): List<InfoLine> = lines.map { l ->
     if (l.kind == InfoKind.GENRE) l
@@ -261,20 +261,20 @@ internal fun wholeSegments(lines: List<InfoLine>): List<InfoLine> = lines.map { 
     }
 }
 
-/** An info line as one text: [text] with the trophy as inline content ([inlineContent]), for a Text to draw. */
+/** An info line as one text: [text] with its icons as inline content ([inlineContent]), for a Text to draw. */
 internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String, InlineTextContent>)
 
 /**
- * The info [lines] (gameInfoLines' segments in order) joined by [separator], the achievement segment led by the
- * trophy ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the rest: the title
- * above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One builder for the switcher's info,
- * the game list header and the Carousel and Backdrop captions.
+ * The info [lines] (gameInfoLines' segments in order) joined by [separator], an icon's segment (achievements, play
+ * time) led by its icon ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the
+ * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([genrePill]). One
+ * builder for the switcher's info, the game list header and the Carousel and Backdrop captions.
  */
 @Composable
 internal fun infoText(lines: List<InfoLine>, tint: Color, icon: Dp = ICON, separator: String = INFO_SEPARATOR): InfoText {
     val density = LocalDensity.current
-    // Kept while the colours and sizes are the same (smooth scrolling at 120 Hz): the trophy's inline content is one
-    // instance, so a new line re-lays the text out without recomposing the icon.
+    // Kept while the colours and sizes are the same (smooth scrolling at 120 Hz): each icon's inline content is one
+    // instance, so a new line re-lays the text out without recomposing the icons.
     val inline = remember(tint, icon, density) {
         fun glyph(kind: ToolKind) = with(density) {
             InlineTextContent(Placeholder((icon + INFO_ICON_GAP).toSp(), icon.toSp(), PlaceholderVerticalAlign.TextCenter)) {
@@ -330,7 +330,7 @@ internal fun fitCaptionRows(
 
 /**
  * A game caption's info [rows], centred or as [style] aligns them, in grey with
- * the trophy inline ([infoText]), [fitCaptionRows]-fitted to [avail] (the caption's width):
+ * its icons inline ([infoText]), [fitCaptionRows]-fitted to [avail] (the caption's width):
  * a trophy row too long for it puts "Next: <name>" on a line of its own, using only the [spare] height left under the
  * caption's reserve, so the row above never moves.
  * Measured once per row text, width and style.
@@ -396,7 +396,7 @@ internal fun CaptionFittedRows(fitted: List<CaptionInfoRow>, style: TextStyle, i
 @Composable
 private fun infoStyle() = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.gameInfo)
 
-private val ICON = 12.dp   // the achievement segment's trophy
+private val ICON = 12.dp   // a segment's icon (the trophy, the clock)
 private val INFO_ICON_GAP = 6.dp   // between a segment's icon (the trophy, the clock) and its text
 
 /**

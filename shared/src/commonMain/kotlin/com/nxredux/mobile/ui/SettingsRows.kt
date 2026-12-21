@@ -209,11 +209,8 @@ internal class SettingsRows(
         SettingsSection.CONTROLS -> listOf(
             SettingsRow(SettingsKind.PAD_VIBRATION, "Pad vibration", deps.settings.padVibration.label),
             SettingsRow(SettingsKind.GAME_RUMBLE, "Game rumble", deps.settings.gameRumble.label),
-            // Fast forward, rewind and reset buttons, its own page (Shortcuts).
             SettingsRow(SettingsKind.SHORTCUTS, "Shortcuts"),
-            // Turbo fire's buttons and values, its own page (Turbo).
             SettingsRow(SettingsKind.TURBO, "Turbo"),
-            // Which of the pad's buttons are SELECT, START and MENU, its own page (System buttons).
             SettingsRow(SettingsKind.SYSTEM_BUTTONS, "System buttons"),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL),
         )
@@ -235,10 +232,7 @@ internal class SettingsRows(
         )
     }.orEmpty()
 
-    /**
-     * Settings -> System: its options as one group under the page's title (Player name, Pause when unfocused, Screen care, Use as home screen with
-     * a launcher, Keyboard, Debug log), then the About and Licenses groups.
-     */
+    /** Settings → System: its options, then the About and Licenses groups. */
     private fun systemRows(): List<SettingsRow> = buildList {
         add(SettingsRow(SettingsKind.PLAYER_NAME, "Player name", PlayerName.resolve(deps.settings.playerName, deps.deviceName())))
         add(SettingsRow(SettingsKind.PAUSE_UNFOCUSED, "Pause when unfocused", onOff(deps.settings.pauseWhenUnfocused)))
@@ -290,8 +284,6 @@ internal class SettingsRows(
         val consoles = host.systems().filter { !it.unassigned }.map { it.displayName }.distinct().size
         val counts = "${gamesLabel(host.systems().sumOf { it.gameCount })} · ${if (consoles == 1) "1 console" else "$consoles consoles"}"
         add(SettingsRow(SettingsKind.RESCAN, counts, ix?.scannedAt?.let { "Last scan: ${formatDateTime(it)}" }))
-        // One list, no groups: the home, the ROM folders added beside it, Add ROM folder, All files access, then Saves and
-        // the game lists.
         val root = host.home()
         val homeOffline = root != null && host.offlineHome() == root
         val homeText = when {
@@ -366,7 +358,7 @@ internal class SettingsRows(
         fun flip(on: Boolean, show: Boolean = false, after: (Boolean) -> Unit = republish, set: (Boolean) -> Unit) =
             cycle(listOf(false, true), on, { if (show) showHide(it) else onOff(it) }, after = after, set = set)
         return when (row.kind) {
-            // Appearance: the pad theme, the accent presets, Auto and the presets, Large / Small.
+            // Appearance: the pad skin and theme, the accents, Unselected art.
             SettingsKind.PAD_SKIN -> flip(s.padSkin) { s.padSkin = it }
             SettingsKind.PAD_THEME -> cycle(PadTheme.entries, s.padTheme, ::padThemeLabel) { s.padTheme = it }
             SettingsKind.ACCENT -> cycle(AccentPreset.entries, s.accent, { it.label }) { s.accent = it }
@@ -446,7 +438,7 @@ internal class SettingsRows(
             SettingsKind.HOME_STATS -> flip(s.menuHomeStats, show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { s.menuHomeStats = it }
             SettingsKind.LAYOUT_OPTIONS -> flip(s.gameListLayoutOptions, show = true) { s.gameListLayoutOptions = it }   // a game list's icons
             SettingsKind.ACHIEVEMENTS_PANEL -> flip(s.gameListAchievementsPanel, show = true) { s.gameListAchievementsPanel = it }   // X's hint
-            // Controls: Off, Light, Medium and Strong; Game rumble previews the new level. The menu pad: the shell follows.
+            // Controls: Off, Light, Medium and Strong; Game rumble previews the new level.
             SettingsKind.PAD_VIBRATION -> cycle(PadVibration.entries, s.padVibration, { it.label }) { s.padVibration = it }
             SettingsKind.GAME_RUMBLE -> cycle(GameRumble.entries, s.gameRumble, { it.label }, after = { host.refreshSettings(); deps.rumblePreview(it) }) { s.gameRumble = it }
             // A touch button: None, then every action a touch button can do ([ShortcutAction.touch]).
@@ -461,7 +453,7 @@ internal class SettingsRows(
             SettingsKind.BUTTON_LAYOUT_WII_PAD -> cycle(wiiPads, buttonLayoutWiiPad, ::wiiPadLabel) { buttonLayoutWiiPad = it }
             SettingsKind.BUTTON_LAYOUT_N3DS_PAD -> cycle(listOf(false, true), buttonLayoutN3dsNew, ::n3dsPadLabel) { buttonLayoutN3dsNew = it }
             SettingsKind.BUTTON_LAYOUT_SEGA_PAD -> cycle(listOf(false, true), buttonLayoutSegaThree, ::segaPadLabel) { buttonLayoutSegaThree = it }
-            // Emulators, Saves (the handheld's formats in its order), Second screen and Developer.
+            // Emulators, Saves (the handheld's formats in its order), Second screen and System.
             SettingsKind.PAUSE_UNFOCUSED -> flip(s.pauseWhenUnfocused) { s.pauseWhenUnfocused = it }
             SettingsKind.SCREEN_CARE -> flip(s.screenCare) { s.screenCare = it }
             // Home's tiles hold the hidden state's frames read when built: rebuilt so none outlives the switch.
@@ -495,7 +487,10 @@ internal class SettingsRows(
         }
     }
 
-    /** A page's note under its title ([Screen.Settings.banner]): Saves', where they live. */
+    /**
+     * A page's note under its title ([Screen.Settings.banner]): the Games tab's scope, GPU driver's warning, where
+     * Saves live.
+     */
     fun settingsBanner(section: SettingsSection): String? {
         if (section == SettingsSection.LAYOUT_GAMES_TAB) return "Also every console's and collection's game list."
         if (section == SettingsSection.GPU_DRIVER) return GPU_DRIVER_INFO

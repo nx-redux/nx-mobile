@@ -128,9 +128,9 @@ enum class UnselectedArt(val label: String) {
 }
 
 /**
- * Layouts → Apps → App icons: how the Tools tab's Grid and the app drawer draw an Android app's icon. MINIMAL (the default):
- * its white silhouette, as every tool's. ORIGINAL: its own colours, the selection ringed in the accent. Stored by [name]
- * ([fromStored]).
+ * Layouts → Apps → App icons: how the Apps tab's Grid and the app drawer draw an Android app's icon. MINIMAL: its white
+ * silhouette, as every tool's. ORIGINAL (the default): its own colours, the selection ringed in the accent. Stored by
+ * [name] ([fromStored]).
  */
 enum class AppIconStyle(val label: String) {
     MINIMAL("Minimal"), ORIGINAL("Original");
@@ -221,7 +221,7 @@ enum class GridArt(val label: String) {
     companion object {
         val DEFAULT = SQUARE
 
-        /** The value stored as [name]; missing or unknown reads as [DEFAULT], the Grid as it was before it had a choice. */
+        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): GridArt = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
@@ -436,7 +436,10 @@ interface AppSettings {
     var switcherLayout: SwitcherLayout
         get() = SwitcherLayout.DEFAULT
         set(value) {}
-    /** Layouts → Button hints: the main menu's and game lists' hints (default off); hidden only where buttons exist, their room kept. */
+    /**
+     * Layouts → Button hints: the main menu's and game lists' hints (default on); hidden only where buttons exist,
+     * their room kept.
+     */
     var menuButtonHints: Boolean
     /** Layouts → Home → Stats: Home's stats strip (its cards' info follows Home's Info group); default on. */
     var menuHomeStats: Boolean

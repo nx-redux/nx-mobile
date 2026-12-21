@@ -82,7 +82,6 @@ object RaLibraryView {
 
     /** Every cached game with a library pointer, by its library path (GamePath): progress and the next locked achievement. */
     suspend fun progressByPath(store: RaStore, journal: RaJournal, confirmed: RaJournal, user: String): Map<String, RaProgress> {
-        // Each journal read once and grouped by hash (as [games] does), not re-read per cached game.
         val pendingByHash = journal.entries(user).groupBy { it.m }
         val confirmedByHash = confirmed.entries(user).groupBy { it.m }
         return store.list(RaPaths.GAMES).filter(RaPaths::isHash).mapNotNull { hash ->

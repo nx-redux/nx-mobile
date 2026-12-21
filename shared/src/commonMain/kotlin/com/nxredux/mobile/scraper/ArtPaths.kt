@@ -25,7 +25,7 @@ data class ArtTarget(val mediaSegments: List<String>, val base: String) {
 const val INFO_FOLDER = "info"
 
 /**
- * Where art for a library game goes (NX Redux `scraper_scan.c:50-61`). A home game's beside it; an extra folder's game's in
+ * Where art for a library game goes (NX Redux `scraper_scan.c`). A home game's beside it; an extra folder's game's in
  * its home console folder's `.media` ([homeFolder]), named by its base name whatever subfolder it is in, so every copy of
  * a game under one console shares one set of art. Without a console folder it goes to the extra's home mirror
  * `Roms/.sources/<id>/`, which stays readable ([mirror]) until its files are moved home.

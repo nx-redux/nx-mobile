@@ -24,8 +24,7 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 /**
  * Game Tracker -> a game: its plays (a launch's slices are one row, schema v2), newest first, under the totals (time,
  * plays, last played). The rows only move; B goes back; the game's Merge / Unmerge / Delete are [gameSessionsHints].
- * The rows are a step smaller than a list's (date: secondary, length and device: caption), at the same pitch. [split]: the focused right pane of the column browser
- * ([GameTimeSplitScreen]), titled by the game alone.
+ * [split]: the focused right pane of the column browser ([GameTimeSplitScreen]), titled by the game alone.
  */
 @Composable
 fun GameTimeSessionsScreen(

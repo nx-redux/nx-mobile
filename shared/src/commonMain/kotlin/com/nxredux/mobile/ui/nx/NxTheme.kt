@@ -38,13 +38,12 @@ data class NxColors(
     val successOnAccent: Color = Color(0xFF237A2E),   // [success] on the accent
     val warningOnAccent: Color = Color(0xFF9A6500),   // [warning] on the accent
     /**
-     * The one colour of every selection mark: the NxList / NxRichList pill, the tab underline and tab-focus plate, a game
-     * tile's ring, Home's lit cards, ToolAppsScreen's lit tile, NxOptionsRow's label rect (as NX Redux's
-     * UI_renderSettingsRow) and the in-game menu's pill, options rows and adjust strip. The Accent setting ([nxColorsFor]);
-     * default White, zinc-200 #E4E4E7, a step brighter than the [main] ink so the pill stands out from the text. Plain
-     * text, unselected greys, art and separators keep theirs. NxModal's primary button and the unlit plate edges
-     * (tilePlate's edge, the 8% edges, the Backdrop placeholder spine, App's 16% console logo) stay on [main] /
-     * [listTextSelected] whatever the accent.
+     * The one colour of every selection mark: the NxList pill, the tab-focus plate, a game tile's ring, Home's lit
+     * cards, ToolAppsScreen's lit tile, NxOptionsRow's label rect (as NX Redux's UI_renderSettingsRow) and the in-game
+     * menu's pill, options rows and adjust strip. The Accent setting ([nxColorsFor]); default White, zinc-200 #E4E4E7,
+     * a step brighter than the [main] ink so the pill stands out from the text. Plain text, unselected greys, art and
+     * separators keep theirs. The unlit plate edges (tilePlate's edge, the 8% edges, the Backdrop placeholder spine,
+     * App's 16% console logo) stay on [main] / [listTextSelected] whatever the accent.
      */
     val accent: Color = Color(AccentPreset.DEFAULT.argb),
     /** Text, glyphs and lit icons on the [accent]: black, as every accent preset is light. */
@@ -107,18 +106,15 @@ data class NxColors(
     val scrimPaused: Color = Color(0x80000000)
     /** The in-game menu's adjust strip over the paused frame (InGameMenu's AdjustContent). */
     val scrimAdjust: Color = Color(0xD9000000)
-    /** The screen under a modal: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker. */
+    /** The screen under a modal. */
     val scrimModal: Color = Color(0xB3000000)
     /** Around the Settings help note (NxSettingInfoPopup): everything but the focused row, black at 80%. */
     val scrimHelp: Color = Color(0xCC000000)
     /** NxLoadingOverlay's scrim: darker than [scrimModal], so its message reads over list text. */
     val scrimLoading: Color = Color(0xE6000000)
-    /**
-     * A panel over the content: NxModal, GameSettingsModal, GameListLayoutMenu, RaPanelView, NxTouchRows' picker, and the
-     * notices (App's notice line, NxNotifications' pill and toasts), so everything above the page reads as one layer.
-     */
+    /** A panel over the content, so everything above the page reads as one layer. */
     val modalPanel: Color = Color(0xFF121212)
-    /** The card in a modal's panel that holds its body: NxModal, GameSettingsModal, NxTouchRows' picker. */
+    /** The card in a modal's panel. */
     val modalCard: Color = Color(0xFF1E1E1E)
     /** The fast-forward / rewind indicator's backing (SpeedIndicator). */
     val indicatorBacking: Color = Color(0xB3000000)

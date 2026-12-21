@@ -20,9 +20,10 @@ internal const val APP_ICONS_HOLDER = "app-icons"
  * Android apps' icons by id, each asked of [launcher] once while it is kept: tiles look an app's icon up here instead
  * of loading it on every composition. The full-colour icon and the [mono] one (its [AppLauncher.silhouette]) are kept
  * apart. A missing one (null) is kept too; its tile draws the generic app glyph. Loads run in [scope], so tiles asking
- * at once share one, and one finishes for the cache when its tile leaves. Up to [maxBytes] of icons stay, the one
- * asked for longest ago going first, so the app drawer reopens drawn; the system's memory signal ([holders]) empties
- * them, and a tile asking again loads its icon in place. [retain] drops uninstalled apps' icons. Main thread only.
+ * at once share one, and a load whose tile left still finishes; the next ask takes its result. Up to [maxBytes] of
+ * icons stay, the one asked for longest ago going first, so the app drawer reopens drawn; the system's memory signal
+ * ([holders]) empties them, and a tile asking again loads its icon in place. [retain] drops uninstalled apps' icons.
+ * Main thread only.
  *
  * The holder is in [holders] for as long as [scope] lives and leaves with it: the set is process-wide and the launcher
  * holds its screen, so a screen the system ends must not stay reachable through it.

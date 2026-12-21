@@ -63,10 +63,9 @@ internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
     minOf(maxOf(pageDp * share, PANEL_MIN_DP), pageDp * PANEL_MAX_SHARE)
 
 /**
- * A panel sliding in from the right over a game list, its full height, while [visible]: the modals' scrim behind it
- * (a tap on the scrim calls [onDismiss]), the panel 60% of a portrait screen's width and 45% of a landscape one's, but at
- * least 360 dp and at most 80% of the width it slides over (see [slidePanelWidthDp]).
- * Taps inside stay inside. [content] keeps drawing while it slides out, so the caller keeps what it last showed.
+ * A panel sliding in from the right over a game list, its full height, while [visible], [slidePanelWidthDp] wide (60%
+ * of a portrait screen, 45% of a landscape one): the modals' scrim behind it (a tap on it calls [onDismiss]). Taps
+ * inside stay inside. [content] keeps drawing while it slides out, so the caller keeps what it last showed.
  * [fullWidth]: the panel takes the whole width it slides over (a page of pictures that wants the room).
  */
 @Composable

@@ -309,7 +309,7 @@ private fun BoxScope.CarouselItem(
                 }
                 val r = rowItem(RowStyle.CAROUSEL, i - at(), g, reach)
                 translationX = r.dx.dp.toPx()
-                // A game list's side cards each have their own top ([GameCarouselPlace.cardTop]); Home's glide between two.
+                // Each side card has its own top ([GameCarouselPlace.cardTop]).
                 translationY = ((levelled?.cardTop(abs(i - at())) ?: rowItemTop(nbTop, selTop(), i - at())) - bandTop).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale

@@ -181,7 +181,7 @@ class GraphicsApiOptionsTest {
         assertEquals(GraphicsApiOptions.GLES, GraphicsApiOptions.effective(GraphicsApiOptions.GLES, ps2, customDriver = true) { adreno })
         assertEquals(setOf("armsx2"), CoreRegistry.all.filter { it.vulkan?.adrenoAutoWithCustomDriver == true }.map { it.id }.toSet())
         assertEquals(setOf("azahar"), CoreRegistry.all.filter { it.vulkan?.autoOnAdreno == true }.map { it.id }.toSet())
-        // Other cores stay as they were on Adreno, custom driver or not.
+        // Other cores keep Auto on Adreno, custom driver or not.
         assertEquals(GraphicsApiOptions.AUTO, GraphicsApiOptions.effective(GraphicsApiOptions.AUTO, CoreRegistry.forTag("PSP")!!.vulkan, customDriver = true) { adreno })
     }
 

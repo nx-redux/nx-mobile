@@ -11,7 +11,8 @@ import kotlinx.coroutines.sync.withLock
  *   - 2D front cover:  .media/boxart2d/<name> (NX Redux's folder), else the legacy .media/box2d/<name>
  *   - screenshot:      .media/screenshot/<name>
  *   - SteamGridDB's square, landscape, portrait and hero art: .media/square/, landscape/, portrait/, hero/<name>
- *   - SteamGridDB's grids are written as 2D boxes; `.media/grid/` is not read
+ *   - SteamGridDB's grids are written as 2D boxes; `.media/grid/` is read only in an extra folder's own `.media`,
+ *     as its 2D box
  *   - wheel (logo):    .media/wheel/<name>  (known, not shown)
  *   - mix:             .media/mix/<name>    (NX Redux's mix; known, not shown)
  *   - folder bg:       .media/bg.png   (key "bg" in the top-level map)

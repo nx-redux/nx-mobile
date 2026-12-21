@@ -43,11 +43,11 @@ internal fun achievementBadgeSize(available: Dp, textHeight: Dp): Dp =
  * One achievement in full, NX Redux style: a centred column with the badge ([badgePath], the locked variant while
  * locked), the bold name, the description, then dim lines for points, when it was unlocked or a locked one's progress
  * (no bare state word: the badge shows it, [achievementStateLine]), unlock rate and whether its notifications are
- * muted, then its type as a small pill. Sizes are the shared roles of the list label of the space it
- * gets: the name a headline, the description and the info lines the secondary size. The text keeps its size and the
- * badge takes the height left (up to [AchievementBadgeMax]), so the page fits without scrolling; it only scrolls where
- * even the smallest badge does not fit, by [scroll] (a host with a pad steps it by UP and DOWN). Shared by the game
- * list's Details panel and the Tools achievement browser (page and pane).
+ * muted, then its type as a small pill. Sizes are roles of the space's list label: the name a headline, the rest the
+ * secondary size. The text keeps its size and the badge takes the height left (up to [AchievementBadgeMax]), so the
+ * page fits without scrolling; it only scrolls where even the smallest badge does not fit, by [scroll] (a host with a
+ * pad steps it by UP and DOWN). Shared by the game list's Details panel and the Tools achievement browser (page and
+ * pane).
  */
 @Composable
 internal fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Boolean, modifier: Modifier = Modifier, scroll: StepScroll = rememberStepScroll()) {

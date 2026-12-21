@@ -32,7 +32,7 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     TAB_WORDS, TAB_NAME, INFO_SHOWN,
     // Layouts → Top row's Recent and Search icons; a Page title group's Show / Hide of one part ([SettingsRow.title]).
     RECENT_ICON, SEARCH_ICON, TITLE_SHOWN,
-    // A group's label and the space before it (System's General, Launcher, Developer, About, Licenses): never selected.
+    // A group's label and the space before it (System's About and Licenses): never selected.
     SECTION, GAP,
     // System's Licenses group: a paragraph (never selected) and the row that opens the website's full list.
     TEXT, LICENSES_LINK,
@@ -49,7 +49,7 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     LIBRARY("Library"), EMULATORS("Emulation"), APPEARANCE("Appearance"), MAIN_MENU("Layouts"), CONTROLS("Controls"),
     // Only while a second screen is connected: Enable and Bottom screen.
     SECOND_SCREEN("Second screen"),
-    // General, Launcher (with a launcher), Developer and About groups on one page; the last category.
+    // Its options, then the About and Licenses groups; the last category.
     SYSTEM("System"),
     // Kids Mode: only where the platform has it ([AppState.settingsSections]); a parent's page (Off or Parent mode).
     KIDS("Kids Mode", opener = SettingsKind.KIDS_MODE),
@@ -75,7 +75,7 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     /** A Layouts group: its value rows above a picture of them ([Screen.Settings.shot]); B goes back. */
     val layoutGroup: Boolean get() = parent == MAIN_MENU
 
-    /** A Layouts group's tab (Home, Consoles, Collections, Tools); null for the others (Widgets' too). */
+    /** A Layouts group's tab (Home, Games, Consoles, Collections, Apps); null for the others (Widgets' too). */
     val tab: MenuCategory? get() = when (this) {
         LAYOUT_HOME -> MenuCategory.HOME
         LAYOUT_GAMES_TAB -> MenuCategory.GAMES
@@ -95,10 +95,9 @@ enum class SettingsSection(val label: String, val parent: SettingsSection? = nul
     val reloads: Boolean get() = library || emulators
 
     /**
-     * Every row opens a page or runs an action (a count or state as its secondary), none holds a value: drawn as list
-     * rows at the list size, as the RetroAchievements page: Emulators. A page with a value row
-     * (a toggle or a cycled setting, About's read-only values) keeps the options rows for all its rows, the navigation
-     * ones too (System's Use as home screen), so one page never mixes the two sizes.
+     * Every row opens a page or runs an action (a count or state as its secondary), none holds a value: Emulators,
+     * drawn as list rows at the list size, as the RetroAchievements page. Another page keeps one row size for all its
+     * rows, so one page never mixes the two sizes.
      */
     val navigation: Boolean get() = this == EMULATORS
 }

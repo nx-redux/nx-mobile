@@ -58,9 +58,9 @@ internal fun nxPillRowTop(position: Float, firstIndex: Int, firstOffset: Int, pi
     (position - firstIndex) * pitch - firstOffset
 
 /**
- * The one selection pill of an [NxList] or [NxRichList], drawn behind the rows. It glides between rows in row space (a
- * fractional row index), so a list scrolling under it keeps it on its row, and stretches from the old row's measured
- * pill size to the new one's. Rows report their pill-content size into [sizes] by index.
+ * The one selection pill of an [NxList] or List Home's list ([MainListBody]), drawn behind the rows. It glides between
+ * rows in row space (a fractional row index), so a list scrolling under it keeps it on its row, and stretches from the
+ * old row's measured pill size to the new one's. Rows report their pill-content size into [sizes] by index.
  */
 @Stable
 internal class NxPillGlide(initial: Int, val sizes: MutableMap<Int, IntSize> = mutableStateMapOf()) {

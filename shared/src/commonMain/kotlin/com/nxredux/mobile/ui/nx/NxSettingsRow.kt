@@ -241,6 +241,7 @@ private val SECTION_GAP = 8.dp
 /**
  * A titled settings page of touch rows: the [title], an optional [header] under it (a banner, a page's lines), the rows
  * from the top ([NxSettingsList]), the hint bar. [preview]: the two-pane Settings' unfocused page (taps only open it).
+ * [footer]: in the Settings rows block only, under the rows, scrolling with them.
  */
 @Composable
 fun NxSettingsPage(
@@ -251,9 +252,9 @@ fun NxSettingsPage(
     onHint: ((NxButton) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     preview: Boolean = false,
-    footer: NxListFooter? = null,   // the Settings rows block only: under the rows, scrolling with them
+    footer: NxListFooter? = null,
 ) {
-    // The Settings rows block ([LocalSettingsBlock]): the title its first line, the rows from the bottom.
+    // The Settings rows block ([LocalSettingsBlock]): the title its first line, the rows from the top.
     LocalSettingsBlock.current?.let { block ->
         Column(modifier.fillMaxSize()) {
             SettingsRowsBlock(block, title, Modifier.weight(1f), header) {

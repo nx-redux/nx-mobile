@@ -17,9 +17,9 @@ import com.nxredux.mobile.runner.SegaPadType
  * Sources, nx-redux `skeleton/SYSTEM/tg5040/paks/Emus/<TAG>.pak/default.cfg` and `launch.sh`:
  * - SMS.pak, GG.pak, SG1000.pak: `-picodrive_input1 = 3 button pad`, `-picodrive_input2 = 3 button pad`.
  * - MD.pak, SEGACD.pak, 32X.pak: no `picodrive_input*`, so picodrive's own default, `3 button pad`.
- * picodrive takes its pad as the port device, not those options: its 3-button pad on ports 0-1 here.
+ *   picodrive takes its pad as the port device, not those options: its 3-button pad on ports 0-1 here.
  * - GPGX.pak: no `minarch_gamepad_type`, so minarch's `set_controller_port_device(0/1, RETRO_DEVICE_JOYPAD)` after load
- *   (`workspace/all/minarch/ma_core.c:298-299`) stands: genesis_plus_gx's auto pad (2B/3B/6B from the cart header).
+ *   (`workspace/all/minarch/ma_core.c`) stands: genesis_plus_gx's auto pad (2B/3B/6B from the cart header).
  *   A phone-only genesis_plus_gx session on MD/SMS/GG/SG1000/SEGACD gets the same (no pak runs it there; both phones agree).
  * - A picodrive session on GPGX (the joiner's alternative core) gets picodrive's default, `3 button pad`.
  * - SFC, SUPA, FC, FDS, FBN: no pad-type option in the paks or the cores' option lists (snes9x, supafaust, fceumm, fbneo):

@@ -501,9 +501,9 @@ class AppState(
     /** A game launch has run past its grace period ([LaunchController.waiting]): the loading overlay shows and input waits; it cannot be cancelled. */
     val launchWaiting: StateFlow<Boolean> get() = launches.waiting
     private val _notice = MutableStateFlow<String?>(null)
-    val notice: StateFlow<String?> = _notice.asStateFlow()   // one line, dismissed by the next button or by itself after three seconds
+    val notice: StateFlow<String?> = _notice.asStateFlow()   // one line, dismissed by the next button or after [NOTICE_MILLIS]
     private var noticeJob: Job? = null   // the pending auto-clear of the notice
-    private var romsPending = false          // ROMs arrived off a plain Systems page: the library rescans when one shows again
+    private var romsPending = false          // ROMs arrived while not [menuFree]: the library rescans once it is
     private var noticeSticky = false     // the notice is a transfer's progress: it stays until the result replaces it
     private var systemsCache: List<SystemFolder> = emptyList()
     private var reindexJob: Job? = null   // [removeExtra]'s background re-index
@@ -1089,9 +1089,9 @@ class AppState(
                 }
             }
         }
+        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
         // main menu itself (a pin row, the switcher over it). Ends with the scope, so the recorder never holds this state.
-        scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         scope.launch {
             recents.written.collect {
                 refreshMainRows()
@@ -2105,8 +2105,7 @@ class AppState(
         gameInfoJob = scope.launch {
             do {
                 gameInfoDirty = false
-                // A failed read keeps that half's last good map (before any, empty). The shelves wait for a play time
-                // read that works: with none, every game would be Not started.
+                // The shelves wait for a play time read that works: with none, every game would be Not started.
                 val read = tryOrNull { deps.gameTime?.byPath().orEmpty() }
                 val raRead = tryOrNull { deps.achievements?.progressByPath().orEmpty() }
                 tryQuietly { deps.achievements?.hashesByPath()?.let { ra.raHashes = it } }
@@ -2255,7 +2254,7 @@ class AppState(
         deps.settings.migrateMixWheel()   // Mix users from before Wheel was its own setting keep their wheels, once
         // The one-time storage upgrade (v0.3.0 and earlier) comes before anything else; a load while it is up leaves it.
         if (upgrade.upgradeOn || upgrade.upgradeDue()) { dropShortcut(); if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
-        if (upgrade.upgradeCase() == UpgradeCase.QUIET) deps.storageUpgrade?.startQuietMove()   // Case A: in the background, never mid-game
+        if (upgrade.upgradeCase() == UpgradeCase.QUIET) deps.storageUpgrade?.startQuietMove()   // in the background, never mid-game
         // First setup's folder steps come first even with a media home to fall back to; a saved step means they were reached.
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
         if (home() == null || setupFirst) {
@@ -2390,9 +2389,7 @@ class AppState(
                     }
                     _error.value = homeAwayError(root, "Insert it, then reopen the app.")
                 } else {
-                    // Only drop the persisted tree when the failure means the tree itself is gone or
-                    // invalid (a revoked SAF permission -> SecurityException, an invalid/stale tree URI
-                    // -> IllegalArgumentException). Transient failures keep the tree so the user can retry.
+                    // Only a gone tree drops the saved home; a transient failure keeps it for a retry.
                     if (isGone(e) && !FileRefs.isFile(root)) deps.settings.treeRef = null   // a file home is kept: the next load falls back to the media home
                     _error.value = "Could not read the home folder: ${e.message ?: e::class.simpleName}"
                 }
@@ -2640,7 +2637,7 @@ class AppState(
     /** The Permissions page's All files access row: Android's page for it; the page stays and shows the answer on resume. */
     fun allowAllFiles() {
         if (_screen.value !is Screen.PermissionsStep) return
-        deps.allFilesAccess?.openSettings()   // the page stays: its row shows the answer when the app resumes
+        deps.allFilesAccess?.openSettings()
     }
 
     /** Continue (or, outside onboarding, B) on the Permissions page: the home pick; the page is never shown again. */
@@ -3641,7 +3638,10 @@ class AppState(
         rememberMenuSelection()
     }
 
-    // --- Launching ---
+    // --- Foreground, launching, Home and Tools ---
+
+    /** Play time moved outside the menu's own reads (a killed game's session closed): the screens read it again. */
+    fun playTimeChanged() = refreshGameInfo()
 
     /**
      * The app came to the foreground (a card may have been inserted meanwhile). Only on the main menu with nothing open,
@@ -3650,9 +3650,6 @@ class AppState(
      * nothing came back. Home's stats are recomputed and its rows rebuilt (Continue's save may be new); that
      * rebuild uses app-private reads only (recents, pins, resume markers, tool pins, the in-memory index), never the tree.
      */
-    /** Play time moved outside the menu's own reads (a killed game's session closed): the screens read it again. */
-    fun playTimeChanged() = refreshGameInfo()
-
     fun onForeground() {
         kidsUi.kidsReturned()   // back from Usage access or Alarms & reminders: a setup step moves on once granted
         kidsUi.kidsHomeCheck()  // back from setup's home question: on once home
@@ -3753,7 +3750,7 @@ class AppState(
     /** Signed in to RetroAchievements, for Home's stats strip: a token and a user name. */
     private fun raSignedIn(): Boolean = deps.settings.raToken != null && deps.settings.raUsername.isNotBlank()
 
-    // --- RetroAchievements: the panel and the Tools pages live in RaScreenController ---
+    // --- RetroAchievements (RaScreenController) ---
 
     /** The platform has RetroAchievements and the user is signed in: the Details panel has achievements to show. */
     val hasAchievements: Boolean get() = ra.hasAchievements
@@ -3775,6 +3772,8 @@ class AppState(
     fun raParent(screen: Screen): RaParent? = ra.raParent(screen)
     /** A tap on row [index] of the dimmed RetroAchievements left pane showing [parent] ([RaScreenController.raParentTap]). */
     fun raParentTap(parent: Screen, index: Int) = ra.raParentTap(parent, index)
+
+    // --- Tools ---
 
     /** The wall clock for Home's stats: [AppDeps.now], else the system's. */
     private fun clockNow(): Long = deps.now?.invoke() ?: nowMs()
@@ -3877,10 +3876,13 @@ class AppState(
         if (romsPending) { romsPending = false; rescan() } else showTools()
     }
 
-    /** UP/DOWN move over the action rows; A runs the highlighted one (Remove asks first); B cancels a running job, closes the confirm, or goes back. */
     /** The Cheats & Patches page is still drawing a finished job's bar: its result is not on screen yet, so nothing there answers. */
     var cheatDbEnding = false
 
+    /**
+     * UP/DOWN move over the action rows; A runs the highlighted one (Remove asks first); B cancels a running job,
+     * closes the confirm, or goes back.
+     */
     private fun onCheatDbButton(s: Screen.CheatDb, button: NxButton) {
         val c = deps.cheatDb ?: run { showTools(); return }
         if (cheatDbEnding) return
@@ -5185,9 +5187,8 @@ class AppState(
     private fun launcherList(): Boolean = _screen.value.let { it is Screen.Systems || it is Screen.Games }
 
     /**
-     * A text field is up (Rename, New collection, a collection's Rename, the RetroAchievements or Artwork sign-in, an art
-     * key prompt, a search prompt, the picker's New folder, the art panel's Search another name): the platform lets the field see the d-pad first (LEFT/RIGHT
-     * move its cursor) instead of routing it straight to [onButton].
+     * A text field is up ([textEntryOpen] of the screen, or the art panel's name prompt): the platform lets the field
+     * see the d-pad first (LEFT/RIGHT move its cursor) instead of routing it to [onButton].
      */
     val textEntryOpen: Boolean get() = textEntryOpen(_screen.value) || (_artNameDraft.value != null && artPanel.value != null)
 
@@ -5412,13 +5413,13 @@ class AppState(
 
     fun dismissMessage() { _message.value = null }
 
+    /** Auto-rotate or the window's shape changed: Button layout's orientation rows follow. */
+    fun onRotationChanged() = refreshSettingsOn(SettingsSection.BUTTON_LAYOUT)
+
     /**
      * The platform's home state or apps may have changed (the role dialog, Android's home settings, a new listing): System's
      * Use as home screen and Library's Android games re-read them.
      */
-    /** Auto-rotate or the window's shape changed: Button layout's orientation rows follow. */
-    fun onRotationChanged() = refreshSettingsOn(SettingsSection.BUTTON_LAYOUT)
-
     fun onLauncherChanged() {
         kidsUi.kidsHomeCheck()   // the role dialog's answer: Kids Mode on once home
         refreshSettingsOn(SettingsSection.SYSTEM, SettingsSection.LIBRARY, SettingsSection.KIDS)

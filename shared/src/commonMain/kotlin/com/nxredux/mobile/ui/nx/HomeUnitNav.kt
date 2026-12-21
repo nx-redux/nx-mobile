@@ -26,7 +26,7 @@ sealed interface HomeMove {
 }
 
 /**
- * The d-pad on the Calm grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
+ * The d-pad on Home's grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
  * the next grid row's item nearest in x (a tie to the left one). The strip sits under the last row and wraps: UP from
  * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last. With no
  * strip (no pinned tools) the grid wraps on itself: UP from the first row to the last, DOWN from the last to the first.

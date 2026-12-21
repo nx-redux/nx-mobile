@@ -148,11 +148,9 @@ object Sgdb {
  * as the `Authorization: Bearer` header (never in a URL, so never logged). Per game its saved id
  * ([LibraryGameRef.match]), else one paced `search/autocomplete`; then a `grids/game` by size for each of
  * [ArtSlot.SQUARE], [ArtSlot.LANDSCAPE] and [ArtSlot.PORTRAIT] wanted (the engine's want rule), `heroes/game` when
- * [ArtSlot.HERO] is, and `logos/game` when
- * [ArtSlot.WHEEL] is. A
- * saved automatic id the site no longer knows falls back to the name; a picked one never does. 401 / 403 (the key
- * refused) stop the source for the job, as 429 and 5xx do when asked again once after [BUSY_WAIT_MS]; no connection
- * pauses the job. The API publishes no rate limit: paced
+ * [ArtSlot.HERO] is, and `logos/game` when [ArtSlot.WHEEL] is. A saved automatic id the site no longer knows falls back
+ * to the name; a picked one never does. 401 / 403 (the key refused) stop the source for the job, as 429 and 5xx do
+ * when asked again once after [BUSY_WAIT_MS]; no connection pauses the job. The API publishes no rate limit: paced
  * [RATE_MS]. A job asks each request once ([answers]): regional variants share the search and the game.
  */
 class SteamGridDbSource(

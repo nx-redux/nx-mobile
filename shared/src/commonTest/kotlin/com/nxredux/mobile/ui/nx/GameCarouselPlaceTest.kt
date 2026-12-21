@@ -177,7 +177,7 @@ class GameCarouselPlaceTest {
     }
 
     // On the phone the row runs past both edges: an item drawn at rest reaches past the screen's edge, more than
-    // the three a side the row used to stop at, and the last one drawn is off the screen.
+    // ROW_REACH a side, and the last one drawn is off the screen.
     @Test fun the_phones_neighbours_reach_both_edges() {
         val g = place(phone, CarouselArt.PORTRAIT).g
         val half = phone.w / 2

@@ -57,11 +57,11 @@ class MovedHeroes(private val host: ArtworkHost) {
 }
 
 /**
- * The one-time move of a `.media` folder's old `grid/` files into `boxart2d/` (nothing else reads `grid/`). `hero/` is
- * never touched: it is the hero kind's own folder ([ArtSlot.HERO]), and a folder not marked yet may hold heroes a
- * fetch just wrote. A file moves only when its target folder has no file of its base name (any of png, jpg, jpeg; nor
- * in the legacy `box2d/`, whose cover would be hidden); the log entry follows it. Where the target is taken, a logged
- * file (the app's) is deleted and a hand-placed one stays where it is. An emptied `grid/` folder is removed. A folder
+ * The one-time move of a `.media` folder's old `grid/` files into `boxart2d/`. `hero/` is never touched: it is the
+ * hero kind's own folder ([ArtSlot.HERO]), and a folder not marked yet may hold heroes a fetch just wrote. A file
+ * moves only when its target folder has no file of its base name (any of png, jpg, jpeg, webp; nor in the legacy
+ * `box2d/`, whose cover would be hidden); the log entry follows it. Where the target is taken, a logged file (the
+ * app's) is deleted and a hand-placed one stays where it is. An emptied `grid/` folder is removed. A folder
  * done without a failure is recorded in the app-private [MARKER_FILE] (one `.media` ref per line) and never looked at
  * again; a failure, a throw or a folder that cannot be written leaves it unmarked, to try again on the next scan.
  */
@@ -133,7 +133,7 @@ class LegacyArtMove(private val source: RomsSource, private val log: ArtLogStore
         private val LEGACY = mapOf(ArtSlot.GRID.folder to ArtSlot.BOX_2D.folder)
         private val EXTS = listOf("png", "jpg", "jpeg", "webp")
 
-        /** [name]'s base when it is an art file (png, jpg or jpeg in any case), else null. */
+        /** [name]'s base when it is an art file (png, jpg, jpeg or webp in any case), else null. */
         private fun imageBase(name: String): String? {
             val dot = name.lastIndexOf('.')
             if (dot <= 0 || name.substring(dot + 1).lowercase() !in EXTS) return null

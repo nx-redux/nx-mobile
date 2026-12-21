@@ -16,9 +16,9 @@ import com.nxredux.mobile.ui.nx.NxProgressBody
 /**
  * The RetroAchievements tool, in the Settings root's look ([SettingsRootScreen]): while idle, bottom-left, the small
  * "RetroAchievements" label, its head (the user bold, then points and the last sync, [SettingsWordHead]) and the
- * actions as large words (Achievements / Sync now with the unlocks waiting / Settings, and Progress once there is a
- * download); a tap on a word opens it; a progress body while a sync, sign-in or reset runs (B cancels a sync; the others run to
- * the end). A download keeps the rows: it has a page of its own ([RaDownloadScreen]).
+ * actions as large words (Profile / Achievements / Sync now with the unlocks waiting / Settings, and Progress once
+ * there is a download); a tap on a word opens it; a progress body while a sync, sign-in or reset runs (B cancels a
+ * sync; the others run to the end). A download keeps the rows: it has a page of its own ([RaDownloadScreen]).
  * [focused] = false: the dimmed left pane of the column browser ([RaSplitScreen]), with no hints; [showHints] = false:
  * beside the profile, its hints drawn by the split ([RaPageWithProfile]).
  */

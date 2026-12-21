@@ -106,7 +106,7 @@ private fun SignInNote(text: String) {
     Text(text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall())
 }
 
-/** One field, styled like [NxTextPrompt]'s: keeps its own cursor, strips line breaks and tabs, reports every change. */
+/** One field on the field ground: keeps its own cursor, strips line breaks and tabs, reports every change. */
 @Composable
 private fun SignInField(
     value: String, onValueChange: (String) -> Unit, password: Boolean, focus: FocusRequester,

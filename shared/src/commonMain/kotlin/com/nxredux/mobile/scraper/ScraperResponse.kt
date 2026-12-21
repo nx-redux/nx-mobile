@@ -25,7 +25,7 @@ data class SsQuota(val today: Int, val max: Int)
 /** One `jeuRecherche` result: every name ScreenScraper keeps for it (regional pairs included), its media, its game [id] and earliest release [year]. */
 data class SsGame(val names: List<String>, val medias: List<SsMedia>, val id: String? = null, val year: String? = null)
 
-/** jeuInfos / ssuserInfos parsing (NX Redux `scraper_api.c:181-256, 377-378`); any failure is NotFound / null, never a throw. */
+/** jeuInfos / ssuserInfos parsing (NX Redux `scraper_api.c`); any failure is NotFound / null, never a throw. */
 object ScraperResponse {
     private fun parse(body: String?): JsonObject? = LenientJson.parseObject(body)
 
@@ -104,9 +104,9 @@ object ScraperResponse {
 }
 
 /**
- * NX Redux's preference (`scraper_api.c:116, 235-254`), per slot: its types in order (3D box `box-3D`, 2D box
- * `box-2D`, screenshot `ss`, wheel `wheel-hd` then `wheel`; no title screen); within each type regions us, wor, eu,
- * then the rest in API order. Never by pixel size.
+ * NX Redux's preference (`scraper_api.c`), per slot: its types in order (3D box `box-3D`, 2D box `box-2D`, screenshot
+ * `ss`, wheel `wheel-hd` then `wheel`; no title screen); within each type regions us, wor, eu, then the rest in API
+ * order. Never by pixel size.
  */
 object ScraperMedia {
     val REGIONS = listOf("us", "wor", "eu")

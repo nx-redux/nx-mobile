@@ -319,7 +319,7 @@ class AndroidScrapeTest {
         val item = rig.run(listOf(pgo)).items.single()
         assertEquals(ItemStatus.DONE, item.status)
         assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)
-        assertNull(rig.store!!.art(pgo.fileName, ArtSlot.SCREENSHOT))                    // never a hero stand-in now
+        assertNull(rig.store!!.art(pgo.fileName, ArtSlot.SCREENSHOT))                    // never written as a hero screenshot
         assertFalse(rig.store.heroShot(pgo.fileName))
         assertNotNull(rig.store.art(pgo.fileName, ArtSlot.LANDSCAPE))
         // Its landscape stands in for the screenshot: the app has art now.

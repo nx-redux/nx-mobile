@@ -67,7 +67,10 @@ data class CoreDescriptor(
     val extensions: Set<String>,
     val loadMode: LoadMode = LoadMode.FILE_DESCRIPTOR,
     val defaultOptions: Map<String, String> = emptyMap(),
-    /** System-directory files or folders the core reads, relative to the system dir. Informational; required ones are [CoreRegistry.requiredBios]. */
+    /**
+     * System-directory files or folders the core reads, relative to the system dir. Their names keep BIOS files out of
+     * game lists ([CoreRegistry.biosFileNames]); required ones are [CoreRegistry.requiredBios].
+     */
     val biosFiles: List<String> = emptyList(),
     /** Options the core only applies at game start although its labels don't say so; hidden from the in-game menu. */
     val restartOnlyOptions: Set<String> = emptySet(),
@@ -139,8 +142,8 @@ data class CoreDescriptor(
     /** How the core switches API under Display → Graphics API; null = no Vulkan path, the console has no row. */
     val vulkan: VulkanSwitch? = null,
     /**
-     * Whether the core can rewind (libretro docs feature table). False for azahar, flycast, ppsspp and
-     * prboom, which don't support it, and Dolphin, whose states are too large to snapshot every frame on a phone.
+     * Whether the core can rewind (libretro docs feature table). False for cores that don't support it, and for those
+     * whose states are too large to snapshot every frame on a phone (Dolphin).
      */
     val rewind: Boolean = true,
     /**

@@ -45,10 +45,10 @@ object LoadFailure {
         val parsed = lines.mapNotNull(::parse)
         val errors = parsed.filter { it.error }
         val last = errors.lastOrNull() ?: return null
-        // The MAME set wording only for flycast's arcade loader: a set loaded as is, or a line under its log types.
         if (tag.equals("WIIU", ignoreCase = true) && ext?.lowercase() in WIIU_ENCRYPTED_DISCS && errors.any { noDiscKey.matches(it.text) }) {
             return "$title needs its disc key: add it to keys.txt in Bios/WIIU/, or put a .key file with the same name beside the image"
         }
+        // The MAME set wording only for flycast's arcade loader: a set loaded as is, or a line under its log types.
         val arcade = errors.filter { setFile != null || it.flycast }
 
         arcade.asReversed().firstNotNullOfOrNull { cannotLoadBios.matchEntire(it.text) }?.let { m ->

@@ -110,7 +110,8 @@ internal class ArtworkAccountSettings(
             if (isNotEmpty()) add(ArtworkSettingRow(ArtworkSettingKind.GAP, ""))
             add(ArtworkSettingRow(ArtworkSettingKind.SECTION, label))
         }
-        // ScreenScraper is one row: login, or once signed in logout with today's requests (the name and password not shown).
+        // ScreenScraper: signed in, a logout row with today's requests (the name and password not shown); signed out,
+        // login and Create an account.
         if (controller.ssAvailable) {
             section("ScreenScraper account")
             // Login and logout are dimmed while art is downloading (the job runs under the login it started with).

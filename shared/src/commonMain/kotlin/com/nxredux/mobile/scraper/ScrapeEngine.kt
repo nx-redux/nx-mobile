@@ -235,7 +235,7 @@ class ScrapeEngine(
         val ssStop: String? = null,
         /** ScreenScraper's latest quota reading if available. */
         val quota: SsQuota? = null,
-        /** True when no connection interrupted the fetch. */
+        /** True when the fetch was cut short by no connection. */
         val offline: Boolean = false,
     )
 
@@ -789,13 +789,14 @@ class ScrapeEngine(
         return out
     }
 
-    /**
-     * What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [CONVERTED]. [settled]: the file
-     * as it is will never convert (it would not get smaller, cannot be decoded, or its new name is taken), so it is not
-     * looked at again until it changes; a failed read or write is not settled.
-     */
     enum class Optimized { CONVERTED, KEPT, SKIPPED }
-    /** [keep]: the file as written, already as Optimize images would leave it (a trimmed Mix), so it isn't looked at again. */
+
+    /**
+     * What [optimizeFile] or [optimizeAndroid] did with one image; [saved] bytes when [Optimized.CONVERTED]. [settled]:
+     * the file as it is will never convert (it would not get smaller, cannot be decoded, or its new name is taken), so
+     * it is not looked at again until it changes; a failed read or write is not settled. [keep]: the file as written,
+     * already as Optimize images would leave it (a trimmed Mix), so it isn't looked at again.
+     */
     class OptimizedImage(
         val outcome: Optimized, val saved: Long = 0L, val settled: Boolean = outcome == Optimized.KEPT, val keep: OptimizeCandidate? = null,
     )
@@ -996,7 +997,7 @@ class ScrapeEngine(
     /**
      * Deletes the Android games console's pictures the app wrote ([AndroidArtStore.appWritten]; and their hero marks):
      * every one ([slots] null), else [appIds]' pictures in [slots]' file slots; then rebuilds the console when any went.
-     * How many. One the user put there by hand is kept.
+     * Returns how many were deleted. One the user put there by hand is kept.
      */
     suspend fun deleteAndroidArt(slots: Set<ArtSlot>? = null, appIds: Collection<String> = emptyList()): Int {
         val store = androidArt ?: return 0
@@ -1046,19 +1047,18 @@ class ScrapeEngine(
     private val pickWrites = Mutex()
 
     /**
-     * Bumped by each pick's write and each Reset delete: a run's [Listings] made before it may not know the folders or
-     * files made, or still hold ones removed.
+     * Bumped by every write or delete outside a run's own [Listings]: listings made before it may not know the folders
+     * or files made, or still hold ones removed.
      */
     @Volatile private var diskGeneration = 0
 
-    /** Changes with each pick's write, Delete, Reset delete and Optimize conversion ([diskGeneration]). */
     internal val diskWrites: Long get() = diskGeneration.toLong()
 
     /**
      * One run's slot folders and their listings: each folder is found (a provider query per path segment) and listed at
      * most once per run (a console's games share them), then kept in step with the run's own writes, deletes and
-     * folders made. A pick's write or a Reset delete since ([diskGeneration]) drops what was kept. Per call of [run] (or of a public read),
-     * never shared.
+     * folders made. A write or delete outside the run since ([diskGeneration]) drops what was kept. Per call of [run]
+     * (or of a public read), never shared.
      */
     private inner class Listings {
         private val map = HashMap<String, MutableList<Entry>>()
@@ -1158,13 +1158,12 @@ class ScrapeEngine(
      * A ROM game: asks [known] in order (those in [stopped] left out) only for the kinds it lacks (box: each source's
      * box slots in its hit order; screenshot), each kind from the first hit that downloads and fits; a source that
      * throws [SourceStop] is [stop]ped and the next one asked. A grid is written as the 2D box ([fileSlot], asked with
-     * the box). A DONE names the sources
-     * that wrote ([doneReason]); a PARTIAL names what is missing ([NO_BOX], [NO_SCREENSHOT]). Without [replace], art
-     * already on disk counts (placed since the last scan: never overwritten, and reported when it completes the game).
-     * DONE = every wanted kind written, PARTIAL = some, NOT_FOUND = none; null = nothing written, and every source
-     * relevant to what it lacks (one with a slot it wants) stopped, this game or before (it stays waiting). Under
-     * [replace], a box written removes the app's own (logged) files of the higher box slots this run did not write, so a
-     * stale one cannot stay in front of it; hand-placed files stay.
+     * the box). A DONE names the sources that wrote ([doneReason]); a PARTIAL names what is missing ([NO_BOX],
+     * [NO_SCREENSHOT]). Without [replace], art already on disk counts (placed since the last scan: never overwritten,
+     * and reported when it completes the game). DONE = every wanted kind written, PARTIAL = some, NOT_FOUND = none;
+     * null = nothing written, and every source relevant to what it lacks (one with a slot it wants) stopped, this game
+     * or before (it stays waiting). Under [replace], a box written removes the app's own (logged) files of the higher
+     * box slots this run did not write, so a stale one cannot stay in front of it; hand-placed files stay.
      *
      * The extras ([extras], NX Redux's flow): with the 2D box on, a game being fetched also gets its 2D box (a 2D box hit,
      * else a grid) as its own download beside the 3D one (a 2D box written while the game has no box is its box, as
@@ -1558,9 +1557,10 @@ class ScrapeEngine(
     }
 
     /**
-     * An Android game's pick: [image] fitted to the hit kind's cap, stored in [slot] of [androidArt], its mix built again while Mix is on ([makeAndroidMix], under the same lock), then the
-     * console rebuilt ([onAndroidArt]). An empty [ArtRefs] (the console reads the
-     * store, not the index); null for a slot the store has none of, or when the image cannot be read or stored.
+     * An Android game's pick: [image] fitted to the hit kind's cap, stored in [slot] of [androidArt], its mix built
+     * again while Mix is on ([makeAndroidMix], under the same lock), then the console rebuilt ([onAndroidArt]). An
+     * empty [ArtRefs] (the console reads the store, not the index); null for a slot the store has none of, or when the
+     * image cannot be read or stored.
      */
     private suspend fun writeAndroidPick(ref: LibraryGameRef, slot: ArtSlot, image: ByteArray, option: ArtOption): ArtRefs? {
         val store = androidArt ?: return null
@@ -1618,11 +1618,10 @@ class ScrapeEngine(
 
     /**
      * Makes and writes [ref]'s mix ([MixCompositor]) from its screenshot (never a hero: [ArtRefs.heroShot]), box (3D,
-     * else 2D) and wheel: each
-     * the image just written ([fresh]) or else the file it has (the home tree's, or an extra folder's own `.media`), a
-     * missing one left out and one that cannot be read or decoded (out of memory included) left out with a [warn]. As
-     * NX Redux, no mix without a screenshot or a box (the wheel alone makes none). Written as the other art (logged
-     * first, through a part file). False, with a [warn], when it could not be made or saved.
+     * else 2D) and wheel: each the image just written ([fresh]) or else the file it has (the home tree's, or an extra
+     * folder's own `.media`), a missing one left out and one that cannot be read or decoded (out of memory included)
+     * left out with a [warn]. As NX Redux, no mix without a screenshot or a box (the wheel alone makes none). Written
+     * as the other art (logged first, through a part file). False, with a [warn], when it could not be made or saved.
      */
     private suspend fun makeMix(ref: LibraryGameRef, t: ArtTarget, before: ArtRefs, fresh: Map<ArtSlot, ByteArray>, ls: Listings): Boolean {
         val codec = pixels ?: return false

@@ -78,29 +78,17 @@ data class SlotUi(
 )
 
 /**
- * The in-game pause menu: fills the top game area with a semi-transparent wash and renders the top page
- * of [state]. The root page keeps the list + save-slot preview layout; other pages draw touch rows ([OptionsBody]:
- * name, description, the option's switch / segments / "Value ›") and page-specific hints; the dimmed parent pane keeps
- * its [NxOptionsRow] pills. Selection is hoisted: touch, the on-screen pad and hardware controllers all drive the host's
- * model; a row's control, info icon and the picker / info popup over the page ([MenuState.popup]) send [onOption]. A tap
- * on a message page, or on the hint bar of any non-root page, calls [onDismiss]. On an Adjust page only a bottom strip is drawn; the rest stays transparent
- * so the paused frame shows ([opaque]: the header on the background above it instead). Its CHANGE hint calls [onChange]
- * with +1 and its NEXT hint sends DOWN to [onPress] (see [adjustHintButton]).
+ * The in-game pause menu over the paused game: the top page of [state] under the [panel]'s header, the root beside the
+ * game panel ([GamePanel]) or a slot card, other pages as touch rows ([OptionsBody]); on a wide window
+ * ([settingsSplit], reported through [onSplit]) two panes ([menuPanes]). An Adjust page draws only a bottom strip, so
+ * the paused frame shows. [opaque]: on the theme's background instead of the wash (over the dual-screen panel, whose
+ * place it takes). [panelBeside] false: an empty right side beside the root (netplay).
  *
- * The [panel]'s header ([GamePanelHeaderBar]) spans the top of every page, in place of a page title (the page's name
- * without a panel). Beside the root list sits the rest of the game panel ([GamePanel]; its taps go to [onPanelEvent]), but
- * for Save / Load, which show their slot card, and without [panelBeside] (netplay: an empty right side). While the controller is in the panel
- * ([MenuState.panelFocus]) the root list is dimmed. [opaque]: on the theme's background instead of the wash over the
- * paused frame (over the dual-screen panel, whose place the menu takes: the list seems to slide in beside it).
- *
- * On a wide window ([settingsSplit] on [LocalWindowSize], the Settings rule, reported through [onSplit]) the menu draws
- * as two panes ([menuPanes]) under the one header and over the one hint bar: the root beside the panel (or the slot
- * card), the Options page beside the dimmed root (a tap there calls [onParentTap] with the root's kind). Adjust strips,
- * message pages and every page under Options stay whole. Otherwise (portrait) the root keeps the panel in its right
- * column, the Options page beside the dimmed root too, and a deeper page takes the whole width, with its name in the
- * title row over it. On the
- * root's Options row the right side previews the Options page ([MenuState.preview]), dimmed; a tap on one of its rows
- * calls [onPreviewTap].
+ * The host's model holds the selection; touch, the on-screen pad and controllers all drive it. [onOption]: a row's
+ * control, info icon or popup ([MenuState.popup]). [onDismiss]: a tap on a message page or on a non-root page's hint
+ * bar. [onChange] / [onPress]: an Adjust page's CHANGE (+1) and NEXT (DOWN) hints ([adjustHintButton]).
+ * [onPanelEvent]: the panel's taps. [onParentTap]: a tap on the dimmed parent pane. [onPreviewTap]: a tap on the
+ * Options page previewed beside the root's Options row ([MenuState.preview]).
  */
 @Composable
 fun InGameMenu(
@@ -314,12 +302,11 @@ private fun InGameMenuContent(
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Vertical)),
     ) {
         // The title and the body's words on the page inset, as every screen's: the body laid out [nxListInset] in from
-        // the highlights' edge ([PageInset.pillStart]). The hint bar below
-        // spans the width, its glyphs on the inset.
+        // the highlights' edge ([PageInset.pillStart]). The hint bar below spans the width, its glyphs on the inset.
         val inset = nxPageInset()
         Column(Modifier.weight(1f).fillMaxWidth().padding(start = inset.pillStart, end = inset.pillEnd)) {
-        // The game header on every page, where the dual-screen panel draws it; without a panel the standard page title.
-        // (on a short menu, a pad skin's small touch screen, its one-line form, as the panel's)
+        // The game header on every page, where the dual-screen panel draws it (on a short menu, as a pad skin's small
+        // touch screen, its one-line form, as the panel's); without a panel the standard page title.
         if (panel != null) {
             if (LocalWindowSize.current.height < GP_COMPACT_BELOW) GamePanelCompactHeader(panel.state.header) else GamePanelHeaderBar(panel.state.header)
         } else NxPageTitle(page.title)
@@ -423,8 +410,6 @@ private fun RootBody(
         } else {
             Row(Modifier.fillMaxSize()) {
                 list(Modifier.width(words).fillMaxHeight())
-                // Always reserve the right column so the list keeps a fixed width and doesn't shift
-                // when Save/Load (which shows the slot preview in place of the panel) is selected.
                 MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
                     Modifier.weight(1f).fillMaxHeight().padding(start = RootColumnGap))
             }
@@ -568,7 +553,7 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
 private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
     val onSlot = page.rows.getOrNull(page.selected) is MenuRow.Slot
     val rowHeight = menuWordPitch(pageRowHeight)
-    // A static local: a new lambda every frame would recompose everything under it.
+    // A static local: a new lambda every composition would recompose everything under it.
     val tapOpens = remember(page.rows) { { i: Int -> !inGameRowTakesTwoTaps(page.rows.getOrNull(i)) } }
     CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
         MenuWordList(
@@ -1003,8 +988,8 @@ private fun optionHints(row: MenuRow.Option, infoTruncated: Boolean, inPanel: Bo
 }
 
 /**
- * The button a tapped menu hint sends: CHANGE (◄►) steps the value forward like RIGHT (and SLOT/NEXT step forward
- * too); every other hint sends its own button.
+ * The button a tapped menu hint sends: CHANGE and SLOT (◄►) step forward like RIGHT; every other hint sends its own
+ * button.
  */
 internal fun menuHintButton(hint: NxButton): NxButton = if (hint == NxButton.LEFT) NxButton.RIGHT else hint
 

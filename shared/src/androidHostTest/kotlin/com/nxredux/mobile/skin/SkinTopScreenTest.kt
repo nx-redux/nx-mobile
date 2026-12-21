@@ -49,8 +49,8 @@ class SkinTopScreenTest {
         assertTrue(dpad.y > touch.y + touch.height, "DPAD ${dpad.y} under the touch screen $touch")
     }
 
-    // with the room the shorter top frame frees: the 2x bottom screen up under it, SELECT START just under
-    // that, the stick and the face up 18 (412 over the bottom, picture px), the C-stick nub between them; the bottom row stays
+    // With the room the shorter top frame frees: the 2x bottom screen up under it, SELECT START just under that, the
+    // stick and the face 412 over the bottom (picture px), the C-stick nub between them; the bottom row stays.
     @Test
     fun the_pad_rises_with_the_room_the_top_frame_frees() {
         val p = cover(SkinVariant.N3DS)

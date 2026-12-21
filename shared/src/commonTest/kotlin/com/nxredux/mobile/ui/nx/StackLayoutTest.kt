@@ -434,9 +434,6 @@ class StackLayoutTest {
         assertEquals((start + end) / 2, mid, 1e-3f)   // linear between the two selections: no jump at the half
     }
 
-    // Page title hidden: a stack takes the title's 44 dp room into its box. Sized from the box less the room (the shown
-    // title's body), re-centred in the whole box: only centreY moves, the selection and its caption room centred as one
-    // block in the taller box.
     // LEFT / RIGHT page a game list's stack by the items it shows: the selection and its neighbours whose centre is in the body.
     @Test fun a_stacks_page_is_the_items_shown_in_its_body() {
         for (bodyH in listOf(344f, 616f, 900f)) for (style in listOf(RowStyle.CAROUSEL, RowStyle.BACKDROP)) {

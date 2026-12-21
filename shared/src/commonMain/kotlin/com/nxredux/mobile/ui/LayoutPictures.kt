@@ -109,9 +109,9 @@ private val PICTURE_MAT = 8.dp
 private val PICTURE_INNER_CORNER = 6.dp
 
 /**
- * How tab [category] looks in [style] (List, Grid, Carousel or Minimal; the tabs have no Backdrop); Home with its stats strip or not
- * ([stats]); a Carousel stood on end ([vertical]; only Consoles' turns). A List or Carousel Consoles tab
- * as Layouts → Consoles background ([art]) draws it: its controllers, a console's bg.png, or neither.
+ * How tab [category] looks in [style] (List, Grid, Carousel or Minimal; the tabs have no Backdrop); Home with its stats
+ * strip or not ([stats]); a Carousel stood on end ([vertical]; only Consoles' has a picture of it). A List or Carousel
+ * Consoles tab as Layouts → Consoles background ([art]) draws it: its controllers, a console's bg.png, or neither.
  */
 internal fun tabPicture(
     category: MenuCategory, style: MenuStyle, stats: Boolean = true, vertical: Boolean = false, art: ConsoleArt = ConsoleArt.CONTROLLER,
@@ -122,7 +122,7 @@ internal fun tabPicture(
             art, Res.drawable.onboarding_tab_consoles_carousel_vertical, Res.drawable.onboarding_tab_consoles_carousel_vertical_background,
             Res.drawable.onboarding_tab_consoles_carousel_vertical_none,
         )
-        // Only Consoles' Carousel stands on end ([com.nxredux.mobile.settings.MenuStyles.tabTurns]).
+        // Home's Carousel turns too ([com.nxredux.mobile.settings.MenuStyles.tabTurns]) but has no picture on end.
         MenuCategory.HOME, MenuCategory.COLLECTIONS, MenuCategory.TOOLS, MenuCategory.APPS, MenuCategory.WIDGETS -> horizontalTabPicture(category, style, stats, art)
     }
 
@@ -311,7 +311,6 @@ internal fun LayoutPreviewPage(
                 )
             }
             else Column {
-                // No touch rows: the options rows, the picture under them.
                 val optionPitch = NxListPitch
                 NxOptionsList(
                     rows, selected.takeIf { it < rows.size } ?: -1, onSelect, onRow, rowHeight = optionPitch, listText = NxTextSizes.listLabel(optionPitch),

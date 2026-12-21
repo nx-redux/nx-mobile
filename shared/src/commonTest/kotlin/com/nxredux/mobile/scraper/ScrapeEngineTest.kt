@@ -288,7 +288,7 @@ class ScrapeEngineTest {
         rig.http.on("https://", OK_PNG)
         val item = rig.run(listOf(tetris)).items.single()
         assertEquals(ItemStatus.DONE, item.status)
-        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // noted as a stand-in, as a hero was
+        assertTrue(item.reason!!.contains(ScrapeEngine.NO_SCREENSHOT), item.reason)   // noted as a stand-in
         val art = rig.arts.last().second
         assertNull(art.screenshot)
         assertEquals("Home/Roms/GB/.media/landscape/Tetris.png", art.landscape)

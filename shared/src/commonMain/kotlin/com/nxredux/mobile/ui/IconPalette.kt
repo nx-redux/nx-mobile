@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/**
+/*
  * An Android game's abstract picture from its launcher icon ([abstractAppArtUrl]): the icon's palette, which recolours
  * the seed's plan ([abstractPlan]), and where the icon sits on it. Pure here; the platform reads the icon's pixels and
  * draws the result.

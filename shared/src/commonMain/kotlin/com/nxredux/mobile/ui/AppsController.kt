@@ -269,10 +269,10 @@ internal fun androidGamesAskFor(installed: List<InstalledApp>): AndroidGamesAsk?
 internal const val ANDROID_SOURCE = "android"
 
 /**
- * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder] with no core,
- * each app a [GameEntry] whose file name is the app id and whose shown name is its rename in [names] (by app id), else its
- * label, sorted by shown name; its screenshot, 3D and 2D boxes, wheel, app-built mix and square, landscape, portrait and hero art from [store] ([AndroidArtStore.art]; a hero
- * screenshot marked). Null with no app: the console is hidden.
+ * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder]
+ * with no core, each app a [GameEntry] whose file name is the app id and whose shown name is its rename in [names] (by
+ * app id), else its label, sorted by shown name, with its art from [store] ([AndroidArtStore.art]). Null with no app:
+ * the console is hidden.
  */
 internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?, names: Map<String, String> = emptyMap()): SystemFolder? {
     if (apps.isEmpty()) return null

@@ -10,8 +10,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The vertical stacks (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end. The sizes are the
- * mockup's.
+ * The vertical stacks (Carousel / Backdrop, orientation Vertical): the horizontal row stood on end.
  */
 
 /** Game lists, landscape family: the margin left of the stack and right of the caption, of the body's width. */
@@ -239,13 +238,13 @@ internal fun mainMenuStackGeometry(
 
 /**
  * Game-list Backdrop-Vertical: ar 0.75, s 0.5, g 16, cap 0; want = clamp(0.58 · body, 110, 320) (landscape family) or
- * clamp(0.62 · body, 110, 320) (portrait family); upright the slot as wide as the cards' column ([carouselStackGeometry]),
- * sideways a box's never wider than [BOX_MAX_SHARE] of the body and a [wide] (Mix) slot the column's width; then
- * [stackSide], on the [alignment] side. RIGHT: the caption starts where LEFT's selected box is drawn, not on LEFT's
- * caption inset: the [placeholderBoxSize] case (0.72) centred in the 0.75 slot at scale 1, x − 0.36·h. Real box art is
- * Fit and varies per game, so the case stands for it. Landscape 99 (96 + 3), Flip 31.2, Fold cover 49.7, large
- * portrait 68. A box margin that would leave the caption less than [BACKDROP_RIGHT_CAPTION_KEEP] of its mirrored width
- * keeps the mirror. Its text is right-aligned ([StackCaption]), so it ends LEFT's caption gap before the stack.
+ * clamp(0.62 · body, 110, 320) (portrait family); upright the slot as wide as the cards' column
+ * ([carouselStackGeometry]), sideways a box's never wider than [BOX_MAX_SHARE] of the body and a [wide] (Mix) slot the
+ * column's width; then [stackSide], on the [alignment] side. RIGHT: the caption starts where LEFT's selected box is
+ * drawn, not on LEFT's caption inset: the [placeholderBoxSize] case (0.72) centred in the 0.75 slot at scale 1,
+ * x − 0.36·h. Real box art is Fit and varies per game, so the case stands for it. A box margin that would leave the
+ * caption less than [BACKDROP_RIGHT_CAPTION_KEEP] of its mirrored width keeps the mirror. Its text is right-aligned
+ * ([StackCaption]), so it ends LEFT's caption gap before the stack.
  */
 internal fun backdropStackGeometry(
     bodyW: Float, bodyH: Float, screenW: Float, screenH: Float, portrait: Boolean, gutter: Float,

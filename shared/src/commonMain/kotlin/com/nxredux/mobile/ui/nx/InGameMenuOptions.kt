@@ -59,13 +59,13 @@ internal fun OptionsBody(
         // Rows differ in height (a bare row, segments under the text): kept clear of the fade, a neighbour whole, in px.
         NxKeepSelectedInView(listState, page.selected, count, fade = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() })
         Column(Modifier.fillMaxWidth()) {
-            // The rows as tall as they lay out ([NxTouchRowSizes.height]), the list no taller than them nor the room.
             // The page's intro: plain text above the rows, as Settings' paragraphs; never selected or tapped.
             if (page.intro.isNotEmpty()) Text(
                 page.intro, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = sizes.desc, lineHeight = sizes.descLine,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
             )
             val dimUnselected = page.selected >= 0
+            // The rows as tall as they lay out ([NxTouchRowSizes.height]), the list no taller than them nor the room.
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState),
                 state = listState, flingBehavior = rememberNxRowSnapFling(listState),
@@ -142,11 +142,11 @@ private fun OptionTouchRow(
 }
 
 /**
- * An action in the options list (Reset Parameters, Save Changes' saves) as setup's buttons draw one: the word alone in
- * inkDim, or on the accent pill in its on-accent ink while [selected], in the Options page's words' size and weight
- * ([menuWordSize], SemiBold); no plate, no `›`. The word stays on the rows'
- * text edge ([NxOptionsInnerPad]), the pill from the list's edge as a row's plate; the row the pill and
- * [ACTION_ROW_AIR] above and below, so actions in a run (Save Changes') sit close, a pill's height apart.
+ * An action in the options list (Reset Parameters, Save Changes' saves): the word alone in inkDim, or on the accent
+ * pill in its on-accent ink while [selected], in the Options page's words' size and weight ([menuWordSize], SemiBold);
+ * no plate, no `›`. The word stays on the rows' text edge ([NxOptionsInnerPad]), the pill from the list's edge as a
+ * row's plate; the row the pill and [ACTION_ROW_AIR] above and below, so actions in a run (Save Changes') sit close, a
+ * pill's height apart.
  */
 @Composable
 private fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {

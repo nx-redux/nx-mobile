@@ -30,7 +30,7 @@ data class ScraperAuth(
     override fun toString() = "ScraperAuth(available=$available, user=$user)"   // never print secrets
 }
 
-/** URL builders in NX Redux's exact parameter order (`scraper_api.c:277-317, 342-346`). */
+/** URL builders in NX Redux's exact parameter order (`scraper_api.c`). */
 object ScraperRequest {
     const val API = "https://api.screenscraper.fr/api2"
 

@@ -31,7 +31,7 @@ fun NxDetailListBody(
     title: String, details: List<String>, rows: List<NxRow>, selectedIndex: Int, hints: List<Hint>,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier, onHint: ((NxButton) -> Unit)? = null,
     headline: Boolean = true,
-    rowKind: NxRowKind = NxRowKind.PILL,   // OPTIONS: NX Redux's options rows at 0.75 of the pitch
+    rowKind: NxRowKind = NxRowKind.PILL,   // OPTIONS: options rows (label and value) at the list pitch
     rowText: ((TextUnit) -> TextUnit)? = null,   // pill rows: the row label's size from the list label (a row's secondary follows one step below); same pitch
     rowsAtTop: Boolean = false,   // a page without details: rows directly under the title instead of centred in the space
     pinnedBottom: Int = 0,   // pill rows: the last this many are actions in the bottom row with the hints, as setup's buttons ([SetupBottomRow]) (the folder picker)

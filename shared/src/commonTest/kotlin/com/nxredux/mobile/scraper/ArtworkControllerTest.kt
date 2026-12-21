@@ -58,10 +58,7 @@ class ArtworkControllerTest {
             creds, runner, scope, clock = jobClock, optionCache = cache,
         )
 
-        /**
-         * [games]' info remembered as ScreenScraper's misses: a game with its art is then missing no details, as before
-         * Fetch missing details looked up info.
-         */
+        /** [games]' info remembered as ScreenScraper's misses, so a game with its art is missing no details. */
         suspend fun infoKnown(vararg games: LibraryGameRef) { for (g in games) controller.info!!.markMiss(g.gamePath) }
 
         /** Every game is found with a screenshot and a 2D box, and every picture downloads. */
@@ -2179,7 +2176,7 @@ class ArtworkControllerTest {
         rig.http.on("romnom=Zelda.gb", withInfo("ss" to "https://m/zs.png"))
         rig.http.on("https://m/", OK_PNG)
 
-        // Square missing on SteamGridDB -> falls back to 2D box art only (not screenshot).
+        // Square missing: the 2D box, not the screenshot.
         val squareChain = listOf(ArtChain(listOf(ArtSlot.SQUARE, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
         assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, squareChain))
         assertEquals(1, rig.http.count("https://m/b2.png"))
@@ -2187,7 +2184,7 @@ class ArtworkControllerTest {
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/boxart2d/Tetris.png"))
         assertNull(rig.fs.bytesAt("Home/Roms/GB/.media/screenshot/Tetris.png"))
 
-        // Portrait missing on SteamGridDB and no 2D box -> falls back to screenshot (last option) in one ScreenScraper lookup.
+        // Portrait missing and no 2D box: the screenshot, in one ScreenScraper lookup.
         val portraitChain = listOf(ArtChain(listOf(ArtSlot.PORTRAIT, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)))
         assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(zelda, portraitChain))
         assertEquals(1, rig.http.count("romnom=Zelda.gb"))
@@ -2208,14 +2205,14 @@ class ArtworkControllerTest {
         rig.http.on("https://m/zs.png", OK_PNG)
 
         val landscapeChain = listOf(ArtChain(listOf(ArtSlot.LANDSCAPE, ArtSlot.HERO, ArtSlot.SCREENSHOT)))
-        // Tetris: SteamGridDB landscape missing -> SteamGridDB hero succeeds -> ScreenScraper never called!
+        // Tetris: no SteamGridDB landscape, its hero serves; ScreenScraper is never asked.
         assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(tetris, landscapeChain))
-        assertEquals(1, sgHttp.count("search/autocomplete/Tetris"))   // cached across landscape -> hero fallback
+        assertEquals(1, sgHttp.count("search/autocomplete/Tetris"))   // the search is cached from landscape to hero
         assertEquals(1, rig.http.count("https://sg/hero.png"))
         assertEquals(0, rig.http.count("romnom=Tetris.gb"))
         assertNotNull(rig.fs.bytesAt("Home/Roms/GB/.media/hero/Tetris.png"))
 
-        // Zelda: SteamGridDB has neither landscape nor hero -> falls back to ScreenScraper screenshot!
+        // Zelda: no SteamGridDB landscape or hero: the ScreenScraper screenshot.
         assertEquals(QuietArt.DONE, rig.controller.fetchArtQuietly(zelda, landscapeChain))
         assertEquals(1, rig.http.count("romnom=Zelda.gb"))
         assertEquals(1, rig.http.count("https://m/zs.png"))
@@ -2428,7 +2425,7 @@ class ArtworkControllerTest {
         info.markMiss(tetris.gamePath)
         assertTrue(rig.controller.pickGame(tetris.gamePath, GameChoice(SourceId.SS, "3", "Tetris", "1989")))
         assertEquals(1, rig.http.count("gameid=3"))
-        assertEquals(0, rig.http.count("romnom=Tetris.gb") - rig.http.count("gameid=3"))   // never by name
+        assertEquals(0, rig.http.count("romnom=Tetris.gb") - rig.http.count("gameid=3"))   // every lookup by the picked id
         val stored = assertNotNull(info.read(tetris))
         assertEquals("The picked one.", stored.synopsis)
         assertEquals("3" to true, stored.ssId to stored.ssPicked)
