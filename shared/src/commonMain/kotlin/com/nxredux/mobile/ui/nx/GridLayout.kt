@@ -50,8 +50,8 @@ internal fun logoDrawnHeight(boxW: Float, boxH: Float, aspect: Float?): Float = 
 /** The top of a line [gap] under a logo [drawnH] tall drawn centred in a box [boxH] tall at [boxTop]. */
 internal fun underLogoTop(boxTop: Float, boxH: Float, drawnH: Float, gap: Float): Float = boxTop + (boxH + drawnH) / 2 + gap
 
-/** The room kept clear above the top row and below the bottom row: the selected game's ring and 1 dp, so the body's clip never cuts it. */
-internal const val GRID_RING_ROOM = NX_TILE_RING + 1f
+/** The room kept clear above a Carousel or Backdrop row and below it: the card's clear room and 1 dp, so the body's clip never cuts a card's edge or a box's shadow short at its start. */
+internal const val GRID_RING_ROOM = NX_CARD_CLEAR + 1f
 
 /**
  * A tile with an icon over a two-line name, as the app drawer's and the Tools grid's: its padding above and below, the

@@ -232,7 +232,7 @@ class StackLayoutTest {
         for ((w, h, sw, sh, pad, gutter) in alignScreens) {
             val (carGap, boxGap) = expected.getValue(w)
             for ((pair, room, want) in listOf(
-                Triple(carouselStackGeometry(w, h, sw, sh, pad, gutter) to carouselStackGeometry(w, h, sw, sh, pad, gutter, R), NX_TILE_RING, carGap),
+                Triple(carouselStackGeometry(w, h, sw, sh, pad, gutter) to carouselStackGeometry(w, h, sw, sh, pad, gutter, R), NX_CARD_CLEAR, carGap),
                 Triple(backdropStackGeometry(w, h, sw, sh, pad, gutter) to backdropStackGeometry(w, h, sw, sh, pad, gutter, R), 0f, boxGap),
             )) {
                 val (l, r) = pair

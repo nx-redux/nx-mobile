@@ -54,7 +54,11 @@ import kotlin.math.abs
 
 /** A Carousel card's corner, and a box's that holds tiles or words: larger than a tile's ([NX_TILE_RADIUS]), as they are. */
 internal const val NX_CARD_CORNER = 14f
-internal const val NX_TILE_RING = 3f         // the room kept around a tile for a selected game's ring, dp
+/**
+ * The clear room kept round a Carousel card or a Backdrop box, dp ([GRID_RING_ROOM]), so its edge never sits flush on
+ * the body's clip. Not a ring's room: these rows draw none, and a tile's ring has its own reach ([HOME_RING_OUT]).
+ */
+internal const val NX_CARD_CLEAR = 3f
 private const val LINE_HEIGHT = 1.15f        // a tile text's line height, times its size
 private val TITLE_SP = 14.sp                 // a card with no picture: its name
 private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon, of the tile's smaller side
