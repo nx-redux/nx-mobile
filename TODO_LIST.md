@@ -300,6 +300,9 @@ dialogs, the first-launch tips and the Download Play question, Settings' pad, fi
 view of the library are now in classes of their own, and its collectors start at the end of its construction. Code
 moved only, with one change on purpose: one list now says which dialog is open, so a first-launch tip and "Keep
 Download Play?" no longer show under a page's message dialog. Unit-tested only.
+On the Nova (2026-12-21, debug build, pad): two cold starts land on Home built in full; R1 between tabs, list moves,
+SELECT + RIGHT / LEFT stepping the layout with its notice, START's search and B, A launching a game from the list
+and the quit returning to the same row.
 
 - [ ] Cold start of the app, twice, and once from a phone home-screen game shortcut: the menu comes up, no crash at
       start (the collectors now start last), Continue and the stats strip fill, the top screen follows the highlight.
