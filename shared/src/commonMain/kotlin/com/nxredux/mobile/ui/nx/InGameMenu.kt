@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -864,7 +863,7 @@ internal fun adjustHintButton(hint: NxButton): NxButton? = when (hint) {
 @Composable
 private fun AdjustArrow(text: String, size: TextUnit, color: Color, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxHeight().clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxHeight().nxPress(onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

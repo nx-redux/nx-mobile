@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -66,7 +65,7 @@ data class DialogCheck(val label: String, val checked: Boolean, val onToggle: ()
 private fun DialogCheckRow(check: DialogCheck) {
     val colors = LocalNxColors.current
     Row(
-        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = check.onToggle).padding(vertical = 4.dp),
+        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(6.dp)).nxPress(check.onToggle).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(

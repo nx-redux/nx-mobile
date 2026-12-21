@@ -4,8 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +58,7 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.rememberAppIcon
 import com.nxredux.mobile.ui.nx.tilePlate
+import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.floor
@@ -184,8 +183,8 @@ private fun KidsAppTile(tile: KidsTile, lit: Boolean, onTap: () -> Unit) {
     // Every tile as tall as a two-line name's; its icon and name centred in it, so a one-line name sits mid-tile too.
     Box(
         Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).clip(RoundedCornerShape(NX_TILE_CORNER.dp))
+            .nxPress(onTap)
             .then(if (lit) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
