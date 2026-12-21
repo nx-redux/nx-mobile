@@ -293,6 +293,38 @@ fixes: the Layout panel's ground now takes the travelling height, and the press 
 - [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
       fade there is fine).
 
+## Menu state split into controllers (refactor/app-state): checks owed
+
+The menu's state holder was one 5,761-line class; the Layout panel, the searches, the lists' pad moves, the update
+dialogs, the first-launch tips and the Download Play question, Settings' pad, first setup's home pick and the scraper's
+view of the library are now in classes of their own, and its collectors start at the end of its construction. Code
+moved only, with one change on purpose: one list now says which dialog is open, so a first-launch tip and "Keep
+Download Play?" no longer show under a page's message dialog. Unit-tested only.
+
+- [ ] Cold start of the app, twice, and once from a phone home-screen game shortcut: the menu comes up, no crash at
+      start (the collectors now start last), Continue and the stats strip fill, the top screen follows the highlight.
+- [ ] Layout panel on Home, Consoles and a game list: open by the icon, d-pad through Layout, Orientation, Art and
+      Backdrop, A picks, B closes; SELECT + Left / Right steps the layout with its notice, and does nothing under a
+      dialog, a prompt or the Details panel.
+- [ ] START on the main menu: the prompt opens on the last search, A searches, B on the results lands on the tab and
+      row it was typed on. START in a game list: searches that list, a second query searches it again, B returns to
+      the game highlighted in the results.
+- [ ] Pad moves: a Grid by tiles and past its ends to the next tab, a Carousel row and a vertical stack, LEFT / RIGHT
+      paging a List, L1 / R1 and L2 / R2 by letter, a held key stopping at the ends.
+- [ ] Settings with a pad: UP / DOWN past the group labels, LEFT / RIGHT on a value, X for a row's info and for None on
+      a Shortcuts bind row, Player name's prompt, Reset's confirm, removing an extra ROM folder's confirm.
+- [ ] Update available popup over the main menu (A Update, B Not now, not answered by a press already on its way);
+      About's update row: Check, Update to with its confirm, the percent while it downloads, Ready to install.
+- [ ] First-launch tips on a fresh install: the main menu's, then a game list's, Got it and Don't show again. An empty
+      DS or 3DS console asks "Keep Download Play?" once; Hide leaves the list and removes the console.
+- [ ] A dialog over the menu (Android games question, a tip, the update popup, a Problem): A and B answer it, Back
+      dismisses it, nothing under it reacts; with two screens, a tap on the top screen's shelf starts nothing.
+- [ ] First setup on a fresh install with All files access: Permissions, the home pick's storage rows (a storage takes
+      its NXRedux folder; the last row opens the picker), B back through the steps; and without the access, the media
+      home taken with its note on the next page.
+- [ ] Artwork: Fetch art and Change art on a ROM game, on an Android game and on a game in an extra ROM folder; Fetch
+      by console's counts; the adb art hooks (`tools/device-tests`, the art ones) still answer.
+
 ## Native safety fixes (fix/native-safety): checks owed
 
 A refused core framebuffer no longer leaves a null one; game size reports from a core's own thread are read under a
