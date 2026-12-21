@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.jvm.JvmName
@@ -40,11 +41,14 @@ internal const val NX_PILL_GLIDE_MS = 150
  * Where a glide from [position] (the pill's current, possibly fractional, row) to [to] starts. A wrap (last to first or
  * first to last, [from] being the previous selection) or a jump further than the [visibleRows] enters from one row off
  * the target in the direction of travel, as NX Redux does, instead of sweeping across the whole list; any other move
- * starts where the pill is.
+ * starts where the pill is. A row at or past [count] is none of the list's (the selection is on what sits under it):
+ * the wrap between it and the first row enters from above, and leaves at once.
  */
 internal fun nxPillGlideStart(position: Float, from: Int, to: Int, count: Int, visibleRows: Int): Float = when {
     count > 1 && from == count - 1 && to == 0 -> -1f
     count > 1 && from == 0 && to == count - 1 -> count.toFloat()
+    count > 1 && from >= count && to == 0 -> -1f
+    count > 1 && from == 0 && to >= count -> to.toFloat()
     abs(to - position) > visibleRows -> to - sign(to - position)
     else -> position
 }
@@ -185,17 +189,20 @@ private fun PillGlideFollow(glide: NxPillGlide, selectedIndex: () -> Int, count:
  * Draws [glide]'s pill in [color] behind a lazy list of [pitch]-px rows: a capsule at the row's start edge ([start] px
  * in, a list whose rows have a gutter), centred in its row. Clipped to the list, so a pill entering from beyond an edge
  * is revealed only through the edge row. [headed]: rows under names, placed by it rather than by [pitch] alone.
+ * [rows]: the list's row count, so a pill past the last row stays hidden in a box taller than its rows too.
  */
 internal fun Modifier.nxPillGlide(
     glide: NxPillGlide, state: LazyListState, pitch: Int, color: Color, start: Float = 0f, headed: NxHeadedLayout? = null,
     topPad: Float = 0f,   // the list's content padding over its first row, px: the rows start that far down
+    rows: Int? = null,
 ): Modifier =
     clipToBounds().drawBehind {
         val size = glide.size() ?: return@drawBehind
-        val rowTop = headed?.pillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-            ?: nxPillRowTop(glide.position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch)
-        val top = topPad + rowTop + (pitch - size.height) / 2f
+        fun rowTop(position: Float) = topPad + (headed?.pillRowTop(position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+            ?: nxPillRowTop(position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch))
+        val top = rowTop(glide.position) + (pitch - size.height) / 2f
         val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
         val radius = minOf(size.width, size.height) / 2f
-        drawRoundRect(color, Offset(left, top), size, CornerRadius(radius))
+        val rowsEnd = rows?.let { rowTop(it.toFloat()) } ?: this.size.height
+        clipRect(bottom = rowsEnd.coerceIn(0f, this.size.height)) { drawRoundRect(color, Offset(left, top), size, CornerRadius(radius)) }
     }
