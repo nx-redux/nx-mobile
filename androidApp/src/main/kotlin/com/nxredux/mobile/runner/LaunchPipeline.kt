@@ -601,10 +601,18 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     private var resumeCover: ResumeCover? = null   // the resume's screenshot over the game until its frame shows (main thread only)
 
     suspend fun start() {
-        val cfg = resolveConfig() ?: return
-        val prepared = prepareContent(cfg) ?: return
-        val data = buildViewData(cfg, prepared) ?: return
-        attachView(cfg, prepared, data)
+        try {
+            val cfg = resolveConfig() ?: return
+            val prepared = prepareContent(cfg) ?: return
+            val data = buildViewData(cfg, prepared) ?: return
+            attachView(cfg, prepared, data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The caller's scope has no handler: uncaught, this would end the game's process with nothing said.
+            NxLog.e(TAG_LOG, "launch failed", e)
+            host.fail("${host.intentTitle ?: "The game"} could not start: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun totalRam(): Long =
