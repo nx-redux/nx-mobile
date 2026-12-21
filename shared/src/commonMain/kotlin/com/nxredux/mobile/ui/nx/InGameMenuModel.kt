@@ -27,28 +27,16 @@ import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.options.shownFor
 import com.nxredux.mobile.runner.ButtonMap
 import com.nxredux.mobile.runner.ButtonMapCapture
-import com.nxredux.mobile.runner.ButtonMapRows
-import com.nxredux.mobile.runner.MapCaptureResult
-import com.nxredux.mobile.runner.MapKey
 import com.nxredux.mobile.runner.Nds3dMode
 import com.nxredux.mobile.runner.Res3dConsole
 import com.nxredux.mobile.runner.WiiPad
 import com.nxredux.mobile.settings.stepFrom
 import com.nxredux.mobile.shaders.ShaderParam
-import com.nxredux.mobile.shortcuts.CaptureResult
 import com.nxredux.mobile.shortcuts.ClaimedInput
-import com.nxredux.mobile.shortcuts.ConsoleHotkeys
-import com.nxredux.mobile.shortcuts.EffectiveShortcuts
-import com.nxredux.mobile.shortcuts.KeyLabels
-import com.nxredux.mobile.shortcuts.ShortcutAction
 import com.nxredux.mobile.shortcuts.ShortcutCapture
 import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
-import com.nxredux.mobile.shortcuts.TouchSlot
-import com.nxredux.mobile.ui.SHORTCUTS_NO_CONTROLLER
-import com.nxredux.mobile.ui.SHORTCUT_PROMPT
-import com.nxredux.mobile.ui.TURBO_NO_CONTROLLER
 
 /**
  * The in-game pause menu as a page stack: root → Options → each [OptionGroup]'s page (Display → Shaders → Shader
@@ -68,6 +56,21 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     init {
         require(slotCount > 0) { "slotCount must be positive" }
     }
+
+    /** The model as its parts use it. */
+    private val core = object : MenuCore {
+        override var state: MenuState
+            get() = this@InGameMenuModel.state
+            set(value) { this@InGameMenuModel.state = value }
+        override val frontendTag: String get() = this@InGameMenuModel.frontendTag
+        override val quitSaves: Boolean get() = this@InGameMenuModel.quitSaves
+        override fun push(page: MenuPage) = this@InGameMenuModel.push(page)
+        override fun rebuilt(old: MenuPage, new: MenuPage): MenuPage = this@InGameMenuModel.rebuilt(old, new)
+        override fun message(title: String, text: String): MenuPage = this@InGameMenuModel.message(title, text)
+        override fun refreshRoot() = this@InGameMenuModel.refreshRoot()
+    }
+
+    private val bindings = InGameMenuBindings(core)
 
     /** The core's disc count and current disc (0-based), from [setDiscs]; the Disc row shows when [discCount] > 1. */
     private var discCount = 0
@@ -215,41 +218,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     }
 
     private fun softwareLocked(key: String) = nds3dSoftware && key in NdsOptions.RESOLUTION_KEYS
-
-    // Options → Controls → Shortcuts ([setShortcuts]): Controls → Shortcuts, this console's or game's overrides over it, the
-    // console's hotkeys (they win: a row on one is Unavailable, press to bind refuses one), whether the core rewinds.
-    private var shortcutBase = ShortcutSet.EMPTY
-    /** This console's or game's overrides as edited on the Shortcuts page (absent: inherits Controls → Shortcuts). */
-    var shortcutOverrides: ShortcutOverrides = ShortcutOverrides.NONE
-        private set
-    private var shortcutClaimed: List<ClaimedInput> = ConsoleHotkeys.always
-    private var shortcutRewind = false
-    private var shortcutMic = false
-    private var shortcutStates = true
-    /** A controller is connected ([setControllerConnected]): without one the page has no bind rows (the on-screen pad binds nothing). */
-    private var controllerConnected = true
-    /** A pad skin or its bare buttons are drawn ([setPadDrawn]). */
-    private var padDrawn = false
-    /** Press to bind on the Shortcuts page; the host hands it raw key codes ([takesKey], [captureKey]). */
-    private var capture = ShortcutCapture(shortcutClaimed)
-    private var capturing: ShortcutAction? = null
-
-    /** A Shortcuts row waits for a press: the host gives raw keys to [captureKey] first ([takesKey]). */
-    val capturingShortcut: Boolean get() = capturing != null
-
-    // Options → Controls → Turbo ([setTurbo]): Controls → Turbo's values, this console's or game's over them.
-    private var turboBase = TurboValues.NONE
-    /** This console's or game's turbo values as edited on the Turbo page (absent: inherits Controls → Turbo). */
-    var turboOverrides: TurboValues = TurboValues.NONE
-        private set
-
-    /** This console's or game's button mapping as the Button Mapping page shows and edits it ([setButtonMap]). */
-    var buttonMap: ButtonMap = ButtonMap.DEFAULT
-        private set
-    private var mapWiiPad: WiiPad? = null
-    private var mapNewControls = false
-    private var mapGameCube = false
-    private val mapCapture = ButtonMapCapture()
 
     private var shaders: Map<String, String> = ShaderOptions.fromConfig(emptyMap())
     private var presets: List<String> = emptyList()
@@ -448,19 +416,19 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             NxButton.UP, NxButton.DOWN -> return null   // only A or B end the change
             else -> Unit   // X its info, MENU closes
         }
-        if (bindsShortcuts(state.page.kind)) {
+        if (bindings.bindsShortcuts(state.page.kind)) {
             // Waiting for a press, the controller's keys are the capture's ([captureKey]); a touch B cancels, nothing
             // else (MENU included) does anything.
-            if (capturing != null) { if (button == NxButton.B) cancelCapture(); return null }
+            if (bindings.capturing != null) { if (button == NxButton.B) bindings.cancelCapture(); return null }
             when (button) {
                 // A turbo value has no None: X shows its info, as on any option row.
-                NxButton.X -> if (turboKey(state.page.selected) == null) return clearShortcut(state.page.selected)
-                NxButton.Y -> return defaultShortcut(state.page.selected)
+                NxButton.X -> if (bindings.turboKey(state.page.selected) == null) return bindings.clearShortcut(state.page.selected)
+                NxButton.Y -> return bindings.defaultShortcut(state.page.selected)
                 else -> Unit
             }
         }
         // B is a key to bind here: a pad's reaches [captureKey], so only a touch B cancels.
-        if (mapCapture.waiting != null) { if (button == NxButton.B) cancelCapture(); return null }
+        if (bindings.mapCapture.waiting != null) { if (button == NxButton.B) bindings.cancelCapture(); return null }
         // Another tab than Menu hides the words: the input is the tab's (its tab row while nothing in it has the focus).
         if (state.panelFocus != null || offMenuTab()) return pressPanel(button)
         if ((button == NxButton.L1 || button == NxButton.R1) && tabsShown()) { stepTab(if (button == NxButton.L1) -1 else 1); return null }
@@ -610,10 +578,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
                 refreshRoot()
                 MenuEffect.ChangeDisc(index)
             }
-            state.page.kind == PageKind.Shortcuts -> touchSlot(r.key)?.let { slot ->
-                touchChoices().let { if (index < it.size) setTouchOverride(slot, it[index]) else null }
+            state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(r.key)?.let { slot ->
+                bindings.touchChoices().let { if (index < it.size) bindings.setTouchOverride(slot, it[index]) else null }
             }
-            state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key, frontendTag)?.values?.getOrNull(index)?.let { setTurboValue(r.key, it) }
+            state.page.kind == PageKind.Turbo -> TurboOptions.row(r.key, frontendTag)?.values?.getOrNull(index)?.let { bindings.setTurboValue(r.key, it) }
             isSettingsPage(state.page.kind) -> settingValues(r.key)?.getOrNull(index)?.let { setFrontendValue(r.key, it) }
             else -> options.firstOrNull { it.key == r.key }?.let { o -> CoreOptionFilter.visibleValues(o).getOrNull(index)?.let { setCoreOption(o, it) } }
         }
@@ -631,7 +599,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     /** Highlights row [index] of the top page; on the root the focus comes back from the panel to the list. */
     fun select(index: Int) {
         if (index in state.page.rows.indices) {
-            if (waiting() && index != state.page.selected) cancelCapture()   // another row: the wait ends
+            if (bindings.waiting() && index != state.page.selected) bindings.cancelCapture()   // another row: the wait ends
             val editing = state.editing && index == state.page.selected   // another row ends a change
             val top = state.page.copy(selected = index)
             state = state.copy(stack = state.stack.dropLast(1) + top, panelFocus = null, editing = editing)
@@ -641,7 +609,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     fun activate(index: Int): MenuEffect? {
         if (state.page.kind is PageKind.Adjust) return null
         // A tap while a Shortcuts row waits ends the wait, as B (a touch-only player can't press one).
-        if (waiting()) { cancelCapture(); return null }
+        if (bindings.waiting()) { bindings.cancelCapture(); return null }
         val row = state.page.rows.getOrNull(index) ?: return null
         select(index)
         return when (row) {
@@ -650,8 +618,8 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             is MenuRow.Submenu -> openSubmenu(row.target)
             is MenuRow.Option -> when {
                 // A bind row waits for a press ([captureKey]).
-                bindsShortcuts(state.page.kind) && row.choices.isEmpty() -> { bindAction(row.key)?.let(::startCapture); null }
-                state.page.kind == PageKind.ButtonMapping -> { if (row.enabled) mapJob(row.key)?.let(::startMapping); null }
+                bindings.bindsShortcuts(state.page.kind) && row.choices.isEmpty() -> { bindings.bindAction(row.key)?.let(bindings::startCapture); null }
+                state.page.kind == PageKind.ButtonMapping -> { if (row.enabled) bindings.mapJob(row.key)?.let(bindings::startMapping); null }
                 // The root has no descriptions (Disc N/M): A shows it.
                 state.page.kind == PageKind.Root -> { if (row.fullInfo.isNotBlank()) push(message(row.label, row.fullInfo)); null }
                 row.visual && !inPanel -> { push(adjustPage(row.key)); null }
@@ -674,7 +642,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         val kind = state.page.kind
         // A visual row opens its live strip instead, except in the panel (no strip there: it changes as any other).
         if (kind == PageKind.Root || visualRow(index) != null) return false
-        if (bindsShortcuts(kind) && row.choices.isEmpty()) return false
+        if (bindings.bindsShortcuts(kind) && row.choices.isEmpty()) return false
         return row.control == NxSettingControl.SEGMENTED
     }
 
@@ -1291,10 +1259,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         MenuAction.SAVE_FOR_GAME -> { popTo(PageKind.Options); MenuEffect.SaveForGame }
         // The overrides go with the file (Restore defaults drops them); the host sets the restored layer's after.
         MenuAction.RESTORE_DEFAULTS -> {
-            popTo(PageKind.Options); shortcutOverrides = ShortcutOverrides.NONE; turboOverrides = TurboValues.NONE; buttonMap = ButtonMap.DEFAULT
+            popTo(PageKind.Options); bindings.dropOverrides()
             MenuEffect.RestoreDefaults
         }
-        MenuAction.RESET_BUTTON_MAP -> setMap(ButtonMap.DEFAULT)
+        MenuAction.RESET_BUTTON_MAP -> bindings.setMap(ButtonMap.DEFAULT)
         MenuAction.RESET_SHADER_PARAMS -> {
             val entries = ShaderOptions.resetEntries(params)
             shaders = shaders + entries
@@ -1308,9 +1276,9 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         when (target) {
             PageKind.Options -> push(optionsPage())
             is PageKind.Settings -> push(groupPage(target.group))
-            PageKind.Shortcuts -> push(shortcutsPage())
-            PageKind.Turbo -> push(turboPage())
-            PageKind.ButtonMapping -> push(buttonMappingPage())
+            PageKind.Shortcuts -> push(bindings.shortcutsPage())
+            PageKind.Turbo -> push(bindings.turboPage())
+            PageKind.ButtonMapping -> push(bindings.buttonMappingPage())
             PageKind.Shaders -> push(shadersPage())
             PageKind.ShaderParams -> push(shaderParamsPage())
             is PageKind.ShaderBrowse -> push(browsePage(target.path))
@@ -1341,13 +1309,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         }
         is MenuRow.Option -> when {
             row.key == DISC_KEY -> changeDisc(delta)
-            state.page.kind == PageKind.Shortcuts -> touchSlot(row.key)?.let { slot ->
-                val choices = touchChoices()
-                setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)])
+            state.page.kind == PageKind.Shortcuts -> bindings.touchSlot(row.key)?.let { slot ->
+                val choices = bindings.touchChoices()
+                bindings.setTouchOverride(slot, choices[(row.index.coerceAtLeast(0) + delta).mod(choices.size)])
             }
             state.page.kind == PageKind.Turbo -> TurboOptions.row(row.key, frontendTag)?.let { o ->
-                val i = o.values.indexOf(turboValue(o))
-                setTurboValue(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
+                val i = o.values.indexOf(bindings.turboValue(o))
+                bindings.setTurboValue(o.key, o.values[if (i < 0) 0 else (i + delta).mod(o.values.size)])
             }
             isSettingsPage(state.page.kind) -> changeFrontend(row.key, delta)
             else -> {
@@ -1524,10 +1492,10 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
      * page it was over) and ends a Shortcuts or Button Mapping wait and a change ([MenuState.editing]): their row is no
      * longer on top. A push also closes an achievement's details: they belong to the root's Achievements tab.
      */
-    private fun push(page: MenuPage) { endWait(); state = state.copy(stack = state.stack + page, panelFocus = null, popup = null, editing = false, achievementDetail = null) }
-    private fun pop() { endWait(); if (state.stack.size > 1) state = state.copy(stack = state.stack.dropLast(1), panelFocus = null, popup = null, editing = false).forgetEntry() }
+    private fun push(page: MenuPage) { bindings.endWait(); state = state.copy(stack = state.stack + page, panelFocus = null, popup = null, editing = false, achievementDetail = null) }
+    private fun pop() { bindings.endWait(); if (state.stack.size > 1) state = state.copy(stack = state.stack.dropLast(1), panelFocus = null, popup = null, editing = false).forgetEntry() }
     private fun popTo(kind: PageKind) {
-        endWait()
+        bindings.endWait()
         val i = state.stack.indexOfLast { it.kind == kind }
         if (i >= 0) state = state.copy(stack = state.stack.take(i + 1), panelFocus = null, popup = null, editing = false).forgetEntry()
     }
@@ -1624,16 +1592,13 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             .let { rows -> if (group == OptionGroup.DISPLAY) withShaders(rows) else rows } +
             (if (group == OptionGroup.CONTROLS) listOf(MenuRow.Submenu(SHORTCUTS_LABEL, PageKind.Shortcuts), MenuRow.Submenu(TurboOptions.LABEL, PageKind.Turbo), MenuRow.Submenu(ButtonMapCapture.LABEL, PageKind.ButtonMapping)) else emptyList()) +
             // Controls ends with Adjust buttons, only while the pad skin's buttons are drawn (a controller draws none)
-            (if (group == OptionGroup.CONTROLS && adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
+            (if (group == OptionGroup.CONTROLS && bindings.adjustable()) listOf(MenuRow.Action(ADJUST_BUTTONS_LABEL, MenuAction.ADJUST_BUTTONS)) else emptyList()),
     )
 
     private fun withShaders(rows: List<MenuRow>): List<MenuRow> {
         val hud = rows.indexOfFirst { (it as? MenuRow.Option)?.key == FrontendOptions.DEBUG_HUD }.let { if (it < 0) rows.size else it }
         return rows.take(hud) + MenuRow.Submenu("Shaders", PageKind.Shaders) + rows.drop(hud)
     }
-
-    /** Adjust buttons is offered: the pad skin or its bare buttons are drawn and no controller is attached. */
-    private fun adjustable() = padDrawn && !controllerConnected
 
     /** Every app setting the running game shows: this console's rows, then the frontend's. */
     private fun settingRows(): List<FrontendOption> = consoleRows() + frontendRows()
@@ -1804,298 +1769,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
             )
         }
 
-    // ------------------------------------------------------------------ Options → Controls → Shortcuts
-
-    /**
-     * Controls → Shortcuts ([base]), this console's or game's [overrides] over it (the resolved config's `nx_bind_*`, or
-     * what this page set since launch), the console's hotkeys ([claimed]: [ConsoleHotkeys.claimed]) and whether the core
-     * can rewind, hear a mic and save states (no rows for what it can't). Refreshes an open Shortcuts page.
-     */
-    fun setShortcuts(base: ShortcutSet, overrides: ShortcutOverrides, claimed: List<ClaimedInput>, canRewind: Boolean, canMic: Boolean = false, canSaveStates: Boolean = true) {
-        shortcutBase = base
-        shortcutOverrides = overrides
-        shortcutRewind = canRewind
-        shortcutMic = canMic
-        shortcutStates = canSaveStates
-        // A new capture only for new hotkeys: the old one's held keys must keep their releases swallowed.
-        if (claimed != shortcutClaimed) { shortcutClaimed = claimed; capture.cancel(); capture = ShortcutCapture(claimed); capturing = null }
-        refreshShortcutsPage()
-    }
-
-    /**
-     * Controls → Turbo's values ([base]) and this console's or game's [overrides] over them (the resolved config's
-     * `nx_turbo_*`, or what the Turbo page set since launch). Refreshes an open Turbo page.
-     */
-    fun setTurbo(base: TurboValues, overrides: TurboValues) {
-        turboBase = base
-        turboOverrides = overrides
-        refreshShortcutsPage()
-    }
-
-    /**
-     * A pad skin or its bare buttons are drawn ([drawn]): with no controller attached Options → Controls offers Adjust
-     * buttons (the editor for the layout being played). Rebuilds the pages it shows on.
-     */
-    fun setPadDrawn(drawn: Boolean) {
-        if (drawn == padDrawn) return
-        padDrawn = drawn
-        refreshRoot()
-    }
-
-    /** Whether a controller is [connected]; one going away ends a wait. Refreshes an open Shortcuts page. */
-    fun setControllerConnected(connected: Boolean) {
-        if (connected == controllerConnected) return
-        controllerConnected = connected
-        if (!connected) endWait()
-        refreshShortcutsPage()
-        refreshButtonMappingPage()
-        refreshRoot()   // Adjust buttons comes and goes with it
-    }
-
-    /**
-     * Whether the host should give this raw key's press ([down]) or release to [captureKey] instead of the menu: every
-     * key while a row waits, and the release of one pressed since ([ShortcutCapture.takes]), so MENU's release after
-     * MENU+R1 or B's after a cancel never reach the menu. A key repeat it takes the host drops.
-     */
-    fun takesKey(keyCode: Int, down: Boolean): Boolean = capture.takes(keyCode, down) || mapCapture.takes(keyCode, down)
-
-    /**
-     * A raw key the host gave press to bind ([takesKey]): [MenuEffect.ShortcutsChanged] when it bound the waiting row. A
-     * button or combo the console's hotkeys use (or the SELECT+START menu chord) is refused, saying which hotkey has it
-     * (built-in hotkeys win); B or Back alone cancels. On the Button Mapping page a pad key binds the waiting row
-     * ([MenuEffect.SetButtonMap]); any other key (and one the console keeps: [ButtonMap.binds]) is
-     * refused, and Back cancels (B is a key to bind there).
-     */
-    fun captureKey(keyCode: Int, down: Boolean): MenuEffect? {
-        if (mapCapture.takes(keyCode, down)) return captureMapKey(keyCode, down)
-        val result = capture.onKey(keyCode, down) ?: return null
-        val action = capturing ?: return null
-        capturing = null
-        return when (result) {
-            is CaptureResult.Bound -> setBindOverride(shortcutOverrides.withBinding(action, result.binding))
-            is CaptureResult.Refused -> { refreshShortcutsPage(); push(message(action.label(quitSaves), result.reason)); null }
-            CaptureResult.Cancelled -> { refreshShortcutsPage(); null }
-        }
-    }
-
-    private fun startCapture(action: ShortcutAction) {
-        capture.start()
-        capturing = action
-        refreshShortcutsPage()
-    }
-
-    private fun cancelCapture() {
-        endWait()
-        refreshShortcutsPage()
-        refreshButtonMappingPage()
-    }
-
-    private fun waiting() = capturing != null || mapCapture.waiting != null
-
-    /** Ends a wait without a binding; the keys already down keep their releases swallowed ([takesKey]). */
-    private fun endWait() {
-        mapCapture.cancel()
-        if (capturing == null) return
-        capture.cancel()
-        capturing = null
-    }
-
-    /** X: row [index]'s action or touch button set to None here. */
-    private fun clearShortcut(index: Int): MenuEffect? {
-        val key = (state.page.rows.getOrNull(index) as? MenuRow.Option)?.key ?: return null
-        bindAction(key)?.let { a ->
-            if (a in shortcutOverrides.bindings && shortcutOverrides.bindings[a] == null) return null
-            return setBindOverride(shortcutOverrides.withBinding(a, null))
-        }
-        return touchSlot(key)?.let { setTouchOverride(it, null) }
-    }
-
-    /** Y: row [index] follows Controls → Shortcuts or Controls → Turbo again (its override dropped); null when it already does. */
-    private fun defaultShortcut(index: Int): MenuEffect? {
-        val key = (state.page.rows.getOrNull(index) as? MenuRow.Option)?.key ?: return null
-        turboKey(index)?.let { k -> return if (k in turboOverrides.values) setTurboOverride(turboOverrides.inheriting(k)) else null }
-        val next = bindAction(key)?.takeIf { it in shortcutOverrides.bindings }?.let(shortcutOverrides::inheriting)
-            ?: touchSlot(key)?.takeIf { it in shortcutOverrides.touch }?.let(shortcutOverrides::inheriting)
-            ?: return null
-        return setBindOverride(next)
-    }
-
-    private fun setTouchOverride(slot: TouchSlot, action: ShortcutAction?): MenuEffect? {
-        if (slot in shortcutOverrides.touch && shortcutOverrides.touch[slot] == action) return null
-        return setBindOverride(shortcutOverrides.withTouch(slot, action))
-    }
-
-    private fun setBindOverride(next: ShortcutOverrides): MenuEffect {
-        shortcutOverrides = next
-        refreshShortcutsPage()
-        return MenuEffect.ShortcutsChanged(next)
-    }
-
-    /** Turbo value [key] set to [value] here; null when it already is. */
-    private fun setTurboValue(key: String, value: String): MenuEffect? =
-        if (turboOverrides.values[key] == value) null else setTurboOverride(turboOverrides.with(key, value))
-
-    private fun setTurboOverride(next: TurboValues): MenuEffect {
-        turboOverrides = next
-        refreshShortcutsPage()
-        return MenuEffect.TurboChanged(next)
-    }
-
-    /** [o]'s value in effect: set here, else Controls → Turbo's, else its default. */
-    private fun turboValue(o: FrontendOption): String = turboOverrides.values[o.key] ?: turboBase.values[o.key] ?: o.default
-
-    /** The turbo value key of row [index] on the Turbo page; null for any other row or page. */
-    private fun turboKey(index: Int): String? = (state.page.rows.getOrNull(index) as? MenuRow.Option)?.key
-        ?.takeIf { state.page.kind == PageKind.Turbo && TurboOptions.row(it, frontendTag) != null }
-
-    /** The pages whose rows bind shortcuts by press: Shortcuts and Turbo. */
-    private fun bindsShortcuts(kind: PageKind) = kind == PageKind.Shortcuts || kind == PageKind.Turbo
-
-    private fun bindAction(key: String): ShortcutAction? =
-        if (key.startsWith(BIND_KEY_PREFIX)) ShortcutAction.fromKey(key.removePrefix(BIND_KEY_PREFIX)) else null
-
-    private fun touchSlot(key: String): TouchSlot? =
-        if (key.startsWith(TOUCH_KEY_PREFIX)) TouchSlot.entries.firstOrNull { it.key == key.removePrefix(TOUCH_KEY_PREFIX) } else null
-
-    /**
-     * What a touch button can do here: None, then every action the core has (no rewind ones without rewind, no save-state
-     * ones without save states) a touch button can do.
-     */
-    private fun touchChoices(): List<ShortcutAction?> =
-        listOf<ShortcutAction?>(null) + ShortcutAction.entries.filter { (shortcutRewind || !it.rewind) && (shortcutStates || !it.saveState) && it.touch }
-
-    private fun refreshShortcutsPage() {
-        state = state.copy(stack = state.stack.map { p ->
-            when (p.kind) {
-                PageKind.Shortcuts -> rebuilt(p, shortcutsPage())
-                PageKind.Turbo -> rebuilt(p, turboPage())
-                else -> p
-            }
-        })
-    }
-
-    private fun effectiveShortcuts() = Shortcuts.effective(shortcutBase, shortcutOverrides, shortcutClaimed, shortcutRewind, shortcutMic, shortcutStates)
-
-    private fun shown(value: String, inherited: Boolean) = if (inherited) "$value${ShortcutCapture.DEFAULT_SUFFIX}" else value
-
-    /**
-     * [a]'s bind row: what fires here, marked "(default)" while it inherits Controls → Shortcuts; on a button the
-     * console's hotkeys use, Unavailable with the hotkey as its line (built-in hotkeys win); waiting, a prompt.
-     */
-    private fun bindRow(a: ShortcutAction, effective: EffectiveShortcuts): MenuRow.Option {
-        val key = BIND_KEY_PREFIX + a.key
-        val blocked = effective.blocked[a]
-        return when {
-            a == capturing -> MenuRow.Option(a.label(quitSaves), key, SHORTCUT_PROMPT, ShortcutCapture.CAPTURE_LINE)
-            blocked != null -> MenuRow.Option(a.label(quitSaves), key, ShortcutCapture.UNAVAILABLE, blocked.note)
-            else -> MenuRow.Option(a.label(quitSaves), key, shown(effective.bindings[a]?.let(KeyLabels::label) ?: NONE_LABEL, a !in shortcutOverrides.bindings))
-        }
-    }
-
-    /**
-     * One bind row per action but turbo fire's (no rewind rows without rewind), then the touch buttons, each marked
-     * "(default)" while it inherits Controls → Shortcuts. With no controller the bind rows give way to
-     * [SHORTCUTS_NO_CONTROLLER] as the page's intro; their overrides stay.
-     */
-    private fun shortcutsPage(): MenuPage {
-        val effective = effectiveShortcuts()
-        val binds = if (!controllerConnected) emptyList()
-        else ShortcutAction.entries.filter { !it.firesTurbo && it.offered(shortcutRewind, shortcutMic, shortcutStates) }.map { bindRow(it, effective) }
-        val choices = touchChoices()
-        val touch = TouchSlot.entries.map { t ->
-            val action = effective.touch[t]
-            MenuRow.Option(
-                t.label, TOUCH_KEY_PREFIX + t.key, shown(action?.label ?: NONE_LABEL, t !in shortcutOverrides.touch),
-                choices = choices.map { it?.label ?: NONE_LABEL }, index = choices.indexOf(action),
-            )
-        }
-        return MenuPage(PageKind.Shortcuts, SHORTCUTS_LABEL, binds + touch, intro = if (controllerConnected) "" else SHORTCUTS_NO_CONTROLLER)
-    }
-
-    /**
-     * Hold Turbo's bind row, the turbo values (each marked "(default)" while it inherits Controls → Turbo), then the Toggle
-     * Turbo bind rows. With no controller only the values, [TURBO_NO_CONTROLLER] as the page's intro; the bindings stay.
-     */
-    private fun turboPage(): MenuPage {
-        val effective = effectiveShortcuts()
-        fun binds(actions: List<ShortcutAction>) = if (controllerConnected) actions.map { bindRow(it, effective) } else emptyList()
-        val values = TurboOptions.rows(frontendTag).map { o ->
-            val value = turboValue(o)
-            MenuRow.Option(
-                o.label, o.key, shown(o.labelOf(value), o.key !in turboOverrides.values), o.brief,
-                choices = o.values.map(o::labelOf), index = o.values.indexOf(value), detail = o.info,
-            )
-        }
-        val rows = binds(listOf(ShortcutAction.HOLD_TURBO)) + values + binds(ShortcutAction.turboToggles(frontendTag))
-        return MenuPage(PageKind.Turbo, TurboOptions.LABEL, rows, intro = if (controllerConnected) "" else TURBO_NO_CONTROLLER)
-    }
-
-    // ------------------------------------------------------------------ Options → Controls → Button Mapping
-
-    /**
-     * This console's or game's button [map] (the resolved config's `nx_map_*`, or what the page set since launch), and
-     * the Wii controller ([wiiPad]) and New 3DS controls ([newControls]) the rows are labelled for; [gameCube]: a
-     * GameCube disc under the Wii tag, which gets the GameCube's rows. Refreshes an open Button Mapping page.
-     */
-    fun setButtonMap(map: ButtonMap, wiiPad: WiiPad?, newControls: Boolean, gameCube: Boolean = false) {
-        mapWiiPad = wiiPad
-        mapNewControls = newControls
-        mapGameCube = gameCube
-        buttonMap = map.keeping(ButtonMap.locked(mapTag()))
-        refreshButtonMappingPage()
-    }
-
-    private fun startMapping(job: MapKey) {
-        mapCapture.start(job)
-        refreshButtonMappingPage()
-    }
-
-    private fun captureMapKey(keyCode: Int, down: Boolean): MenuEffect? = when (val result = mapCapture.onKey(keyCode, down, mapTag())) {
-        null -> null
-        MapCaptureResult.Cancelled, MapCaptureResult.Refused -> { refreshButtonMappingPage(); null }
-        is MapCaptureResult.Bound -> setMap(buttonMap.bind(result.job, result.key)) ?: run { refreshButtonMappingPage(); null }
-    }
-
-    private fun setMap(next: ButtonMap): MenuEffect? {
-        if (next == buttonMap) return null
-        buttonMap = next
-        refreshButtonMappingPage()
-        return MenuEffect.SetButtonMap(next)
-    }
-
-    private fun mapJob(key: String): MapKey? =
-        if (key.startsWith(MAP_KEY_PREFIX)) MapKey.entries.firstOrNull { it.name == key.removePrefix(MAP_KEY_PREFIX) } else null
-
-    private fun mapTag() = if (mapGameCube) "GC" else frontendTag
-
-    private fun mapRows() = ButtonMapRows.rowsFor(mapTag(), mapWiiPad, mapNewControls)
-
-    private fun refreshButtonMappingPage() {
-        state = state.copy(stack = state.stack.map { p -> if (p.kind == PageKind.ButtonMapping) rebuilt(p, buttonMappingPage()) else p })
-    }
-
-    /**
-     * One row per button the console has, showing the physical key that does its job (dimmed where the console keeps the
-     * key); the row waiting for a key says so. Then the console's built-in combos, dimmed, and Reset to default.
-     */
-    private fun buttonMappingPage(): MenuPage {
-        val rows = mapRows().map { r ->
-            val key = MAP_KEY_PREFIX + r.job.name
-            if (r.job == mapCapture.waiting) {
-                MenuRow.Option(r.label, key, SHORTCUT_PROMPT, if (mapCapture.refused) ButtonMapCapture.refusedLine(mapTag()) else ButtonMapCapture.CAPTURE_LINE)
-            } else {
-                MenuRow.Option(r.label, key, buttonMap.keyFor(r.job).label, enabled = !r.locked)
-            }
-        }
-        val combos = ButtonMapRows.combos(mapTag()).mapIndexed { i, c ->
-            MenuRow.Option(c.label, MAP_COMBO_KEY_PREFIX + i, c.keys(buttonMap), enabled = false)
-        }
-        return MenuPage(
-            PageKind.ButtonMapping, ButtonMapCapture.LABEL,
-            rows + combos + MenuRow.Action(ButtonMapCapture.RESET_LABEL, MenuAction.RESET_BUTTON_MAP),
-        )
-    }
-
     private fun saveChangesPage() = MenuPage(
         PageKind.SaveChanges, "Save Changes",
         listOf(
@@ -2143,6 +1816,22 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     private fun message(title: String, text: String) = MenuPage(PageKind.Message, title, emptyList(), footer = text)
 
+    // ------------------------------------------------------------------ Shortcuts, Turbo and Button Mapping ([InGameMenuBindings])
+
+    val shortcutOverrides: ShortcutOverrides get() = bindings.shortcutOverrides
+    val turboOverrides: TurboValues get() = bindings.turboOverrides
+    val buttonMap: ButtonMap get() = bindings.buttonMap
+    val capturingShortcut: Boolean get() = bindings.capturingShortcut
+
+    fun setShortcuts(base: ShortcutSet, overrides: ShortcutOverrides, claimed: List<ClaimedInput>, canRewind: Boolean, canMic: Boolean = false, canSaveStates: Boolean = true) =
+        bindings.setShortcuts(base, overrides, claimed, canRewind, canMic, canSaveStates)
+    fun setTurbo(base: TurboValues, overrides: TurboValues) = bindings.setTurbo(base, overrides)
+    fun setButtonMap(map: ButtonMap, wiiPad: WiiPad?, newControls: Boolean, gameCube: Boolean = false) = bindings.setButtonMap(map, wiiPad, newControls, gameCube)
+    fun setPadDrawn(drawn: Boolean) = bindings.setPadDrawn(drawn)
+    fun setControllerConnected(connected: Boolean) = bindings.setControllerConnected(connected)
+    fun takesKey(keyCode: Int, down: Boolean): Boolean = bindings.takesKey(keyCode, down)
+    fun captureKey(keyCode: Int, down: Boolean): MenuEffect? = bindings.captureKey(keyCode, down)
+
     companion object {
         const val SHORTCUTS_LABEL = "Shortcuts"
         const val USE_TOP_SCREEN_LABEL = "Use top screen"
@@ -2151,7 +1840,6 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         const val MAP_KEY_PREFIX = "nx:map:"
         const val MAP_COMBO_KEY_PREFIX = "nx:combo:"
         private val LOCAL_WIRELESS_KEYS = setOf(NdsOptions.LOCAL_WIRELESS, N3dsOptions.LOCAL_WIRELESS)
-        private const val NONE_LABEL = "None"
         const val DISC_KEY = "nx:disc"
         const val DISC_LABEL = "Disc"
         const val DISC_INFO = "Left and right change the disc in the drive,\nas opening the lid and swapping it would."
