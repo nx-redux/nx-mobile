@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,13 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -56,13 +51,11 @@ import com.nxredux.mobile.ui.shownArt
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
-import kotlin.math.ceil
 
 internal const val NX_TILE_CORNER = 14f      // a menu tile's corner radius, dp
 internal const val NX_TILE_RING = 3f         // the room kept around a tile for a selected game's ring, dp
 private const val LINE_HEIGHT = 1.15f        // a tile text's line height, times its size
 private val TITLE_SP = 14.sp                 // a card with no picture: its name
-private val BADGE_SP = 13.sp                 // and the badge over it
 private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon, of the tile's smaller side
 
 /**
@@ -128,7 +121,7 @@ private fun GameTile(tile: GridTile.Game, lit: Boolean) {
                 Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TILE_BADGE_GAP, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                tile.badge?.let { TileBadge(it, colors.listText) }
+                tile.badge?.let { NxTagPill(it) }
                 TileTitle(tile.title, colors.listText, TITLE_SP)
             }
         }
@@ -158,35 +151,6 @@ private fun TileTitle(text: String, color: Color, size: TextUnit) {
 
 /** Between a tile's badge and its name. */
 private val TILE_BADGE_GAP = 3.dp
-
-/**
- * A game tile's badge ([GridTile.Game.badge]) on its own row over the name: [word] in an outlined pill in [color], on
- * the page's ground at half strength.
- */
-@Composable
-private fun TileBadge(word: String, color: Color) {
-    val ground = LocalNxColors.current.background.copy(alpha = 0.5f)   // role: a badge's ground
-    Box(
-        Modifier.background(ground, RoundedCornerShape(50)).pillOutline(1.dp, color.copy(alpha = 0.7f))   // role: the badge's outline, a little under its word
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-    ) {
-        BasicText(
-            word, maxLines = 1, softWrap = false, color = { color },
-            style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.Medium, fontSize = BADGE_SP, lineHeight = BADGE_SP * LINE_HEIGHT),
-        )
-    }
-}
-
-/** A pill's [width] outline in [color], as a border on its fully rounded shape draws it. */
-private fun Modifier.pillOutline(width: Dp, color: Color): Modifier = drawWithContent {
-    drawContent()
-    val stroke = ceil(width.toPx())   // a border's own rounding, so the outline is as thick as one
-    val half = stroke / 2
-    drawRoundRect(
-        color, topLeft = Offset(half, half), size = Size(size.width - stroke, size.height - stroke),
-        cornerRadius = CornerRadius((size.minDimension / 2 - half).coerceAtLeast(0f)), style = Stroke(stroke),
-    )
-}
 
 /** The selection ([nxDrain]): a card's picture eases from grey to colour over this as it is selected. */
 internal const val NX_DRAIN_MS = 150
