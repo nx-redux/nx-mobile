@@ -115,7 +115,7 @@ class WizardLinesTest {
         assertEquals(2, HelloCodec.parse("HELLO 2 g host")!!.player)                 // missing: 2
         assertEquals(2, HelloCodec.parse("HELLO 2 g host 0")!!.player)               // 0: 2
         assertEquals(3, HelloCodec.parse("HELLO 2 g host 3")!!.player)
-        assertEquals(2, HelloCodec.parse("HELLO 2 g host - caps=core=x")!!.player)   // stage 1's "-" is harmless
+        assertEquals(2, HelloCodec.parse("HELLO 2 g host - caps=core=x")!!.player)   // a "-" player field reads as missing: 2
         assertEquals("core=x", HelloCodec.parse("HELLO 2 g host - caps=core=x")!!.caps)
         assertEquals(1, HelloCodec.parse("HELLO 1 g client")!!.version)
         assertEquals(Hello(2, "g", "client"), HelloCodec.parse("HELLO 2 g client\r"))

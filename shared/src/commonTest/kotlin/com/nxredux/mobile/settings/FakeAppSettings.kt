@@ -4,8 +4,8 @@ import com.nxredux.mobile.achievements.RaSortOrder
 import com.nxredux.mobile.runner.ContentRef
 
 /**
- * An in-memory [AppSettings] holding only the settings the interface gives no default for. A setting the interface
- * defaults keeps dropping its writes here, so a test that needs one kept overrides it in a subclass.
+ * An in-memory [AppSettings]: every setting tests read or write is a plain field; any other interface default drops its
+ * writes, so a test that needs one kept overrides it in a subclass.
  */
 open class FakeAppSettings(
     override var treeRef: ContentRef? = null,

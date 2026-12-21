@@ -55,7 +55,7 @@ fun asDownloaded(image: ByteArray): ArtEncoding = when (imageTypeOf(image)) {
 
 /**
  * Fits every WebP cap to [WEBP] (12 bytes) and anything else as it came, as [FakeFitter]; [undecodable] ones
- * are null; [webp] false: every image comes out as it came, as before WebP. [wait]: virtual time per fit.
+ * are null; [webp] false: every image comes out as it came. [wait]: virtual time per fit.
  */
 class WebpFitter(var undecodable: (ByteArray) -> Boolean = { false }) : ImageFitter {
     var webp = true

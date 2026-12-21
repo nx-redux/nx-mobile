@@ -17,7 +17,7 @@ class SkinPackDrawingTest {
     fun theGroupsFollowTheButtonKinds() {
         val shoulders = setOf("L", "R", "L1", "R1", "L2", "R2", "ZL", "ZR")
         for (v in listOf(null, SkinVariant.N64)) for (d in GOLDEN_DEVICES) {
-            // (the N64 on the Flip half-folded: its old flex layout draws the switch inside the A / B outline; for review)
+            // (the N64 on the Flip half-folded: its old flex layout draws the switch inside the A / B outline)
             if (v == SkinVariant.N64 && d.name == "flip_half") continue
             val p = placeFor(pack, v, d) ?: continue
             val ids = SkinGroups.of(p.spec).map { it.id }
@@ -52,8 +52,8 @@ class SkinPackDrawingTest {
     }
 
     // The Dreamcast's fold boards (the stick over the d-pad): L level with R and the stick with the face buttons, the
-    // d-pad's gap under the stick half what it was (the side no longer lifted to fit it), all on the window. (The Ultra
-    // sideways: the GameCube's, theDreamcastDpadIsTuckedUnderTheStick.)
+    // d-pad's gap under the stick half what it was, all on the window. (The Ultra sideways: the GameCube's,
+    // theDreamcastDpadIsTuckedUnderTheStick.)
     @Test
     fun theStackedSideIsLevelWithTheOther() {
         for (name in listOf("inner", "inner_half", "ultra", "ultra_half", "tablet")) {
@@ -273,7 +273,7 @@ class SkinPackDrawingTest {
 
     // The New 3DS on the Fold's inner screen sideways (flat and half-folded): the C-stick under the face drawn smaller (two
     // large controls in a box: the lower one at 85%); the gaps down each side (the upper pad to the lower, the lower to
-    // the caps' row) half what they were (73 and 42 px), both rows level.
+    // the caps' row) 36.5 and 21 px, both rows level.
     @Test
     fun theNew3dsOnTheFoldSidewaysHasASmallerCStickAndHalfTheGaps() {
         // (flat, the tablet's)

@@ -58,7 +58,6 @@ class CheatDbControllerTest {
         assertEquals(installed.manifest.render(), fake.manifestText)
         assertEquals(listOf("/cache/cheats.zip"), fake.discarded)
         assertEquals(listOf<CheatDbMessage>(CheatDbMessage.Notice("Cheats & Patches installed: 2 files for 2 systems")), messages)
-        // Progress reached the UI in order: Downloading(0, unknown), Downloading(100), Downloading(1000), Installing FDS 1/2, Installing GBA 2/2.
         assertEquals(
             listOf(CheatDbState.Downloading(0, -1, null), CheatDbState.Downloading(100, 1000, null), CheatDbState.Downloading(1000, 1000, null), CheatDbState.Installing("FDS", 1, 2, null), CheatDbState.Installing("GBA", 2, 2, null)),
             states.filter { it is CheatDbState.Downloading || it is CheatDbState.Installing },

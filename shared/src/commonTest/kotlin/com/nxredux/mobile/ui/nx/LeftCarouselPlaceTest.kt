@@ -226,10 +226,8 @@ class LeftCarouselPlaceTest {
         val ra = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22"), InfoLine(InfoKind.NEXT, "Next: Boss"))
         assertEquals(listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22")), leftCaptionLine(ra))
     }
-    // Cut-outs on the small screen: a box kind takes LEFT_CUTOUT_SHARE of the Portrait card's height, the room it frees
-    // shared over and under it, the caption beside it with one info row; each cut-out is as tall as that place, the next one starting past the selection's drawn
-    // edge, the rest LEFT_SIDE_GAP apart between drawn edges, the previous one LEFT_SIDE_GAP left of it, all bottoms on
-    // the selection's. Equal widths are the card row exactly.
+    // Cut-outs on the small screen: a box kind is LEFT_CUTOUT_SHARE of the Portrait card, centred in its room, every
+    // cut-out its height on one bottom line; equal widths are the card row exactly.
     @Test fun the_small_screens_cut_outs() {
         val portrait = place(CarouselArt.PORTRAIT)
         for (art in listOf(CarouselArt.BOX3D, CarouselArt.BOX2D)) {
@@ -264,7 +262,7 @@ class LeftCarouselPlaceTest {
             val even = FloatArray(6) { p.selW }
             for (i in 0 until 6) for (at in listOf(0f, 1.5f, 2f, 3.25f)) assertEquals(p.itemLeft(i - at), p.cutOutLeft(i, at, even), 1e-3f)
         }
-        // Wheel leaves no room beside it: caption goes under the row (Mix has its own branch below).
+        // Wheel leaves no room beside it: caption goes under the row.
         val wheel = leftCarouselPlace(smallBox, smallW, cutOutKindAspect(CarouselArt.WHEEL), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE)
         assertTrue(wheel.under)
         assertEquals(wheel.captionLeft, wheel.cutOutCaptionLeft(wheel.selW * 0.8f), 1e-3f)

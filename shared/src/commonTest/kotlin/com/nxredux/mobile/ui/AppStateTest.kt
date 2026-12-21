@@ -1733,8 +1733,8 @@ class AppStateTest {
         assertNull(runner.launched.single().resumeSlot)
     }
 
-    // Layouts → Recent / Search / Netplay hint. On the main menu (no hint bar) Netplay always leads a game's menu; a hidden
-    // Recent or Search hint is an icon, never a menu item.
+    // Layouts → Button hints / Netplay hint. On the main menu (no hint bar) Netplay always leads a game's menu; Recent
+    // and Search are icons, never menu items.
     @Test fun netplay_is_in_the_main_menus_game_menu_recent_and_search_never_are() = runTest {
         val src = FakeRomsSource(
             dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Super Nintendo (SFC)"), "Home/Roms/Super Nintendo (SFC)" to listOf("Super Mario Kart (USA).sfc")),
@@ -8862,8 +8862,10 @@ class AppStateTest {
     private val mario = "/Roms/Game Boy Advance (GBA)/Mario.gba"
     private val mk = "/Roms/Nintendo DS (NDS)/Mario Kart DS.nds"
 
-    /** A home with a Collections folder holding RPGs (Mario Kart) and an empty Racing. */
-    /** [broken]: also a Broken.txt that lists but gives no text (a failed read). */
+    /**
+     * A home with a Collections folder holding RPGs (Mario Kart) and an empty Racing; [broken] adds a Broken.txt that
+     * lists but gives no text (a failed read).
+     */
     private fun sourceWithCollections(broken: Boolean = false) = FakeRomsSource(
         dirs = mapOf(
             "Home" to listOf("Roms", "Collections"),
@@ -11799,7 +11801,7 @@ class AppStateTest {
         assertEquals(mk, assertIs<MainRow.Pin>(focused()).entry.game.path)        // focus kept on Mario Kart
     }
 
-    // Continue's game the only pin: the row disappears as with no pins; DOWN goes to the first shelf tile.
+    // Continue's game the only pin: no pin row; RIGHT walks past the cards to the first shelf tile.
     @Test fun the_continue_game_as_the_only_pin_leaves_no_pinned_row() = runTest {
         val data = FakeUserData(recents = listOf(Recent(tetris)), pins = listOf(Shortcut(tetris, "Tetris")))
         val state = state(MemorySettings(ContentRef("Home")), data = data)
@@ -12433,7 +12435,6 @@ class AppStateTest {
         assertEquals(ListSelection(page.rows.lastIndex, page.rows.size), state.selection.value)
     }
 
-    // Controls is a category of its own right after Layouts.
     @Test fun controls_is_a_category_after_layouts_with_pad_vibration_and_reset() = runTest {
         val settings = freshSettings()
         val state = state(settings)
@@ -14052,7 +14053,7 @@ class AppStateTest {
         assertEquals(listOf(tetris), state.shelfRows.filter { it.shelf == HomeShelf.MOST_PLAYED }.map { it.entry.game.path })   // played: Most played (first) has it
     }
 
-    // A play time read that fails after one that worked keeps the last good times: Tetris stays in Pick up again
+    // A play time read that fails after one that worked keeps the last good times: Tetris stays in Most played
     // with its time, not back in Not started.
     @Test fun a_failed_play_time_read_keeps_the_last_good_times() = runTest {
         var fail = false
@@ -14244,9 +14245,8 @@ class AppStateTest {
     private fun AppState.homeFocus(): MainRow = screen.value.homeRows[selection.value.index]
 
 
-    // Six GBA games, none pinned or played: Not started picks 4. Grid Home shows what its board fits ([homeShelfCap]): 4
-    // in portrait (two rows of 2) and on the large face (a row of 4), 3 on the wide face (a row of 3); List and Carousel
-    // Home show 3 whatever the frame.
+    // Six GBA games, none pinned or played: Not started picks 4. Grid Home shows 4 on every frame; List and Carousel
+    // Home show 3.
     @Test fun a_shelf_shows_four_on_grid_and_three_on_list_and_carousel() = runTest {
         val grid = b2Home(games = 0, tools = 0, style = MenuStyle.GRID); grid.load(); advanceUntilIdle()
         for ((f, n) in listOf(PORT to 4, LAND to 4, FOLD to 4)) {
@@ -16765,8 +16765,7 @@ private val Screen.Systems.systems: List<SystemFolder> get() = tabs.flatMap { it
 private fun Screen.toolRows(): List<ToolRow> =
     assertIs<Screen.Systems>(this).also { assertEquals(MenuCategory.TOOLS, it.category) }.rows.map { (it as MainRow.Tool).row }
 
-/** The main menu's Collections tab rows (it opens that tab). */
-/** The Collections tab's rows, their names and counts (the tiles' pictures are [collectionPreviewsAreTheFirstGames]'s). */
+/** The Collections tab's rows with their names and counts (it opens that tab). */
 private fun AppState.collectionRows(): List<MainRow> {
     openCollectionsTab()
     return assertIs<Screen.Systems>(screen.value).rows.map { (it as? MainRow.Collection)?.copy(previews = emptyList()) ?: it }

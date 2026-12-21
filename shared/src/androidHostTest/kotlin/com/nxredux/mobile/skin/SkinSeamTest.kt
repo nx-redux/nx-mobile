@@ -205,7 +205,7 @@ class SkinSeamTest {
 
     @Test
     fun theMenusSideGroupsAndScreenSpaceTheRowEvenly() {
-        // (window, dpi, hinge, expected gap in window px: the full 16 dp, or null where it must shrink)
+        // (window, dpi, hinge)
         for ((w, h, dpi, hinge) in listOf(Quad(1848, 2448, 420, 1224f), Quad(2256, 2504, 480, 1252f), Quad(2504, 2256, 480, 1128f))) {
             val p = assertNotNull(SkinChoice.placeMenu(pack, w, h, dpi, foldable = true, tablet = true, hingeY = hinge), "${w}x$h")
             assertRow(p, w, dpi, "menu ${w}x$h")

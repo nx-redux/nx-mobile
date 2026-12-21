@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  * beside the game panel (or the slot card), a deeper page beside its parent (column browser), and the split-only input.
  */
 class InGameMenuSplitTest {
-    private val tag = "N64"   // no Console Settings rows
+    private val tag = "N64"
 
     private fun model(split: Boolean = true) = InGameMenuModel("Tetris", slotCount = 8, initialSlot = 2).apply {
         setFrontend(FrontendOptions.defaults(tag), emptyList(), emptySet(), tag)

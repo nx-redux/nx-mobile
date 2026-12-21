@@ -1524,8 +1524,6 @@ class DeviceSyncControllerTest {
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.NO_SPACE_HERE), romClient(full, toggle = false).page.value)
     }
 
-    // Collections sync (step 7).
-
     private val fcHome = "Famicom (FC)"
     private val fcPeer = "Nintendo ES (FC)"
 

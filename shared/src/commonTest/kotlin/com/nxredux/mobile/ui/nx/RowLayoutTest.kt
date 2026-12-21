@@ -270,8 +270,8 @@ class RowLayoutTest {
         assertEquals(spec, carouselRowPlace(500f, 60f, bodyW = 900f).g)
     }
 
-    // A game list's Carousel card is square: today's height in the same room, as wide as it is tall; the caption room,
-    // side scale and taper are the wide card's.
+    // A game list's Carousel card is square: the wide card's height in the same room, as wide as it is tall; the
+    // caption room, side scale and taper are the wide card's.
     @Test fun a_game_list_carousel_card_is_square() {
         for ((box, w, cap) in listOf(Triple(500f, null, null), Triple(500f, 411f, null), Triple(900f, 2000f, null), Triple(236f, 300f, null), Triple(500f, 900f, 180f))) {
             val wide = carouselRowPlace(box, 60f, bodyW = w, maxItemH = cap)

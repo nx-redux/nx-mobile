@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 /** Layouts → Top row: the tab words and the Recent and Search icons. */
 class TopRowTest {
-    // Tabs hidden: the current tab's name alone stands at the start, lit; shown, every word as before.
+    // Tabs hidden: the current tab's name alone stands at the start, lit; shown, every word.
     @Test fun the_tab_words_hide_but_the_current_name() {
         val labels = listOf("HOME", "GAMES", "TOOLS")
         assertEquals(listOf("GAMES") to 0, topRowWords(labels, 1, tabWords = false, tabName = true))
