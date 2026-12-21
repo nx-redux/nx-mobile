@@ -528,7 +528,8 @@ or behave differently. On the Nova (2026-12-21, shrunk perf build, before the la
 The game's skin view and the menu's canvas walk one list of draws (`skinDrawPlan`), worked out once per layout. The game
 must look as before, pixel for pixel. In the menu and the Adjust buttons editor two things follow the game now: a
 stick's knob is drawn over everything else, and an icon on a cap (MENU, START, SELECT...) sits on the game's pixels (at
-most 1 px wider or taller than before). Unit-tested only; not run on a device.
+most 1 px wider or taller than before). On the nx_phone emulator against `main`, pixel for pixel: a GBA game upright
+and sideways at rest (identical), the main menu's pad at rest (only the MENU cap's icon differs). The rest is owed.
 
 - [ ] A game with the skin, upright and sideways, against a build of `main`: the board, the screen's rounded corners,
       every button, the words on the caps and the labels, pixel for pixel; each button held (its shade); the stick
