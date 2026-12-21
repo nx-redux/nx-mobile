@@ -14,7 +14,7 @@ import java.io.File
 
 /**
  * Battery saves against a handheld through staging ([SyncSaveFiles], [SaveSyncPlan], [SyncCommands.clientArgs] with a
- * staging dir and tags) against a real rsync ≥ 3.1 daemon serving a handheld `Saves/` (skipped without one, e.g. on CI).
+ * staging dir and tags) against a real rsync ≥ 3.1 daemon serving a handheld `Saves/` (skipped without one).
  */
 class SyncSavesRsyncTest {
     @get:Rule val tmp = TemporaryFolder()

@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * ROM sync's rsync calls ([SyncRoms.plan], [SyncCommands.romArgs]) against a real rsync ≥ 3.1 daemon started with
- * [SyncCommands.daemonConf] and its ROM modules (skipped when there is no such rsync, e.g. on CI).
+ * [SyncCommands.daemonConf] and its ROM modules (skipped when there is no such rsync).
  */
 class SyncRomsRsyncTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -27,7 +27,10 @@ class SyncRomsRsyncTest {
 
     private class Served(val bin: String, val port: Int, val roms: File, val extras: List<File>, val bios: File)
 
-    /** Starts the daemon serving a fresh `roms/`, [extras] extra folders and `bios/`; null (test skipped) without a usable rsync. */
+    /**
+     * Starts the daemon serving a fresh `roms/`, [extras] extra folders and `bios/`; the test is skipped without a usable
+     * rsync.
+     */
     private fun serve(extras: Int = 0): Served {
         val bin = hostRsync()
         assumeTrue("no rsync >= 3.1 on this machine", bin != null)

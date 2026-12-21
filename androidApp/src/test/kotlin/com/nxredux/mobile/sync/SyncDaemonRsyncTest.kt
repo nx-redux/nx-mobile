@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * The daemon's transfer log as [SyncProgress.daemonLine] reads it, from a real rsync ≥ 3.1 daemon started with
- * [SyncCommands.daemonConf] and driven with [SyncCommands.clientArgs] (skipped when there is no such rsync, e.g. on CI).
+ * [SyncCommands.daemonConf] and driven with [SyncCommands.clientArgs] (skipped when there is no such rsync).
  */
 class SyncDaemonRsyncTest {
     @get:Rule val tmp = TemporaryFolder()

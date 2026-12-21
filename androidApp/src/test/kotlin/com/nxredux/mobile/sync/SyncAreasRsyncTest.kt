@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** [SyncAreas.inShared] against a real rsync ≥ 3.1 on the PATH (skipped when there is none, e.g. on CI). */
+/** [SyncAreas.inShared] against a real rsync ≥ 3.1 on the PATH (skipped when there is none). */
 class SyncAreasRsyncTest {
     @get:Rule val tmp = TemporaryFolder()
 

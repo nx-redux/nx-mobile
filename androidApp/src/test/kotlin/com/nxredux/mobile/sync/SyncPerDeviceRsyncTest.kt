@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * [SyncAreas.SAVES_PER_DEVICE] between two phones: [SyncCommands.clientArgs] against a real rsync ≥ 3.1 daemon started
- * with [SyncCommands.daemonConf] (skipped when there is no such rsync, e.g. on CI).
+ * with [SyncCommands.daemonConf] (skipped when there is no such rsync).
  */
 class SyncPerDeviceRsyncTest {
     @get:Rule val tmp = TemporaryFolder()
