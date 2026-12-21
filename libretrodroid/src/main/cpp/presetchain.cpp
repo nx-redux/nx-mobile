@@ -276,14 +276,17 @@ std::string PresetChainRenderer::prefixSource(const std::string& source, bool ve
 }
 
 unsigned PresetChainRenderer::passSize(int scaleType, float scale, unsigned previous, unsigned viewport, unsigned maxSize) {
+    if (std::isnan(scale)) scale = 1.0f;
     float v;
     switch (scaleType) {
         case 2: v = scale * (float) viewport; break;
         case 3: v = scale; break;
         case 1: default: v = scale * (float) previous; break;
     }
-    unsigned r = (unsigned) std::lround(std::max(v, 1.0f));
-    return std::min(r, maxSize);
+    // Clamped before rounding: lround of a value out of its range is unspecified.
+    if (!(v >= 1.0f)) return 1;
+    if (v >= (float) maxSize) return maxSize;
+    return (unsigned) std::lround(v);
 }
 
 std::unique_ptr<ChainRenderer> makeChainRenderer(const PresetChain& chain) {
@@ -301,6 +304,13 @@ PresetChainRenderer::PresetChainRenderer(const PresetChain& chain) : params(chai
         GLint maxSize = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
         if (maxSize > 0) maxTextureSize = (unsigned) maxSize;
+
+        // Every LUT and pass output keeps its own unit: past the device's count the binds would land on other units.
+        GLint maxUnits = 0;
+        glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxUnits);
+        if (maxUnits > 0 && 2 + chain.luts.size() + chain.passes.size() > (size_t) maxUnits) {
+            throw std::runtime_error("preset samples too many textures");
+        }
 
         std::vector<std::string> aliases;
         for (auto& pass : chain.passes) {

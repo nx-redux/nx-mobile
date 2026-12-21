@@ -33,10 +33,16 @@ oboe::DataCallbackResult Microphone::onAudioReady(
     return oboe::DataCallbackResult::Continue;
 }
 
-void Microphone::onErrorAfterClose(oboe::AudioStream* audioStream, oboe::Result error) {
-    // Only a flag: streamLock may be held by a read, and this is the last thing Oboe does with us for that stream.
+void Microphone::StreamErrorHandler::onErrorAfterClose(oboe::AudioStream* audioStream, oboe::Result error) {
     LOGE("Microphone stream lost: %s", oboe::convertToText(error));
-    lostStream.store(audioStream);
+    // Only a flag: streamLock may be held by a read, and this is the last thing Oboe does with us for that stream.
+    std::lock_guard<std::mutex> l(ownerMutex);
+    if (owner != nullptr) owner->lostStream.store(audioStream);
+}
+
+void Microphone::StreamErrorHandler::detach() {
+    std::lock_guard<std::mutex> l(ownerMutex);
+    owner = nullptr;
 }
 
 Microphone::Microphone(int sampleRate):
@@ -45,6 +51,9 @@ Microphone::Microphone(int sampleRate):
     feed([this] { closeStream(); }) { }
 
 Microphone::~Microphone() {
+    // First: waits out an error callback already running and turns a later one into a no-op.
+    errorHandler->detach();
+
     std::lock_guard<std::mutex> s(streamLock);
     closeStream();
 }
@@ -58,7 +67,8 @@ bool Microphone::openStream() {
     builder.setSampleRate(mSampleRate);
     builder.setChannelCount(oboe::ChannelCount::Mono);
     builder.setFormat(oboe::AudioFormat::I16);
-    builder.setCallback(this);
+    builder.setDataCallback(this);
+    builder.setErrorCallback(errorHandler);
     lostStream.store(nullptr);
 
     // Not under the lock: the stream's callback takes it, and starting or closing waits on the callback thread.

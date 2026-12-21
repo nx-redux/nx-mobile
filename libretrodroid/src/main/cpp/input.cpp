@@ -27,6 +27,17 @@
 
 namespace libretrodroid {
 
+namespace {
+
+// libretro's pointer range, with its off-screen value for a lifted pointer (whose coordinates are -1).
+int16_t pointerAxis(const PointerState& pointer, float value) {
+    if (!pointer.pressed()) return -0x8000;
+    const float range = Input::MAX_RANGE_MOTION;
+    return (int16_t) std::clamp(2.0f * (value - 0.5f) * range, -range, range);
+}
+
+}
+
 int16_t Input::getInputState(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port >= 4) return 0;
 
@@ -117,10 +128,10 @@ int16_t Input::getInputState(unsigned port, unsigned device, unsigned index, uns
                 }
 
                 case RETRO_DEVICE_ID_POINTER_X:
-                    return (int16_t) (2.0 * (pads[port].pointer.x - 0.5f) * MAX_RANGE_MOTION);
+                    return pointerAxis(pads[port].pointer, pads[port].pointer.x);
 
                 case RETRO_DEVICE_ID_POINTER_Y:
-                    return (int16_t) (2.0 * (pads[port].pointer.y - 0.5f) * MAX_RANGE_MOTION);
+                    return pointerAxis(pads[port].pointer, pads[port].pointer.y);
 
                 default:
                     return 0;

@@ -103,7 +103,8 @@ typedef bool (*np_tcp_quit_fn)(void);
 
 /* Host: accepts only a connection from `peer` (the address the control channel agreed on). A connection from any other
  * address is logged (after log_prefix), closed at once, and the host keeps listening. The accepted fd is configured
- * (np_net_configure_tcp) and non-blocking. Returns it, or -1 on quit or a poll error. */
+ * (np_net_configure_tcp) and non-blocking. Returns it, or -1 on quit, a poll error or
+ * a listener that can no longer accept. */
 int np_tcp_accept_from(int listen_fd, int wake_fd, struct in_addr peer, np_tcp_quit_fn quit, const char* log_prefix);
 
 #define NP_TCP_CONNECT_QUIT (-1)

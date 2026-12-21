@@ -763,7 +763,7 @@ void Video::drawPlain(const RegionQuad& quad, unsigned screenWidth, unsigned scr
     applyFrameFilter(plainFilter);
     glUniform1i(s.gTextureHandle, 0);
     glUniform2f(s.gTextureSizeHandle, getTextureStorageWidth(), getTextureStorageHeight());
-    glUniform1f(s.gScreenDensityHandle, getScreenDensity((float) screenWidth, (float) screenHeight));
+    glUniform1f(s.gScreenDensityHandle, pictureDensity(quad.vertices, coordinates, screenWidth, screenHeight));
 
     // A translucent region (the inset) is blended over what the regions before it drew. Only the blend state is
     // touched, and put back as found: a GL core caches its own.
@@ -1096,6 +1096,7 @@ Video::~Video() {
         releaseComposition();
         releaseCrops();
     } else {
+        if (renderer) renderer->abandonGlObjects();
         if (presetRenderer) presetRenderer->abandonGlObjects();
         if (secondaryPresetRenderer) secondaryPresetRenderer->abandonGlObjects();
     }

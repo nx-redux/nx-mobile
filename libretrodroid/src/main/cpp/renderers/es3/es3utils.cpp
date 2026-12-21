@@ -70,6 +70,10 @@ std::unique_ptr<ES3Utils::Framebuffer> ES3Utils::createFramebuffer(
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         LOGE("Error while creating framebuffer. Leaving!");
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        deleteFramebuffer(std::move(result));
         throw std::runtime_error("Cannot create framebuffer");
     }
 
@@ -111,15 +115,13 @@ std::unique_ptr<ES3Utils::Framebuffers> ES3Utils::buildShaderPasses(
         unsigned int passWidth = std::lround(width * pass.scale);
         unsigned int passHeight = std::lround(height * pass.scale);
 
-        std::unique_ptr<ES3Utils::Framebuffer> data = ES3Utils::createFramebuffer(
-            passWidth,
-            passHeight,
-            pass.linear,
-            false,
-            false,
-            false
-        );
-        result->push_back(std::move(data));
+        try {
+            result->push_back(ES3Utils::createFramebuffer(passWidth, passHeight, pass.linear, false, false, false));
+        } catch (...) {
+            // The passes already built hold GL names their destructors do not free.
+            deleteFramebuffers(*result);
+            throw;
+        }
     }
 
     return result;

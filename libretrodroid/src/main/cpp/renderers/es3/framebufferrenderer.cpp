@@ -97,6 +97,9 @@ void FramebufferRenderer::initializeBuffers() {
     framebuffers = ES3Utils::buildShaderPasses(width, height, shaders);
 
     ES3Utils::deleteFramebuffer(std::move(framebuffer));
+    // An empty one stands in while the new one is made: if the GPU refuses the size, the error is only reported after
+    // retro_run, and the getters must not meet a null until then.
+    framebuffer = std::make_unique<ES3Utils::Framebuffer>();
     framebuffer = ES3Utils::createFramebuffer(
         width,
         height,

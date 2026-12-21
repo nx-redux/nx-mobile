@@ -91,6 +91,18 @@ int main() {
     digital.onKeyEvent(0, AKEY_EVENT_ACTION_DOWN, AKEYCODE_BUTTON_R2, true);
     check(pressure(digital, RETRO_DEVICE_ID_JOYPAD_R2) == Input::MAX_RANGE_MOTION, "a digital turbo pull reads full when on");
 
+    Input touch;
+    check(touch.getInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) == -0x8000 &&
+          touch.getInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y) == -0x8000,
+          "a lifted pointer reads off screen");
+    touch.onMotionEvent(0, Input::MOTION_SOURCE_POINTER, 1.f, 0.f);
+    check(touch.getInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) == Input::MAX_RANGE_MOTION &&
+          touch.getInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y) == -Input::MAX_RANGE_MOTION,
+          "a touch reads the corners at full range");
+    touch.onMotionEvent(0, Input::MOTION_SOURCE_POINTER, 3.f, 0.5f);
+    check(touch.getInputState(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) == Input::MAX_RANGE_MOTION,
+          "a touch past the edge stays in range");
+
     check(turboCadence(6, 3, 12) == expected(12, 6, 3), "a set cadence: half of a longer period");
     check(turboCadence(6, 1, 12) == expected(12, 6, 1), "a set cadence: one frame of six");
     check(turboCadence(3, 3, 6) == std::string(6, '1'), "pressed for the whole period: never released");

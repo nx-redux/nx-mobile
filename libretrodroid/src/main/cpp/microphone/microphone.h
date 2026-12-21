@@ -30,7 +30,23 @@
 namespace libretrodroid {
 
 // One core mic. Always answers read() from its MicFeed; the phone mic is open only while the feed wants it live.
-class Microphone: public oboe::AudioStreamCallback {
+class Microphone: public oboe::AudioStreamDataCallback {
+private:
+    // Oboe calls the error callback on its own thread, which can still be running when the Microphone is destroyed.
+    // The stream holds this handler by shared_ptr, and ~Microphone detaches it, so a late disconnect never reaches a
+    // dead Microphone.
+    class StreamErrorHandler : public oboe::AudioStreamErrorCallback {
+    public:
+        explicit StreamErrorHandler(Microphone* owner) : owner(owner) { }
+        // Oboe's error thread, once it has closed a disconnected stream (rerouted input, another app took the mic).
+        void onErrorAfterClose(oboe::AudioStream* audioStream, oboe::Result error) override;
+        void detach();
+
+    private:
+        std::mutex ownerMutex;
+        Microphone* owner;
+    };
+
 public:
     explicit Microphone(int sampleRate);
     // Closes a stream still open: its callback points at this object.
@@ -43,8 +59,6 @@ public:
         void *audioData,
         int32_t numFrames
     ) override;
-    // Oboe's error thread, once it has closed a disconnected stream (rerouted input, another app took the mic).
-    void onErrorAfterClose(oboe::AudioStream* audioStream, oboe::Result error) override;
 
     // Any thread: leaving LIVE closes the stream before returning.
     void setSource(MicSource source);
@@ -72,6 +86,7 @@ private:
     std::shared_ptr<oboe::AudioStream> inputStream;
     // The stream Oboe closed after an error; compared, never dereferenced. read() drops it and falls back to noise.
     std::atomic<oboe::AudioStream*> lostStream { nullptr };
+    std::shared_ptr<StreamErrorHandler> errorHandler = std::make_shared<StreamErrorHandler>(this);
 };
 
 }

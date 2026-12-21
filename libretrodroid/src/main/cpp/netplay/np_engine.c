@@ -940,6 +940,10 @@ static void* engine_thread(void* arg) {
 			np.sock = fd;
 			enter_sync(now_ms());
 		}
+	} else if (!should_quit()) {
+		// The listener failed (a connect that gave up has already ended the session): without this the phase would
+		// stay CONNECTING with no thread left to move it.
+		end_session(NP_FAILED, NP_REASON_CONNECT, false);
 	}
 	pthread_mutex_unlock(&np_mutex);
 
