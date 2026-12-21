@@ -1,11 +1,13 @@
 package com.nxredux.mobile.nexlocal
 
+import java.net.BindException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -147,6 +149,14 @@ class FriendsServerTest {
         a.syn()
         assertEquals(0, server.players())
         a.close()
+    }
+
+    @Test fun aTakenSecurePortLeavesTheAuthPortFree() {
+        val auth = freePort()
+        DatagramSocket(0).use { taken ->
+            assertFailsWith<BindException> { FriendsServer("127.0.0.1", Log(verbose = false), auth, taken.localPort) }
+        }
+        DatagramSocket(auth).close()
     }
 
     @Test fun playersSeeEachOtherAsFriends() {

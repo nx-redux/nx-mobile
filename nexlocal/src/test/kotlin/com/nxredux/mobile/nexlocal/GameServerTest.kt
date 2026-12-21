@@ -1,5 +1,6 @@
 package com.nxredux.mobile.nexlocal
 
+import java.net.BindException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetSocketAddress
@@ -8,6 +9,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -179,6 +181,14 @@ class GameServerTest {
         val sb = rb.anyData().let { MatchmakeSession.decodeAny(it.first, it.second, true)!! }
         assertEquals(1002, sb.owner, "the first player's session went with its connection")
         a.close(); b.close()
+    }
+
+    @Test fun aTakenSecurePortLeavesTheAuthPortFree() {
+        val auth = freePort()
+        DatagramSocket(0).use { taken ->
+            assertFailsWith<BindException> { GameServer(GameServerConfig("127.0.0.1", config.accessKey, config.buildName, auth, taken.localPort), Log(verbose = false)) }
+        }
+        DatagramSocket(auth).close()
     }
 
     @Test fun differentGameModesDoNotMatch() {
