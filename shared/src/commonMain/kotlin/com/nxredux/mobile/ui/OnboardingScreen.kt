@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import com.nxredux.mobile.ui.nx.LocalPortrait
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.nxredux.mobile.ui.nx.nxHighlight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -59,6 +55,10 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
+import com.nxredux.mobile.ui.nx.NxPillWeight
+import com.nxredux.mobile.ui.nx.nxPillGround
+import com.nxredux.mobile.ui.nx.nxPillInk
+import com.nxredux.mobile.ui.nx.nxPillLook
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import com.nxredux.mobile.ui.nx.NxSettingsList
 import com.nxredux.mobile.ui.nx.NxSignInPrompt
@@ -229,8 +229,8 @@ internal fun SetupBottomRow(
 }
 
 /**
- * A setup page's buttons, in a modal footer's language ([NxPillButton]): the first is the page's main action on the
- * accent pill ([nxHighlight], its on-pill text) whether or not the pad is on it (a lone Skip too: the page's only
+ * A setup page's buttons, in the app's button's language ([nxPillGround], [nxPillInk]): the first is the page's main
+ * action on the accent pill (its on-pill text) whether or not the pad is on it (a lone Skip too: the page's only
  * action), the others outlined. The pad's place ([first] + its place is
  * [selected]) is the modal's white ring round the button ([nxPadRing], shown only where there is a pad). Each word
  * stays on its text edge, the pill reaching [nxListInset] past it either side (the ring's room hangs outside it), so the
@@ -243,7 +243,6 @@ internal fun SetupButtons(
 ) {
     val colors = LocalNxColors.current
     val inset = nxListInset()
-    val pill = nxHighlight()
     val rings = nxPadRings()
     // A button that does not fit beside the one before it goes to the next line, rather than its word being cut.
     FlowRow(
@@ -260,17 +259,15 @@ internal fun SetupButtons(
                     .heightIn(min = SETUP_BUTTON_TAP).nxPress { onSelect(index); onOpen(index) },
                 contentAlignment = Alignment.CenterStart,
             ) {
-                val ink = if (main) colors.onAccent else colors.listText
-                val shape = RoundedCornerShape(50)
-                val ground = if (main) Modifier.background(pill, shape) else Modifier.border(1.dp, colors.inkRing, shape)
+                val look = nxPillLook(if (main) NxPillWeight.MAIN else NxPillWeight.SECOND)
                 // The ring's room outside the pill, so the pill (and the word) keep the place they have without it.
                 Row(
-                    Modifier.offset(x = -NxPadRingRoom).nxPadRing(rings && index == selected).then(ground)
+                    Modifier.offset(x = -NxPadRingRoom).nxPadRing(rings && index == selected).nxPillGround(colors, look)
                         .padding(horizontal = inset, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text, color = ink,
+                        text, color = nxPillInk(colors, look),
                         fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size * SETUP_WORD_LINE, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
