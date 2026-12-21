@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.nx
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -480,7 +481,12 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
 
 /** A button's grey ring, [NX_BUTTON_RING] wide round [shape]. Lit, the pill takes its place. */
 internal fun Modifier.nxButtonRing(colors: NxColors, shape: Shape = RoundedCornerShape(50)): Modifier =
-    border(NX_BUTTON_RING, colors.hint.copy(alpha = 0.6f), shape)   // role: a button's grey ring
+    border(NX_BUTTON_RING, buttonRingInk(colors), shape)
+
+/** [nxButtonRing] as a stroke, for a button that draws its ring itself ([NxPillButton]). */
+internal fun nxButtonRingStroke(colors: NxColors): BorderStroke = BorderStroke(NX_BUTTON_RING, buttonRingInk(colors))
+
+private fun buttonRingInk(colors: NxColors): Color = colors.hint.copy(alpha = 0.6f)   // role: a button's grey ring
 
 /** [nxButtonRing]'s width. */
 private val NX_BUTTON_RING = 1.5.dp
