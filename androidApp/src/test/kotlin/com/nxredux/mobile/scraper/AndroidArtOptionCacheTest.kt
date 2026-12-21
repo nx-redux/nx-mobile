@@ -27,7 +27,7 @@ class AndroidArtOptionCacheTest {
         assertNotNull(ref)
         cache.write("k2", byteArrayOf(4, 5))
         assertEquals(ref, cache.ref("k1"))
-        val f1 = File(dir, java.security.MessageDigest.getInstance("SHA-1").digest("k1".toByteArray()).joinToString("") { "%02x".format(it) })
+        val f1 = fileOf("k1")
         assertEquals(ContentRef("file://${f1.absolutePath}?v=${f1.lastModified()}"), ref)
         assertArrayEquals(byteArrayOf(1, 2, 3), cache.read("k1"))
         assertEquals(5L, cache.size())

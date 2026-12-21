@@ -1,6 +1,7 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.options.OverlayResolver
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,7 +18,7 @@ class OverlaysTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    private fun touch(root: File, rel: String) = File(File(root, Overlays.DIR), rel).apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(0)) }
+    private fun touch(root: File, rel: String) = writeFile(File(root, Overlays.DIR), rel, byteArrayOf(0))
 
     @Test fun home_overlays_are_discovered_alongside_bundled_sets_and_override_same_name() {
         touch(private, "GBA/768p/Aspect.png")

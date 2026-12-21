@@ -1,5 +1,6 @@
 package com.nxredux.mobile.storage
 
+import com.nxredux.mobile.writeFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -15,8 +16,18 @@ import org.junit.rules.TemporaryFolder
 class SaveExportTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun file(root: File, path: String, text: String, mtime: Long = 1_700_000_000_000) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(mtime) }
+    private fun file(root: File, path: String, text: String, mtime: Long = 1_700_000_000_000) = writeFile(root, path, text, mtime)
+
+    private class Entry(val time: Long, val text: String)
+
+    /** Every entry of [zip] by name, in the order written. */
+    private fun entries(zip: ByteArray): Map<String, Entry> {
+        val entries = LinkedHashMap<String, Entry>()
+        ZipInputStream(ByteArrayInputStream(zip)).use { z ->
+            while (true) { val e = z.nextEntry ?: break; entries[e.name] = Entry(e.time, z.readBytes().decodeToString()) }
+        }
+        return entries
+    }
 
     @Test fun writes_the_three_areas_with_times_and_nothing_else() {
         val root = tmp.newFolder("sd")
@@ -29,15 +40,12 @@ class SaveExportTest {
         file(root, ".userdata/android/ra/cache/login.json", "token")
         val out = ByteArrayOutputStream()
         val summary = SaveExport.write(root, out)
-        val entries = mutableMapOf<String, Long>()
-        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
-            while (true) { val e = z.nextEntry ?: break; entries[e.name] = e.time; z.readBytes() }
-        }
+        val entries = entries(out.toByteArray())
         assertEquals(
             setOf("Saves/GBA/Game.srm", "Saves/PSP/SAVEDATA/ULUS1/DATA.BIN", ".userdata/shared/GBA-gpsp/Game.state.auto", ".userdata/shared/.minui/GBA/Game.gba.txt"),
             entries.keys,
         )
-        assertTrue(entries.values.all { kotlin.math.abs(it - 1_700_000_000_000) <= 2_000 })
+        assertTrue(entries.values.all { kotlin.math.abs(it.time - 1_700_000_000_000) <= 2_000 })
         assertEquals(ExportSummary(saves = 2, states = 1, bytes = 4 + 3 + 5 + 1), summary)
     }
 
@@ -94,12 +102,9 @@ class SaveExportTest {
         file(root, "Saves/PSP/SAVEDATA/DATA.BIN", "psp")
         val out = ByteArrayOutputStream()
         SaveExport.write(root, out, exportTag = { if (it == "GBA") "MGBA" else it })
-        val entries = mutableMapOf<String, Long>()
-        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
-            while (true) { val e = z.nextEntry ?: break; entries[e.name] = e.time; z.readBytes() }
-        }
+        val entries = entries(out.toByteArray())
         assertEquals(setOf("Saves/MGBA/Game.srm", "Saves/PSP/SAVEDATA/DATA.BIN"), entries.keys)
-        assertTrue(kotlin.math.abs(entries.getValue("Saves/MGBA/Game.srm") - 1_700_000_000_000) <= 2_000)
+        assertTrue(kotlin.math.abs(entries.getValue("Saves/MGBA/Game.srm").time - 1_700_000_000_000) <= 2_000)
     }
 
     /** Genesis and Master System both on Genesis Plus GX: their same-named saves keep their console folders, not one GPGX copy. */
@@ -110,10 +115,7 @@ class SaveExportTest {
         file(root, "Saves/SMS/Alex Kidd.srm", "alex")
         val out = ByteArrayOutputStream()
         val summary = SaveExport.write(root, out, exportTag = { if (it == "MD" || it == "SMS") "GPGX" else it })
-        val entries = mutableMapOf<String, String>()
-        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
-            while (true) { val e = z.nextEntry ?: break; entries[e.name] = z.readBytes().decodeToString() }
-        }
+        val entries = entries(out.toByteArray()).mapValues { it.value.text }
         assertEquals(mapOf("Saves/GPGX/Alex Kidd.srm" to "alex", "Saves/MD/Same.srm" to "genesis", "Saves/SMS/Same.srm" to "master system"), entries)
         assertEquals(3, summary.saves)
     }
@@ -127,10 +129,7 @@ class SaveExportTest {
         file(root, "Saves/MGBA/Tie.srm", "leftover", mtime = 1_700_000_000_000)
         val out = ByteArrayOutputStream()
         val summary = SaveExport.write(root, out, exportTag = { if (it == "GBA" || it == "MGBA") "MGBA" else it })
-        val entries = mutableMapOf<String, String>()
-        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
-            while (true) { val e = z.nextEntry ?: break; entries[e.name] = z.readBytes().decodeToString() }
-        }
+        val entries = entries(out.toByteArray()).mapValues { it.value.text }
         assertEquals(mapOf("Saves/MGBA/Game.srm" to "leftover", "Saves/MGBA/Tie.srm" to "console"), entries)
         assertEquals(2, summary.saves)
     }
@@ -141,11 +140,7 @@ class SaveExportTest {
         file(root, ".userdata/shared/GBA-gpsp/Game.st0.bak-20261023-101500-2", "older state")
         val out = ByteArrayOutputStream()
         val summary = SaveExport.write(root, out)
-        val names = mutableListOf<String>()
-        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
-            while (true) { val e = z.nextEntry ?: break; names += e.name; z.readBytes() }
-        }
-        assertEquals(listOf("Saves/GBA/Game.srm"), names)
+        assertEquals(listOf("Saves/GBA/Game.srm"), entries(out.toByteArray()).keys.toList())
         assertEquals(ExportSummary(saves = 1, states = 0, bytes = 4), summary)
     }
 }

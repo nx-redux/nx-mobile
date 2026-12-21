@@ -5,15 +5,13 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.FakeAllFilesAccess
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.HomeLocator
 import com.nxredux.mobile.storage.Recents
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,25 +32,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateHomeTest {
     private class MemorySettings(treeRef: ContentRef? = null) :
-        FakeAppSettings(treeRef, gameListStyle = MenuStyle.LIST) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true   // done: only the tests that clear it meet onboarding
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-    }
-    private class Picker : FolderPicker {
-        var picks = 0
-        override fun pickHome() { picks++ }
-        override fun pickExtra() {}
-        override fun forget(ref: ContentRef) {}
-    }
+        MemoryAppSettings(treeRef, gameListStyle = MenuStyle.LIST)
     private class Homes(var now: ContentRef?, override val media: ContentRef?) : HomeLocator {
         override fun current(): ContentRef? = now
     }
@@ -74,7 +54,7 @@ class AppStateHomeTest {
         override suspend fun listChildren(dir: ContentRef): List<Entry> { listed += dir.value; return src.listChildren(dir) }
     }
 
-    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = Picker(), allFiles: FakeAllFilesAccess? = null) =
+    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = RecordingPicker(), allFiles: FakeAllFilesAccess? = null) =
         AppState(
             AppDeps(settings, source, NoopRunner, picker, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = allFiles, homes = homes),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -89,7 +69,7 @@ class AppStateHomeTest {
 
     @Test fun noAccessLoadsTheMediaHome() = runTest {
         val source = Listing(media.value)
-        val picker = Picker()
+        val picker = RecordingPicker()
         val st = state(MemorySettings(), source, Homes(media, media), picker)
         val seen = screens(st)
         st.load()
@@ -125,7 +105,7 @@ class AppStateHomeTest {
 
     @Test fun onboardingWithoutAccessSkipsThePicker() = runTest {
         val settings = MemorySettings().apply { onboardingDone = null }
-        val picker = Picker()
+        val picker = RecordingPicker()
         val st = state(settings, Listing(media.value), Homes(media, media), picker, FakeAllFilesAccess(declared = true, isGranted = false))
         val seen = screens(st)
         st.load()
@@ -165,7 +145,7 @@ class AppStateHomeTest {
     private val gamesNote = "Your games folder is Android/media/com.nxredux.mobile.dev/. Put ROMs and BIOS there with a file manager. Uninstalling the app removes it."
 
     /** A fresh install without All files access, walked to its Permissions page. */
-    private fun TestScope.noAccessSetup(source: RomsSource, picker: Picker = Picker()): Pair<AppState, MemorySettings> {
+    private fun TestScope.noAccessSetup(source: RomsSource, picker: RecordingPicker = RecordingPicker()): Pair<AppState, MemorySettings> {
         val settings = MemorySettings().apply { onboardingDone = null }
         val st = state(settings, source, Homes(media, media), picker, FakeAllFilesAccess(declared = true, isGranted = false))
         st.load()
@@ -237,7 +217,7 @@ class AppStateHomeTest {
         val source = Listing(media.value, fileHome.value)
         val access = FakeAllFilesAccess(declared = true, isGranted = false)
         val homes = Homes(media, media)
-        val picker = Picker()
+        val picker = RecordingPicker()
         val settings = MemorySettings(fileHome)
         val st = state(settings, source, homes, picker, access)
         st.load()
@@ -279,7 +259,7 @@ class AppStateHomeTest {
             first.skipAllFiles()                                   // the folder steps are under way, then the app closes
             // A new process: the same settings and folder, a fresh AppState.
             val access = FakeAllFilesAccess(declared = true, isGranted = false)
-            val st = state(settings, source, Homes(media, media), Picker(), access)
+            val st = state(settings, source, Homes(media, media), RecordingPicker(), access)
             val seen = screens(st)
             st.load()
             if (games) assertEquals(Recents.HOME, assertIs<Screen.FolderSummary>(st.screen.value).extraId)

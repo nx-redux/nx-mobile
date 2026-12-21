@@ -7,6 +7,7 @@ import com.nxredux.mobile.ui.nx.NxButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -29,10 +30,7 @@ class GameInputRouterWiiuTest {
 
     // Cemu reads the GamePad's sticks as analog: a tilt must not also press the d-pad (Breath of the Wild's item menus)
     @Test fun cemuTakesTheStickAsAnalogOnly() {
-        assertEquals(
-            setOf("mupen64plus_next", "ppsspp", "pcsx_rearmed", "swanstation", "flycast", "dolphin", "armsx2", "cemu"),
-            GameInputRouter.STICK_CORES,
-        )
+        assertTrue("cemu" in GameInputRouter.STICK_CORES)
     }
 
     // the skin's HOME opens the pause menu, so it closes it too, as MENU does

@@ -28,6 +28,7 @@ import com.nxredux.mobile.ui.nx.ListSelection
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSettingControl
 import com.nxredux.mobile.ui.nx.NxSettingEvent
+import com.nxredux.mobile.ui.nx.ScrollPresses
 import com.nxredux.mobile.ui.nx.control
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -99,8 +100,10 @@ internal class RaScreenController(
     val raPanel: StateFlow<RaPanel?> = _raPanel.asStateFlow()
     private var raPanelJob: Job? = null
     private val _raPanelScroll = MutableSharedFlow<PanelScroll>(extraBufferCapacity = 8)
-    /** The open panel's presses that scroll its Details tab ([onRaPanelButton]). */
+    /** The open panel's presses that scroll its Details tab or an achievement's details ([onRaPanelButton]). */
     val raPanelScroll: SharedFlow<PanelScroll> = _raPanelScroll
+    /** UP and DOWN on a browser page that is read, not moved through (the Profile, one achievement): its scroll's steps. */
+    val raReadScroll = ScrollPresses()
     private val _detailsRa = MutableStateFlow<RaPanel?>(null)
     /**
      * The top screen's game details' achievements ([followRaDetails]'s game, signed in): the panel's contents, without its
@@ -906,9 +909,9 @@ internal class RaScreenController(
         screen.value = Screen.RaAchievement(game.game, a, game.badges)
     }
 
-    /** The browser screens: UP/DOWN move, A opens, Y (a game) toggles locked-only, B goes up one level. */
+    /** The browser screens: UP/DOWN move (or scroll a page that is only read), A opens, Y (a game) toggles locked-only, B goes up one level. */
     fun onRaBrowserButton(s: Screen, button: NxButton) {
-        if (s is Screen.RaProfile) { if (button == NxButton.B) raBack(s); return }   // a page to read: only Back
+        if (s is Screen.RaProfile || s is Screen.RaAchievement) { if (button == NxButton.B) raBack(s) else raReadScroll.press(button); return }   // a page to read: Back, and its scroll
         when (button) {
             NxButton.UP -> selection.value = selection.value.up()
             NxButton.DOWN -> selection.value = selection.value.down()

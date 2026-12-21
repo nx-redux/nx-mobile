@@ -54,6 +54,7 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxEmptyState
@@ -72,6 +73,7 @@ import com.nxredux.mobile.shared.res.nav_icon_hidden
 import com.nxredux.mobile.ui.nx.homeFrame
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.ui.nx.nxRowCountFor
+import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxTap
 import com.nxredux.mobile.ui.nx.tilePlate
 import com.nxredux.mobile.ui.nx.toolIcon
@@ -125,13 +127,14 @@ internal fun toolAppsColumns(widthDp: Float, sides: Float): Int =
 /**
  * How far to scroll (px, + down) so the selected row [selRow] shows whole: the rows are all [rowH] tall, [gap] apart, and
  * row [firstRow] (the first one laid out) sits at [firstTop] in a viewport whose whole rows end at [end]. Above it: its
- * top to 0; below it: its bottom to [end]; whole already: 0.
+ * top to 0; below it: its bottom to [end]; whole already: 0. [above] and [below]: how far inside those two the scroll
+ * fade reaches while more rows lie that way, the row stopping clear of it.
  */
-internal fun toolAppsScrollDelta(selRow: Int, firstRow: Int, firstTop: Float, rowH: Float, gap: Float, end: Float): Float {
+internal fun toolAppsScrollDelta(selRow: Int, firstRow: Int, firstTop: Float, rowH: Float, gap: Float, end: Float, above: Float = 0f, below: Float = 0f): Float {
     val top = firstTop + (selRow - firstRow) * (rowH + gap)
     return when {
-        top < 0 -> top
-        top + rowH > end -> top + rowH - end
+        top < above -> top - above
+        top + rowH > end - below -> top + rowH - (end - below)
         else -> 0f
     }
 }
@@ -201,14 +204,20 @@ private fun ToolAppsGrid(
         LaunchedEffect(columns) { onColumns(columns) }
         val grid = rememberLazyGridState()
         val gapPx = with(LocalDensity.current) { TOOL_APPS_GAP.dp.toPx() }
+        val fadePx = with(LocalDensity.current) { NX_SCROLL_FADE.toPx() }
         // A d-pad move past the viewport scrolls just far enough to show the selected row whole, at the edge it came in
-        // from: animated for a step, at once for a jump of more than a screen (a wrap).
+        // from and clear of the fade there (the first and last rows have none: nothing lies past them): animated for a
+        // step, at once for a jump of more than a screen (a wrap).
         LaunchedEffect(selectedIndex, columns) {
             val info = grid.layoutInfo
             val first = info.visibleItemsInfo.firstOrNull() ?: return@LaunchedEffect
             if (selectedIndex !in apps.indices) return@LaunchedEffect
             val end = (info.viewportEndOffset - info.afterContentPadding).toFloat()
-            val delta = toolAppsScrollDelta(selectedIndex / columns, first.index / columns, first.offset.y.toFloat(), first.size.height.toFloat(), gapPx, end)
+            val row = selectedIndex / columns
+            // The fade starts at the viewport's edge, the rows a content padding inside it.
+            val above = if (row > 0) (fadePx - info.beforeContentPadding).coerceAtLeast(0f) else 0f
+            val below = if (row < (apps.size - 1) / columns) (fadePx - info.afterContentPadding).coerceAtLeast(0f) else 0f
+            val delta = toolAppsScrollDelta(row, first.index / columns, first.offset.y.toFloat(), first.size.height.toFloat(), gapPx, end, above, below)
             if (abs(delta) > end) grid.scrollBy(delta) else if (delta != 0f) grid.animateScrollBy(delta)
         }
         Column(Modifier.fillMaxSize()) {
@@ -219,7 +228,7 @@ private fun ToolAppsGrid(
                 }
             }
             LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth(), state = grid,
+                GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth().nxScrollFade(grid), state = grid,
                 contentPadding = PaddingValues(start = inset.start, end = inset.end, top = TOOL_APPS_GAP.dp, bottom = TOOL_APPS_GAP.dp),
                 horizontalArrangement = Arrangement.spacedBy(TOOL_APPS_GAP.dp), verticalArrangement = Arrangement.spacedBy(TOOL_APPS_GAP.dp),
             ) {

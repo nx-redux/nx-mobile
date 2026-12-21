@@ -1,6 +1,7 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.shaders.GlslPreset
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,7 +18,7 @@ class ShadersTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    private fun write(root: File, rel: String, text: String = "x") = File(File(root, Shaders.DIR), rel).apply { parentFile!!.mkdirs(); writeText(text) }
+    private fun write(root: File, rel: String, text: String = "x") = writeFile(File(root, Shaders.DIR), rel, text)
 
     @Test fun the_users_presets_follow_the_bundled_ones_under_their_prefix() {
         write(private, "crt/crt-geom.glslp")

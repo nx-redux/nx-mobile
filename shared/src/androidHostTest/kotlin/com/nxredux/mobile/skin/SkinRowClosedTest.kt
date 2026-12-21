@@ -1,8 +1,6 @@
 package com.nxredux.mobile.skin
 
-import java.io.File
 import kotlin.test.Test
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -10,8 +8,7 @@ import kotlin.test.assertTrue
  * always (it sits in the strip, [withStripSwap]); the row closed up, nothing broken.
  */
 class SkinRowClosedTest {
-    private val packs = File("../androidApp/src/main/assets/skins").listFiles()!!.filter { File(it, "skin.json").exists() }
-        .map { assertNotNull(SkinPackManifest.parse(File(it, "skin.json").readText())) }
+    private val packs = builtInPackIds.map { skinPack(it) }
 
     @Test
     fun everyMicRowClosesUpInsideItsBox() = closesUp("MIC", minSeen = 30) { it.withoutControl("MIC") }

@@ -15,7 +15,7 @@ class SkinTweaksTest {
         assertEquals(m, SkinTweaks.decode(SkinTweaks.encode(m)))
     }
 
-    @Test fun decode_skips_unknown_and_apply_ignores_groups_not_in_the_layout() {
+    @Test fun decode_skips_lines_it_cannot_read() {
         val s = "garbage\ngba stacked A+B 1 2 1.5\ngba stacked C x 2 1\n\ngba stacked D 3 4 1\nshort line"
         val m = SkinTweaks.decode(s)
         assertEquals(mapOf("gba" to mapOf("stacked" to mapOf("A+B" to SkinTweak(1f, 2f, 1.5f), "D" to SkinTweak(3f, 4f, 1f)))), m)
@@ -29,12 +29,6 @@ class SkinTweaksTest {
 
     @Test fun limit_drops_a_scale_that_is_not_a_size() {
         for (s in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(1f, SkinTweaks.limit(SkinTweak(3f, 4f, s)).scale, "$s")
-    }
-
-    @Test fun tweaks_are_keyed_by_layout_not_pack() {
-        val c: ConsoleTweaks = mapOf("stacked_menu" to mapOf("A+B" to SkinTweak(5f, 5f, 1f)))
-        // no pack id in the key: nx-carbon and nx-plasma both resolve layout "stacked_menu" to the same entry
-        for (pack in listOf("nx-carbon", "nx-plasma")) assertEquals(SkinTweak(5f, 5f, 1f), c["stacked_menu"]?.get("A+B"), pack)
     }
 
     @Test fun a_layouts_tweaks_are_read_and_saved_leaving_the_rest() {

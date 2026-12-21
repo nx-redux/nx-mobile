@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.writeFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -10,8 +11,7 @@ import java.io.File
 class NxStorageSweepTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun file(root: File, path: String, age: Long) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(System.currentTimeMillis() - age) }
+    private fun file(root: File, path: String, age: Long) = writeFile(root, path, mtime = System.currentTimeMillis() - age)
 
     @Test fun sweeps_only_old_write_temps() {
         val root = tmp.newFolder("sd")

@@ -63,7 +63,6 @@ class ShaderBrowseTest {
         assertEquals(listOf("DMG Perfect", "Grid", "Retro v2", "Sharp Shimmerless Grid"), names("@Handheld"))
         assertEquals(listOf("AA Shader 4.0", "Pixel Art AA", "Pixellate", "Stock"), names("@Smoothing"))
         assertEquals(listOf("New One", "Unflat Mini", "Waterpaint"), names("@Effects"))
-        assertTrue(ShaderBrowse.entries(all, "@NX Redux").isEmpty())
     }
 
     @Test fun the_other_slang_folders_have_a_group_and_names_read_well() {

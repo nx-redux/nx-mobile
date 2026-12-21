@@ -1,5 +1,6 @@
 package com.nxredux.mobile.sync
 
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -56,7 +57,7 @@ class SyncPerDeviceRsyncTest {
     private fun client(step: SyncStep, root: File) = run(SyncCommands.clientArgs(bin, step, "127.0.0.1", root.path))
 
     private fun write(root: File, paths: List<String>, text: String) =
-        paths.forEach { File(root, it).apply { parentFile!!.mkdirs(); writeText(text) } }
+        paths.forEach { writeFile(root, it, text) }
 
     private fun files(root: File): Set<String> =
         root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toSortedSet()

@@ -4,8 +4,6 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.GameDataRenamer
 import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
 import com.nxredux.mobile.storage.MemoryPrivateFiles
@@ -26,9 +24,6 @@ import kotlin.test.assertEquals
 class AppStatePlaylistTest {
     private class Settings : FakeAppSettings(ContentRef("Home")) {
         override var onboardingDone: Boolean? = true
-    }
-    private object NoRunner : EmulatorRunner {
-        override suspend fun launch(session: GameSession, recent: Recent) = Unit
     }
     private class Data : UserDataStore {
         var recents = listOf(Recent(FF7_DISC1), Recent("/Roms/Sony PlayStation (PS)/Crash.chd"))
@@ -71,7 +66,7 @@ class AppStatePlaylistTest {
         val data = Data()
         val renamer = Renamer()
         val store = MemoryLibraryIndexStore()
-        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, data, indexStore = store, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val deps = AppDeps(Settings(), src, NoopRunner, NoopFolderPicker, data, indexStore = store, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
         state.rescan(); advanceUntilIdle()
@@ -95,7 +90,7 @@ class AppStatePlaylistTest {
         val src = source()
         val data = Data()
         val renamer = Renamer(idle = false)
-        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, data, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val deps = AppDeps(Settings(), src, NoopRunner, NoopFolderPicker, data, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
         state.rescan(); advanceUntilIdle()
@@ -110,7 +105,7 @@ class AppStatePlaylistTest {
         val data = Data()
         val renamer = Renamer(fails = 1)
         val files = MemoryPrivateFiles()
-        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, data, privateFiles = files, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val deps = AppDeps(Settings(), src, NoopRunner, NoopFolderPicker, data, privateFiles = files, gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
         state.rescan(); advanceUntilIdle()
@@ -125,7 +120,7 @@ class AppStatePlaylistTest {
     @Test fun a_move_done_again_keeps_the_playlists_own_emulator_choice_and_name() = runTest {
         val src = source()
         val renamer = Renamer(fails = 2)
-        val deps = AppDeps(Settings(), src, NoRunner, NoopFolderPicker, Data(), privateFiles = MemoryPrivateFiles(), gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
+        val deps = AppDeps(Settings(), src, NoopRunner, NoopFolderPicker, Data(), privateFiles = MemoryPrivateFiles(), gameDataRenamer = renamer, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
         state.rescan(); advanceUntilIdle()
@@ -152,7 +147,7 @@ class AppStatePlaylistTest {
             ),
         )
         val settings = Settings().apply { extraFolders = listOf(com.nxredux.mobile.settings.ExtraFolder("x1", ContentRef("sd/Ext"))) }
-        val deps = AppDeps(settings, src, NoRunner, NoopFolderPicker, Data(), gameDataRenamer = Renamer(), compute = UnconfinedTestDispatcher(testScheduler))
+        val deps = AppDeps(settings, src, NoopRunner, NoopFolderPicker, Data(), gameDataRenamer = Renamer(), compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
         state.rescan(); advanceUntilIdle()

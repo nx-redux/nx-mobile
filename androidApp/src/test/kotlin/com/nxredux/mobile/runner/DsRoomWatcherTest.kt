@@ -1,12 +1,15 @@
 package com.nxredux.mobile.runner
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DsRoomWatcherTest {
     private var room = DsPresence.OUT
     private val changes = mutableListOf<DsPresence>()
@@ -33,17 +36,20 @@ class DsRoomWatcherTest {
         assertEquals(DsPresence.OUT, DsPresence.of(7))
     }
 
-    @Test fun startReadsAtOnceAndStopEndsTheReads() = runBlocking {
+    @Test fun startReadsAtOnceAndStopEndsTheReads() = runTest {
         room = DsPresence.ROOM
-        val w = watcher(this)
+        val w = watcher(backgroundScope)
         w.start()
         w.start()   // a second start is no second loop
-        delay(50)
+        runCurrent()
         assertEquals(listOf(DsPresence.ROOM), changes)
         assertEquals(DsPresence.ROOM, w.current)
+        room = DsPresence.SEEKING
+        advanceTimeBy(DsRoomWatcher.TICK_MS); runCurrent()
+        assertEquals(listOf(DsPresence.ROOM, DsPresence.SEEKING), changes)
         w.stop()
         room = DsPresence.OUT
-        delay(DsRoomWatcher.TICK_MS + 100)
-        assertEquals(listOf(DsPresence.ROOM), changes)
+        advanceTimeBy(DsRoomWatcher.TICK_MS * 3); runCurrent()
+        assertEquals(listOf(DsPresence.ROOM, DsPresence.SEEKING), changes)
     }
 }

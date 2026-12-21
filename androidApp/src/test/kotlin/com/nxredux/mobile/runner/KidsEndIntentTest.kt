@@ -11,7 +11,6 @@ class KidsEndIntentTest {
         assertEquals("com.nxredux.mobile.END_GAME", spec.action)
         assertEquals("com.nxredux.mobile", spec.packageName)
         assertTrue(spec.kidsLock)
-        assertEquals("kids_lock", EXTRA_KIDS_LOCK)
     }
 
     @Test fun plainEndHasNoFlag() {

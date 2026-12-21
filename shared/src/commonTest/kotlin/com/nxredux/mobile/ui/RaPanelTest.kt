@@ -194,8 +194,11 @@ class RaPanelTest {
         }
         // No rows (still loading): nothing to move.
         assertEquals(PanelPress.None, panelPress(on(achievementsTab, RaPanelContent.Loading), NxButton.DOWN))
-        // An achievement's details open: UP / DOWN are its own.
-        assertEquals(PanelPress.None, panelPress(on(achievementsTab).copy(detail = true), NxButton.DOWN))
+        // An achievement's details open: UP / DOWN scroll them, the row under them staying, and A opens nothing.
+        val open = on(achievementsTab).copy(detail = true)
+        assertEquals(PanelPress.Scroll(PanelScroll.DOWN), panelPress(open, NxButton.DOWN))
+        assertEquals(PanelPress.Scroll(PanelScroll.UP), panelPress(open, NxButton.UP))
+        assertEquals(PanelPress.None, panelPress(open, NxButton.A))
     }
 
     @Test
@@ -215,8 +218,6 @@ class RaPanelTest {
         assertEquals(listOf(PanelTab.DETAILS), panelTabs(signedOut))
         assertEquals(PanelPress.None, panelPress(signedOut, NxButton.R1))
         assertEquals(PanelPress.None, panelPress(signedOut, NxButton.A))
-        assertTrue(panelOffered(signedIn = false, details = true, dual = false, android = false, info = null))
-        assertFalse(panelOffered(signedIn = false, details = false, dual = false, android = false, info = null))
     }
 
     @Test

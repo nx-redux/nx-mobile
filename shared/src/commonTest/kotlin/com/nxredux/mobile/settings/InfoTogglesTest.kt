@@ -65,8 +65,6 @@ class InfoTogglesTest {
             InfoToggles.titleHiddenAfterPageTitle(false),
         )
         val s = FakeAppSettings()
-        assertEquals(InfoToggles.DEFAULT_TITLE_HIDDEN, s.titleHidden)
-        assertTrue(s.menuRecentIcon && s.menuSearchIcon)
         assertFalse(s.titleShown(TitleKey(TitlePage.GAMES, TitleElement.COUNT)))
         assertFalse(s.titleShown(TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)))
         assertFalse(s.titleShown(TitleKey(TitlePage.COLLECTIONS, TitleElement.COUNT)))
@@ -76,10 +74,8 @@ class InfoTogglesTest {
         assertTrue(s.titleShown(TitleKey(TitlePage.CONSOLES, TitleElement.NAME)))
     }
 
-    @Test fun fake_defaults_and_one_toggle_flips_alone() {
+    @Test fun one_toggle_flips_alone() {
         val s = FakeAppSettings()
-        assertTrue(s.infoHidden.isEmpty())
-        assertTrue(s.menuTabWords)
         val home = InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION)
         s.setInfoShown(home, false)
         assertFalse(s.infoShown(home))

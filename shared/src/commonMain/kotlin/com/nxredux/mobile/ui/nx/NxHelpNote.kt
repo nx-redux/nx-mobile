@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -117,8 +116,6 @@ internal fun helpFlow(text: String): String {
 
 /** The card's padding round its text; the Scroll hint under it starts on the same edge. */
 private val HelpCardPadding = 20.dp
-/** How far one d-pad press scrolls the note: about three lines. */
-private val HelpScrollStep = 72.dp
 
 /**
  * A row's help note ([note] null: none; it fades out): two layers (the accent-faint sheet, a black card with the row's
@@ -139,9 +136,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
         val rise by transition.animateDp({ tween(120) }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
         val colors = LocalNxColors.current
         val density = LocalDensity.current
-        val stepPx = with(density) { HelpScrollStep.toPx() }
-        val steps = rememberStepScroll(stepPx, n.scrollSeq, n.scrollDir)
-        val scroll = steps.state
+        val steps = rememberStepScroll(n.scrollSeq, n.scrollDir)
         var origin by remember { mutableStateOf<Offset?>(null) }
         val anchor = NxHelpAnchor.row?.takeIf { it.label == n.title }
         val hole = origin?.let { o -> anchor?.bounds?.translate(-o) }
@@ -152,7 +147,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                     val card = RoundedCornerShape(14.dp)
                     Column(
                         Modifier.weight(1f, fill = false).fillMaxWidth().clip(card).background(colors.background).border(1.dp, colors.inkLine, card)
-                            .nxScrollFade(scroll).verticalScroll(scroll).padding(HelpCardPadding),
+                            .nxStepScroll(steps).padding(HelpCardPadding),
                     ) {
                         Text(
                             n.title, color = colors.inkDim, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
@@ -163,8 +158,8 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                         Text(helpFlow(n.text), color = colors.main, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = body, lineHeight = body * 1.45f)
                     }
                     // No OK row and no Close (B closes, as anywhere): with a pad, only Scroll under the card while the d-pad scrolls it.
-                    if (LocalFooterMode.current == FooterMode.HINTS && scroll.maxValue > 0) {
-                        val hints = listOf(Hint(NxButton.DOWN, "Scroll"))
+                    if (LocalFooterMode.current == FooterMode.HINTS && steps.canScroll) {
+                        val hints = listOf(NX_SCROLL_HINT)
                         // On the card's text edge ([HelpCardPadding] in from the card), not the page inset.
                         CompositionLocalProvider(
                             LocalNxHintBarStart provides HelpCardPadding,

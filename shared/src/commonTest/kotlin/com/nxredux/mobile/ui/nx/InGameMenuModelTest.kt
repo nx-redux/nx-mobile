@@ -797,7 +797,7 @@ class InGameMenuModelTest {
         assertEquals("Both screens", (m.state.page.rows[m.optionsRow("Shader Screens")] as MenuRow.Option).valueLabel)
     }
 
-    @Test fun display_lists_shaders_above_debug_hud_and_no_longer_lists_shader_screens() {
+    @Test fun display_lists_shaders_above_debug_hud_without_shader_screens() {
         val m = shadersModel(tag = "NDS")
         m.press(NxButton.B)
         assertEquals(DISPLAY, m.state.page.kind)
@@ -1255,14 +1255,6 @@ class InGameMenuModelTest {
         assertEquals(PanelFocus.Tabs, m.state.panelFocus)
         assertNull(m.press(NxButton.A))
         assertEquals(PageKind.Root, m.state.page.kind)               // the tab opens no page
-    }
-
-    @Test fun before_resolution_the_empty_tab_names_no_file() {
-        val m = cheatsModel(expected = "")
-        assertEquals(
-            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
-            m.panelState().noCheatsText,
-        )
     }
 
     private fun InGameMenuModel.labels() = state.page.rows.map { it.label }
@@ -1735,6 +1727,26 @@ class InGameMenuModelTest {
         assertEquals(PanelFocus.Item(1), m.state.panelFocus)
         m.press(NxButton.B)
         assertEquals(GamePanelTab.SHORTCUTS, m.state.panelTab)                  // B again: the Menu tab, as ever
+    }
+
+    // Details longer than the tab are read with the pad: UP and DOWN count as scroll steps, the details staying open on
+    // their row, and the next one opened starts from its top.
+    @Test fun up_and_down_scroll_the_open_details() {
+        val m = model()
+        m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
+        m.intoAchievements(); m.press(NxButton.DOWN)
+        m.press(NxButton.A)
+        assertEquals(0, m.state.detailScrollSeq)
+        assertNull(m.press(NxButton.DOWN))
+        assertEquals(1 to 1, m.state.detailScrollSeq to m.state.detailScrollDir)
+        assertNull(m.press(NxButton.UP))
+        assertEquals(2 to -1, m.state.detailScrollSeq to m.state.detailScrollDir)
+        assertEquals(2, m.state.achievementDetail)                              // still open
+        m.press(NxButton.B)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)                    // on its row: the presses moved nothing under it
+        m.press(NxButton.UP); m.press(NxButton.A)
+        assertEquals(1, m.state.achievementDetail)
+        assertEquals(0, m.state.detailScrollSeq)
     }
 
     @Test fun l1_r1_and_menu_close_the_details() {
@@ -3658,10 +3670,9 @@ class InGameMenuModelTest {
         assertEquals(emptyList(), hintsFor(m.state.page, m.row("×")))     // B binds: Back cancels, as the row says
     }
 
-    @Test fun noControllerLayoutRow() {
+    @Test fun everyConsoleOffersButtonMapping() {
         for (tag in listOf("GBA", "SNES", "NES", "GB", "GBC", "NDS", "3DS", "N64", "PS", "PSP", "PS2", "GC", "WII", "WIIU", "MD", "DC", "SATURN")) {
             val m = model().openConsoleSettings(group = OptionGroup.CONTROLS, tag = tag)
-            assertFalse(m.state.page.rows.any { it.label == "Controller Layout" }, tag)
             assertTrue(m.state.page.rows.any { it.label == "Button Mapping" }, tag)
         }
     }

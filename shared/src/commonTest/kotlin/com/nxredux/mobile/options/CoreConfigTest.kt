@@ -170,7 +170,7 @@ class CoreConfigTest {
         val console = CoreConfig.parse("nx_map_A = B\nnx_map_B = A\nopt = 1\n")
         assertEquals("opt = 1\nnx_nds_pip_size = large\n", CoreConfig.withKey(console, null, "nx_nds_pip_size", "large"))
         // A game file of its own keeps its lines.
-        assertEquals("nx_map_A = B\nnx_map_B = A\nnx_nds_pip_size = large\n", CoreConfig.withKey(null, console, "nx_nds_pip_size", "large").let { it.replace("opt = 1\n", "") })
+        assertEquals("nx_map_A = B\nnx_map_B = A\nopt = 1\nnx_nds_pip_size = large\n", CoreConfig.withKey(null, console, "nx_nds_pip_size", "large"))
     }
 
     @Test fun with_key_updates_an_existing_game_file_and_starts_one_from_nothing() {

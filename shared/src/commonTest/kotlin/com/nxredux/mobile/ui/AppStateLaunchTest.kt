@@ -2,17 +2,13 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.runner.GameSession
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.Shortcut
-import com.nxredux.mobile.storage.StateFormat
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
 import com.nxredux.mobile.ui.nx.NxButton
@@ -35,27 +31,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateLaunchTest {
     // Home Minimal (its default); the other tabs and the game lists too.
-    private class MemorySettings(treeRef: ContentRef? = null) : FakeAppSettings(
+    private class MemorySettings(treeRef: ContentRef? = null) : MemoryAppSettings(
         treeRef, menuStyles = MenuCategory.entries.associateWith { MenuStyle.MINIMAL }, gameListStyle = MenuStyle.MINIMAL,
-    ) {
-        override var debugLog = false
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
-    }
-    private class RecordingRunner : EmulatorRunner {
-        val launched = ArrayList<GameSession>()
-        /** Set: each launch suspends until it completes (the runner waiting for a previous game's process to end). */
-        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        override suspend fun launch(session: GameSession, recent: com.nxredux.mobile.storage.Recent) { launched += session; gate?.await() }
-    }
+    )
     private class FakeUserData(var recents: List<Recent> = emptyList(), var pins: List<Shortcut> = emptyList()) : UserDataStore {
         override suspend fun readRecents() = recents
         override suspend fun writeRecents(list: List<Recent>) { recents = list }

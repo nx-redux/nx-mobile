@@ -9,10 +9,8 @@ import kotlin.test.assertTrue
 class SyncCommandsTest {
     private val opts = listOf("-rtv", "--update", "--no-perms", "--omit-dir-times", "--modify-window=1",
         "--info=progress2", "--timeout=30", "--contimeout=10")
-    /** No `--inplace` anywhere: the receiver writes a temp file and renames it, so a cut transfer never leaves a truncated, fresh file. */
-    private val pullOpts = opts
 
-    @Test fun steps_are_the_handhelds_six_phases_in_order() {
+    @Test fun steps_are_the_nine_phases_in_order() {
         assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9), SyncStep.entries.map { it.number })
         assertEquals(listOf("Sending save states", "Sending save files", "Receiving save states", "Receiving save files",
             "Sending BIOS", "Receiving BIOS", "Syncing collections", "Pushing ROMs", "Pulling ROMs"), SyncStep.entries.map { it.label })
@@ -86,11 +84,11 @@ class SyncCommandsTest {
             SyncCommands.clientArgs("/b", SyncStep.SEND_SAVES, "10.0.0.2", "/r/"),
         )
         assertEquals(
-            listOf("/b") + pullOpts + SyncAreas.sharedFilterArgs() + listOf("rsync://10.0.0.2:18730/shared/", "/r/.userdata/shared/"),
+            listOf("/b") + opts + SyncAreas.sharedFilterArgs() + listOf("rsync://10.0.0.2:18730/shared/", "/r/.userdata/shared/"),
             SyncCommands.clientArgs("/b", SyncStep.RECEIVE_STATES, "10.0.0.2", "/r"),
         )
         assertEquals(
-            listOf("/b") + pullOpts + SyncAreas.savesExcludeArgs() + listOf("rsync://10.0.0.2:18730/saves/", "/r/Saves/"),
+            listOf("/b") + opts + SyncAreas.savesExcludeArgs() + listOf("rsync://10.0.0.2:18730/saves/", "/r/Saves/"),
             SyncCommands.clientArgs("/b", SyncStep.RECEIVE_SAVES, "10.0.0.2", "/r"),
         )
         assertFailsWith<IllegalArgumentException> { SyncCommands.clientArgs("/b", SyncStep.SEND_SAVES, "10.0.0.2;rm", "/r") }
@@ -99,7 +97,7 @@ class SyncCommandsTest {
     @Test fun client_args_with_a_staging_dir_and_only_tags() {
         val args = SyncCommands.clientArgs("/b", SyncStep.RECEIVE_SAVES, "10.0.0.2", "/r", savesDir = "/s/recv", onlyTags = listOf("GBA", "MGBA"))
         assertEquals(
-            listOf("/b") + pullOpts + SyncAreas.savesExcludeArgs() +
+            listOf("/b") + opts + SyncAreas.savesExcludeArgs() +
                 listOf("--include=/GBA/", "--include=/GBA/**", "--include=/MGBA/", "--include=/MGBA/**", "--exclude=*") +
                 listOf("rsync://10.0.0.2:18730/saves/", "/s/recv/"),
             args,

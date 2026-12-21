@@ -210,6 +210,9 @@ data class MenuState(
     /** Hosted in the dual-screen panel ([InGameMenuModel.inPanel]): a visual row changes in place there, as any other, with no strip. */
     val inPanel: Boolean = false,
     val achievementDetail: Int? = null,
+    /** The open achievement's details: UP/DOWN ask the UI to scroll them one step, counted and aimed as [MenuPage.scrollSeq] and [MenuPage.scrollDir]. */
+    val detailScrollSeq: Int = 0,
+    val detailScrollDir: Int = 0,
     /**
      * The stack index of a page the second-screen panel opened straight onto (its Shader row's picker): it and the pages
      * over it draw alone, one column, and B on it closes the menu, back to the panel it came from. Null: none.
@@ -1261,7 +1264,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
         // Only a row the tab lists now: a stale tap (the filter or the set changed under it) does nothing.
         is GamePanelEvent.OpenAchievement -> {
             if (offMenuTab() && panelTab() == GamePanelTab.ACHIEVEMENTS && visibleAchievements().any { it.id == event.id }) {
-                state = state.copy(achievementDetail = event.id)
+                state = state.copy(achievementDetail = event.id, detailScrollSeq = 0)   // read from its top
             }
             null
         }
@@ -1395,15 +1398,19 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
 
     /**
      * The Achievements tab's own keys, with item [at] focused (null: none); null for a press it leaves to [pressPanel].
-     * While one's details show ([MenuState.achievementDetail]) B closes them on its row, X mutes it, L1 / R1 close them
-     * and step the tab, MENU closes the menu, and nothing else does anything. On the list Y switches Locked only and X
-     * mutes the focused row.
+     * While one's details show ([MenuState.achievementDetail]) B closes them on its row, X mutes it, UP / DOWN scroll
+     * them ([MenuState.detailScrollSeq]), L1 / R1 close them and step the tab, MENU closes the menu, and nothing else
+     * does anything. On the list Y switches Locked only and X mutes the focused row.
      */
     private fun pressAchievements(button: NxButton, at: Int?): Handled? {
         val open = state.achievementDetail
         if (open != null) return when (button) {
             NxButton.B -> { state = state.copy(achievementDetail = null); Handled(null) }
             NxButton.X -> Handled(toggleMute(open))
+            NxButton.UP, NxButton.DOWN -> {
+                state = state.copy(detailScrollSeq = state.detailScrollSeq + 1, detailScrollDir = if (button == NxButton.UP) -1 else 1)
+                Handled(null)
+            }
             NxButton.L1, NxButton.R1 -> { state = state.copy(achievementDetail = null); stepTab(if (button == NxButton.L1) -1 else 1); Handled(null) }
             NxButton.MENU -> Handled(MenuEffect.Close)
             else -> Handled(null)

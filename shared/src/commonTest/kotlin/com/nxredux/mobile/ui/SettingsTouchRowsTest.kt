@@ -78,7 +78,7 @@ class SettingsTouchRowsTest {
     }
 
     // Controls' Reset to defaults is a standalone pill button without extra info text (the confirm modal explains scope).
-    @Test fun controlsResetNamesItsSettings() {
+    @Test fun controlsResetIsAPillWithoutInfoText() {
         val reset = settingsTouchRow(SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL), null, SettingsSection.CONTROLS)
         assertTrue(reset.pillButton)
         assertEquals("", reset.info)

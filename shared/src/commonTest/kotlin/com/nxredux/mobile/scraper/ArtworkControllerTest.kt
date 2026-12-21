@@ -11,6 +11,7 @@ import com.nxredux.mobile.scraper.Scrape.OK_PNG
 import com.nxredux.mobile.scraper.Scrape.found
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.MemorySidecarStore
+import com.nxredux.mobile.ui.stepUntil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -126,11 +127,11 @@ class ArtworkControllerTest {
         rig.answerAll()
         rig.http.latency = 100
         rig.controller.fetchMissing()
-        while (rig.controller.state.value.done < 1) testScheduler.advanceTimeBy(50)
+        stepUntil({ rig.controller.state.value.done >= 1 }) { testScheduler.advanceTimeBy(50) }
         assertEquals(0, optionSaves(rig))
         rig.controller.flushOptions()
         assertNotNull(ArtOptionStore(rig.host).get(tetris.gamePath))
-        while (rig.controller.state.value.done < 2) testScheduler.advanceTimeBy(50)
+        stepUntil({ rig.controller.state.value.done >= 2 }) { testScheduler.advanceTimeBy(50) }
         rig.controller.pause()
         advanceUntilIdle()
         assertNotNull(ArtOptionStore(rig.host).get(zelda.gamePath))
@@ -154,7 +155,7 @@ class ArtworkControllerTest {
         rig.answerAll()
         rig.http.latency = 100
         rig.controller.fetchMissing()
-        while (rig.controller.state.value.done < 1) testScheduler.advanceTimeBy(50)
+        stepUntil({ rig.controller.state.value.done >= 1 }) { testScheduler.advanceTimeBy(50) }
         rig.controller.pause()
         advanceUntilIdle()
         val last = jobSaves(rig).last()

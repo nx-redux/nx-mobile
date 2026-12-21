@@ -22,6 +22,12 @@ class ToolAppsGridTest {
         assertEquals(0f, toolAppsScrollDelta(5, 2, -30f, 100f, 10f, 400f))             // row 5 at 300..400: just whole
         assertEquals(110f, toolAppsScrollDelta(6, 2, -30f, 100f, 10f, 400f))           // row 6 at 410..510, below: its bottom to 400
         assertEquals(-250f, toolAppsScrollDelta(0, 2, -30f, 100f, 10f, 400f))          // a row above, not laid out: its top to 0
+        // Under the scroll fade a row with more past it stops clear of the fade at that edge.
+        assertEquals(-50f, toolAppsScrollDelta(2, 2, -30f, 100f, 10f, 400f, above = 20f))          // cut at the top: to 20
+        assertEquals(-10f, toolAppsScrollDelta(3, 3, 10f, 100f, 10f, 400f, above = 20f))           // whole, but under the top fade
+        assertEquals(0f, toolAppsScrollDelta(3, 3, 20f, 100f, 10f, 400f, above = 20f, below = 12f)) // clear of both
+        assertEquals(12f, toolAppsScrollDelta(5, 2, -30f, 100f, 10f, 400f, below = 12f))           // whole at 300..400, its end under the bottom fade
+        assertEquals(122f, toolAppsScrollDelta(6, 2, -30f, 100f, 10f, 400f, below = 12f))          // below: its bottom to 388
     }
 
     // The drawer: Y Icons and X Show hidden (Hide hidden while on) lead its hints; the games picker has neither.

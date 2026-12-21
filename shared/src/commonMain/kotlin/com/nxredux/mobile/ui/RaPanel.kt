@@ -144,7 +144,7 @@ internal sealed interface PanelPress {
     data object None : PanelPress
     /** The highlight moves to achievement [row]. */
     data class Row(val row: Int) : PanelPress
-    /** The Details tab's text moves a step ([PanelScroll]). */
+    /** The Details tab's text, or an open achievement's details, moves a step ([PanelScroll]). */
     data class Scroll(val to: PanelScroll) : PanelPress
     /** The highlighted achievement's details. */
     data object Detail : PanelPress
@@ -155,11 +155,15 @@ internal sealed interface PanelPress {
 /**
  * [button] on [p]: L1 / R1 the previous / next tab (no wrap, nothing without a tab row). On the Details tab UP / DOWN
  * scroll its text, which stops at its ends by itself. On the Achievements tab UP / DOWN move over the rows and A opens
- * the highlighted one. Nothing while an
- * achievement's details are open: B leaves them first.
+ * the highlighted one. While an achievement's details are open UP / DOWN scroll them and nothing else does anything:
+ * B leaves them first.
  */
 internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
-    if (p.detail) return PanelPress.None
+    if (p.detail) return when (button) {
+        NxButton.UP -> PanelPress.Scroll(PanelScroll.UP)
+        NxButton.DOWN -> PanelPress.Scroll(PanelScroll.DOWN)
+        else -> PanelPress.None
+    }
     val tabs = panelTabs(p)
     val tab = panelShownTab(p)
     if (button == NxButton.L1 || button == NxButton.R1) {
@@ -180,5 +184,5 @@ internal fun panelPress(p: RaPanel, button: NxButton): PanelPress {
     }
 }
 
-/** A press on the Details tab that moves its text by a step. */
+/** A press that moves the panel's text (the Details tab's, an achievement's details) by a step. */
 enum class PanelScroll { UP, DOWN }

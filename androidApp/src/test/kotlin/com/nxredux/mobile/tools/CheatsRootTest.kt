@@ -1,6 +1,7 @@
 package com.nxredux.mobile.tools
 
 import com.nxredux.mobile.cheats.db.CheatDbManifest
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,13 +17,11 @@ class CheatsRootTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    private fun write(root: File, rel: String, text: String) = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
-
     @Test fun movesPrivateCheatsAndTheManifestIntoTheHome() {
-        write(private, "Cheats/GB/Tetris (World).cht", "a")
-        write(private, "Cheats/PSP/Daxter [US] [UCUS-98618].cht", "b")
-        write(private, CheatDbManifest.PATH, "manifest")
-        write(private, "Saves/GB/Tetris (World).sav", "save")   // not cheats: stays
+        writeFile(private, "Cheats/GB/Tetris (World).cht", "a")
+        writeFile(private, "Cheats/PSP/Daxter [US] [UCUS-98618].cht", "b")
+        writeFile(private, CheatDbManifest.PATH, "manifest")
+        writeFile(private, "Saves/GB/Tetris (World).sav", "save")   // not cheats: stays
 
         assertEquals(3, CheatsRoot.moveFromPrivate(private, home))
 
@@ -36,12 +35,12 @@ class CheatsRootTest {
     }
 
     @Test fun neverOverwritesAHomeFile() {
-        write(private, "Cheats/GB/Same.cht", "same")
-        write(private, "Cheats/GB/Mine.cht", "private")
-        write(private, CheatDbManifest.PATH, "private manifest")
-        write(home, "Cheats/GB/Same.cht", "same")
-        write(home, "Cheats/GB/Mine.cht", "home")
-        write(home, CheatDbManifest.PATH, "home manifest")
+        writeFile(private, "Cheats/GB/Same.cht", "same")
+        writeFile(private, "Cheats/GB/Mine.cht", "private")
+        writeFile(private, CheatDbManifest.PATH, "private manifest")
+        writeFile(home, "Cheats/GB/Same.cht", "same")
+        writeFile(home, "Cheats/GB/Mine.cht", "home")
+        writeFile(home, CheatDbManifest.PATH, "home manifest")
 
         assertEquals(0, CheatsRoot.moveFromPrivate(private, home))
 
@@ -54,12 +53,12 @@ class CheatsRootTest {
 
     @Test fun overAHomeDatabaseOnlyTheUsersOwnFilesMove() {
         val db = CheatDbManifest("stamp", 1L, listOf("Cheats/GB/Tetris (World).cht", "Cheats/GB/Gone.cht"), listOf("GB"))
-        write(private, CheatDbManifest.PATH, db.render())
-        write(private, "Cheats/GB/Tetris (World).cht", "old download")
-        write(private, "Cheats/GB/Gone.cht", "old download")
-        write(private, "Cheats/GB/Mine.cht", "mine")
-        write(home, CheatDbManifest.PATH, "home manifest")
-        write(home, "Cheats/GB/Tetris (World).cht", "new download")
+        writeFile(private, CheatDbManifest.PATH, db.render())
+        writeFile(private, "Cheats/GB/Tetris (World).cht", "old download")
+        writeFile(private, "Cheats/GB/Gone.cht", "old download")
+        writeFile(private, "Cheats/GB/Mine.cht", "mine")
+        writeFile(home, CheatDbManifest.PATH, "home manifest")
+        writeFile(home, "Cheats/GB/Tetris (World).cht", "new download")
 
         assertEquals(1, CheatsRoot.moveFromPrivate(private, home))
 
@@ -71,7 +70,7 @@ class CheatsRootTest {
     }
 
     @Test fun theHomeItselfIsNeverMovedIntoItself() {
-        write(private, "Cheats/GB/A.cht", "a")
+        writeFile(private, "Cheats/GB/A.cht", "a")
         assertEquals(0, CheatsRoot.moveFromPrivate(private, private))
         assertTrue(File(private, "Cheats/GB/A.cht").exists())
     }

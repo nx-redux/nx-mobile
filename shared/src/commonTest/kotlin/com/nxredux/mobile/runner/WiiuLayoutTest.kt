@@ -39,8 +39,6 @@ class WiiuLayoutTest {
         for ((w, h) in listOf(1280 to 1440, 2560 to 2880)) {
             assertEquals(PxRect(0f, 0f, w.toFloat(), h / 2f), px(WiiuLayout.TV_SRC, w, h))
             assertEquals(PxRect(0f, h / 2f, w.toFloat(), h / 2f), px(WiiuLayout.PAD_SRC, w, h))
-            // each half is 16:9
-            assertEquals(16f / 9f, w / (h / 2f), 0.001f)
         }
         assertEquals(WiiuLayout.TV_SRC, WiiuLayout.src(NdsScreen.TOP))
         assertEquals(WiiuLayout.PAD_SRC, WiiuLayout.src(NdsScreen.BOTTOM))

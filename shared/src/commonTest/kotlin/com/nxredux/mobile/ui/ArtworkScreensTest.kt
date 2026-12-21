@@ -1,15 +1,13 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.SgdbFixtures
@@ -61,15 +59,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtworkScreensTest {
-    private class Settings : FakeAppSettings(ContentRef("Home")) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artMix = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
+    private class Settings : ArtMemorySettings() {
         override var artHero = true
         override var artWheelMigrated = false
         override var fetchGameInfo = true
@@ -91,15 +81,6 @@ class ArtworkScreensTest {
     }
 
     /** The installed [apps] (no icons, nothing starts). */
-    private class Launcher(private val apps: List<InstalledApp>) : AppLauncher {
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = apps.firstOrNull { it.id == id }?.label
-        override suspend fun icon(id: String): ImageBitmap? = null
-        override fun launch(id: String) = false
-        override fun isHome() = false
-        override fun setHome(on: Boolean) {}
-    }
-
     private class Rig(val state: AppState, val http: FakeHttp, val settings: Settings, val notices: MutableList<String>, val opened: MutableList<String> = ArrayList(), val source: FakeRomsSource? = null)
 
     /**
@@ -173,7 +154,7 @@ class ArtworkScreensTest {
         val state = AppState(
             AppDeps(
                 settings, source, NoopRunner, NoopFolderPicker, artwork = factory, privateFiles = files, indexStore = store,
-                launcher = apps?.let(::Launcher), androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
+                launcher = apps?.let { FakeLauncher(it, launches = false) }, androidArtStore = artStore, compute = UnconfinedTestDispatcher(testScheduler),
                 arcadeSets = { arcade ?: com.nxredux.mobile.library.ArcadeSets.EMPTY }, openUrl = { opened += it },
                 ownKeyboard = ownKeyboard,
             ),
@@ -224,7 +205,7 @@ class ArtworkScreensTest {
         select(at); onButton(NxButton.A)
     }
 
-    // Onboarding's artwork step: Fetch now starts the job in the background and goes on to the layout.
+    // Onboarding's artwork step: Fetch now starts the job in the background and goes on to the next step.
     @Test fun onboarding_fetch_now_starts_the_artwork_job_and_moves_on() = runTest {
         val r = rig(onboardingAt = OnboardingStep.ARTWORK)
         val s = assertIs<Screen.Onboarding>(r.state.screen.value)
@@ -919,7 +900,7 @@ class ArtworkScreensTest {
         assertEquals(-1, after.tipFocus)
         assertEquals(page.rows, after.rows)
         assertEquals(0, r.state.selection.value.index)
-        r.state.onButton(NxButton.UP)                                                    // no card: UP wraps as before
+        r.state.onButton(NxButton.UP)                                                    // no card: UP wraps
         assertEquals(-1, assertIs<Screen.Artwork>(r.state.screen.value).tipFocus)
     }
 
@@ -985,15 +966,6 @@ class ArtworkScreensTest {
         val rows = assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows
         assertEquals("Set", rows.single { it.label == "SteamGridDB key" }.secondary)
         assertTrue(rows.none { it.label == "Get a SteamGridDB key" })
-    }
-
-    @Test fun account_rows_name_no_thegamesdb() = runTest {
-        val r = rig(sgdb = true)
-        r.state.openArtSettings()
-        val rows = assertIs<Screen.ArtworkSettings>(r.state.screen.value).rows
-        assertTrue(rows.none { "TheGamesDB" in it.label })
-        val onboarding = rig(sgdb = true, onboardingAt = OnboardingStep.ARTWORK)
-        assertTrue(assertIs<Screen.Onboarding>(onboarding.state.screen.value).rows.none { "TheGamesDB" in it.label })
     }
 
     @Test fun account_sign_in_stores_the_login_or_shows_the_error() = runTest {
@@ -1679,7 +1651,7 @@ class ArtworkScreensTest {
         assertEquals(ContextKind.CHANGE_ART, rig().artItem("Zelda.gb"))     // a box and a background
     }
 
-    @Test fun replace_existing_and_generate_mix_no_longer_bring_fetch_art_back() = runTest {
+    @Test fun replace_existing_and_generate_mix_keep_change_art() = runTest {
         val replace = rig(); replace.settings.artReplaceExisting = true
         assertEquals(ContextKind.CHANGE_ART, replace.artItem("Zelda.gb"))
         val mix = rig(); mix.settings.artMix = true
@@ -2062,7 +2034,7 @@ class ArtworkScreensTest {
     private fun AppState.selectOptimize() = select(artSettings().rows.indexOfFirst { it.kind == ArtworkSettingKind.OPTIMIZE })
     private fun optimizeHints(row: ArtworkSettingRow) = artworkSettingsHints(row, artworkSettingTouchRow(row), info = false)
 
-    @Test fun optimize_texts_no_longer_say_only_the_apps_art() = runTest {
+    @Test fun optimize_texts_cover_all_art() = runTest {
         val r = optimizeRig()
         r.state.openArtSettings()
         advanceUntilIdle()

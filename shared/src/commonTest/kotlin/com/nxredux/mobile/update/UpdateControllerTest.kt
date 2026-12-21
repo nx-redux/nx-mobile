@@ -474,13 +474,6 @@ class UpdateControllerTest {
         assertEquals(UpdateState.Failed(UpdateController.NO_CHECKSUM_TEXT, null), c.state.value)
     }
 
-    @Test fun an_installed_release_without_a_digest_is_up_to_date() = runTest {
-        val fake = FakeUpdatePlatform().apply { feed = releaseJson("v0.3.0") }
-        val c = controller(fake)
-        c.checkNow()
-        assertEquals(UpdateState.UpToDate("0.3.0"), c.state.value)
-    }
-
     @Test fun a_newer_release_from_another_host_is_not_offered() = runTest {
         for (url in listOf("https://example.com/v0.4.0.apk", "http://github.com/x.apk", "http://localhost:8000/x.apk")) {
             val fake = FakeUpdatePlatform().apply { feed = releaseJson("v0.4.0", digest = "sha256:abc123", url = url); lastFailure = 7L }

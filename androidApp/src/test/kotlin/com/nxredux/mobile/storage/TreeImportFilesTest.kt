@@ -1,5 +1,6 @@
 package com.nxredux.mobile.storage
 
+import com.nxredux.mobile.writeFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,8 +13,7 @@ class TreeImportFilesTest {
     @get:Rule val tmp = TemporaryFolder()
     private val t0 = 1_700_000_000_000L
 
-    private fun file(root: File, path: String, text: String) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(t0) }
+    private fun file(root: File, path: String, text: String) = writeFile(root, path, text, t0)
 
     @Test fun a_file_tree_in_the_card_layout_imports_and_nothing_is_deleted() {
         val card = tmp.newFolder("card"); val sd = tmp.newFolder("sd")

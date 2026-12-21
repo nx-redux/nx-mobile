@@ -1,6 +1,7 @@
 package com.nxredux.mobile.sync
 
 import com.nxredux.mobile.storage.SaveFormat
+import com.nxredux.mobile.writeFile
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,9 +50,6 @@ class SyncSavesRsyncTest {
         return out
     }
 
-    private fun write(root: File, path: String, text: String, time: Long) =
-        File(root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(time) }
-
     /** One sync's saves part as the controller and AndroidDeviceSync run it: the receive rsync's output and the fold. */
     private class Run(val received: String, val fold: FoldPlan)
 
@@ -72,12 +70,12 @@ class SyncSavesRsyncTest {
 
     @Test fun a_newer_handheld_save_folds_back_and_the_phones_reaches_the_handheld() {
         val s = serve()
-        write(s.saves, "GBA/Emerald.srm", "OLD", t1)
-        write(s.saves, "MGBA/Emerald.gba.sav", "NEW", t3)
-        write(s.saves, "DCX/vmu_save_A1.bin", "CARD", t1)
+        writeFile(s.saves, "GBA/Emerald.srm", "OLD", t1)
+        writeFile(s.saves, "MGBA/Emerald.gba.sav", "NEW", t3)
+        writeFile(s.saves, "DCX/vmu_save_A1.bin", "CARD", t1)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
         val send = File(phone, "work/saves-send")
         val recv = File(phone, "work/saves-recv")
         val files = SyncSaveFiles(saves, send, recv)
@@ -97,11 +95,11 @@ class SyncSavesRsyncTest {
 
     @Test fun an_empty_handheld_save_leaves_the_phones_copies() {
         val s = serve()
-        write(s.saves, "MGBA/Emerald.gba.sav", "", t3)
+        writeFile(s.saves, "MGBA/Emerald.gba.sav", "", t3)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
-        write(saves, "GBA/Emerald.sav", "OLD", t1)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.sav", "OLD", t1)
         val send = File(phone, "work/saves-send")
         val recv = File(phone, "work/saves-recv")
         val files = SyncSaveFiles(saves, send, recv)
@@ -114,10 +112,10 @@ class SyncSavesRsyncTest {
 
     @Test fun an_older_phone_save_does_not_replace_the_handhelds() {
         val s = serve()
-        write(s.saves, "GBA/Emerald.srm", "HANDHELD", t3)
+        writeFile(s.saves, "GBA/Emerald.srm", "HANDHELD", t3)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "PHONE", t1)
+        writeFile(saves, "GBA/Emerald.srm", "PHONE", t1)
         val files = SyncSaveFiles(saves, File(phone, "send"), File(phone, "recv"))
         sync(s, files, saves, File(phone, "send"), File(phone, "recv"), mapOf(gba to setOf("Emerald.gba")))
         assertEquals("HANDHELD", File(s.saves, "GBA/Emerald.srm").readText())
@@ -127,10 +125,10 @@ class SyncSavesRsyncTest {
     /** Both devices on one Save format: once in step, a second sync downloads nothing and folds nothing. */
     @Test fun a_second_sync_downloads_nothing() {
         val s = serve()
-        write(s.saves, "MGBA/Emerald.srm", "NEW", t3)
+        writeFile(s.saves, "MGBA/Emerald.srm", "NEW", t3)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
         val send = File(phone, "send")
         val recv = File(phone, "recv")
         val files = SyncSaveFiles(saves, send, recv)
@@ -147,9 +145,9 @@ class SyncSavesRsyncTest {
     /** A handheld holding one game under two formats: the second sync downloads neither name again. */
     @Test fun a_second_sync_downloads_no_other_format_name() {
         val s = serve()
-        write(s.saves, "GBA/Emerald.srm", "NEW", t3)
-        write(s.saves, "GBA/Emerald.gba.sav", "OLD", t1)
-        write(s.saves, "MGBA/Emerald.sav", "OLDER", t1)
+        writeFile(s.saves, "GBA/Emerald.srm", "NEW", t3)
+        writeFile(s.saves, "GBA/Emerald.gba.sav", "OLD", t1)
+        writeFile(s.saves, "MGBA/Emerald.sav", "OLDER", t1)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
         val send = File(phone, "send")
@@ -172,10 +170,10 @@ class SyncSavesRsyncTest {
      */
     @Test fun a_handheld_save_just_over_a_second_newer_under_another_name_is_received() {
         val s = serve()
-        write(s.saves, "GBA/Emerald.gba.sav", "NEW", t1 + 12_000)
+        writeFile(s.saves, "GBA/Emerald.gba.sav", "NEW", t1 + 12_000)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "OLD", t1 + 10_900)
+        writeFile(saves, "GBA/Emerald.srm", "OLD", t1 + 10_900)
         val send = File(phone, "send")
         val recv = File(phone, "recv")
         val run = sync(s, SyncSaveFiles(saves, send, recv), saves, send, recv, mapOf(gba to setOf("Emerald.gba")))
@@ -187,7 +185,7 @@ class SyncSavesRsyncTest {
     @Test fun a_seed_takes_the_phone_copys_own_time() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2 + 900)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2 + 900)
         val recv = File(phone, "recv")
         val files = SyncSaveFiles(saves, File(phone, "send"), recv)
         assertTrue(files.stage(listOf(StageCopy("GBA/Emerald.srm", "GBA/Emerald.srm")), listOf(StageCopy("GBA/Emerald.srm", "GBA/Emerald.gba.sav"))))
@@ -198,23 +196,23 @@ class SyncSavesRsyncTest {
     @Test fun listing_leaves_out_cut_short_writes_and_mac_metadata() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "OK", t1)
-        write(saves, "GBA/Emerald.srm.1a2b3c4d.tmp", "CUT", t1)
-        write(saves, "GBA/Ruby.srm.part", "CUT", t1)
-        write(saves, "GBA/._Emerald.srm", "MAC", t1)
+        writeFile(saves, "GBA/Emerald.srm", "OK", t1)
+        writeFile(saves, "GBA/Emerald.srm.1a2b3c4d.tmp", "CUT", t1)
+        writeFile(saves, "GBA/Ruby.srm.part", "CUT", t1)
+        writeFile(saves, "GBA/._Emerald.srm", "MAC", t1)
         val files = SyncSaveFiles(saves, File(phone, "send"), File(phone, "recv"))
         assertEquals(listOf(SaveFile("GBA/Emerald.srm", t1, size = 2)), files.listSaves())
     }
 
     @Test fun per_device_files_neither_reach_the_handheld_nor_fold_back() {
         val s = serve()
-        write(s.saves, "PSP/SYSTEM/ppsspp.ini", "HANDHELD", t3)
-        write(s.saves, "PSP/SAVEDATA/ULUS10160DATA00/DATA.BIN", "HANDHELD SAVE", t3)
+        writeFile(s.saves, "PSP/SYSTEM/ppsspp.ini", "HANDHELD", t3)
+        writeFile(s.saves, "PSP/SAVEDATA/ULUS10160DATA00/DATA.BIN", "HANDHELD SAVE", t3)
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "PSP/SYSTEM/ppsspp.ini", "PHONE", t1)
-        write(saves, "PSP/SYSTEM/CACHE/x.cache", "PHONE", t1)
-        write(saves, "PSP/SAVEDATA/ULUS10469DATA00/DATA.BIN", "PHONE SAVE", t1)
+        writeFile(saves, "PSP/SYSTEM/ppsspp.ini", "PHONE", t1)
+        writeFile(saves, "PSP/SYSTEM/CACHE/x.cache", "PHONE", t1)
+        writeFile(saves, "PSP/SAVEDATA/ULUS10469DATA00/DATA.BIN", "PHONE SAVE", t1)
         val send = File(phone, "send")
         val recv = File(phone, "recv")
         val files = SyncSaveFiles(saves, send, recv)
@@ -230,9 +228,9 @@ class SyncSavesRsyncTest {
     @Test fun a_plan_path_outside_its_root_is_refused_before_any_write() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
         val recv = File(phone, "recv")
-        write(recv, "MGBA/Emerald.srm", "NEW", t3)
+        writeFile(recv, "MGBA/Emerald.srm", "NEW", t3)
         val files = SyncSaveFiles(saves, File(phone, "send"), recv)
         val escape = FoldPlan(listOf(FoldWrite("MGBA/Emerald.srm", "../evil.srm", t3, battery = true)), listOf("/GBA/Emerald.srm"), 0)
         assertFalse(files.fold(escape, compressed = false))
@@ -245,7 +243,7 @@ class SyncSavesRsyncTest {
     @Test fun a_failed_write_keeps_the_games_other_names() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.gba.sav", "OLDNAME", t1)
+        writeFile(saves, "GBA/Emerald.gba.sav", "OLDNAME", t1)
         val files = SyncSaveFiles(saves, File(phone, "send"), File(phone, "recv"))
         // The received file is missing: the write fails, so the phone's other-format copy of that game stays.
         val plan = FoldPlan(listOf(FoldWrite("MGBA/Emerald.srm", "GBA/Emerald.srm", t3, battery = true)), listOf("GBA/Emerald.gba.sav"), 0)
@@ -258,7 +256,7 @@ class SyncSavesRsyncTest {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
         val recv = File(phone, "recv")
-        write(recv, "MGBA/Emerald.srm", "RAW", t3)
+        writeFile(recv, "MGBA/Emerald.srm", "RAW", t3)
         val files = SyncSaveFiles(saves, File(phone, "send"), recv)
         assertTrue(files.fold(FoldPlan(listOf(FoldWrite("MGBA/Emerald.srm", "GBA/Emerald.srm", t3, battery = true)), emptyList(), 0), compressed = true))
         val bytes = File(saves, "GBA/Emerald.srm").readBytes()
@@ -271,7 +269,7 @@ class SyncSavesRsyncTest {
     @Test fun staging_fails_when_a_copys_time_is_not_set() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
         val files = SyncSaveFiles(saves, File(phone, "send"), File(phone, "recv"), setTime = { _, _ -> false })
         assertFalse(files.stage(listOf(StageCopy("GBA/Emerald.srm", "GBA/Emerald.srm"))))
         // A setter that reports false but did set the time (some file systems) still stages.
@@ -286,7 +284,7 @@ class SyncSavesRsyncTest {
     @Test fun a_seed_not_dated_exactly_is_dropped() {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
-        write(saves, "GBA/Emerald.srm", "MID", t2)
+        writeFile(saves, "GBA/Emerald.srm", "MID", t2)
         val recv = File(phone, "recv")
         val copy = listOf(StageCopy("GBA/Emerald.srm", "GBA/Emerald.srm"))
         val seed = listOf(StageCopy("GBA/Emerald.srm", "GBA/Emerald.gba.sav"))
@@ -306,7 +304,7 @@ class SyncSavesRsyncTest {
         val phone = tmp.newFolder("phone")
         val saves = File(phone, "Saves")
         val recv = File(phone, "recv")
-        write(recv, "MGBA/Emerald.srm", "RAW", t3)
+        writeFile(recv, "MGBA/Emerald.srm", "RAW", t3)
         val files = SyncSaveFiles(saves, File(phone, "send"), recv, setTime = { _, _ -> false })
         assertTrue(files.fold(FoldPlan(listOf(FoldWrite("MGBA/Emerald.srm", "GBA/Emerald.srm", t3, battery = true)), emptyList(), 0), compressed = false))
         assertEquals("RAW", File(saves, "GBA/Emerald.srm").readText())

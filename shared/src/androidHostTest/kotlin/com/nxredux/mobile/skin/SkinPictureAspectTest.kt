@@ -32,7 +32,7 @@ class SkinPictureAspectTest {
     fun a_consoles_picture_shape_never_changes_its_layout() {
         val fourThree = (4f / 3f * 240f) to 240f
         var compared = 0
-        for (packId in listOf("nx-carbon", "nx-onyx", "nx-obsidian", "nx-plasma", "nx-ember", "nx-volt", "nx-tide")) {
+        for (packId in builtInPackIds) {
             val pack = skinPack(packId)
             for (console in CoreRegistry.consoles) {
                 val tag = console.defaultTag
@@ -59,7 +59,7 @@ class SkinPictureAspectTest {
     @Test
     fun the_gamepads_glasses_are_16_by_9_or_two_of_them_stacked() {
         var seen = 0
-        for (packId in listOf("nx-carbon", "nx-onyx", "nx-obsidian", "nx-plasma", "nx-ember", "nx-volt", "nx-tide")) {
+        for (packId in builtInPackIds) {
             for (spec in skinPack(packId).layouts.filter { it.variant == SkinVariant.WIIU }) {
                 assertTrue(spec.id.endsWith("_wiiugp") || "_wiiugp_" in spec.id, spec.id)
                 val glasses = listOfNotNull(spec.frame?.glass) + spec.pieces.mapNotNull { it.glass }
@@ -72,6 +72,6 @@ class SkinPictureAspectTest {
                 seen++
             }
         }
-        assertEquals(7 * 10, seen)   // the GamePad's ten layouts in each pack
+        assertEquals(builtInPackIds.size * 10, seen)   // the GamePad's ten layouts in each pack
     }
 }

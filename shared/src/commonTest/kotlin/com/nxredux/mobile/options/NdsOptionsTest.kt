@@ -142,7 +142,7 @@ class NdsOptionsTest {
             assertEquals(NdsLayoutChoice.LARGE, ndsDefault(s, landscape = true))
     }
 
-    @Test fun phone_landscape_default_side_by_side() {
+    @Test fun phone_landscape_default_single() {
         assertEquals(NdsLayoutChoice.SINGLE, ndsDefault(phone, landscape = true))   // a regular phone's landscape
     }
 

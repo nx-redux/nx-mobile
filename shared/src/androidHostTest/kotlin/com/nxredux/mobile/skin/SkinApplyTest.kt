@@ -22,11 +22,6 @@ class SkinApplyTest {
 
     private fun controls(p: SkinPlacement, g: SkinGroup) = p.controls.filter { it.spec.id in g.controls }
 
-    private fun union(rs: List<PxRect>): PxRect {
-        val l = rs.minOf { it.x }; val t = rs.minOf { it.y }
-        return PxRect(l, t, rs.maxOf { it.x + it.width } - l, rs.maxOf { it.y + it.height } - t)
-    }
-
     /** [a] and [b] overlap by more than float slack. */
     private fun hits(a: PxRect, b: PxRect, e: Float = 0.01f) =
         a.x + e < b.x + b.width && b.x + e < a.x + a.width && a.y + e < b.y + b.height && b.y + e < a.y + a.height
@@ -37,22 +32,11 @@ class SkinApplyTest {
         return PxRect(c.x - hw, c.y - hh, 2f * hw, 2f * hh)
     }
 
-    /** The game's touch area for [c] (SkinPadTouch's hit test): a rect's or d-pad's hit box and 22 picture px round it, a stick's ring 1.25x, a round button's own circle. */
-    private fun zone(c: PlacedControl, k: Float): PxRect {
-        val h = hit(c)
-        val m = when (c.spec.shape) {
-            ControlShape.RECT, ControlShape.DPAD -> 22f * k
-            ControlShape.STICK -> c.spec.r * 0.25f
-            ControlShape.CIRCLE -> 0f
-        }
-        return PxRect(h.x - m, h.y - m, h.width + 2 * m, h.height + 2 * m)
-    }
-
     private fun groupControls(p: SkinPlacement, g: SkinGroup) =
         if (g.id == SkinGroups.STRIP) p.controls.take(g.controls.size) else controls(p, g)
 
     /** A group's touch areas. */
-    private fun zones(p: SkinPlacement, g: SkinGroup) = groupControls(p, g).map { zone(it, p.k) }
+    private fun zones(p: SkinPlacement, g: SkinGroup) = groupControls(p, g).map { SkinTweaks.touchZone(it, p.k) }
 
     /** A group's controls' hit boxes, together. */
     private fun hits(p: SkinPlacement, g: SkinGroup) = union(groupControls(p, g).map { hit(it) })
@@ -323,7 +307,7 @@ class SkinApplyTest {
         // the large DS layout's touch shortcuts sit in no group: SELECT START pushed up stays off them
         val p = assertNotNull(SkinChoice.place(carbon, 1248, 1972, 420, tablet = false, ds = true))
         val ss = group(p, "SELECT", "START")
-        val loose = p.controls.filter { it.spec.id.startsWith("TOUCH_") }.map { zone(it, p.k) }
+        val loose = p.controls.filter { it.spec.id.startsWith("TOUCH_") }.map { SkinTweaks.touchZone(it, p.k) }
         assertTrue(loose.isNotEmpty())
         fun on(q: SkinPlacement) = zones(q, ss).sumOf { a -> loose.sumOf { overlap(a, it).toDouble() } }
         val out = SkinTweaks.apply(p, mapOf(ss.id to SkinTweak(dy = -10000f)), 1248f, 1972f)
@@ -520,7 +504,7 @@ class SkinApplyTest {
         val p = grip()
         val r = group(p, "R")
         val out = SkinTweaks.apply(p, mapOf(r.id to SkinTweak(scale = 0.05f)), 2420f, 1080f, minTouchPx = phoneFloor)
-        val z = controls(out, r).map { zone(it, out.k) }
+        val z = controls(out, r).map { SkinTweaks.touchZone(it, out.k) }
         val side = z.minOf { minOf(it.width, it.height) }
         assertTrue(abs(side - phoneFloor) < 1f, "smallest touch side $side vs $phoneFloor")
         assertTrue(controls(out, r).first().spec.hh < controls(p, r).first().spec.hh * 0.8f, "shrank past 0.8")

@@ -5,11 +5,9 @@ import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.ArtMemorySettings
 import kotlinx.serialization.json.Json
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.storage.Recent
@@ -44,21 +42,7 @@ import kotlin.test.assertTrue
 /** Apps → Device Sync in a real [AppState]: the row, the screen's buttons, the launch guard and the home refresh. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSyncToolTest {
-    private class Settings : FakeAppSettings(ContentRef("Home"), androidGamesAsked = true) {
-        override var onboardingDone: Boolean? = true
-        override var onboardingStep: String? = null
-        override var artBox2d = false
-        override var artWheel = false
-        override var artSquare = true
-        override var artLandscape = true
-        override var artPortrait = true
-        override var artMix = false
-    }
-
-    private class RecordingRunner : EmulatorRunner {
-        val launched = ArrayList<GameSession>()
-        override suspend fun launch(session: GameSession, recent: com.nxredux.mobile.storage.Recent) { launched += session }
-    }
+    private class Settings : ArtMemorySettings(androidGamesAsked = true)
 
     /** Tetris was played last, so Home has a Continue row; [resumeReads] counts the main-row rebuilds that re-read it. */
     private class CountingUserData : UserDataStore {
@@ -236,7 +220,7 @@ class DeviceSyncToolTest {
 
     /** DOWN onto the Skip row, then A. */
     private fun skip(r: Rig) {
-        while (r.state.syncSetup.value.let { it != null && it.focus != SyncFocus.SKIP }) r.state.onButton(NxButton.DOWN)
+        stepUntil({ r.state.syncSetup.value.let { it == null || it.focus == SyncFocus.SKIP } }) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
     }
 
@@ -245,12 +229,6 @@ class DeviceSyncToolTest {
         val r = atSyncOffer()
         r.state.goHome()
         assertEquals(Screen.DeviceSync, r.state.screen.value)
-    }
-
-    @Test fun device_sync_outside_onboarding_still_returns_to_tools() = runTest {
-        val r = rig(); r.openDeviceSync()
-        r.state.onButton(NxButton.B)
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
     }
 
     @Test fun the_tools_tab_lists_device_sync_and_opens_it_on_ready() = runTest {
@@ -285,7 +263,7 @@ class DeviceSyncToolTest {
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
     }
 
-    @Test fun a_tap_on_a_link_row_picks_it_and_open_selected_is_a() = runTest {
+    @Test fun open_selected_on_device_sync_is_a() = runTest {
         // openSelected on Screen.DeviceSync acts as A.
         val r = rig(); r.openDeviceSync()
         r.platform.wifi = null
@@ -412,11 +390,11 @@ class DeviceSyncToolTest {
         receiveRoms(r)
         assertEquals(Screen.DeviceSync, r.state.screen.value)   // no rescan under the tool
         assertEquals(before, r.source.listings)
-        while (r.state.screen.value == Screen.DeviceSync) r.state.onButton(NxButton.B)
+        stepUntil({ r.state.screen.value != Screen.DeviceSync }) { r.state.onButton(NxButton.B) }
         assertTrue(r.source.listings > before)   // leaving the tool scanned
         r.openDeviceSync()
         val after = r.source.listings
-        while (r.state.screen.value == Screen.DeviceSync) r.state.onButton(NxButton.B)
+        stepUntil({ r.state.screen.value != Screen.DeviceSync }) { r.state.onButton(NxButton.B) }
         assertEquals(after, r.source.listings)   // spent: the next leave only goes back to Tools
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
     }

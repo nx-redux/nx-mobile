@@ -1,6 +1,5 @@
 package com.nxredux.mobile.settings
 
-import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,22 +27,6 @@ class ProviderPreferencesTest {
             data.putAll(args[PrefsProvider.ARG_PUT] as Map<String, Any?>)
             return mapOf(PrefsProvider.RESULT_OK to true)
         }
-    }
-
-    /** This process's own copy of the file, as read at launch; read-only here (the wrapper never edits it). */
-    private class LocalFile(val data: Map<String, Any?>) : SharedPreferences {
-        override fun getAll(): MutableMap<String, *> = HashMap(data)
-        override fun getString(key: String, defValue: String?) = data[key] as? String ?: defValue
-        @Suppress("UNCHECKED_CAST")
-        override fun getStringSet(key: String, defValues: MutableSet<String>?) = (data[key] as? Set<String>)?.toMutableSet() ?: defValues
-        override fun getInt(key: String, defValue: Int) = data[key] as? Int ?: defValue
-        override fun getLong(key: String, defValue: Long) = data[key] as? Long ?: defValue
-        override fun getFloat(key: String, defValue: Float) = data[key] as? Float ?: defValue
-        override fun getBoolean(key: String, defValue: Boolean) = data[key] as? Boolean ?: defValue
-        override fun contains(key: String) = data.containsKey(key)
-        override fun edit(): SharedPreferences.Editor = error("the game process never writes the file itself")
-        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
-        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
     }
 
     @Test fun readsComeFromTheLocalFileWithoutChannelCalls() {

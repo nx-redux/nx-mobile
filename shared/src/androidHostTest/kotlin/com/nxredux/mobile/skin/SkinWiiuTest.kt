@@ -12,8 +12,6 @@ import kotlin.test.assertTrue
 
 /** The Wii U GamePad's layouts in the built-in packs: placed on every device class, the TV and the GamePad both 16:9. */
 class SkinWiiuTest {
-    private val packs = listOf("nx-carbon", "nx-onyx", "nx-obsidian", "nx-plasma", "nx-ember", "nx-volt", "nx-tide")
-
     private fun place(pack: SkinPackManifest, d: DeviceClass) =
         SkinChoice.place(pack, d.w, d.h, d.dpi, d.tablet, ds = true, hingeY = d.hingeY, foldable = d.foldable, variant = SkinVariant.WIIU)
 
@@ -21,7 +19,7 @@ class SkinWiiuTest {
 
     @Test
     fun every_device_class_gets_the_gamepad_with_the_tv_and_the_gamepad_16_by_9() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES) {
                 val label = "$id ${d.name}"
@@ -73,7 +71,7 @@ class SkinWiiuTest {
      */
     @Test
     fun a_landscape_window_takes_the_3ds_shell() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for ((w, h) in listOf(2640 to 1200, 2700 to 1500, 2700 to 1600)) {
                 val p = assertNotNull(SkinChoice.place(pack, w, h, 420, tablet = false, ds = true, variant = SkinVariant.WIIU), "$id ${w}x$h")
@@ -96,7 +94,7 @@ class SkinWiiuTest {
         val tag = "WIIU"
         val ds = com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit.twoScreens(tag)
         val editorPicture = if (ds) null else (4f / 3f * 240f) to 240f
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES.filter { it.hingeY == null }) {
                 val editor = SkinChoice.place(pack, d.w, d.h, d.dpi, d.tablet, ds, editorPicture, foldable = d.foldable, variant = SkinVariant.WIIU)
@@ -106,16 +104,11 @@ class SkinWiiuTest {
         }
     }
 
-    private fun union(rs: List<PxRect>): PxRect? = if (rs.isEmpty()) null else {
-        val x0 = rs.minOf { it.x }; val y0 = rs.minOf { it.y }
-        PxRect(x0, y0, rs.maxOf { it.x + it.width } - x0, rs.maxOf { it.y + it.height } - y0)
-    }
-
     /** The drawn frame round the top (or stack) glass, and the touch piece round the touch glass, window px. */
     private fun frames(p: SkinPlacement): Pair<PxRect?, PxRect?> {
         val ti = p.spec.pieces.indexOfFirst { it.glass?.screen == GlassScreen.TOUCH }
-        return union(p.pieces.filter { it.piece == -1 && !it.strip && it.fill < 0f }.map { it.dst }) to
-            (if (ti >= 0) union(p.pieces.filter { it.piece == ti && it.fill < 0f }.map { it.dst }) else null)
+        return unionOrNull(p.pieces.filter { it.piece == -1 && !it.strip && it.fill < 0f }.map { it.dst }) to
+            (if (ti >= 0) unionOrNull(p.pieces.filter { it.piece == ti && it.fill < 0f }.map { it.dst }) else null)
     }
 
     /** Border widths (left, top, right, bottom) of [frame] round [glass]. */
@@ -130,7 +123,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_gamepads_screen_has_the_touch_shortcut_strip_under_it() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES) {
                 val label = "$id ${d.name}"
@@ -209,7 +202,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_screens_are_as_far_apart_as_the_3ds_screens() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES.filter { it.name != "ultra_land" && it.name !in FOLD_UPRIGHT }) {   // (upright fold boards: the 3DS's own frame)
                 val label = "$id ${d.name}"
@@ -231,7 +224,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_pads_sit_where_the_new_3ds_has_them() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES) {
                 val label = "$id ${d.name}"
@@ -287,7 +280,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_right_stick_is_85_percent_of_the_left_where_it_fits_and_nothing_overlaps() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (d in GOLDEN_DEVICES) {
                 val label = "$id ${d.name}"
@@ -321,7 +314,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_fold_covers_caps_rows_and_shoulders() {
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             for (name in listOf("cover", "cover_land")) {
                 val d = GOLDEN_DEVICES.single { it.name == name }
@@ -360,7 +353,7 @@ class SkinWiiuTest {
     /** A tablet upright: L3 and R3 by their sticks, at their lower inner side, clear of the GamePad's frame. */
     @Test
     fun the_tablets_stick_presses_sit_by_their_sticks() {
-        for (id in packs) for (d in GOLDEN_DEVICES.filter { it.name == "tablet" }) {
+        for (id in builtInPackIds) for (d in GOLDEN_DEVICES.filter { it.name == "tablet" }) {
             val label = "$id ${d.name}"
             val p = assertNotNull(place(skinPack(id), d), label)
             val c = p.controls.associateBy { it.spec.id }
@@ -380,7 +373,7 @@ class SkinWiiuTest {
     @Test
     fun the_tablets_gamepad_is_in_the_ps1s_panel() {
         val d = GOLDEN_DEVICES.single { it.name == "tablet" }
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             val label = "$id tablet"
             val p = assertNotNull(place(pack, d), label)
@@ -406,7 +399,7 @@ class SkinWiiuTest {
     @Test
     fun the_tablet_sideways_has_the_3ds_frame_and_the_tv_across() {
         val d = GOLDEN_DEVICES.single { it.name == "tablet_land" }
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val pack = skinPack(id)
             val p = assertNotNull(place(pack, d), id)
             val n = assertNotNull(SkinChoice.place(pack, d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.N3DS), id)
@@ -428,30 +421,12 @@ class SkinWiiuTest {
     @Test
     fun wider_windows_keep_the_gamepad_a_third_of_the_tv_and_nothing_overlaps() {
         val windows = listOf(Triple(2560 to 1600, 420, false), Triple(2400 to 1600, 420, false), Triple(2048 to 1536, 320, true))
-        for (id in packs) for ((wh, dpi, tablet) in windows) {
+        for (id in builtInPackIds) for ((wh, dpi, tablet) in windows) {
             val (w, h) = wh; val label = "$id ${w}x$h"
             val p = assertNotNull(SkinChoice.place(skinPack(id), w, h, dpi, tablet, ds = true, variant = SkinVariant.WIIU), label)
             val (tv, pad) = assertNotNull(WiiuLayout.skinRegions(p.glass(GlassScreen.STACK)?.rect, p.glass(GlassScreen.TOP)?.rect, p.glass(GlassScreen.TOUCH)?.rect, NdsSettings()), label).map { it.dst }
             assertTrue(pad.height >= tv.height / 3f - 0.5f, "$label GamePad $pad under a third of the TV $tv")
             assertNoOverlaps(p, w, h, label)
-        }
-    }
-
-    private fun assertNoOverlaps(p: SkinPlacement, w: Int, h: Int, label: String) {
-        fun reach(pc: PlacedControl) = pc.touchReach()
-        fun box(pc: PlacedControl): FloatArray { val (hw, hh) = pc.touchHalf(); return floatArrayOf(pc.x - hw, pc.y - hh, pc.x + hw, pc.y + hh) }
-        val face = setOf("A", "B", "X", "Y")
-        for (useStick in listOf(true, false)) {
-            val cs = p.forStick(useStick).controls
-            for (i in cs.indices) for (j in i + 1 until cs.size) {
-                val a = cs[i]; val b = cs[j]
-                if (a.spec.id in face && b.spec.id in face) continue
-                if (a.spec.id.startsWith("TOUCH_") && b.spec.id.startsWith("TOUCH_")) continue   // (the strip's slots tile it)
-                val ok = if (a.spec.shape != ControlShape.RECT && b.spec.shape != ControlShape.RECT) kotlin.math.hypot(a.x - b.x, a.y - b.y) >= reach(a) + reach(b) - 1f
-                    else box(a).let { x -> box(b).let { y -> x[2] <= y[0] || y[2] <= x[0] || x[3] <= y[1] || y[3] <= x[1] } }
-                assertTrue(ok, "$label ${a.spec.id} on ${b.spec.id}")
-            }
-            for (x in cs) assertTrue(x.x >= 0f && x.x <= w && x.y >= 0f && x.y <= h, "$label ${x.spec.id} off the window")
         }
     }
 
@@ -463,7 +438,7 @@ class SkinWiiuTest {
      */
     @Test
     fun the_fold_boards_gamepad_frame_is_the_3ds_bottom_frame() {
-        for (id in packs) for (d in GOLDEN_DEVICES.filter { it.name in FOLD_UPRIGHT }) {
+        for (id in builtInPackIds) for (d in GOLDEN_DEVICES.filter { it.name in FOLD_UPRIGHT }) {
             val label = "$id ${d.name}"
             val pack = skinPack(id)
             val p = assertNotNull(place(pack, d), label)
@@ -538,7 +513,7 @@ class SkinWiiuTest {
         val d = GOLDEN_DEVICES.single { it.name == "phone_land" }
         val layout = assertNotNull(com.nxredux.mobile.options.WiiuOptions.skinLayout(emptyMap(), landscape = true,
             com.nxredux.mobile.layout.ScreenClass.REGULAR_PHONE))
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val p = assertNotNull(SkinChoice.place(skinPack(id), d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.WIIU,
                 stackAspect = WiiuLayout.skinAspect(layout)), id)
             val g = assertNotNull(p.glass(GlassScreen.STACK), id).rect
@@ -555,7 +530,7 @@ class SkinWiiuTest {
         val layout = assertNotNull(com.nxredux.mobile.options.WiiuOptions.skinLayout(
             mapOf(com.nxredux.mobile.options.WiiuOptions.LAYOUT_LANDSCAPE to "stacked"), landscape = true,
             com.nxredux.mobile.layout.ScreenClass.REGULAR_PHONE))
-        for (id in packs) {
+        for (id in builtInPackIds) {
             val p = assertNotNull(SkinChoice.place(skinPack(id), d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.WIIU,
                 stackAspect = WiiuLayout.skinAspect(layout)), id)
             val g = assertNotNull(p.glass(GlassScreen.STACK), id).rect
@@ -570,7 +545,7 @@ class SkinWiiuTest {
     private val SMALLER_RIGHT_STICK = setOf("phone", "phone_land", "flip_half")
 
     private fun assertFills(glass: PxRect, screens: List<PxRect>, label: String, px: Float = 1f) {
-        val u = assertNotNull(union(screens), label)
+        val u = assertNotNull(unionOrNull(screens), label)
         for ((a, b) in listOf(u.x to glass.x, u.y to glass.y, u.width to glass.width, u.height to glass.height)) assertEquals(b, a, px, "$label: $u in $glass")
     }
 
@@ -582,7 +557,7 @@ class SkinWiiuTest {
     @Test
     fun the_players_layout_fits_the_3ds_sized_glass() {
         val d = GOLDEN_DEVICES.single { it.name == "phone_land" }
-        for (id in packs) for (layout in com.nxredux.mobile.options.NdsLayoutChoice.entries) {
+        for (id in builtInPackIds) for (layout in com.nxredux.mobile.options.NdsLayoutChoice.entries) {
             val label = "$id $layout"
             val pack = skinPack(id)
             val p = assertNotNull(SkinChoice.place(pack, d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.WIIU,
@@ -591,7 +566,7 @@ class SkinWiiuTest {
             val n = assertNotNull(SkinChoice.place(pack, d.w, d.h, d.dpi, d.tablet, ds = true, foldable = d.foldable, variant = SkinVariant.N3DS), label)
             val wf = assertNotNull(frames(p).first, label); val nf = assertNotNull(frames(n).first, label)
             for ((a, b) in listOf(nf.x to wf.x, nf.y to wf.y, nf.width to wf.width, nf.height to wf.height)) assertEquals(a, b, 1f, "$label frame $wf, the 3DS's $nf")
-            val u = assertNotNull(union(assertNotNull(WiiuLayout.skinRegions(g, null, null, NdsSettings(), layout), label).filter { !it.inset }.map { it.dst }), label)
+            val u = assertNotNull(unionOrNull(assertNotNull(WiiuLayout.skinRegions(g, null, null, NdsSettings(), layout), label).filter { !it.inset }.map { it.dst }), label)
             assertTrue(u.x >= g.x - 0.5f && u.y >= g.y - 0.5f && u.x + u.width <= g.x + g.width + 0.5f && u.y + u.height <= g.y + g.height + 0.5f, "$label $u outside $g")
             assertTrue(kotlin.math.abs(u.width - g.width) <= 4f || kotlin.math.abs(u.height - g.height) <= 4f, "$label $u not as big as fits $g")
             assertEquals(g.x + g.width / 2f, u.x + u.width / 2f, 2f, "$label centred across"); assertEquals(g.y + g.height / 2f, u.y + u.height / 2f, 2f, "$label centred down")

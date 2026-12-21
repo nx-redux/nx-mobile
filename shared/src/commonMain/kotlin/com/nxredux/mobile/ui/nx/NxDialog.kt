@@ -23,33 +23,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.Flow
 
 /**
  * A confirm (with [onCancel]: B cancels, A confirms) or an info dialog (A or a scrim tap dismisses), in the shared modal
- * frame. [scrimDismisses] false: a scrim tap does nothing (an answer the user must choose). [scrollSteps]: the host's
- * d-pad up / down for a text taller than the room ([NxModal]). [buttonFocus]: the button the caller's pad focus is on, lit; null: the host's ([DialogFocus]: LEFT and RIGHT move it,
- * A on Cancel cancels), else the first (the confirm, A's). [check]: a checkbox under the text, which the host toggles on X.
+ * frame. [scrimDismisses] false: a scrim tap does nothing (an answer the user must choose). [buttonFocus]: the button the
+ * caller's pad focus is on, lit; null: the host's ([DialogFocus]: LEFT and RIGHT move it, A on Cancel cancels, UP and
+ * DOWN scroll a text taller than the room, [NxModal]), else the first (the confirm, A's). [check]: a checkbox under the
+ * text, which the host toggles on X.
  */
 @Composable
 fun NxDialog(
     title: String, text: String, onConfirm: () -> Unit, confirmLabel: String = "OK", onCancel: (() -> Unit)? = null, cancelLabel: String = "Cancel",
-    scrimDismisses: Boolean = true, scrollSteps: Flow<Int>? = null, buttonFocus: Int? = null, check: DialogCheck? = null,
+    scrimDismisses: Boolean = true, buttonFocus: Int? = null, check: DialogCheck? = null,
 ) {
     val colors = LocalNxColors.current
     // The dialog registers with the host's pad focus ([LocalDialogFocus]) while it shows, unless the caller lights its own.
     // One fading out after its host closed it has let go of the pad.
-    val host = LocalDialogFocus.current?.takeIf { buttonFocus == null && !LocalOverlayLeaving.current }
+    val focus = LocalDialogFocus.current?.takeIf { buttonFocus == null }
+    val host = focus?.takeIf { !LocalOverlayLeaving.current }
     // The button it last lit: a dialog fading out keeps it, the host's focus being gone by then.
     val lit = remember { intArrayOf(0) }
     if (host != null) lit[0] = host.index
-    val scrolls = scrollSteps != null
     val count = if (onCancel != null) 2 else 1
     val checks = check != null
-    if (host != null) DisposableEffect(host, scrolls, count, checks) { val shown = host.opened(scrolls, count, checks); onDispose { host.closed(shown) } }
+    val scroll = remember { ScrollPresses() }
+    if (host != null) DisposableEffect(host, count, checks) { val shown = host.opened(count, checks, scroll::step); onDispose { host.closed(shown) } }
     NxModal(
         caption = title, kind = if (onCancel != null) ModalKind.CONFIRM else ModalKind.INFO, confirmLabel = confirmLabel, cancelLabel = cancelLabel, scrimDismisses = scrimDismisses,
-        scrollSteps = scrollSteps, buttonFocus = buttonFocus ?: lit[0],
+        // One fading out keeps its Scroll word, as it keeps its light.
+        scrollSteps = scroll.steps.takeIf { focus != null }, buttonFocus = buttonFocus ?: lit[0],
         onButton = { if (it == NxButton.B) onCancel?.invoke() else { host?.lightConfirm(); onConfirm() } },
     ) {
         Text(text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())   // Regular, as a Settings row's description

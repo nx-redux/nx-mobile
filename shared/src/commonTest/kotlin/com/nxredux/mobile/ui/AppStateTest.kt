@@ -2,7 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.BackdropArt
-import com.nxredux.mobile.settings.FakeAppSettings
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.InfoPage
@@ -42,7 +42,6 @@ import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.gametime.LocalCalendar
 import com.nxredux.mobile.gametime.WindowTotals
 import com.nxredux.mobile.gametime.GameTotal
-import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.CollectionCountCache
@@ -66,7 +65,6 @@ import com.nxredux.mobile.library.fits
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.Companion
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.runner.GameSession
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.ImportResult
@@ -112,7 +110,6 @@ import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.gpudriver.GpuDriverCrash
 import com.nxredux.mobile.gpudriver.GpuDriverStore
 import com.nxredux.mobile.gpudriver.PackageCheck
-import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.settings.Sources
 import com.nxredux.mobile.storage.LibraryIndexStore
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
@@ -150,7 +147,6 @@ import com.nxredux.mobile.ui.nx.NxSettingRowTap
 import com.nxredux.mobile.ui.nx.rowTap
 import com.nxredux.mobile.ui.nx.flipped
 import com.nxredux.mobile.ui.nx.fullInfo
-import kotlin.jvm.JvmName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -189,27 +185,16 @@ class AppStateTest {
     // Pinned to List: the walks below step Consoles, Collections and Tools as lists; Home to Grid.
     // The real defaults (a missing tab is its MenuStyles.defaultStyleOf) are tested with menuStyles = emptyMap() ([freshSettings]).
     private class MemorySettings(treeRef: ContentRef? = null) :
-        FakeAppSettings(treeRef, menuStyles = LIST_TABS, gameListStyle = MenuStyle.LIST) {
+        MemoryAppSettings(treeRef, menuStyles = LIST_TABS, gameListStyle = MenuStyle.LIST) {
         override var androidKeyboard = false
         override var skinTweaks = ""
         override var overlayTweaks = ""
-        override var debugLog = false
         override var playerName = ""
-        override var secondScreen = true
-        override var pauseWhenUnfocused = true
         override var saveOnQuit = true
         override var aResumes = true
-        override var bottomScreen = com.nxredux.mobile.runner.BottomScreen.AUTO
-        override var saveFormat = SaveFormat.DEFAULT
-        override var stateFormat = StateFormat.DEFAULT
-        override var useExtractedFileName = false
         override var mainMenuTipHidden = true   // the first-launch tips: hidden unless a test turns them on
         override var gameListTipHidden = true
-        override var allFilesAsked = false
-        override var onboardingDone: Boolean? = true   // done: tests of other things never meet onboarding ([freshInstall] does)
-        override var onboardingStep: String? = null
         override var showGamesTab = true
-        override var switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.DEFAULT
         override var gpuDriver = GpuDriverChoice.SYSTEM
         override var gpuDriverCrashes: String? = null
     }
@@ -221,35 +206,6 @@ class AppStateTest {
         override fun installed(): List<GpuDriver> = drivers
         override suspend fun add(): PackageCheck? = next.also { r -> if (r is PackageCheck.Ok) drivers = (drivers + r.driver).sortedBy { it.name.lowercase() } }
         override fun remove(id: String) { removed += id; drivers = drivers.filter { it.id != id } }
-    }
-    /** [starts] false: the runner refuses every game (never reports a start); [started] holds the recents of games that did. */
-    private class RecordingRunner(private val starts: Boolean = true) : EmulatorRunner {
-        val launched = ArrayList<GameSession>()
-        val started = ArrayList<Recent>()
-        /** What the menu does with a started record (its LaunchRecords drain): record it; null when the test wires none. */
-        var menu: RecentsRecorder? = null
-        override suspend fun launch(session: GameSession, recent: Recent) {
-            launched += session
-            if (starts) { started += recent; menu?.record(recent) }
-        }
-    }
-    private class NoopPicker : FolderPicker {
-        var picks = 0; var extraPicks = 0; val forgotten = ArrayList<ContentRef>()
-        override fun pickHome() { picks++ }
-        override fun pickExtra() { extraPicks++ }
-        override fun forget(ref: ContentRef) { forgotten += ref }
-    }
-    private class FakeLauncher(var apps: List<InstalledApp> = emptyList(), @set:JvmName("putHome") var home: Boolean = false) : AppLauncher {   // the setter's JVM name would clash with setHome()
-        val launched = mutableListOf<String>()
-        val homeRequests = mutableListOf<Boolean>()
-        var missing = emptySet<String>()   // ids label() treats as uninstalled
-        override suspend fun installedApps() = apps
-        override fun label(id: String) = if (id in missing) null else apps.firstOrNull { it.id == id }?.label
-        override fun launch(id: String): Boolean { launched += id; return id !in missing }
-        override fun isHome() = home
-        override fun setHome(on: Boolean) { homeRequests += on }
-        val iconAsks = mutableListOf<String>()
-        override suspend fun icon(id: String): ImageBitmap? { iconAsks += id; return null }   // no icon: tiles draw the generic app glyph
     }
 
     /** The RetroAchievements page with the highlight on Achievements (it opens on Profile, the row above), where these tests count their rows from. */
@@ -544,7 +500,7 @@ class AppStateTest {
         val (state, settings) = atCustomise(yes = false)
         state.select(1); state.onButton(NxButton.A)                         // Use the defaults
         assertEquals(true, settings.padSkin)
-        while (step(state) != OnboardingStep.DONE) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        stepUntil({ step(state) == OnboardingStep.DONE }) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         assertEquals(false, state.menuPadShown())
         state.onButton(NxButton.A)
         assertIs<Screen.Systems>(state.screen.value)
@@ -877,6 +833,10 @@ class AppStateTest {
 
     private fun step(state: AppState) = assertIs<Screen.Onboarding>(state.screen.value).step
 
+    /** A on each step's last row (its way on) until the setup shows [to]. */
+    private fun advanceOnboardingTo(state: AppState, to: OnboardingStep) =
+        stepUntil({ step(state) == to }) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+
     // an app killed on a customise page resumes on it (portrait, no controller: the pad pages apply).
     @Test fun a_kill_on_the_pad_page_resumes_on_it() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = OnboardingStep.PAD.name }
@@ -983,7 +943,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)
         assertEquals(false, settings.padSkin)
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
-        while (step(state) != OnboardingStep.DONE) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        stepUntil({ step(state) == OnboardingStep.DONE }) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         state.onButton(NxButton.A)
         assertIs<Screen.Systems>(state.screen.value)
         assertEquals(false, state.menuPadShown())                          // the menu: the choice
@@ -1053,7 +1013,7 @@ class AppStateTest {
     // A tab's page: its orientation row while it is a Carousel, the picture standing on end with Vertical.
     @Test fun a_tab_layout_page_offers_the_carousels_orientation() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.TAB_CONSOLES) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.TAB_CONSOLES)
         state.select(0)
         repeat(10) { if (MenuStyles.styleOf(settings.menuStyles, MenuCategory.CONSOLES) != MenuStyle.LIST) state.padStep(NxButton.RIGHT) }
         assertEquals(listOf("Layout", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })   // List: no orientation
@@ -1068,7 +1028,7 @@ class AppStateTest {
     // The game lists' page: orientation for a Carousel, alignment once it stands on end; the picture follows.
     @Test fun the_game_lists_page_offers_orientation_and_alignment() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         state.select(0)
         repeat(10) { if (settings.gameListStyle != MenuStyle.CAROUSEL) state.padStep(NxButton.RIGHT) }   // the default 3D box art draws it as the Backdrop row
         assertEquals(listOf("Layout", "Orientation", "Art type", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
@@ -1084,7 +1044,7 @@ class AppStateTest {
     @Test fun the_game_lists_page_offers_the_grids_art_type() = runTest {
         val (state, settings) = atCustomise(controller = true)
         settings.gameListStyle = MenuStyle.GRID
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val rows = { assertIs<Screen.Onboarding>(state.screen.value).rows }
         assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Continue" to null), rows().map { it.label to it.secondary })
         state.select(1); state.padStep(NxButton.RIGHT)
@@ -1098,7 +1058,7 @@ class AppStateTest {
         for (art in CarouselArt.entries) {
             val (state, settings) = atCustomise(controller = true)
             settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = art
-            while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+            advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
             assertTrue("Orientation" in assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label }, "$art")
         }
     }
@@ -1106,7 +1066,7 @@ class AppStateTest {
     @Test fun the_game_lists_page_steps_its_art_type_row() = runTest {
         val (state, settings) = atCustomise(controller = true)
         settings.gameListStyle = MenuStyle.CAROUSEL
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         fun rowOf(label: String) = assertIs<Screen.Onboarding>(state.screen.value).rows.indexOfFirst { it.label == label }
         assertEquals(CarouselArt.BOX3D, settings.carouselArt)
         state.select(rowOf("Art type")); state.padStep(NxButton.RIGHT)
@@ -1119,7 +1079,7 @@ class AppStateTest {
 
     @Test fun the_game_lists_page_steps_through_four_layouts() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val page = assertIs<Screen.Onboarding>(state.screen.value)
         assertEquals("Layout", page.rows[0].label)
         val seen = mutableSetOf<MenuStyle>()
@@ -1132,7 +1092,7 @@ class AppStateTest {
     // Only the layout's own rows: the Games tab and the Backdrop stay in Settings.
     @Test fun the_game_lists_onboarding_page_has_only_the_layout_rows() = runTest {
         val (state, _) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val page = assertIs<Screen.Onboarding>(state.screen.value)
         assertEquals("How a console's or a collection's games lay out.", page.details.last())
         assertTrue("A tab that lists every game from every console." !in page.details)
@@ -1144,12 +1104,6 @@ class AppStateTest {
         state.select(1); state.onButton(NxButton.A)         // Use the defaults
         assertEquals(OnboardingStep.ACCENT, step(state))
         assertTrue(settings.showGamesTab)
-    }
-
-    // With a controller there is no pad page: the layouts come straight after the question.
-    @Test fun a_controller_skips_the_pad_pages() = runTest {
-        val (state, _) = atCustomise(portrait = true, controller = true)
-        assertEquals(OnboardingStep.TAB_HOME, step(state))
     }
 
     // B from the first customise page goes back to the question.
@@ -1191,7 +1145,7 @@ class AppStateTest {
     }
 
     @Test fun without_a_tree_the_picker_screen_shows() = runTest {
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val state = AppState(AppDeps(MemorySettings(), source, RecordingRunner(), picker, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         assertIs<Screen.PickFolder>(state.screen.value)
@@ -1201,7 +1155,7 @@ class AppStateTest {
 
     @Test fun with_a_tree_systems_load_then_games_then_launch() = runTest {
         val runner = RecordingRunner()
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         val systems = assertIs<Screen.Systems>(state.screen.value)
         assertTrue(systems.systems.map { it.tag }.containsAll(listOf("GB", "GBA", "NDS")))
@@ -1246,7 +1200,7 @@ class AppStateTest {
 
     private fun TestScope.gbaState(src: FakeRomsSource, runner: RecordingRunner, defaultTag: String? = null) = AppState(
         AppDeps(
-            MemorySettings(ContentRef("Home")).apply { defaultTag?.let { defaultTags = mapOf("gba" to it) } }, src, runner, NoopPicker(),
+            MemorySettings(ContentRef("Home")).apply { defaultTag?.let { defaultTags = mapOf("gba" to it) } }, src, runner, RecordingPicker(),
             compute = UnconfinedTestDispatcher(testScheduler),
             // Zelda.zip holds a Classic NES Series ROM.
             archiveHead = { ref, _, _, _ -> if (ref.value.endsWith("/Zelda.zip")) gbaHead("FZLE") else null },
@@ -1315,7 +1269,7 @@ class AppStateTest {
         val np = com.nxredux.mobile.netplay.FakeNetplayPlatform()
         val state = AppState(
             // The (MGBA) folder names only the console: Default emulators puts its game on mGBA.
-            AppDeps(MemorySettings(ContentRef("Home")).apply { defaultTags = mapOf("gba" to "MGBA") }, src, runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler), netplay = np),
+            AppDeps(MemorySettings(ContentRef("Home")).apply { defaultTags = mapOf("gba" to "MGBA") }, src, runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler), netplay = np),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
         state.load()
@@ -1372,7 +1326,7 @@ class AppStateTest {
                 "Home/Roms/Super Nintendo (SFC)" to listOf("Super Mario Kart (USA).sfc"),
             ),
         )
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" })
         assertNull(state.netplay)
@@ -1388,7 +1342,7 @@ class AppStateTest {
             override fun sizeBytes(): Long = size
             override fun clear(): Long = size.also { size = 0 }
         }
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler), downloadPlayData = data), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler), downloadPlayData = data), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.openSettings(SettingsSection.LIBRARY)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
@@ -1411,7 +1365,7 @@ class AppStateTest {
             override suspend fun readText(file: ContentRef): String? = null
         }
         val settings = MemorySettings(ContentRef("Home"))
-        val state = AppState(AppDeps(settings, flaky, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, flaky, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         assertIs<Screen.PickFolder>(state.screen.value)
         assertNotNull(state.error.value)
@@ -1420,7 +1374,7 @@ class AppStateTest {
 
     @Test fun a_hidden_listing_keeps_the_index_and_the_tree() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val store = MemoryLibraryIndexStore()
         val st = state(settings, picker = picker, store = store)
         st.load()
@@ -1565,7 +1519,7 @@ class AppStateTest {
     }
 
     @Test fun coreless_systems_are_hidden_from_the_list() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         val systems = assertIs<Screen.Systems>(state.screen.value)
         assertTrue(systems.systems.map { it.tag }.containsAll(listOf("GB", "GBA", "NDS")))
@@ -1575,7 +1529,7 @@ class AppStateTest {
 
     @Test fun buttons_move_the_selection_wrapping_to_the_bottom_and_a_opens_b_goes_back() = runTest {
         val runner = RecordingRunner()
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         val systems = assertIs<Screen.Systems>(state.screen.value).systems
@@ -1596,7 +1550,7 @@ class AppStateTest {
         assertEquals(nds, state.selection.value.index)      // remembered
     }
     @Test fun tap_selects_then_opens() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.select(1); assertEquals(1, state.selection.value.index)
@@ -1622,7 +1576,7 @@ class AppStateTest {
     }
 
     private fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope) =
-        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
 
     // A in a game list resumes the game's save state (Play from start is in its menu); X does nothing there.
     @Test fun launching_adds_to_recents_and_a_resumes_from_the_slot() = runTest {
@@ -1642,7 +1596,7 @@ class AppStateTest {
     private fun ndsList(settings: MemorySettings, runner: RecordingRunner, scope: CoroutineScope, save: Boolean = true, slot: Int = 9): AppState {
         val fake = FakeUserData(resumable = if (save) mapOf(("NDS" to "Mario Kart DS.nds") to ResumeInfo(slot, "file:///p.bmp")) else emptyMap())
         val data = AutoSlotGate(fake) { settings.saveOnQuit }
-        val state = AppState(AppDeps(settings, source, runner, NoopPicker(), data, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        val state = AppState(AppDeps(settings, source, runner, RecordingPicker(), data, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
         state.load()
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "NDS" })
         return state
@@ -1767,7 +1721,7 @@ class AppStateTest {
         )
         val runner = RecordingRunner()
         val state = AppState(
-            AppDeps(MemorySettings(ContentRef("Home")), src, runner, NoopPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)),
+            AppDeps(MemorySettings(ContentRef("Home")), src, runner, RecordingPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
         state.load(); advanceUntilIdle()
@@ -1788,7 +1742,7 @@ class AppStateTest {
         suspend fun homeMenu(configure: MemorySettings.() -> Unit): List<ContextKind> {
             val data = FakeUserData(recents = listOf(Recent("/Roms/Super Nintendo (SFC)/Super Mario Kart (USA).sfc")))
             val state = AppState(
-                AppDeps(MemorySettings(ContentRef("Home")).apply(configure), src, RecordingRunner(), NoopPicker(), data, compute = UnconfinedTestDispatcher(testScheduler), netplay = com.nxredux.mobile.netplay.FakeNetplayPlatform()),
+                AppDeps(MemorySettings(ContentRef("Home")).apply(configure), src, RecordingRunner(), RecordingPicker(), data, compute = UnconfinedTestDispatcher(testScheduler), netplay = com.nxredux.mobile.netplay.FakeNetplayPlatform()),
                 CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             )
             state.load(); advanceUntilIdle()
@@ -1810,7 +1764,7 @@ class AppStateTest {
         )
         suspend fun tabMenu(configure: MemorySettings.() -> Unit): List<ContextKind> {
             val state = AppState(
-                AppDeps(MemorySettings(ContentRef("Home")).apply(configure), src, RecordingRunner(), NoopPicker(), NoUserData, compute = UnconfinedTestDispatcher(testScheduler), netplay = com.nxredux.mobile.netplay.FakeNetplayPlatform()),
+                AppDeps(MemorySettings(ContentRef("Home")).apply(configure), src, RecordingRunner(), RecordingPicker(), NoUserData, compute = UnconfinedTestDispatcher(testScheduler), netplay = com.nxredux.mobile.netplay.FakeNetplayPlatform()),
                 CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             )
             state.load(); advanceUntilIdle()
@@ -1826,7 +1780,7 @@ class AppStateTest {
     }
 
     // Recent and Search are always icons, so the Button hints page has no rows for them; without netplay, no hint rows at all.
-    @Test fun title_and_hints_has_no_recent_or_search_rows() = runTest {
+    @Test fun the_button_hints_page_has_no_recent_or_search_rows() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuButtonHints = true }
         val state = state(settings)
         state.load()
@@ -1880,7 +1834,7 @@ class AppStateTest {
             resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(2)),
         )
         val data = AutoSlotGate(fake) { settings.saveOnQuit }
-        val state = AppState(AppDeps(settings, source, runner, NoopPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        val state = AppState(AppDeps(settings, source, runner, RecordingPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
         state.load()
         state.onButton(NxButton.SELECT)
         val sw = assertIs<Screen.Switcher>(state.screen.value)
@@ -1899,7 +1853,7 @@ class AppStateTest {
                 recents = listOf(Recent("/Roms/Nintendo DS (NDS)/Mario Kart DS.nds")),
                 resumable = mapOf(("NDS" to "Mario Kart DS.nds") to ResumeInfo(2, "file:///mk.2.bmp")),
             )
-            val state = AppState(AppDeps(settings, source, runner, NoopPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+            val state = AppState(AppDeps(settings, source, runner, RecordingPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
             state.load()
             state.onButton(NxButton.SELECT)
             val entry = assertIs<Screen.Switcher>(state.screen.value).entries.single()
@@ -1927,7 +1881,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home")).apply { aResumes = false; saveOnQuit = false }
         val fake = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb")))
         val data = AutoSlotGate(fake) { settings.saveOnQuit }
-        val state = AppState(AppDeps(settings, source, runner, NoopPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        val state = AppState(AppDeps(settings, source, runner, RecordingPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
         state.load()
         state.onButton(NxButton.SELECT)
         val entry = assertIs<Screen.Switcher>(state.screen.value).entries.single()
@@ -2050,7 +2004,7 @@ class AppStateTest {
     }
 
     private fun stateWithMark(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope, mark: MemorySwitcherMark) =
-        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it },
+        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it },
             compute = scope.coroutineContext[ContinuationInterceptor]!!, switcherReturns = mark), scope)
 
     // The menu process ended while a game resumed from the switcher ran: the menu started again opens the switcher once
@@ -2182,7 +2136,7 @@ class AppStateTest {
     @Test fun remove_last_entry_shows_empty_state_and_b_returns() = runTest {
         val data = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb")), resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9)))
         val twoGames = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Dr. Mario.gb", "Tetris.gb")))
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), twoGames, RecordingRunner(), NoopPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), twoGames, RecordingRunner(), RecordingPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GB" })
         state.select(1)
@@ -2214,7 +2168,7 @@ class AppStateTest {
             recents = listOf(Recent("/Roms/Game Boy (GB)/Gone.gb"), Recent("/Roms/Game Boy (GB)/Tetris.gb"), Recent("/Roms/Nintendo DS (NDS)/Mario Kart DS.nds")),
             resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9), ("GB" to "Gone.gb") to ResumeInfo(9), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(1)),
         )
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), guarded, RecordingRunner(), NoopPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), guarded, RecordingRunner(), RecordingPicker(), data, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         listingAllowed = false
         state.onButton(NxButton.SELECT)
@@ -2301,7 +2255,7 @@ class AppStateTest {
     }
 
     private fun slowState(data: SlowUserData, runner: RecordingRunner, scope: CoroutineScope) =
-        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), data, recents = RecentsRecorder(data, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
 
     private val tetrisResumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9))
 
@@ -2321,7 +2275,7 @@ class AppStateTest {
         val data = CountingPinsData(listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb")))
         val runner = RecordingRunner()
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, NoopPicker(), data, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), data, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
         state.load(); advanceUntilIdle()
         assertIs<Screen.Systems>(state.screen.value)
         val before = data.pinReads
@@ -2376,7 +2330,7 @@ class AppStateTest {
         assertEquals(2, runner.launched.size)
     }
 
-    private fun TestScope.state(settings: MemorySettings, src: RomsSource = source, picker: NoopPicker = NoopPicker(), runner: RecordingRunner = RecordingRunner(), data: UserDataStore = NoUserData, store: LibraryIndexStore = MemoryLibraryIndexStore(), now: (() -> Long)? = null, gameTime: GameTimeData? = null, calendar: LocalCalendar = FixedOffsetCalendar(), launcher: AppLauncher? = null, rumblePreview: (GameRumble) -> Unit = {}, skinEditor: SkinEditorLauncher? = null, saveTransfer: SaveTransfer? = null, allFiles: AllFilesAccess? = null, mic: com.nxredux.mobile.runner.MicAccess? = null, localFiles: LocalFiles? = null, notifications: NotificationAccess? = null, builtInSecond: () -> Boolean = { false }, ownKeyboard: Boolean = false, onSecond: () -> Boolean = { false }, topFacts: TopFactsPlatform? = null, linkRomCache: com.nxredux.mobile.netplay.cablelink.LinkRomCache? = null, gpuDrivers: GpuDriverStore? = null, biosIntake: com.nxredux.mobile.bios.BiosIntake? = null, screenRotates: () -> Boolean = { true }, windowPx: () -> Pair<Int, Int>? = { null }, n3dsDownloadPlay: Boolean = false, ndsDownloadPlay: Boolean = false) =
+    private fun TestScope.state(settings: MemorySettings, src: RomsSource = source, picker: RecordingPicker = RecordingPicker(), runner: RecordingRunner = RecordingRunner(), data: UserDataStore = NoUserData, store: LibraryIndexStore = MemoryLibraryIndexStore(), now: (() -> Long)? = null, gameTime: GameTimeData? = null, calendar: LocalCalendar = FixedOffsetCalendar(), launcher: AppLauncher? = null, rumblePreview: (GameRumble) -> Unit = {}, skinEditor: SkinEditorLauncher? = null, saveTransfer: SaveTransfer? = null, allFiles: AllFilesAccess? = null, mic: com.nxredux.mobile.runner.MicAccess? = null, localFiles: LocalFiles? = null, notifications: NotificationAccess? = null, builtInSecond: () -> Boolean = { false }, ownKeyboard: Boolean = false, onSecond: () -> Boolean = { false }, topFacts: TopFactsPlatform? = null, linkRomCache: com.nxredux.mobile.netplay.cablelink.LinkRomCache? = null, gpuDrivers: GpuDriverStore? = null, biosIntake: com.nxredux.mobile.bios.BiosIntake? = null, screenRotates: () -> Boolean = { true }, windowPx: () -> Pair<Int, Int>? = { null }, n3dsDownloadPlay: Boolean = false, ndsDownloadPlay: Boolean = false) =
         AppState(AppDeps(settings, src, runner, picker, data, n3dsDownloadPlay = n3dsDownloadPlay, ndsDownloadPlay = ndsDownloadPlay, gpuDrivers = gpuDrivers, topFacts = topFacts, ownKeyboard = ownKeyboard, promptOnSecondDisplay = onSecond, recents = RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { runner.menu = it }, indexStore = store, now = now, gameTime = gameTime, compute = UnconfinedTestDispatcher(testScheduler), calendar = calendar, launcher = launcher, rumblePreview = rumblePreview, skinEditor = skinEditor, saveTransfer = saveTransfer, biosIntake = biosIntake, allFilesAccess = allFiles, micAccess = mic, linkRomCache = linkRomCache, localFiles = localFiles, notificationAccess = notifications, builtInSecondScreen = builtInSecond, screenRotates = screenRotates, windowPx = windowPx), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     /** What a scan of [src] for [settings] stores, built without an AppState (so without the skeleton). */
@@ -2427,7 +2381,7 @@ class AppStateTest {
 
     @Test fun extras_add_with_overlap_check_and_list_in_settings() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val state = state(settings, picker = picker)
         state.load()
         state.addExtra(ContentRef("Home/Roms"))
@@ -2473,7 +2427,7 @@ class AppStateTest {
             "sd/Parent/Loose" to listOf("Kirby.gba"),
         ))
         val settings = MemorySettings(ContentRef("sd/Parent/Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/Parent/Loose"))) }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val state = state(settings, src, picker)
         state.load()
         state.setHomePast(ContentRef("sd/Parent"))
@@ -2486,7 +2440,7 @@ class AppStateTest {
     @Test fun a_new_home_replaces_the_old_and_releases_its_grant() = runTest {
         val src = FakeRomsSource(dirs = mapOf("Home" to emptyList(), "Home2" to emptyList()))
         val settings = MemorySettings(ContentRef("Home"))
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val state = state(settings, src, picker)
         state.load()
         state.setHomePast(ContentRef("Home2"))
@@ -2501,7 +2455,7 @@ class AppStateTest {
 
     @Test fun a_revoked_extra_is_dropped_with_a_notice() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/Gone"))) }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val throwing = object : RomsSource by source {
             override suspend fun listChildren(dir: ContentRef): List<Entry> = if (dir.value == "sd/Gone") throw IllegalArgumentException("gone") else source.listChildren(dir)
         }
@@ -2546,7 +2500,7 @@ class AppStateTest {
     @Test fun an_extra_on_an_unmounted_card_keeps_its_grant_and_its_games_return_once_it_is_back() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val card = CardSource(source)
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val store = MemoryLibraryIndexStore()
         val st = state(settings, card, picker, store = store)
         st.load()
@@ -2631,7 +2585,7 @@ class AppStateTest {
     @Test fun an_extra_that_still_fails_on_its_second_mounted_scan_is_dropped() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val card = CardSource(source, looseMounted = false)
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, card, picker)
         st.load()
         card.looseMounted = true
@@ -2680,7 +2634,7 @@ class AppStateTest {
     @Test fun an_extra_mounted_again_before_its_provider_root_is_back_is_kept_not_forgotten() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
         val card = CardSource(source, looseMounted = false)
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val store = MemoryLibraryIndexStore()
         val st = state(settings, card, picker, store = store)
         st.load()
@@ -2816,7 +2770,7 @@ class AppStateTest {
 
     @Test fun with_all_files_access_first_setup_picks_a_file_home_in_the_list_picker() = runTest {
         val settings = MemorySettings().apply { allFilesAsked = true }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, fileSource(), picker = picker, allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
         pickAnotherFolder(st)
@@ -2968,7 +2922,7 @@ class AppStateTest {
     }
 
     @Test fun without_access_the_pickers_are_androids_even_with_local_files() = runTest {
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(MemorySettings(ContentRef("Home")), picker = picker, allFiles = FakeAllFilesAccess(isGranted = false), localFiles = localFiles())
         st.load()
         st.pickHome(); st.pickExtra()
@@ -3059,7 +3013,7 @@ class AppStateTest {
         val loose = ExtraFolder(Sources.idFor(src.displayName(looseSaf), looseSaf), looseSaf)
         val other = ExtraFolder(Sources.idFor(src.displayName(download), download), download)
         val settings = MemorySettings(ContentRef("${tree}primary%3ANXRedux")).apply { extraFolders = listOf(loose, other); allFilesAsked = true }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val files = FakeLocalFiles(dirs = listOf("/storage/emulated/0/NXRedux", "/storage/emulated/0/Loose"))
         val st = state(settings, src, picker = picker, allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
         st.load()
@@ -3133,7 +3087,7 @@ class AppStateTest {
         val looseRef = FileRefs.of("/storage/emulated/0/Loose")
         val loose = ExtraFolder(Sources.idFor("Loose", looseRef), looseRef)
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, AccessSource(source, access), picker = picker, allFiles = access)
         st.load()
         assertIs<Screen.Systems>(st.screen.value)
@@ -3166,7 +3120,7 @@ class AppStateTest {
         val looseRef = FileRefs.of("/storage/emulated/0/Loose")
         val loose = ExtraFolder(Sources.idFor("Loose", looseRef), looseRef)
         val settings = MemorySettings(fileHome).apply { extraFolders = listOf(loose); allFilesAsked = true }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings, full)))
         val stored = store.text
         access.isGranted = false
@@ -3251,7 +3205,7 @@ class AppStateTest {
     @Test fun first_setup_asks_for_its_permissions_once_before_the_home_pick() = runTest {
         val access = FakeAllFilesAccess(declared = true, isGranted = false)
         val settings = MemorySettings()
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, picker = picker, allFiles = access)
         st.load()
         assertEquals(Screen.PermissionsStep(allFiles = false, notifications = null), st.screen.value)
@@ -3397,7 +3351,7 @@ class AppStateTest {
 
     @Test fun an_offline_extra_can_still_be_removed_from_library() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, CardSource(source, looseMounted = false), picker)
         st.load()
         st.dismissNotice()
@@ -3648,7 +3602,7 @@ class AppStateTest {
 
     @Test fun a_on_the_offer_opens_the_extra_picker_and_a_good_pick_lands_on_systems_with_its_consoles() = runTest {
         val settings = MemorySettings()
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val state = state(settings, picker = picker)
         state.load()
         state.setHomePast(ContentRef("Home"))
@@ -3755,7 +3709,7 @@ class AppStateTest {
 
     @Test fun re_adding_an_existing_extra_says_it_is_already_added_and_keeps_the_grant() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, picker = picker)
         st.load()
         st.addExtra(ContentRef("sd/Loose"))
@@ -3772,7 +3726,7 @@ class AppStateTest {
 
     @Test fun adding_the_home_as_an_extra_says_it_is_the_home_and_keeps_the_grant() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, picker = picker)
         st.load()
         st.addExtra(ContentRef("Home"))
@@ -4111,7 +4065,7 @@ class AppStateTest {
         ))
         val runner = RecordingRunner()
         val st = AppState(
-            AppDeps(MemorySettings(ContentRef("Home")), src, runner, NoopPicker(), arcadeSets = { reads++; table }, compute = UnconfinedTestDispatcher(testScheduler)),
+            AppDeps(MemorySettings(ContentRef("Home")), src, runner, RecordingPicker(), arcadeSets = { reads++; table }, compute = UnconfinedTestDispatcher(testScheduler)),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
         st.load()
@@ -4143,7 +4097,7 @@ class AppStateTest {
             val src = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("Dreamcast (DC)"), dcDir to files))
             val runner = RecordingRunner()
             val st = AppState(
-                AppDeps(MemorySettings(ContentRef("Home")), src, runner, NoopPicker(), naomiSets = { naomi }, compute = UnconfinedTestDispatcher(testScheduler)),
+                AppDeps(MemorySettings(ContentRef("Home")), src, runner, RecordingPicker(), naomiSets = { naomi }, compute = UnconfinedTestDispatcher(testScheduler)),
                 CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             )
             st.load()
@@ -4259,7 +4213,7 @@ class AppStateTest {
         }
         val data = FakeUserData()
         val runner = RecordingRunner()
-        val picker = NoopPicker()
+        val picker = RecordingPicker()
         val st = state(settings, revoked, picker, runner, data, store)
         st.load()
         val gba = assertIs<Screen.Systems>(st.screen.value).systems.first { it.tag == "GBA" }
@@ -4430,8 +4384,14 @@ class AppStateTest {
     }
 
     @Test fun a_fast_rescan_never_flickers_the_overlay() = runTest {
-        val (st, _) = rescanTapped()
-        assertFalse(st.loading.value)
+        val st = state(MemorySettings(ContentRef("Home")))
+        st.load()
+        st.openSettings(SettingsSection.LIBRARY)
+        st.select(assertIs<Screen.Settings>(st.screen.value).rows.indexOfFirst { it.kind == SettingsKind.RESCAN })
+        val shown = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { st.loading.collect { shown += it } }
+        st.openSelected(); runCurrent()
+        assertEquals(listOf(false), shown)
         assertEquals("Library rescanned: 3 games", st.notice.value)
     }
 
@@ -4607,11 +4567,11 @@ class AppStateTest {
     private fun cheatDb(fake: FakeCheatDbPlatform, scope: CoroutineScope) = CheatDbController(fake, setOf("N64"), scope, now = { 7L })
 
     private fun stateWithTools(fake: FakeCheatDbPlatform, scope: CoroutineScope, settings: MemorySettings = MemorySettings(ContentRef("Home"))): AppState =
-        AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(), cheatDb = cheatDb(fake, scope), compute = scope.coroutineContext[ContinuationInterceptor]!!), scope).also { it.load() }
+        AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(), cheatDb = cheatDb(fake, scope), compute = scope.coroutineContext[ContinuationInterceptor]!!), scope).also { it.load() }
 
     private fun TestScope.toolPinState(files: MemoryPrivateFiles, data: FakeUserData = FakeUserData()): AppState {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), data, cheatDb = cheatDb(FakeCheatDbPlatform(), scope),
+        return AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), data, cheatDb = cheatDb(FakeCheatDbPlatform(), scope),
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
     }
 
@@ -4623,7 +4583,7 @@ class AppStateTest {
     ): AppState {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles()
-        val deps = { f: MemoryPrivateFiles -> AppDeps(settings, source, runner, NoopPicker(), data, cheatDb = cheatDb(FakeCheatDbPlatform(), scope), privateFiles = f, compute = UnconfinedTestDispatcher(testScheduler), gameTime = gameTime) }
+        val deps = { f: MemoryPrivateFiles -> AppDeps(settings, source, runner, RecordingPicker(), data, cheatDb = cheatDb(FakeCheatDbPlatform(), scope), privateFiles = f, compute = UnconfinedTestDispatcher(testScheduler), gameTime = gameTime) }
         // The tool keys this fixture offers: a throwaway state's Tools tab.
         val keys = AppState(deps(MemoryPrivateFiles()), scope).also { it.load(); advanceUntilIdle(); it.openTools() }.screen.value.toolRows().map { it.pinKey }
         files.files[ToolPins.FILE] = ToolPins.encode(keys)
@@ -4744,7 +4704,7 @@ class AppStateTest {
             menuStyles = MenuCategory.entries.associateWith { MenuStyle.MINIMAL } + (MenuCategory.CONSOLES to consoles)
             gameListStyle = MenuStyle.MINIMAL
         }
-        return AppState(AppDeps(settings, source, runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        return AppState(AppDeps(settings, source, runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
             .also { it.load(); advanceUntilIdle() }
     }
 
@@ -4819,16 +4779,6 @@ class AppStateTest {
         assertEquals(count - 1, state.selection.value.index)
         state.onButton(NxButton.RIGHT)
         assertTrue(assertIs<Screen.Systems>(state.screen.value).category != MenuCategory.CONSOLES)
-    }
-
-    // Minimal Home's tool: A opens it at once, as on any other page.
-    @Test fun minimal_home_opens_a_tool_at_once() = runTest {
-        val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
-        val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        val tool = rows.indexOfFirst { it is MainRow.PinnedTool }
-        state.select(tool)
-        state.onButton(NxButton.A)
-        assertTrue(state.screen.value !is Screen.Systems)   // the tool opened
     }
 
     @Test fun switching_home_layout_keeps_the_focused_game() = runTest {
@@ -4906,7 +4856,7 @@ class AppStateTest {
             override suspend fun write(name: String, text: String) = throw IllegalStateException("read-only")
         }
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val st = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), FakeUserData(), cheatDb = cheatDb(FakeCheatDbPlatform(), scope),
+        val st = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), FakeUserData(), cheatDb = cheatDb(FakeCheatDbPlatform(), scope),
             privateFiles = broken, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         st.load(); advanceUntilIdle()
         assertEquals(emptyList(), st.toolPins)
@@ -5428,7 +5378,7 @@ class AppStateTest {
 
     @Test fun game_list_list_wraps_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST }
-        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()
@@ -5453,7 +5403,7 @@ class AppStateTest {
 
         for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.BACKDROP)) {
             val games = MemorySettings(ContentRef("Home")).apply { gameListStyle = style; gameListOrientation = MenuOrientation.VERTICAL }
-            val list = AppState(AppDeps(games, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+            val list = AppState(AppDeps(games, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
             list.load(); list.onConsoles(); list.openSelected()
             assertIs<Screen.Games>(list.screen.value)
             list.onButton(NxButton.UP, repeat = true); assertEquals(0, list.selection.value.index, "$style")
@@ -5526,7 +5476,7 @@ class AppStateTest {
     }
 
     @Test fun game_lists_still_wrap_on_up_from_the_first_row() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()
@@ -5607,7 +5557,7 @@ class AppStateTest {
     @Test fun backdrop_game_list_stops_at_the_ends() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL }
         // The shared fixture has one game per console; a GB home with three games gives the row somewhere to go.
-        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()                                    // the GB games
@@ -5664,7 +5614,7 @@ class AppStateTest {
 
     @Test fun one_game_carousel_game_list_stays_put() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL }
-        val state = AppState(AppDeps(settings, gbHome("Tetris.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, gbHome("Tetris.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()                                    // the GB games: one
@@ -5709,7 +5659,7 @@ class AppStateTest {
 
     @Test fun list_game_list_keeps_its_up_wrap_with_a_stored_vertical() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.LIST; gameListOrientation = MenuOrientation.VERTICAL }
-        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()                                    // the GB games
@@ -5724,7 +5674,7 @@ class AppStateTest {
     @Test fun vertical_game_lists_wrap_on_a_fresh_press_and_ignore_left_right() = runTest {
         for (style in listOf(MenuStyle.BACKDROP, MenuStyle.CAROUSEL)) {
             val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = style; gameListOrientation = MenuOrientation.VERTICAL }
-            val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+            val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
             state.load()
             state.onConsoles()
             state.openSelected()                                    // the GB games
@@ -5740,7 +5690,7 @@ class AppStateTest {
         }
         // A Grid ignores a stored Vertical: RIGHT steps as the Grid's.
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.GRID; gameListOrientation = MenuOrientation.VERTICAL }
-        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.openSelected()
@@ -5750,7 +5700,7 @@ class AppStateTest {
     }
 
     @Test fun without_a_controller_the_tool_opens_nothing() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.openTools()
         assertNull(state.screen.value.toolRows()[0].secondary)
@@ -6245,7 +6195,7 @@ class AppStateTest {
         assertEquals(SettingsSection.EMULATORS, state.settingsSections()[state.selection.value.index])
     }
 
-    @Test fun b_from_the_unassigned_list_and_emulator_settings_return_to_their_library_rows() = runTest {
+    @Test fun b_from_the_unassigned_list_returns_to_its_library_row() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/Loose"))) }
         val st = state(settings)
         st.load()
@@ -6486,18 +6436,6 @@ class AppStateTest {
         assertEquals(SettingsKind.SECTION, rows[rows.size - 6].kind)
     }
 
-    @Test fun games_page_ends_with_its_info_group() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
-        state.load()
-        assertEquals(listOf("Info", "Details", "Description", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label }.takeLast(5))
-    }
-
-    @Test fun switcher_page_has_its_info_group() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
-        state.load()
-        assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER).map { it.label })
-    }
-
     @Test fun an_info_row_flips_its_own_page_only() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -6696,7 +6634,7 @@ class AppStateTest {
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[7].secondary)
     }
 
-    @Test fun layouts_home_opens_its_page_with_the_picture_following_the_layout() = runTest {
+    @Test fun layouts_home_opens_its_page_and_b_goes_back_to_its_row() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
@@ -6705,7 +6643,7 @@ class AppStateTest {
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LAYOUT_HOME, page.section)
         assertEquals(listOf("Visible", "Layout", "Grid", "Art type", "Shelves", "New", "Not started", "Most played", "Pick up again", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page.rows.map { it.label })
-        state.select(1); state.padStep(NxButton.RIGHT)                       // Home layout, Grid -> Carousel: the picture follows
+        state.select(1); state.padStep(NxButton.RIGHT)                       // Home layout, Grid -> Carousel
         state.onButton(NxButton.B)                                           // back on Home
         assertEquals(SettingsSection.MAIN_MENU, assertIs<Screen.Settings>(state.screen.value).section)
         assertEquals(1, state.selection.value.index)
@@ -6736,23 +6674,16 @@ class AppStateTest {
         assertNull(page.shot)
     }
 
-    @Test fun layouts_game_lists_page_has_the_list_options_and_its_picture() = runTest {
+    @Test fun layouts_game_switcher_page_shows_its_layout() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
-        state.load()
-        settings.gameListStyle = MenuStyle.LIST
-        state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)
-        val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("Visible", "Layout", "List", "List art", "Page title", "Console", "Name", "Count", "Info", "Details", "Description", "Achievements", "Play time"), page.rows.map { it.label })
-    }
-
-    @Test fun layouts_game_switcher_page_shows_its_layout() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
         state.load()
         state.openSettings(SettingsSection.LAYOUT_SWITCHER)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), page.rows.map { it.label })
-        state.select(0); state.padStep(NxButton.RIGHT)                      // Full screen -> List: the picture follows
+        val before = settings.switcherLayout
+        state.select(0); state.padStep(NxButton.RIGHT)
+        assertEquals(before.step(1), settings.switcherLayout)
     }
 
     // Layouts is a Settings category of its own, right after Appearance (NX Redux's main page).
@@ -6822,8 +6753,7 @@ class AppStateTest {
         assertEquals(listOf("Button hints"), layoutButtonHintRows(buttonHints = true, netplay = false, netplayHint = true).map { it.label })
     }
 
-    // Layouts → Home stats, under Home's shelf rows: Home's strip and cards' info, apart from Extra info (the
-    // game lists'); every press flips it, in every footer mode.
+    // Layouts → Home → Stats, last in Home's Info group: Home's strip and cards; every press flips it, in every footer mode.
     @Test fun layouts_home_stats_row_flips_on_its_own() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -7012,7 +6942,7 @@ class AppStateTest {
         mainTap(state, pin); advanceUntilIdle()                         // the highlighted pin plays
         assertEquals(mario, runner.launched.single().gamePath)
         runner.launched.clear()
-        while (state.screen.value !is Screen.Systems) state.onButton(NxButton.B)
+        stepUntil({ state.screen.value is Screen.Systems }) { state.onButton(NxButton.B) }
         state.selectHome { it is MainRow.Pin }                          // Tetris, back as a pin
         mainTap(state, 0)                                               // Continue: highlights only
         assertTrue(runner.launched.isEmpty()); assertEquals(0, state.selection.value.index)
@@ -7021,7 +6951,7 @@ class AppStateTest {
     @Test fun a_home_pinned_tool_takes_two_taps() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }   // Game Tracker pinned on Home
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), FakeUserData(recents = listOf(Recent(tetris))),
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), FakeUserData(recents = listOf(Recent(tetris))),
             gameTime = HomeGameTime(), privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         val tool = state.screen.value.homeRows.indexOfFirst { it is MainRow.PinnedTool }
@@ -7037,7 +6967,7 @@ class AppStateTest {
         val state = b2Home(games = 6, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
         assertEquals(7, state.homeSheetTools().size)
-        while (state.screen.value.menuTab != MenuCategory.TOOLS) state.onButton(NxButton.R1)
+        stepUntil({ state.screen.value.menuTab == MenuCategory.TOOLS }) { state.onButton(NxButton.R1) }
         val tools = assertIs<Screen.Systems>(state.screen.value)
         val settings = tools.rows.indexOfFirst { (it as? MainRow.Tool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settings >= 0)
@@ -7057,7 +6987,7 @@ class AppStateTest {
                 return com.nxredux.mobile.gametime.GameSessions(listOf(com.nxredux.mobile.gametime.GameSession("s$target", target, "dev", "Fold", 1_000L, 61_000L, 60_000L)))
             }
         }
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), FakeUserData(recents = listOf(Recent(tetris))),
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), FakeUserData(recents = listOf(Recent(tetris))),
             gameTime = data, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         state.selectHome { it is MainRow.PinnedTool }
@@ -7080,7 +7010,7 @@ class AppStateTest {
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }
         val store = MemoryLibraryIndexStore().apply { failWrites = true }
         val data = object : GameTimeData by NoGameTime { override suspend fun totals() = listOf(total(tetris, "Tetris", 60_000L)) }
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), NoopPicker(), FakeUserData(),
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), RecordingPicker(), FakeUserData(),
             indexStore = store, gameTime = data, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         assertNull(store.text)
@@ -7528,7 +7458,7 @@ class AppStateTest {
         var asked = 0
         val state = AppState(
             AppDeps(
-                MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), appInfo = aboutInfo,
+                MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), appInfo = aboutInfo,
                 deviceGpu = { asked++; gpu.await() }, compute = UnconfinedTestDispatcher(testScheduler),
             ),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -7565,7 +7495,7 @@ class AppStateTest {
     @Test fun a_failed_gpu_query_reads_unknown() = runTest {
         val state = AppState(
             AppDeps(
-                MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), appInfo = aboutInfo,
+                MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), appInfo = aboutInfo,
                 deviceGpu = { throw IllegalStateException("no EGL") }, compute = UnconfinedTestDispatcher(testScheduler),
             ),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -7580,7 +7510,7 @@ class AppStateTest {
         val copied = mutableListOf<String>()
         val state = AppState(
             AppDeps(
-                MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), appInfo = aboutInfo,
+                MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), appInfo = aboutInfo,
                 deviceGpu = { gpu.await() }, copyText = { copied += it }, compute = UnconfinedTestDispatcher(testScheduler),
             ),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -7703,7 +7633,7 @@ class AppStateTest {
         val http = FakeRaHttp()
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val controller = RaController(if (home == null) fakePlatform(store, http, hasher) else fakePlatform(store, http, hasher, home = home), settings, { index }, scope, now = { 0L })
-        val deps = AppDeps(settings, roms, RecordingRunner(), NoopPicker(), userData, achievements = controller, ownKeyboard = ownKeyboard, compute = UnconfinedTestDispatcher(testScheduler), privateFiles = files, log = log, launcher = launcher)
+        val deps = AppDeps(settings, roms, RecordingRunner(), RecordingPicker(), userData, achievements = controller, ownKeyboard = ownKeyboard, compute = UnconfinedTestDispatcher(testScheduler), privateFiles = files, log = log, launcher = launcher)
         return RaFixture(AppState(deps, scope).also { it.load() }, store, http, controller, hasher)
     }
     private fun TestScope.stateWithAchievements(): Pair<AppState, FakeRaStore> = raFixture().let { it.state to it.store }
@@ -7769,7 +7699,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = OnboardingStep.RA_SIGN_IN.name }
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val controller = RaController(fakePlatform(store, http), settings, { null }, scope, now = { 0L })
-        return RaFixture(AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), achievements = controller, compute = UnconfinedTestDispatcher(testScheduler)), scope).also { it.load() }, store, http, controller)
+        return RaFixture(AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), achievements = controller, compute = UnconfinedTestDispatcher(testScheduler)), scope).also { it.load() }, store, http, controller)
     }
 
     // a rotation or a controller while the sign-in prompt is open keeps the prompt and what was typed.
@@ -7856,6 +7786,36 @@ class AppStateTest {
         assertEquals(RaAction.entries.indexOf(RaAction.PROFILE), state.selection.value.index)
         state.openSelected(); assertTrue(state.back())                         // the system back leaves it too
         assertIs<Screen.RetroAchievements>(state.screen.value)
+    }
+
+    // A summary taller than the screen is read with the pad: UP and DOWN are its scroll's steps, and it stays the page.
+    @Test fun up_and_down_on_the_profile_scroll_it() = runTest {
+        val (state, _) = stateWithAchievements()
+        state.openTools(); state.select(1); state.openSelected(); state.openSelected()
+        assertEquals(Screen.RaProfile, state.screen.value)
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.raReadScroll.collect { steps += it } }
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.DOWN); state.onButton(NxButton.UP)
+        state.onButton(NxButton.A); state.onButton(NxButton.LEFT)              // nothing to open or move
+        assertEquals(listOf(1, 1, -1), steps)
+        assertEquals(Screen.RaProfile, state.screen.value)
+        seen.cancel()
+    }
+
+    // One achievement in full is read too: UP and DOWN scroll a long one, and B still returns to the row it was opened from.
+    @Test fun up_and_down_on_an_achievement_scroll_it() = runTest {
+        val state = raBrowser()
+        state.openSelected(); state.openSelected(); state.openSelected()                  // Achievements → Game Boy Advance → Alpha
+        state.onButton(NxButton.DOWN); state.openSelected()
+        val page = assertIs<Screen.RaAchievement>(state.screen.value)
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.raReadScroll.collect { steps += it } }
+        state.onButton(NxButton.DOWN); state.onButton(NxButton.UP); state.onButton(NxButton.A)
+        assertEquals(listOf(1, -1), steps)
+        assertEquals(page, state.screen.value)
+        state.onButton(NxButton.B)
+        assertIs<Screen.RaGame>(state.screen.value); assertEquals(1, state.selection.value.index)
+        seen.cancel()
     }
 
     @Test fun tools_lists_retroachievements_by_name_and_opens_its_page() = runTest {
@@ -8256,7 +8216,7 @@ class AppStateTest {
         assertNotNull(f.state.raPanel.value)
         // The panel follows LEFT / RIGHT over the games between, then closes on Alpha.
         val toward = if (alpha < tetris) NxButton.LEFT else NxButton.RIGHT
-        while (f.state.selection.value.index != alpha) {
+        stepUntil({ f.state.selection.value.index == alpha }) {
             assertNotNull(f.state.raPanel.value, "open on ${entries[f.state.selection.value.index].game.shownName}")
             f.state.onButton(toward); advanceUntilIdle()
         }
@@ -8531,7 +8491,7 @@ class AppStateTest {
         assertFalse(settings.gameListLayoutOptions)
         f.state.selectLayoutsRow(SettingsKind.ACHIEVEMENTS_PANEL); f.state.padStep(NxButton.RIGHT)
         assertFalse(settings.gameListAchievementsPanel)
-        while (f.state.screen.value !is Screen.Systems) f.state.back()
+        stepUntil({ f.state.screen.value is Screen.Systems }) { f.state.back() }
         f.state.openConsole("GB")
         f.state.toggleLayoutMenu()
         assertNull(assertIs<Screen.Games>(f.state.screen.value).layoutMenu)
@@ -8674,7 +8634,7 @@ class AppStateTest {
         assertEquals(NxSettingRow("Enable achievements", info = "Needs a sign-in", detail = "Track achievements in games. Needs a sign-in.", value = "Off", enabled = false), raSettingsTouchRow(s.rows[2]))
         state.onButton(NxButton.DOWN); state.openSelected()   // Enable: nothing
         state.settingEvent(NxSettingEvent.Choose(2, 1)); assertEquals(s.rows, state.raSettings().rows)   // nor a touch
-        assertEquals(s.rows, state.raSettings().rows); assertTrue(state.settings.raEnabled)
+        assertTrue(state.settings.raEnabled)
         assertEquals(listOf(Hint(NxButton.B, "Back")), raSettingsHints(s.rows[2]))
         state.onButton(NxButton.DOWN); state.openSelected()   // Download all: nothing, the page stays
         assertIs<Screen.RaSettings>(state.screen.value); assertIs<com.nxredux.mobile.achievements.RaState.Idle>(state.achievements!!.state.value)
@@ -9268,7 +9228,7 @@ class AppStateTest {
             if (shown == null) early += it
             else if (firstShow.isEmpty()) { firstShow += shown.tabs.map { it.category }; st.onConsoles(); st.select(1) }   // the home probe: the menu is up; the user moves to GBA
         }
-        st = AppState(AppDeps(settings, counting, RecordingRunner(), NoopPicker(), indexStore = store, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        st = AppState(AppDeps(settings, counting, RecordingRunner(), RecordingPicker(), indexStore = store, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         st.load()
         assertEquals(emptyList<String>(), early)                         // still no tree access before the first show
         assertTrue(MenuCategory.COLLECTIONS !in firstShow.single())
@@ -9570,7 +9530,7 @@ class AppStateTest {
             ),
         )
         val ui = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), NoopPicker(), data, indexStore = store, compute = compute), ui)
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), RecordingPicker(), data, indexStore = store, compute = compute), ui)
         state.load()
         assertTrue("GBA" in rowKinds(state))
         // Art added outside the app: coming back reads it into the index, whose refresh then reads the hidden list
@@ -9736,7 +9696,7 @@ class AppStateTest {
 
     private fun TestScope.countState(settings: MemorySettings, src: RomsSource, files: PrivateFiles, store: LibraryIndexStore) =
         AppState(
-            AppDeps(settings, src, RecordingRunner(), NoopPicker(), indexStore = store, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)),
+            AppDeps(settings, src, RecordingRunner(), RecordingPicker(), indexStore = store, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
 
@@ -9938,7 +9898,7 @@ class AppStateTest {
             override suspend fun list(sourceId: String, relativeDir: String): List<String> = emptyList()
             override suspend fun delete(sourceId: String, relativeDir: String, file: String) = false
         }
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), NoopPicker(), sidecarStore = refusing, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), src, RecordingRunner(), RecordingPicker(), sidecarStore = refusing, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onConsoles()
         state.onButton(NxButton.A)
@@ -10987,7 +10947,6 @@ class AppStateTest {
         }
     }
 
-    // L2 / R2 jump by letter in a console's list too, as L1 / R1 there and L2 / R2 on the Games tab.
     // Consoles, Collections and Tools: L2 / R2 move to the next or previous letter of the tab's names, as a game list's
     // jump ([ListJumps.letter]); the tab stays (L1 / R1 are the tabs').
     @Test fun l2_and_r2_jump_by_letter_on_the_consoles_and_tools_tabs() = runTest {
@@ -11035,16 +10994,6 @@ class AppStateTest {
             tabs.onButton(b, repeat = true)
             assertEquals(MenuCategory.CONSOLES, tabs.category(), "$b")                        // a held L1 / R1 never switches tab
         }
-    }
-
-    @Test fun l2_and_r2_jump_by_letter_in_a_console_list() = runTest {
-        val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
-        val at = { state.selection.value.index }
-        state.onButton(NxButton.R2); assertEquals(1, at())                                    // # -> A
-        state.onButton(NxButton.R2); assertEquals(3, at())                                    // A -> B
-        state.onButton(NxButton.DOWN)                                                         // Castlevania: C
-        state.onButton(NxButton.L2); assertEquals(3, at())                                    // the previous group: B
-        assertIs<Screen.Games>(state.screen.value)
     }
 
     @Test fun recently_played_is_not_in_name_order_so_l1_and_r1_do_nothing() = runTest {
@@ -11509,7 +11458,7 @@ class AppStateTest {
         assertEquals("NX Redux", menu.caption)
     }
 
-    @Test fun nothing_hidden_keeps_todays_menus() = runTest {
+    @Test fun nothing_hidden_keeps_the_menus() = runTest {
         val state = hiddenTabsState()
         state.onConsoles(); state.onButton(NxButton.MENU)                     // a console row has no menu
         assertNull(assertIs<Screen.Systems>(state.screen.value).menu)
@@ -11748,7 +11697,7 @@ class AppStateTest {
 
     private fun total(path: String, name: String, ms: Long) = GameTotal(1, name, "GB", path, totalMs = ms, plays = 1, lastPlayedAt = 1L)
 
-    @Test fun the_menu_opens_on_home_and_the_tabs_are_home_consoles_collections_tools() = runTest {
+    @Test fun the_menu_opens_on_home_and_the_tabs_are_home_games_consoles_collections_tools() = runTest {
         val state = state(MemorySettings(ContentRef("Home")), src = sourceWithCollections(), data = FakeUserData(recents = listOf(Recent(tetris))))
         state.load(); advanceUntilIdle()
         val s = assertIs<Screen.Systems>(state.screen.value)
@@ -11890,7 +11839,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home"))
         val gameTime = HomeGameTime()
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }   // Game Tracker pinned on Home
-        val state = AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(recents = listOf(Recent(tetris))),
+        val state = AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(recents = listOf(Recent(tetris))),
             gameTime = gameTime, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         assertNull(state.strip.achievements)   // signed out: "Sign in"
@@ -12910,7 +12859,7 @@ class AppStateTest {
     @Test fun system_ends_with_licence_paragraphs_and_a_link_row_that_opens_the_full_list() = runTest {
         val opened = mutableListOf<String>()
         val st = AppState(
-            AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), openUrl = { opened += it }, compute = UnconfinedTestDispatcher(testScheduler)),
+            AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), openUrl = { opened += it }, compute = UnconfinedTestDispatcher(testScheduler)),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
         st.load()
@@ -13100,11 +13049,10 @@ class AppStateTest {
         assertEquals(MenuStyle.MINIMAL, settings.gameListStyle)
         state.openSettings(SettingsSection.DEFAULT_EMULATORS)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        val i = rows.indexOfFirst { it.enabled && it.kind == SettingsKind.DEFAULT_TAG && (CoreRegistry.consoles.first { c -> c.id == it.consoleId }.tags.size > 2) }
-        if (i >= 0) {
-            state.select(i); state.openSelected()
-            assertEquals(CoreRegistry.consoles.first { it.id == rows[i].consoleId }.tags.size, state.chooser.value!!.labels.size)
-        }
+        val i = rows.indexOfFirst { it.enabled && it.kind == SettingsKind.DEFAULT_TAG && (CoreRegistry.consoles.first { c -> c.id == it.consoleId }.tags.size >= 2) }
+        assertTrue(i >= 0)
+        state.select(i); state.openSelected()
+        assertEquals(CoreRegistry.consoles.first { it.id == rows[i].consoleId }.tags.size, state.chooser.value!!.labels.size)
     }
 
     // Touch rows (the in-game menu's): every value row carries its values and the current one, in LEFT / RIGHT order.
@@ -13914,11 +13862,15 @@ class AppStateTest {
     }
 
     @Test fun the_shelf_rows_show_only_with_the_home_tab() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { showHomeTab = false }
+        val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
-        state.openSettings(SettingsSection.MAIN_MENU)
-        assertTrue(assertIs<Screen.Settings>(state.screen.value).rows.none { it.kind == SettingsKind.SHELF_SHOWN })
+        fun shelves() = assertIs<Screen.Settings>(state.screen.value).rows.filter { it.kind == SettingsKind.SHELF_SHOWN }.map { it.shelf }
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        assertEquals(listOf(HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP), shelves())
+        settings.showHomeTab = false
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        assertEquals(emptyList(), shelves())
     }
 
     @Test fun a_shelf_game_opens_like_a_pin() = runTest {
@@ -14017,7 +13969,7 @@ class AppStateTest {
             override suspend fun byPath(): Map<String, GameTotal> = mapOf(tetris to total(tetris, "Tetris", 60_000L))
         }
         var clock = 0L
-        val state = AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), achievements = controller, gameTime = gameTime,
+        val state = AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), achievements = controller, gameTime = gameTime,
             now = { clock }, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.onHomeLayout(FOLD)
         state.load(); advanceUntilIdle()
@@ -14080,7 +14032,7 @@ class AppStateTest {
         store.put(RaPaths.session(42), """{"Success":true,"Unlocks":[{"ID":1,"When":${(now - day) / 1000}},{"ID":2,"When":${(now - 40 * day) / 1000}}]}""")   // one in the 5 weeks, one before
         val controller = RaController(fakePlatform(store), settings, { null }, scope, now = { now })
         val gameTime = HomeGameTime(WindowTotals(3_600_000L, total(tetris, "Tetris", 3_600_000L)), paths = setOf(tetris))
-        val state = AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(recents = listOf(Recent(tetris))),
+        val state = AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(recents = listOf(Recent(tetris))),
             achievements = controller, gameTime = gameTime, now = { now }, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         assertEquals("1", state.strip.achievements)
@@ -14117,7 +14069,7 @@ class AppStateTest {
         val pins = listOf(Shortcut(tetris, "Tetris"), Shortcut(mario, "Mario"), Shortcut(mk, "Mario Kart DS"))
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "CHEAT_DB\nSETTINGS" }
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), FakeUserData(pins = pins),
+        return AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), FakeUserData(pins = pins),
             cheatDb = cheatDb(FakeCheatDbPlatform(), scope), privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
     }
     private fun AppState.homePin(): String = when (val r = screen.value.homeRows[selection.value.index]) {
@@ -14174,7 +14126,7 @@ class AppStateTest {
         }
         val data = FakeUserData(recents = listOfNotNull(recent?.let { Recent(b2Path(it)) }), pins = (1..games).map { Shortcut(b2Path(it), "G$it") })
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return AppState(AppDeps(settings, b2Source, runner, NoopPicker(), data, launcher = FakeLauncher(apps),
+        return AppState(AppDeps(settings, b2Source, runner, RecordingPicker(), data, launcher = FakeLauncher(apps),
             recents = RecentsRecorder(data, scope).also { runner.menu = it }, privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
     }
 
@@ -14246,7 +14198,7 @@ class AppStateTest {
     @Test fun a_pinned_tool_tile_opens_its_tool() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }   // Game Tracker pinned on Home
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), NoopPicker(), FakeUserData(recents = listOf(Recent(tetris))),
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), FakeUserData(recents = listOf(Recent(tetris))),
             gameTime = HomeGameTime(), privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         state.onHomeLayout(LAND); advanceUntilIdle()
@@ -14331,10 +14283,10 @@ class AppStateTest {
         val settingsIdx = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settingsIdx >= 0)
         state.select(settingsIdx)
-        while (state.screen.value.menuTab != MenuCategory.TOOLS) state.onButton(NxButton.R1)
+        stepUntil({ state.screen.value.menuTab == MenuCategory.TOOLS }) { state.onButton(NxButton.R1) }
         state.select(state.screen.value.let { assertIs<Screen.Systems>(it) }.rows.indexOfFirst { it is MainRow.Tool && it.row.kind == ToolKind.SETTINGS })
         choose(state, ContextKind.UNPIN_TOOL); advanceUntilIdle()
-        while (state.screen.value.menuTab != MenuCategory.HOME) state.onButton(NxButton.L1)   // back to Home
+        stepUntil({ state.screen.value.menuTab == MenuCategory.HOME }) { state.onButton(NxButton.L1) }   // back to Home
         assertEquals(8, state.homeSheetTools().size)
         assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
     }
@@ -14356,7 +14308,7 @@ class AppStateTest {
         assertEquals(before, state.strip)
     }
 
-    @Test fun launcher_group_and_android_games_show_only_with_a_launcher() = runTest {
+    @Test fun home_screen_and_android_games_rows_show_only_with_a_launcher() = runTest {
         val none = state(MemorySettings(ContentRef("Home"))); none.load()
         none.openSettings(SettingsSection.SYSTEM)
         assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.HOME_SCREEN })
@@ -14506,7 +14458,7 @@ class AppStateTest {
         assertEquals(listOf("System driver", "Turnip", "Add driver"), assertIs<Screen.Settings>(st.screen.value).rows.map { it.label })
     }
 
-    @Test fun launcher_page_toggles_the_home_screen() = runTest {
+    @Test fun the_system_page_toggles_the_home_screen() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("a/A", "b/B") }
         val launcher = FakeLauncher()
         val state = state(settings, launcher = launcher)
@@ -14786,7 +14738,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home"))
         val launcher = FakeLauncher(listOf(alpha, beta))
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val state = AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+        val state = AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         openToolApps(state)
@@ -14810,7 +14762,7 @@ class AppStateTest {
     /** A drawer state with pins written to memory, so Pin to Home works. */
     private fun TestScope.pinningState(settings: MemorySettings, launcher: FakeLauncher): AppState {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+        return AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = MemoryPrivateFiles(), compute = UnconfinedTestDispatcher(testScheduler)), scope)
     }
 
@@ -15128,7 +15080,7 @@ class AppStateTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("a/A", "b/B") }
         val launcher = FakeLauncher(listOf(alpha, beta))
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val state = AppState(AppDeps(settings, source, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+        val state = AppState(AppDeps(settings, source, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         state.openTools()
@@ -15207,7 +15159,7 @@ class AppStateTest {
             override suspend fun deleteAll(): Int = 0
         }
         val state = AppState(
-            AppDeps(androidSettings("a/A", "g/G"), androidSource, RecordingRunner(), NoopPicker(), launcher = FakeLauncher(listOf(gAlpha, gGamma)),
+            AppDeps(androidSettings("a/A", "g/G"), androidSource, RecordingRunner(), RecordingPicker(), launcher = FakeLauncher(listOf(gAlpha, gGamma)),
                 compute = UnconfinedTestDispatcher(testScheduler), androidArtStore = art),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
@@ -15233,7 +15185,7 @@ class AppStateTest {
             override suspend fun deleteAll(): Int = 0
         }
         val state = AppState(
-            AppDeps(androidSettings("a/A"), androidSource, RecordingRunner(), NoopPicker(), launcher = FakeLauncher(listOf(gAlpha)),
+            AppDeps(androidSettings("a/A"), androidSource, RecordingRunner(), RecordingPicker(), launcher = FakeLauncher(listOf(gAlpha)),
                 compute = UnconfinedTestDispatcher(testScheduler), androidArtStore = art),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
@@ -15256,7 +15208,7 @@ class AppStateTest {
             override suspend fun deleteAll(): Int = 0
         }
         val state = AppState(
-            AppDeps(androidSettings("a/A"), androidSource, RecordingRunner(), NoopPicker(), launcher = FakeLauncher(listOf(gAlpha)),
+            AppDeps(androidSettings("a/A"), androidSource, RecordingRunner(), RecordingPicker(), launcher = FakeLauncher(listOf(gAlpha)),
                 compute = UnconfinedTestDispatcher(testScheduler), androidArtStore = art),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
@@ -15741,7 +15693,7 @@ class AppStateTest {
     // --- An app joining the console keeps its Home pin ---
 
     private fun TestScope.pinState(settings: MemorySettings, files: MemoryPrivateFiles, launcher: FakeLauncher) =
-        AppState(AppDeps(settings, androidSource, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+        AppState(AppDeps(settings, androidSource, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     @Test fun joining_by_the_picker_moves_its_tools_pin_to_an_android_pin() = runTest {
@@ -15811,7 +15763,7 @@ class AppStateTest {
         val settings = androidSettings("a/A").apply { toolApps = listOf("a/A", "b/B") }
         val launcher = FakeLauncher(listOf(gAlpha, gBeta))
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val state = AppState(AppDeps(settings, androidSource, RecordingRunner(), NoopPicker(), FakeUserData(), launcher = launcher,
+        val state = AppState(AppDeps(settings, androidSource, RecordingRunner(), RecordingPicker(), FakeUserData(), launcher = launcher,
             privateFiles = files, compute = UnconfinedTestDispatcher(testScheduler)), scope)
         state.load(); advanceUntilIdle()
         assertEquals(listOf("b/B"), state.screen.value.homeRows.filterIsInstance<MainRow.PinnedTool>().map { it.row.appId })
@@ -15843,7 +15795,7 @@ class AppStateTest {
 
     @Test fun start_opens_the_search_prompt_and_a_confirms_it() = runTest {
         val runner = RecordingRunner()
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         assertTrue(state.canSearch)
         state.onButton(NxButton.START)
@@ -15862,7 +15814,7 @@ class AppStateTest {
     }
 
     @Test fun b_and_tab_keys_while_search_prompt_is_open() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         val tab = assertIs<Screen.Systems>(state.screen.value).tab
         state.onButton(NxButton.START)
@@ -15881,7 +15833,7 @@ class AppStateTest {
     }
 
     @Test fun search_prompt_and_its_draft_survive_a_main_menu_rebuild() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onButton(NxButton.START)
         state.searchDraft("mar")
@@ -15895,7 +15847,7 @@ class AppStateTest {
     }
 
     @Test fun start_closes_the_open_search_prompt() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onButton(NxButton.START)
         assertNotNull(assertIs<Screen.Systems>(state.screen.value).search)
@@ -15904,7 +15856,7 @@ class AppStateTest {
     }
 
     private fun TestScope.searchState(settings: MemorySettings = MemorySettings(ContentRef("Home"))) =
-        AppState(AppDeps(settings, searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { it.load() }
+        AppState(AppDeps(settings, searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { it.load() }
 
     // START (or the Search icon) in a game list searches that list's games alone.
     @Test fun start_inside_a_game_list_searches_that_list_only() = runTest {
@@ -16268,7 +16220,7 @@ class AppStateTest {
 
     @Test fun search_lists_matches_across_consoles_and_a_launches() = runTest {
         val runner = RecordingRunner()
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), runner, NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), runner, RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         assertIs<Screen.Systems>(state.screen.value)
         state.showSearch("  mario ")
@@ -16284,7 +16236,7 @@ class AppStateTest {
     }
 
     @Test fun search_with_no_matches_shows_an_empty_list_and_b_returns_to_the_row() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         state.onButton(NxButton.R1); state.onButton(NxButton.R1)   // another tab than the first (Consoles, past Games)
         val before = assertIs<Screen.Systems>(state.screen.value)
@@ -16300,7 +16252,7 @@ class AppStateTest {
     }
 
     @Test fun a_blank_search_does_nothing() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         state.load()
         val menu = state.screen.value
         state.showSearch("   ")
@@ -16651,7 +16603,7 @@ class AppStateTest {
     }
 
     @Test fun keyboard_paste_inserts_clipboard_text() = runTest {
-        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), NoopPicker(), ownKeyboard = true, pasteText = { "te\ntris" }, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { it.load() }
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), searchSource(), RecordingRunner(), RecordingPicker(), ownKeyboard = true, pasteText = { "te\ntris" }, compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler))).also { it.load() }
         state.onButton(NxButton.START)
         state.keyboardTapKey(KeyPos(4, NxKeys.rows(KeyPage.LETTERS, twoFields = false)[4].indexOf(Key.Paste)))
         assertEquals("tetris", assertIs<Screen.Systems>(state.screen.value).search)
