@@ -73,6 +73,21 @@ Kids Mode included (the tab is hidden there, so only one APPS shows).
       Apps, the landing page; release note.
 - [ ] Code comments that still say "Tools tab": swept only where they held a "Tools → …" path.
 
+## Netplay sheet and Wii U local online fixes (fix/netplay-lifecycle): checks owed
+
+The Join list drops a host that stopped and follows one that changed game; a Kids Mode lock closes the Netplay sheet;
+the USB cable stops when the game after a handshake does not launch; the Wii U local server survives a cut-off or IPv6
+packet, logs out a client that reconnects from the same port, frees its ports on a failed bind and compares sequence
+ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run between two devices.
+
+- [ ] Two phones, Mario Kart 8 local online: a normal session; force-close on one phone and rejoin within a minute;
+      the idle stop fires after both quit.
+- [ ] Wi-Fi Join list: a host that stops leaves within about 5 s; a host that changes game shows the new one; the
+      highlight stays on its host when a row above leaves; no flicker on weak Wi-Fi.
+- [ ] Kids Mode: a play window ending under the Netplay sheet closes it.
+- [ ] USB cable: an ordinary host and join keeps the cable up in the game; B pressed as the link connects, then a
+      relink.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
