@@ -364,6 +364,9 @@ Kids Mode included (the tab is hidden there, so only one APPS shows).
 The in-game options draw through Settings' list, the value picker stands in NxModal's frame, the stack, Carousel and
 tab row fades are one dithered mask, Netplay's tabs are NxSegments, and the drawers share their scaffolding. Built and
 unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, pad): the in-game Display, Gameplay, Controls and Emulator pages draw through
+the Settings list (a segment steps only after A, a switch flips on A); the Netplay sheet's Connection tabs are full
+pills; the Layout panel opens as before.
 
 - [ ] In game, Menu, Options and each page under it (Display, Controls, Shortcuts, Turbo, Button Mapping, Shaders and
       its Parameters, a core category): descriptions are a step larger than before (0.9 of the name, as Settings) and
