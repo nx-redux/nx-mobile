@@ -1217,6 +1217,10 @@ static void send_local_inputs(uint16_t local, const int16_t axes[NP_ANALOG_AXES]
 // Client: unserialise the received state on the GL thread (outside the mutex), then queue STATE_ACK.
 // Called and returns with np_mutex held; the core callbacks run with it released.
 static void client_load_state(np_size_fn size, np_unser_fn unser) {
+	// The core is held while the state is on its way, so its size stays as first measured: not asked again on every
+	// display frame of the wait (some cores do real work in it).
+	if (np.have_local_size && (np.sync == SYNC_CLIENT_WAIT_HDR || np.sync == SYNC_CLIENT_RECV_STATE))
+		return;
 	pthread_mutex_unlock(&np_mutex);
 	size_t n = size ? size() : 0;
 	pthread_mutex_lock(&np_mutex);
