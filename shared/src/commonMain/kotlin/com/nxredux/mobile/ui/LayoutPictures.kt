@@ -99,7 +99,7 @@ internal fun framedPictureHeight(width: Dp, aspect: Float, mat: Dp): Dp =
 /** A preview picture's narrowest: under it the page shows none. */
 private val PREVIEW_MIN_WIDTH = 140.dp
 
-/** A picture's grey border, so a dark capture keeps its edge on the black page. */
+/** A picture's grey border, so a dark capture keeps its edge on the black page. A picture of a screen, never selected: not a tile's frame. */
 private val PICTURE_BORDER = 1.5.dp
 
 /** The black mat between a picture's border and the capture, so the capture's edge does not crowd it. */
