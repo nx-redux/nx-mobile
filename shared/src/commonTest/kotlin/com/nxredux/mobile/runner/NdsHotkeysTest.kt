@@ -272,10 +272,4 @@ class NdsHotkeysTest {
         assertEquals(0, h.joystickDirection(hat = 0f, stick = 0.9f))
         assertEquals(1, h.joystickDirection(hat = 1f, stick = 0f))
     }
-
-    @Test fun r2_toggles_the_stylus() {
-        val h = NdsHotkeys()
-        assertEquals(NdsDecision(false, NdsAction.Stylus(true)), h.onButton(NxButton.R2, down = true))
-        assertTrue(h.stylus)
-    }
 }

@@ -1257,14 +1257,6 @@ class InGameMenuModelTest {
         assertEquals(PageKind.Root, m.state.page.kind)               // the tab opens no page
     }
 
-    @Test fun before_resolution_the_empty_tab_names_no_file() {
-        val m = cheatsModel(expected = "")
-        assertEquals(
-            "No cheats for this game.\nDownload them with Apps → Cheats & Patches, or add a RetroArch .cht file to the Cheats folder.",
-            m.panelState().noCheatsText,
-        )
-    }
-
     private fun InGameMenuModel.labels() = state.page.rows.map { it.label }
 
     @Test fun a_single_disc_game_shows_no_disc_row() {

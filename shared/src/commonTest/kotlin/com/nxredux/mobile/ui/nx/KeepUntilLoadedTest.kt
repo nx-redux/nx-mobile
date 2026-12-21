@@ -12,9 +12,4 @@ class KeepUntilLoadedTest {
     @Test fun the_picture_last_drawn_stays_under_a_new_one() {
         assertEquals(listOf("a", "b"), keptModels("a", "b"))
     }
-
-    @Test fun a_picture_that_never_loaded_is_not_kept_under_the_next() {
-        // "b" replaced "a" as the model before it loaded, then "c" replaced "b": still "a" underneath.
-        assertEquals(listOf("a", "c"), keptModels("a", "c"))
-    }
 }

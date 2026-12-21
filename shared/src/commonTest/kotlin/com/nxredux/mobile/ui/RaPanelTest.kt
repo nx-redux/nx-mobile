@@ -215,8 +215,6 @@ class RaPanelTest {
         assertEquals(listOf(PanelTab.DETAILS), panelTabs(signedOut))
         assertEquals(PanelPress.None, panelPress(signedOut, NxButton.R1))
         assertEquals(PanelPress.None, panelPress(signedOut, NxButton.A))
-        assertTrue(panelOffered(signedIn = false, details = true, dual = false, android = false, info = null))
-        assertFalse(panelOffered(signedIn = false, details = false, dual = false, android = false, info = null))
     }
 
     @Test

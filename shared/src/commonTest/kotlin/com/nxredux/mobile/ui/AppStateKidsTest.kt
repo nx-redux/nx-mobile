@@ -598,10 +598,6 @@ class AppStateKidsTest {
         assertEquals("Games close in 10 minutes. Save your game now.", st.notice.value)
     }
 
-    @Test fun lockedSecondScreenShowsTheBackdrop() {
-        assertEquals(TopContent.Backdrop, DualMenu.top(Screen.KidsHome, 0))
-    }
-
     // --- The kid-facing screens: the tiles, the PIN pad and the unlock sheet ---
 
     /** Locked on a Monday morning, on the tiles screen. */

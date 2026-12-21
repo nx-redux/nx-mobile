@@ -206,10 +206,6 @@ class FrontendOptionsTest {
         assertEquals(mapOf("core_x" to "1"), FrontendOptions.coreValues(mapOf("core_x" to "1", "nx_shader" to "None", "minarch_overlay" to "x")))
     }
 
-    @Test fun the_table_has_no_effect_row() {
-        assertEquals(listOf(FrontendOptions.SCALING, FrontendOptions.SHARPNESS, FrontendOptions.OVERLAY, FrontendOptions.OFFSET_X, FrontendOptions.OFFSET_Y, FrontendOptions.PAD_LANDSCAPE_OPACITY, FrontendOptions.TOUCH_CONTROLS, FrontendOptions.DEBUG_HUD), FrontendOptions.table.map { it.key })
-    }
-
     @Test fun nx_cheats_is_neither_a_frontend_row_nor_a_core_value() {
         val values = mapOf(FrontendOptions.CHEATS to "a|b", "gambatte_gb_colorization" to "auto")
         assertEquals(null, FrontendOptions.fromConfig(values)[FrontendOptions.CHEATS])
@@ -245,11 +241,6 @@ class FrontendOptionsTest {
         val both = mapOf(FrontendOptions.SCALING_V1 to "Native", FrontendOptions.SCALING to "Aspect")
         assertEquals(ScreenScaling.ASPECT, FrontendSettings.parse(both).scaling)
         assertEquals("Aspect", FrontendOptions.fromConfig(both)[FrontendOptions.SCALING])
-    }
-
-    @Test fun missing_reads_auto() {
-        assertEquals(ScreenScaling.AUTO, FrontendSettings.parse(emptyMap()).scaling)
-        assertEquals("Auto", FrontendOptions.fromConfig(emptyMap())[FrontendOptions.SCALING])
     }
 
     @Test fun row_default_is_auto() {

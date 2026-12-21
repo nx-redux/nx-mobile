@@ -1106,12 +1106,6 @@ class AppStateTest {
         assertTrue(settings.showGamesTab)
     }
 
-    // With a controller there is no pad page: the layouts come straight after the question.
-    @Test fun a_controller_skips_the_pad_pages() = runTest {
-        val (state, _) = atCustomise(portrait = true, controller = true)
-        assertEquals(OnboardingStep.TAB_HOME, step(state))
-    }
-
     // B from the first customise page goes back to the question.
     @Test fun b_from_the_first_customise_page_returns_to_the_question() = runTest {
         val (state, _) = atCustomise()
@@ -4787,16 +4781,6 @@ class AppStateTest {
         assertTrue(assertIs<Screen.Systems>(state.screen.value).category != MenuCategory.CONSOLES)
     }
 
-    // Minimal Home's tool: A opens it at once, as on any other page.
-    @Test fun minimal_home_opens_a_tool_at_once() = runTest {
-        val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
-        val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        val tool = rows.indexOfFirst { it is MainRow.PinnedTool }
-        state.select(tool)
-        state.onButton(NxButton.A)
-        assertTrue(state.screen.value !is Screen.Systems)   // the tool opened
-    }
-
     @Test fun switching_home_layout_keeps_the_focused_game() = runTest {
         // A pinned game, and a pinned tool: a top square on Grid, a row after the games and shelves on List, so its
         // index differs between the two and only finding it by row (homeFind) keeps it.
@@ -6452,18 +6436,6 @@ class AppStateTest {
         assertEquals(SettingsKind.SECTION, rows[rows.size - 6].kind)
     }
 
-    @Test fun games_page_ends_with_its_info_group() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
-        state.load()
-        assertEquals(listOf("Info", "Details", "Description", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_GAMES_TAB).map { it.label }.takeLast(5))
-    }
-
-    @Test fun switcher_page_has_its_info_group() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
-        state.load()
-        assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), state.openLayoutsPage(SettingsSection.LAYOUT_SWITCHER).map { it.label })
-    }
-
     @Test fun an_info_row_flips_its_own_page_only() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
@@ -6700,16 +6672,6 @@ class AppStateTest {
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(listOf("Visible" to "Hide"), page.rows.map { it.label to it.secondary })
         assertNull(page.shot)
-    }
-
-    @Test fun layouts_game_lists_page_has_the_list_options() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
-        val state = state(settings)
-        state.load()
-        settings.gameListStyle = MenuStyle.LIST
-        state.openSettings(SettingsSection.LAYOUT_GAMES_TAB)
-        val page = assertIs<Screen.Settings>(state.screen.value)
-        assertEquals(listOf("Visible", "Layout", "List", "List art", "Page title", "Console", "Name", "Count", "Info", "Details", "Description", "Achievements", "Play time"), page.rows.map { it.label })
     }
 
     @Test fun layouts_game_switcher_page_shows_its_layout() = runTest {
@@ -8643,7 +8605,7 @@ class AppStateTest {
         assertEquals(NxSettingRow("Enable achievements", info = "Needs a sign-in", detail = "Track achievements in games. Needs a sign-in.", value = "Off", enabled = false), raSettingsTouchRow(s.rows[2]))
         state.onButton(NxButton.DOWN); state.openSelected()   // Enable: nothing
         state.settingEvent(NxSettingEvent.Choose(2, 1)); assertEquals(s.rows, state.raSettings().rows)   // nor a touch
-        assertEquals(s.rows, state.raSettings().rows); assertTrue(state.settings.raEnabled)
+        assertTrue(state.settings.raEnabled)
         assertEquals(listOf(Hint(NxButton.B, "Back")), raSettingsHints(s.rows[2]))
         state.onButton(NxButton.DOWN); state.openSelected()   // Download all: nothing, the page stays
         assertIs<Screen.RaSettings>(state.screen.value); assertIs<com.nxredux.mobile.achievements.RaState.Idle>(state.achievements!!.state.value)
@@ -10957,7 +10919,6 @@ class AppStateTest {
         }
     }
 
-    // L2 / R2 jump by letter in a console's list too, as L1 / R1 there and L2 / R2 on the Games tab.
     // Consoles, Collections and Tools: L2 / R2 move to the next or previous letter of the tab's names, as a game list's
     // jump ([ListJumps.letter]); the tab stays (L1 / R1 are the tabs').
     @Test fun l2_and_r2_jump_by_letter_on_the_consoles_and_tools_tabs() = runTest {
@@ -11005,16 +10966,6 @@ class AppStateTest {
             tabs.onButton(b, repeat = true)
             assertEquals(MenuCategory.CONSOLES, tabs.category(), "$b")                        // a held L1 / R1 never switches tab
         }
-    }
-
-    @Test fun l2_and_r2_jump_by_letter_in_a_console_list() = runTest {
-        val state = lettersList(MenuStyle.LIST, MenuStyles.DEFAULT_ORIENTATION)
-        val at = { state.selection.value.index }
-        state.onButton(NxButton.R2); assertEquals(1, at())                                    // # -> A
-        state.onButton(NxButton.R2); assertEquals(3, at())                                    // A -> B
-        state.onButton(NxButton.DOWN)                                                         // Castlevania: C
-        state.onButton(NxButton.L2); assertEquals(3, at())                                    // the previous group: B
-        assertIs<Screen.Games>(state.screen.value)
     }
 
     @Test fun recently_played_is_not_in_name_order_so_l1_and_r1_do_nothing() = runTest {

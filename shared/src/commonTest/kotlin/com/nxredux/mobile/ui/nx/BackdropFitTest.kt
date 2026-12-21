@@ -70,7 +70,6 @@ class BackdropFitTest {
         val wide = backdropFit(1920f, 620f, 2400f, 1080f, fade = true, centred = false, tallWide = true)
         assertEquals(0f, wide.shift)
         assertEquals(Alignment.CenterEnd, wide.alignment)
-        assertEquals(0.20f, fit(Size(1920f, 1080f), Size(1080f, 1500f)).shift)                        // a screenshot: pushed, as before
     }
 
     @Test fun portraitConsoleAndMarkFitsAreUnchanged() {

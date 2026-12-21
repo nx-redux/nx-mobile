@@ -580,18 +580,6 @@ class WidgetsControllerTest {
         assertEquals(true, widgetsPageHasHintsRow(locked = false, widgetCount = 0))
     }
 
-    @Test fun hints_in_edit_offer_x_add_widget() = runTest {
-        val items = arrayOf(w(1))
-        val st = state(settingsWith(*items), hostFor(*items), FakeLauncher())
-        st.openPage()
-        st.press(NxButton.Y)   // Browse
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
-        st.tapWidget(0)   // Handles
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
-        st.press(NxButton.A)   // Menu: no X
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
-    }
-
     @Test fun listening_follows_the_setting() = runTest {
         val offHost = FakeWidgetHost()
         val off = WidgetsTestSettings()

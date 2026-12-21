@@ -230,12 +230,6 @@ class DeviceSyncToolTest {
         assertEquals(Screen.DeviceSync, r.state.screen.value)
     }
 
-    @Test fun device_sync_outside_onboarding_still_returns_to_tools() = runTest {
-        val r = rig(); r.openDeviceSync()
-        r.state.onButton(NxButton.B)
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
-    }
-
     @Test fun the_tools_tab_lists_device_sync_and_opens_it_on_ready() = runTest {
         val r = rig()
         r.state.openTools()

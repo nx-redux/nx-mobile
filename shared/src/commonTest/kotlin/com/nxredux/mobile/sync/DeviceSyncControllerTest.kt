@@ -182,7 +182,11 @@ class DeviceSyncControllerTest {
         p.socket.from(handheld, SyncWire.READY); advanceTimeBy(1_000); runCurrent()
         assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.stepFailed(SyncStep.SEND_SAVES, 23)), c.page.value)
         assertEquals(listOf(SyncStep.SEND_STATES, SyncStep.SEND_SAVES), p.stepsRun)
+        assertEquals(5, p.socket.fails(handheld))   // FAIL, sent as DONE is, so the handheld stops waiting for DONE
         assertFalse(p.socket.sent.any { it.first == SyncWire.DONE })
+        assertTrue(p.socket.closed)
+        assertFalse(c.running)
+        assertTrue(p.logs.any { "sending FAIL to $handheld" in it })
         c.press(NxButton.A); runCurrent()   // Retry
         assertEquals(DeviceSyncPage.Searching(SyncLink.WIFI, phone), c.page.value)
     }
@@ -605,22 +609,6 @@ class DeviceSyncControllerTest {
     }
 
     private fun FakeSyncSocket.fails(ip: String) = sent.count { it == SyncWire.FAIL to ip }
-
-    /** A failed client run tells the handheld FAIL (as DONE is sent: five times), so it stops waiting for DONE. */
-    @Test fun a_failed_client_run_sends_fail_not_done() = runTest {
-        val p = FakeSyncPlatform()
-        p.steps[SyncStep.SEND_SAVES] = emptyList<String>() to 23
-        val c = rig(p)
-        c.pick(SyncLink.WIFI); c.press(NxButton.A); runCurrent()
-        p.socket.from(handheld, "HELLO_TRIMUI_SYNC:$handheld:0\u0000v2"); runCurrent()
-        p.socket.from(handheld, SyncWire.READY); advanceTimeBy(1_000); runCurrent()
-        assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.stepFailed(SyncStep.SEND_SAVES, 23)), c.page.value)
-        assertEquals(5, p.socket.fails(handheld))
-        assertFalse(p.socket.sent.any { it.first == SyncWire.DONE })
-        assertTrue(p.socket.closed)
-        assertFalse(c.running)
-        assertTrue(p.logs.any { "sending FAIL to $handheld" in it })
-    }
 
     @Test fun a_stopped_client_run_sends_fail() = runTest {
         val p = FakeSyncPlatform()
