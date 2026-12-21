@@ -708,6 +708,7 @@ class AppState(
             override fun refreshSettings() = settingsUi.refreshSettings()
             override fun closeChooser() = settingsUi.closeChooser()
             override fun closeSettingInfo() = settingsUi.closeSettingInfo()
+            override fun closeNetplay() { this@AppState.netplay?.close() }
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit) =
                 settingsUi.openPicker(title, labels, current, apply)

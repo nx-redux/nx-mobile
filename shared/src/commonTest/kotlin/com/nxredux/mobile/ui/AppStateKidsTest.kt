@@ -125,8 +125,9 @@ class AppStateKidsTest {
         settings: AppSettings, kids: KidsController?, launcher: AppLauncher? = null,
         roms: com.nxredux.mobile.library.RomsSource = source, runner: EmulatorRunner = Runner(),
         phone: com.nxredux.mobile.launcher.PhoneShortcuts? = null, userData: com.nxredux.mobile.storage.UserDataStore = com.nxredux.mobile.storage.NoUserData,
+        netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null,
     ) = AppState(
-        AppDeps(settings, roms, runner, NoopFolderPicker, userData, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, phoneShortcuts = phone),
+        AppDeps(settings, roms, runner, NoopFolderPicker, userData, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, phoneShortcuts = phone, netplay = netplay),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         kids,
     )
@@ -547,6 +548,28 @@ class AppStateKidsTest {
         assertSame(Screen.KidsHome, st.screen.value)
         kids.tick(platform.epochMs + 1000); kids.refresh()             // still locked: no second lock
         assertEquals(1, platform.locks)
+    }
+
+    /** A play window ending under the Netplay sheet: the sheet goes with the list it was over, its advert with it. */
+    @Test fun lockingClosesTheNetplaySheet() = runTest {
+        val settings = MemorySettings()
+        val platform = Platform(SAT, 19 * 60 + 59)
+        val kids = KidsController(settings, platform)
+        val np = com.nxredux.mobile.netplay.FakeNetplayPlatform()
+        val st = state(settings, kids, netplay = np)
+        st.load()
+        st.selectTab(tabsOf(st).indexOf(MenuCategory.GAMES))
+        st.openNetplay(assertIs<Screen.Games>(st.screen.value).entries.single())
+        val sheet = st.netplay!!
+        sheet.onButton(NxButton.A)                                     // Host Game
+        assertIs<NetplayPage.Hosting>(sheet.page.value)
+        platform.at(SAT, 20 * 60)
+        kids.tick(platform.epochMs)
+        val left = sheet.page.value
+        sheet.close()                                                  // a sheet left open would poll for ever on the test's clock
+        assertSame(Screen.KidsHome, st.screen.value)
+        assertNull(left)
+        assertTrue(np.adverts.single().stopped)
     }
 
     @Test fun alreadyLockedAtStartNeverCallsLockNow() = runTest {
