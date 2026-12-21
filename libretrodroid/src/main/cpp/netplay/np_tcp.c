@@ -145,8 +145,14 @@ int np_tcp_accept_from(int listen_fd, int wake_fd, struct in_addr peer, np_tcp_q
 			socklen_t from_len = sizeof(from);
 			memset(&from, 0, sizeof(from));
 			int fd = accept(listen_fd, (struct sockaddr*)&from, &from_len);
-			if (fd < 0)
+			if (fd < 0) {
+				// The listener stays readable after these, so waiting again would spin; anything else is one
+				// connection that went away and the next may work.
+				if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM || errno == EBADF ||
+					errno == EINVAL || errno == ENOTSOCK)
+					return -1;
 				continue;
+			}
 			if (from.sin_family != AF_INET || from.sin_addr.s_addr != peer.s_addr) {
 				char got[INET_ADDRSTRLEN] = "?";
 				inet_ntop(AF_INET, &from.sin_addr, got, sizeof(got));

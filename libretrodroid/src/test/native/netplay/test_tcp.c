@@ -137,6 +137,26 @@ static int case_parse_peer(uint16_t port) {
 	return 0;
 }
 
+static int quit_asks;
+static bool quit_after_many_asks(void) { return ++quit_asks > 50; }
+
+/* A listener that is readable but can never accept (here: not a socket) ends the wait instead of spinning on it. */
+static int case_accept_gives_up_on_a_dead_listener(uint16_t port) {
+	(void)port;
+	int dead[2], wake[2];
+	CHECK(pipe(dead) == 0 && pipe(wake) == 0);
+	CHECK(write(dead[1], "x", 1) == 1);
+	quit_asks = 0;
+	int fd = np_tcp_accept_from(dead[0], wake[0], addr_of("127.0.0.1"), quit_after_many_asks, "test: ");
+	CHECK(fd == -1);
+	CHECK(quit_asks == 1);
+	close(dead[0]);
+	close(dead[1]);
+	close(wake[0]);
+	close(wake[1]);
+	return 0;
+}
+
 static int case_wake_pipe(uint16_t port) {
 	(void)port;
 	np_wake w;
@@ -393,6 +413,7 @@ int main(void) {
 	run_case("wake_pipe", case_wake_pipe);
 	run_case("loopback_send_flush_close", case_loopback_send_flush_close);
 	run_case("accept_refuses_a_wrong_peer_and_wakes", case_accept_refuses_a_wrong_peer_and_wakes);
+	run_case("accept_gives_up_on_a_dead_listener", case_accept_gives_up_on_a_dead_listener);
 	run_case("connect_gives_up_and_wakes", case_connect_gives_up_and_wakes);
 	run_case("start_and_release", case_start_and_release);
 

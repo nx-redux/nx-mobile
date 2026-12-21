@@ -578,8 +578,15 @@ static void* link_thread(void* arg) {
 		// Host: only the wizard's peer (gbalink.c allowed_ip); anyone else is closed and the host keeps listening.
 		int fd = role == NL_ROLE_HOST ? np_tcp_accept_from(listen_fd, wake_fd, peer, quit_locked, "link: ")
 									  : connect_peer(ip, port, wake_fd);
-		if (fd < 0)
+		if (fd < 0) {
+			// The listener failed (a connect that gave up has already ended the session): without this the phase
+			// would stay live with no thread left to move it.
+			pthread_mutex_lock(&nl_mutex);
+			if (!should_quit())
+				end_session(NL_FAILED, NL_REASON_CONNECT, false);
+			pthread_mutex_unlock(&nl_mutex);
 			return NULL;
+		}
 		pthread_mutex_lock(&nl_mutex);
 		if (should_quit()) {
 			pthread_mutex_unlock(&nl_mutex);
