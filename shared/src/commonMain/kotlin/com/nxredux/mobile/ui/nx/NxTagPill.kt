@@ -56,7 +56,7 @@ private const val NX_FONT_LINE = 1.326f
 internal enum class NxTagKind {
     /** A word about a row or a plain name: why a game is on Home, a console's folder, MATCHED, an achievement's points. */
     LABEL,
-    /** A game's badge (Hack, MSU-1) after its name where that name is the selection's, drawn in the accent. */
+    /** A tag after the selection's name where that name is drawn in the accent: a game's badge (Hack, MSU-1), Minimal's selected name's tag. */
     NAME_BADGE,
     /** A game's genre among the words of its info line. */
     GENRE,

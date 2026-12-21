@@ -68,12 +68,13 @@ The rules are in three layers, each adding to the one above:
 - One tag pill everywhere ([NxTagPill]): a word in a full pill after a name or in a line (why a game is on Home, a
   game's badge such as Hack, a genre, an achievement's points, MATCHED). Its kind ([NxTagKind]) picks the colours
   and nothing else ([nxTagColors]):
-  - a badge beside the selection's game name, which is in the accent (Grid name lines, Carousel, Backdrop and
-    Vertical captions, the tablet title): outlined, the word in the accent, the outline the accent at 70%;
+  - a tag beside the selection's name where that name is in the accent (a game's badge on Grid name lines, Carousel,
+    Backdrop and Vertical captions and the tablet title; Minimal's selected name's tag): outlined, the word in the
+    accent, the outline the accent at 70%;
   - a genre in an info line: filled with the ink, a black word, no outline; it fades with a see-through line;
-  - a tag in a row or beside a plain name (List rows, Minimal's names, a panel's header, the top screen's title, a
-    card with no picture, achievement points): outlined, word and outline the ink at 38% ([NxColors.inkDim]); black
-    at 70% on the accent selection pill. Minimal's is never the accent.
+  - a tag in a row or beside a plain name (List rows, Minimal's unselected names, a panel's header, the top screen's
+    title, a card with no picture, achievement points): outlined, word and outline the ink at 38%
+    ([NxColors.inkDim]); black at 70% on the accent selection pill, where the accent cannot show.
 - One tag size on every screen, List rows included ([nxTagSize]): the word 10.4 on a 12.8 line
   ([NX_TAG_TEXT_SP], [NX_TAG_LINE_SP]), padded 6.4 × 1.6 ([NX_TAG_PAD_X], [NX_TAG_PAD_Y]), so 16 tall
   ([NX_TAG_HEIGHT]); a 1 outline; 9.6 after the name ([NX_TAG_GAP]). Pinned: the system font size does not move it.
@@ -234,7 +235,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
   its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). A pinned game's row shows its
   badge (Hack, MSU-1) when it has one. Every shelf has a Show / Hide in Layouts → Home, Pick up again too.
 - Minimal's names carry the same tags as List's, the same tag pill after the name, centred on the name's x-height;
-  the selected name's tag stays in the ink at 38% (Minimal has no selection pill) and does not grow with the name.
+  the selected name's tag is in the accent as the name is, crossing over with it as the selection moves (grey while
+  Home's tools strip holds the selection), and does not grow with the name.
   A game list's Minimal names carry the game's badge the same way, as its List rows do (1.2).
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
