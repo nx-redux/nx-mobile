@@ -233,10 +233,13 @@ Every text the pad scrolls now uses one piece (`rememberStepScroll`, `Modifier.n
 72 dp step (the in-game message page stepped 66, the Details panel 60). Dialogs scroll by themselves, so every long
 dialog text is read with UP / DOWN and says Scroll; the RetroAchievements Profile, an achievement's details (page,
 Details panel, in game) and the Netplay panel's Join anyway and error texts gained pad scrolling; the App Drawer grid
-and Game Tracker's pick lists gained the fade. Controllers are host-tested; nothing was run on a device.
+and Game Tracker's pick lists gained the fade. Controllers are host-tested. Checked 2026-12-21 with About's Update to
+dialog and long notes (a local feed): on the nx_333 emulator UP / DOWN step the text with both fades; on the Nova
+(controller) the Scroll word shows beside the buttons and DOWN steps. The App Drawer on nx_333 fades at the bottom and
+keeps the selected row clear.
 
-- [ ] A long dialog on a short screen (nx_333, or a phone on its side): the update dialog with long notes, About's
-      Update to confirm, and an error with a long text. With a pad: a third word Scroll beside the buttons, UP / DOWN
+- [ ] A long dialog on a short screen (nx_333, or a phone on its side): the main menu's update dialog with long notes
+      and an error with a long text. With a pad: a third word Scroll beside the buttons, UP / DOWN
       move the text 72 dp a press, a held key keeps moving, a tap on Scroll steps down and returns to the top from the
       end; LEFT / RIGHT still move the light, A and B still answer. A short dialog shows no Scroll word.
 - [ ] Two dialogs up (a Problem over a confirm): UP / DOWN move the front one only.
