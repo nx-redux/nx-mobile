@@ -498,6 +498,36 @@ ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run bet
 - [ ] USB cable: an ordinary host and join keeps the cable up in the game; B pressed as the link connects, then a
       relink.
 
+## One pill list core, one keep-in-view, two pills that glide (chore/ui-pill-list-core): checks owed
+
+`NxList` and List Home's list share one core (the glide, the pill, each row's selected and lit state, the tap, the
+label), and the four effects that keep a selection in view are one. Nothing of those should look or behave differently.
+Meant to be seen: the value picker's pill and the widget picker's app-row pill now glide between rows (150 ms) where
+they jumped. Not run on a device.
+
+- [ ] Nova, perf build: `tools/device-tests/ui_bench.py` over the six game-list layouts against main: no more janky
+      frames, no slower frame times on a held step.
+- [ ] List Home by eye against `reference-screens/`: the 36 dp pitch, the pill's size and start, the tag right after
+      the name, the top and bottom fades; a held step, a wrap (last to first and back), R1 / L1 pages, a tap on another
+      row and on the lit one, a long press; focus on the strip above (no pill, no lit row) and back.
+- [ ] A long game list, a tool list, the folder picker (grey pill, a selection on the buttons under the rows), a
+      context menu and the in-game menu (word lists, no pill), the art panel's list, the play-time list: the pill, a
+      held step, a wrap, a far jump, a fling coming to rest on a row, a long selected name scrolling, the muted
+      secondary text, tags and chevrons.
+- [ ] Keep in view: an options page (Emulator Settings in a game list's Options) rests on whole rows a row clear of the
+      fade; Settings value pages and Game Settings keep the selection clear of both fades and show a footer picture;
+      the game panel's list; the achievements list; a page opened deep in a list starts on its row with no travel.
+- [ ] The app drawer and the Android games picker: a step scrolls just far enough, animated; a wrap goes at once; the
+      first and last rows stop at the list's ends, the others clear of the fade.
+- [ ] The value picker (Settings, Game Settings, the in-game menu, the Widgets page's menu): the pill glides one row
+      per step and enters from one row off on a wrap or a jump past the seven rows; the words on it are dark only
+      while it covers them; the dot of the value set; a long list keeps the cursor a row clear of the fade; touch
+      scroll and tap as before.
+- [ ] Add widget: the pill glides between app rows and stretches to each name; opening an app keeps it on its row; down
+      into the card it is gone and a widget is ringed, back up it is on the row at once; a tap on a row past the open
+      card: the pill never shows over or beside the card; a wrap; the list scrolling under it.
+- [ ] Re-record the baseline profile (the list code moved between classes, so its old entries no longer match).
+
 ## Dead code removed (chore/dead-code): checks owed
 
 Code no caller reached is gone: unused tile, list, tab-row and detail-page options in the menu, the built-in shader's
