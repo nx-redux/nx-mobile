@@ -10,11 +10,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +39,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -200,20 +200,21 @@ fun NxNotifications(
 }
 
 /**
- * A toast's button ([NxNotifications]): a pill, its [word] at the notices' [size]; the [primary] one (the left, Close)
- * filled with the accent, the other outlined. A tap calls [onTap].
+ * A toast's button ([NxNotifications]): a pill ([NxPillButton]) no taller than its [word] at the notices' [size], so a
+ * toast covers no more of the game for it; the [primary] one (the left, Close) filled with the accent, the other
+ * outlined. A tap calls [onTap].
  */
 @Composable
 private fun NoticeButton(word: String, size: androidx.compose.ui.unit.TextUnit, primary: Boolean = false, onTap: () -> Unit) {
     val colors = LocalNxColors.current
-    val ground = if (primary) Modifier.background(colors.accent, NotificationShape)
-    else Modifier.border(1.dp, colors.listText.copy(alpha = 0.5f), NotificationShape)   // role: the button's edge
-    Text(
-        word, color = if (primary) colors.onAccent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-        fontSize = size, maxLines = 1,
-        modifier = Modifier.clip(NotificationShape).nxPress(onTap).then(ground).padding(horizontal = 12.dp, vertical = 5.dp),
+    NxPillButton(
+        word, if (primary) NxPillWeight.MAIN else NxPillWeight.SECOND, minHeight = 0.dp, padding = NoticeButtonPad, textSize = size,
+        ring = BorderStroke(1.dp, colors.listText.copy(alpha = 0.5f)),   // role: the button's edge
+        onClick = onTap,
     )
 }
+
+private val NoticeButtonPad = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
 
 /** The word on a toast's Close button. */
 private const val NOTICE_CLOSE = "Close"
