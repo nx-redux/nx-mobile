@@ -40,14 +40,6 @@ struct PresetPass {
     float scaleX, scaleY;
     unsigned frameCountMod;
     std::string alias;
-
-    // Written out: defaulted comparisons need C++20 and the fork builds as C++17.
-    bool operator==(const PresetPass& o) const {
-        return source == o.source && filterLinear == o.filterLinear && wrap == o.wrap &&
-            scaleTypeX == o.scaleTypeX && scaleTypeY == o.scaleTypeY && scaleX == o.scaleX &&
-            scaleY == o.scaleY && frameCountMod == o.frameCountMod && alias == o.alias;
-    }
-    bool operator!=(const PresetPass& o) const { return !(*this == o); }
 };
 
 struct PresetLut {
@@ -57,12 +49,6 @@ struct PresetLut {
     bool linear;
     int wrap;                        // as PresetPass, plus 3 border (slang only)
     bool mipmap = false;             // slang only
-
-    bool operator==(const PresetLut& o) const {
-        return id == o.id && width == o.width && height == o.height && rgba == o.rgba &&
-            linear == o.linear && wrap == o.wrap && mipmap == o.mipmap;
-    }
-    bool operator!=(const PresetLut& o) const { return !(*this == o); }
 };
 
 // One pass of a RetroArch slang preset, already translated to GLSL ES (slangtranslate.h).
@@ -76,13 +62,6 @@ struct SlangPass {
     std::string alias;
     std::string format;              // the framebuffer format by its slang name, e.g. R8G8B8A8_UNORM
     bool mipmapInput;
-
-    bool operator==(const SlangPass& o) const {
-        return program == o.program && filterLinear == o.filterLinear && wrap == o.wrap &&
-            scaleTypeX == o.scaleTypeX && scaleTypeY == o.scaleTypeY && scaleX == o.scaleX && scaleY == o.scaleY &&
-            frameCountMod == o.frameCountMod && alias == o.alias && format == o.format && mipmapInput == o.mipmapInput;
-    }
-    bool operator!=(const SlangPass& o) const { return !(*this == o); }
 };
 
 // A preset of either format: legacy GLSL in passes, or slang in slangPasses (then passes is empty).
@@ -93,12 +72,6 @@ struct PresetChain {
     std::unordered_map<std::string, float> params;
 
     bool isSlang() const { return !slangPasses.empty(); }
-
-    // Used by Video to skip a rebuild.
-    bool operator==(const PresetChain& o) const {
-        return passes == o.passes && slangPasses == o.slangPasses && luts == o.luts && params == o.params;
-    }
-    bool operator!=(const PresetChain& o) const { return !(*this == o); }
 };
 
 // What Video draws a preset with, whichever its format.
