@@ -421,7 +421,7 @@ internal fun NxSegments(
     LaunchedEffect(glide, selected) { glide.moveTo(selected) }
     val pillInk = if (modal) colors.inkFaint else colors.accent
     Row(
-        modifier.clip(shape).then(if (modal) Modifier.background(colors.modalCard) else Modifier.border(1.dp, colors.inkRing, shape))
+        modifier.clip(shape).then(if (modal) Modifier.background(colors.modalCard) else Modifier.nxButtonRing(colors, shape))
             .padding(if (modal) 4.dp else 2.dp)
             // One pill behind the segments, so it can sit between two of them.
             .drawBehind {
