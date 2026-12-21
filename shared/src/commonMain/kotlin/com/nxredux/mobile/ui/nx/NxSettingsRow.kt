@@ -105,6 +105,12 @@ data class NxSettingRow(
      * a list of things picked one by one (Kids Mode's Allowed apps), where the whole row is the target.
      */
     val tapActs: Boolean = false,
+    /** Its values are on a list page of its own (the in-game shader picker): drawn and pressed as a picker row whatever its [choices]. */
+    val opensList: Boolean = false,
+    /** The value as the row words it when that says more than its choice's label (the in-game menu's "Auto · 2x now"). */
+    val shown: String? = null,
+    /** An action as its word alone, on the accent pill while selected ([ActionWordRow]): the in-game options' Reset and Save rows. */
+    val word: Boolean = false,
 ) : NxDescribedRow
 
 /** What A does on a row with a pad ([padA]). */
@@ -142,6 +148,7 @@ val NxSettingRow.valueHints: List<Hint> get() = listOfNotNull(padAHint)
 val NX_EDIT_HINTS: List<Hint> = listOf(Hint(NxButton.LEFT, "Change"), Hint(NxButton.B, "Done"))
 
 val NxSettingRow.control: NxSettingControl get() = when {
+    opensList -> NxSettingControl.PICKER
     swatches != null && choices.size >= 2 -> NxSettingControl.SWATCHES
     segmented && choices.size >= 2 -> NxSettingControl.SEGMENTED
     else -> nxSettingControl(choices)
@@ -278,7 +285,9 @@ fun NxSettingsPage(
  * scrolls smoothly under edge fades, the selection kept a row clear of them. One tap, never two ([nxSettingRowTap]): a
  * control (switch, segment, picker value, button) acts at once and focuses its row; a tap on a row's own area focuses a
  * row that has a control, and opens (A) any other (a `›` page, an action). A long press anywhere on a row shows its
- * description ([NxSettingEvent.Info]). Group labels, spacers and paragraphs take none.
+ * description ([NxSettingEvent.Info]). Group labels, spacers and paragraphs take none. [rowHeight], [topPad] and
+ * [rowTap] are for the in-game options, which fit a paused game's page: its own pitch, its own room above the rows,
+ * and its own tap on a row's area (given the row and whether it is selected) in place of [nxSettingRowTap].
  */
 @Composable
 fun NxSettingsList(
@@ -289,10 +298,12 @@ fun NxSettingsList(
     preview: Boolean = false,
     footer: NxListFooter? = null,
     listState: LazyListState = rememberLazyListState(),
+    rowHeight: Dp = NxListPitch,
+    topPad: Dp = 4.dp,
+    rowTap: ((Int, Boolean) -> Unit)? = null,
 ) {
-    val itemHeight = NxListPitch
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
-        val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = topPad), contentAlignment = Alignment.TopCenter) {
+        val sizes = nxTouchRowSizes(rowHeight, maxWidth, SETTING_DESC_OF_LABEL)
         // A forced segmented row too wide for even its own line here: a picker instead.
         val rows = remember(given, sizes.segmentsFitLine) { given.map { it.fittedTo(sizes.segmentsFitLine) } }
         // Rows (a touch row's description one or two lines, a paragraph) are as tall as they lay out: the list is as tall
@@ -357,7 +368,7 @@ fun NxSettingsList(
                 Box(Modifier.padding(start = outStart, end = outEnd)) {
                     NxSettingTouchRow(
                         row, selected, sizes, index = i,
-                        onTap = { nxSettingRowTap(row, i, onSelect, onOpen) },
+                        onTap = { if (rowTap != null) rowTap(i, selected) else nxSettingRowTap(row, i, onSelect, onOpen) },
                         onEvent = if (preview) null else onEvent,
                         onButton = { nxTap(i, selected = false, opens = true, onSelect, onOpen) },
                         onTruncated = { info, t -> if (selected) onTruncated(info, t) },
@@ -474,13 +485,8 @@ private fun NxSettingTouchRow(
         }
         return
     }
-    if (row.paragraph) {
-        Text(
-            row.label, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = sizes.desc, lineHeight = sizes.descLine,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
-        )
-        return
-    }
+    if (row.paragraph) return NxSettingParagraph(row.label, sizes.desc)
+    if (row.word) return ActionWordRow(row.label, selected, onTap)
     val choose: ((Int) -> Unit)? = if (row.enabled) onEvent?.let { e -> { k: Int -> e(NxSettingEvent.Choose(index, k)) } } else null
     val info = onEvent?.let { e -> { e(NxSettingEvent.Info(index)) } }
     // A long press opens the help only where the help circle would show (the line cut off, or a fuller text behind
@@ -530,6 +536,18 @@ private fun NxSettingTouchRow(
     }
 }
 
+/**
+ * Plain text across a list's width (a paragraph row, a page's intro above its rows): the hint colour in MiSans Regular
+ * ([LocalNxFontWeights]) at a description's [size], wrapping, on the rows' text edge.
+ */
+@Composable
+internal fun NxSettingParagraph(text: String, size: TextUnit) {
+    Text(
+        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = size, lineHeight = size * 1.25f,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
+    )
+}
+
 /** Interactive option control (switch, segments, picker, or plain value) shared by Settings and in-game Options rows. */
 @Composable
 internal fun NxOptionControl(
@@ -560,7 +578,7 @@ private fun SettingControlView(
     onButton: (() -> Unit)?, onLongPress: (() -> Unit)?,
 ) {
     val colors = LocalNxColors.current
-    val current = row.choices.getOrNull(row.index) ?: row.value
+    val current = row.shown ?: row.choices.getOrNull(row.index) ?: row.value
     when {
         row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
             NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), sizes.value, enabled = true, choose, openPicker, onLongPress)
