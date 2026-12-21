@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -167,10 +166,7 @@ fun NxRichList(
                 val selected = i == selectedIndex
                 Box(
                     Modifier.fillMaxWidth().height(rowHeight)
-                        .combinedClickable(
-                            onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
-                            onLongClick = onLongPress?.let { lp -> { lp(i) } },
-                        ),
+                        .nxPlainTap(onLongPress?.let { lp -> { lp(i) } }) { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Row(

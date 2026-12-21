@@ -9,7 +9,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -212,10 +211,7 @@ private fun NxListRow(
 ) {
     Box(
         Modifier.fillMaxWidth().height(style.rowHeight)
-            .combinedClickable(
-                onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
-                onLongClick = onLongPress?.let { lp -> { lp(i) } },
-            )
+            .nxPlainTap(onLongPress?.let { lp -> { lp(i) } }) { nxTap(i, selected, tapOpens(i), onSelect, onOpen) }
             .padding(end = endPad),   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
         contentAlignment = Alignment.CenterStart,
     ) {
