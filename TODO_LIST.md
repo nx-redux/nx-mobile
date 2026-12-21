@@ -111,6 +111,9 @@ no Toggle Turbo X / Y.
 Code moved, nothing should act differently: cheats and patches, the dialogs, the in-game notices, RetroAchievements,
 the Adjust buttons editor, Kids Mode, the 3DS layout sync and local wireless with Download Play left `GameActivity`
 for classes of their own, called from the same places. Built and unit-tested only; nothing run on a device.
+On the Nova (2026-12-21): thirteen consoles launch, draw and quit on the shrunk perf build (NES, FDS, GBA, PS1,
+Dreamcast, DS, N64, GameCube, PS2, 3DS, Wii, PSP, Wii U); the in-game menu's tabs, a confirm dialog and a clean quit
+work on a NES game.
 
 - [ ] Launch sweep (`tools/device-tests/launch_sweep.sh`, perf build) over the nine consoles: each game starts, the
       in-game menu opens and closes, Save & Quit and a resume work.
