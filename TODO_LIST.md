@@ -50,15 +50,16 @@ scan checks a disc playlist's name is still free right before writing. Unit-test
 The pad skin's pack is read off the main thread from the start of a launch (not at all with a controller), a game keeps
 only the skin pictures its layout draws, a multi-player game asks once per controller whether it is one, a Vulkan core's
 fast forward draws only the last frame of a step, a GLSL preset on two screens keeps its framebuffers, and smaller
-ones. Unit-tested where a fake can count; nothing measured or run on a device.
+ones. Unit-tested where a fake can count. On the Nova (2026-12-21, perf build, built-in controller): a NES or GBA
+game's screen shows in 99-121 ms, from 235-252 ms; fast forward on a GameCube game keeps whole pictures, stays
+steady when turned off and quits cleanly.
 
-- [ ] Nova, perf build: time to the first frame of a game with the on-screen pad, before and after (the main thread
-      no longer parses `skin.json`); with a controller attached the launch is no slower than with Pad skin off. Unplug the controller
-      mid-game: the pad appears (the pack is read then, once).
+- [ ] A phone with the on-screen pad, perf build: time to the first frame of a game, before and after (the parse
+      starts off the main thread). Unplug a controller mid-game: the pad appears (the pack is read then, once).
 - [ ] Fold: rotate, unfold and fold a game under a skin a few times: no flash or missing board on any turn, each turn
       no slower than it was the first time; the `:game` process's memory stays at one board plus the parts.
-- [ ] Fast forward on Vulkan cores (Dolphin, a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
-      flicker, no black frame), the speed reached is higher than before, a screenshot and a save state's thumbnail
+- [ ] Fast forward on the other Vulkan cores (a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
+      flicker, no black frame); on any of them the speed reached is higher than before, a screenshot and a save state's thumbnail
       taken while fast forwarding show the game; with a second display its picture keeps up. A 30 fps game on Dolphin
       at normal speed still shows no flicker. A slang preset with feedback or an interlace pass looks right during
       fast forward (it now advances once per shown frame, as on a software core).
