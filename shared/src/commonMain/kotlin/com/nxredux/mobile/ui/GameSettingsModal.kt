@@ -8,7 +8,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,11 +40,8 @@ internal fun GameSettingsModal(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onClose: () -> Unit,
     onSetting: (NxSettingEvent) -> Unit = {}, onTruncated: (String, Boolean) -> Unit = { _, _ -> },
 ) {
-    var last by remember { mutableStateOf(screen) }
     var lastSelected by remember { mutableIntStateOf(0) }
-    if (screen != null) last = screen
-    SlidePanel(visible = screen != null, onDismiss = onClose) {
-        val current = screen ?: last ?: return@SlidePanel
+    SlidePanel(screen, onDismiss = onClose) { current ->
         val selected = if (screen != null) selection.value.index.also { lastSelected = it } else lastSelected
         val edit by rowEdit.collectAsState()
         val editing = if (screen != null) rowEditIndex(screen, edit, selected) else -1

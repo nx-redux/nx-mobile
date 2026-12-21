@@ -31,15 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -225,16 +221,7 @@ private const val TITLE_SEPARATOR = " | "
 
 /** While [scroll] has more on a side, that edge of the viewport fades the content out over [NX_SCROLL_FADE]. */
 private fun Modifier.nxScrollEdgeFade(scroll: ScrollState): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val fade = NX_SCROLL_FADE.toPx().coerceAtMost(size.width / 2)
-        val left = nxFadeBrushX(edge = 0f, inner = fade)
-        val right = nxFadeBrushX(edge = size.width, inner = size.width - fade)
-        onDrawWithContent {
-            drawContent()
-            if (scroll.value > 0) drawRect(left, blendMode = BlendMode.DstIn)
-            if (scroll.value < scroll.maxValue) drawRect(right, blendMode = BlendMode.DstIn)
-        }
-    }
+    nxEdgeFades(vertical = false, start = { scroll.value > 0 }, end = { scroll.value < scroll.maxValue })
 
 /** The focused tab's pill reaches this far past its word on each side, and above and below it. */
 private val TAB_PLATE_X = 10.dp

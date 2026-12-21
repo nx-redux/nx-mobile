@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,26 +10,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
 import com.nxredux.mobile.ui.nx.FooterMode
@@ -41,13 +31,13 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.NX_SCROLL_HINT
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxModalActionRow
-import com.nxredux.mobile.ui.nx.NxModalControlHeight
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxRow
+import com.nxredux.mobile.ui.nx.NxSegments
+import com.nxredux.mobile.ui.nx.NxSegmentsLook
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
@@ -61,12 +51,9 @@ import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxStepScroll
-import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.rememberStepScroll
 import kotlinx.coroutines.flow.Flow
-
-private val NETPLAY_HOST_ROW = 34.dp
-private val NETPLAY_HOST_WORD_SIZE = 20.sp
+import com.nxredux.mobile.ui.nx.SlidePanelWordList
 
 private fun connectionLabel(link: NetplayLink?): String = when (link) {
     NetplayLink.USB -> NetplayText.USB_CABLE
@@ -85,8 +72,6 @@ fun NetplaySheet(
     onConnection: (NetplayLink) -> Unit = {}, onEmulator: (Int) -> Unit = {},
     scrollSteps: Flow<Int>? = null,
 ) {
-    var last by remember { mutableStateOf(page) }
-    if (page != null) last = page
     val onDismiss: () -> Unit = {
         when (page) {
             is NetplayPage.Hosting, is NetplayPage.Progress -> Unit
@@ -95,17 +80,15 @@ fun NetplaySheet(
             null -> Unit
         }
     }
-    SlidePanel(visible = page != null, onDismiss = onDismiss) {
-        last?.let { p ->
-            NetplayDrawerBody(
-                p,
-                onButton = { if (page != null) onButton(it) },
-                onSelect = { if (page != null) onSelect(it) },
-                onConnection = { if (page != null) onConnection(it) },
-                onEmulator = { if (page != null) onEmulator(it) },
-                scrollSteps = scrollSteps,
-            )
-        }
+    SlidePanel(page, onDismiss) { p ->
+        NetplayDrawerBody(
+            p,
+            onButton = { if (page != null) onButton(it) },
+            onSelect = { if (page != null) onSelect(it) },
+            onConnection = { if (page != null) onConnection(it) },
+            onEmulator = { if (page != null) onEmulator(it) },
+            scrollSteps = scrollSteps,
+        )
     }
 }
 
@@ -195,20 +178,11 @@ private fun ColumnScope.NetplayDrawerBody(
                         Text(page.empty, color = colors.hint, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
                     }
                 } else {
-                    val listState = rememberLazyListState()
                     Box(Modifier.weight(1f).fillMaxWidth().then(contentInset).padding(top = 10.dp)) {
-                        NxList(
+                        SlidePanelWordList(
                             page.hosts.map { NxRow("${it.game} (${it.ip})") }, page.selected,
                             onSelect = onSelect, onOpen = { i -> onSelect(i); onButton(NxButton.A) },
                             modifier = Modifier.fillMaxSize(),
-                            listState = listState,
-                            rowHeightOverride = NETPLAY_HOST_ROW,
-                            pillPaddingOverride = 0.dp,
-                            endPadOverride = 0.dp,
-                            textSizeOverride = NETPLAY_HOST_WORD_SIZE.pinned(),
-                            restInk = colors.inkDim,
-                            wordInk = colors.accent,
-                            scrollFade = true,
                         )
                     }
                 }
@@ -257,39 +231,16 @@ private fun ColumnScope.NetplayDrawerBody(
 private fun sheetScrollWord(scroll: StepScroll, steps: Flow<Int>?): List<String> =
     if (steps != null && LocalFooterMode.current == FooterMode.HINTS && scroll.canScroll) listOf(NX_SCROLL_HINT.label) else emptyList()
 
-/** A tab track's corners, and its plate's inside the track's 4 dp. */
-private val SheetTrackCorner = 12.dp
-private val SheetPlateCorner = 8.dp
-
 /**
- * One choice of a few, as a segmented control under its [caption]: a raised track ([modalCard] over the drawer's
- * [modalPanel]), the picked one ([picked]) highlighted in [inkFaint]. [ring]: the pad is on it (LEFT / RIGHT move).
+ * One choice of a few, as a segmented control under its [caption] ([NxSegments] in its modal look: a raised track, the
+ * picked one ([picked]) on the ink's pill). [ring]: the pad is on it (LEFT / RIGHT move).
  */
 @Composable
 private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: Boolean, onPick: (Int) -> Unit) {
     val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val plate = RoundedCornerShape(SheetPlateCorner)
-    Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = font, fontSize = nxModalSmall())
+    Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall())
     Spacer(Modifier.height(4.dp))
-    Row(
-        Modifier.fillMaxWidth().nxPadRing(ring, SheetTrackCorner).background(colors.modalCard, RoundedCornerShape(SheetTrackCorner)).padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        labels.forEachIndexed { i, label ->
-            val on = i == picked
-            Box(
-                Modifier.weight(1f).heightIn(min = NxModalControlHeight - 8.dp).clip(plate)
-                    .then(if (on) Modifier.background(colors.inkFaint, plate) else Modifier).clickable { onPick(i) }.padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, color = if (on) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    NxSegments(labels, picked, nxModalButton(), id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
 }
 
 /** A line about the pick above it, in its own faint box. */

@@ -301,6 +301,41 @@ fixes: the Layout panel's ground now takes the travelling height, and the press 
 - [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
       fade there is fine).
 
+## Menu state split into controllers (refactor/app-state): checks owed
+
+The menu's state holder was one 5,761-line class; the Layout panel, the searches, the lists' pad moves, the update
+dialogs, the first-launch tips and the Download Play question, Settings' pad, first setup's home pick and the scraper's
+view of the library are now in classes of their own, and its collectors start at the end of its construction. Code
+moved only, with one change on purpose: one list now says which dialog is open, so a first-launch tip and "Keep
+Download Play?" no longer show under a page's message dialog. Unit-tested only.
+On the Nova (2026-12-21, debug build, pad): two cold starts land on Home built in full; R1 between tabs, list moves,
+SELECT + RIGHT / LEFT stepping the layout with its notice, START's search and B, A launching a game from the list
+and the quit returning to the same row.
+
+- [ ] Cold start of the app, twice, and once from a phone home-screen game shortcut: the menu comes up, no crash at
+      start (the collectors now start last), Continue and the stats strip fill, the top screen follows the highlight.
+- [ ] Layout panel on Home, Consoles and a game list: open by the icon, d-pad through Layout, Orientation, Art and
+      Backdrop, A picks, B closes; SELECT + Left / Right steps the layout with its notice, and does nothing under a
+      dialog, a prompt or the Details panel.
+- [ ] START on the main menu: the prompt opens on the last search, A searches, B on the results lands on the tab and
+      row it was typed on. START in a game list: searches that list, a second query searches it again, B returns to
+      the game highlighted in the results.
+- [ ] Pad moves: a Grid by tiles and past its ends to the next tab, a Carousel row and a vertical stack, LEFT / RIGHT
+      paging a List, L1 / R1 and L2 / R2 by letter, a held key stopping at the ends.
+- [ ] Settings with a pad: UP / DOWN past the group labels, LEFT / RIGHT on a value, X for a row's info and for None on
+      a Shortcuts bind row, Player name's prompt, Reset's confirm, removing an extra ROM folder's confirm.
+- [ ] Update available popup over the main menu (A Update, B Not now, not answered by a press already on its way);
+      About's update row: Check, Update to with its confirm, the percent while it downloads, Ready to install.
+- [ ] First-launch tips on a fresh install: the main menu's, then a game list's, Got it and Don't show again. An empty
+      DS or 3DS console asks "Keep Download Play?" once; Hide leaves the list and removes the console.
+- [ ] A dialog over the menu (Android games question, a tip, the update popup, a Problem): A and B answer it, Back
+      dismisses it, nothing under it reacts; with two screens, a tap on the top screen's shelf starts nothing.
+- [ ] First setup on a fresh install with All files access: Permissions, the home pick's storage rows (a storage takes
+      its NXRedux folder; the last row opens the picker), B back through the steps; and without the access, the media
+      home taken with its note on the next page.
+- [ ] Artwork: Fetch art and Change art on a ROM game, on an Android game and on a game in an extra ROM folder; Fetch
+      by console's counts; the adb art hooks (`tools/device-tests`, the art ones) still answer.
+
 ## Native safety fixes (fix/native-safety): checks owed
 
 A refused core framebuffer no longer leaves a null one; game size reports from a core's own thread are read under a
@@ -357,6 +392,46 @@ keeps the selected row clear.
 - [ ] Game Tracker, MENU on a game, Merge into with more than 8 other games: the list fades at its cut edge and the
       highlight stays clear of it; a list of 8 or fewer looks as before.
 
+## In-game menu model split into parts (refactor/in-game-menu-model): checks owed
+
+Code moved, nothing should act differently: the menu's types, the session's flags with the root page, the app
+settings and shader pages, the core's options, Shortcuts / Turbo / Button Mapping and the game panel left
+`InGameMenuModel` for files of their own; the model keeps the page stack, the keys and the functions the game screen
+calls. Two repeats went with it: one helper rebuilds the open pages, and one place tells the option rows' kinds apart
+for LEFT / RIGHT and for a tap. Built and unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, a NES game, pad): Screen Sharpness changes only after A and steps in the live
+adjust strip, Fast Forward Audio flips on A, the Controls page lists its rows, B backs out page by page and the game
+resumes.
+
+- [ ] Root page: Continue, Save / Load (LEFT / RIGHT step the slot at once, the card follows), Reset (asks; Cancel and
+      B come back), Options (the preview beside it, RIGHT and A open it), Quit (A saves and quits, X quits without, a
+      tap asks); MENU and B close. A multi-disc game: LEFT / RIGHT on Disc swap at once, A shows its text.
+- [ ] Tabs: L1 / R1 and the tab row step Menu, Achievements, Cheats, Patches, Players; UP from Continue reaches the tab
+      row; B comes back to the Menu tab's words. Cheats and patches toggle with A and a tap; a patch that waits for a
+      reset shows Reset game and it asks.
+- [ ] Achievements tab: A opens one, UP / DOWN scroll it, X mutes, B back on its row, Y Locked only keeps the row.
+- [ ] Players tab, two pads: LEFT / RIGHT do nothing until A; then they step the pad, A or B stop, UP / DOWN hold.
+- [ ] An options page with each kind of row, on Display and Controls: a switch (A flips), segments (A, then LEFT /
+      RIGHT, A or B stop; a tap sets at once), a picker (A opens, UP / DOWN, A picks), a visual row (A opens the strip,
+      LEFT / RIGHT change the picture, UP / DOWN go to the next visual row, B back), a dimmed row (nothing), X on a
+      long description. B goes back one level each time, LEFT too where the menu is split.
+- [ ] Shaders: the Shader row opens the picker, a folder opens its level, a preset is used and its strip steps through
+      that level; Shader Parameters rows adjust; Reset Parameters says so. With no shader, no Parameters row.
+- [ ] Emulator: the page opens after a moment, a category opens, a value changes (A first), an option that hides
+      others keeps the highlight on its row.
+- [ ] Shortcuts and Turbo: A waits for a press and binds it (SELECT / START and the console's hotkeys refused with
+      the reason), X sets None, Y goes back to the default, a touch button row steps after A; a turbo value steps
+      after A and Y gives it back. With no controller the bind rows are gone and the intro text shows.
+- [ ] Button Mapping: A waits for a key, a key the console keeps is refused, Back cancels, Reset to default.
+- [ ] Save Changes: Save for console, Save for game and Restore defaults each come back to Options; after Restore
+      defaults the Shortcuts, Turbo and Button Mapping pages show the defaults.
+- [ ] Session roots: a Wi-Fi netplay match (Continue / Leave only, no tabs), a Cable Link match and after it ends, DS
+      local wireless on (Continue / Disconnect with the count / Quit) and off again, a Download Play client, Kids Mode
+      for a kid (no Options).
+- [ ] Two screens (Nova with the second display): the panel's All options opens Options, its Shader row opens the
+      picker alone and B on its top level closes the menu, its Reset tile asks and Cancel resumes the game; in the
+      panel a visual row changes in place with no strip.
+
 ## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
 
 Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
@@ -366,6 +441,55 @@ Kids Mode included (the tab is hidden there, so only one APPS shows).
 - [ ] Docs (nx-redux-docs): every "Tools" in the pages, the screenshots and Layouts pictures that show TOOLS or All
       Apps, the landing page; release note.
 - [ ] Code comments that still say "Tools tab": swept only where they held a "Tools → …" path.
+
+## One settings list, modal frame, edge fade and segmented control (chore/ui-settings-list): checks owed
+
+The in-game options draw through Settings' list, the value picker stands in NxModal's frame, the stack, Carousel and
+tab row fades are one dithered mask, Netplay's tabs are NxSegments, and the drawers share their scaffolding. Built and
+unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, pad): the in-game Display, Gameplay, Controls and Emulator pages draw through
+the Settings list (a segment steps only after A, a switch flips on A); the Netplay sheet's Connection tabs are full
+pills; the Layout panel opens as before.
+
+- [ ] In game, Menu, Options and each page under it (Display, Controls, Shortcuts, Turbo, Button Mapping, Shaders and
+      its Parameters, a core category): descriptions are a step larger than before (0.9 of the name, as Settings) and
+      still two lines at most; a switch, a segmented row, a "Value ›" picker row, a value-only row and a `›` submenu
+      look as before; Reset Parameters and the Save Changes rows are still words on the accent pill.
+- [ ] Same pages by touch: a tap on a switch row flips it, on a picker row opens the picker, on a segmented row only
+      selects it, on a visual row (Scaling, a shader parameter) enters adjust, on a submenu opens it. New: a long press
+      on a row whose description is cut off or has a longer text opens its help note; on any other row it acts as the tap.
+- [ ] Same pages with a pad: A, LEFT / RIGHT after A, the `<` `>` arrows round the control and the secondary plate while
+      editing; the selection stays clear of the fades down a long page (a core's options) and back up.
+- [ ] Shortcuts with no controller connected: the intro text sits above the rows, in the larger description size, and
+      does not scroll with them. A dimmed segmented row (a locked Button Mapping key) shows its value as text on the right.
+- [ ] Shaders: the Shader row is a "preset ›" picker row and opens the shader picker; a preset in the picker has no `›`,
+      a folder has one. 3D Resolution reads "… · 2x now" while a game runs above its setting.
+- [ ] The in-game menu on a short screen (under a pad skin) and in landscape: the first row sits level with the tab
+      words (or right under the tabs) as before, no extra gap above it.
+- [ ] Value picker in Settings, in game and on Widgets (Edit, tap a widget's menu): opens rising with the scrim,
+      closes with the fade; same panel, card and row sizes as before; a tap outside closes it; a long list scrolls.
+- [ ] A dialog, a text prompt over the NX keyboard and over Android's keyboard, in landscape on a short screen: the
+      panel sits where it did (above the keys, tight under 200 dp), buttons under the card.
+- [ ] Layout panel (the Layout icon): opens a touch slower (180 ms, as every modal) from under the icon.
+- [ ] Carousel and Backdrop stood on end (Vertical) over dark covers: the top and bottom fades show no banding; on the
+      first item there is no top fade, on the last no bottom fade; a caption or count near the body's edge is whole there.
+- [ ] A horizontal Carousel and a Backdrop row's sides, and a left-anchored Carousel with games past either edge: the
+      side fades start inside the screen's margin as before, no banding over art; with few games (none past an edge)
+      the left-anchored row draws as before.
+- [ ] Main menu tab row with more consoles than fit: the words fade at the cut side only; a row that fits looks as before.
+- [ ] A long Settings page and a dialog's long text: the 20 dp scroll fades are unchanged.
+- [ ] Netplay panel, Connection (Wi-Fi / USB / Cable Link) and Emulator tabs: the track and the picked plate are now
+      full pills and the plate glides to a new pick; equal-width segments, the pad's ring a pill round the track,
+      LEFT / RIGHT with a pad and a tap still pick.
+- [ ] Each drawer closing with its content still drawn while it slides out: a game's context menu, Details
+      (RetroAchievements), Change art, Game Settings, Netplay. L1 / R1 glyphs at the end of the context menu's, Details'
+      and Change art's tab rows; Change art's "Looking for pictures…" and Details' "This game has no achievements." lines.
+- [ ] Context menu rows and Netplay's Select host list: the same word list as before (34 dp rows, the selected word in
+      the accent).
+- [ ] An empty page (no ROM folder) and an empty box (Change art with nothing found), touch-only and with a pad: the
+      buttons or hint pills under the text as before.
+- [ ] App Drawer: a shown app's tick badge (the tick is the dialog checkbox's, a hair wider); a dialog's "Don't show this
+      again" tick unchanged.
 
 ## Netplay sheet and Wii U local online fixes (fix/netplay-lifecycle): checks owed
 

@@ -3,33 +3,25 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
-/** An options row's description as a share of its name. */
-private const val DESC_OF_LABEL = 0.72f
-
-/** Row [r]'s segments go under its text: a segmented option whose choices don't fit on its right. */
-private fun NxTouchRowSizes.segmentsBelow(r: MenuRow): Boolean = r is MenuRow.Option && r.control == NxSettingControl.SEGMENTED && !segmentsRight(r.label, r.choices)
-
 /**
- * An options page as touch rows ([OptionTouchRow]): every row its name and description, an option its control on the
- * right. Whole rows from the top, the list scrolling smoothly under them with the edge fades, the selection kept a row
- * clear of them. No description box: an empty page shows its [MenuPage.footer] in the middle; a page with rows shows no
- * footer (no config status line).
+ * An options page as the Settings list's touch rows ([NxSettingsList], each row mapped by [asSettingRow]): every row
+ * its name and description, an option its control on the right. The menu's own, to fit over a paused game: the row
+ * pitch, the room above the rows ([rootListTopPad]), the intro held above the list, and its taps ([optionRowTap]). No
+ * description box: an empty page shows its [MenuPage.footer] in the middle; a page with rows shows no footer (no config
+ * status line).
  */
 @Composable
 internal fun OptionsBody(
@@ -41,50 +33,51 @@ internal fun OptionsBody(
     onInfoTruncated: (String, Boolean) -> Unit,
     modifier: Modifier,
 ) {
-    val colors = LocalNxColors.current
     if (page.rows.isEmpty()) {
         CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxTextSizes.menuInfo, FontWeight.SemiBold, NxTextSizes.menuInfoLine)
         return
     }
-    val listState = rememberLazyListState()
     val tapOpens = LocalNxTapOpens.current
     val editing = LocalMenuEditing.current
     val topPad = if (LocalMenuTabsAbove.current) 0.dp else rootListTopPad(rowHeight)
-    BoxWithConstraints(
-        modifier.fillMaxWidth().padding(start = NxOptionsSidePad, end = NxOptionsSidePad, top = topPad),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        val sizes = nxTouchRowSizes(rowHeight, maxWidth, DESC_OF_LABEL)
-        val count = page.rows.size
-        // Rows differ in height (a bare row, segments under the text): kept clear of the fade, a neighbour whole, in px.
-        NxKeepSelectedInView(listState, page.selected, count, fade = with(LocalDensity.current) { NX_SCROLL_FADE.roundToPx() })
-        Column(Modifier.fillMaxWidth()) {
-            // The page's intro: plain text above the rows, as Settings' paragraphs; never selected or tapped.
-            if (page.intro.isNotEmpty()) Text(
-                page.intro, color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = sizes.desc, lineHeight = sizes.descLine,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
-            )
-            val dimUnselected = page.selected >= 0
-            // The rows as tall as they lay out ([NxTouchRowSizes.height]), the list no taller than them nor the room.
-            LazyColumn(
-                Modifier.fillMaxWidth().weight(1f, fill = false).nxScrollFade(listState),
-                state = listState, flingBehavior = rememberNxRowSnapFling(listState),
-            ) {
-                items(count) { i ->
-                    val row = page.rows[i]
-                    val selected = i == page.selected
-                    val default = { nxTap(i, selected, tapOpens(i), onSelect, onActivate) }
-                    OptionTouchRow(
-                        row, selected, sizes, editing = selected && editing,
-                        dimmed = dimUnselected && !selected,
-                        onTap = optionRowTap(row, i, onSelect, onOption) ?: default,
-                        onOption = { onOption(it) }, index = i,
-                        onTruncated = { info, t -> if (selected) onInfoTruncated(info, t) },
-                    )
-                }
-            }
-        }
+    val rows = remember(page.rows, page.selected, editing) { page.rows.mapIndexed { i, r -> r.asSettingRow(editing = editing && i == page.selected) } }
+    Column(modifier.fillMaxWidth().padding(top = topPad)) {
+        // The page's intro: plain text above the rows, as Settings' paragraphs; never selected, tapped or scrolled.
+        if (page.intro.isNotEmpty()) Box(Modifier.padding(horizontal = NxOptionsSidePad)) { NxSettingParagraph(page.intro, nxDescSize()) }
+        NxSettingsList(
+            rows, page.selected, onSelect, onActivate,
+            onEvent = { onOption(it.asOptionEvent()) },
+            modifier = Modifier.weight(1f, fill = false),
+            onTruncated = onInfoTruncated,
+            rowHeight = rowHeight, topPad = 0.dp,
+            rowTap = { i, selected ->
+                val row = page.rows.getOrNull(i)
+                val own = row?.let { optionRowTap(it, i, onSelect, onOption) }
+                if (own != null) own() else nxTap(i, selected, tapOpens(i), onSelect, onActivate)
+            },
+        )
     }
+}
+
+/**
+ * [this] options row as the Settings list draws it: an option its choices with the value as the menu words it
+ * ([MenuRow.Option.valueLabel]), a submenu a `›` (a shader preset, used by A and not opened, none), an action its word
+ * alone. [editing]: the pad is changing it.
+ */
+internal fun MenuRow.asSettingRow(editing: Boolean = false): NxSettingRow = when (this) {
+    is MenuRow.Option -> NxSettingRow(
+        label, info, detail, choices, index, enabled = enabled, editing = editing, opensList = opensList, shown = valueLabel,
+    )
+    is MenuRow.Submenu -> NxSettingRow(label, info, detail, opens = !usesPreset)
+    is MenuRow.Action -> NxSettingRow(label, info, word = true)
+    is MenuRow.Slot -> NxSettingRow(label, info)
+}
+
+/** A Settings row's touch as the menu's ([InGameMenuModel.optionEvent]). */
+private fun NxSettingEvent.asOptionEvent(): OptionEvent = when (this) {
+    is NxSettingEvent.Choose -> OptionEvent.Choose(row, index)
+    is NxSettingEvent.OpenPicker -> OptionEvent.OpenPicker(row)
+    is NxSettingEvent.Info -> OptionEvent.Info(row)
 }
 
 /**
@@ -92,52 +85,12 @@ internal fun OptionsBody(
  * segmented or value-only row is selected (its segments take their own taps). A visual setting keeps the lists' tap,
  * which enters adjust mode as A does; its control still acts on its own.
  */
-private fun optionRowTap(row: MenuRow, index: Int, onSelect: (Int) -> Unit, onOption: (OptionEvent) -> Unit): (() -> Unit)? {
+internal fun optionRowTap(row: MenuRow, index: Int, onSelect: (Int) -> Unit, onOption: (OptionEvent) -> Unit): (() -> Unit)? {
     if (row !is MenuRow.Option || row.visual || !row.enabled) return null
     return when (row.control) {
         NxSettingControl.SWITCH -> { { onOption(OptionEvent.Choose(index, 1 - row.index.coerceIn(0, 1))) } }
         NxSettingControl.PICKER -> { { onOption(OptionEvent.OpenPicker(index)) } }
         NxSettingControl.SEGMENTED, NxSettingControl.VALUE, NxSettingControl.SWATCHES -> { { onSelect(index) } }
-    }
-}
-
-/**
- * One touch options row ([NxTouchRow]): the name with the info icon when the description is cut off or has a fuller
- * detail ([hasMoreInfo]), the description under it, and on the right the option's control ([NxSettingControl]) or a
- * submenu's `›`; a segmented option's segments that don't fit there sit under the text at its start. An action
- * ([MenuRow.Action]) is its word alone, as setup's buttons ([ActionWordRow]). [onTruncated] hears whether the
- * description fits.
- */
-@Composable
-private fun OptionTouchRow(
-    row: MenuRow, selected: Boolean, sizes: NxTouchRowSizes,
-    onTap: () -> Unit, onOption: (OptionEvent) -> Unit, index: Int,
-    onTruncated: (String, Boolean) -> Unit,
-    editing: Boolean = false,   // the pad is changing it: secondary plate + accent border, `<` `>` round its control ([NxEditArrows])
-    dimmed: Boolean = false,
-) {
-    if (row is MenuRow.Action) return ActionWordRow(row.label, selected, onTap)
-    NxTouchRow(
-        row.label, row.info, row.hasMoreInfo, selected, sizes,
-        onTap = onTap, onInfo = { onOption(OptionEvent.Info(index)) }, onTruncated = onTruncated,
-        enabled = (row as? MenuRow.Option)?.enabled ?: true, editing = editing, dimmed = dimmed,
-        below = if (row is MenuRow.Option && sizes.segmentsBelow(row)) {
-            { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, id = row.label) { onOption(OptionEvent.Choose(index, it)) } } }
-        } else null,
-    ) {
-        when (row) {
-            is MenuRow.Option -> NxEditArrows(editing, sizes.value) {
-                NxOptionControl(
-                    control = row.control, label = row.label, choices = row.choices, index = row.index,
-                    valueLabel = row.valueLabel, valueSize = sizes.value, enabled = row.enabled,
-                    onChoose = { onOption(OptionEvent.Choose(index, it)) },
-                    onOpenPicker = { onOption(OptionEvent.OpenPicker(index)) },
-                )
-            }
-            // A preset in the shader picker is used by A, not opened: only folders carry the `›`.
-            is MenuRow.Submenu -> if (!row.usesPreset) NxValueText("›", sizes.label, LocalNxColors.current.listText)
-            else -> Unit
-        }
     }
 }
 
@@ -149,7 +102,7 @@ private fun OptionTouchRow(
  * pill's height apart.
  */
 @Composable
-private fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {
+internal fun ActionWordRow(label: String, selected: Boolean, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val size = menuWordSize()
     Box(
