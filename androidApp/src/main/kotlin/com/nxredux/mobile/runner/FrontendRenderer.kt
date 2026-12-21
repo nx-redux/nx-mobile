@@ -117,7 +117,7 @@ internal interface FrontendHost : LifecycleOwner {
     /** The core is held (the in-game menu, another app focused): it makes no new frame meanwhile. */
     fun corePaused(): Boolean
     /**
-     * A DS or 3DS game's screens were laid out again: the scale they show ([Nds3dResolution.currentScale],
+     * A [Res3dConsole] game's picture was laid out again: the scale it shows ([Nds3dResolution.currentScale],
      * [N3ds3dResolution.currentScale] / [N3ds3dResolution.regionScale]; null: none placed), the biggest any layout reaches
      * on the displays in use (the console's displayMax), and whether only the game area's size changed since the last
      * layout ([Nds3dArea.isSizeChangeFrom]).
@@ -204,7 +204,7 @@ internal class FrontendRenderer(
         internal set   // the launch sets it (a DS game starts split)
     private var ndsFrameWarned = false                      // the "not 256x384" warning is logged once
     private var wiiuFrameWarned = false                     // the "not the Wii U stack" warning is logged once
-    private var nds3dArea: Nds3dArea? = null                // the game area the DS 3D scale was last reported for
+    private var nds3dArea: Nds3dArea? = null                // the game area the 3D scale was last reported for
     private var nds3dMaxFor: Triple<Float, Float, ScreenClass>? = null   // the area [nds3dMainMax] was worked out for
     private var nds3dMainMax = 1                            // the console's displayMax of that area
     private var n3dsFactor = Res3dConsole.N3DS.defaultCap   // the factor the last 3DS frame read was rendered at (N3ds3dResolution.frameFactor)

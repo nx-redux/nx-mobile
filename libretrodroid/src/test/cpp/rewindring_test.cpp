@@ -2,7 +2,7 @@
 //   out=$(mktemp -d)/rewindring_test && clang++ -std=c++17 -fsanitize=address,undefined \
 //     -Ilibretrodroid/src/main/cpp libretrodroid/src/test/cpp/rewindring_test.cpp \
 //     libretrodroid/src/main/cpp/rewindring.cpp -o "$out" && "$out"
-// Ported from the handheld's tests/test_rewind_ring.c. Entries are read through at().
+// Kept in step with the handheld's tests/test_rewind_ring.c. Entries are read through at().
 #include "rewindring.h"
 
 #include <cstdio>

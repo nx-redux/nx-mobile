@@ -1,4 +1,4 @@
-// Host check for cheatmem.cpp (RetroArch's RAM-patch "handler 1" cheats), ported from nx-redux's
+// Host check for cheatmem.cpp (RetroArch's RAM-patch "handler 1" cheats), kept in step with nx-redux's
 // workspace/all/minarch/tests/test_cheat_mem.c. From the repo root:
 //   d=$(mktemp -d) && clang++ -std=c++17 -fsanitize=address -Ilibretrodroid/src/main/cpp \
 //     libretrodroid/src/test/cpp/cheatmem_test.cpp libretrodroid/src/main/cpp/cheatmem.cpp -o "$d/cheatmem_test" && "$d/cheatmem_test"
@@ -31,7 +31,7 @@ int main(void) {
 	uint8_t a[16], b[16];
 	CheatMem m;
 
-	// 1. 8-bit set (the FBNeo 1941 "inf energy p1" shape)
+	// 8-bit set (the FBNeo 1941 "inf energy p1" shape)
 	{
 		memset(a, 0, sizeof(a));
 		CheatMem_reset(&m);
@@ -41,7 +41,7 @@ int main(void) {
 		CHECK(w == 1 && a[3] == 7, "8-bit set writes the value");
 	}
 
-	// 2. 16-bit little and big endian
+	// 16-bit little and big endian
 	{
 		memset(a, 0, sizeof(a));
 		CheatMem_reset(&m);
@@ -54,7 +54,7 @@ int main(void) {
 		CHECK(a[0] == 0x12 && a[1] == 0x34, "16-bit big endian");
 	}
 
-	// 3. 32-bit increase reads then writes in the cheat's byte order
+	// 32-bit increase reads then writes in the cheat's byte order
 	{
 		memset(a, 0, sizeof(a));
 		a[4] = 0x00;
@@ -69,7 +69,7 @@ int main(void) {
 		CHECK(a[6] == 0x01 && a[7] == 0x05, "32-bit big endian increase");
 	}
 
-	// 4. address spans two regions; a value straddling them is not written
+	// address spans two regions; a value straddling them is not written
 	{
 		memset(a, 0, sizeof(a));
 		memset(b, 0, sizeof(b));
@@ -87,7 +87,7 @@ int main(void) {
 		CHECK(apply1(&m, &r) == 0, "address past all regions is skipped");
 	}
 
-	// 5. RUN_NEXT_IF_EQ gates the following cheat
+	// RUN_NEXT_IF_EQ gates the following cheat
 	{
 		memset(a, 0, sizeof(a));
 		a[0] = 3;
@@ -104,7 +104,7 @@ int main(void) {
 		CHECK(a[1] == 99, "true condition runs the next cheat");
 	}
 
-	// 6. LT / GT compare value against memory the RetroArch way round
+	// LT / GT compare value against memory the RetroArch way round
 	{
 		memset(a, 0, sizeof(a));
 		a[0] = 10;
@@ -122,7 +122,7 @@ int main(void) {
 		CHECK(a[1] == 0, "IF_GT: value > memory false skips next");
 	}
 
-	// 6b. a memory map with many SYSTEM_RAM regions: the first 64 are taken, a later one is refused
+	// a memory map with many SYSTEM_RAM regions: the first 64 are taken, a later one is refused
 	{
 		static uint8_t many[65][4];
 		CheatMem_reset(&m);
@@ -134,7 +134,7 @@ int main(void) {
 		CHECK(apply1(&m, &p) == 1 && many[63][0] == 9, "an offset in the 64th region applies");
 	}
 
-	// 7. repeat: fill 4 bytes, value +1 each, address +1 item
+	// repeat: fill 4 bytes, value +1 each, address +1 item
 	{
 		memset(a, 0, sizeof(a));
 		CheatMem_reset(&m);
@@ -150,7 +150,7 @@ int main(void) {
 		CHECK(a[0] == 0xFF && a[1] == 0xFF, "repeated 0xFF stays 0xFF");
 	}
 
-	// 8. sub-byte sizes write only the masked bits
+	// sub-byte sizes write only the masked bits
 	{
 		memset(a, 0, sizeof(a));
 		a[0] = 0xF0;
@@ -166,14 +166,14 @@ int main(void) {
 		CHECK(a[0] == 0x01, "4-bit set clears the high nibble only");
 	}
 
-	// 9. no regions: nothing happens
+	// no regions: nothing happens
 	{
 		CheatMem_reset(&m);
 		struct CheatMemPatch p = patch(0, 1, 3, CHEAT_MEM_SET_TO_VALUE);
 		CHECK(apply1(&m, &p) == 0, "no memory, no writes");
 	}
 
-	// 10. a repeat is bounded by the memory: a count or step no cheat means still ends within the frame
+	// a repeat is bounded by the memory: a count or step no cheat means still ends within the frame
 	{
 		memset(a, 0, sizeof(a));
 		CheatMem_reset(&m);

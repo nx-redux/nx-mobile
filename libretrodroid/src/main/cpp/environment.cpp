@@ -54,8 +54,8 @@ void Environment::initialize(
     const std::string &requiredSavesDirectory,
     retro_hw_get_current_framebuffer_t required_callback_get_current_framebuffer
 ) {
-    // A failed load never reaches destroy() (the view's lifecycle observer is only registered after a successful load),
-    // so the previous core's callbacks and options would otherwise survive into the next create() after its .so is dlclosed.
+    // A view that never reached destroy() would otherwise leave its core's callbacks and options here after its .so is
+    // dlclosed.
     deinitialize();
     callback_get_current_framebuffer = required_callback_get_current_framebuffer;
     systemDirectory = requiredSystemDirectory;

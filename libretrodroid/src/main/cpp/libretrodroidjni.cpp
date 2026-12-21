@@ -911,7 +911,7 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step(
     if (!coreMessages.empty() &&
         viewMethod(env, glRetroView, sendCoreMessage, "sendCoreMessage", "(Ljava/lang/String;IZ)V") != nullptr) {
         for (auto& m : coreMessages) {
-            jstring text = newSafeJString(env, m.text);   // a core's text: never straight to NewStringUTF
+            jstring text = newSafeJString(env, m.text);
             env->CallVoidMethod(glRetroView, sendCoreMessage, text, (jint) m.durationMs, (jboolean) m.status);
             dropJavaException(env);
             env->DeleteLocalRef(text);
@@ -949,7 +949,6 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step(
         if (!events.empty() && viewMethod(env, glRetroView, sendEvent, "sendAchievementEvent",
                                           "(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;FLjava/lang/String;)V") != nullptr) {
             for (auto& e : events) {
-                // The server's text (an emoji in a title): never straight to NewStringUTF.
                 jstring title = newSafeJString(env, e.title), desc = newSafeJString(env, e.description), badge = newSafeJString(env, e.badge),
                         progress = newSafeJString(env, e.progress), extra = newSafeJString(env, e.extra);
                 env->CallVoidMethod(glRetroView, sendEvent, (jint) e.type, (jint) e.id, title, desc, badge, (jint) e.points, progress, (jfloat) e.percent, extra);
@@ -1701,7 +1700,7 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
     jclass obj
 ) {
     auto identity = LibretroDroid::getInstance().getCoreIdentity();
-    return newSafeJStringArray(env, { identity.first, identity.second });   // a core's text: never straight to NewStringUTF
+    return newSafeJStringArray(env, { identity.first, identity.second });
 }
 
 JNIEXPORT jfloatArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getGameGeometry(

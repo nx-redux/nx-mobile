@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the adb test hooks (NxTestReceiver, or NxTestActivity where broadcasts are dropped), exported so adb reaches them; and
+<!-- Debug and perf builds only: the adb test hooks (NxTestReceiver, or NxTestActivity where broadcasts are dropped), exported so adb reaches them; and
      cleartext to localhost, for testing the updater against a local feed (-PnxUpdateFeed). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

@@ -10,7 +10,10 @@ import java.util.concurrent.ConcurrentHashMap
  * locally with writes sent to the main process and reads refreshed from it on [refreshGame] ([ProviderPreferences]).
  */
 object Prefs {
-    /** One per file for the whole game process: settings are opened per key event (an `AndroidAppSettings` each time). */
+    /**
+     * One per file for the whole game process: every reader sees this process's own writes, and [refreshGame] reaches
+     * them all.
+     */
     private val game = OnePerName { name ->
         val app = appContext!!
         ProviderPreferences(name, PrefsProvider.channel(app), app.getSharedPreferences(name, Context.MODE_PRIVATE))

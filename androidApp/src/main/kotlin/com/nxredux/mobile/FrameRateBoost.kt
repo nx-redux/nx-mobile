@@ -127,7 +127,7 @@ internal class FrameRateBoost(private val activity: Activity) {
     }
 
     companion object {
-        /** How long the boost outlives the last release: the menu's longest motion (a 350 ms crossfade after a 150 ms settle). */
+        /** How long the boost outlives the last release: the menu's longest motion (the Backdrop's fade after its settle). */
         const val LINGER_MS = 700L
 
         /**

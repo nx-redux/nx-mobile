@@ -6,13 +6,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.roundToInt
 
-/**
- * Settings → System → Screen care, for OLED screens (both of the Retroid Pocket Nova's): a game's pad skin, frame and
- * panel sit in the same place for hours, and a game left running with nobody playing holds the same picture on.
- * Everything on a screen moves by a dp now and then ([shiftStep]), so edges never sit on the same pixels; a game nobody
- * has touched for a while dims ([careStage] DIM) and then lets Android's screen timeout turn the screens off (SLEEP).
- * The main menu only moves (its tabs, titles and hints stay put while browsing); it never holds the screen on.
- */
 internal enum class CareStage { AWAKE, DIM, SLEEP }
 
 internal const val CARE_DIM_AFTER_MS = 5 * 60_000L
@@ -82,7 +75,13 @@ internal class CareLayer(private val root: ViewGroup) {
 }
 
 /**
- * Screen care for one game: [input] on every key, stick and touch on either screen, [tick] on a timer while the game
+ * Settings → System → Screen care, for OLED screens (both of the Retroid Pocket Nova's): a game's pad skin, frame and
+ * panel sit in the same place for hours, and a game left running with nobody playing holds the same picture on.
+ * Everything on a screen moves by a dp now and then ([shiftStep]), so edges never sit on the same pixels; a game nobody
+ * has touched for a while dims ([careStage] DIM) and then lets Android's screen timeout turn the screens off (SLEEP).
+ * The main menu only moves (its tabs, titles and hints stay put while browsing); it never holds the screen on.
+ *
+ * One per game: [input] on every key, stick and touch on either screen, [tick] on a timer while the game
  * is in the foreground. [layers] are the screens now (the second display's comes and goes). [onSleepChanged] tells the
  * game its screen-on hold may go (SLEEP) or must come back.
  */

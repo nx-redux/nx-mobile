@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * Collections sync's pull, merge and push ([SyncCollectionFiles], [SyncCommands.collectionsArgs]) against a real rsync
- * ≥ 3.1 daemon started with [SyncCommands.daemonConf] (skipped when there is no such rsync, e.g. on CI).
+ * ≥ 3.1 daemon started with [SyncCommands.daemonConf] (skipped when there is no such rsync).
  */
 class SyncCollectionsRsyncTest {
     @get:Rule val tmp = TemporaryFolder()

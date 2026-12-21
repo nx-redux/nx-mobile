@@ -5,7 +5,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.TimeUnit
 
-/** This machine's rsync ≥ 3.1, or null (the tests then skip, e.g. on CI). */
+/** This machine's rsync ≥ 3.1, or null (the tests then skip). */
 internal fun hostRsync(): String? = listOf("/opt/homebrew/bin/rsync", "/usr/local/bin/rsync", "/usr/bin/rsync").firstOrNull { path ->
     File(path).canExecute() && runCatching {
         val out = ProcessBuilder(path, "--version").redirectErrorStream(true).start().inputStream.bufferedReader().readText()

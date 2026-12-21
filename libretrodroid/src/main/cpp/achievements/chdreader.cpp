@@ -1,8 +1,8 @@
 /**
  * chdreader.cpp - CHD disc reader for rcheevos hashing
  *
- * Ported from nx-redux workspace/all/minarch/chd_reader.c. The CHD is opened from the fd
- * AchievementsHash::lookup returns (via a dup'd FILE*) instead of from a path.
+ * Kept in step with nx-redux workspace/all/minarch/chd_reader.c. The CHD is opened from the fd
+ * AchievementsHash::lookup returns (via a dup'd FILE*), not from a path.
  */
 
 #include "chdreader.h"

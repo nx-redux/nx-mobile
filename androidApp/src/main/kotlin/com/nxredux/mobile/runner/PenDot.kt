@@ -47,6 +47,6 @@ internal class PenDot(private val parent: FrameLayout) {
     }
 
     private companion object {
-        const val SIZE_DP = 14f   // the stylus cursor's size
+        const val SIZE_DP = 14f
     }
 }

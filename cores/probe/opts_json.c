@@ -328,7 +328,7 @@ static void put_array(FILE *f, const char *name, char *const *list, int n) {
    fputc(']', f);
 }
 
-/* One item per line so a committed table diffs well. */
+/* One item per line, so the raw probe output is readable. */
 static void put_schema(FILE *f, const OptSchema *s) {
    fputc('{', f);
    put_field(f, "core", s->core, 0);

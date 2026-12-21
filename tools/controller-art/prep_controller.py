@@ -5,7 +5,7 @@ The background removal left a hole in the right stick's cap; the left stick's ca
 is pasted over it, a disc with a soft edge, aligned by the ring around it. The controller is then cropped, centred on
 a 1000 px canvas and fitted to 960 px, so make_pads.py needs no MARGIN for it. It stops if a hole is left (a
 transparent region inside the body, not connected to the border).
-Needs Pillow. Usage: prep_controller.py <controller.png> <out.png>   (e.g. ~/Downloads/controllers/android-controller.png)
+Needs Pillow. Usage: prep_controller.py <controller.png> <out.png>
 """
 import sys
 from collections import deque

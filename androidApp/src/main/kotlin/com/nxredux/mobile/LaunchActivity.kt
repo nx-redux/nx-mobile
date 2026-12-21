@@ -13,8 +13,8 @@ import com.nxredux.mobile.launcher.shortcutGame
 import com.nxredux.mobile.runner.LiveGameStore
 
 /**
- * The app icon's (and the artwork notification's) entry, invisible and in a throwaway task of its own. MainActivity
- * is singleTask, so launching it clears whatever sits above it in its task: outside launcher mode that is the running
+ * The app icon's, shortcuts' and notifications' entry, invisible and in a throwaway task of its own. MainActivity is
+ * singleTask, so launching it clears whatever sits above it in its task: outside launcher mode that is the running
  * game. So an existing menu task is brought forward as it is (a game in it stays on top); only without one is
  * MainActivity started, with this launch's intent. In launcher mode the menu lives in the home task: if
  * [ActivityManager.getAppTasks] lists it, it is brought forward; if not, MainActivity is started and hands over to the

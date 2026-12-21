@@ -60,7 +60,6 @@ class LocalOnline(
     /** Where announcements go: [port] on the broadcast address, another port only in tests (two on one machine). */
     private val announcePort: Int = port,
     private val listenMs: Long = 2000,
-    /** Up to this much more listening, at random: two devices starting together rarely both serve. */
     private val listenJitterMs: Long = 1000,
     private val idleMs: Long = 2 * 60_000L,
     private val onIdle: () -> Unit = {},

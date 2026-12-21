@@ -763,15 +763,13 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             }
             // netplay link: the cheats come once the session has ended and the game is a local one.
             if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheatsSupported = cheatsOk; loadCheats() }
-            // Resolved and decoded before the view exists, so the first frame already has its overlay (the configured one;
-            // with none stored the default is None).
+            // Resolved and decoded before the view exists, so the first frame already has its overlay. Only the
+            // configured one (none by default): the full list is scanned when the in-game menu opens.
             // A DS or Wii U game starts split (every layout draws its screens as regions), which shows no overlay: none is
             // preloaded, and it counts as split until its first frame says otherwise, so the configured one never flashes.
             val shape = activity.windowShape()
             val wide = OverlayResolver.preferWide(shape.widthPx, shape.heightPx)
             val ndsAtStart = NdsOptions.appliesTo(tag) || WiiuOptions.appliesTo(tag)
-            // Skip scanning overlay directories at launch: check & decode only the configured overlay (none by default);
-            // the full list is scanned asynchronously when the in-game menu opens.
             val configuredOverlay = if (ndsAtStart) null else FrontendSettings.parse(FrontendOptions.fromConfig(resolved.values)).overlay
             val (sets, preloaded) = if (configuredOverlay == null) {
                 OverlaySets() to null
@@ -995,7 +993,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             }
             // minarch names saves after the unpacked file when Use extracted file name is on (ma_game.c): known only now.
             paths = paths.withInner(inner?.let { unpackedEntry })
-            // netplay, or a launch without save states: no save states, no auto-resume
             saves.open(if (cfg.np == null && canSaveStates) SaveStates(dataRoot, paths) else null)
             if (!settings.saveOnQuit) saves.unlinkAuto()
             // Single-screen launches defer scanning save-state slots until the in-game menu opens; dual-screen needs the strip now.
@@ -1096,8 +1093,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 if (N3dsDownloadPlay.appPath == null) return refuse("3DS Download Play is still being set up. Try again in a moment.")
             }
             if (cfg.dsMenu) {
-                // The menu process copies the client out of the APK (once per install or update); this, the game
-                // process, only finds the copy.
                 if (DsMenu.dir == null) DsMenu.dir = withContext(Dispatchers.IO) { DsDownloadPlayFiles.current(activity) }
                 if (DsMenu.appPath == null) return refuse("DS Download Play is still being set up. Try again in a moment.")
             }
@@ -1183,11 +1178,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 withContext(Dispatchers.IO) {
                     // The name the core sees: an arcade zip in lowercase (fbneo matches the driver name case-sensitively).
                     val fileName = CoreRegistry.contentName(cfg.tag, cfg.romFileName)
-                    // Display → Graphics API: the core options for the API and whether the runner offers Vulkan.
-                    // Vulkan that could not start here before, or this is the relaunch after it did: OpenGL ES (VulkanFallback).
-                    // On Vulkan, a custom GPU driver may load instead of the system one (GpuDriverChoice); the relaunch after
-                    // it could not start forces the system driver.
-                    // Auto is Vulkan for a core that follows the GPU on a Mali phone; the driver rows below then apply as on Vulkan.
                     val gamePath = activity.intent.getStringExtra(EXTRA_GAME_PATH)
                     // No library path, no crash record to keep: such a launch stays on the system driver.
                     val driversAvailable = gamePath != null && AndroidGpuDrivers.unavailableReason(Build.VERSION.SDK_INT) == null
@@ -1198,6 +1188,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             AndroidGpuDrivers(AndroidGpuDrivers.root(activity.filesDir), Build.VERSION.SDK_INT).installed().mapTo(HashSet()) { it.id },
                             GpuDriverCrash.crashed(settings.gpuDriverCrashes, gamePath.orEmpty()),
                         ) != null
+                    // Display → Graphics API: the core options for the API and whether the runner offers Vulkan.
+                    // Vulkan that could not start here before, or this is the relaunch after it did: OpenGL ES
+                    // (VulkanFallback). On Vulkan, a custom GPU driver may load instead of the system one
+                    // (GpuDriverChoice); the relaunch after it could not start forces the system driver. Auto is Vulkan
+                    // for a core that follows the GPU on a Mali phone; the driver rows below then apply as on Vulkan.
                     val apiValue = GraphicsApiOptions.effective(frontendValues[GraphicsApiOptions.KEY], cfg.descriptor?.vulkan, customDriver) { AndroidDeviceInfo.gpu() }
                     val mayLoadDriver = driversAvailable && apiValue == GraphicsApiOptions.VULKAN
                     // An earlier custom-driver launch whose process died (the menu has not seen it yet): recorded first, so
@@ -1803,7 +1798,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         }
     }
 
-    /** onDestroy: the RomCache holds this game took go, and one taken later (an unpack or copy that outlived the screen) at once. */
+    /**
+     * onDestroy: the Wii U local server stops, the resume cover goes, the Wi-Fi watch and locks are let go, and the
+     * RomCache holds this game took go, as does one taken later (an unpack or copy that outlived the screen) at once.
+     */
     fun onDestroy() {
         destroyed = true
         wiiuOnline?.let { o -> wiiuOnline = null; Thread { o.stop() }.start() }

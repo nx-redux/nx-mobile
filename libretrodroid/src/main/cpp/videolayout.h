@@ -59,7 +59,7 @@ public:
     std::pair<float, float> getRelativePosition(float touchX, float touchY);
 
     // Parts of the frame drawn at places in the viewport (DS screens); empty = the single foreground quad. Rebuilt with
-    // the viewport. Drawn unrotated: no core that uses regions sets a rotation.
+    // the viewport and the rotation.
     void updateScreenRegions(std::vector<ScreenRegion> regions);
     const std::vector<RegionQuad>& getRegionQuads() const { return regionQuads; }
     bool isBottomLeftOrigin() const { return bottomLeftOrigin; }

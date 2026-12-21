@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: plain http to this machine's own loopback, for a local update feed. Everything else stays https. -->
+<!-- Debug and perf builds only: plain http to this machine's own loopback, for a local update feed. Everything else
+     stays https. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>

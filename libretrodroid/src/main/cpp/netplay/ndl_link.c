@@ -966,8 +966,8 @@ void ndl_radio_changed(ndl_link* l, ndl_radio r) {
 			l->radio_off_ms = now_ms(l);
 	} else {
 		l->radio_off_ms = 0;
-		/* A leave holds through the game's wireless (a game that keeps it on would pull the phone straight back
-		 * in); only ndl_rejoin ends it. */
+		/* parked stays: a leave holds through the game's wireless (a game that keeps it on would pull the phone
+		 * straight back in); only ndl_rejoin ends it. */
 		if (l->radio == NDL_RADIO_OFF && l->cable == NDL_CABLE_COMING)
 			l->cable_hold_until = now_ms(l) + NDL_CABLE_HOLD_MS;
 	}

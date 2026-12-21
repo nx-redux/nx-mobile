@@ -57,9 +57,9 @@ internal interface GameNetplayHost : GameScreenHost {
 }
 
 /**
- * The game screen's side of a netplay launch (Wi-Fi or USB lockstep, or a GB / GBA link): the session read from the
- * intent, its engine ([NetplayRun]) and Wi-Fi lock, the session's saves, its notices, Leave, and a link session's end,
- * after which the game is a local one ([local]). Not the menu's netplay sheet. Main thread, but for [prepareSaves]' IO.
+ * The game screen's side of a netplay launch ([NetplaySession]): the session read from the intent, its engine
+ * ([NetplayRun]) and Wi-Fi lock, the session's saves, its notices, Leave, and a link session's end, after which the
+ * game is a local one ([local]). Not the menu's netplay sheet. Main thread, but for [prepareSaves]' IO.
  */
 internal class GameNetplay(private val host: GameNetplayHost) {
     /** The intent's Cable Link fields, or null for any other launch. */
@@ -152,8 +152,9 @@ internal class GameNetplay(private val host: GameNetplayHost) {
     }
 
     /**
-     * After the native destroy (super.onDestroy), off the main thread: the engine shut down, a session copy deleted.
-     * Only this screen's own claim is deleted: a newer launch's copy (committed before this teardown) is kept.
+     * After the native destroy (super.onDestroy): shuts the engine down and deletes this screen's session copy off the
+     * main thread. Only this screen's own claim is deleted: a newer launch's copy (committed before this teardown) is
+     * kept.
      */
     fun onDestroyed() {
         releaseWifi()
@@ -248,7 +249,6 @@ internal class GameNetplay(private val host: GameNetplayHost) {
      */
     private suspend fun start(np: NetplaySession): Boolean {
         holdWifi(np)
-        // Dreamcast: flycast met the other device inside its load (GGPO); only the goodbye and the pause limit run here.
         // Dreamcast (GGPO) and Wii / GameCube (Dolphin's NetPlay): the core plays the other device itself; only the pause
         // limit runs here, and Dreamcast's goodbye.
         if (np.coreOwned) {

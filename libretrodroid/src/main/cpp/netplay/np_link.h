@@ -94,8 +94,8 @@ void nl_leave(void);  /* DISCONNECT, then ENDED (reason NONE) */
 /* Both pointers may be NULL; seconds_left counts the peer's pause only (0 otherwise). */
 nl_state nl_get_state(int* seconds_left, nl_reason* reason);
 bool nl_active(void); /* started and not ENDED/FAILED */
-/* GL thread, once per video frame: hands over the queued packets (real-cable ones first, then at most 64 others in
- * arrival order) through deliver, then says whether the frame runs: 0 while this device or the peer is paused, else 1
+/* GL thread, once per video frame: hands over the queued packets (real-cable ones first, then the others in arrival
+ * order) through deliver, then says whether the frame runs: 0 while this device or the peer is paused, else 1
  * (also while the host waits for its peer, and after the session is over). Never blocks on the network. */
 int nl_frame(nl_deliver_fn deliver, void* ctx);
 /* GL thread, the core's mid-frame poll: hands over queued real-cable messages only (none when the lock is busy: never

@@ -35,7 +35,6 @@ internal class CoreWatchdog(
                 }
             }
         } catch (_: InterruptedException) {
-            // stopped
         }
     }
 

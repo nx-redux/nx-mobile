@@ -16,8 +16,9 @@ import com.nxredux.mobile.storage.DataRoot
 
 /**
  * The game process's calls into the main process: its settings writes and refreshes ([ProviderPreferences]; reads come
- * from its own copy of the file), and the data root and USB cable the main process owns ([DataRoot], [UsbCables]). The provider has
- * no `process` attribute, so it always runs where the real [android.content.SharedPreferences] live. Not exported.
+ * from its own copy of the file), the data root and USB cable the main process owns ([DataRoot], [UsbCables]), and
+ * Kids Mode's in-memory state ([com.nxredux.mobile.kids.AndroidKids]). The provider has no `process` attribute, so it
+ * always runs where the real [android.content.SharedPreferences] live. Not exported.
  */
 class PrefsProvider : ContentProvider() {
     override fun onCreate() = true

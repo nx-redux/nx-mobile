@@ -293,7 +293,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private val postureTracker by lazy { PostureTracker(activity, area = {
         val root = findViewById<FrameLayout>(R.id.root)
         if (root.height <= 0) null else IntArray(2).also { root.getLocationInWindow(it) }[1] to root.height
-    }) { next, angle -> onPosture(next, angle) } }   // lazy: first touched in onCreate ([collectPosture])
+    }) { next, angle -> onPosture(next, angle) } }   // lazy: built in onCreate ([seedPosture])
 
     /** Positions the game container and (re)builds the on-screen pad for [orientation]. */
     fun applyLayout(orientation: Int) {
@@ -721,12 +721,12 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         }
     }
 
-    /** The skin's view changed size (insets, a resize): laid out again for it, or laid out again whole if none fits now. */
     /** A touch shortcut was set where none was, or the last one cleared: the skin with or without its strip, laid out whole if none fits now. */
     fun onStripChanged() {
         if (skinView != null && skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
     }
 
+    /** The skin's view changed size (insets, a resize): laid out again for it, or whole if none fits now. */
     private fun onSkinResized() {
         if (skinView == null) return
         if (skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()

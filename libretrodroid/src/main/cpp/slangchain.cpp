@@ -362,7 +362,7 @@ SlangChainRenderer::Value SlangChainRenderer::valueFor(const std::string& name, 
 
 void SlangChainRenderer::setParameter(const std::string& id, float value) {
     auto parameter = params.find(id);
-    // Only a known id: a new key could rehash the map under the pointers the passes hold.
+    // Only a known id: no pass has a uniform for any other.
     if (parameter != params.end()) parameter->second = value;
 }
 
