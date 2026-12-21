@@ -356,6 +356,9 @@ settings and shader pages, the core's options, Shortcuts / Turbo / Button Mappin
 `InGameMenuModel` for files of their own; the model keeps the page stack, the keys and the functions the game screen
 calls. Two repeats went with it: one helper rebuilds the open pages, and one place tells the option rows' kinds apart
 for LEFT / RIGHT and for a tap. Built and unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, a NES game, pad): Screen Sharpness changes only after A and steps in the live
+adjust strip, Fast Forward Audio flips on A, the Controls page lists its rows, B backs out page by page and the game
+resumes.
 
 - [ ] Root page: Continue, Save / Load (LEFT / RIGHT step the slot at once, the card follows), Reset (asks; Cancel and
       B come back), Options (the preview beside it, RIGHT and A open it), Quit (A saves and quits, X quits without, a
