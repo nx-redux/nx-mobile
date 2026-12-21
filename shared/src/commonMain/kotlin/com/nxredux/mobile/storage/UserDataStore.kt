@@ -1,6 +1,11 @@
 package com.nxredux.mobile.storage
 
-/** The app's nx-redux user data (recents, pins, hidden games, save-slot markers), implemented per platform over the data root. */
+/**
+ * The app's nx-redux user data (recents, pins, hidden games, save-slot markers), implemented per platform over the data root.
+ *
+ * Recents, pins and hidden: a file that is there but cannot be read reads as empty, and its write is then refused until
+ * a read of it works again, so a list changed from a failed read never replaces the lines the file holds.
+ */
 interface UserDataStore {
     suspend fun readRecents(): List<Recent>
     suspend fun writeRecents(list: List<Recent>)

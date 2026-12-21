@@ -198,3 +198,6 @@ class FakeSyncPlatform(override val cable: FakeUsbCable = FakeUsbCable()) : Devi
     override suspend fun applySaveFold(plan: FoldPlan): Boolean { folds += plan; return foldOk }
     override suspend fun clearSaveStaging() { stagingCleared++ }
 }
+
+/** A filled save file: the size only matters to the tests that pass 0. */
+fun SaveFile(path: String, mtime: Long) = SaveFile(path, mtime, size = 1)

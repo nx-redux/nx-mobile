@@ -115,11 +115,11 @@ object SyncConsoles {
     /** A `--list-only` line's columns: mode, size, date, time, then the name whole (it may hold spaces). */
     private fun fields(line: String): List<String> = line.trim().split(BLANKS, limit = 5)
 
-    /** `rsync --list-only rsync://…/roms/` lines → the top-level directory names (not `.`). */
+    /** `rsync --list-only rsync://…/roms/` lines → the top-level directory names (not `.`); only mode lines, as in [parseEntries]. */
     fun parseListing(lines: List<String>): List<String> = lines.mapNotNull { line ->
-        if (!line.startsWith("d")) return@mapNotNull null
         val parts = fields(line)
-        parts.getOrNull(4)?.let(::unescape)?.takeIf { it != "." && it.isNotEmpty() }
+        if (!line.startsWith("d") || parts.size < 5 || !MODE.matches(parts[0])) return@mapNotNull null
+        unescape(parts[4]).takeIf { it != "." && it.isNotEmpty() }
     }
 
     /** `--list-only -R` lines of `<folder>/.retroachievements/hashes.json` → the folders that have one. */
@@ -171,12 +171,14 @@ object SyncConsoles {
     private fun unescape(name: String): String {
         if (!BYTE_ESCAPE.containsMatchIn(name)) return name
         val bytes = ArrayList<Byte>()
-        var i = 0
-        while (i < name.length) {
-            val m = BYTE_ESCAPE.matchAt(name, i)
-            if (m != null) { bytes += m.groupValues[1].toInt(8).toByte(); i = m.range.last + 1 }
-            else { name[i].toString().encodeToByteArray().forEach { bytes += it }; i++ }
+        var at = 0
+        // The text between two escapes is encoded in one piece: unit by unit would break a surrogate pair.
+        for (m in BYTE_ESCAPE.findAll(name)) {
+            bytes += name.substring(at, m.range.first).encodeToByteArray().asList()
+            bytes += m.groupValues[1].toInt(8).toByte()
+            at = m.range.last + 1
         }
+        bytes += name.substring(at).encodeToByteArray().asList()
         return bytes.toByteArray().decodeToString()
     }
 }

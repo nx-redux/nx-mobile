@@ -33,12 +33,14 @@ object DiscSets {
         playlistFits(tag, set) && CoreRegistry.forTag(tag!!)?.loadMode == LoadMode.FILE_DESCRIPTOR
 
     /**
-     * Writes [set]'s playlist into [dir] when none of [names] (the folder's listing) holds its name: nothing is ever
-     * replaced. The new file's entry, or null when the name was taken or the write failed.
+     * Writes [set]'s playlist into [dir] when none of [names] (the folder's listing) holds its name and the name is
+     * still free right before the write (the listing may be minutes old, or partial): nothing is ever replaced. The new
+     * file's entry, or null when the name was taken or the write failed.
      */
     suspend fun write(source: RomsSource, dir: ContentRef, set: List<String>, names: Collection<String>): Entry? {
         val name = playlistName(set.first())
         if (names.any { it.equals(name, ignoreCase = true) }) return null
+        if (source.child(dir, name) != null) return null
         if (!source.writeText(dir, name, set.joinToString("\n", postfix = "\n"))) return null
         return source.child(dir, name)
     }

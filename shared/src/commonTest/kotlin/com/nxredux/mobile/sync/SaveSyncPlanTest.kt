@@ -146,6 +146,46 @@ class SaveSyncPlanTest {
         assertEquals(0, fold.skipped)
     }
 
+    /** An empty file is no save: it never replaces the phone's, nor removes the phone's other copies. */
+    @Test fun fold_leaves_an_empty_received_save_when_the_phone_has_one() {
+        val p = plan(emptyMap())
+        val phone = listOf(SaveFile("GBA/Emerald.srm", 5000), SaveFile("GBA/Emerald.gba.sav", 4000))
+        val fold = p.fold(listOf(SaveFile("MGBA/Emerald.sav", 9000, size = 0)), phone)
+        assertEquals(emptyList(), fold.writes)
+        assertEquals(emptyList(), fold.removes)
+        assertEquals(1, fold.empty)
+        assertEquals(0, fold.skipped)
+        // The clock file beside it too.
+        val clock = plan(emptyMap(), folders = hh + "Game Boy Color (GBC)").fold(listOf(SaveFile("GBC/Crystal.gbc.rtc", 9000, size = 0)), listOf(SaveFile("GBC/Crystal.gbc.rtc", 5000)))
+        assertEquals(emptyList(), clock.writes)
+        assertEquals(1, clock.empty)
+    }
+
+    @Test fun fold_takes_the_newest_filled_copy_past_an_empty_one() {
+        val p = plan(emptyMap())
+        val fold = p.fold(
+            listOf(SaveFile("GBA/Emerald.sav", 7000), SaveFile("MGBA/Emerald.sav", 9000, size = 0)),
+            listOf(SaveFile("GBA/Emerald.srm", 5000)),
+        )
+        assertEquals(listOf(FoldWrite("GBA/Emerald.sav", "GBA/Emerald.srm", 7000, battery = true)), fold.writes)
+        assertEquals(1, fold.empty)
+        // An empty copy the phone's save already beats is not reported.
+        assertEquals(0, p.fold(listOf(SaveFile("MGBA/Emerald.sav", 5500, size = 0)), listOf(SaveFile("GBA/Emerald.srm", 5000))).empty)
+    }
+
+    /** With nothing to lose the handheld's file is taken as it is: an empty phone copy, no phone copy, or a file that is no battery save. */
+    @Test fun fold_takes_an_empty_received_save_when_the_phone_has_none_filled() {
+        val p = plan(emptyMap())
+        val write = listOf(FoldWrite("MGBA/Emerald.sav", "GBA/Emerald.srm", 9000, battery = true))
+        val received = listOf(SaveFile("MGBA/Emerald.sav", 9000, size = 0))
+        assertEquals(write, p.fold(received, emptyList()).writes)
+        val overEmpty = p.fold(received, listOf(SaveFile("GBA/Emerald.srm", 5000, size = 0)))
+        assertEquals(write, overEmpty.writes)
+        assertEquals(0, overEmpty.empty)
+        val other = p.fold(listOf(SaveFile("DC/reicast/x.nvmem", 9000, size = 0)), listOf(SaveFile("DC/reicast/x.nvmem", 5000)))
+        assertEquals(listOf(FoldWrite("DC/reicast/x.nvmem", "DC/reicast/x.nvmem", 9000, battery = false)), other.writes)
+    }
+
     @Test fun fold_in_minui_needs_the_rom_name() {
         val received = listOf(SaveFile("GBA/Emerald.srm", 9000))
         val phone = listOf(SaveFile("GBA/Emerald.srm", 1000))

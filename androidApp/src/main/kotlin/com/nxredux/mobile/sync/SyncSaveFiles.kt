@@ -119,7 +119,7 @@ class SyncSaveFiles(
     private fun list(root: File): List<SaveFile> {
         val base = root.canonicalFile
         return base.walkTopDown().filter { it.isFile }.map { f ->
-            SaveFile(f.relativeTo(base).invariantSeparatorsPath, f.lastModified())
+            SaveFile(f.relativeTo(base).invariantSeparatorsPath, f.lastModified(), f.length())
         }.filterNot { SyncAreas.isJunk(it.path) || SyncAreas.isPerDevice(it.path) }.toList()
     }
 

@@ -7,8 +7,8 @@ import com.nxredux.mobile.storage.SaveKey
 import com.nxredux.mobile.storage.SaveKeys
 import com.nxredux.mobile.storage.SaveKind
 
-/** A file below a `Saves/` root: [path] like `GBA/Game.srm` or `DC/reicast/x.nvmem`; [mtime] in ms. */
-data class SaveFile(val path: String, val mtime: Long)
+/** A file below a `Saves/` root: [path] like `GBA/Game.srm` or `DC/reicast/x.nvmem`; [mtime] in ms; [size] in bytes. */
+data class SaveFile(val path: String, val mtime: Long, val size: Long)
 
 /** Copy this phone's `Saves/[from]` to the staging tree's `[to]` (handheld layout), keeping its time. */
 data class StageCopy(val from: String, val to: String)
@@ -16,8 +16,11 @@ data class StageCopy(val from: String, val to: String)
 /** Write staged-received `[from]` to this phone's `Saves/[to]` with [mtime]; [battery]: re-encode in the phone's format. */
 data class FoldWrite(val from: String, val to: String, val mtime: Long, val battery: Boolean)
 
-/** What a receive folds back: [writes] and [removes] (phone `Saves/` paths), plus [skipped] saves no console claims. */
-data class FoldPlan(val writes: List<FoldWrite>, val removes: List<String>, val skipped: Int)
+/**
+ * What a receive folds back: [writes] and [removes] (phone `Saves/` paths), plus [skipped] saves no console claims and
+ * [empty] games whose newest received save is an empty file that would have replaced this phone's.
+ */
+data class FoldPlan(val writes: List<FoldWrite>, val removes: List<String>, val skipped: Int, val empty: Int = 0)
 
 /**
  * Battery saves between this phone's one `Saves/<console tag>` per console and a handheld's per-emulator `Saves/<TAG>`
@@ -146,10 +149,13 @@ class SaveSyncPlan(
      * clock file is named in the phone's Save format and the phone's other names of that game are removed. A save in a
      * folder shared by several consoles (`GPGX`) goes to the one console whose ROM folder of that tag holds its game or
      * whose phone game [send] stages there ([pushedTag], the handheld holding it nowhere yet); with none or several it
-     * is skipped, as is every save in an [unknown] folder.
+     * is skipped, as is every save in an [unknown] folder. An empty received battery or clock file never wins over a
+     * phone copy that has bytes (a handheld save cut off as it was written is no save): the newest received copy with
+     * bytes stands in for it, if any.
      */
     fun fold(received: List<SaveFile>, phone: List<SaveFile>): FoldPlan {
         var skipped = 0
+        var empty = 0
         val candidates = mutableMapOf<Pair<String, Any>, MutableList<SaveFile>>()
         for (file in received) {
             val t = file.path.substringBefore('/')
@@ -172,10 +178,16 @@ class SaveSyncPlan(
         val removes = mutableListOf<String>()
         for ((group, files) in candidates) {
             val (c, id) = group
-            val winner = files.maxWith(compareBy<SaveFile> { it.mtime }.thenBy { it.path })
+            val newest = compareBy<SaveFile> { it.mtime }.thenBy { it.path }
             val mine = phoneById[group].orEmpty()
             val newestMine = mine.maxOfOrNull { it.mtime }
-            if (newestMine != null && winner.mtime <= newestMine + FOLD_MARGIN_MS) continue
+            fun wins(f: SaveFile) = newestMine == null || f.mtime > newestMine + FOLD_MARGIN_MS
+            var winner = files.maxWith(newest)
+            if (id is SaveKey && winner.size == 0L && mine.any { it.size > 0L }) {
+                if (wins(winner)) empty++
+                winner = files.filter { it.size > 0L }.maxWithOrNull(newest) ?: continue
+            }
+            if (!wins(winner)) continue
             val name = winner.path.substringAfterLast('/')
             if (id is SaveKey) {
                 // With no ROM known, the names of the game's other copies (the phone's, newest first, then the
@@ -190,7 +202,7 @@ class SaveSyncPlan(
                 writes += FoldWrite(winner.path, "$c/${winner.path.substringAfter('/')}", winner.mtime, battery = false)
             }
         }
-        return FoldPlan(writes.sortedBy { it.to }, removes.distinct().sorted(), skipped)
+        return FoldPlan(writes.sortedBy { it.to }, removes.distinct().sorted(), skipped, empty)
     }
 
     /** A phone save's console (its first path segment's console, any tag of it), path below it and id. */

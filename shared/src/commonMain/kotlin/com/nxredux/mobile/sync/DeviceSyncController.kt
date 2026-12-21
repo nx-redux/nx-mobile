@@ -258,7 +258,8 @@ class DeviceSyncController(
         } catch (e: CancellationException) {
             throw e   // first: a cancelled step must never read as a lost network
         } catch (e: Exception) {   // the socket's IOException: the network went away
-            show(me, DeviceSyncPage.Failed(link, DeviceSyncText.NETWORK_LOST))
+            // Under a DONE repeat (the handheld's cable going down) every step already ran: Done, and no FAIL follows.
+            finished?.also { failTo = null; show(me, it) } ?: show(me, DeviceSyncPage.Failed(link, DeviceSyncText.NETWORK_LOST))
         } finally {
             withContext(NonCancellable) {
                 failTo?.let { ip -> socket?.let { sendFail(it, ip) } }
@@ -436,13 +437,16 @@ class DeviceSyncController(
         if (romsOn && !withRoms) notes += DeviceSyncText.ROMS_SKIPPED
         val steps = when { withRoms -> 9; access -> 7; else -> 4 }
         var prep: RomPrep? = null
+        // A failed ROM prep is told only where the ROM steps would start: the saves, BIOS and collections need nothing
+        // of it, and one bad ROM listing never keeps the saves from moving.
+        var romsFailed: DeviceSyncPage.Failed? = null
         if (withRoms) {
             val r = tryOr({ e ->
                 log("ROM prep threw: $e")
                 PrepFailed(DeviceSyncText.stepError(SyncStep.SEND_ROMS))
             }) { romPrep(peer) }
             when (r) {
-                is PrepFailed -> { log("ROM prep failed: ${r.reason} ${r.detail.orEmpty()}"); return DeviceSyncPage.Failed(link, r.reason, r.detail) }
+                is PrepFailed -> { log("ROM prep failed: ${r.reason} ${r.detail.orEmpty()}"); romsFailed = DeviceSyncPage.Failed(link, r.reason, r.detail) }
                 is RomPrep -> { prep = r; notes += r.notes }
                 is BiosPrep -> Unit
             }
@@ -478,6 +482,7 @@ class DeviceSyncController(
                     planned { saves.fold(received, home) }.takeIf { platform.applySaveFold(it) }
                 } ?: return DeviceSyncPage.Failed(link, DeviceSyncText.stepError(SyncStep.RECEIVE_SAVES))
                 if (fold.skipped > 0) notes += DeviceSyncText.savesSkipped(fold.skipped)
+                if (fold.empty > 0) notes += DeviceSyncText.savesEmpty(fold.empty)
             }
         } finally {
             if (saves != null) withContext(NonCancellable) {
@@ -502,6 +507,7 @@ class DeviceSyncController(
             c.failed?.let { return it }
             c.note?.let { collectionNotes += it }
         }
+        romsFailed?.let { return it }
         prep?.let { p -> log("ROM runs: ${p.runs.size}"); runRuns(me, link, peer, p.runs, steps, p, tally)?.let { return it } }
         val done = tally.value.let { DeviceSyncPage.Done(link, it.received, it.sent, biosNotes + collectionNotes + notes) }
         onFinished(done)
@@ -807,7 +813,9 @@ class DeviceSyncController(
      */
     private suspend fun listConsoles(peer: Peer): ConsolesResult {
         val (code, lines) = timed("roms listing") { platform.listRemoteRoms(peer.ip) }
-        if (code == UNKNOWN_MODULE) return ConsolesFailed(PrepFailed(DeviceSyncText.PEER_NO_ROMS), null)
+        if (code == UNKNOWN_MODULE) {
+            return ConsolesFailed(PrepFailed(if (peer.flags.clientOnly) DeviceSyncText.PEER_NO_ROMS else DeviceSyncText.HANDHELD_NO_ROMS), null)
+        }
         if (code != 0) return ConsolesFailed(PrepFailed(DeviceSyncText.stepFailed(SyncStep.SEND_ROMS, code)), null)
         val localAll = platform.listHomeRoms(null)
         val mapped = !peer.flags.clientOnly

@@ -36,9 +36,10 @@ class ScrapeEngineTest {
         val arts = mutableListOf<Pair<String, ArtRefs>>()
         val written = mutableListOf<Pair<String, ArtOrigin?>>()
         val fitter = FakeFitter()
+        val log = FakeLoggedArt(logged)
         val engine = ssEngine(
             http, fitter, hasher, source, home, { auth }, { scope.testScheduler.currentTime }, { delay(it) },
-            onArt = { p, a -> arts += p to a }, onWritten = { written += it }, more = more, logged = FakeLoggedArt(logged),
+            onArt = { p, a -> arts += p to a }, onWritten = { written += it }, more = more, logged = log,
             onOptions = { p, o, w -> options += Triple(p, o, w) }, picked = pickedBy, extras = { extras }, infoFiles = infoFiles,
         )
 
@@ -1186,6 +1187,24 @@ class ScrapeEngineTest {
         assertEquals(listOf(ItemStatus.SKIPPED, ItemStatus.SKIPPED), end.items.map { it.status })
         assertEquals(JobPhase.DONE, end.phase)
         assertTrue(rig.http.calls.isEmpty())
+    }
+
+    /** A logged path is the app's to Reset or Replace: a write that failed leaves none for a file the user may place there. */
+    @Test fun a_failed_write_drops_its_log_entry_unless_the_path_was_logged_before() = runTest {
+        suspend fun failing(logged: MutableSet<String>): Rig {
+            val fs = FakeRomsSource(
+                dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to listOf("GB"), "Home/Roms/GB" to listOf("Tetris.gb")), writable = false,
+            )
+            val rig = Rig(this, fs = fs, logged = logged)
+            rig.http.on("romnom=Tetris.gb", found("ss" to "https://m/t-ss.png"))
+            rig.http.on("https://m/", OK_PNG)
+            assertEquals(ScrapeEngine.STORAGE, rig.run(listOf(tetris)).pauseReason)
+            return rig
+        }
+        val fresh = failing(mutableSetOf())
+        val path = fresh.written.single().first
+        assertEquals(listOf(path), fresh.log.removed)
+        assertEquals(emptyList(), failing(mutableSetOf(path)).log.removed)
     }
 
     @Test fun failedWritePausesWithStorageMessage() = runTest {
