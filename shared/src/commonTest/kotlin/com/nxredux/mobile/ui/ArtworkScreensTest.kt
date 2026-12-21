@@ -737,6 +737,26 @@ class ArtworkScreensTest {
         assertEquals(ArtworkAction.PROGRESS, page.rows[r.state.selection.value.index].action)
     }
 
+    // Done's clear waits on storage: a player who left Artwork meanwhile stays where they went.
+    @Test fun done_does_not_pull_the_player_back_into_artwork_after_they_left() = runTest {
+        val memory = MemoryPrivateFiles()
+        var slow: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val r = rig(files = object : PrivateFiles by memory {
+            override suspend fun write(name: String, text: String) { slow?.await(); memory.write(name, text) }
+        })
+        r.state.openArtwork()
+        r.state.pick(ArtworkAction.FETCH_MISSING); advanceUntilIdle()
+        assertEquals(JobPhase.DONE, assertIs<Screen.ArtworkProgress>(r.state.screen.value).job.phase)
+        val write = kotlinx.coroutines.CompletableDeferred<Unit>().also { slow = it }
+        r.state.onButton(NxButton.A)
+        r.state.onButton(NxButton.B)
+        r.state.onButton(NxButton.B)
+        val left = r.state.screen.value
+        assertTrue(left !is Screen.Artwork && left !is Screen.ArtworkProgress)
+        write.complete(Unit); advanceUntilIdle()
+        assertEquals(left::class, r.state.screen.value::class)
+    }
+
     // A finished fetch's page offers Done: A clears the job, back on the Artwork page with no Progress row.
     @Test fun done_clears_a_finished_fetch_and_its_progress_row() = runTest {
         val r = rig()

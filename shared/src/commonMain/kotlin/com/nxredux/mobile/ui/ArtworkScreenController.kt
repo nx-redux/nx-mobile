@@ -328,7 +328,10 @@ internal class ArtworkScreenController(
             }
             NxButton.X -> if (phase == JobPhase.RUNNING || phase == JobPhase.PAUSED) screen.value = s.copy(confirmCancel = true)
             // Done: a finished job is cleared, its Progress row with it.
-            NxButton.A -> if (phase == JobPhase.DONE || phase == JobPhase.CANCELLED) scope.launch { controller.clear(); showPage(ArtworkAction.FETCH_MISSING) }
+            NxButton.A -> if (phase == JobPhase.DONE || phase == JobPhase.CANCELLED) scope.launch {
+                controller.clear()
+                if (screen.value is Screen.ArtworkProgress) showPage(ArtworkAction.FETCH_MISSING)   // the clear waits on storage: a player who left stays away
+            }
             NxButton.B -> showPage(ArtworkAction.PROGRESS)
             else -> Unit
         }
