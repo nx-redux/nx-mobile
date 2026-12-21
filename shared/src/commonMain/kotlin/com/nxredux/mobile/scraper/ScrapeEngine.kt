@@ -135,8 +135,6 @@ class ScrapeEngine(
          * ([GameInfoStore.sgdbNone]), once no source asked had one.
          */
         internal val ANDROID_SS_KINDS = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL)
-        /** The box chain's order where box art is drawn: boxart, then box2d. */
-        private val BOX_CHAIN = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D)
         /** The slots a mix is made from ([makeMix]); writing one of them makes the app's own mix again. */
         private val MIX_INPUTS = setOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.WHEEL)
         /** An image download without an answer is tried again once after this; a second miss pauses ([NO_CONNECTION]). */
@@ -155,19 +153,6 @@ class ScrapeEngine(
         private val PACKAGE = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
         /** The sources whose game ids a run saves ([GameMatch]). */
         private val MATCH_SOURCES = setOf(SourceId.SS, SourceId.SGDB)
-        /**
-         * The extensions a typed file is read with, as the scanner does (any case; `.png`, then `.jpg`, then `.jpeg`,
-         * then `.webp`, as the handheld tries them).
-         */
-        private val DISK_EXTS = listOf("png", "jpg", "jpeg", "webp")
-
-        /** [name] is `<base>.<ext>` for one of [DISK_EXTS] (the extension in any case); its rank there, or -1. */
-        private fun extRank(name: String, base: String): Int {
-            if (name.length <= base.length + 1 || !name.startsWith(base) || name[base.length] != '.') return -1
-            val ext = name.substring(base.length + 1)
-            return DISK_EXTS.indexOfFirst { it.equals(ext, ignoreCase = true) }
-        }
-
         /**
          * The art to put in the index for [ref] once the engine has touched its folder: [after] (what the home tree
          * holds after the run), except where the index holds an extra folder's own `.media` file - a ref that is
@@ -211,13 +196,6 @@ class ScrapeEngine(
             )
             return indexArt(ref, was, after, picked)
         }
-
-        /** These refs, each slot without one taking [other]'s (the hero flag going with the screenshot). */
-        private fun ArtRefs.orElse(other: ArtRefs) = ArtRefs(
-            boxart ?: other.boxart, box2d ?: other.box2d, screenshot ?: other.screenshot, wheel = wheel ?: other.wheel, mix = mix ?: other.mix,
-            heroShot = if (screenshot != null) heroShot else other.heroShot, square = square ?: other.square,
-            landscape = landscape ?: other.landscape, portrait = portrait ?: other.portrait, hero = hero ?: other.hero,
-        )
 
         /** True when [this] already holds a file that counts for [slot] during browse fetching. */
         internal fun ArtRefs.hasBrowseSlot(slot: ArtSlot): Boolean = when (slot) {
@@ -274,8 +252,8 @@ class ScrapeEngine(
         val known = sourcesFor(ref)
         if (known.isEmpty()) return BrowseScrapeResult(ran = false)
         val target = ArtPaths.targetOrNull(ref) ?: return BrowseScrapeResult(ran = false)
-        val ls = Listings()
-        val before = artOnDisk(ref, target, ls)
+        val ls = disk.Listings()
+        val before = disk.artOnDisk(ref, target, ls)
         val initialArt = indexArt(ref, before, before)
         val picksAtStart = picked(ref.gamePath)
         var picks = picksAtStart
@@ -348,7 +326,7 @@ class ScrapeEngine(
                 attempted = true
                 val written = pickWrites.withLock {
                     if (hit.slot.fileSlot in picked(ref.gamePath)) return false
-                    writeSlot(target, hit.slot, fitted, hit.origin, replace = false, ls)
+                    disk.writeSlot(target, hit.slot, fitted, hit.origin, replace = false, ls)
                 }
                 if (written) {
                     wrote += hit.slot.fileSlot
@@ -400,7 +378,7 @@ class ScrapeEngine(
         if (attempted) withContext(NonCancellable) {
             pickWrites.withLock {
                 val now = picked(ref.gamePath)
-                val art = indexArt(ref, before, artOnDisk(ref, target, if (now != picksAtStart) Listings() else ls), picked = now - picksAtStart)
+                val art = indexArt(ref, before, disk.artOnDisk(ref, target, if (now != picksAtStart) disk.Listings() else ls), picked = now - picksAtStart)
                 onArt(ref.gamePath, art)
             }
             onSharedArt(ref, before)
@@ -546,7 +524,7 @@ class ScrapeEngine(
         }
         val stop: (ArtSource, SourceStop) -> Unit = { src, e -> stopped += src.id; s = s.copy(notes = s.notes + (src.id to e.note)); unshown = true }
         var blocked = false
-        val listings = Listings()
+        val listings = disk.Listings()
         try {
             show()
             if (startSources) for (src in sources) if (src.enabled && src.id !in stopped) try { src.startJob() } catch (e: SourceStop) { stop(src, e) }
@@ -693,30 +671,11 @@ class ScrapeEngine(
     /** What a Reset delete did: [DELETED], the file was not there ([ABSENT]), or it is still there ([FAILED]). */
     enum class Deleted { DELETED, ABSENT, FAILED }
 
-    /** Deletes the home-relative file [path] (for Reset); a failure that leaves it unknown whether the file is there is [Deleted.FAILED]. */
-    suspend fun deleteArt(path: String): Deleted = guard {
-        val parts = path.split('/')
-        val dir = source.findDir(home, parts.dropLast(1)) ?: return@guard Deleted.ABSENT
-        when {
-            source.delete(dir, parts.last()) -> Deleted.DELETED.also { diskGeneration++ }
-            source.child(dir, parts.last()) == null -> Deleted.ABSENT
-            else -> Deleted.FAILED
-        }
-    } ?: Deleted.FAILED
+    /** [ArtDisk.deleteArt]. */
+    suspend fun deleteArt(path: String): Deleted = disk.deleteArt(path)
 
-    /**
-     * The sizes of those of [paths] (home-relative files) still in the home tree, each folder listed once; a folder that
-     * cannot be listed leaves its files out.
-     */
-    suspend fun fileSizes(paths: Collection<String>): Map<String, Long> {
-        val out = HashMap<String, Long>()
-        for ((dir, inDir) in paths.groupBy { it.split('/').dropLast(1) }) {
-            val entries = guard { source.findDir(home, dir)?.let { source.listChildren(it) } } ?: continue
-            val files = entries.filter { !it.isDirectory }.associateBy { it.name }
-            for (p in inDir) files[p.substringAfterLast('/')]?.let { out[p] = it.sizeBytes ?: 0L }
-        }
-        return out
-    }
+    /** [ArtDisk.fileSizes]. */
+    suspend fun fileSizes(paths: Collection<String>): Map<String, Long> = disk.fileSizes(paths)
 
     /**
      * The bytes the Android games console's picture of [appId] in [slot] takes when the app wrote it
@@ -850,7 +809,7 @@ class ScrapeEngine(
             if (mine && !inPlace && !newLogged) logged.remove(newPath)
             return skipped
         }
-        diskGeneration++
+        disk.diskGeneration++
         if (!inPlace) {
             if (!source.delete(dir, name)) {
                 // The old file would still be the one shown: the new one goes again.
@@ -912,7 +871,7 @@ class ScrapeEngine(
                 val fitted = m.fitted ?: return@withLock skipped
                 if (!m.trimmed && fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
                 guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
-                diskGeneration++
+                disk.diskGeneration++
                 // Kept as written, as a home Mix is: tight now, so the next run need not decode it again.
                 val keep = guard { store.homePictures(slot) }?.firstOrNull { it.appId == appId }?.let {
                     OptimizeCandidate(it.path, slot, it.bytes, it.modified, appId = appId, trim = true)
@@ -924,7 +883,7 @@ class ScrapeEngine(
             val fitted = lenient { fitter.fit(old, ArtCaps.of(capKind)) } ?: return@withLock OptimizedImage(Optimized.SKIPPED, settled = true)
             if (fitted.bytes.size >= old.size) return@withLock OptimizedImage(Optimized.KEPT)
             guard { store.rewrite(appId, slot, fitted.bytes) } ?: return@withLock skipped
-            diskGeneration++
+            disk.diskGeneration++
             OptimizedImage(Optimized.CONVERTED, (old.size - fitted.bytes.size).toLong())
         }
     }
@@ -935,24 +894,12 @@ class ScrapeEngine(
     /** The Android games console is rebuilt from its stored pictures ([onAndroidArt]), after [optimizeAndroid]s. */
     suspend fun androidArtChanged() = withContext(NonCancellable) { onAndroidArt() }
 
-    /**
-     * After a Reset of [paths] (home-relative art and info files): removes each slot folder of theirs (`.media/<slot>/`,
-     * `.media/info/`) that is left empty, then each of their `.media` folders left empty (NX Redux's `rmdir` after its
-     * deletes). A folder that still holds anything is never removed.
-     */
-    suspend fun removeEmptyArtDirs(paths: Collection<String>) {
-        val slotFolders = ArtSlot.entries.map { it.folder }.toSet() + LEGACY_BOX2D_FOLDER + INFO_FOLDER
-        val dirs = paths.map { it.split('/').dropLast(1) }.toSet()
-        val slots = dirs.filter { it.size >= 2 && it[it.size - 2] == ".media" && it.last() in slotFolders }
-        val medias = dirs.mapNotNull { d -> d.lastIndexOf(".media").takeIf { it >= 0 }?.let { d.take(it + 1) } }.toSet()
-        for (d in slots + medias) {
-            if (guard { source.findDir(home, d.dropLast(1))?.let { source.deleteEmptyDirectory(it, d.last()) } } == true) diskGeneration++
-        }
-    }
+    /** [ArtDisk.removeEmptyArtDirs]. */
+    suspend fun removeEmptyArtDirs(paths: Collection<String>) = disk.removeEmptyArtDirs(paths)
 
     /**
-     * The info files in [ref]'s art target, through a fresh [Listings] per call as [artOnDisk]: a write never bumps
-     * [diskGeneration], so a running job's listings (art folders only) are not dropped for each game's info.
+     * The info files in [ref]'s art target, through a fresh [ArtDisk.Listings] per call as [artOnDisk]: a write never bumps
+     * [ArtDisk.diskGeneration], so a running job's listings (art folders only) are not dropped for each game's info.
      */
     private inner class InfoFiles : GameInfoFiles {
         private fun target(ref: LibraryGameRef): ArtTarget? =
@@ -970,7 +917,7 @@ class ScrapeEngine(
             val t = target(ref) ?: return null
             // An extra folder's game's info not moved home yet is still its mirror's.
             for (at in listOfNotNull(t, ArtPaths.mirrorOrNull(ref)?.takeIf { it != t })) {
-                val dir = Listings().dir(at.infoSegments) ?: continue
+                val dir = disk.Listings().dir(at.infoSegments) ?: continue
                 val file = source.child(dir, at.infoName)?.takeIf { !it.isDirectory } ?: continue
                 return source.readText(file.ref) ?: throw IllegalStateException("info file unreadable")
             }
@@ -983,7 +930,7 @@ class ScrapeEngine(
                 return@guard androidPath(ref) != null && store.writeInfo(ref.fileName, text)
             }
             val t = target(ref) ?: return@guard false
-            val dir = Listings().ensure(t.infoSegments) ?: return@guard false
+            val dir = disk.Listings().ensure(t.infoSegments) ?: return@guard false
             onWritten(listOf(t.infoPath to null))
             source.writeText(dir, t.infoName, text)
         } == true
@@ -1006,7 +953,7 @@ class ScrapeEngine(
             val files = slots.mapTo(HashSet()) { it.fileSlot }.intersect(AndroidArtStore.STORED)
             appIds.sumOf { id -> files.sumOf { slot -> guard { store.deleteWritten(id, slot) } ?: 0 } }
         }
-        if (deleted > 0) { diskGeneration++; onAndroidArt() }
+        if (deleted > 0) { disk.diskGeneration++; onAndroidArt() }
         return deleted
     }
 
@@ -1017,11 +964,11 @@ class ScrapeEngine(
      * log (a caller holding the log's lock, Reset's before pass, whose refs are only compared).
      */
     suspend fun artOnDisk(ref: LibraryGameRef, heroes: Boolean = true): ArtRefs =
-        ArtPaths.targetOrNull(ref)?.let { artOnDisk(ref, it, Listings(), heroes) } ?: ArtRefs()
+        ArtPaths.targetOrNull(ref)?.let { disk.artOnDisk(ref, it, disk.Listings(), heroes) } ?: ArtRefs()
 
     /** An extra folder's game's files still in its home mirror ([ArtPaths.mirrorOrNull]); none for a home game. */
     internal suspend fun mirrorOnDisk(ref: LibraryGameRef): ArtRefs =
-        ArtPaths.mirrorOrNull(ref)?.takeIf { it != ArtPaths.targetOrNull(ref) }?.let { artOnDisk(it, Listings(), heroes = false) } ?: ArtRefs()
+        ArtPaths.mirrorOrNull(ref)?.takeIf { it != ArtPaths.targetOrNull(ref) }?.let { disk.artOnDisk(it, disk.Listings(), heroes = false) } ?: ArtRefs()
 
     /**
      * Called after a fetch reported [ref]'s art ([onArt]), with [ref]'s home tree art before the fetch's writes: the
@@ -1030,129 +977,16 @@ class ScrapeEngine(
     internal var onSharedArt: suspend (ref: LibraryGameRef, before: ArtRefs) -> Unit = { _, _ -> }
 
     /**
-     * [t]'s slots on disk ([artOnDisk]); for an extra folder's game, each slot [t] has no file in is its home mirror's
-     * ([ArtPaths.mirrorOrNull]), read until its files are moved home ([ExtraArtMove]).
-     */
-    private suspend fun artOnDisk(ref: LibraryGameRef, t: ArtTarget, ls: Listings, heroes: Boolean = true): ArtRefs {
-        val mine = artOnDisk(t, ls, heroes)
-        val mirror = ArtPaths.mirrorOrNull(ref)?.takeIf { it != t } ?: return mine
-        return mine.orElse(artOnDisk(mirror, ls, heroes))
-    }
-
-    /**
      * Held by a run's write into a pick slot (with its pick check right before it) and its index update, and by a
      * pick's write ([writePick]): a pick made while the game is fetched lands either before the run's check (the run
      * leaves the slot) or after the run's write (the pick replaces it), never under it.
      */
     private val pickWrites = Mutex()
 
-    /**
-     * Bumped by every write or delete outside a run's own [Listings]: listings made before it may not know the folders
-     * or files made, or still hold ones removed.
-     */
-    @Volatile private var diskGeneration = 0
+    /** The home tree's art files: the listings, the writes and the deletes. */
+    internal val disk = ArtDisk(source, home, logged, onWritten)
 
-    internal val diskWrites: Long get() = diskGeneration.toLong()
-
-    /**
-     * One run's slot folders and their listings: each folder is found (a provider query per path segment) and listed at
-     * most once per run (a console's games share them), then kept in step with the run's own writes, deletes and
-     * folders made. A write or delete outside the run since ([diskGeneration]) drops what was kept. Per call of [run]
-     * (or of a public read), never shared.
-     */
-    private inner class Listings {
-        private val map = HashMap<String, MutableList<Entry>>()
-        /** Folders below the home by their segments; null = not there when looked up. */
-        private val dirs = HashMap<List<String>, ContentRef?>()
-        private var writable = false
-        private var generation = diskGeneration
-
-        private fun dropIfChanged() {
-            if (generation == diskGeneration) return
-            drop()
-        }
-
-        fun drop() { map.clear(); dirs.clear(); generation = diskGeneration }
-
-        /** The folder at [segments] was found or made earlier in this run (it may be gone since). */
-        fun cached(segments: List<String>): Boolean = dirs[segments] != null
-
-        suspend fun of(dir: ContentRef): List<Entry> {
-            dropIfChanged()
-            return map.getOrPut(dir.value) {
-                (tryOrNull { source.listChildren(dir) } ?: emptyList()).toMutableList()
-            }
-        }
-        // Ignoring case: on case-insensitive storage a write over `X.PNG` as `X.png` is the same file.
-        fun wrote(dir: ContentRef, e: Entry) { map[dir.value]?.let { l -> l.removeAll { it.name.equals(e.name, ignoreCase = true) }; l += e } }
-        fun deleted(dir: ContentRef, name: String) { map[dir.value]?.removeAll { it.name == name } }
-
-        /** The existing folder at [segments] below the home ([findDir]), or null; nothing created. */
-        suspend fun dir(segments: List<String>): ContentRef? {
-            dropIfChanged()
-            if (segments.isEmpty()) return home
-            if (dirs.containsKey(segments)) return dirs[segments]
-            val parent = dir(segments.dropLast(1)) ?: return null
-            return source.child(parent, segments.last())?.takeIf { it.isDirectory }?.ref.also { dirs[segments] = it }
-        }
-
-        /** The folder at [segments] below the home, made as needed ([ensurePath]); null when it cannot be. */
-        suspend fun ensure(segments: List<String>): ContentRef? {
-            dropIfChanged()
-            dirs[segments]?.let { return it }
-            if (!writable) { if (!source.canWrite(home)) return null; writable = true }
-            var dir = home
-            for (i in segments.indices) {
-                val key = segments.subList(0, i + 1).toList()
-                dir = dirs[key] ?: run {
-                    val existing = source.child(dir, segments[i])
-                    when {
-                        existing == null -> source.createDirectory(dir, segments[i])?.takeIf { it.isDirectory }?.ref
-                        existing.isDirectory -> existing.ref
-                        else -> null   // a file is in the way
-                    }
-                }?.also { dirs[key] = it } ?: return null
-            }
-            return dir
-        }
-    }
-
-    /**
-     * [t]'s slots on disk (the 2D box: `boxart2d/`, else the legacy `box2d/`; never `grid/`); the `.media`
-     * folder is found once. [ArtRefs.heroShot]: the screenshot is a hero ([LoggedArt.hero]: its written-art origin is
-     * SteamGridDB, or a moved hand-placed hero); not looked up without [heroes].
-     */
-    private suspend fun artOnDisk(t: ArtTarget, ls: Listings, heroes: Boolean = true): ArtRefs {
-        guard { ls.dir(t.mediaSegments) } ?: return ArtRefs()
-        suspend fun entry(folder: String): Entry? = guard {
-            val dir = ls.dir(t.mediaSegments + folder) ?: return@guard null
-            filesIn(dir, t.base, ls).firstOrNull()
-        }
-        suspend fun slot(folder: String): String? = entry(folder)?.artRef()?.value
-        val shot = entry(ArtSlot.SCREENSHOT.folder)
-        val heroShot = heroes && shot != null &&
-            guard { logged.hero((t.segments(ArtSlot.SCREENSHOT) + shot.name).joinToString("/")) } == true
-        return ArtRefs(
-            boxart = slot(ArtSlot.BOX_3D.folder), box2d = slot(ArtSlot.BOX_2D.folder) ?: slot(LEGACY_BOX2D_FOLDER),
-            screenshot = shot?.artRef()?.value, wheel = slot(ArtSlot.WHEEL.folder), mix = slot(ArtSlot.MIX.folder), square = slot(ArtSlot.SQUARE.folder),
-            landscape = slot(ArtSlot.LANDSCAPE.folder), portrait = slot(ArtSlot.PORTRAIT.folder), hero = slot(ArtSlot.HERO.folder),
-            heroShot = heroShot,
-        )
-    }
-
-    /**
-     * [dir]'s files named `<base>.<png|jpg|jpeg|webp>` (the extension in any case, as the scanner matches it), best
-     * first (`.png`, `.jpg`, `.jpeg`, `.webp`), from the run's listing of [dir] ([Listings]). An empty or failed listing (a provider
-     * fault) falls back to the exact lower-case names.
-     */
-    private suspend fun filesIn(dir: ContentRef, base: String, ls: Listings): List<Entry> {
-        val listed = ls.of(dir)
-        if (listed.isEmpty()) return DISK_EXTS.mapNotNull { ext -> source.child(dir, "$base.$ext")?.takeIf { !it.isDirectory } }
-        return listed.filter { !it.isDirectory && extRank(it.name, base) >= 0 }.sortedBy { extRank(it.name, base) }
-    }
-
-    /** The ref of [base]'s best file in [dir] ([filesIn]), or null. */
-    private suspend fun fileIn(dir: ContentRef, base: String, ls: Listings): String? = filesIn(dir, base, ls).firstOrNull()?.ref?.value
+    internal val diskWrites: Long get() = disk.diskGeneration.toLong()
 
     /**
      * A ROM game: asks [known] in order (those in [stopped] left out) only for the kinds it lacks (box: each source's
@@ -1181,12 +1015,12 @@ class ScrapeEngine(
      * while a source with the mix slot is stopped (the game is asked again later, a game lacking only its mix waits). A
      * mix that cannot be had never fails the game, unless the mix was all it lacked ([NO_MIX]). A game with no
      * screenshot or box to make one from (had or fetched in this run) wants none ([ArtHave.mixInput]); a picked mix is
-     * never fetched or rebuilt. An app-built mix ([appMix]) is built again when this game's run wrote one of its inputs
+     * never fetched or rebuilt. An app-built mix ([ArtDisk.appMix]) is built again when this game's run wrote one of its inputs
      * ([MIX_INPUTS]); a downloaded one never is.
      */
     private suspend fun scrape(
         ref: LibraryGameRef, known: List<ArtSource>, stopped: Set<String>, replace: Boolean, wide: Boolean,
-        listed: Map<String, Set<ArtSlot>>, ls: Listings, downloading: suspend () -> Unit, stop: (ArtSource, SourceStop) -> Unit,
+        listed: Map<String, Set<ArtSlot>>, ls: ArtDisk.Listings, downloading: suspend () -> Unit, stop: (ArtSource, SourceStop) -> Unit,
         found: suspend (gamePath: String, options: List<ArtOption>) -> Unit, flush: suspend () -> Unit,
         onInfo: (InfoResult) -> Unit = {},
     ): Pair<ItemStatus, String?>? {
@@ -1227,7 +1061,7 @@ class ScrapeEngine(
             ?: return ItemStatus.ERROR to "No place for its art"
         val ex = extras()
         /** The engine's folder before this game's writes ([indexArt] tells the home tree's files from an extra's own). */
-        val before = artOnDisk(ref, target, ls)
+        val before = disk.artOnDisk(ref, target, ls)
         val onDisk = ArtHave.of(before)
         var needBox = replace || !ref.have.box
         var needShot = replace || !ref.have.screenshot
@@ -1331,7 +1165,7 @@ class ScrapeEngine(
                 // Read again right before the write (the download may have taken a while): a pick made meanwhile wins.
                 val written = pickWrites.withLock {
                     if (pickedSince(listOf(hit)).isEmpty()) return null
-                    writeSlot(target, hit.slot, fitted, hit.origin, replace, ls)
+                    disk.writeSlot(target, hit.slot, fitted, hit.origin, replace, ls)
                 }
                 if (written) {
                     wrote += hit.slot.fileSlot; fresh[hit.slot.fileSlot] = fitted.bytes; return hit.slot
@@ -1393,13 +1227,13 @@ class ScrapeEngine(
                 if (needBox) firstWritten(boxHits)?.let { slot ->
                     if (needBox) { needBox = false; got++ }
                     writers += src.shortLabel
-                    if (replace) removeStaleHigherBoxes(target, slot.fileSlot, wrote, picks, ls)
+                    if (replace) disk.removeStaleHigherBoxes(target, slot.fileSlot, wrote, picks, ls)
                 }
                 // The 2D box picked: the 3D box beside it under Replace (nothing above it to remove).
                 if (!storageFailed && want3d) firstWritten(hits.filter { it.slot == ArtSlot.BOX_3D })?.let { want3d = false; writers += src.shortLabel }
                 if (!storageFailed && want2d) firstWritten(BOX_2D_SLOTS.flatMap { k -> hits.filter { it.slot == k } })?.let {
                     want2d = false; writers += src.shortLabel
-                    if (needBox) { needBox = false; got++; if (replace) removeStaleHigherBoxes(target, ArtSlot.BOX_2D, wrote, picks, ls) }
+                    if (needBox) { needBox = false; got++; if (replace) disk.removeStaleHigherBoxes(target, ArtSlot.BOX_2D, wrote, picks, ls) }
                 }
                 if (!storageFailed && needShot) firstWritten(hits.filter { it.slot == ArtSlot.SCREENSHOT })?.let {
                     if (needShot) { needShot = false; got++ }
@@ -1455,10 +1289,10 @@ class ScrapeEngine(
         // game is fetched again, its mix with it) and no source with mixes stopped (it is asked again later). Never over
         // a downloaded, picked or hand-placed mix, Replace included: only where there is none or the app built it.
         val mixStopped = known.any { ArtSlot.MIX in it.slots && it.id in stopped }
-        val buildMix = wantMix && !mixStopped && (before.mix == null || appMix(target, ls))
+        val buildMix = wantMix && !mixStopped && (before.mix == null || disk.appMix(target, ls))
         // An app-built mix is built again when this run wrote one of its inputs, so one made from partial art is not
         // left stale; a downloaded or picked one never is.
-        val remakeMix = mixOn && !wantMix && !mixFetched && ArtSlot.MIX !in picks && wrote.any { it in MIX_INPUTS } && appMix(target, ls)
+        val remakeMix = mixOn && !wantMix && !mixFetched && ArtSlot.MIX !in picks && wrote.any { it in MIX_INPUTS } && disk.appMix(target, ls)
         // Read the picks again under the lock a pick's write takes (makeMix itself takes none: writePick calls it under
         // it): a mix picked while this game was fetched wins, and its file is never replaced by the built one.
         val madeMix = (buildMix || remakeMix) && paused == null && !storageFailed && pickWrites.withLock {
@@ -1471,7 +1305,7 @@ class ScrapeEngine(
             // media kept; listed again when a pick wrote meanwhile (this run's listings do not know its file).
             pickWrites.withLock {
                 val now = picked(ref.gamePath)
-                val art = indexArt(ref, before, artOnDisk(ref, target, if (now != picksAtStart) Listings() else ls), picked = now - picksAtStart)
+                val art = indexArt(ref, before, disk.artOnDisk(ref, target, if (now != picksAtStart) disk.Listings() else ls), picked = now - picksAtStart)
                 onArt(ref.gamePath, art)
             }
             onSharedArt(ref, before)
@@ -1537,7 +1371,7 @@ class ScrapeEngine(
      * Writes the user's pick into [ref]'s file [slot] ([ArtSlot.fileSlot] of [option]'s hit kind): [image] fitted to
      * the hit kind's cap (a grid's), replacing the slot's file in every extension, hand-placed or not (only
      * the user's pick may); a 2D box also drops the app's own legacy `box2d/` file. Logged with [option]'s origin; an
-     * extra folder's game gets it in its home console folder, never in the folder. An app-built mix ([appMix]) is built
+     * extra folder's game gets it in its home console folder, never in the folder. An app-built mix ([ArtDisk.appMix]) is built
      * again when Mix is on and a mix input changed. The art for the index ([indexArt], the pick winning its slot); null when
      * the image cannot be read or the write failed.
      */
@@ -1547,12 +1381,12 @@ class ScrapeEngine(
         val target = ArtPaths.targetOrNull(ref) ?: return null
         val fitted = fitFor(option.slot, image) ?: return null
         return pickWrites.withLock {
-            val ls = Listings()
-            val before = artOnDisk(ref, target, ls)
-            val wrote = try { writeSlot(target, option.slot, fitted, option.origin, replace = true, ls) } finally { diskGeneration++ }
+            val ls = disk.Listings()
+            val before = disk.artOnDisk(ref, target, ls)
+            val wrote = try { disk.writeSlot(target, option.slot, fitted, option.origin, replace = true, ls) } finally { disk.diskGeneration++ }
             if (!wrote) return@withLock null
-            if (slot in MIX_INPUTS && extras().mix && pixels != null && appMix(target, ls)) makeMix(ref, target, before, mapOf(slot to fitted.bytes), ls)
-            indexArt(ref, before, artOnDisk(ref, target, ls), picked = setOf(slot))
+            if (slot in MIX_INPUTS && extras().mix && pixels != null && disk.appMix(target, ls)) makeMix(ref, target, before, mapOf(slot to fitted.bytes), ls)
+            indexArt(ref, before, disk.artOnDisk(ref, target, ls), picked = setOf(slot))
         }
     }
 
@@ -1584,7 +1418,7 @@ class ScrapeEngine(
         if (ref.android) {
             val store = androidArt ?: return null
             if (guard { store.delete(ref.fileName, slot) } != true) return null
-            diskGeneration++
+            disk.diskGeneration++
             withContext(NonCancellable) { onAndroidArt() }
             return ArtRefs()
         }
@@ -1595,21 +1429,21 @@ class ScrapeEngine(
             listOf(t.segments(slot)) + if (slot == ArtSlot.BOX_2D) listOf(t.mediaSegments + LEGACY_BOX2D_FOLDER) else emptyList()
         }
         return pickWrites.withLock {
-            val ls = Listings()
-            val before = artOnDisk(ref, target, ls)
+            val ls = disk.Listings()
+            val before = disk.artOnDisk(ref, target, ls)
             val gone = ArrayList<String>()
             var failed = false
             try {
                 for (segments in folders) {
                     val dir = guard { ls.dir(segments) } ?: continue
-                    for (e in guard { filesIn(dir, target.base, ls) }.orEmpty()) {
+                    for (e in guard { disk.filesIn(dir, target.base, ls) }.orEmpty()) {
                         if (guard { source.delete(dir, e.name) } == true) { ls.deleted(dir, e.name); gone += (segments + e.name).joinToString("/") } else failed = true
                     }
                 }
             } finally {
-                if (gone.isNotEmpty()) withContext(NonCancellable) { diskGeneration++; guard { logged.remove(gone) } }
+                if (gone.isNotEmpty()) withContext(NonCancellable) { disk.diskGeneration++; guard { logged.remove(gone) } }
             }
-            if (failed) null else indexArt(ref, before, artOnDisk(ref, target, ls))
+            if (failed) null else indexArt(ref, before, disk.artOnDisk(ref, target, ls))
         }
     }
 
@@ -1623,9 +1457,9 @@ class ScrapeEngine(
      * left out with a [warn]. As NX Redux, no mix without a screenshot or a box (the wheel alone makes none). Written
      * as the other art (logged first, through a part file). False, with a [warn], when it could not be made or saved.
      */
-    private suspend fun makeMix(ref: LibraryGameRef, t: ArtTarget, before: ArtRefs, fresh: Map<ArtSlot, ByteArray>, ls: Listings): Boolean {
+    private suspend fun makeMix(ref: LibraryGameRef, t: ArtTarget, before: ArtRefs, fresh: Map<ArtSlot, ByteArray>, ls: ArtDisk.Listings): Boolean {
         val codec = pixels ?: return false
-        val now = indexArt(ref, before, artOnDisk(ref, t, ls))
+        val now = indexArt(ref, before, disk.artOnDisk(ref, t, ls))
         var warned = false
         suspend fun image(slot: ArtSlot, onDisk: String?): ArgbImage? {
             val bytes = fresh[slot] ?: onDisk?.let { v ->
@@ -1642,23 +1476,12 @@ class ScrapeEngine(
         val mix = lenient { MixCompositor.create(shot, box, wheel)?.let { encodeMix(codec, it) } }
         if (mix == null) { warn("mix: could not make it for a ${ref.tag} game"); return false }
         return try {
-            writeSlot(t, ArtSlot.MIX, mix, ArtOrigin(MIX_ORIGIN), replace = true, ls)
+            disk.writeSlot(t, ArtSlot.MIX, mix, ArtOrigin(MIX_ORIGIN), replace = true, ls)
                 .also { if (!it) warn("mix: could not save it for a ${ref.tag} game") }
         } catch (e: JobPause) { throw e } catch (e: CancellationException) { throw e } catch (_: Exception) {
             warn("mix: could not save it for a ${ref.tag} game"); false
         }
     }
-
-    /**
-     * [t]'s mix on disk was built by the app: its best file's written-art origin is [MIX_ORIGIN]. A downloaded or picked
-     * mix (logged with its source) and a hand-placed one (not logged) are not.
-     */
-    private suspend fun appMix(t: ArtTarget, ls: Listings): Boolean = guard {
-        val segments = t.segments(ArtSlot.MIX)
-        val dir = ls.dir(segments) ?: return@guard null
-        val e = filesIn(dir, t.base, ls).firstOrNull() ?: return@guard null
-        logged.origin((segments + e.name).joinToString("/"))?.source == MIX_ORIGIN
-    } ?: false
 
     /**
      * A ROM's art as the host saw it ([ArtHave.complete], the mix needed when Mix is on and a mix can be made) with
@@ -1997,83 +1820,6 @@ class ScrapeEngine(
     }
 
     /**
-     * Writes the file of a [kind] hit in its folder ([fileSlot]: a grid is a 2D box) in [img]'s
-     * encoding; logs its path (with [origin]) first, so a write cut short is still
-     * resettable. Without [replace] a slot that already has a file (any extension, any case) is never written (the
-     * has-art rule keeps such a slot from being asked for; this holds it here too) and counts as written. Under [replace],
-     * a successful write removes the slot's file in the other extensions, so a stale one cannot win the scan.
-     * False when the write failed.
-     */
-    private suspend fun writeSlot(t: ArtTarget, kind: ArtSlot, img: FittedImage, origin: ArtOrigin, replace: Boolean, ls: Listings): Boolean {
-        val slot = kind.fileSlot
-        val segments = t.segments(slot)
-        if (!replace && guard { ls.dir(segments)?.let { fileIn(it, t.base, ls) } } != null) return true
-        val name = t.name(img.encoding)
-        val path = t.path(slot, img.encoding)
-        val loggedBefore = logged.contains(path)
-        onWritten(listOf(path to origin))
-        val (dir, written) = writeOne(segments, name, img.bytes, ls) ?: run {
-            // No file came of it: an entry left behind would make a file the user later places there the app's to delete.
-            if (!loggedBefore) logged.remove(path)
-            return false
-        }
-        ls.wrote(dir, written)
-        if (replace) guard {
-            // A name differing only in case may be the file just written (case-insensitive /sdcard, exFAT cards).
-            for (e in filesIn(dir, t.base, ls)) if (!e.name.equals(name, ignoreCase = true) && source.delete(dir, e.name)) ls.deleted(dir, e.name)
-        }
-        // A 2D box replaced in `boxart2d/`: the app's own file in the legacy `box2d/` goes too (hand-placed ones stay).
-        if (replace && slot == ArtSlot.BOX_2D) removeLogged(listOf(t.mediaSegments + LEGACY_BOX2D_FOLDER), t.base, ls)
-        return true
-    }
-
-    /**
-     * Under Replace, after a box was written in [slot]: the higher box slots ([BOX_CHAIN]) this run did not write lose
-     * the files the app wrote there (in the written-art log; dropped from it; the 2D box's legacy `box2d/` too), so the
-     * new box is the one drawn. A file the log does not have (hand-placed) and a [picked] slot's are never removed.
-     */
-    private suspend fun removeStaleHigherBoxes(t: ArtTarget, slot: ArtSlot, wrote: Set<ArtSlot>, picked: Set<ArtSlot>, ls: Listings) {
-        val folders = BOX_CHAIN.takeWhile { it != slot }.filter { it !in wrote && it !in picked }.flatMap { higher ->
-            if (higher == ArtSlot.BOX_2D) listOf(t.segments(higher), t.mediaSegments + LEGACY_BOX2D_FOLDER) else listOf(t.segments(higher))
-        }
-        if (folders.isNotEmpty()) removeLogged(folders, t.base, ls)
-    }
-
-    /**
-     * Deletes [base]'s files under each of [folders] that the written-art log has, then drops them from it in one
-     * change (each its own would rewrite or append to the log per file); others stay.
-     */
-    private suspend fun removeLogged(folders: List<List<String>>, base: String, ls: Listings) {
-        val gone = ArrayList<String>()
-        try {
-            for (segments in folders) guard {
-                val dir = ls.dir(segments) ?: return@guard null
-                for (e in filesIn(dir, base, ls)) {
-                    val path = (segments + e.name).joinToString("/")
-                    if (logged.contains(path) && source.delete(dir, e.name)) { ls.deleted(dir, e.name); gone += path }
-                }
-            }
-        } finally {
-            if (gone.isNotEmpty()) withContext(NonCancellable) { guard { logged.remove(gone) } }
-        }
-    }
-
-    /**
-     * Writes [name] under [segments] (created as needed); its folder and its entry, or null when the write failed. A
-     * failed write into a folder this run found earlier is tried once more with nothing kept: the folder may have been
-     * removed since by something [diskGeneration] does not see.
-     */
-    private suspend fun writeOne(segments: List<String>, name: String, bytes: ByteArray, ls: Listings): Pair<ContentRef, Entry>? = guard {
-        suspend fun once(): Pair<ContentRef, Entry>? {
-            val dir = ls.ensure(segments) ?: return null
-            if (!source.writeBytes(dir, name, bytes)) return null
-            return source.child(dir, name)?.takeIf { !it.isDirectory }?.let { dir to it }
-        }
-        val cached = ls.cached(segments)
-        once() ?: if (cached) { ls.drop(); once() } else null
-    }
-
-    /**
      * [image] made ready to write as [slot]'s art: a downloaded mix is placed whole on the mix canvas
      * ([MixCompositor.onCanvas]; null without a pixel codec or on any failure), any other slot is fitted by [fitter].
      */
@@ -2088,14 +1834,14 @@ class ScrapeEngine(
         val cap = ArtCaps.of(ArtSlot.MIX)
         return codec.encodeWebp(MixCompositor.trimClear(canvas) ?: canvas, cap.quality)?.let { FittedImage(it, ArtEncoding.WEBP) }
     }
-
-    /**
-     * As [guard], and an Error (out of memory: a large image read or decoded for the mix) is null too, so it never
-     * escapes the game mid-job. Cancellation propagates.
-     */
-    private inline fun <T> lenient(block: () -> T?): T? =
-        try { block() } catch (e: CancellationException) { throw e } catch (e: JobPause) { throw e } catch (_: Throwable) { null }
-
-    /** Runs [block]; a provider or platform exception is null. Cancellation propagates. */
-    private inline fun <T> guard(block: () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: JobPause) { throw e } catch (e: SourceStop) { throw e } catch (_: Exception) { null }
 }
+
+/**
+ * As [guard], and an Error (out of memory: a large image read or decoded for the mix) is null too, so it never
+ * escapes the game mid-job. Cancellation propagates.
+ */
+internal inline fun <T> lenient(block: () -> T?): T? =
+    try { block() } catch (e: CancellationException) { throw e } catch (e: JobPause) { throw e } catch (_: Throwable) { null }
+
+/** Runs [block]; a provider or platform exception is null. Cancellation propagates. */
+internal inline fun <T> guard(block: () -> T?): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: JobPause) { throw e } catch (e: SourceStop) { throw e } catch (_: Exception) { null }
