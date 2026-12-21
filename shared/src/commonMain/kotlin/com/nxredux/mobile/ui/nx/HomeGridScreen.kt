@@ -137,7 +137,7 @@ internal fun TvDetailsBlock(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val textW = u.w * if (u.w > u.h) HOME_TV_TEXT_SHARE_WIDE else HOME_TV_TEXT_SHARE_TALL
-    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 46.sp)
+    val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionNameDisplay, lineHeight = 46.sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val maxWidthPx = with(density) { textW.dp.roundToPx() }
