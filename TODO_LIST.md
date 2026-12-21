@@ -62,6 +62,9 @@ its numbers only.
 - [ ] System font size at its smallest and largest: tags keep their size on Home List, a Grid name line and a
       caption; no line grows or clips.
 - [ ] A Backdrop caption over a bright picture: the accent badge and the genre still read.
+- [ ] Game lists in Minimal show the badge after the name (seen on the Nova: the Games tab, Hack and Beta, through
+      moves, a List and back switch and a tab switch). Still to see: a console's and a collection's list in Minimal;
+      a long name cut with an ellipsis before its badge.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
