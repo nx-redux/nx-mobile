@@ -126,8 +126,8 @@ void AhbRenderer::setFrame(AHardwareBuffer* buffer, uint64_t id, unsigned width,
         import.id = id;
         EGLClientBuffer clientBuffer = p.getNativeClientBuffer(buffer);
         EGLint attribs[] = { EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE };
-        import.image = p.createImage(eglGetCurrentDisplay(), EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer,
-                                     attribs);
+        display = eglGetCurrentDisplay();
+        import.image = p.createImage(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribs);
         if (import.image == EGL_NO_IMAGE_KHR) {
             LOGE("AHB renderer: eglCreateImageKHR(AHB) failed: 0x%x", eglGetError());
             importFailed = true;
@@ -184,10 +184,21 @@ Renderer::PassData AhbRenderer::getPassData(unsigned int layer) {
 void AhbRenderer::deleteImport(Import& import) {
     if (import.texture != 0) glDeleteTextures(1, &import.texture);
     if (import.image != EGL_NO_IMAGE_KHR && procs().destroyImage != nullptr) {
-        procs().destroyImage(eglGetCurrentDisplay(), import.image);
+        procs().destroyImage(display, import.image);
     }
     if (currentTexture == import.texture) currentTexture = 0;
     import = Import {};
+}
+
+void AhbRenderer::abandonGlObjects() {
+    // The texture names died with their context; each image still holds its AHardwareBuffer until destroyed.
+    for (auto& import : imports) {
+        if (import.image != EGL_NO_IMAGE_KHR && procs().destroyImage != nullptr) {
+            procs().destroyImage(display, import.image);
+        }
+    }
+    imports.clear();
+    currentTexture = 0;
 }
 
 void AhbRenderer::releaseGlObjects() {

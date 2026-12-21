@@ -58,6 +58,9 @@ public:
     // destructor never touches GL, so a renderer whose context is gone is simply dropped.
     virtual void releaseGlObjects() {}
 
+    // Called instead of releaseGlObjects() when that context is not current: frees only what outlives a context.
+    virtual void abandonGlObjects() {}
+
     virtual ~Renderer() = default;
 
 public:

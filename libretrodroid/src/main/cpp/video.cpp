@@ -1096,6 +1096,7 @@ Video::~Video() {
         releaseComposition();
         releaseCrops();
     } else {
+        if (renderer) renderer->abandonGlObjects();
         if (presetRenderer) presetRenderer->abandonGlObjects();
         if (secondaryPresetRenderer) secondaryPresetRenderer->abandonGlObjects();
     }

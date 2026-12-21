@@ -57,6 +57,7 @@ public:
     PassData getPassData(unsigned int layer) override;
     std::pair<int, int> getTextureSize() override { return { (int) textureWidth, (int) textureHeight }; }
     void releaseGlObjects() override;
+    void abandonGlObjects() override;
 
 private:
     struct Import {
@@ -70,6 +71,9 @@ private:
     void rebuildPasses();
 
     std::vector<Import> imports;
+    // The display the images were made on: they belong to it, not to a context, so they can be destroyed with none
+    // current.
+    EGLDisplay display = EGL_NO_DISPLAY;
     bool importFailed = false;
     GLuint currentTexture = 0;
     unsigned textureWidth = 0;
