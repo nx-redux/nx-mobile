@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -211,23 +209,9 @@ internal fun HomeNameText(
                 maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
                 style = CENTRED_LINES,
             )
-            Spacer(Modifier.width(6.dp))
-            GameBadgePill(badge, color)
+            Spacer(Modifier.width(NX_TAG_GAP))
+            NxTagPill(badge)
         }
-    }
-}
-
-@Composable
-internal fun GameBadgePill(badge: String, color: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier.border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(50))   // role: the badge pill's outline, a little under its text
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            badge, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Medium,
-            fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
-        )
     }
 }
 

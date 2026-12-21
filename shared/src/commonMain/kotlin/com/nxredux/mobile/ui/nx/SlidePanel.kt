@@ -191,7 +191,7 @@ internal fun SlidePanelMessage(text: String) {
 }
 
 /**
- * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and outlined [badge] pill),
+ * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and [badge] as a tag pill),
  * optional muted [subtitle] below it, optional [tabs] row, and a 1 dp hairline divider aligned to [gutter].
  */
 @Composable
@@ -216,8 +216,8 @@ internal fun SlidePanelHeader(
                 fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!badge.isNullOrEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                GameBadgePill(badge, colors.accent)
+                Spacer(Modifier.width(NX_TAG_GAP))
+                NxTagPill(badge)
             }
         }
         if (!subtitle.isNullOrEmpty()) {
