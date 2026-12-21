@@ -2,6 +2,7 @@ package com.nxredux.mobile.nexlocal
 
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.nio.ByteBuffer
 
@@ -13,18 +14,32 @@ import java.nio.ByteBuffer
  * "from another port" (10200). Messages are big endian: type, external port, external IP, server IP.
  */
 class NatCheck(private val host: String, private val log: Log) {
-    private class Server(val name: String, offset: Int) {
-        val primary = DatagramSocket(10025 + offset)
-        val secondary = DatagramSocket(10125 + offset)
-        val alternate = DatagramSocket(10200 + offset)
-        val all get() = listOf(primary, secondary, alternate)
+    private inner class Server(val name: String, offset: Int) {
+        val primary = bind(10025 + offset)
+        val secondary = bind(10125 + offset)
+        val alternate = bind(10200 + offset)
     }
 
-    private val nncs1 = Server("nncs1", 0)
-    private val nncs2 = Server("nncs2", NNCS2_PORT_OFFSET)
+    private val sockets = ArrayList<DatagramSocket>()
+    private val nncs1: Server
+    private val nncs2: Server
     // nncs1 also gets messages on these that are never answered; the ports only have to be open
-    private val sinks = listOf(DatagramSocket(33334), DatagramSocket(33335))
+    private val sinks: List<DatagramSocket>
     private val serverIp = InetAddress.getByName(host).address
+
+    init {
+        // A port that is taken must not leave the ones bound before it held: the next try would fail on those.
+        try {
+            nncs1 = Server("nncs1", 0)
+            nncs2 = Server("nncs2", NNCS2_PORT_OFFSET)
+            sinks = listOf(bind(33334), bind(33335))
+        } catch (e: Exception) {
+            sockets.forEach { it.close() }
+            throw e
+        }
+    }
+
+    private fun bind(port: Int) = DatagramSocket(port).also { sockets += it }
     @Volatile private var running = true
 
     fun start() {
@@ -37,7 +52,7 @@ class NatCheck(private val host: String, private val log: Log) {
 
     fun stop() {
         running = false
-        (nncs1.all + nncs2.all + sinks).forEach { it.close() }
+        sockets.forEach { it.close() }
     }
 
     private fun loop(server: Server, socket: DatagramSocket) {
@@ -45,7 +60,7 @@ class NatCheck(private val host: String, private val log: Log) {
         while (running) {
             val dp = DatagramPacket(buf, buf.size)
             try { socket.receive(dp) } catch (e: Exception) { continue }
-            if (dp.length < 16) continue
+            if (dp.length < 16 || dp.address !is Inet4Address) continue   // the reply has room for an IPv4 address only
             val type = ByteBuffer.wrap(dp.data, 0, 4).int
             val other = if (server === nncs1) nncs2 else nncs1
             // "Answer from another port" (3, 102) goes unanswered: every console then sees port-dependent filtering
@@ -57,9 +72,13 @@ class NatCheck(private val host: String, private val log: Log) {
                 2 -> other.alternate // another address and port
                 else -> { log.w("nncs", "${server.name}: unknown type $type"); continue }
             }
-            val reply = ByteBuffer.allocate(16).putInt(type).putInt(dp.port).put(dp.address.address).put(serverIp).array()
             log.d("nncs", "${server.name}:${socket.localPort} type $type from ${dp.address.hostAddress}:${dp.port}, answered from :${from.localPort}")
-            try { from.send(DatagramPacket(reply, reply.size, dp.address, dp.port)) } catch (e: Exception) { log.e("nncs", "$e") }
+            try {
+                val reply = ByteBuffer.allocate(16).putInt(type).putInt(dp.port).put(dp.address.address).put(serverIp).array()
+                from.send(DatagramPacket(reply, reply.size, dp.address, dp.port))
+            } catch (e: Exception) {
+                log.e("nncs", "$e")
+            }
         }
     }
 

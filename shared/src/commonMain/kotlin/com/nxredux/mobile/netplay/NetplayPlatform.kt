@@ -25,7 +25,10 @@ interface NetplayPlatform {
     fun openWifiSettings()
     /** Broadcasts [game] on UDP [NetplayWire.DISCOVERY_PORT] every second until [Advert.stop]. */
     fun advertise(game: String): Advert
-    /** Protocol 2 "wizard" hosts, deduped by IP, this device's own IP ignored. */
+    /**
+     * Protocol 2 "wizard" hosts, one emission per advert heard (a host is emitted again every second while it hosts, so a
+     * listener can tell one that changed game or went away), this device's own IP ignored.
+     */
     fun browse(): Flow<FoundHost>
     /** Waits for one client on TCP [NetplayWire.CONTROL_PORT] (backlog 1); cancellable. */
     suspend fun accept(): NetplayChannel
@@ -183,11 +186,11 @@ data class NetplaySession(
 /** The browse filter: which discovery packets become a [FoundHost]. Pure, so every platform filters alike. */
 object NetplayDiscovery {
     /**
-     * The host [packet] (its [length] bytes) from [senderIp] advertises, or null when it is not a protocol 2 wizard packet,
-     * comes from [ownIp], or [senderIp] is already in [seen].
+     * The host [packet] (its [length] bytes) from [senderIp] advertises, or null when it is not a protocol 2 wizard packet
+     * or comes from [ownIp].
      */
-    fun accept(packet: ByteArray, length: Int, senderIp: String, ownIp: String?, seen: Set<String>): FoundHost? {
-        if (senderIp == ownIp || senderIp in seen) return null
+    fun accept(packet: ByteArray, length: Int, senderIp: String, ownIp: String?): FoundHost? {
+        if (senderIp == ownIp) return null
         val d = NetplayWire.decodeDiscovery(packet, length) ?: return null
         if (d.version != NetplayWire.VERSION || d.linkMode != NetplayWire.LINK_MODE) return null
         return FoundHost(senderIp, d.game)

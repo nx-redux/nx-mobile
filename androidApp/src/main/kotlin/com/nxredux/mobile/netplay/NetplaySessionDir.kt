@@ -22,9 +22,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * touches a live or just-committed copy. Games play in their own process, so a menu process restarted mid-game skips it
  * while a game process lives: the copy may be that game's.
  *
- * One JVM lock (this object's monitor) covers [claim], [release], the sweep, a sink's setup and its begin / commit /
- * abort, and a host's delete + claim + copy ([prepareHost], called from GameActivity), so a screen's release or a new
- * join's sink never interleaves with another screen's handoff.
+ * One lock per process (this object's monitor) covers [claim], [release], the sweep, a sink's setup and its begin /
+ * commit / abort, and a host's delete + claim + copy ([prepareHost]), so within a process a screen's release never
+ * interleaves with another screen's handoff. The game screens' calls run in the game process and a join's sink in the
+ * menu's, so the lock does not order those two: the flow does (a sink empties the copy before its handshake and commits
+ * before the launch whose screen claims it), and an old screen's [release] could only cross a new join's commit between
+ * its marker read and its delete, with that join's whole handshake inside the gap.
  */
 object NetplaySessionDir {
     const val OWNER_FILE = ".owner"

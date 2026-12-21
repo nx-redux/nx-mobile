@@ -107,7 +107,8 @@ enum class NetplayRoleRow(val line: Int) { CONNECTION(0), EMULATOR(1), HOST(2), 
 class NetplayController(
     private val scope: CoroutineScope,
     private val platform: NetplayPlatform,
-    private val launch: (Listed, NetplaySession) -> Unit,
+    /** Starts the agreed game; false when no launch began, so no game screen will own the session's cable. */
+    private val launch: (Listed, NetplaySession) -> Boolean,
     private val work: CoroutineContext = Dispatchers.Default,
     /** The library ROM (a ref value) with this SHA-1, size and folder tag, for Cable Link ([AppState.findLocalRom]). */
     private val findLibraryRom: suspend (hash: String, sizeBytes: Long, tag: String) -> String? = { _, _, _ -> null },
@@ -469,14 +470,25 @@ class NetplayController(
         searchText = NetplayText.SEARCHING
         showHosts()
         browseJob = scope.launch {
+            // A host advertises until its game starts or it stops hosting: one not heard for HOST_GONE_TICKS is gone.
+            var tick = 0
+            val heardAt = HashMap<String, Int>()
+            val ageing = launch {
+                while (true) {
+                    delay(HOST_TICK_MS)
+                    tick++
+                    setHosts(hosts.filter { tick - heardAt.getValue(it.ip) < HOST_GONE_TICKS })
+                }
+            }
             // Discovery that cannot listen leaves the list as it is; the timer then says no host was found.
             tryQuietly {
                 platform.browse().collect { h ->
+                    heardAt[h.ip] = tick
                     val at = hosts.indexOfFirst { it.ip == h.ip }
-                    hosts = if (at >= 0) hosts.toMutableList().also { it[at] = h } else hosts + h
-                    if (_page.value is NetplayPage.Hosts) showHosts()
+                    setHosts(if (at >= 0) hosts.toMutableList().also { it[at] = h } else hosts + h)
                 }
             }
+            ageing.cancel()
         }
         noHostJob = scope.launch {
             delay(NO_HOST_MS)
@@ -504,6 +516,15 @@ class NetplayController(
             if (NetplayWire.equivalent(host.game, own)) handshake(host, any = false)
             else _page.value = NetplayPage.JoinAnyway(host, NetplayText.joinAnyway(host.game, own))
         }
+    }
+
+    /** The list as discovery now has it. The selection stays on its host when rows above it leave; on the row in its place when that host left. */
+    private fun setHosts(now: List<FoundHost>) {
+        if (now == hosts) return
+        val at = now.indexOfFirst { it.ip == hosts.getOrNull(hostIndex)?.ip }
+        if (at >= 0) hostIndex = at
+        hosts = now
+        if (_page.value is NetplayPage.Hosts) showHosts()
     }
 
     private fun hostsPage(): NetplayPage.Hosts =
@@ -744,10 +765,13 @@ class NetplayController(
         _page.value = NetplayPage.Error(NetplayText.NEED_WIFI, role)
     }
 
-    /** Both sides agreed: the game launches and the sheet closes (the handshake's channel is already closed). A cable stays up for the game. */
+    /**
+     * Both sides agreed: the game launches and the sheet closes (the handshake's channel is already closed). A cable stays
+     * up for the game, whose screen stops it when its session ends ([NetplaySession.overUsb]); a launch that did not begin
+     * leaves it to [close].
+     */
     private fun finish(e: Listed, session: NetplaySession) {
-        cableOn = false   // the game screen stops it when its session ends (NetplaySession.overUsb)
-        launch(e, session)
+        if (launch(e, session)) cableOn = false
         close()
     }
 
@@ -769,6 +793,10 @@ class NetplayController(
 
     companion object {
         const val NO_HOST_MS = 120_000L
+        /** The host list's ageing step: an advert period. */
+        const val HOST_TICK_MS = 1_000L
+        /** Steps without an advert before a host leaves the list: a few broadcasts lost on Wi-Fi must not drop it. */
+        const val HOST_GONE_TICKS = 5
         /** A refusal's flash on the waiting page (the handheld's WIZ_NET_NOTICE_MS). */
         const val NOTICE_MS = 1_500L
         const val WIFI_POLL_MS = 1_000L

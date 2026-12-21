@@ -21,8 +21,14 @@ class FriendsServer(private val host: String, private val log: Log, val authPort
     private val auth = PrudpV0Server("fr-auth", authPort, ACCESS_KEY, "CD&ML".toByteArray(), lock, log,
         onConnect = { _, _ -> true }, onMessage = ::authMessage, onDisconnect = {})
 
-    private val secure = PrudpV0Server("fr-secure", securePort, ACCESS_KEY, null, lock, log,
-        onConnect = ::secureConnect, onMessage = ::secureMessage, onDisconnect = ::disconnected)
+    // A taken secure port must not leave the auth port held: the next try would fail on it.
+    private val secure = try {
+        PrudpV0Server("fr-secure", securePort, ACCESS_KEY, null, lock, log,
+            onConnect = ::secureConnect, onMessage = ::secureMessage, onDisconnect = ::disconnected)
+    } catch (e: Exception) {
+        auth.stop()
+        throw e
+    }
 
     fun start() { auth.start(); secure.start() }
     fun stop() { auth.stop(); secure.stop() }

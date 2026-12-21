@@ -41,8 +41,14 @@ class GameServer(private val config: GameServerConfig, private val log: Log) {
     private val auth = PrudpServer("auth", config.authPort, config.accessKey, "CD&ML".toByteArray(), lock, log,
         onConnect = { _, _ -> ByteArray(0) }, onMessage = ::authMessage, onDisconnect = {})
 
-    private val secure = PrudpServer("secure", config.securePort, config.accessKey, null, lock, log,
-        onConnect = ::secureConnect, onMessage = ::secureMessage, onDisconnect = ::secureDisconnect)
+    // A taken secure port must not leave the auth port held: the next try would fail on it.
+    private val secure = try {
+        PrudpServer("secure", config.securePort, config.accessKey, null, lock, log,
+            onConnect = ::secureConnect, onMessage = ::secureMessage, onDisconnect = ::secureDisconnect)
+    } catch (e: Exception) {
+        auth.stop()
+        throw e
+    }
 
     private val matchmaking = Matchmaking(log) { to, type, source, p1, p2, str, p3 ->
         val c = byPid(to) ?: return@Matchmaking

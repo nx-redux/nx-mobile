@@ -46,6 +46,7 @@ internal interface KidsHost {
     fun refreshSettings()
     fun closeChooser()
     fun closeSettingInfo()
+    fun closeNetplay()
     fun rebuildHomeTab()
     fun openPicker(title: String, labels: List<String>, current: Int, apply: (Int) -> Unit)
     fun onboardingNext()
@@ -407,8 +408,9 @@ internal class KidsScreensController(
         if (host.menuWaits() || onboarding.step != null) return
         if ((was == KidsMode.Off) != (mode == KidsMode.Off)) host.rebuildHomeTab()   // Home's pinned tools come and go with Kids Mode
         val s = screen.value
-        // A parent's picker or a row's description over their page goes with the page.
-        if (mode is KidsMode.Locked) { host.closeChooser(); host.closeSettingInfo() }
+        // A parent's picker or a row's description over their page goes with the page, and so does the Netplay sheet
+        // (it takes the pad before the tiles do, and its agreed game could not launch while Locked).
+        if (mode is KidsMode.Locked) { host.closeChooser(); host.closeSettingInfo(); host.closeNetplay() }
         when {
             s == Screen.Loading -> Unit
             // A parent's PIN pad (setup's, Change PIN's) goes too, its half-typed PIN with it: only the unlock pad stays.
