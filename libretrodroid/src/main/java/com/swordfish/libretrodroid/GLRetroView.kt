@@ -403,8 +403,7 @@ class GLRetroView(
         preserveEGLContextOnPause = LibretroDroid.keepsContextOnPause()
         setEGLContextClientVersion(3)
         setRenderer(Renderer())
-        // No keepScreenOn here: the host's window decides (nx-mobile's GameActivity holds the screen on while the game
-        // runs, not under its in-game menu). A view's own flag would hold it whatever the window says.
+        // The host's window decides keepScreenOn; a view flag would hold the screen whatever the window says.
     }
 
     override fun onCreate(owner: LifecycleOwner) = catchExceptions {
@@ -947,7 +946,7 @@ class GLRetroView(
         runOnEmulationThread(useEmulationThread) { LibretroDroid.changeDisk(index) }
     }
 
-    // These functions are called only after the GLSurfaceView has been created.
+    // Added once the game has loaded ([initializeCore]); the lifecycle then drives the view's pause and resume.
     private inner class RenderLifecycleObserver : DefaultLifecycleObserver {
         override fun onResume(owner: LifecycleOwner) = catchExceptions {
             if (!lifecyclePause.onResume()) return@catchExceptions
