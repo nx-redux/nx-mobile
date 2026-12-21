@@ -827,25 +827,6 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFr
     });
 }
 
-JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFromBytes(
-    JNIEnv* env,
-    jclass obj,
-    jbyteArray gameFileBytes
-) {
-    guarded(env, "loadGameFromBytes", ERROR_LOAD_GAME, [&] {
-        size_t size = env->GetArrayLength(gameFileBytes);
-        auto data = std::make_unique<int8_t[]>(size);
-        env->GetByteArrayRegion(
-            gameFileBytes,
-            0,
-            size,
-            reinterpret_cast<jbyte*>(data.get())
-        );
-        // Owned by LibretroDroid until retro_unload_game.
-        LibretroDroid::getInstance().loadGameFromBytes(std::move(data), size);
-    });
-}
-
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_addVirtualFiles(
         JNIEnv* env,
         jclass obj,
@@ -868,15 +849,6 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFr
         auto files = virtualFilesFromJava<VFSFile>(env, virtualFileList);
         if (env->ExceptionCheck()) return;
         LibretroDroid::getInstance().loadGameFromVirtualFiles(std::move(files));
-    });
-}
-
-JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadNoContent(
-        JNIEnv* env,
-        jclass obj
-) {
-    guarded(env, "loadNoContent", ERROR_LOAD_GAME, [&] {
-        LibretroDroid::getInstance().loadNoContent();
     });
 }
 

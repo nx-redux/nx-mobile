@@ -1102,9 +1102,7 @@ class GLRetroView(
         }
         when {
             data.gameFilePath != null -> loadGameFromPath(data.gameFilePath!!)
-            data.gameFileBytes != null -> loadGameFromBytes(data.gameFileBytes!!)
             data.gameVirtualFiles.isNotEmpty() -> loadGameFromVirtualFiles(data.gameVirtualFiles)
-            data.loadWithoutContent -> LibretroDroid.loadNoContent()
         }
         // After load, before the first retro_run: cores such as flycast only plug a pad in at that point.
         data.controllerPorts.forEach { (port, type) -> LibretroDroid.setControllerType(port, type) }
@@ -1127,10 +1125,6 @@ class GLRetroView(
     private fun loadGameFromVirtualFiles(virtualFiles: List<VirtualFile>) {
         val detachedVirtualFiles = detachAll(virtualFiles) { DetachedVirtualFile(it.virtualPath, it.fileDescriptor.detachFd()) }
         handOver(detachedVirtualFiles) { LibretroDroid.loadGameFromVirtualFiles(it) }
-    }
-
-    private fun loadGameFromBytes(gameFileBytes: ByteArray) {
-        LibretroDroid.loadGameFromBytes(gameFileBytes)
     }
 
     private fun loadGameFromPath(gameFilePath: String) {
