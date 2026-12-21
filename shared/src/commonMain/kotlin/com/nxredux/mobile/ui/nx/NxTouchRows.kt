@@ -19,13 +19,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -507,9 +505,10 @@ private val PickerRow = 44.dp
 private const val PICKER_ROWS = 7
 
 /**
- * The value picker: NxModal's frame (scrim, panel, card with the row's name) around every choice, the d-pad's [cursor]
- * on the accent pill and the value set ([current]) marked with a dot. A tap picks a value ([onPick]); a tap on the scrim
- * closes it ([onDismiss]). A long list (an offset, a shader parameter) scrolls, the cursor kept in view.
+ * The value picker: the modal frame ([NxModalFrame]: scrim, panel, card with the row's name) around every choice, the
+ * d-pad's [cursor] on the accent pill and the value set ([current]) marked with a dot. A tap picks a value ([onPick]);
+ * a tap on the scrim closes it ([onDismiss]). A long list (an offset, a shader parameter) scrolls, the cursor kept in
+ * view.
  */
 @Composable
 fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
@@ -517,30 +516,18 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     val rowH = PickerRow
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
-    val enter = rememberOverlayEnter()
-    Box(
-        Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .swallowTaps()   // taps inside stay inside
-                .padding(8.dp),
+    NxModalFrame(onScrimTap = onDismiss, cardPad = PaddingValues(vertical = 12.dp)) {
+        Text(
+            title, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        )
+        LazyColumn(
+            Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
+            state = list,
         ) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(vertical = 12.dp)) {
-                Text(
-                    title, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                    fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                )
-                LazyColumn(
-                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
-                    state = list,
-                ) {
-                    itemsIndexed(choices) { i, label ->
-                        PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
-                    }
-                }
+            itemsIndexed(choices) { i, label ->
+                PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -64,7 +65,7 @@ val LocalModalTight = compositionLocalOf { false }
 fun NxModal(
     caption: String?, kind: ModalKind, onButton: (NxButton) -> Unit,
     confirmLabel: String = "OK", cancelLabel: String = "Cancel", scrimDismisses: Boolean = true,
-    maxWidth: Dp = 420.dp,
+    maxWidth: Dp = MODAL_MAX_WIDTH,
     scrollSteps: Flow<Int>? = null,
     buttonFocus: Int = -1,
     /** False: no footer under the card (a prompt the NX keyboard types: its Done key, START and B answer it). */
@@ -96,43 +97,79 @@ fun NxModal(
     // A short screen under a keyboard: less than a prompt's own height is left, so the box is its fields alone, each
     // named inside itself. The keyboard's Done confirms; B, START or a tap outside answer it too.
     val tight = keyboardTop != null && with(density) { keyboardTop.toDp() } < TIGHT_ROOM
-    val enter = rememberOverlayEnter()
     // The room over the NX keyboard is known once this box and the keys have been placed, a frame after they compose:
     // the panel is not drawn in that frame, so it is first seen where it stays. Read in the layer only.
     var placed by remember { mutableStateOf(modalDrawnAtOnce(typed = !actions, keyboardUp = nxKeyboardTop.value != null)) }
     LaunchedEffect(Unit) { if (!placed) { withFrameNanos { }; placed = true } }
+    NxModalFrame(
+        onScrimTap = { if (scrimDismisses) onButton(dismiss) },
+        outer = (if (!padVisible) Modifier.imePadding() else Modifier)
+            .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() },
+        inner = Modifier.padding(bottom = covered),
+        // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
+        // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
+        margin = PaddingValues(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN),
+        maxWidth = maxWidth,
+        panel = Modifier.graphicsLayer { alpha = if (placed) 1f else 0f },
+        panelPad = if (tight) 6.dp else MODAL_PANEL_PAD,
+        cardPad = PaddingValues(if (tight) 10.dp else MODAL_CARD_PAD),
+        below = {
+            // The actions, on the panel under the card: what the card says or sets up, these do.
+            if (!tight && actions) NxModalFooter(footer, onFooter, buttonFocus)
+            if (below != null) below()
+        },
+    ) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxStepScroll(steps)) {
+            if (caption != null && !tight) {
+                // The title, brighter than anything the card labels under it.
+                Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(MODAL_CAPTION_GAP))
+            }
+            CompositionLocalProvider(LocalModalTight provides tight) { content() }
+        }
+    }
+}
+
+/**
+ * The frame every modal stands in: the scrim, the dark panel (24 dp corners, [maxWidth] wide at most, [margin] from the
+ * screen's edges) and in it the lighter [card] (16 dp corners), with [below] under the card on the panel (a modal's
+ * buttons). It fades and rises in ([rememberOverlayEnter]); a tap on the scrim is [onScrimTap], a tap on the panel
+ * nothing. [outer] and [inner] are the scrim box's, before the scrim is drawn (a keyboard's inset, which the scrim then
+ * stops at) and inside it (room kept from an edge); [panel] the panel's own layer.
+ */
+@Composable
+internal fun NxModalFrame(
+    onScrimTap: () -> Unit,
+    outer: Modifier = Modifier,
+    inner: Modifier = Modifier,
+    margin: PaddingValues = PaddingValues(MODAL_MARGIN),
+    maxWidth: Dp = MODAL_MAX_WIDTH,
+    panel: Modifier = Modifier,
+    panelPad: Dp = MODAL_PANEL_PAD,
+    cardPad: PaddingValues = PaddingValues(MODAL_CARD_PAD),
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+    card: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LocalNxColors.current
+    val enter = rememberOverlayEnter()
     // The gesture starts once: read through a state, it sends the tap to the handler of the composition on screen.
-    val scrimTap by rememberUpdatedState { if (scrimDismisses) onButton(dismiss) }
+    val scrimTap by rememberUpdatedState(onScrimTap)
     Box(
-        Modifier.fillMaxSize().then(if (!padVisible) Modifier.imePadding() else Modifier).overlayScrim(LocalNxColors.current.scrimModal, enter)
-            .onGloballyPositioned { c -> bottom = c.positionInRoot().y + c.size.height; rootHeight = c.findRootCoordinates().size.height.toFloat() }
+        Modifier.fillMaxSize().then(outer).overlayScrim(colors.scrimModal, enter)
             // A tap gesture, not clickable: no full-screen ripple, and the scrim is not focusable or clicked by a
             // hardware Enter.
             .pointerInput(Unit) { detectTapGestures { scrimTap() } }
-            .padding(bottom = covered),
+            .then(inner),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
-            // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-            Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().graphicsLayer { alpha = if (placed) 1f else 0f }.overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
+            Modifier.padding(margin).widthIn(max = maxWidth).fillMaxWidth().then(panel).overlayPanel(enter).background(colors.modalPanel, RoundedCornerShape(24.dp))
                 .swallowTaps()   // taps inside stay inside
-                .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
+                .padding(panelPad),
         ) {
-            // The card: its text scrolls; the buttons under it on the panel stay pinned, so a landscape keyboard leaving
-            // ~125dp still shows them.
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(if (tight) 10.dp else MODAL_CARD_PAD)) {
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxStepScroll(steps)) {
-                    if (caption != null && !tight) {
-                        // The title, brighter than anything the card labels under it.
-                        Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(MODAL_CAPTION_GAP))
-                    }
-                    CompositionLocalProvider(LocalModalTight provides tight) { content() }
-                }
-            }
-            // The actions, on the panel under the card: what the card says or sets up, these do.
-            if (!tight && actions) NxModalFooter(footer, onFooter, buttonFocus)
+            // The card takes what the panel has left: what stands under it stays pinned, so a landscape keyboard
+            // leaving ~125dp still shows a modal's buttons.
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.modalCard).padding(cardPad), content = card)
             if (below != null) below()
         }
     }
@@ -144,6 +181,8 @@ fun NxModal(
  */
 internal fun modalDrawnAtOnce(typed: Boolean, keyboardUp: Boolean): Boolean = !typed && !keyboardUp
 
+/** A modal's most width. */
+private val MODAL_MAX_WIDTH = 420.dp
 /** A modal's distance from every screen edge, away from a keyboard. */
 private val MODAL_MARGIN = 24.dp
 /** The panel's padding round the card. */
