@@ -264,3 +264,18 @@ internal class ControlBindingsController(
 
 /** The pages whose rows bind shortcuts by press, sharing one draft and one capture. */
 internal val BIND_PAGES = setOf(SettingsSection.SHORTCUTS, SettingsSection.TURBO)
+
+/** The global Shortcuts page's note on Toggle mic, which does nothing outside DS / 3DS. */
+internal const val MIC_ROW_NOTE = "DS / 3DS only"
+
+/** A Shortcuts bind row's value while it waits for a press. */
+internal const val SHORTCUT_PROMPT = "Press a button…"
+
+/** Controls → System buttons without a pad connected. */
+internal const val SYSTEM_BUTTONS_NO_CONTROLLER = "Connect a controller to set its SELECT, START and MENU buttons."
+/** A System buttons row waiting for its press. */
+internal const val SYSTEM_BUTTON_PROMPT = "Press a button…"
+/** Both Shortcuts pages' line in place of the bind rows while no controller is connected (the on-screen pad binds nothing). */
+internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use Touch button 1 and 2 instead."
+/** Every Turbo page's line in place of its bind rows while no controller is connected; its values stay. */
+internal const val TURBO_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, give a touch button a turbo action in Shortcuts."

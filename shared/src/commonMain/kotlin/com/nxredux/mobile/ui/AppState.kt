@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.nx.HomeFace
 import com.nxredux.mobile.ui.nx.homeUnits
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.library.LocalRomFinder
-import com.nxredux.mobile.netplay.cablelink.LinkRomCache
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.tryOrNull
@@ -34,14 +33,10 @@ import com.nxredux.mobile.cheats.db.CheatDbMessage
 import com.nxredux.mobile.sync.DeviceSyncController
 import com.nxredux.mobile.sync.DeviceSyncPage
 import com.nxredux.mobile.sync.DeviceSyncText
-import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.gametime.GameTotal
-import com.nxredux.mobile.gametime.LocalCalendar
-import com.nxredux.mobile.gametime.systemLocalCalendar
 import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import com.nxredux.mobile.library.ArcadeSets
 import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.achievements.RaGamesCache
 import com.nxredux.mobile.library.Collections
@@ -51,7 +46,6 @@ import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.ListingUnavailable
 import com.nxredux.mobile.library.MergedLabels
-import com.nxredux.mobile.library.NaomiSets
 import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
@@ -67,9 +61,7 @@ import com.nxredux.mobile.library.playableSystems
 import com.nxredux.mobile.library.toSystems
 import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
-import com.nxredux.mobile.options.CoreOptionSource
 import com.nxredux.mobile.options.EmulatorPage
-import com.nxredux.mobile.options.NoCoreOptions
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.runner.Console
@@ -79,8 +71,6 @@ import com.nxredux.mobile.runner.withConsole
 import com.nxredux.mobile.runner.withEntry
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.runner.EmulatorRunner
-import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtHave
 import com.nxredux.mobile.scraper.ArtPaths
 import com.nxredux.mobile.scraper.ArtSlot
@@ -97,7 +87,6 @@ import com.nxredux.mobile.gpudriver.GpuDriverStore
 import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.ImportResult
 import com.nxredux.mobile.settings.ImportSource
-import com.nxredux.mobile.settings.SaveTransfer
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
@@ -105,41 +94,25 @@ import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.runner.WiiPad
-import com.nxredux.mobile.settings.GameRumble
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.settings.Sources
 import com.nxredux.mobile.settings.SourceConversion
 import com.nxredux.mobile.storage.FileRefs
-import com.nxredux.mobile.storage.AllFilesAccess
-import com.nxredux.mobile.runner.MicAccess
 import com.nxredux.mobile.storage.HomeLocator
-import com.nxredux.mobile.storage.StorageUpgradePlatform
 import com.nxredux.mobile.storage.UpgradeCase
-import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
-import com.nxredux.mobile.storage.EmulatorConfigStore
-import com.nxredux.mobile.storage.LibraryIndexStore
-import com.nxredux.mobile.storage.NoEmulatorConfigs
-import com.nxredux.mobile.storage.MemoryLibraryIndexStore
-import com.nxredux.mobile.storage.MemorySidecarStore
-import com.nxredux.mobile.storage.NoUserData
 import com.nxredux.mobile.storage.PathLines
-import com.nxredux.mobile.storage.MemoryPrivateFiles
-import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.RecentsRecorder
 import com.nxredux.mobile.launcher.PhoneShortcut
-import com.nxredux.mobile.launcher.PhoneShortcuts
 import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.nx.statsKey
 import com.nxredux.mobile.storage.Shortcut
-import com.nxredux.mobile.storage.SidecarStore
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
 import com.nxredux.mobile.ui.keyboard.EntryField
@@ -185,173 +158,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.ContinuationInterceptor
-import kotlin.coroutines.CoroutineContext
 import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.ui.nx.TopStats
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.scraper.fileSlot
-
-class AppDeps(
-    val settings: AppSettings,
-    val source: RomsSource,
-    val runner: EmulatorRunner,
-    val folderPicker: FolderPicker,
-    val userData: UserDataStore = NoUserData,
-    val cheatDb: CheatDbController? = null,
-    /** The RetroAchievements tool (null on a platform without it). */
-    val achievements: RaController? = null,
-    val sidecarStore: SidecarStore = MemorySidecarStore(),
-    /** The persisted library index (app-private on Android). */
-    val indexStore: LibraryIndexStore = MemoryLibraryIndexStore(),
-    /** Settings -> System's About rows: the version, build and device. */
-    val appInfo: AppInfo = AppInfo("0.0.0"),
-    /** About's GPU name, asked once when the page first shows (off the main thread on the platform's side); null: unknown. */
-    val deviceGpu: suspend () -> String? = { null },
-    /** Puts plain text on the clipboard (About's Copy device info); a no-op on a platform without one. */
-    val copyText: (String) -> Unit = {},
-    /** Opens a web page in the browser (System's Full list of licenses); a no-op on a platform without one. */
-    val openUrl: (String) -> Unit = {},
-    /** Records started games; process-lifetime on a platform whose menu can die while a game loads. Null = on the state's scope. */
-    val recents: RecentsRecorder? = null,
-    /** FBNeo's set table (titles, parents, BIOS); read on first use. Empty on a platform or build without it. */
-    val arcadeSets: () -> ArcadeSets = { ArcadeSets.EMPTY },
-    /** flycast's NAOMI/Atomiswave set table (titles, BIOS); read on first use. Empty on a platform or build without it. */
-    val naomiSets: () -> NaomiSets = { NaomiSets.EMPTY },
-    /** The bundled core option tables (Emulator Settings). */
-    val coreOptions: CoreOptionSource = NoCoreOptions,
-    /** Console and game `.cfg` files for Emulator / Game Settings. */
-    val emulatorConfigs: EmulatorConfigStore = NoEmulatorConfigs,
-    /** Extra defaults per core id the platform adds (melonDS DS's renderer by GLES version). */
-    val coreDefaults: (String) -> Map<String, String> = { emptyMap() },
-    /** Tools -> Game Tracker's data (null on a platform without the tracker: no Tools row). */
-    val gameTime: GameTimeData? = null,
-    /** Moves a game's saves, states and options to a new file name (a disc set's playlist, [PlaylistMigrator]); null: none to move. */
-    val gameDataRenamer: com.nxredux.mobile.library.GameDataRenamer? = null,
-    /** The top screen's details page reads a game's file and BIOS facts here (null on a platform without them). */
-    val topFacts: TopFactsPlatform? = null,
-    /** The wall clock (epoch ms) that stamps a successful scan for Settings -> Library's "Last scan"; null records none. */
-    val now: (() -> Long)? = null,
-    /**
-     * Tools -> Artwork: builds (or, on Android, re-hosts the process's) controller with this AppState as its host, so every
-     * index write stays here. Null on a platform without it: no Tools row.
-     */
-    val artwork: ((ArtworkHost) -> ArtworkController)? = null,
-    /** Settings -> System's Launcher group, Library's Android games and Android apps in Tools. Null on a platform without them: none of those. */
-    val launcher: AppLauncher? = null,
-    /** Game shortcuts on the phone's own launcher; null on a platform without one: no Add home screen icon. */
-    val phoneShortcuts: PhoneShortcuts? = null,
-    /** App-private text files (the artwork job and its written-art log). */
-    val privateFiles: PrivateFiles = MemoryPrivateFiles(),
-    /** Where CPU-bound UI work runs off the main thread (the collection counts, Emulator Settings' pages); tests pass their own. */
-    val compute: CoroutineContext = Dispatchers.Default,
-    /** The local calendar Home's stats month follows (the device's zone); tests pass a fixed one. */
-    val calendar: LocalCalendar = systemLocalCalendar(),
-    /** The Android games console's fetched screenshots (app-private); null: none (a platform without it, or not wired yet). */
-    val androidArtStore: AndroidArtStore? = null,
-    /** Controls → Game rumble changed: one short pulse at the new level's floor (none for Off); a no-op without a vibrator. */
-    val rumblePreview: (GameRumble) -> Unit = {},
-    /** Wi-Fi netplay's platform side (sockets, discovery, save staging); null: no netplay (tests, other platforms). */
-    val netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null,
-    /** The menu window's screen class now (Emulator Settings' DS and 3DS layout rows); null: unknown. */
-    val screenClass: () -> com.nxredux.mobile.layout.ScreenClass? = { null },
-    /** The menu window's size in px now, width to height (Emulator Settings' DS 3D scales); null: unknown. */
-    val windowPx: () -> Pair<Int, Int>? = { null },
-    /** The ".bin" names in Bios/PS2/ (Emulator Settings' PS2 BIOS row); blocking, called off the main thread. */
-    val ps2BiosFiles: () -> List<String> = { emptyList() },
-    /** DS Download Play (our own client, no files of the player's): its row, and its console in a library without DS games. */
-    val ndsDownloadPlay: Boolean = false,
-    /** 3DS Download Play (our own client, no files of the player's): its row, and its console in a library without 3DS games. */
-    val n3dsDownloadPlay: Boolean = false,
-    /**
-     * The device turns its screen for an app that asks (Android's auto-rotate on). Off, Button layout offers only the
-     * window's current orientation: a display that keeps its rotation leaves the other one's editor with nothing drawn.
-     */
-    val screenRotates: () -> Boolean = { true },
-    /** Opens the skin's button layout editor (Android: its own activity); it saves to the settings and ends with [AppState.onSkinLayoutEdited]. Null: no editor. */
-    val skinEditor: SkinEditorLauncher? = null,
-    /** Settings → Library → Saves: Export and Import (null: rows do nothing). */
-    val saveTransfer: SaveTransfer? = null,
-    /** Settings → Library → Import BIOS (null: no row). */
-    val biosIntake: com.nxredux.mobile.bios.BiosIntake? = null,
-    /** Apps → Device Sync (null: a platform without it, so no Tools row). */
-    val deviceSync: DeviceSyncController? = null,
-    /** Android widgets for the Widgets page; null: a platform without them, so no page whatever Layouts says. */
-    val widgets: WidgetHost? = null,
-    /** All files access (a sideloaded Android 11+ build); null: none (SAF only, no setup step, no Settings row). */
-    val allFilesAccess: AllFilesAccess? = null,
-    /** Microphone access for DS / 3DS games' Mic toggle (Settings → Library row); null: none, or no mic to use. */
-    val micAccess: MicAccess? = null,
-    /** ROMs received over a Cable Link session (the Clear link ROM cache row on mGBA's Emulator Settings page); null: none on this platform. */
-    val linkRomCache: LinkRomCache? = null,
-    /** The games kept by DS and 3DS Download Play: Library's Clear Download Play data. */
-    val downloadPlayData: com.nxredux.mobile.runner.DownloadPlayData? = null,
-    /** Local folders for the list-style picker and the SAF → file conversion; null: Android's pickers only. */
-    val localFiles: LocalFiles? = null,
-    /** The folder the home pick makes on a chosen storage, or takes when it is there: a dev build keeps its own, apart from the release app's. */
-    val homeFolderName: String = "NXRedux",
-    /**
-     * The first [max] bytes of the ROM entry a launch would unpack from the zip/7z archive [name] at [ref] (picked by
-     * [romExtensions], as the runner's unpack picks it), read without unpacking it; null when unreadable or none.
-     */
-    val archiveHead: suspend (ref: ContentRef, name: String, romExtensions: Set<String>, max: Int) -> ByteArray? = { _, _, _, _ -> null },
-    /** A CD CHD's sectors for the scan's disc probe (libchdr on Android); null places only GD and DVD CHDs by their metadata. */
-    val chdSectors: com.nxredux.mobile.library.disc.ChdSectors? = null,
-    /** The notification permission (Android 13+), asked with All files access on setup's Permissions page. */
-    val notificationAccess: com.nxredux.mobile.storage.NotificationAccess? = null,
-    /**
-     * A built-in second screen is there now (a dual-screen handheld's, not an attached one): onboarding asks which screen
-     * is the bottom one. The platform shows the step's second button on it ([AppState.onboardingBottomScreenOnSecond]).
-     */
-    val builtInSecondScreen: () -> Boolean = { false },
-    /** The physical pads connected now, by model (gamepads and joysticks, not virtual ones): the SELECT / START / MENU page's. */
-    val connectedPads: () -> List<PadModel> = { emptyList() },
-    /** Where the home is now (the full-access folder, else the app's Android/media one); null: the saved [AppSettings.treeRef] (tests). */
-    val homes: HomeLocator? = null,
-    /** The one-time storage upgrade for installs from v0.3.0 and earlier (remove after v1.0); null: none (tests, other platforms). */
-    val storageUpgrade: StorageUpgradePlatform? = null,
-    /** The in-app updater (Android's, process-wide): the main menu's Update available popup and About's update row; null: neither. */
-    val updater: UpdateController? = null,
-    /** The switcher return kept on disk (the game runs in another process, which may outlive this one); null: memory only. */
-    val switcherReturns: com.nxredux.mobile.runner.SwitcherReturnMark? = null,
-    /** The platform draws the NX keyboard ([AppState.textEntry]); off: every prompt types through the platform's own. */
-    val ownKeyboard: Boolean = false,
-    /** The device's own name (Android's About phone → Device name), the Player name until one is set; null: unknown. */
-    val deviceName: () -> String? = { null },
-    /** The clipboard's plain text for the keyboard's Paste; null when it holds none. */
-    val pasteText: () -> String? = { null },
-    /** The open prompt is drawn on the second display, where Android's keyboard does not open: NX's always types there. */
-    val promptOnSecondDisplay: () -> Boolean = { false },
-    /** A diagnostic line (Android: NxLog, so only with Settings → System → Debug log on). */
-    val log: (String) -> Unit = {},
-    /** Settings → Emulation → GPU driver and the consoles' GPU driver rows; null: a platform without custom drivers (no row). */
-    val gpuDrivers: GpuDriverStore? = null,
-)
-
-/**
- * Appearance → Button layout → Portrait or Landscape: edit [consoleId]'s pad skin buttons in that orientation, on this
- * screen. [wiiPad]: the Wii controller whose layout is edited (null for every other console). [n3dsNew]: the 3DS's New
- * 3DS controls layout (ZL / ZR, the C-stick), else the regular 3DS's. [segaThree]: the Sega pad's 3-button layout, else
- * the 6-button one.
- */
-data class SkinEditRequest(val consoleId: String, val landscape: Boolean, val wiiPad: WiiPad?, val n3dsNew: Boolean = false, val segaThree: Boolean = false)
-
-/** Opens the button layout editor for a [SkinEditRequest], [title] naming it there. */
-interface SkinEditorLauncher { fun open(request: SkinEditRequest, title: String) }
-
-/** The global Shortcuts page's note on Toggle mic, which does nothing outside DS / 3DS. */
-internal const val MIC_ROW_NOTE = "DS / 3DS only"
-
-/** A Shortcuts bind row's value while it waits for a press. */
-internal const val SHORTCUT_PROMPT = "Press a button…"
-
-/** Controls → System buttons without a pad connected. */
-internal const val SYSTEM_BUTTONS_NO_CONTROLLER = "Connect a controller to set its SELECT, START and MENU buttons."
-/** A System buttons row waiting for its press. */
-internal const val SYSTEM_BUTTON_PROMPT = "Press a button…"
-/** Both Shortcuts pages' line in place of the bind rows while no controller is connected (the on-screen pad binds nothing). */
-internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use Touch button 1 and 2 instead."
-/** Every Turbo page's line in place of its bind rows while no controller is connected; its values stay. */
-internal const val TURBO_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, give a touch button a turbo action in Shortcuts."
 
 /** How long a notice stays before it clears itself. */
 private const val NOTICE_MILLIS = 3_000L
@@ -361,19 +171,6 @@ private const val NOTICE_MILLIS = 3_000L
  * already in use, so a press or tap meant for the menu must not answer it.
  */
 internal const val ANDROID_ASK_GUARD_MILLIS = 300L
-
-/**
- * A Minimal page's folder open: the other names fade out over [MINIMAL_LEAVE_MS] and its list opens then; the opening
- * clears this long after. A game or a tool opens at once instead.
- */
-internal const val MINIMAL_LEAVE_MS = 120L
-
-/**
- * A Minimal page's folder being opened ([AppState.minimalOpening]): the page it is on ([page]: a tab's [MenuCategory], a
- * game list's [ListSource]; only that page draws it) and the row's [index]; the other names fade before its list comes in.
- * A game's or a tool's open is not one: nothing on the page moves or fades.
- */
-data class MinimalOpening(val page: Any, val index: Int)
 
 /** The first sentence of every "home on an unmounted card" error. */
 private const val HOME_OFFLINE = "The home folder's storage is not available."
@@ -394,24 +191,6 @@ internal fun gamesCountLabel(n: Int): String = if (n == 0) "None" else gamesLabe
 /** Where the game at [path] is in the list; null when it is not there (or no path is given). */
 private fun List<Listed>.indexOfPath(path: String?): Int? =
     path?.let { p -> indexOfFirst { it.game.path == p } }?.takeIf { it >= 0 }
-
-data class SwitcherEntry(val system: SystemFolder, val game: GameEntry, val resume: ResumeInfo)
-
-/**
- * How a page change moves on screen: NextUI's folder slides (A in, B out) and its game switcher slide (up, down). Between
- * two Minimal pages a folder morphs instead ([MINIMAL_FORWARD]: the name flies into the new list's title as its names
- * rise in; [MINIMAL_BACK]: the title drops back into its row); a page that isn't Minimal slides ([landing]). Setup's
- * last page hands over to Home in a fade ([SETUP_DONE]).
- */
-enum class NavMotion {
-    NONE, FORWARD, BACK, SWITCHER_OPEN, SWITCHER_CLOSE, MINIMAL_FORWARD, MINIMAL_BACK, SETUP_DONE;
-
-    /** The slide a Minimal morph falls back to. */
-    val slide: NavMotion get() = when (this) { MINIMAL_FORWARD -> FORWARD; MINIMAL_BACK -> BACK; else -> this }
-}
-
-/** The last animated page change: [seq] moves only on one, so any other screen change (a refresh, Settings) is instant. */
-data class NavStep(val seq: Int = 0, val motion: NavMotion = NavMotion.NONE)
 
 /** [flow] whose every `value` write is reported to [onSet] after it lands ([AppState]'s screen: leaving the Shortcuts page). */
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)

@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.storage.ResumeInfo
 
 /** What the Game Switcher needs from [AppState]: launches, the main menu to fall back on, its rows, and the recents' lock. */
 internal interface SwitcherHost {
@@ -253,3 +256,5 @@ internal class SwitcherController(
         if (beforeSwitcher?.first?.menuPushed == true) beforeSwitcher = null
     }
 }
+
+data class SwitcherEntry(val system: SystemFolder, val game: GameEntry, val resume: ResumeInfo)
