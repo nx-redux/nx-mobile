@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -30,7 +31,7 @@ internal val NX_TILE_SHAPE = RoundedCornerShape(NX_TILE_RADIUS)
 internal const val NX_TILE_HAIRLINE_ALPHA = 0.14f
 internal val NX_TILE_HAIRLINE = 1.dp
 
-/** The black between a selected tile and its ring, then the ring: clear of the tile, so it never covers a picture. */
+/** The ground between a selected tile and its ring, then the ring: clear of the tile, so it never covers a picture. */
 internal const val NX_TILE_RING_GAP = 3f
 internal const val NX_TILE_RING_WIDTH = 2f
 
@@ -42,6 +43,14 @@ internal const val HOME_RING_OUT = NX_TILE_RING_GAP + NX_TILE_RING_WIDTH
  * where every card keeps its grey hairline.
  */
 val LocalHomeRing = staticCompositionLocalOf { true }
+
+/**
+ * What a selected tile [width] × [height] px asks its scroll to show ([androidx.compose.foundation.relocation.BringIntoViewRequester]):
+ * itself with its ring and the scroll fade ([fadePx]) above and below, so the scroll's clip never cuts the ring and the
+ * fade never dims it.
+ */
+internal fun nxTileKeepRect(width: Int, height: Int, ringPx: Float, fadePx: Float): Rect =
+    Rect(0f, -(ringPx + fadePx), width.toFloat(), height + ringPx + fadePx)
 
 /** What a tile's frame draws round it ([nxTileMark]). */
 internal enum class NxTileMark { RING, HAIRLINE, NONE }

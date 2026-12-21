@@ -1,5 +1,12 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.nx.HOME_RING_OUT
 import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.foundation.layout.Box
@@ -35,6 +42,7 @@ import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileKeepRect
 import com.nxredux.mobile.ui.nx.nxTileGround
 import com.nxredux.mobile.ui.nx.toolIcon
 import org.jetbrains.compose.resources.painterResource
@@ -128,9 +136,15 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
     val focused = focus >= 0
     // On a short screen the page scrolls: the card comes into view when the pad reaches it.
     val inView = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused) { if (focused) inView.bringIntoView() }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    LaunchedEffect(focused, bounds) {
+        if (focused && bounds != IntSize.Zero) with(density) {
+            inView.bringIntoView(nxTileKeepRect(bounds.width, bounds.height, HOME_RING_OUT.dp.toPx(), NX_SCROLL_FADE.toPx()))
+        }
+    }
     val description = remember(colors.accent) { linked(SGDB_TIP_DESCRIPTION, SGDB_TIP_LINK, colors.accent, onLink) }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).bringIntoViewRequester(inView)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         val stacked = maxWidth < KEY_CARD_STACKED
         val buttons = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +154,7 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
             }
         }
         Column(
-            Modifier.fillMaxWidth().nxTileFrame(focused, ringGround = colors.background).nxTileGround().padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().onSizeChanged { bounds = it }.bringIntoViewRequester(inView).nxTileFrame(focused, ringGround = colors.background).nxTileGround().padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {

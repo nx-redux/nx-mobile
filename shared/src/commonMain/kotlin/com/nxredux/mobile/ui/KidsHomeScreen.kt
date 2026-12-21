@@ -1,5 +1,11 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -57,6 +63,7 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.rememberAppIcon
 import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileKeepRect
 import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -175,14 +182,20 @@ private fun KidsAppTile(tile: KidsTile, lit: Boolean, onTap: () -> Unit) {
     val icon = rememberAppIcon(tile.id)
     // The d-pad's tile scrolled into view when the grid is taller than its box.
     val inView = remember { BringIntoViewRequester() }
-    LaunchedEffect(lit) { if (lit) inView.bringIntoView() }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    LaunchedEffect(lit, bounds) {
+        if (lit && bounds != IntSize.Zero) with(density) {
+            inView.bringIntoView(nxTileKeepRect(bounds.width, bounds.height, HOME_RING_OUT.dp.toPx(), NX_SCROLL_FADE.toPx()))
+        }
+    }
     val size = 14.sp
     val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.15f, textAlign = TextAlign.Center)
     val iconMod = Modifier.size(KIDS_ICON.dp)
     // Every tile as tall as a two-line name's; its icon and name centred in it, so a one-line name sits mid-tile too.
     // The ring is outside the clip, and inside the press, so it dips with its tile.
     Box(
-        Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).nxPress(onTap)
+        Modifier.width(KIDS_TILE_W.dp).onSizeChanged { bounds = it }.bringIntoViewRequester(inView).nxPress(onTap)
             .nxTileFrame(lit, ringGround = colors.background).clip(NX_TILE_SHAPE).background(colors.background)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,

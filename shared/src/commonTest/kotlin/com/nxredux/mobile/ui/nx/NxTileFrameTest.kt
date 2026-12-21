@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -35,6 +36,11 @@ class NxTileFrameTest {
     @Test fun whereTilesDoNotRingTheSelectedOneKeepsItsHairline() {
         assertEquals(NxTileMark.HAIRLINE, nxTileMark(selected = true, ringing = false, bare = false))
         assertEquals(NxTileMark.NONE, nxTileMark(selected = true, ringing = false, bare = true))
+    }
+
+    // A scroll clips and fades at its edge: the selected tile asks for its ring's and the fade's room above and below.
+    @Test fun aSelectedTileAsksItsScrollForItsRingAndTheFade() {
+        assertEquals(Rect(0f, -25f, 120f, 105f), nxTileKeepRect(120, 80, ringPx = 5f, fadePx = 20f))
     }
 
     @Test fun theGroundIsThePanelStepOffBlack() {
