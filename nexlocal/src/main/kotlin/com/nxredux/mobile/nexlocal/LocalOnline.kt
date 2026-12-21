@@ -100,7 +100,8 @@ class LocalOnline(
         it.bind(InetSocketAddress(port))
     }
     private val heard = HashMap<String, Pair<HostAnnounce, Long>>()
-    private var serving: Serving? = null
+    // Both are set on start()'s thread and read by a stop() from another.
+    @Volatile private var serving: Serving? = null
     private var startedAt = 0L
     private var lastBusy = 0L
     /** When serving last failed (a port taken): tried again only after [RETRY_MS]. */
@@ -108,7 +109,7 @@ class LocalOnline(
     @Volatile private var running = true
     @Volatile var host: String? = null
         private set
-    private var thread: Thread? = null
+    @Volatile private var thread: Thread? = null
 
     /**
      * Listens, then follows the best serving device or serves; the address the game is to reach, or null when this
