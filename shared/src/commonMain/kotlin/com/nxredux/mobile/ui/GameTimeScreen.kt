@@ -58,7 +58,7 @@ fun GameTimeScreen(
 
 /**
  * At most this many modal rows show; a longer list (Merge into… lists every other game, a console submenu ~30 consoles)
- * scrolls inside, keeping the highlight in view.
+ * scrolls inside under the scroll fade, keeping the highlight in view clear of it.
  */
 internal const val MODAL_ROWS = 8
 
@@ -67,6 +67,7 @@ private fun ModalList(caption: String, labels: List<String>, index: Int, onButto
     val rowHeight = 28.dp
     NxModal(caption = caption, kind = ModalKind.MENU, onButton = onButton) {
         NxList(labels.map { NxRow(it) }, index, onSelect = onSelect, onOpen = { onButton(NxButton.A) },
-            modifier = Modifier.height(rowHeight * minOf(labels.size, MODAL_ROWS)), rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText())
+            modifier = Modifier.height(rowHeight * minOf(labels.size, MODAL_ROWS)), rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
+            scrollFade = labels.size > MODAL_ROWS)
     }
 }
