@@ -44,9 +44,9 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
 
 Every small word tag is one pill (`NxTagPill`) in one size: 10.4 sp pinned, 16 dp tall, 9.6 dp after its name, the
 word's capitals centred; shrunk only in a text row shorter than itself. Three kinds differ by colour: a badge beside
-the game name in the accent, a genre filled, a row's tag grey (dark on the pill). Seen on a phone emulator against
-main: Home List, Home Minimal, Games List / Grid / Carousel with a badged game and genres. The rest is unit-tested for
-its numbers only.
+the game name in the accent (Minimal's selected name's tag too), a genre filled, a row's tag grey (dark on the pill).
+Seen on a phone emulator against main: Home List, Home Minimal, Games List / Grid / Carousel with a badged game and
+genres. The rest is unit-tested for its numbers only.
 
 - [ ] Artwork panel, "Which game is this?": MATCHED after the name and year, outlined grey, dark on the selected pill.
 - [ ] Achievement lists (the Details panel, the in-game panel with a muted one, an achievement's type under its
@@ -65,6 +65,10 @@ its numbers only.
 - [ ] Game lists in Minimal show the badge after the name (seen on the Nova: the Games tab, Hack and Beta, through
       moves, a List and back switch and a tab switch). Still to see: a console's and a collection's list in Minimal;
       a long name cut with an ellipsis before its badge.
+- [ ] Minimal, Home's and the game lists': the selected name's tag is in the accent, the others grey (seen on the
+      Nova: Home's Continue, the Games tab's Hack). Still to see: on a phone, the tag's colour crossing over with the
+      name during the select ease; Home's tools strip holding the selection, where the name is outlined and its tag
+      stays grey.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
