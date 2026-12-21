@@ -2,24 +2,28 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 // The tag at its largest, beside a name of 20 sp or more: the look every smaller tag is scaled down from. The word's
 // size and line are sp at font scale 1: pinned, so they are dp on every device and the pill's height is fixed.
@@ -54,6 +58,13 @@ internal enum class NxTagKind(
 // Never over the largest tag's word and never too small to read.
 private const val NX_TAG_MIN_SP = 9f
 private val NX_TAG_MIN_PAD_Y = 1.dp
+
+/**
+ * The font's capital height as a share of its size (MiSans: 759 of 1000 units), which the pill centres: a tag holds
+ * capitals and digits ("Hack", "25", "3h 32m"), so the middle of the line box, which also counts the room kept for
+ * tails under the baseline, would sit the word low. Text layout reports the baseline but not the capitals' height.
+ */
+private const val NX_TAG_CAP_HEIGHT = 0.759f
 
 /** A tag's ink on the accent pill, of [NxColors.onAccent]. */
 internal const val NX_TAG_ON_ACCENT = 0.70f
@@ -111,8 +122,8 @@ internal fun nxTagColors(colors: NxColors, kind: NxTagKind, onAccentPill: Boolea
 }
 
 /**
- * A tag's word at [size], divided by [fontScale] so the system font size does not move it. The line is kept whole and
- * the word centred in it, so the pill's height does not follow the font's own line box.
+ * A tag's word at [size], divided by [fontScale] so the system font size does not move it. The line is kept whole, so
+ * the word's measured box does not follow the font's own; [NxTagPill] places it by its baseline.
  */
 internal fun nxTagTextStyle(font: FontFamily, fontScale: Float, size: NxTagSize = nxTagSize()): TextStyle = TextStyle(
     fontFamily = font, fontWeight = FontWeight.SemiBold,
@@ -137,12 +148,20 @@ internal fun NxTagPill(
     val ink = nxTagColors(colors, kind, onAccentPill, alpha)
     val size = nxTagSize(nameSize, kind)
     val shape = RoundedCornerShape(percent = 50)
-    BasicText(
-        word,
-        modifier.then(if (ink.fill != null) Modifier.background(ink.fill, shape) else Modifier)
-            .then(if (ink.outline != null) Modifier.border(NX_TAG_OUTLINE, ink.outline, shape) else Modifier)
-            .padding(horizontal = size.padX, vertical = size.padY),
-        style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink.word),
-        maxLines = 1, softWrap = false,
-    )
+    val style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink.word)
+    Layout(
+        content = { BasicText(word, style = style, maxLines = 1, softWrap = false) },
+        modifier = modifier.then(if (ink.fill != null) Modifier.background(ink.fill, shape) else Modifier)
+            .then(if (ink.outline != null) Modifier.border(NX_TAG_OUTLINE, ink.outline, shape) else Modifier),
+    ) { measurables, _ ->
+        val text = measurables.first().measure(Constraints())
+        val height = size.height.roundToPx()
+        val capitals = size.textSp.dp.toPx() * NX_TAG_CAP_HEIGHT
+        // The capitals' box (baseline up to the cap height) in the pill's middle, from the baseline as laid out: where
+        // the platform puts the word inside its line box then makes no difference.
+        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: ((text.height + capitals) / 2).roundToInt()
+        layout(text.width + 2 * size.padX.roundToPx(), height) {
+            text.place(size.padX.roundToPx(), ((height + capitals) / 2).roundToInt() - baseline)
+        }
+    }
 }
