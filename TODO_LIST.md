@@ -938,7 +938,10 @@ Checked on the emulator only (GBA game starts, draws, quits; first setup up to P
 
 ## Sega netplay: both players on the host's Controller Type
 Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AYANEO host, Nova client, 2026-11-25: all pass).
-- [ ] Phone ↔ Brick (no `pad=` yet): still starts, both on the old fixed pad, no desync.
+- [x] Phone ↔ Brick: the handheld sends `pad=` since nx-handheld #394; Brick↔Nova PicoDrive 6-button and GPGX 3-button
+      ran the same frames (checked from the handheld side).
+- [ ] A phone hosting PicoDrive whose settings read fails (fix/sega-pad-picodrive-fallback): it sends `pad=3` or
+      `pad=6` from the header (6 with none), never `auto`; a Brick joiner logs the same Controller and stays in step.
 
 ## Dreamcast: HLE BIOS when dc_boot.bin is missing
 - [ ] No `dc_boot.bin`: a disc boots on the HLE BIOS, the notice shows on the first launch only.

@@ -349,8 +349,17 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
     }
 
     override suspend fun segaPadSetting(tag: String, coreId: String, romFileName: String, content: ContentRef): String {
-        val (console, game) = AndroidEmulatorConfigStore(sdRoot).read(tag, coreId, romFileName)
-        return settledSegaPad(CoreConfig.resolve(emptyMap(), console, game).values[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO, coreId, romFileName, content)
+        // An unreadable config is Auto, still settled: picodrive must never hand the handshake an unsettled Auto.
+        val setting = try {
+            val (console, game) = AndroidEmulatorConfigStore(sdRoot).read(tag, coreId, romFileName)
+            CoreConfig.resolve(emptyMap(), console, game).values[PadOptions.SEGA_PAD]
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            NxLog.w(TAG, "Sega pad setting read failed", e)
+            null
+        }
+        return settledSegaPad(setting?.takeIf { it in SegaPadType.SETTINGS } ?: SegaPadType.AUTO, coreId, romFileName, content)
     }
 
     /** [setting] as [segaPadSetting] hands it to the handshake: picodrive's Auto settled from [content]'s header. */
