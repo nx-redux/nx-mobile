@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,6 +155,31 @@ internal fun DrawerShoulderHints(room: Dp) {
 
 /** The gap between a tab row's L1 and R1 glyphs. */
 private val SHOULDER_GAP = 6.dp
+
+/**
+ * A drawer's word list ([NxList] with no pill): [rows] [SLIDE_PANEL_WORD_ROW] apart, the [selected] word in the
+ * accent and the rest in inkDim, under the scroll fade. A tap is the lists' ([onSelect], [onOpen]).
+ */
+@Composable
+internal fun SlidePanelWordList(rows: List<NxRow>, selected: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    NxList(
+        rows, selected, onSelect = onSelect, onOpen = onOpen,
+        modifier = modifier,
+        listState = rememberLazyListState(),
+        rowHeightOverride = SLIDE_PANEL_WORD_ROW,
+        pillPaddingOverride = 0.dp,
+        endPadOverride = 0.dp,
+        textSizeOverride = SLIDE_PANEL_WORD_SIZE.pinned(),
+        restInk = colors.inkDim,
+        wordInk = colors.accent,
+        scrollFade = true,
+    )
+}
+
+/** A drawer word list's row pitch and word size. */
+private val SLIDE_PANEL_WORD_ROW = 34.dp
+private val SLIDE_PANEL_WORD_SIZE = 20.sp
 
 /** A panel's one line in place of its content (nothing found, still loading): small, grey, centred. */
 @Composable

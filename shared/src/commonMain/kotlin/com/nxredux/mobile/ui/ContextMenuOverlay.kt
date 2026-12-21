@@ -5,30 +5,23 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.DialogCheck
-import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxTextPrompt
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
-import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.DrawerShoulderHints
-
-private val DRAWER_ROW = 34.dp
-private val DRAWER_WORD_SIZE = 20.sp
+import com.nxredux.mobile.ui.nx.SlidePanelWordList
 
 /**
  * Context menu sliding in from the right edge ([SlidePanel]), matching the Details, Game Settings, and Netplay panels:
@@ -73,7 +66,6 @@ private fun ColumnScope.ContextDrawerBody(
     onSelect: (Int) -> Unit,
     onOpen: () -> Unit,
 ) {
-    val colors = LocalNxColors.current
     val sub = menu.sub
     val tabs = remember(menu.items) { contextMenuTabs(menu.items) }
     val activeTab = if (sub == null && tabs.size > 1) tabs.indexOfFirst { menu.index in it.indices }.coerceAtLeast(0) else -1
@@ -110,20 +102,11 @@ private fun ColumnScope.ContextDrawerBody(
 
     Box(Modifier.weight(1f).fillMaxWidth().padding(start = SLIDE_PANEL_GUTTER, end = SLIDE_PANEL_GUTTER, top = 10.dp, bottom = SLIDE_PANEL_EDGE)) {
         key(sub?.title, activeTab) {
-            val listState = rememberLazyListState()
-            NxList(
+            SlidePanelWordList(
                 rows, localSelected,
                 onSelect = { local -> onSelect(if (sub != null) local else shownIndices[local]) },
                 onOpen = { onOpen() },
                 modifier = Modifier.fillMaxSize(),
-                listState = listState,
-                rowHeightOverride = DRAWER_ROW,
-                pillPaddingOverride = 0.dp,
-                endPadOverride = 0.dp,
-                textSizeOverride = DRAWER_WORD_SIZE.pinned(),
-                restInk = colors.inkDim,
-                wordInk = colors.accent,
-                scrollFade = true,
             )
         }
     }

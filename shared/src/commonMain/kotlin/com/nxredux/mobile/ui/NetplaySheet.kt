@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
 import com.nxredux.mobile.ui.nx.FooterMode
@@ -33,7 +31,6 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.NX_SCROLL_HINT
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxModalActionRow
@@ -54,12 +51,9 @@ import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxStepScroll
-import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.rememberStepScroll
 import kotlinx.coroutines.flow.Flow
-
-private val NETPLAY_HOST_ROW = 34.dp
-private val NETPLAY_HOST_WORD_SIZE = 20.sp
+import com.nxredux.mobile.ui.nx.SlidePanelWordList
 
 private fun connectionLabel(link: NetplayLink?): String = when (link) {
     NetplayLink.USB -> NetplayText.USB_CABLE
@@ -184,20 +178,11 @@ private fun ColumnScope.NetplayDrawerBody(
                         Text(page.empty, color = colors.hint, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
                     }
                 } else {
-                    val listState = rememberLazyListState()
                     Box(Modifier.weight(1f).fillMaxWidth().then(contentInset).padding(top = 10.dp)) {
-                        NxList(
+                        SlidePanelWordList(
                             page.hosts.map { NxRow("${it.game} (${it.ip})") }, page.selected,
                             onSelect = onSelect, onOpen = { i -> onSelect(i); onButton(NxButton.A) },
                             modifier = Modifier.fillMaxSize(),
-                            listState = listState,
-                            rowHeightOverride = NETPLAY_HOST_ROW,
-                            pillPaddingOverride = 0.dp,
-                            endPadOverride = 0.dp,
-                            textSizeOverride = NETPLAY_HOST_WORD_SIZE.pinned(),
-                            restInk = colors.inkDim,
-                            wordInk = colors.accent,
-                            scrollFade = true,
                         )
                     }
                 }
