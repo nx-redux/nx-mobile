@@ -185,10 +185,16 @@ internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp, descOfLabel: Float): 
     // The tallest control: a picker's value ("Value ›", its `›` at 1.2 and 6 dp tap room above and below) or a segmented
     // track (a choice's 0.9 text, 5 dp padding, the 2 dp inset).
     val controlMin = with(LocalDensity.current) { maxOf((value * 1.2f).toDp() + PickerTapRoom * 2, (value * 0.9f).toDp() + (2.dp + 5.dp) * 2) }
-    return NxTouchRowSizes(
-        label, desc, descLine, value, maxOf(row, itemHeight), segments, rememberSegmentsFitRight(value, label, rowWidth - NxOptionsInnerPad * 2),
-        maxOf(bare, itemHeight), labelLine, descLineDp, rememberSegmentsFitLine(value, rowWidth - NxOptionsInnerPad * 2), controlMin,
-    )
+    val fitsRight = rememberSegmentsFitRight(value, label, rowWidth - NxOptionsInnerPad * 2)
+    val fitsLine = rememberSegmentsFitLine(value, rowWidth - NxOptionsInnerPad * 2)
+    // One instance while the measures hold: the list recomposes on every selection step, and a row handed a new
+    // instance each time could never be skipped.
+    return remember(label, desc, descLine, value, row, itemHeight, segments, fitsRight, bare, labelLine, descLineDp, fitsLine, controlMin) {
+        NxTouchRowSizes(
+            label, desc, descLine, value, maxOf(row, itemHeight), segments, fitsRight,
+            maxOf(bare, itemHeight), labelLine, descLineDp, fitsLine, controlMin,
+        )
+    }
 }
 
 /** The room the name's 1.25 line box leaves above its text (half its leading), as a share of the name's size. */
