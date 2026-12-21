@@ -138,6 +138,8 @@ looked at by eye.
 The art fetch engine was one 2,100-line class; its disk layer, Optimize images, the Android apps' fetch and the top
 screen's browse fetch are now in files of their own, and a ROM game's wants and status in a small class. Code moved
 only: nothing should look or behave differently. Unit-tested only (the art services answer only on a device).
+On the Nova (2026-12-21, debug build): a single-game fetch ends DONE; with Replace existing art it rewrites box, 2D
+box, screenshot, wheel and mix under the home's `.media` and nothing in the extra ROM folder.
 
 - [ ] Fetch artwork for one game (game menu → Artwork) that has none: box, screenshot and the extras switched on
       arrive, the row reads Done with the sources, the art shows in the list without a rescan.
