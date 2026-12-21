@@ -679,10 +679,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         saves.startFrom(SaveSession.startSlot(afterKill, savedSlot, launchSlot, settings.saveOnQuit, netplay != null))
         val claim = sessions.claim(::onSessionHandedOff).also { sessionClaim = it }
         // From the claim to the final release: the menu reads this as "a game screen is alive" (playing, suspended, closing).
-        liveGameStore.write(LiveGame(
-            Process.myPid(), launchId, intent.getStringExtra(EXTRA_GAME_PATH), intent.getStringExtra(EXTRA_CORE_ID) ?: "",
-            intentTag ?: "UNKNOWN", saves.resumeSlot, netplay != null,
-        ))
+        // Not written (storage full): the game still starts, and the menu reads it as it reads a dead process's.
+        runCatching {
+            liveGameStore.write(LiveGame(
+                Process.myPid(), launchId, intent.getStringExtra(EXTRA_GAME_PATH), intent.getStringExtra(EXTRA_CORE_ID) ?: "",
+                intentTag ?: "UNKNOWN", saves.resumeSlot, netplay != null,
+            ))
+        }.onFailure { NxLog.w(TAG_LOG, "could not record the live game", it) }
         launchRecords.keepSwitcherReturnFor(launchId)   // a switcher mark of another launch is not this game's to end on
         kidsReportsInput = settings.kidsEnabled
         lifecycleScope.launch {
