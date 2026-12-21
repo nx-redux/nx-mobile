@@ -2,8 +2,6 @@ package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -80,6 +78,7 @@ import com.nxredux.mobile.widgets.widgetColumns
 import com.nxredux.mobile.widgets.widgetGridLeft
 import com.nxredux.mobile.widgets.widgetOffsetDp
 import com.nxredux.mobile.widgets.widgetSpanDp
+import com.nxredux.mobile.ui.nx.nxPlainTap
 
 internal const val WIDGET_PICKER_TITLE = "Add widget"
 
@@ -177,7 +176,7 @@ private fun AppRow(app: WidgetApp, selected: Boolean, rowHeight: Dp, start: Dp, 
     val pill = nxListInset()
     val ink = if (selected) colors.onAccent else colors.listText
     Row(
-        Modifier.fillMaxWidth().height(rowHeight).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
+        Modifier.fillMaxWidth().height(rowHeight).nxPlainTap(onTap = onTap)
             .padding(start = (start - pill).coerceAtLeast(0.dp), end = end),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -247,7 +246,7 @@ private fun WidgetTile(
     val height = widgetSpanDp(cell.rows)
     Column(
         Modifier.width(width.dp).onSizeChanged { size = it }.bringIntoViewRequester(inView).homeFrame(lit, PICKER_PREVIEW_CORNER, colors.background)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap),
+            .nxPlainTap(onTap = onTap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(PICKER_PREVIEW_CORNER)).background(colors.pictureGround), contentAlignment = Alignment.Center) {

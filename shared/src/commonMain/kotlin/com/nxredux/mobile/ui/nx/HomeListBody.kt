@@ -4,8 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -142,11 +140,7 @@ internal fun MainListBody(
                 val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex && shownState.value } }
                 Box(
                     Modifier.fillMaxWidth().height(pitch)
-                        .combinedClickable(
-                            remember { MutableInteractionSource() }, indication = null,
-                            onClick = { nxTap(r, selected, tapOpens(r), onSelect, onOpen) },
-                            onLongClick = onLongPress?.let { lp -> { lp(r) } },
-                        )
+                        .nxPlainTap(onLongPress?.let { lp -> { lp(r) } }) { nxTap(r, selected, tapOpens(r), onSelect, onOpen) }
                         .padding(start = inset.pillStart, end = maxOf(inset.pillEnd, endRoom), top = (pitch - pill) / 2, bottom = (pitch - pill) / 2),
                 ) {
                     Box(
