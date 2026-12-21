@@ -257,7 +257,8 @@ internal class GameInputRouter(private val host: GameActivity) {
 
     /**
      * The button mapping the pad's keys follow: the keys the console keeps ([ButtonMap.locked]: its hotkeys, its analog
-     * triggers) left alone, a GameCube disc's as the GameCube's. Cached, as every key reads it.
+     * triggers) left alone, a GameCube disc's as the GameCube's. Built again only when the mapping or those keys
+     * change.
      */
     private val buttonMap: ButtonMap get() {
         val key = host.buttonMap to ButtonMap.locked(if (gcPad) "GC" else host.gameTag)
@@ -754,7 +755,10 @@ internal class GameInputRouter(private val host: GameActivity) {
         releaseShortcuts()   // backgrounded: a Hold FF / Hold Rewind never hears its release
     }
 
-    /** Release any held game inputs so nothing sticks in the core while the menu is up. */
+    /**
+     * Lets go of every held game input so nothing sticks in the core (the menu, a focus pause, a pad unplugged, a pad
+     * change).
+     */
     fun releaseAllGameInput() {
         // Port 0 keeps its folded stick d-pad state; the other players' ports are released in full.
         val p0 = inputs[0]

@@ -237,11 +237,11 @@ internal class InGameMenuController(
                     onPadLayoutChanged()
                     menuModel?.let { it.setControllerConnected(connected); menuState.value = it.state }
                 }
-                // In a pad skin's glass (here, not on the second display): laid out for the glass's shape, as the main menu
-                // in the skin (HandheldShell). The page title's gutter follows the app's: the narrow one in portrait; a
-                // clip-on controller's empty room below the game counts as a pad below.
-                // The window decides the two panes, as Settings' ([com.nxredux.mobile.ui.settingsSplit]): portrait never splits. In a pad
-                // skin's glass the glass is the menu's window (a landscape skin's tall glass: one column, not two panes).
+                // In a pad skin's glass (here, not on the second display) the glass is the menu's window, as for the
+                // main menu in the skin (HandheldShell): a landscape skin's tall glass gives one column, not two panes.
+                // The window decides the panes as Settings' does ([com.nxredux.mobile.ui.settingsSplit]): portrait
+                // never splits. The page title's gutter follows the app's: the narrow one in portrait; a clip-on
+                // controller's empty room below the game counts as a pad below.
                 val frame = menuFrame(padLayout, onSecond, windowOverride)
                 val skinGlass = frame.skinGlass
                 val portraitLayout = frame.portrait

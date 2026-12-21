@@ -380,7 +380,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         dual.refreshDualPanel()
     }
 
-    // ---- in-game pause menu ----
     private val menuOpenState = mutableStateOf(false)   // read by the notifications overlay (hides the speed indicator)
     override var menuOpen: Boolean
         get() = menuOpenState.value
@@ -458,7 +457,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal val care = ScreenCare(SystemClock::uptimeMillis, { listOfNotNull(mainCare, dual.presentation?.careLayer) }, { syncKeepScreenOn() })
     private var careTicker: Job? = null
 
-    // ---- frontend (display) settings ----
     override var gameTag = "UNKNOWN"
         private set
     override var gameCoreId = ""
@@ -505,7 +503,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         private set
     override val secondPictureDisplay: Pair<Int, Int>? get() = dual.secondPictureDisplay()
 
-    // ---- DS / 3DS 3D resolution (Nds3dResolution, N3ds3dResolution): melonDS's GL scale, Azahar's factor follow the layout ----
     private val res3d = Res3dController(this, renderer)
     override val ndsView: NdsView?
         get() = if (DualScreenConsole.appliesTo(gameTag)) NdsView(isLandscape(), renderer.ndsControllerMode()) else null
@@ -564,7 +561,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         else -> gameCubeSwitches
     }
 
-    // ---- netplay (Wi-Fi lockstep, see the "netplay" block) ----
+    // ---- netplay (see the "netplay" block) ----
     internal val gameNetplay = GameNetplay(this)
     override val netplay: NetplaySession? get() = gameNetplay.session
     internal val netplayEnded: Boolean get() = gameNetplay.ended
@@ -659,7 +656,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { backPressed() }
         })
-        // netplay: a session launches cold: no saved or requested resume slot.
         gameNetplay.onCreate(intent, savedInstanceState)
         // Decided here, not after the launch's async setup, so a stop in between still records the slot.
         // A saved slot (recreated after a process kill) wins over the launch intent's.
@@ -668,6 +664,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // A bundle in a process that already showed a game screen is a recreate() (a driver relaunch), not a kill.
         val afterKill = savedInstanceState != null && !screenShownInProcess
         screenShownInProcess = true
+        // A netplay session launches cold: no saved or requested resume slot.
         saves.startFrom(SaveSession.startSlot(afterKill, savedSlot, launchSlot, settings.saveOnQuit, netplay != null))
         val claim = sessions.claim(::onSessionHandedOff).also { sessionClaim = it }
         // From the claim to the final release: the menu reads this as "a game screen is alive" (playing, suspended, closing).
@@ -1240,10 +1237,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    /** Back to the menu the game fades to black over 150 ms: below Android 14 (no close override set in onCreate) set here. */
     override fun finish() {
-        // Launcher mode, quit on screen (not a handoff behind the menu, not the GLES relaunch): back to NX Redux's home.
         if (!relaunching) markClosing()
+        // Launcher mode, quit on screen (not a handoff behind the menu, not the GLES relaunch): back to NX Redux's
+        // home.
         if (intent.getBooleanExtra(EXTRA_OWN_TASK, false) && !relaunching && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             bringHomeTaskToFront()
             // A quit finishes once the menu covers it (onStop): a task closing on screen slides out, Android's task
@@ -1255,6 +1252,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             }
         }
         super.finish()
+        // The fade to black over 150 ms back to the menu; from Android 14 onCreate sets it as the close override.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) @Suppress("DEPRECATION") overridePendingTransition(0, R.anim.launch_return_out)
     }
 
@@ -1274,7 +1272,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(kidsWarn) }   // not registered when onCreate stopped early
+        runCatching { unregisterReceiver(kidsWarn) }
         dsRoom.stop()   // launchPipeline.onDestroy lets the Wi-Fi lock go
         dsCable.close()
         ownNetworks.stop()
@@ -1699,7 +1697,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     /** A running session that allows no option changes ([NetplaySession.locksOptions]); a 3DS link is not one. */
     private val netplayLocks: Boolean get() = netplayNow?.locksOptions == true
 
-    /** On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from its button ([LayoutTip]). */
+    /**
+     * On a DS, 3DS or Wii U game where SELECT + Left / Right changes the layout: the tip saying so, until hidden from
+     * its button ([LayoutTip]). On a PSP game, [offerPspTip] instead.
+     */
     private fun offerLayoutTip() {
         if (PspOptions.appliesTo(gameTag)) return offerPspTip()
         val wiiu = WiiuOptions.appliesTo(gameTag)
@@ -1707,7 +1708,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // the tip's buttons are on no pad
         if (padLayout.hiddenAlone()) return
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
-        // up until closed: Close, or its button to hide it for good
         input.showNotice(LayoutTip.text(wiiu), NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) {
             when (tipConsole) {
                 DsKind.WIIU -> settings.layoutTipHiddenWiiu = true
@@ -1777,7 +1777,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     /** Whether that layout was the half-folded one: a change between the two holds the picture for the new frame. */
     private var lastN3dsHalfFolded = false
 
-    /** The tag the layout goes by: the intent's until the launch sets [gameTag] (onCreate lays out before it). */
+    /** The intent's tag (onCreate lays out before the launch sets [gameTag]); [gameTag] only without one. */
     override fun layoutTag(): String = intentTag ?: gameTag
 
     // ------------------------------------------------------------------ frontend (display) settings
@@ -1794,7 +1794,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!menuOpen) toast("Touch controls hidden. Back opens the menu.")
     }
 
-    /** Applies frontend [values] (every frontend key) to the view: scaling, sharpness, overlay, offsets, HUD. */
+    /** Applies frontend [values] (every frontend key) and what a live row change moves. */
     override fun applyFrontend(values: Map<String, String>) {
         val oldSegaSetting = frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO
         val oldBottomScreen = frontendValues[BottomScreenOptions.KEY]
@@ -1858,7 +1858,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     /**
      * A Controller Type change mid-game (menu row, Restore Defaults): the pad is resolved again (Auto from the header
      * read at launch), the table and on-screen pad follow, and the core gets it now on the emulation thread
-     * (genesis_plus_gx's port device, picodrive's `picodrive_input1`). The game keeps running.
+     * (each player's port device). The game keeps running.
      */
     private fun applySegaPad(setting: String) {
         if (!menuOpen) input.releaseAllGameInput()   // game keys held through the old table let go before it changes
@@ -1918,7 +1918,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    /** Sends Controller Type [setting] to the running core on the emulation thread (each player's port device or core option). */
+    /** Sends Controller Type [setting] to the running core on the emulation thread (each player's port device). */
     private fun sendSegaPad(setting: String) {
         if (netplayNow != null) return   // netplay: the pad type is fixed for the session (set at launch)
         val view = retroView
@@ -1959,8 +1959,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     // ------------------------------------------------------------------ core options, cheats, quit
 
     /**
-     * Sets core options on the emulation (GL) thread, where the core reads them; queued, so a later
-     * [withCoreOptions] read sees them.
+     * Sets core options on the emulation (GL) thread, where the core reads them; queued, so a later read of the core's
+     * options sees them.
      */
     override fun applyOptions(vars: List<Variable>) {
         if (netplayLocks) return   // netplay: no core option changes mid-session (the other device would not follow)
@@ -1993,10 +1993,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     /**
      * PS2: the enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls).
      * Dolphin: every listed patch's wanted state (so a default-on one can be switched off), never a reset, which would
-     * drop the player's cheats; before the list, the enabled names.
+     * drop the player's cheats; before the list, the enabled names. The PS2 reset clears the core's whole list: safe
+     * because the PS2 core takes no code cheats (its descriptor's cheats = false), so applyCheats never resets it after
+     * this.
      */
-    // The PS2 reset clears the core's whole list: safe because the PS2 core takes no code cheats (its descriptor's
-    // cheats = false), so applyCheats never resets it after this.
     fun applyPatches(view: GLRetroView) {
         if (isDolphin) {
             val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
@@ -2058,7 +2058,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      */
     internal fun applyCheats(view: GLRetroView) {
         val codes = cheatSet.enabledCodes()
-        // RetroArch RAM patches: the native side writes them before every frame (none outside a netplay session either).
+        // RetroArch RAM patches: the native side writes them before every frame, never in a netplay or link session.
         val patches = cheatSet.enabledPatches().flatMap { it.packed().asList() }.toIntArray()
         view.queueEvent {
             runCatching {
@@ -2333,10 +2333,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
                     val band = config.orientation == Configuration.ORIENTATION_PORTRAIT && padLayout.portraitBandPx() > 0
                     val sides = if (band) WindowInsetsSides.Horizontal + WindowInsetsSides.Top
                         else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-                    // Over the bare skin buttons and over a pad skin (their shoulders or shell hold the corners),
-                    // top-centre below any cutout; elsewhere the corners.
-                    // In portrait over a pad (bare buttons or a skin) the pill and the toasts go top-centre too, the toasts
-                    // under the pill: at the top, never down on a DS / 3DS touch screen or over the pad.
+                    // Over a pad (bare buttons or a skin, whose shoulders or shell hold the corners) the pill and the
+                    // toasts go top-centre below any cutout, the toasts under the pill: never down on a DS / 3DS touch
+                    // screen or over the pad. Elsewhere the corners.
                     val overPad = padLayout.overlayPadShown.value || padLayout.skinShownState.value
                     val picture = renderer.pictureBox.value
                     val onPicture = overPad && picture != null && config.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -2348,8 +2347,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
                     val inset = with(density) {
                         symmetricCutoutInset(cutout.getLeft(density, dir).toFloat(), cutout.getRight(density, dir).toFloat()).toDp().value
                     }
-                    // This view's own size: in landscape the root's.
                     var origin by remember { mutableStateOf(IntOffset.Zero) }   // this view's top-left in the window
+                    // Its constraints are this view's own size: in landscape the root's.
                     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow().round() }) {
                         // the landscape pad's system rows only; in portrait the whole width (less the margins)
                         val maxW = if (onPicture) androidx.compose.ui.unit.Dp.Infinity else nxTopCentreMaxWidth(maxWidth.value, maxHeight.value, inset).dp
@@ -2398,8 +2397,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         return android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).also { it.show() }
     }
 
-    // ------------------------------------------------------------------ input (GameInputRouter), layout (PadLayoutController), picture (FrontendRenderer), second display (DualScreenController),
-    // in-game menu (InGameMenuController)
+    // ------------------------------------------------------------------ the controllers' host
 
     override val activity: ComponentActivity get() = this
     internal fun screenClass(): ScreenClass = windowShape().screenClass
@@ -2491,7 +2489,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal fun adjustButtons() {
         if (!menuOpen || quitting || skinEditView != null) return
         val edit = padLayout.skinEdit() ?: run { toast("No button layout fits this screen"); return }
-        // the menu closed, or the game quit, while the frame was read: nothing to edit over ([showSkinEdit] refuses)
         saves.captureThumbnail(fullSize = true) { frame -> showSkinEdit(edit, frame) }
     }
 

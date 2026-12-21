@@ -55,10 +55,8 @@ class PostureTracker(
     private var publishedH = 0
 
     /**
-     * The hinge angle sensor: an on-change sensor, registered at SENSOR_DELAY_NORMAL only while started and a folding
-     * feature is present, and unregistered on stop (the STARTED block ends). A phone without a hinge (no sensor, or no
-     * feature) never registers it, so it costs nothing there. Both are lazy: an activity's system services are not
-     * available before its onCreate, and a tracker may be built as a field (construction must never call getSystemService).
+     * The hinge angle sensor, registered only while started and a folding feature is present. Lazy: an activity's
+     * system services are not there before onCreate, and the tracker may be a field.
      */
     private val sensors by lazy { activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
     private val hingeSensor: Sensor? by lazy {

@@ -25,9 +25,9 @@ internal interface Res3dHost : GameScreenHost {
 }
 
 /**
- * The DS / 3DS / PS2 3D resolution the app sets for the game ([Nds3dResolution], [N3ds3dResolution]): melonDS's GL scale,
- * Azahar's factor and ARMSX2's upscale follow the layout and the 3D Resolution rows. Owns the [Nds3dSender] and its
- * 100 ms drain; [host] keeps the core, the options and the menu. Main thread.
+ * The 3D resolution the app sets for a game on a [Res3dConsole] core ([Nds3dResolution]): it follows the layout and
+ * the 3D Resolution rows. Owns the [Nds3dSender] and its 100 ms drain; [host] keeps the core, the options and the menu.
+ * Main thread.
  */
 internal class Res3dController(private val host: Res3dHost, private val renderer: FrontendRenderer) {
     private val sender = Nds3dSender()
@@ -42,7 +42,7 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
     /** ParaLLEl-RDP runs slowly on this GPU and driver ([N64Resolution.slowParallel]): set once the launch has picked its driver. */
     @Volatile private var slowParallel = false
 
-    /** The console whose 3D scale the app sets for this game: a DS on melonDS DS, a 3DS on Azahar, a PS2 on ARMSX2; null for any other. */
+    /** The console whose 3D scale the app sets for this game, on its [Res3dConsole.coreId]; null for any other. */
     val console: Res3dConsole? get() = Res3dConsole.forTag(host.gameTag)?.takeIf { host.gameCoreId == it.coreId }
 
     fun applies(): Boolean = console != null
@@ -59,9 +59,9 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
     }
 
     /**
-     * A new DS / 3DS 3D scale can reach the core now: not in a session that locks its options (no core option changes mid-session, so nothing is
-     * offered and the sender keeps the value the core has; [GameActivity.becomeLocal] offers again), not while quitting,
-     * not once the view is gone.
+     * A new 3D scale can reach the core now: not in a session that locks its options (no core option changes
+     * mid-session, so nothing is offered and the sender keeps the value the core has; [GameActivity.becomeLocal] offers
+     * again), not while quitting, not once the view is gone.
      */
     private fun canSend(): Boolean = host.netplayNow?.locksOptions != true && !host.quitting && host.retroView?.isAttachedToWindow == true
 
@@ -97,8 +97,8 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
     }
 
     /**
-     * [value] to melonDS DS or Azahar (a locked option: only the app sets it), which rebuilds its surfaces on its next
-     * frame; Azahar's frame size follows a frame or more later ([FrontendRenderer.onN3dsFactorSent]).
+     * [value] to the core (a locked option: only the app sets it). Azahar's frame size follows a frame or more later
+     * ([FrontendRenderer.onN3dsFactorSent]).
      */
     private fun send(value: Int) {
         val console = console ?: return
@@ -110,9 +110,9 @@ internal class Res3dController(private val host: Res3dHost, private val renderer
     }
 
     /**
-     * The launch's DS / 3DS 3D scale (no screens placed yet: the window's display maximum stands in for the shown scale), as a
-     * forced option over the locked default; the sender starts from it, so the first layout sends only a different value.
-     * The 3DS frame's factor starts from it (or the locked default without one).
+     * The launch's 3D scale (no screens placed yet: the window's display maximum stands in for the shown scale), as a
+     * forced option over the locked default; the sender starts from it, so the first layout sends only a different
+     * value. The 3DS frame's factor starts from it (or the locked default without one).
      */
     fun launchOption(): Map<String, String> {
         val console = console ?: return emptyMap()

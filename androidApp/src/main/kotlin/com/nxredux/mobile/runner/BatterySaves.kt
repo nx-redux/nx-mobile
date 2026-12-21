@@ -24,7 +24,7 @@ import java.util.Locale
  * With [dsvStem] set (melonDS DS) and no save under any candidate name, a non-empty `<dsvStem>.dsv` from the handheld
  * is the save ([NdsDsvSave]): loaded without its footer, written back in place with the footer it was read with (none
  * when it had none), never as an `.srm`; the unchanged-skip and atomic write apply as for the others.
- * Not thread-safe: the caller serializes [load] and [write] (GameActivity locks on the instance).
+ * Not thread-safe: the caller serializes [load] and [write] (SaveSession and PairSaveFiles lock on the instance).
  */
 class BatterySaves internal constructor(
     private val dir: File,

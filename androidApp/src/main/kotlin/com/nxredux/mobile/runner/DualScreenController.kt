@@ -826,15 +826,14 @@ internal class DualScreenController(
         )
     }
 
-    /**
-     * The Settings tab's rows: the volume, then the picture options a player changes mid-game (Screen Scaling, Screen
-     * Sharpness), each as in effect now and applied through the in-game menu's own effects (a key the game's layout
-     * holds is dimmed), and the shader in use, which opens the in-game menu's picker.
-     */
     /** Keys the dual-screen panel disables: locked options plus Screen Scaling while a pad skin owns the frame. */
     private fun quickLocked(): Set<String> =
         if (padLayout.skinShown) owner.menuLocked() + FrontendOptions.SCALING else owner.menuLocked()
 
+    /**
+     * The Settings tab's rows: the volume, the picture options a player changes mid-game (as in effect now; a locked
+     * key is dimmed), and the shader in use, which opens the in-game menu's picker.
+     */
     private fun quickSettings(): List<QuickSetting> = buildList {
         val audio = activity.getSystemService(AudioManager::class.java)
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)

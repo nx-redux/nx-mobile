@@ -115,7 +115,10 @@ internal fun netplayFirstFrameNotices(session: NetplaySession, coreName: String,
     else -> emptyList()
 }
 
-/** One netplay session on the game screen, lockstep ([NetplayGame]) or GBA link ([NetplayLinkGame]). */
+/**
+ * One netplay session on the game screen: lockstep ([NetplayGame]), GBA link ([NetplayLinkGame]) or a core-owned
+ * session ([GgpoGame]).
+ */
 internal interface NetplayRun {
     /** From a successful start until the session ends; after that every call is a no-op. */
     val live: Boolean
@@ -178,9 +181,10 @@ internal object NetplayEngine {
 }
 
 /**
- * netplay: one Wi-Fi netplay session inside the game screen. Starts the native engine, ticks its status every 250 ms on
- * [scope] (the activity's lifecycleScope: it keeps ticking while the activity is stopped, as the engine thread keeps the
- * connection), reports notices to [onNotice] (main thread), and forwards the pause / resume / leave the screen asks for.
+ * netplay: one lockstep session (Wi-Fi or USB) inside the game screen. Starts the native engine, ticks its status
+ * every 250 ms on [scope] (the activity's lifecycleScope: it keeps ticking while the activity is stopped, as the
+ * engine thread keeps the connection), reports notices to [onNotice] (main thread), and forwards the pause / resume /
+ * leave the screen asks for.
  *
  * [live] is true from a successful [start] until the session ends (an ENDED or FAILED read, [leave], [release]); after
  * that every call is a no-op and the game runs on its own. Blocking engine calls (np_shutdown can take ~0.75 s) run on

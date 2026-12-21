@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Android EmulatorRunner: hands the session to GameActivity. The only class outside GameActivity that names it.
+ * Android EmulatorRunner: hands the session to GameActivity. The only place that starts GameActivity.
  * [ownTask] is read per launch: true while the menu runs as the home screen (launcher mode), see [gameLaunchFlags].
  */
 class LibretroRunner(private val context: Context, private val ownTask: () -> Boolean) : EmulatorRunner {
