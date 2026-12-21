@@ -63,6 +63,7 @@ internal class GameInputRouter(private val host: GameActivity) {
         override fun onInputDeviceAdded(deviceId: Int) = host.onInputDevicesChanged()
         override fun onInputDeviceRemoved(deviceId: Int) {
             physicalPads.remove(deviceId)
+            controllers.forget(deviceId)
             host.rumbles.forEach { it.deviceRemoved(deviceId) }
             val key = keysById.remove(deviceId)
             val port = key?.let { k -> slots?.disconnected(k) }
@@ -73,6 +74,7 @@ internal class GameInputRouter(private val host: GameActivity) {
         }
         override fun onInputDeviceChanged(deviceId: Int) {
             physicalPads.remove(deviceId)
+            controllers.forget(deviceId)
             keysById[deviceId]?.let { k -> host.inputManager?.getInputDevice(deviceId)?.let { padNames[k] = it.name } }
             host.onInputDevicesChanged()
         }
@@ -80,6 +82,9 @@ internal class GameInputRouter(private val host: GameActivity) {
 
     /** Whether each device id is a physical pad ([isPhysical]), cached per id. */
     private val physicalPads = HashMap<Int, Boolean>()
+
+    /** Whether each device id is a controller ([isController]): [portFor] asks for every key and joystick event. */
+    private val controllers = DeviceVerdicts()
 
     /** Each held on-screen button's sent code, so its release repeats its press's; a turbo cap apart from its button's own. */
     private val padSent = SentKeys<Pair<NxButton, Boolean>>()
@@ -988,7 +993,7 @@ internal class GameInputRouter(private val host: GameActivity) {
      */
     private fun portFor(device: InputDevice?, claim: Boolean): Int? {
         val s = slots ?: return 0
-        if (device == null || !device.isController()) return 0
+        if (device == null || !controllers.of(device.id) { device.isController() }) return 0
         // A device id is never reused for another device, and its descriptor never changes: one key per id.
         val key = keysById[device.id] ?: DeviceKey(device.descriptor).also {
             keysById[device.id] = it
