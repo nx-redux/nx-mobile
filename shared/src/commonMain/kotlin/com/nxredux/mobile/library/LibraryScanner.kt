@@ -102,9 +102,9 @@ class LibraryScanner(
     /** A CD CHD's sectors for the disc probe (Android's libchdr); null places only GD and DVD CHDs. */
     private val chdSectors: com.nxredux.mobile.library.disc.ChdSectors? = null,
     /**
-     * The Change art picks: per game ([GameEntry.path]) its picked file slots ([ArtSlot.SCREENSHOT], [ArtSlot.BOX_2D],
-     * [ArtSlot.BOX_3D], [ArtSlot.WHEEL], [ArtSlot.MIX]), read once per [scan] and [readArt]: an extra folder's game shows a picked
-     * slot's file from its home console folder (where the pick is written) over the folder's own.
+     * The Change art picks: per game ([GameEntry.path]) its picked file slots, read once per [scan] and [readArt]: an
+     * extra folder's game shows a picked slot's file from its home console folder (where the pick is written) over the
+     * folder's own.
      */
     private val picks: suspend () -> Map<String, Set<ArtSlot>> = { emptyMap() },
     /**
@@ -220,7 +220,7 @@ class LibraryScanner(
             if (files == null) {
                 when {
                     source.isOffline(extra.ref) -> { scanned += extra; offline += extra.id }
-                    remounted -> { scanned += extra; offline += extra.id; lateMount += extra.id }   // not back yet: once
+                    remounted -> { scanned += extra; offline += extra.id; lateMount += extra.id }   // not back yet: kept offline for one more scan
                     else -> onExtraFailed(extra, listed.exceptionOrNull()!!)
                 }
                 continue
@@ -629,8 +629,8 @@ class LibraryScanner(
      * Only the typed folders: an untyped `.media/<name>.png` (NX Redux's old mix) is not a game's art. The 2D box is
      * `boxart2d/`, else the legacy `box2d/` per name. An extra folder's own `.media` ([heroDir] null) is only read, never
      * moved to the typed names ([com.nxredux.mobile.scraper.LegacyArtMove]): its legacy `grid/` reads as the 2D box and
-     * its `hero/` also as the screenshot (as it has always been shown), each under the typed folder's file of the same
-     * name. `hero/` is the hero everywhere.
+     * its `hero/` also as the screenshot, each under the typed folder's file of the same name. `hero/` is the hero
+     * everywhere.
      */
     private suspend fun mediaLookup(
         reads: ScanReads, media: List<Entry>, names: Map<String, String>, reuse: Boolean = false, heroes: HeroShots, heroDir: List<String>?,
@@ -688,14 +688,13 @@ class LibraryScanner(
 
     /**
      * Every indexed game's art read again from its folder's typed `.media` (an extra folder's game: its home console
-     * folder's and its mirror's too),
-     * as [scan] reads it, the rest of the index untouched: art deleted or added outside the app since the scan. Only the
-     * `.media` folders of the folders holding games are listed (looked up by name, not by listing the game folder), each
-     * once. A folder that won't list (an extra gone offline) keeps its games' art; a hidden listing ([ListingUnavailable])
-     * throws, and the caller keeps its index. Keyed as [artKey]. With [reuse], a typed subfolder whose modified time is
-     * what the last scan or read saw is not listed again ([ArtworkResolver.SubArtMaps]): each `.media` is still listed
-     * (its listing gives those times), but an unchanged library costs one listing per folder, not up to nine. Runs on
-     * [compute].
+     * folder's and its mirror's too), as [scan] reads it, the rest of the index untouched: art deleted or added outside
+     * the app since the scan. Only the `.media` folders of the folders holding games are listed (looked up by name, not
+     * by listing the game folder), each once. A folder that won't list (an extra gone offline) keeps its games' art; a
+     * hidden listing ([ListingUnavailable]) throws, and the caller keeps its index. Keyed as [artKey]. With [reuse], a
+     * typed subfolder whose modified time is what the last scan or read saw is not listed again
+     * ([ArtworkResolver.SubArtMaps]): each `.media` is still listed (its listing gives those times), but an unchanged
+     * library costs one listing per folder, not one per typed subfolder. Runs on [compute].
      */
     suspend fun readArt(index: LibraryIndex, reuse: Boolean = false): Map<ArtKey, ArtRefs> = onCompute {
         val home = ContentRef(index.home)

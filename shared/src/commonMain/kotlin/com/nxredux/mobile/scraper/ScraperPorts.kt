@@ -62,7 +62,7 @@ interface RomHasher {
 interface ScrapeRunner { fun keepAlive(active: Boolean, progress: String?) }
 
 /**
- * Build-time ScreenScraper dev credentials (empty = ScreenScraper off), the user's optional ScreenScraper login, the
+ * Build-time ScreenScraper dev credentials (empty = ScreenScraper off), the user's optional ScreenScraper login, and
  * the user's own SteamGridDB API key ([sgdbKey], null = SteamGridDB off; stored only once checked).
  */
 interface ScraperCredentials {
@@ -109,13 +109,12 @@ data class ArtHave(
  * Android game of the Android games console ([fileName] its app id, [name] its label, [gamePath] and [rom] its `app:`
  * ref, [have] `box` always (the boxes it lacks are counted apart, [ScrapeEngine.androidWants]) and `screenshot` when one
  * is stored, and while Mix is on its mix: stored or not, from a screenshot that is not a hero or a box): looked up by
- * label and stored in the
- * [AndroidArtStore]. [datTitle]: an arcade set's raw DAT title (fbneo's table, or flycast's for a DC zip/7z;
- * libretro-thumbnails names arcade art by it), null otherwise. [art]: the index's current art refs (an extra folder's
- * own `.media` refs among them, which the engine keeps when it reports the game's art). [match]: the game's saved
- * match ([GameInfoStore.match]), set by the engine before it asks the sources. [homeFolder]: an extra folder's game's
- * home console folder under `Roms/` ([ArtPaths.homeConsoleFolder]), where its art and info live; null for a home game
- * and for a game of no console.
+ * label and stored in the [AndroidArtStore]. [datTitle]: an arcade set's raw DAT title (fbneo's table, or flycast's
+ * for a DC zip/7z; libretro-thumbnails names arcade art by it), null otherwise. [art]: the index's current art refs (an
+ * extra folder's own `.media` refs among them, which the engine keeps when it reports the game's art). [match]: the
+ * game's saved match ([GameInfoStore.match]), set by the engine before it asks the sources. [homeFolder]: an extra
+ * folder's game's home console folder under `Roms/` ([ArtPaths.homeConsoleFolder]), where its art and info live; null
+ * for a home game and for a game of no console.
  */
 data class LibraryGameRef(
     val gamePath: String, val tag: String, val name: String, val fileName: String, val rom: ContentRef,

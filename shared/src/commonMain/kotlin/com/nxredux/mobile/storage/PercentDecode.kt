@@ -1,8 +1,9 @@
 package com.nxredux.mobile.storage
 
 /**
- * `%XX` escapes decoded as UTF-8 bytes ("%3A" -> ':', "%C3%A9" -> 'é'); a malformed escape is kept as written. The text
- * between escapes is encoded a run at a time, never a char at a time: a character outside the basic plane is two chars.
+ * `%XX` escapes decoded as UTF-8 bytes ("%3A" -> ':', "%C3%A9" -> 'é'); a malformed escape is kept as written, and
+ * escapes that form invalid UTF-8 become U+FFFD. The text between escapes is encoded a run at a time, never a char at a
+ * time: a character outside the basic plane is two chars.
  */
 internal fun percentDecode(text: String): String {
     if ('%' !in text) return text

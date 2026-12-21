@@ -20,7 +20,7 @@ object SaveLookup {
     }
 }
 
-/** minarch `State_read`'s header probe (ma_saves.c:176, 219-229). */
+/** minarch `State_read`'s header probe (ma_saves.c). */
 object StateBytes {
     private const val HEADER_SIZE = 16
 

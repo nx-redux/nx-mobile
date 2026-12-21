@@ -2,13 +2,16 @@ package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.runner.ContentRef
 
-/** The Android games console's tag ([com.nxredux.mobile.ui.ANDROID_TAG]): Tools -> Artwork's Fetch and Reset scope for it. */
+/**
+ * The Android games console's tag ([com.nxredux.mobile.ui.ANDROID_TAG]): Apps -> Artwork's Fetch and Reset scope for
+ * it.
+ */
 const val ANDROID_CONSOLE_TAG = "ANDROID"
 
 /**
  * The Android games console's pictures and info files, per app ([com.nxredux.mobile.launcher.InstalledApp.id]): a
  * screenshot, a 3D and a 2D box, a wheel and SteamGridDB's square, landscape, portrait and hero art ([SLOTS]), and the
- * app-built mix while Mix is on ([STORED]). Tools -> Artwork fetches the screenshot, boxes and wheel from ScreenScraper
+ * app-built mix while Mix is on ([STORED]). Apps -> Artwork fetches the screenshot, boxes and wheel from ScreenScraper
  * (the wheel else from SteamGridDB's logos) and the SteamGridDB kinds from SteamGridDB; every slot of [SLOTS] can be
  * picked in Change art; the mix is only ever built from the others.
  */
@@ -66,7 +69,7 @@ interface AndroidArtStore {
     suspend fun deleteWritten(appId: String, slot: ArtSlot): Int = if (appWritten(appId, slot) && delete(appId, slot)) 1 else 0
 
     /**
-     * Deletes every stored picture the app wrote ([appWritten]) and their hero marks (Tools -> Artwork -> Reset of
+     * Deletes every stored picture the app wrote ([appWritten]) and their hero marks (Apps -> Artwork -> Reset of
      * Android or All); how many pictures went. One the user put there by hand is kept.
      */
     suspend fun deleteAll(): Int

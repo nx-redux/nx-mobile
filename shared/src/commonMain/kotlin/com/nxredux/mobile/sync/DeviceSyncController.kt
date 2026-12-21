@@ -47,7 +47,7 @@ import kotlin.coroutines.EmptyCoroutineContext
  * ([SyncWire]), then runs the rsync steps as the client ([SyncStep]: saves and states 1-4, plus BIOS 5-6 and
  * collections 7 when both sides can, ROMs 8-9 with ROMs on), or the daemon as the server ([SyncRoles]). A peer on old
  * firmware (no `v2`, no `c`) is refused at pairing. Lives in a process-level [scope] so leaving the screen does not
- * stop it; [platform] does the I/O and [now] tells when the next HELLO/READY is due.
+ * stop it; [platform] does the I/O and [now] is the clock for every wait and the HELLO/READY pacing.
  */
 class DeviceSyncController(
     private val scope: CoroutineScope,
@@ -240,7 +240,7 @@ class DeviceSyncController(
                     Unpaired.MISSED_ACK -> { log("no ACK, only READY: failed"); return@watchingCable DeviceSyncPage.Failed(link, DeviceSyncText.MISSED_ACK) }
                     Unpaired.NONE -> { log("no device found"); return@watchingCable DeviceSyncPage.Failed(link, DeviceSyncText.NO_DEVICE) }
                 }
-                if (!peer.filters) return@watchingCable DeviceSyncPage.Failed(link, DeviceSyncText.OLD_FIRMWARE)   // latest firmware only
+                if (!peer.filters) return@watchingCable DeviceSyncPage.Failed(link, DeviceSyncText.OLD_FIRMWARE)
                 val isServer = SyncRoles.isServer(ownClientOnly = true, peerClientOnly = peer.flags.clientOnly, ownIp = ownIp, peerIp = peer.ip)
                 failTo = peer.ip
                 confirm(me, sock, link, ownIp, peer, roms)?.let { return@watchingCable it }
@@ -501,7 +501,7 @@ class DeviceSyncController(
                 }
                 is RomPrep -> Unit
             }
-            // Step 7, every sync this phone can take part in: after BIOS, before the ROMs.
+            // Step 7, in every sync this phone can take part in.
             log("collections")
             val c = syncCollections(me, link, peer, steps, prep?.consoles, prep?.gameTags, tally)
             c.failed?.let { return it }

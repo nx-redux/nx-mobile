@@ -5,8 +5,9 @@ package com.nxredux.mobile.scraper
  * read, [LEGACY_BOX2D_FOLDER]); the wheel and the device-made mix are optional ([ArtExtras]). [SQUARE], [LANDSCAPE],
  * [PORTRAIT] and [HERO] are SteamGridDB's kinds, each in its own folder; landscape art also stands in for a missing
  * screenshot ([ArtHave]), a hero is drawn only as a game list's background. [GRID] is a hit kind written as a 2D box
- * ([fileSlot]): its own `grid/` folder is read only by the one-time move ([LegacyArtMove]) and never written. A hero
- * on file as the screenshot is still drawn as one ([ArtRefs.heroShot]).
+ * ([fileSlot]): its own `grid/` folder is read only by the one-time moves ([LegacyArtMove], [ExtraArtMove]) and in an
+ * extra folder's own `.media`, and never written. A hero on file as the screenshot is still drawn as one
+ * ([ArtRefs.heroShot]).
  */
 enum class ArtSlot(val folder: String) {
     BOX_3D("boxart"), BOX_2D("boxart2d"), SCREENSHOT("screenshot"), GRID("grid"), HERO("hero"), WHEEL("wheel"), MIX("mix"),
@@ -82,12 +83,12 @@ data class ArtCap(val maxW: Int, val maxH: Int, val force: ArtEncoding? = null, 
  * cap is written as it came.
  *
  * The rest follow the largest place each is drawn sharp on a 1080-tall screen. A box (3D, or a grid written as the 2D
- * box) is at most the List art's box, 70% of the screen's height: 756 px. A screenshot fills the Game Switcher, a 4:3
- * handheld's whole 1280 x 960. A hero is kept at SteamGridDB's standard 1920 x 620 (its 3840 x 1240 halved): drawn
- * only as a dimmed full-screen background, so sharper buys nothing; a hero on file as the screenshot is fitted to it
- * too, and never grown. A square's largest
- * tile (Carousel's selected card) is about 424 px on a handheld and up to ~740 px on phones: 512 px. Portrait is kept
- * at 400 x 600 and landscape at SteamGridDB's own 920 x 430; none is ever grown.
+ * box) is at most the List art's box, 70% of the screen's height (756 px): 768 px. A screenshot fills the Game
+ * Switcher, a 4:3 handheld's whole 1280 x 960. A hero is kept at SteamGridDB's standard 1920 x 620 (its 3840 x 1240
+ * halved): drawn only as a dimmed full-screen background, so sharper buys nothing; a hero on file as the screenshot is
+ * fitted to it too, and never grown. A square's largest tile (Carousel's selected card) is about 424 px on a handheld
+ * and up to ~740 px on phones: 512 px. Portrait is kept at 400 x 600 and landscape at SteamGridDB's own 920 x 430;
+ * none is ever grown.
  */
 object ArtCaps {
     fun of(slot: ArtSlot): ArtCap = when (slot) {
