@@ -33,7 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import kotlin.math.ceil
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
@@ -220,9 +223,19 @@ private fun HomeNameLineText(
     text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
 ) = Text(
     text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = HOME_NAME_LINE,
-    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
+    maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier.heldToLine(HOME_NAME_LINE),
     style = CENTRED_LINES,
 )
+
+/**
+ * A one-line text takes exactly [line], drawn centred on it: Android keeps a text's line no shorter than the system
+ * font's own at that size, which for a name near its line's height is taller than the line the fixed band counts on.
+ */
+private fun Modifier.heldToLine(line: TextUnit): Modifier = layout { measurable, c ->
+    val text = measurable.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val h = ceil(line.toPx()).toInt()
+    layout(text.width, h) { text.place(0, (h - text.height) / 2) }
+}
 
 /** The facts beside the name on a one-line name line, and the grey words after the name. */
 private const val HOME_LINE_FACTS_SIZE = 16f
