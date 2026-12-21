@@ -344,7 +344,7 @@ internal fun NxValueText(text: String, size: TextUnit, color: Color, modifier: M
 internal fun NxPickerValue(text: String, size: TextUnit, onLongPress: (() -> Unit)? = null, onClick: (() -> Unit)?) {
     val colors = LocalNxColors.current
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).nxTapOrHold(onClick, onLongPress).padding(vertical = PickerTapRoom),
+        Modifier.clip(RoundedCornerShape(8.dp)).nxPressOrHold(onClick, onLongPress).padding(vertical = PickerTapRoom),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NxValueText(text, size, colors.listText, Modifier.widthIn(max = 180.dp))
@@ -371,9 +371,9 @@ internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false,
     val onKnob = colors.onAccent
     val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
-        Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape)
+        Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape).nxPressOrHold(onClick, onLongPress)
             .drawBehind { drawRect(lerp(offTrack, onTrack, at.value)) }
-            .nxTapOrHold(onClick, onLongPress).padding(3.dp),
+            .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val knob = SwitchHeight - 6.dp
@@ -492,7 +492,7 @@ internal fun NxInfoIcon(textSize: TextUnit, onClick: (() -> Unit)?) {
     val disc = with(LocalDensity.current) { (textSize * 1.25f).toDp() }
     // The padding widens the tap target past the small disc.
     Box(
-        Modifier.clip(CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 6.dp, vertical = 2.dp),
+        Modifier.clip(CircleShape).nxPressOrHold(onClick, null).padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(disc).border(1.5.dp, colors.hint, CircleShape), contentAlignment = Alignment.Center) {
