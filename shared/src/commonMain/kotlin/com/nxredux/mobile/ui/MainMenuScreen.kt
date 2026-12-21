@@ -486,7 +486,7 @@ private fun homeSquare(row: MainRow?): Boolean =
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Box(
-        modifier.size(52.dp).clip(CircleShape).nxPress(onClick).background(colors.main),
+        modifier.size(52.dp).clip(CircleShape).nxPress(onClick).background(colors.main, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Image(

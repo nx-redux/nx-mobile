@@ -181,10 +181,11 @@ private fun KidsAppTile(tile: KidsTile, lit: Boolean, onTap: () -> Unit) {
     val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.15f, textAlign = TextAlign.Center)
     val iconMod = Modifier.size(KIDS_ICON.dp)
     // Every tile as tall as a two-line name's; its icon and name centred in it, so a one-line name sits mid-tile too.
+    val shape = RoundedCornerShape(NX_TILE_CORNER.dp)
     Box(
-        Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).clip(RoundedCornerShape(NX_TILE_CORNER.dp))
+        Modifier.width(KIDS_TILE_W.dp).bringIntoViewRequester(inView).clip(shape)
             .nxPress(onTap)
-            .then(if (lit) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge))
+            .then(if (lit) Modifier.background(nxHighlight(), shape) else Modifier.tilePlate(colors.background, colors.inkEdge))
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

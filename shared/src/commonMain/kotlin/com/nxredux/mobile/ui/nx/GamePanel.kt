@@ -387,8 +387,8 @@ private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePan
             .clip(shape)
             .then(press)
             .then(
-                if (filled) Modifier.background(colors.listText)
-                else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent)   // role: a pressed tile's shade
+                if (filled) Modifier.background(colors.listText, shape)
+                else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent, shape)   // role: a pressed tile's shade
                     .nxButtonRing(colors, shape),
             )
             .padding(horizontal = GP_PILL_PAD, vertical = 8.dp),

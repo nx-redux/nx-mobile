@@ -372,7 +372,8 @@ internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false,
     val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
         Modifier.size(SwitchWidth, SwitchHeight).clip(CircleShape).nxPressOrHold(onClick, onLongPress)
-            .drawBehind { drawRect(lerp(offTrack, onTrack, at.value)) }
+            // Its own round ends: pressed it is smaller than the clip round it, which would cut a plain rect's ends flat.
+            .drawBehind { drawRoundRect(lerp(offTrack, onTrack, at.value), cornerRadius = CornerRadius(size.height / 2f)) }
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
