@@ -252,6 +252,22 @@ ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run bet
 - [ ] USB cable: an ordinary host and join keeps the cable up in the game; B pressed as the link connects, then a
       relink.
 
+## Dead code removed (chore/dead-code): checks owed
+
+Code no caller reached is gone: unused tile, list, tab-row and detail-page options in the menu, the built-in shader's
+multi-pass framebuffers, the game view's own pad handlers, unused load paths and test-only members. Nothing should look
+or behave differently; unit and host tests only, not run on a device yet.
+
+- [ ] Nova: a smoke run of the menu and one game: Home and a game list in Carousel (cards grey and colour as before, a
+      game with no picture shows its name), the folder picker's bottom buttons, the tab row, the in-game menu's
+      Shortcuts tiles.
+- [ ] Nova: the built-in Default and Sharp shaders on a software core, a GL core and a Vulkan core: the picture,
+      Sharpness and Linear on and off while running and while paused; DS/3DS with a built-in shader.
+- [ ] Nova: touch on the game picture still reaches the game; a RetroAchievements game loads on one disc game and one
+      cartridge game.
+- [ ] Two-screen Home: the top screen's background art still fetches quietly while browsing; a BIOS import from
+      `Bios/<tag>` still copies.
+
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
