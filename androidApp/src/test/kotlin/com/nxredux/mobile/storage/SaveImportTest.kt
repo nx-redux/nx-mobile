@@ -125,7 +125,8 @@ class SaveImportTest {
         val big = ByteArray(20 * 1024 * 1024).also { java.util.Random(7).nextBytes(it) }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("Saves/PS/Big.mcd").apply { time = t0 }); z.write(big); z.closeEntry() }
-        val summary = SaveImporter(sd).run(ZipImportFiles { ByteArrayInputStream(out.toByteArray()) })
+        val zip = out.toByteArray()
+        val summary = SaveImporter(sd).run(ZipImportFiles { ByteArrayInputStream(zip) })
         assertEquals(1, summary.saves)
         assertTrue(big.contentEquals(File(sd, "Saves/PS/Big.mcd").readBytes()))
     }

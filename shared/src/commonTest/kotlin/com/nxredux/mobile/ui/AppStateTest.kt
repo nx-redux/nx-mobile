@@ -544,7 +544,7 @@ class AppStateTest {
         val (state, settings) = atCustomise(yes = false)
         state.select(1); state.onButton(NxButton.A)                         // Use the defaults
         assertEquals(true, settings.padSkin)
-        while (step(state) != OnboardingStep.DONE) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        stepUntil({ step(state) == OnboardingStep.DONE }) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         assertEquals(false, state.menuPadShown())
         state.onButton(NxButton.A)
         assertIs<Screen.Systems>(state.screen.value)
@@ -877,6 +877,10 @@ class AppStateTest {
 
     private fun step(state: AppState) = assertIs<Screen.Onboarding>(state.screen.value).step
 
+    /** A on each step's last row (its way on) until the setup shows [to]. */
+    private fun advanceOnboardingTo(state: AppState, to: OnboardingStep) =
+        stepUntil({ step(state) == to }) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+
     // an app killed on a customise page resumes on it (portrait, no controller: the pad pages apply).
     @Test fun a_kill_on_the_pad_page_resumes_on_it() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = OnboardingStep.PAD.name }
@@ -983,7 +987,7 @@ class AppStateTest {
         state.select(0); state.onButton(NxButton.A)
         assertEquals(false, settings.padSkin)
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)
-        while (step(state) != OnboardingStep.DONE) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        stepUntil({ step(state) == OnboardingStep.DONE }) { assertEquals(false, state.menuPadShown()); state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
         state.onButton(NxButton.A)
         assertIs<Screen.Systems>(state.screen.value)
         assertEquals(false, state.menuPadShown())                          // the menu: the choice
@@ -1053,7 +1057,7 @@ class AppStateTest {
     // A tab's page: its orientation row while it is a Carousel, the picture standing on end with Vertical.
     @Test fun a_tab_layout_page_offers_the_carousels_orientation() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.TAB_CONSOLES) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.TAB_CONSOLES)
         state.select(0)
         repeat(10) { if (MenuStyles.styleOf(settings.menuStyles, MenuCategory.CONSOLES) != MenuStyle.LIST) state.padStep(NxButton.RIGHT) }
         assertEquals(listOf("Layout", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })   // List: no orientation
@@ -1068,7 +1072,7 @@ class AppStateTest {
     // The game lists' page: orientation for a Carousel, alignment once it stands on end; the picture follows.
     @Test fun the_game_lists_page_offers_orientation_and_alignment() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         state.select(0)
         repeat(10) { if (settings.gameListStyle != MenuStyle.CAROUSEL) state.padStep(NxButton.RIGHT) }   // the default 3D box art draws it as the Backdrop row
         assertEquals(listOf("Layout", "Orientation", "Art type", "Continue"), assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label })
@@ -1084,7 +1088,7 @@ class AppStateTest {
     @Test fun the_game_lists_page_offers_the_grids_art_type() = runTest {
         val (state, settings) = atCustomise(controller = true)
         settings.gameListStyle = MenuStyle.GRID
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val rows = { assertIs<Screen.Onboarding>(state.screen.value).rows }
         assertEquals(listOf("Layout" to "Grid", "Art type" to "Square art", "Continue" to null), rows().map { it.label to it.secondary })
         state.select(1); state.padStep(NxButton.RIGHT)
@@ -1098,7 +1102,7 @@ class AppStateTest {
         for (art in CarouselArt.entries) {
             val (state, settings) = atCustomise(controller = true)
             settings.gameListStyle = MenuStyle.CAROUSEL; settings.carouselArt = art
-            while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+            advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
             assertTrue("Orientation" in assertIs<Screen.Onboarding>(state.screen.value).rows.map { it.label }, "$art")
         }
     }
@@ -1106,7 +1110,7 @@ class AppStateTest {
     @Test fun the_game_lists_page_steps_its_art_type_row() = runTest {
         val (state, settings) = atCustomise(controller = true)
         settings.gameListStyle = MenuStyle.CAROUSEL
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         fun rowOf(label: String) = assertIs<Screen.Onboarding>(state.screen.value).rows.indexOfFirst { it.label == label }
         assertEquals(CarouselArt.BOX3D, settings.carouselArt)
         state.select(rowOf("Art type")); state.padStep(NxButton.RIGHT)
@@ -1119,7 +1123,7 @@ class AppStateTest {
 
     @Test fun the_game_lists_page_steps_through_four_layouts() = runTest {
         val (state, settings) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val page = assertIs<Screen.Onboarding>(state.screen.value)
         assertEquals("Layout", page.rows[0].label)
         val seen = mutableSetOf<MenuStyle>()
@@ -1132,7 +1136,7 @@ class AppStateTest {
     // Only the layout's own rows: the Games tab and the Backdrop stay in Settings.
     @Test fun the_game_lists_onboarding_page_has_only_the_layout_rows() = runTest {
         val (state, _) = atCustomise(controller = true)
-        while (step(state) != OnboardingStep.GAME_LISTS) { state.select(state.selection.value.count - 1); state.onButton(NxButton.A) }
+        advanceOnboardingTo(state, OnboardingStep.GAME_LISTS)
         val page = assertIs<Screen.Onboarding>(state.screen.value)
         assertEquals("How a console's or a collection's games lay out.", page.details.last())
         assertTrue("A tab that lists every game from every console." !in page.details)
@@ -1826,7 +1830,7 @@ class AppStateTest {
     }
 
     // Recent and Search are always icons, so the Button hints page has no rows for them; without netplay, no hint rows at all.
-    @Test fun title_and_hints_has_no_recent_or_search_rows() = runTest {
+    @Test fun the_button_hints_page_has_no_recent_or_search_rows() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuButtonHints = true }
         val state = state(settings)
         state.load()
@@ -6251,7 +6255,7 @@ class AppStateTest {
         assertEquals(SettingsSection.EMULATORS, state.settingsSections()[state.selection.value.index])
     }
 
-    @Test fun b_from_the_unassigned_list_and_emulator_settings_return_to_their_library_rows() = runTest {
+    @Test fun b_from_the_unassigned_list_returns_to_its_library_row() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/Loose"))) }
         val st = state(settings)
         st.load()
@@ -6702,7 +6706,7 @@ class AppStateTest {
         assertEquals("Hide", assertIs<Screen.Settings>(state.screen.value).rows[7].secondary)
     }
 
-    @Test fun layouts_home_opens_its_page_with_the_picture_following_the_layout() = runTest {
+    @Test fun layouts_home_opens_its_page_and_b_goes_back_to_its_row() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
@@ -6711,7 +6715,7 @@ class AppStateTest {
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(SettingsSection.LAYOUT_HOME, page.section)
         assertEquals(listOf("Visible", "Layout", "Grid", "Art type", "Shelves", "New", "Not started", "Most played", "Pick up again", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page.rows.map { it.label })
-        state.select(1); state.padStep(NxButton.RIGHT)                       // Home layout, Grid -> Carousel: the picture follows
+        state.select(1); state.padStep(NxButton.RIGHT)                       // Home layout, Grid -> Carousel
         state.onButton(NxButton.B)                                           // back on Home
         assertEquals(SettingsSection.MAIN_MENU, assertIs<Screen.Settings>(state.screen.value).section)
         assertEquals(1, state.selection.value.index)
@@ -6742,7 +6746,7 @@ class AppStateTest {
         assertNull(page.shot)
     }
 
-    @Test fun layouts_game_lists_page_has_the_list_options_and_its_picture() = runTest {
+    @Test fun layouts_game_lists_page_has_the_list_options() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = state(settings)
         state.load()
@@ -6753,12 +6757,15 @@ class AppStateTest {
     }
 
     @Test fun layouts_game_switcher_page_shows_its_layout() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = state(settings)
         state.load()
         state.openSettings(SettingsSection.LAYOUT_SWITCHER)
         val page = assertIs<Screen.Settings>(state.screen.value)
         assertEquals(listOf("Layout", "Info", "Details", "Achievements", "Play time"), page.rows.map { it.label })
-        state.select(0); state.padStep(NxButton.RIGHT)                      // Full screen -> List: the picture follows
+        val before = settings.switcherLayout
+        state.select(0); state.padStep(NxButton.RIGHT)
+        assertEquals(before.step(1), settings.switcherLayout)
     }
 
     // Layouts is a Settings category of its own, right after Appearance (NX Redux's main page).
@@ -7018,7 +7025,7 @@ class AppStateTest {
         mainTap(state, pin); advanceUntilIdle()                         // the highlighted pin plays
         assertEquals(mario, runner.launched.single().gamePath)
         runner.launched.clear()
-        while (state.screen.value !is Screen.Systems) state.onButton(NxButton.B)
+        stepUntil({ state.screen.value is Screen.Systems }) { state.onButton(NxButton.B) }
         state.selectHome { it is MainRow.Pin }                          // Tetris, back as a pin
         mainTap(state, 0)                                               // Continue: highlights only
         assertTrue(runner.launched.isEmpty()); assertEquals(0, state.selection.value.index)
@@ -7043,7 +7050,7 @@ class AppStateTest {
         val state = b2Home(games = 6, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
         assertEquals(7, state.homeSheetTools().size)
-        while (state.screen.value.menuTab != MenuCategory.TOOLS) state.onButton(NxButton.R1)
+        stepUntil({ state.screen.value.menuTab == MenuCategory.TOOLS }) { state.onButton(NxButton.R1) }
         val tools = assertIs<Screen.Systems>(state.screen.value)
         val settings = tools.rows.indexOfFirst { (it as? MainRow.Tool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settings >= 0)
@@ -8262,7 +8269,7 @@ class AppStateTest {
         assertNotNull(f.state.raPanel.value)
         // The panel follows LEFT / RIGHT over the games between, then closes on Alpha.
         val toward = if (alpha < tetris) NxButton.LEFT else NxButton.RIGHT
-        while (f.state.selection.value.index != alpha) {
+        stepUntil({ f.state.selection.value.index == alpha }) {
             assertNotNull(f.state.raPanel.value, "open on ${entries[f.state.selection.value.index].game.shownName}")
             f.state.onButton(toward); advanceUntilIdle()
         }
@@ -8537,7 +8544,7 @@ class AppStateTest {
         assertFalse(settings.gameListLayoutOptions)
         f.state.selectLayoutsRow(SettingsKind.ACHIEVEMENTS_PANEL); f.state.padStep(NxButton.RIGHT)
         assertFalse(settings.gameListAchievementsPanel)
-        while (f.state.screen.value !is Screen.Systems) f.state.back()
+        stepUntil({ f.state.screen.value is Screen.Systems }) { f.state.back() }
         f.state.openConsole("GB")
         f.state.toggleLayoutMenu()
         assertNull(assertIs<Screen.Games>(f.state.screen.value).layoutMenu)
@@ -11755,7 +11762,7 @@ class AppStateTest {
 
     private fun total(path: String, name: String, ms: Long) = GameTotal(1, name, "GB", path, totalMs = ms, plays = 1, lastPlayedAt = 1L)
 
-    @Test fun the_menu_opens_on_home_and_the_tabs_are_home_consoles_collections_tools() = runTest {
+    @Test fun the_menu_opens_on_home_and_the_tabs_are_home_games_consoles_collections_tools() = runTest {
         val state = state(MemorySettings(ContentRef("Home")), src = sourceWithCollections(), data = FakeUserData(recents = listOf(Recent(tetris))))
         state.load(); advanceUntilIdle()
         val s = assertIs<Screen.Systems>(state.screen.value)
@@ -14341,10 +14348,10 @@ class AppStateTest {
         val settingsIdx = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settingsIdx >= 0)
         state.select(settingsIdx)
-        while (state.screen.value.menuTab != MenuCategory.TOOLS) state.onButton(NxButton.R1)
+        stepUntil({ state.screen.value.menuTab == MenuCategory.TOOLS }) { state.onButton(NxButton.R1) }
         state.select(state.screen.value.let { assertIs<Screen.Systems>(it) }.rows.indexOfFirst { it is MainRow.Tool && it.row.kind == ToolKind.SETTINGS })
         choose(state, ContextKind.UNPIN_TOOL); advanceUntilIdle()
-        while (state.screen.value.menuTab != MenuCategory.HOME) state.onButton(NxButton.L1)   // back to Home
+        stepUntil({ state.screen.value.menuTab == MenuCategory.HOME }) { state.onButton(NxButton.L1) }   // back to Home
         assertEquals(8, state.homeSheetTools().size)
         assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
     }
@@ -14366,7 +14373,7 @@ class AppStateTest {
         assertEquals(before, state.strip)
     }
 
-    @Test fun launcher_group_and_android_games_show_only_with_a_launcher() = runTest {
+    @Test fun home_screen_and_android_games_rows_show_only_with_a_launcher() = runTest {
         val none = state(MemorySettings(ContentRef("Home"))); none.load()
         none.openSettings(SettingsSection.SYSTEM)
         assertTrue(assertIs<Screen.Settings>(none.screen.value).rows.none { it.kind == SettingsKind.HOME_SCREEN })
@@ -14516,7 +14523,7 @@ class AppStateTest {
         assertEquals(listOf("System driver", "Turnip", "Add driver"), assertIs<Screen.Settings>(st.screen.value).rows.map { it.label })
     }
 
-    @Test fun launcher_page_toggles_the_home_screen() = runTest {
+    @Test fun the_system_page_toggles_the_home_screen() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("a/A", "b/B") }
         val launcher = FakeLauncher()
         val state = state(settings, launcher = launcher)

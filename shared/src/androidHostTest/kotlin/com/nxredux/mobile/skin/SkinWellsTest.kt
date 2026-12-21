@@ -2,6 +2,7 @@ package com.nxredux.mobile.skin
 
 import com.nxredux.mobile.options.PxRect
 import java.io.File
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -55,7 +56,9 @@ class SkinWellsTest {
 
     @Test
     fun dumpEveryLayoutAtItsLimits() {
-        val out = System.getenv("SKIN_PREVIEW_DIR")?.let { File(it, "wells") } ?: return
+        val dir: String? = System.getenv("SKIN_PREVIEW_DIR")
+        assumeTrue("set SKIN_PREVIEW_DIR to run", dir != null)
+        val out = File(dir, "wells")
         out.mkdirs()
         var n = 0
         for (spec in pack.layouts.filter { it.frame != null }) {

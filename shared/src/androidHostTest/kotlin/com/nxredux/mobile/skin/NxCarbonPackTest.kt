@@ -1733,21 +1733,18 @@ class NxCarbonPackTest {
             assertTrue(ds.spec.id.startsWith("grip_ds"), "$name ${ds.spec.id}")
             val dsIds = ds.controls.map { it.spec.id }
             assertTrue(dsIds.containsAll(listOf("MIC", "MENU", "TOUCH_1", "TOUCH_4", "DPAD", "A")) && "SWAP" !in dsIds, "$name $dsIds")
-            val stack = assertNotNull(ds.glass(GlassScreen.STACK), name).rect
-            println("$name ds glass $stack")
+            assertNotNull(ds.glass(GlassScreen.STACK), name)
             val gba = assertNotNull(place(name + "_gba", w, h, dpi = dpi, tablet = true, ds = false, picture = 240f to 160f), name)
             assertTrue(gba.spec.id.startsWith("grip_single"), "$name ${gba.spec.id}")
             assertNotNull(gba.glass(GlassScreen.PICTURE), name)
             val gbaIds = gba.controls.map { it.spec.id }
             assertTrue("TOUCH_1" in gbaIds && "MIC" !in gbaIds, "$name $gbaIds")
-            println("$name gba glass ${gba.glasses.single().rect}")
         }
         // phones sideways too (the Fold cover, the Flip, a 20:9 phone), a DS's screens stacked in the glass
         for ((name, w, h) in listOf(Triple("cover_land", 2520 - 100, 1080), Triple("flip_land", 2520, 1032), Triple("p20x9_land", 2400, 1080))) {
             val gba = assertNotNull(place(name + "_gba", w, h, ds = false, picture = 240f to 160f), name)
             assertTrue(gba.spec.id.startsWith("grip_single"), "$name ${gba.spec.id}")
-            val ds = assertNotNull(place(name + "_ds", w, h), name)
-            println("$name ds glass ${assertNotNull(ds.glass(GlassScreen.STACK), name).rect} gba ${gba.glasses.single().rect}")
+            assertNotNull(assertNotNull(place(name + "_ds", w, h), name).glass(GlassScreen.STACK), name)
         }
     }
 

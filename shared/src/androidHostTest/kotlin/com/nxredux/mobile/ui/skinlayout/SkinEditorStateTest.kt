@@ -279,7 +279,6 @@ class SkinEditorStateTest {
         val t0 = System.nanoTime()
         repeat(100) { s.drag(Offset(if (it < 50) -6f else 6f, if (it % 2 == 0) 2f else -2f)); s.placed() }
         val ms = (System.nanoTime() - t0) / 1e6
-        println("100 drag events: $ms ms")
         assertTrue(ms < 5000.0, "100 drag events took $ms ms")
     }
 

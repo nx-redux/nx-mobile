@@ -34,9 +34,10 @@ class AndroidGpuDriversTest {
 
     private val meta = """{"schemaVersion":1,"name":"Turnip","description":"d","author":"a","packageVersion":"1","vendor":"Mesa","driverVersion":"24.1","minApi":28,"libraryName":"vulkan.ad07XX.so"}"""
 
+    /** A fixed entry time: a driver's id is the hash of its zip, so two zips of the same files must be the same bytes. */
     private fun zip(entries: List<Pair<String, ByteArray>>): ByteArray {
         val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { z -> for ((n, b) in entries) { z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } }
+        ZipOutputStream(out).use { z -> for ((n, b) in entries) { z.putNextEntry(ZipEntry(n).apply { time = 0L }); z.write(b); z.closeEntry() } }
         return out.toByteArray()
     }
 

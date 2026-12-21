@@ -21,9 +21,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** The built-in pack [id], read from the app's assets. */
-fun skinPack(id: String = "nx-carbon"): SkinPackManifest =
+private val skinPacks = java.util.concurrent.ConcurrentHashMap<String, SkinPackManifest>()
+
+/** The built-in pack [id], read from the app's assets once a run (a manifest never changes after it is parsed). */
+fun skinPack(id: String = "nx-carbon"): SkinPackManifest = skinPacks.getOrPut(id) {
     assertNotNull(SkinPackManifest.parse(File("../androidApp/src/main/assets/skins/$id/skin.json").readText()), id)
+}
 
 /** A window a layout is tuned for: [w] x [h] px at [dpi]; [hingeY] while half-folded. */
 data class DeviceClass(val name: String, val w: Int, val h: Int, val dpi: Int, val tablet: Boolean, val foldable: Boolean, val hingeY: Float? = null)

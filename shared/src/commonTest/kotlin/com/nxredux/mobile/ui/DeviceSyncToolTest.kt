@@ -235,7 +235,7 @@ class DeviceSyncToolTest {
 
     /** DOWN onto the Skip row, then A. */
     private fun skip(r: Rig) {
-        while (r.state.syncSetup.value?.skipSelected == false) r.state.onButton(NxButton.DOWN)
+        stepUntil({ r.state.syncSetup.value?.skipSelected != false }) { r.state.onButton(NxButton.DOWN) }
         r.state.onButton(NxButton.A)
     }
 
@@ -284,7 +284,7 @@ class DeviceSyncToolTest {
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
     }
 
-    @Test fun a_tap_on_a_link_row_picks_it_and_open_selected_is_a() = runTest {
+    @Test fun open_selected_on_device_sync_is_a() = runTest {
         // openSelected on Screen.DeviceSync acts as A.
         val r = rig(); r.openDeviceSync()
         r.platform.wifi = null
@@ -411,11 +411,11 @@ class DeviceSyncToolTest {
         receiveRoms(r)
         assertEquals(Screen.DeviceSync, r.state.screen.value)   // no rescan under the tool
         assertEquals(before, r.source.listings)
-        while (r.state.screen.value == Screen.DeviceSync) r.state.onButton(NxButton.B)
+        stepUntil({ r.state.screen.value != Screen.DeviceSync }) { r.state.onButton(NxButton.B) }
         assertTrue(r.source.listings > before)   // leaving the tool scanned
         r.openDeviceSync()
         val after = r.source.listings
-        while (r.state.screen.value == Screen.DeviceSync) r.state.onButton(NxButton.B)
+        stepUntil({ r.state.screen.value != Screen.DeviceSync }) { r.state.onButton(NxButton.B) }
         assertEquals(after, r.source.listings)   // spent: the next leave only goes back to Tools
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(r.state.screen.value).category)
     }

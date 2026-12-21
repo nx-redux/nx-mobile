@@ -105,7 +105,7 @@ class WrittenArtLogTest {
         val keep = "Roms/GB/.media/box2d/Keep.png"
         store.add(listOf(keep to null))
         var n = 1
-        while (host.writes.isEmpty()) {
+        while (host.writes.isEmpty() && n <= ArtLogStore.COMPACT_MIN) {
             val p = "Roms/GB/.media/box2d/G$n.png"
             store.add(listOf(p to null)); store.remove(listOf(p)); n++
         }
