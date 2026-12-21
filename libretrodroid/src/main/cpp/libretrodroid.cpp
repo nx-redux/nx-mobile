@@ -1439,6 +1439,8 @@ void LibretroDroid::afterGameLoad() {
     geometryAspect = defaultAspectRatio;
 
     Achievements::getInstance().setCoreMemoryAccessors(core->retro_get_memory_size, core->retro_get_memory_data);
+
+    CoreLog::close();   // the lines explain a failed load only
 }
 
 void LibretroDroid::achievementsEnable(bool enabled) {
