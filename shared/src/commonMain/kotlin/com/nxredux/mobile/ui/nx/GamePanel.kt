@@ -42,15 +42,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -59,14 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,7 +115,7 @@ fun GamePanel(
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    GamePanelTab.SHORTCUTS -> ShortcutsTab(state.shortcuts, state.slots, state.slot, state.session, focused, bottom, onEvent)
+                    GamePanelTab.SHORTCUTS -> ShortcutsTab(state.shortcuts, state.slots, state.slot, state.session, bottom, onEvent)
                     GamePanelTab.SETTINGS -> SettingsTab(state.quick, bottom, onEvent)
                     GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, dimUnselected, bottom, onEvent)
                     GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, dimUnselected, bottom, onEvent)
@@ -246,7 +239,7 @@ internal fun quickSegmentsFit(width: Dp, widest: Dp, count: Int, label: Dp = qui
  */
 @Composable
 private fun ShortcutsTab(
-    shortcuts: List<ShortcutState>, slots: List<SlotUi>, slot: Int?, session: GamePanelSession?, focused: Int?, bottom: Dp,
+    shortcuts: List<ShortcutState>, slots: List<SlotUi>, slot: Int?, session: GamePanelSession?, bottom: Dp,
     onEvent: (GamePanelEvent) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -261,7 +254,7 @@ private fun ShortcutsTab(
             shortcuts.chunked(columns).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = GP_GUTTER), horizontalArrangement = Arrangement.spacedBy(GP_CELL_GAP)) {
                     row.forEachIndexed { c, s ->
-                        ShortcutTile(s, selected = focused == r * columns + c, Modifier.weight(1f), onEvent)
+                        ShortcutTile(s, Modifier.weight(1f), onEvent)
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -366,17 +359,13 @@ private fun rememberWidestShortcut(shortcuts: List<ShortcutState>): Dp {
  * A shortcut's tile: a rounded outline, the label (up to two lines) centred in it, its value under it. A toggle ([ShortcutState.on]) that is on is filled (the list text colour, dark words),
  * as a quick-settings tile. A touch button's tile ([Shortcut.TOUCH]) sends its press and its release
  * ([GamePanelEvent.Touch]), so a hold runs while the finger is down, and shades while pressed; any other sends
- * [GamePanelModel.eventFor] on a tap. The controller's tile ([selected]) gets an accent ring a gap outside it, so it
- * reads on an outlined and a filled tile alike (an accent fill would look like an on toggle with a light accent).
+ * [GamePanelModel.eventFor] on a tap.
  */
 @Composable
-private fun ShortcutTile(s: ShortcutState, selected: Boolean, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
+private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val filled = s.on == true
-    // The controller's tile scrolls into view in the grid's scroll.
-    val into = remember { BringIntoViewRequester() }
-    LaunchedEffect(selected) { if (selected) into.bringIntoView() }
     val shape = RoundedCornerShape(GP_TILE_RADIUS)
     var pressed by remember { mutableStateOf(false) }
     val send by rememberUpdatedState(onEvent)
@@ -391,9 +380,7 @@ private fun ShortcutTile(s: ShortcutState, selected: Boolean, modifier: Modifier
         else -> Modifier.clickable { GamePanelModel.eventFor(s)?.let(send) }
     }
     Column(
-        modifier.bringIntoViewRequester(into).heightIn(min = GP_TILE_HEIGHT)
-            // Drawn outside the tile, in the grid's spacing (so the focus moving never resizes one).
-            .then(if (selected) Modifier.drawBehind { focusRing(colors.accent) } else Modifier)
+        modifier.heightIn(min = GP_TILE_HEIGHT)
             .clip(shape)
             .then(
                 if (filled) Modifier.background(colors.listText)
@@ -413,15 +400,6 @@ private fun ShortcutTile(s: ShortcutState, selected: Boolean, modifier: Modifier
             Text(it, color = if (filled) colors.background else colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
         }
     }
-}
-
-/** The controller's ring round a shortcut tile: [GP_FOCUS_RING] wide, [GP_FOCUS_GAP] outside its rounded edge. */
-private fun DrawScope.focusRing(color: Color) {
-    val out = (GP_FOCUS_GAP + GP_FOCUS_RING / 2).toPx()
-    drawRoundRect(
-        color, topLeft = Offset(-out, -out), size = Size(size.width + out * 2, size.height + out * 2),
-        cornerRadius = CornerRadius(GP_TILE_RADIUS.toPx() + out), style = Stroke(GP_FOCUS_RING.toPx()),
-    )
 }
 
 /**
@@ -766,13 +744,14 @@ private fun PanelLazyList(
     focused: Int?,
     count: Int,
     bottom: Dp = GP_LIST_END,
-    modifier: Modifier = Modifier.fillMaxSize(),
-    contentPadding: PaddingValues = PaddingValues(start = GP_LIST_GUTTER, end = GP_LIST_GUTTER, top = 6.dp, bottom = bottom),
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberLazyListState()
     NxKeepSelectedInView(state, focused ?: -1, count, margin = 1)
-    LazyColumn(modifier.nxScrollFade(state), state = state, contentPadding = contentPadding, content = content)
+    LazyColumn(
+        Modifier.fillMaxSize().nxScrollFade(state), state = state,
+        contentPadding = PaddingValues(start = GP_LIST_GUTTER, end = GP_LIST_GUTTER, top = 6.dp, bottom = bottom), content = content,
+    )
 }
 
 @Composable
@@ -877,8 +856,6 @@ private val GP_QUICK_LABEL_NARROW = 100.dp   // a two-word name breaks onto two 
 private val GP_QUICK_CONTROL = 38.dp  // its segments or stepper
 private val GP_TILE_RADIUS = 18.dp
 private val GP_TILE_RING = 1.5.dp     // a tile's grey outline
-private val GP_FOCUS_RING = 2.dp     // the controller's ring round a shortcut tile
-private val GP_FOCUS_GAP = 3.dp      // between that ring and the tile
 private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)
 private val GP_CELL_GAP = 10.dp      // between shortcut tiles
 private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
