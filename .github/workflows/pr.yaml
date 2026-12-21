@@ -72,12 +72,13 @@ jobs:
 
       # The host tests Gradle does not run: the runner's own clang, cc and python3, no NDK. test_ndl is left out: its
       # rejoin case fails on Linux, where a room port stays bound while the network thread still polls the old socket.
-      # tools/bios-list's tests are left out too (they need PyYAML).
+      # tools/bios-list's tests are left out too (they need PyYAML). test-gwl compiles gpSP's own files with -Werror,
+      # which the runner's cc (gcc) does not pass: HOSTCC names clang.
       - name: Host tests
         run: |
           sh libretrodroid/src/test/cpp/run.sh
           make -C libretrodroid/src/test/native/netplay test TESTS="test_tcp test_engine test_link test_psl"
-          make -C cores test-sio-lockstep test-gwl
+          HOSTCC=clang make -C cores test-sio-lockstep test-gwl
           make -C cores/probe test
           (cd tools/device-tests && python3 -m unittest test_pacing test_nxtest_targets test_exit_codes)
           python3 tools/gametdb/test_build_controls.py
