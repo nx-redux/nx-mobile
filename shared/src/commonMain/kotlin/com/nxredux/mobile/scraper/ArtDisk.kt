@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.artRef
+import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ScrapeEngine.Companion.MIX_ORIGIN

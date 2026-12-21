@@ -1,25 +1,19 @@
 package com.nxredux.mobile.scraper
 
 import com.nxredux.mobile.library.ArtRefs
-import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.RomsSource
-import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.artRef
-import com.nxredux.mobile.library.ensurePath
-import com.nxredux.mobile.library.findDir
 import com.nxredux.mobile.library.of
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.PrivateFiles
-import com.nxredux.mobile.tryOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
@@ -37,6 +31,9 @@ import kotlin.time.TimeSource
  * wheel ScreenScraper lacks) it lacks, written only to [androidArt] (never the index or the written-art log), then
  * [onAndroidArt]. While Mix is on, its mix is built from its pictures ([makeAndroidMix]) and stored beside them.
  * Without [androidArt], or with neither source, Android games are skipped.
+ *
+ * The files on disk are [ArtDisk]'s ([disk]). Optimize images, the Android flow and the top screen's browse fetch
+ * ([scrapeBrowse]) are extension functions in `ScrapeOptimize.kt`, `ScrapeAndroid.kt` and `ScrapeBrowse.kt`.
  */
 class ScrapeEngine(
     private val http: ScraperHttp, internal val fitter: ImageFitter,
@@ -839,11 +836,12 @@ class ScrapeEngine(
 
     /**
      * What [ref]'s fetch wants at its start, by the index ([LibraryGameRef.have]), the disk ([before]) and the user's
-     * picks: the box and the screenshot, the extras of [ex], SteamGridDB's kinds a source of [known] offers, and the mix
-     * while [mixOn].
+     * picks: the box and the screenshot, the extras of [ex], SteamGridDB's kinds a source of [known] offers, and the
+     * mix while [mixOn].
      */
     private suspend fun romWants(
-        ref: LibraryGameRef, known: List<ArtSource>, replace: Boolean, wide: Boolean, ex: ArtExtras, before: ArtRefs, mixOn: Boolean,
+        ref: LibraryGameRef, known: List<ArtSource>, replace: Boolean, wide: Boolean, ex: ArtExtras, before: ArtRefs,
+        mixOn: Boolean,
     ): RomFetch {
         val onDisk = ArtHave.of(before)
         var needBox = replace || !ref.have.box
@@ -872,8 +870,8 @@ class ScrapeEngine(
 
     /** One ROM game's fetch ([scrape]): what it still wants ([romWants]), and what came of it so far. */
     private class RomFetch(
-        private val replace: Boolean, var needBox: Boolean, var needShot: Boolean, var want2d: Boolean, var wantWheel: Boolean,
-        val wantRide: HashSet<ArtSlot>, var picks: Set<ArtSlot>,
+        private val replace: Boolean, var needBox: Boolean, var needShot: Boolean, var want2d: Boolean,
+        var wantWheel: Boolean, val wantRide: HashSet<ArtSlot>, var picks: Set<ArtSlot>,
     ) {
         /**
          * A picked slot is only changed by another pick or Reset artwork. With the 2D box picked the game has its box;
