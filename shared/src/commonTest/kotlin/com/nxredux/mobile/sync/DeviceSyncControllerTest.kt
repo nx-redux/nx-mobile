@@ -512,6 +512,21 @@ class DeviceSyncControllerTest {
         assertFalse(c.running)
     }
 
+    /** The handheld's cable going down can fail a DONE repeat's send before the drop is seen: still Done, never a lost network. */
+    @Test fun a_done_repeat_that_cannot_be_sent_is_still_done() = runTest {
+        val p = FakeSyncPlatform()
+        p.cable.state.value = UsbLinkState.Up("10.99.0.1", "10.99.0.2")
+        val c = rig(p)
+        c.press(NxButton.A); runCurrent()
+        p.socket.from("10.99.0.2", "HELLO_TRIMUI_SYNC:10.99.0.2:0\u0000v2"); runCurrent()
+        p.socket.from("10.99.0.2", SyncWire.READY); runCurrent()
+        assertEquals(1, p.socket.sent.count { it == SyncWire.DONE to "10.99.0.2" })
+        p.socket.failWith = IOException("ENETUNREACH"); advanceTimeBy(1_000); runCurrent()
+        assertIs<DeviceSyncPage.Done>(c.page.value)
+        assertTrue(p.socket.closed)
+        assertFalse(c.running)
+    }
+
     @Test fun a_lost_cable_while_serving_fails_and_stops_the_daemon() = runTest {
         val p = FakeSyncPlatform()
         val c = rig(p)

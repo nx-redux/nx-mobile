@@ -258,7 +258,8 @@ class DeviceSyncController(
         } catch (e: CancellationException) {
             throw e   // first: a cancelled step must never read as a lost network
         } catch (e: Exception) {   // the socket's IOException: the network went away
-            show(me, DeviceSyncPage.Failed(link, DeviceSyncText.NETWORK_LOST))
+            // Under a DONE repeat (the handheld's cable going down) every step already ran: Done, and no FAIL follows.
+            finished?.also { failTo = null; show(me, it) } ?: show(me, DeviceSyncPage.Failed(link, DeviceSyncText.NETWORK_LOST))
         } finally {
             withContext(NonCancellable) {
                 failTo?.let { ip -> socket?.let { sendFail(it, ip) } }
