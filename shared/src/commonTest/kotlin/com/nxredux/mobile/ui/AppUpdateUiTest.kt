@@ -21,7 +21,6 @@ import com.nxredux.mobile.update.UpdateState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -166,14 +165,14 @@ class AppUpdateUiTest {
         val r = rig()
         pastGuard()
         val steps = ArrayList<Int>()
-        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { r.state.updateScroll.collect { steps += it } }
+        val dialog = r.state.dialogFocus.opened(scroll = { steps += it })  // the dialog shows, as NxDialog registers it
         r.state.onButton(NxButton.DOWN)
         r.state.onButton(NxButton.DOWN)
         r.state.onButton(NxButton.UP)
         assertEquals(listOf(1, 1, -1), steps)
         assertNotNull(r.state.updatePopup.value)                           // scrolling answers nothing
         assertEquals(0, r.platform.downloads)
-        seen.cancel()
+        r.state.dialogFocus.closed(dialog)
     }
 
     @Test fun b_on_the_popup_silences_the_version() = runTest {

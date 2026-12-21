@@ -16,12 +16,39 @@ class DialogFocusTest {
         assertEquals(1 to NxButton.B, dialogFocusPress(1, NxButton.B))
     }
 
-    // The dialog has the focus alone: nothing else reaches the screen under it, UP and DOWN only to a scrolling one.
+    // The dialog has the focus alone: nothing else reaches the screen under it.
     @Test fun an_open_dialog_takes_every_other_button() {
         assertEquals(0 to null, dialogFocusPress(0, NxButton.L1))
         assertEquals(0 to null, dialogFocusPress(0, NxButton.MENU))
         assertEquals(0 to null, dialogFocusPress(0, NxButton.DOWN))
-        assertEquals(0 to NxButton.DOWN, dialogFocusPress(0, NxButton.DOWN, scrolls = true))
+        assertEquals(0 to null, dialogFocusPress(0, NxButton.UP))
+    }
+
+    // Any dialog's text scrolls by the pad with nothing wired by its host: UP and DOWN are its steps, and stay the dialog's.
+    @Test fun upAndDownStepTheOpenDialogsTextAndReachNothingUnderIt() {
+        val f = DialogFocus()
+        val steps = ArrayList<Int>()
+        f.opened(scroll = { steps += it })
+        assertEquals(null, f.press(NxButton.DOWN))
+        assertEquals(null, f.press(NxButton.DOWN))
+        assertEquals(null, f.press(NxButton.UP))
+        assertEquals(listOf(1, 1, -1), steps)
+        assertEquals(0, f.index)                          // the light stays where it was
+    }
+
+    // Two dialogs up: the one in front scrolls, the one under it stays where it is until it is in front again.
+    @Test fun onlyTheDialogInFrontScrolls() {
+        val f = DialogFocus()
+        val under = ArrayList<Int>()
+        val front = ArrayList<Int>()
+        f.opened(scroll = { under += it })
+        val over = f.opened(scroll = { front += it })
+        f.press(NxButton.DOWN)
+        assertEquals(listOf(1), front)
+        assertEquals(emptyList(), under)
+        f.closed(over)
+        f.press(NxButton.UP)
+        assertEquals(listOf(-1), under)
     }
 
     @Test fun an_info_dialogs_one_button_keeps_the_light() {
@@ -57,17 +84,19 @@ class DialogFocusTest {
         assertEquals(NxButton.X, f.press(NxButton.X))
     }
 
-    // Two dialogs up and the one underneath goes first: the one left keeps its own buttons, checkbox and scrolling.
+    // Two dialogs up and the one underneath goes first: the one left keeps its own buttons, checkbox and text.
     @Test fun aDialogClosingUnderAnotherLeavesTheOtherItsOwnButtons() {
         val f = DialogFocus()
-        val under = f.opened(scrolls = true, count = 2)
+        val gone = ArrayList<Int>()
+        val under = f.opened(count = 2, scroll = { gone += it })
         f.opened(count = 1, check = true)
         f.closed(under)
         assertEquals(true, f.isOpen)
         assertEquals(null, f.press(NxButton.RIGHT))
         assertEquals(0, f.index)                          // one button: the light stays
         assertEquals(NxButton.X, f.press(NxButton.X))     // its checkbox
-        assertEquals(null, f.press(NxButton.DOWN))        // the scrolling text went with the other
+        assertEquals(null, f.press(NxButton.DOWN))
+        assertEquals(emptyList(), gone)                   // the other's text went with it
     }
 
     // A tap on the confirm confirms, wherever the pad left the light.

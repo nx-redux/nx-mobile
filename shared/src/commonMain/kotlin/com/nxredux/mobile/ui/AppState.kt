@@ -168,7 +168,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -595,9 +594,6 @@ class AppState(
     private val _artNameDraft = MutableStateFlow<String?>(null)
     val artNameDraft: StateFlow<String?> = _artNameDraft.asStateFlow()
     private var updateAskGuard: Job? = null   // as [androidAskGuard], for the update dialog (declared first: [updatePopup] may set it while built)
-    private val _updateScroll = MutableSharedFlow<Int>(extraBufferCapacity = 8)
-    /** The update dialog's (or About's confirm's) d-pad up (-1) / down (+1), for notes taller than the dialog. */
-    val updateScroll: SharedFlow<Int> = _updateScroll
     private val _updateConfirm = MutableStateFlow<AppRelease?>(null)
     /** About's Update to: the release's notes with Update / Cancel before anything downloads; null when not showing. */
     val updateConfirm: StateFlow<AppRelease?> = _updateConfirm.asStateFlow()
@@ -5464,13 +5460,11 @@ class AppState(
     private fun updatePopupShows(): Boolean =
         updatePopup.value != null && updatePopupFits(_androidGamesAsk.value, _error.value, _screen.value)
 
-    /** An update dialog's pad: A answers yes, B no, up / down scroll long notes. */
+    /** An update dialog's pad: A answers yes, B no (its long notes scroll as any dialog's text, [DialogFocus]). */
     private fun onUpdateDialogButton(button: NxButton, answer: (Boolean) -> Unit) {
         when (button) {
             NxButton.A -> answer(true)
             NxButton.B -> answer(false)
-            NxButton.UP -> _updateScroll.tryEmit(-1)
-            NxButton.DOWN -> _updateScroll.tryEmit(1)
             else -> Unit
         }
     }
