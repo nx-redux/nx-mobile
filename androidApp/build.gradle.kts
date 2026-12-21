@@ -79,6 +79,9 @@ android {
         for ((name, value) in listOf(
             "SS_DEV_ID" to secret("SCREENSCRAPER_DEV_ID", "screenscraper.devId"),
             "SS_DEV_PASSWORD" to secret("SCREENSCRAPER_DEV_PASSWORD", "screenscraper.devPassword"),
+            // A fixed, public value through the same encoder: ScraperSecretTest decodes it, so the encoder here and
+            // the decoder in the app cannot drift apart unnoticed (nothing in the app reads it).
+            "SECRET_VECTOR" to secretVector,
         )) {
             val (enc, key) = encodedSecret(name, value)
             buildConfigField("byte[]", "${name}_ENC", enc)
@@ -110,12 +113,6 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "TEST_HOOKS", "true")
-            // A fixed, public value through the same encoder as the secrets: ScraperSecretTest decodes it, so the
-            // encoder here and the decoder in the app cannot drift apart unnoticed.
-            encodedSecret("SECRET_VECTOR", secretVector).let { (enc, key) ->
-                buildConfigField("byte[]", "SECRET_VECTOR_ENC", enc)
-                buildConfigField("byte[]", "SECRET_VECTOR_KEY", key)
-            }
             buildConfigField("String", "UPDATE_FEED", buildConfigString((findProperty("nxUpdateFeed") as String?)?.trim()?.ifEmpty { null } ?: githubUpdateFeed))
         }
         // Shrunk (unused code and resources dropped, the rest optimized) but never renamed: see proguard-rules.pro.
