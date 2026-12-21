@@ -122,11 +122,11 @@ internal class LaunchController(
 
     /**
      * A netplay launch ([NetplayController]'s agreement): [entry] under the agreed core (which may not be its folder's),
-     * never resumed, with [session] for the runner. Everything else is [launch]'s.
+     * never resumed, with [session] for the runner. Everything else is [launch]'s. False when no launch began.
      */
-    fun launchNetplay(entry: Listed, session: NetplaySession) {
-        val core = CoreRegistry.forId(session.coreId) ?: return
-        launch(entry, resumeSlot = null, coreOverride = core, netplay = session)
+    fun launchNetplay(entry: Listed, session: NetplaySession): Boolean {
+        val core = CoreRegistry.forId(session.coreId) ?: return false
+        return launch(entry, resumeSlot = null, coreOverride = core, netplay = session) != null
     }
 
     /** Starts [entry] (see the steps inside); the start's job, or null when none began (an app, no core, one in flight). */

@@ -107,7 +107,8 @@ enum class NetplayRoleRow(val line: Int) { CONNECTION(0), EMULATOR(1), HOST(2), 
 class NetplayController(
     private val scope: CoroutineScope,
     private val platform: NetplayPlatform,
-    private val launch: (Listed, NetplaySession) -> Unit,
+    /** Starts the agreed game; false when no launch began, so no game screen will own the session's cable. */
+    private val launch: (Listed, NetplaySession) -> Boolean,
     private val work: CoroutineContext = Dispatchers.Default,
     /** The library ROM (a ref value) with this SHA-1, size and folder tag, for Cable Link ([AppState.findLocalRom]). */
     private val findLibraryRom: suspend (hash: String, sizeBytes: Long, tag: String) -> String? = { _, _, _ -> null },
@@ -764,10 +765,13 @@ class NetplayController(
         _page.value = NetplayPage.Error(NetplayText.NEED_WIFI, role)
     }
 
-    /** Both sides agreed: the game launches and the sheet closes (the handshake's channel is already closed). A cable stays up for the game. */
+    /**
+     * Both sides agreed: the game launches and the sheet closes (the handshake's channel is already closed). A cable stays
+     * up for the game, whose screen stops it when its session ends ([NetplaySession.overUsb]); a launch that did not begin
+     * leaves it to [close].
+     */
     private fun finish(e: Listed, session: NetplaySession) {
-        cableOn = false   // the game screen stops it when its session ends (NetplaySession.overUsb)
-        launch(e, session)
+        if (launch(e, session)) cableOn = false
         close()
     }
 

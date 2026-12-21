@@ -370,7 +370,7 @@ class NetplayControllerTest {
         val failing = object : com.nxredux.mobile.netplay.NetplayPlatform by fake {
             override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves = throw IllegalStateException("disk")
         }
-        val c = NetplayController(backgroundScope, failing, { _, _ -> }, work = StandardTestDispatcher(testScheduler))
+        val c = NetplayController(backgroundScope, failing, { _, _ -> true }, work = StandardTestDispatcher(testScheduler))
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         fake.lan.pending.send(h)
@@ -390,7 +390,7 @@ class NetplayControllerTest {
             override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves =
                 throw kotlinx.coroutines.CancellationException("a timeout leaking out of the save staging")
         }
-        val c = NetplayController(backgroundScope, timingOut, { _, _ -> }, work = StandardTestDispatcher(testScheduler))
+        val c = NetplayController(backgroundScope, timingOut, { _, _ -> true }, work = StandardTestDispatcher(testScheduler))
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         fake.lan.pending.send(h)

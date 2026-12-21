@@ -18,10 +18,11 @@ internal fun netplayEntry(tag: String, file: String): Listed {
     return Listed(s, g)
 }
 
-internal class NetplayLaunches { val all = ArrayList<Pair<Listed, NetplaySession>>() }
+/** [refuse]: the launch does not start (Kids Mode locked, one already in flight). */
+internal class NetplayLaunches(val refuse: Boolean = false) { val all = ArrayList<Pair<Listed, NetplaySession>>() }
 
 internal fun TestScope.netplayController(platform: FakeNetplayPlatform, launches: NetplayLaunches = NetplayLaunches()): NetplayController =
     // The handshakes' own context is a second dispatcher on the same scheduler: a real hop, still on virtual time.
-    NetplayController(backgroundScope, platform, { e, s -> launches.all += e to s }, work = StandardTestDispatcher(testScheduler))
+    NetplayController(backgroundScope, platform, { e, s -> launches.all += e to s; !launches.refuse }, work = StandardTestDispatcher(testScheduler))
 
 internal fun NetplayController.press(vararg buttons: NxButton) = buttons.forEach(::onButton)

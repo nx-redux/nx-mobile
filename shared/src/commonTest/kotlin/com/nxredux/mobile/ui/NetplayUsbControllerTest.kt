@@ -165,6 +165,22 @@ class NetplayUsbControllerTest {
         assertNull(host.page.value); assertNull(client.page.value)
     }
 
+    @Test fun a_refused_launch_after_the_handshake_stops_the_cable() = runTest {
+        val lan = FakeLan()
+        val hostP = usbPlatform(lan, hostUp, wifi = null)
+        val clientP = usbPlatform(lan, deviceUp, wifi = null).apply { ownAddress = UsbHello.DEVICE_IP }
+        val host = netplayController(hostP, NetplayLaunches(refuse = true))
+        val client = netplayController(clientP)
+
+        host.open(kart); host.press(NxButton.A); runCurrent()
+        clientP.found.emit(FoundHost(UsbHello.HOST_IP, title))
+        client.open(kart); client.press(NxButton.RIGHT, NxButton.A); runCurrent()
+
+        assertEquals(1, hostP.usbCable!!.stops)                            // no game took the cable
+        assertEquals(0, clientP.usbCable!!.stops)
+        assertNull(host.page.value)
+    }
+
     @Test fun usb_join_without_a_discovery_packet_joins_after_the_peek() = runTest {
         val (h, cEnd) = PipeChannel.pair(hostSees = UsbHello.DEVICE_IP, clientSees = UsbHello.HOST_IP)
         val p = usbPlatform(up = deviceUp).apply { connectTo = { cEnd } }

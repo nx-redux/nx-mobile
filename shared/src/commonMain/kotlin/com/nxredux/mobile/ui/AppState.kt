@@ -3634,7 +3634,7 @@ class AppState(
     fun play(game: GameEntry): Job? = launches.play(game)
 
     /** A netplay launch ([NetplayController]'s agreement): [LaunchController.launchNetplay]. */
-    fun launchNetplay(entry: Listed, session: NetplaySession) = launches.launchNetplay(entry, session)
+    fun launchNetplay(entry: Listed, session: NetplaySession): Boolean = launches.launchNetplay(entry, session)
 
     /** Re-reads the highlighted game's resume marker ([LaunchController.refreshResume]). */
     fun refreshResume() = launches.refreshResume()
