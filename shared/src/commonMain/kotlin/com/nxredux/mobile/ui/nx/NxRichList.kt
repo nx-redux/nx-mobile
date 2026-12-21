@@ -190,8 +190,9 @@ fun NxRichList(
                                     modifier = Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee() else Modifier),
                                 )
                                 row.titleBadge?.let {
-                                    Spacer(Modifier.width(nxTagSize(nxTagRowHeight(titleSize)).gap))
-                                    NxTagPill(it, rowHeight = nxTagRowHeight(titleSize))
+                                    val tagRow = nxTagRowHeight(titleSize, density, wholeLine = NxTextSizes.line(titleSize))   // the title keeps its whole line
+                                    Spacer(Modifier.width(nxTagSize(tagRow).gap))
+                                    NxTagPill(it, rowHeight = tagRow)
                                 }
                             }
                             val baseTone = colors.toneColor(row.subtitleTone, selected = false)

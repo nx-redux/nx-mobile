@@ -60,7 +60,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -104,12 +103,11 @@ private const val MINIMAL_STROKE = 1f
 /** The selected name grows by this much, from its left edge. */
 private const val MINIMAL_SELECTED_SCALE = 1.04f
 
-/**
- * A name's tag (only Home's games wear one: Continue, New or Not started), an [NxTagPill] after its name, its gap
- * from its end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
- * tag. Never on the accent pill's ink: Minimal has no pill, the selection is the solid name. Centred on the name's
- * x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
- */
+// A name's tag (only Home's games wear one: Continue, New or Not started) is an [NxTagPill] after its name, its gap from
+// the name's end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
+// tag. Never on the accent pill's ink: Minimal has no pill, the selection is the solid name. Centred on the name's
+// x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
+
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -420,14 +418,14 @@ private fun MinimalNames(
     // of the tag's gap. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
     // drawn ([tagDrop]).
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
-    val tagRow = nxTagRowHeight(size.sp)
+    val tagRow = nxTagRowHeight(solid, density)
     val tagSize = nxTagSize(tagRow)
     val lead = (with(density) { tagSize.gap.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
     val tagWidths = remember(names, font, density, lead, tagSize) {
         names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density, tagSize) + lead).roundToInt() }
     }
     val placeholders = remember(tagWidths, tagSize) {
-        tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), tagSize.height.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
+        tagWidths.mapValues { (_, w) -> nxTagPlaceholder(w, tagSize, density, PlaceholderVerticalAlign.AboveBaseline) }
     }
     // The tag's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
     val tagDrop = with(density) { (tagSize.height / 2).toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2

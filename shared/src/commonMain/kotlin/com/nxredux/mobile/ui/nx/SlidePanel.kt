@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -216,8 +217,9 @@ internal fun SlidePanelHeader(
                 fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!badge.isNullOrEmpty()) {
-                Spacer(Modifier.width(nxTagSize(nxTagRowHeight(SLIDE_PANEL_TITLE_SIZE)).gap))
-                NxTagPill(badge, rowHeight = nxTagRowHeight(SLIDE_PANEL_TITLE_SIZE))
+                val tagRow = nxTagRowHeight(SLIDE_PANEL_TITLE_SIZE.pinned(), LocalDensity.current)
+                Spacer(Modifier.width(nxTagSize(tagRow).gap))
+                NxTagPill(badge, rowHeight = tagRow)
             }
         }
         if (!subtitle.isNullOrEmpty()) {

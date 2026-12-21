@@ -13,6 +13,8 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -70,18 +72,25 @@ internal data class NxTagSize(val textSp: Float, val lineSp: Float, val padX: Dp
 }
 
 /**
- * The height of the text row a tag sits in ([nxTagSize]'s cap), in dp at font scale 1: a one-line text of [fontSize]
- * (sp at font scale 1, not a pinned size) is as tall as the font's own line, unless its style keeps a whole line of
- * [wholeLine] (a line height with no trimming).
+ * The height of the text row a tag sits in ([nxTagSize]'s cap), as drawn: a one-line text of [fontSize] is as tall as
+ * the font's own line, unless its style keeps a whole line of [wholeLine] (a line height with no trimming). Through
+ * [density], so a text that follows the system font size gives the row it has at that size, where the tag is pinned.
  */
-internal fun nxTagRowHeight(fontSize: TextUnit, wholeLine: TextUnit = TextUnit.Unspecified): Dp =
-    (if (wholeLine.isSpecified) wholeLine.value else fontSize.value * NX_FONT_LINE).dp
+internal fun nxTagRowHeight(fontSize: TextUnit, density: Density, wholeLine: TextUnit = TextUnit.Unspecified): Dp =
+    with(density) { if (wholeLine.isSpecified) wholeLine.toDp() else fontSize.toDp() * NX_FONT_LINE }
 
 /** [nxTagRowHeight] of a text drawn in [style]. */
-internal fun nxTagRowHeight(style: TextStyle): Dp = nxTagRowHeight(
-    style.fontSize,
+internal fun nxTagRowHeight(style: TextStyle, density: Density): Dp = nxTagRowHeight(
+    style.fontSize, density,
     if (style.lineHeight.isSp && style.lineHeightStyle?.trim == LineHeightStyle.Trim.None) style.lineHeight else TextUnit.Unspecified,
 )
+
+/**
+ * A tag's room as inline content of a text: [width] px ([nxTagWidthPx], with any room the text adds before the pill) by
+ * the pill's height in whole px as it measures itself, so the room and the pill never differ by a rounding.
+ */
+internal fun nxTagPlaceholder(width: Int, size: NxTagSize, density: Density, align: PlaceholderVerticalAlign): Placeholder =
+    with(density) { Placeholder(width.toSp(), size.height.roundToPx().toSp(), align) }
 
 /**
  * The tag's measures: the one size, or, in a text row shorter than the pill ([rowHeight], [nxTagRowHeight]), the whole
@@ -101,7 +110,7 @@ internal fun nxTagSize(rowHeight: Dp = Dp.Unspecified): NxTagSize {
 private const val NX_TAG_CAP_HEIGHT = 0.759f
 
 /** A tag's ink on the accent pill, of [NxColors.onAccent]. */
-internal const val NX_TAG_ON_ACCENT = 0.70f
+private const val NX_TAG_ON_ACCENT = 0.70f
 
 /** A name badge's outline against its word, a little under it so the word leads. */
 private const val NX_TAG_BADGE_OUTLINE = 0.7f
@@ -144,7 +153,7 @@ internal fun nxTagTextStyle(font: FontFamily, fontScale: Float, size: NxTagSize 
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-/** [word]'s tag width in px at [size], for a text that keeps the tag's room as an inline placeholder ([NxTagSize.height] tall). */
+/** [word]'s tag width in px at [size], for a text that keeps the tag's room as an inline placeholder ([nxTagPlaceholder]). */
 internal fun nxTagWidthPx(word: String, measurer: TextMeasurer, font: FontFamily, density: Density, size: NxTagSize = nxTagSize()): Int =
     measurer.measure(word, nxTagTextStyle(font, density.fontScale, size), maxLines = 1, softWrap = false).size.width +
         2 * with(density) { size.padX.roundToPx() }

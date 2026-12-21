@@ -658,6 +658,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected:
 @Composable
 private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, dimmed: Boolean, modifier: Modifier, muted: Boolean = false) {
     val colors = LocalNxColors.current
+    val tagRow = nxTagRowHeight(GP_LABEL_SIZE, LocalDensity.current)
     PanelListRow(modifier) {
         Box(
             Modifier.size(GP_BADGE)
@@ -667,10 +668,10 @@ private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, 
             badge?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
         }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(nxTagSize(nxTagRowHeight(GP_LABEL_SIZE)).gap)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(nxTagSize(tagRow).gap)) {
                 RowText(a.title, selected, dimmed, Modifier.weight(1f, fill = false))
-                GamePanelModel.pointsBadge(a)?.let { NxTagPill(it, rowHeight = nxTagRowHeight(GP_LABEL_SIZE)) }
-                if (muted) NxTagPill(MUTED_PILL, rowHeight = nxTagRowHeight(GP_LABEL_SIZE))
+                GamePanelModel.pointsBadge(a)?.let { NxTagPill(it, rowHeight = tagRow) }
+                if (muted) NxTagPill(MUTED_PILL, rowHeight = tagRow)
             }
             if (a.description.isNotEmpty()) RowSubText(a.description, dimmed = dimmed, maxLines = 2)
         }

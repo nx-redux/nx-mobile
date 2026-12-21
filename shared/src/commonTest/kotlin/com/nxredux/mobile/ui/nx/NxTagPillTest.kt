@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -13,6 +14,7 @@ import kotlin.test.assertNull
 
 class NxTagPillTest {
     private val colors = NxColors()
+    private val at1 = Density(1f, fontScale = 1f)
     private fun near(want: Float, got: Dp) = assertEquals(want, got.value, 0.001f)
 
     // --- The one size ---
@@ -44,28 +46,40 @@ class NxTagPillTest {
     }
 
     @Test fun a_tag_never_grows_beside_a_bigger_name() {
-        assertEquals(nxTagSize(), nxTagSize(nxTagRowHeight(40.sp)))
+        assertEquals(nxTagSize(), nxTagSize(nxTagRowHeight(40.sp, at1)))
         assertEquals(nxTagSize(), nxTagSize(Dp.Unspecified))
     }
 
     // --- The row a tag sits in ---
 
     @Test fun a_one_line_text_is_as_tall_as_the_fonts_own_line() {
-        near(12f * 1.326f, nxTagRowHeight(12.sp))
-        near(16f * 1.326f, nxTagRowHeight(TextStyle(fontSize = 16.sp)))
+        near(12f * 1.326f, nxTagRowHeight(12.sp, at1))
+        near(16f * 1.326f, nxTagRowHeight(TextStyle(fontSize = 16.sp), at1))
         // A line height the text trims (the default) does not hold a one-line text to it.
-        near(12f * 1.326f, nxTagRowHeight(TextStyle(fontSize = 12.sp, lineHeight = 12.sp)))
+        near(12f * 1.326f, nxTagRowHeight(TextStyle(fontSize = 12.sp, lineHeight = 12.sp), at1))
     }
 
     @Test fun a_style_that_keeps_its_whole_line_is_that_line_tall() {
-        near(20f, nxTagRowHeight(16.sp, wholeLine = 20.sp))
+        near(20f, nxTagRowHeight(16.sp, at1, wholeLine = 20.sp))
         val whole = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-        near(20f, nxTagRowHeight(whole))
+        near(20f, nxTagRowHeight(whole, at1))
     }
 
     @Test fun the_genre_on_a_12_sp_info_line_shrinks_a_hair_and_on_a_14_sp_line_not_at_all() {
-        near(12f * 1.326f, nxTagSize(nxTagRowHeight(12.sp)).height)
-        assertEquals(nxTagSize(), nxTagSize(nxTagRowHeight(14.sp)))
+        near(12f * 1.326f, nxTagSize(nxTagRowHeight(12.sp, at1)).height)
+        assertEquals(nxTagSize(), nxTagSize(nxTagRowHeight(14.sp, at1)))
+    }
+
+    // The tag is pinned but the line it sits in follows the system font size: the row is the line as drawn.
+    @Test fun a_line_that_follows_the_font_scale_gives_its_drawn_height() {
+        val small = Density(1f, fontScale = 0.85f)
+        val large = Density(1f, fontScale = 1.3f)
+        near(12f * 0.85f * 1.326f, nxTagRowHeight(12.sp, small))
+        near(12f * 0.85f * 1.326f, nxTagSize(nxTagRowHeight(12.sp, small)).height)
+        near(20f * 0.85f, nxTagRowHeight(16.sp, small, wholeLine = 20.sp))
+        assertEquals(nxTagSize(), nxTagSize(nxTagRowHeight(12.sp, large)))
+        // A pinned size is the same row at every font scale.
+        near(16f * 1.326f, nxTagRowHeight((16f / 0.85f).sp, small))
     }
 
     // --- Pinned ---

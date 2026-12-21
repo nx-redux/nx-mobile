@@ -202,8 +202,10 @@ private fun NxListRow(
             // The pill wraps the icon, the label, the tag and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
             NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = style.word != null && row.chevron))
             if (tag != null) {
-                Spacer(Modifier.width(nxTagSize(nxTagRowHeight(style.listFont)).gap))
-                NxTagPill(tag, onAccentPill = lit, colors = style.colors, rowHeight = nxTagRowHeight(style.listFont))
+                // A word list's label keeps a whole line of its own ([NxListRowLabel]).
+                val tagRow = nxTagRowHeight(style.listFont, LocalDensity.current, if (style.word != null) style.listFont * NX_WORD_LINE else TextUnit.Unspecified)
+                Spacer(Modifier.width(nxTagSize(tagRow).gap))
+                NxTagPill(tag, onAccentPill = lit, colors = style.colors, rowHeight = tagRow)
             }
             if (row.chevron) {
                 Spacer(Modifier.width(8.dp))

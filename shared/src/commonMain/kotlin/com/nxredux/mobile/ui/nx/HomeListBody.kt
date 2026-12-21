@@ -93,6 +93,7 @@ internal fun MainListBody(
     val inset = nxPageInset()
     val state = rememberLazyListState()
     val nameStyle = remember(font, nameSize) { TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize) }
+    val tagRow = nxTagRowHeight(nameStyle, density)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val band = (constraints.maxHeight - with(density) { top.roundToPx() }).coerceAtLeast(pitchPx)
         val pitch = with(density) { pitchPx.toDp() }
@@ -140,8 +141,8 @@ internal fun MainListBody(
                                 modifier = if (selected) Modifier.basicMarquee() else Modifier,
                             )
                         },
-                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, rowHeight = nxTagRowHeight(nameStyle)) } },
-                        gap = nxTagSize(nxTagRowHeight(nameStyle)).gap,
+                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, rowHeight = tagRow) } },
+                        gap = nxTagSize(tagRow).gap,
                     )
                 }
             }

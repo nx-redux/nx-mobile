@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -209,15 +210,15 @@ internal fun HomeNameText(
                 maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
                 style = CENTRED_LINES,
             )
-            Spacer(Modifier.width(nxTagSize(HOME_NAME_ROW).gap))
-            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, rowHeight = HOME_NAME_ROW)
+            val tagRow = nxTagRowHeight(HOME_NAME_SIZE, LocalDensity.current, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
+            Spacer(Modifier.width(nxTagSize(tagRow).gap))
+            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, rowHeight = tagRow)
         }
     }
 }
 
 private val HOME_NAME_SIZE = 16.sp
 private val HOME_NAME_LINE = 20.sp
-private val HOME_NAME_ROW = nxTagRowHeight(HOME_NAME_SIZE, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
