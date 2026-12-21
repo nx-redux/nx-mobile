@@ -173,6 +173,35 @@ int main(void) {
 		CHECK(apply1(&m, &p) == 0, "no memory, no writes");
 	}
 
+	// 10. a repeat is bounded by the memory: a count or step no cheat means still ends within the frame
+	{
+		memset(a, 0, sizeof(a));
+		CheatMem_reset(&m);
+		CheatMem_addRegion(&m, a, sizeof(a));
+		struct CheatMemPatch p = patch(0, 0xAB, 3, CHEAT_MEM_SET_TO_VALUE);
+		p.repeat_count = 0xFFFFFFFFu;
+		apply1(&m, &p);
+		CHECK(a[0] == 0xAB && a[15] == 0xAB, "an endless repeat count stops after one pass of the memory");
+		memset(a, 0, sizeof(a));
+		struct CheatMemPatch q = patch(0, 0x01, 0, CHEAT_MEM_SET_TO_VALUE); // 1-bit
+		q.bit_mask = 0x01;
+		q.repeat_count = 2;
+		q.repeat_add_to_address = 16; // 16 one-bit steps: two bytes on
+		apply1(&m, &q);
+		CHECK(a[0] == 0x01 && a[1] == 0x00 && a[2] == 0x01, "a sub-byte step of whole bytes lands on the same bit");
+		memset(a, 0xFF, sizeof(a));
+		q.value = 0; // clears the bits it reaches
+		q.bit_mask = 0x40;
+		q.repeat_add_to_address = 3; // from bit 6: bit 7, bit 0 of the next byte, its bit 1
+		apply1(&m, &q);
+		CHECK(a[0] == 0xBF && a[1] == 0xFD, "a sub-byte step carries into the next byte");
+		memset(a, 0xFF, sizeof(a));
+		q.repeat_count = 0xFFFFFFFFu;
+		q.repeat_add_to_address = 0xFFFFFFFFu;
+		apply1(&m, &q);
+		CHECK((a[0] & 0x40) == 0, "an endless sub-byte step ends");
+	}
+
 	printf(fails ? "\n%d FAILURE(S)\n" : "\nALL PASS\n", fails);
 	return fails ? 1 : 0;
 }
