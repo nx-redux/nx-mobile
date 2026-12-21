@@ -199,6 +199,27 @@ looked at by eye.
 - [ ] Measure before / after (perf build) what the benchmark does not cover: a held scroll in Settings, a first scroll
       through a Backdrop list of unseen art, a step on a long Settings page.
 
+## Artwork fetch code split into files (refactor/scrape-engine): checks owed
+
+The art fetch engine was one 2,100-line class; its disk layer, Optimize images, the Android apps' fetch and the top
+screen's browse fetch are now in files of their own, and a ROM game's wants and status in a small class. Code moved
+only: nothing should look or behave differently. Unit-tested only (the art services answer only on a device).
+On the Nova (2026-12-21, debug build): a single-game fetch ends DONE; with Replace existing art it rewrites box, 2D
+box, screenshot, wheel and mix under the home's `.media` and nothing in the extra ROM folder.
+
+- [ ] Fetch artwork for one game (game menu → Artwork) that has none: box, screenshot and the extras switched on
+      arrive, the row reads Done with the sources, the art shows in the list without a rescan.
+- [ ] Fetch all on a console, Pause mid-run and Resume; and once with Wi-Fi off mid-run ("No connection", then Resume):
+      no game is fetched twice, the counts add up, games already Done stay Done.
+- [ ] Replace existing art on a console: files are replaced, a picked or hand-placed picture stays.
+- [ ] Change art: the tabs fill, pick a picture (it shows at once and survives a fetch with Replace), Delete one.
+- [ ] Optimize images: the plan's count, a run that converts some, a second run that finds none; a Mix is trimmed once.
+- [ ] Top screen with art missing for the highlighted game: the browse fetch brings the kind the layout shows, once.
+- [ ] An Android app (Android games console): fetch its art, pick one in Change art, Mix on builds its mix.
+- [ ] A game in an extra ROM folder: its art lands in the home tree (its console's `.media`, or `Roms/.sources/<id>/`
+      with no console folder), nothing is written in the extra folder.
+- [ ] Reset artwork on a console: the app's files go, hand-placed ones stay, empty `.media` folders are removed.
+
 ## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
 
 Save state / Load state are no longer on the touch slots out of the box (a player who never set the shortcuts loses
