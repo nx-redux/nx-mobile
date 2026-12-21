@@ -40,6 +40,37 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
 - [ ] Docs (nx-redux-docs): none needed for motion; release note ("smoother menus: fades, a faster game open, swipes
       that follow the finger").
 
+## Tag pill: one component (chore/ui-tag-pill): checks owed
+
+Every small word tag is now one pill (`NxTagPill`): 13 sp pinned on a 16 line, 8 × 2 dp padding (20 dp tall), a 1 dp
+outline, no fill, word and outline the ink at 38% (black at 70% on the accent pill), 12 dp after its name. The genre
+tag, BIOS missing and In use keep their looks. Unit-tested for its values only; nothing looked at on a screen.
+
+- [ ] Home, List: Continue, New, Not started, a play time, "3 weeks ago" after the names: 20 dp tall in the 36 dp
+      row, grey off the pill, dark on the selected pill; the same at the largest and smallest system font size.
+- [ ] Home, Minimal: the tag sits on the name's x-height, 12 dp after it, keeps its size while the selected name
+      grows, fades with its row. It is 4 dp lower than before (20, was 24).
+- [ ] A game list, the Games tab, the Game Switcher and the Consoles tab in List: a badge (Hack, MSU-1) or a console
+      tag after the name reads on and off the pill.
+- [ ] Home Grid and a game list's Grid: the badge after the name on the name line is grey, no longer the accent; the
+      line keeps its height and the reason line under it does not move (also at the smallest font size, where the
+      pill is 3 dp taller than the name's line).
+- [ ] Carousel and Backdrop captions (horizontal, left-anchored, Vertical), a game with a badge: the tag is 13 sp grey
+      after the 16 or 18 sp name, the caption's rows do not jump when the selection moves between a game with and
+      without a badge; a long name still ends in an ellipsis before the tag. Over a Backdrop picture: the grey tag
+      still reads.
+- [ ] Tablet / TV Home and a tablet's game details, the top screen's Details title (40 sp names): the 13 sp tag
+      beside the big title. Decide whether it reads or wants its own size.
+- [ ] A Carousel card with no picture and a badge: the tag above the centred title, no dark ground behind it.
+- [ ] Context menu, Game Settings and the Details panel headers: the badge after the title is grey, 12 dp after it.
+- [ ] Achievement lists (the Details panel, the in-game panel, the RetroAchievements profile's Recent unlocks, an
+      achievement's type under its details): points, Muted and the type in the grey tag; selected rows no longer turn
+      the points accent; rows keep their height.
+- [ ] Artwork panel, "Which game is this?": MATCHED after the name and year, outlined, no grey fill; dark on the
+      selected pill.
+- [ ] Unchanged: a genre tag in an info line, BIOS missing on the top screen's console stats, In use on an artwork
+      choice.
+
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
 
 An empty handheld save no longer replaces the phone's; a failed ROM listing lets the saves sync first; a finished sync
