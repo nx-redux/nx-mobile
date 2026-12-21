@@ -1517,9 +1517,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    /** A one-button notice the launch waits on. A controller's A or B leaves ([releaseKeyListener]). */
-    suspend fun confirmNotice(message: String) {
-        if (isFinishing || isDestroyed) return
+    /** A one-button notice the launch waits on; false when it was not shown. A controller's A or B leaves ([releaseKeyListener]). */
+    suspend fun confirmNotice(message: String): Boolean {
+        if (isFinishing || isDestroyed) return false
         val answered = CompletableDeferred<Unit>()
         val dialog = AlertDialog.Builder(this)
             .setMessage(message)
@@ -1532,6 +1532,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             OnBackInvokedDispatcher.PRIORITY_OVERLAY,
         ) { dialog.dismiss() }
         try { answered.await() } finally { if (dialog.isShowing) dialog.dismiss() }
+        return true
     }
 
     /** The core's text entry open now (its box may be down, after Cancel); null: none. */

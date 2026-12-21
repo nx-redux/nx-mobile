@@ -229,8 +229,8 @@ internal interface LaunchHost : GameScreenHost {
     fun startGameTime(rec: GameTimeRecorder)
 
     fun fail(message: String, title: String = GameActivity.START_FAILED)
-    /** A one-button notice the launch waits on; returns once the player has answered (at once when the screen is gone). */
-    suspend fun confirmNotice(message: String)
+    /** A one-button notice the launch waits on; returns once the player has answered; false when the screen is gone and it was never shown. */
+    suspend fun confirmNotice(message: String): Boolean
     /** [record] false: the core's Vulkan failure is not recorded (a custom driver failed); [notice]: the toast. */
     fun relaunchOnGles(record: Boolean = true, notice: String = VulkanFallback.NOTICE)
     /** The custom driver could not start: the same launch again on the system driver ([GameActivity.EXTRA_FORCE_SYSTEM_DRIVER]). */
@@ -636,10 +636,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A core with no OpenGL ES renderer on a phone without Vulkan: refused before anything is unpacked or loaded.
             withContext(Dispatchers.IO) { GraphicsApiOptions.vulkanRefusal(descriptor?.vulkan) { LibretroDroid.isVulkanSupported() } }
                 ?.let { return refuse(it) }
-            if (WiiuRamWarning.due(tag, totalRam(), settings.wiiuRamWarned)) {
-                confirmNotice(WiiuRamWarning.MESSAGE)
-                settings.wiiuRamWarned = true
-            }
+            if (WiiuRamWarning.due(tag, totalRam(), settings.wiiuRamWarned) && confirmNotice(WiiuRamWarning.MESSAGE)) settings.wiiuRamWarned = true
             val players = CoreRegistry.playersFor(tag, descriptor)
             playerCount = players
             // netplay: no slots, so every pad and the touch pad drive native port 0, the engine's local word.
