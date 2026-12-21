@@ -525,8 +525,12 @@ class AppState(
      * The tabs the main menu shows: [allMenuTabs] less the ones Layouts hides and, while Kids Mode hides it, Tools
      * ([visibleMenuTabs]), the Widgets page first while it shows ([widgetsPageShown]).
      */
-    private val menuTabs: List<MenuTab> get() =
-        withWidgetsPage(visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(allMenuTabs)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed), widgetsPageShown)
+    private val menuTabs: List<MenuTab> get() = withWidgetsPage(rowTabs(allMenuTabs), widgetsPageShown)
+    /** The tabs of [all] the menu's row holds, before the Widgets page ([visibleMenuTabs]). */
+    private fun rowTabs(all: List<MenuTab>): List<MenuTab> =
+        visibleMenuTabs(kidsUi.withKidsApps(kidsUi.withKidsLock(all)), shownTabs(), hideTools = !kidsUi.kidsToolsAllowed)
+    /** Home is in the menu's row of [all]: Layouts shows it, or it is the only tab left. */
+    private fun homeInRow(all: List<MenuTab> = allMenuTabs): Boolean = rowTabs(all).any { it.category == MenuCategory.HOME }
     /** The menu is drawn on the second display ([onMenuOnSecondChanged]). */
     private var menuOnSecond = false
     /**
@@ -1439,11 +1443,20 @@ class AppState(
 
     private suspend fun buildMainRows() {
         pins = deps.userData.readPins()
+        val lookup = playableOffMain()
+        val tools = toolRows()
+        // Layouts hides Home: nothing is read or built for it unless the row falls back to it (no other tab left).
+        if (!settingsContent.tabSetting(MenuCategory.HOME)) {
+            val without = menuTabsWith(HOME_UNBUILT, unbuiltHomeRows(), lookup, tools)
+            if (!homeInRow(without)) {
+                releaseHome()
+                allMenuTabs = without
+                return
+            }
+        }
         val recents = deps.userData.readRecents()
         // Continue: the first recent that resolves, whether or not it can resume.
-        val lookup = playableOffMain()
         val lastGame = recents.firstNotNullOfOrNull { resolveIn(lookup, it.path) }
-        val tools = toolRows()
         // The Android pins after the ROM pins, resolved against the console (one that left it is skipped, and kept).
         // Each game once (a hidden copy's line opens its home game, [resolveDistinct]); the recent set also holds the
         // resolved games' own paths, so a home game played as its hidden copy is not "not started".
@@ -1457,8 +1470,14 @@ class AppState(
         val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots)
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the stats as they are now, after the reads
         homeTab.homeInputs = inputs
-        allMenuTabs = buildMenuTabs(
-            home = built,
+        allMenuTabs = menuTabsWith(built, homeTab.homeRows(built), lookup, tools)
+        homeTab.noteHomeBuilt(built, allMenuTabs.first { it.category == MenuCategory.HOME }.rows)
+    }
+
+    /** Every tab with content ([buildMenuTabs]) around [home], drawn as [homeRows]. */
+    private suspend fun menuTabsWith(home: Home, homeRows: List<MainRow>, lookup: Map<GameRef, Listed>, tools: List<ToolRow>): List<MenuTab> =
+        buildMenuTabs(
+            home = home,
             games = allGames(),   // built once per library state, not per rebuild
             // One row per display name: SFC and SUPA are one "Super Nintendo ES" row, as NX Redux collates sibling folders.
             // The Android games console sits among them by name; it is never one of [systemsCache]'s.
@@ -1469,14 +1488,46 @@ class AppState(
             collections = collectionCounter.collectionNames.map { MainRow.Collection(it, collectionCounter.countOf(it), previewPictures(collectionCounter.previewsOf(it), lookup)) },   // as counted so far; the rest come after
             tools = tools,
             homeStyle = homeStyle(),
-            homeRows = homeTab.homeRows(built),
+            homeRows = homeRows,
         )
-        homeTab.noteHomeBuilt(built, allMenuTabs.first { it.category == MenuCategory.HOME }.rows)
+
+    /**
+     * Home's rows while nothing is built for it: Pick a game alone, from no read. A Home that comes into the row
+     * (shown again, or the last tab left) draws these until its build lands.
+     */
+    private fun unbuiltHomeRows(): List<MainRow> = homeTab.homeRows(HOME_UNBUILT)
+
+    /**
+     * Home is out of the menu's row: its inputs, shelves, stats and remembered row go; its tab holds [unbuiltHomeRows].
+     * False when nothing was kept.
+     */
+    private fun releaseHome(): Boolean {
+        if (homeTab.homeInputs == null) return false
+        homeTab.release()
+        shelvesCache.clear()
+        tabSelections.remove(MenuCategory.HOME)
+        val rows = unbuiltHomeRows()
+        allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
+        return true
     }
 
-    /** Rebuilds the Home tab alone from what it was last built from, with the stats, game info and frame as they are now (no I/O). */
+    private var homeOnDemand: Job? = null
+
+    /** Home is in the row with nothing built for it (it was hidden): built as a launch builds it, one build at a time. */
+    private fun buildHomeOnDemand() {
+        if (homeOnDemand?.isActive != true) homeOnDemand = scope.launch { refreshMainRows() }
+    }
+
+    /**
+     * Rebuilds the Home tab alone from what it was last built from, with the stats, game info and frame as they are now
+     * (no I/O). Out of the menu's row there is nothing to rebuild, and what was kept for it goes; back in it after
+     * that, it is built whole ([buildHomeOnDemand]).
+     */
     private fun rebuildHomeTab() {
-        val built = homeTab.homeFor(kidsUi.kidsHomeInputs(homeTab.homeInputs ?: return))   // the shelves too: the frame may have changed
+        if (allMenuTabs.isEmpty()) return
+        if (!homeInRow()) { if (releaseHome()) swapMainRows(); return }   // a menu still showing Home lands on a tab in the row
+        val inputs = homeTab.homeInputs ?: return buildHomeOnDemand()
+        val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the shelves too: the frame may have changed
         val rows = homeTab.homeRows(built)
         allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
         homeTab.noteHomeBuilt(built, rows)
@@ -1628,7 +1679,13 @@ class AppState(
             }.clampedTo(count)
         if (category == MenuCategory.HOME && screen is Screen.Systems) homeTab.noteHomeFocus(_selection.value.index, screen.rows)
         refreshResume()   // Continue's A Resume or A Play; the Games tab's highlighted game
-        homeTab.menuShown(category)   // the menu's first show computes Home's stats, as does Home after a sign-in or out
+        // The row may have changed off the menu (Layouts, Kids Mode): Home out of it lets go of what it kept; Home in it
+        // unbuilt is built. Built and in the row, the menu's first show computes its stats, as does Home after a sign-in or out.
+        when {
+            !homeInRow() -> { releaseHome() }
+            homeTab.homeInputs == null -> buildHomeOnDemand()
+            else -> homeTab.menuShown(category)
+        }
         maybeAskAndroidGames()
         // The menu came up (not rebuilt in place, which a count landing does while the install-permission screen is up):
         // the daily check, or a held install's retry. A foreground over it does the same ([onForeground]).

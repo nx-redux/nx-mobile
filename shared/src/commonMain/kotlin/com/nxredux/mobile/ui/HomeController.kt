@@ -270,6 +270,25 @@ internal class HomeController(
         else if (category == MenuCategory.HOME && host.raSignedIn() != homeStats.signedIn) refreshHomeStats()
     }
 
+    /**
+     * Home left the menu's row: what was read, built and computed for it goes, and a stats read under way is dropped.
+     * Its frame stays (the screen's, not Home's data). Back in the row it starts as on a launch: the next menu show
+     * asks for the stats.
+     */
+    fun release() {
+        homeInputs = null
+        homeBuilds.clear()
+        _homeView.value = HomeView(null, 0, 0)
+        homeStatsJob?.cancel()
+        homeStatsJob = null
+        homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), top = null, computed = false)
+        homeStatsDay = Long.MIN_VALUE
+        homeStatsDirty = false
+        homeStatsAsked = false
+        homeSelRow = null
+        _toolsSheet.value = null
+    }
+
     /** Home's row [index] of [rows] is remembered with its tab's selection. */
     fun rememberHomeRow(rows: List<MainRow>, index: Int) { homeSelRow = rows.getOrNull(index) }
 

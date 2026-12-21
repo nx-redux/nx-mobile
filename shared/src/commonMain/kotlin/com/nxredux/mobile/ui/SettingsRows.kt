@@ -409,8 +409,9 @@ internal class SettingsRows(
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
             SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
+            // Home follows the row: hidden, what it kept goes; any tab's change may bring it back as the only one left.
             SettingsKind.TAB_SHOWN -> row.category?.let { c ->
-                flip(tabSetting(c), show = true) { on ->
+                flip(tabSetting(c), show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { on ->
                     when (c) {
                         MenuCategory.HOME -> s.showHomeTab = on
                         MenuCategory.GAMES -> s.showGamesTab = on

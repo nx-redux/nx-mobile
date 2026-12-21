@@ -1888,9 +1888,9 @@ static void local_case(const char* name, int (*fn)(void)) {
 
 int main(void) {
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	/* Below the ephemeral range (49152 on macOS and most Linux setups): a listen port there can collide with the
+	/* Below the ephemeral range (from 32768 on Linux, 49152 on macOS): a listen port there can collide with the
 	 * outgoing sockets these tests open themselves. 50 ports per run covers every case below. */
-	next_port = (uint16_t)(40000 + (getpid() % 180) * 50);
+	next_port = (uint16_t)(20000 + (getpid() % 180) * 50);
 
 	local_case("reader_split_header_and_raw", case_reader_split);
 	local_case("shutdown_idempotent", case_shutdown_idempotent);
