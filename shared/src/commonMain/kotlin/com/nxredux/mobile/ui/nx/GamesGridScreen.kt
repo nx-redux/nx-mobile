@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.path
@@ -323,9 +322,9 @@ private fun GamesTopBlock(
         Column {
             val placed = place()
             if (nameShown || placed != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (nameShown) HomeNameText(entry.shown, colors.accent, Modifier.weight(1f, fill = false), badge = entry.game.badge)
+                if (nameShown) HomeNameText(entry.shown, Modifier.weight(1f, fill = false), badge = entry.game.badge)
                 placed?.let {
-                    HomeNameText((if (nameShown) INFO_SEPARATOR else "") + it, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
+                    HomeNameLineWord((if (nameShown) INFO_SEPARATOR else "") + it)
                 }
             }
             val facts = line()
