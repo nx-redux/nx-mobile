@@ -60,6 +60,7 @@ object DeviceSyncText {
     const val NO_FILE_TIMES = "This phone can't set file times in Roms, so ROM sync can't run."
     const val NO_SAVE_FILE_TIMES = "This phone can't set file times in Saves, so saves can't sync."
     const val PEER_NO_ROMS = "The other phone can't sync ROMs."
+    const val HANDHELD_NO_ROMS = "The handheld can't sync ROMs."
     const val NO_SPACE_HERE = "Not enough space on this phone."
     const val NO_SPACE_PEER = "Not enough space on the other device."
     const val ROMS_SKIPPED = "ROMs were skipped: turn on All files access to sync them."

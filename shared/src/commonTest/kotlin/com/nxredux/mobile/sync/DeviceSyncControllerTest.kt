@@ -981,6 +981,12 @@ class DeviceSyncControllerTest {
         assertNull(p.serverStarted)
     }
 
+    @Test fun a_handheld_without_roms_module_is_named_as_a_handheld() = runTest {
+        val p = FakeSyncPlatform().apply { roms = true; remoteListing = 5 to emptyList() }
+        val c = romClient(p)
+        assertEquals(DeviceSyncPage.Failed(SyncLink.WIFI, DeviceSyncText.HANDHELD_NO_ROMS), c.page.value)
+    }
+
     /** A phone at the lower IP serves (both are client-only), so this phone at .20 is the client. */
     @Test fun a_phone_peer_without_roms_module_is_named() = runTest {
         val p = FakeSyncPlatform().apply { roms = true; remoteListing = 5 to emptyList() }

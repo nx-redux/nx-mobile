@@ -813,7 +813,9 @@ class DeviceSyncController(
      */
     private suspend fun listConsoles(peer: Peer): ConsolesResult {
         val (code, lines) = timed("roms listing") { platform.listRemoteRoms(peer.ip) }
-        if (code == UNKNOWN_MODULE) return ConsolesFailed(PrepFailed(DeviceSyncText.PEER_NO_ROMS), null)
+        if (code == UNKNOWN_MODULE) {
+            return ConsolesFailed(PrepFailed(if (peer.flags.clientOnly) DeviceSyncText.PEER_NO_ROMS else DeviceSyncText.HANDHELD_NO_ROMS), null)
+        }
         if (code != 0) return ConsolesFailed(PrepFailed(DeviceSyncText.stepFailed(SyncStep.SEND_ROMS, code)), null)
         val localAll = platform.listHomeRoms(null)
         val mapped = !peer.flags.clientOnly

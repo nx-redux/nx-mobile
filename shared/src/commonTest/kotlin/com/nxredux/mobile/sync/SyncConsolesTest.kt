@@ -124,6 +124,20 @@ class SyncConsolesTest {
         val lines = listOf("drwxr-xr-x          4,096 2026/10/15 12:00:00 Pok\\#303\\#251mon mini (PKM)")
         assertEquals(listOf("Pokémon mini (PKM)"), SyncConsoles.parseListing(lines))
     }
+
+    /** A character outside the basic plane is two UTF-16 units: it stays whole beside an escaped byte. */
+    @Test fun a_name_with_escapes_keeps_its_other_characters_whole() {
+        val lines = listOf("drwxr-xr-x          4,096 2026/10/15 12:00:00 Pok\\#303\\#251mon \uD83C\uDFAE (PKM)")
+        assertEquals(listOf("Pokémon \uD83C\uDFAE (PKM)"), SyncConsoles.parseListing(lines))
+    }
+
+    @Test fun a_daemon_message_line_is_never_a_folder() {
+        val lines = listOf(
+            "daemon of the day: welcome to this box",
+            "drwxr-xr-x          4,096 2026/10/15 12:00:00 Game Boy (GB)",
+        )
+        assertEquals(listOf("Game Boy (GB)"), SyncConsoles.parseListing(lines))
+    }
     @Test fun siblings_share_the_display_name_before_the_tag() {
         val all = listOf("Game Boy Advance (GBA)", "Game Boy Advance (MGBA)", "game boy advance (GBA2)", "Game Boy (GB)",
             "Sega CD (GPGX)", "Sega CD (SEGACD)", "Sega Genesis (GPGX)", ".media", "Game Boy Advance")
