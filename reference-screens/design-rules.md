@@ -65,6 +65,13 @@ The rules are in three layers, each adding to the one above:
 
 **Look.**
 - Pure black ground, one accent colour.
+- One tag pill everywhere ([NxTagPill]): a word after a name (why a game is on Home, a game's badge such as Hack, an
+  achievement's points, MATCHED) in a full pill with a 1 outline and no fill, 13 on a 16 line (pinned: the system font
+  size does not move it), padded 8 × 2, so 20 tall, 12 after the name ([NX_TAG_GAP]). The word and the outline are one
+  colour, the secondary ink of what the tag sits on: the ink at 38% ([NxColors.inkDim]) on the ground, a card or a
+  panel; black at 70% on the accent selection pill. Never the accent, never a size of its own beside a bigger or
+  smaller name. Three marks are not tags and keep their own look: the genre tag (solid ink, black word), BIOS missing
+  (alert colours) and In use (a small solid mark on a picture).
 - No gradients inside tiles; the stat cards' bottom fade is the exception.
 - The unselected art setting (Row focus / Full colour / Greyscale) greys game art only. It never greys tools, text cards
   or the stats' text. It holds on the grids and on every Carousel (cards and cut-outs, Home's and the game lists'):
@@ -211,10 +218,11 @@ Every Home layout and the Games tab share one frame, top to bottom:
   picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
 - With no name line, a selected pinned tool shows as its icon only; nothing names it.
 - List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
-  row's tag after its name, a thin outlined pill, says why it is there: Continue, New, Not started; a Most played game
+  row's tag after its name (the tag pill, 1.1) says why it is there: Continue, New, Not started; a Most played game
   its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
   shelf has a Show / Hide in Layouts → Home, Pick up again too.
-- Minimal's names carry the same tags as List's, in the same thin outlined pill (the tag's own grey), after the name.
+- Minimal's names carry the same tags as List's, the same tag pill after the name; the selected name's tag stays in
+  the ink at 38% (Minimal has no selection pill) and does not grow with the name.
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
