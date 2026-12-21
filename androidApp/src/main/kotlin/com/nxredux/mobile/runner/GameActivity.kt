@@ -316,8 +316,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private var segaPad: SegaPad? = null
     /** The cart header's pad type read at launch (null = none read), kept so Auto can be resolved again mid-game. */
     private var segaHeader: SegaPad? = null
-    /** The Controller Type the core was launched with (Sega pad tags only), to catch up a change made during load. */
-    private var launchedSegaSetting: String? = null
     /** The 3DS game's title read from its file at launch (null = not read: compressed, homebrew, unreadable). */
     private var n3dsTitle: N3dsTitle? = null
     /** The 3DS pad draws the New 3DS controls (ZL, ZR, the C-stick): New 3DS Controls resolved ([N3dsNewControls]). */
@@ -327,11 +325,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private var coreWatchdog: CoreWatchdog? = null
     override val isWii: Boolean get() = WiiOptions.appliesTo(gameTag) && !wii.gameCube
     override val isDolphin: Boolean get() = gameCoreId == WiiDolphinController.DOLPHIN_ID
-    /** This launch asked the core for Vulkan (Display → Graphics API): a failure to start it relaunches on GLES. */
-    @Volatile private var launchedOnVulkan = false
     /** The custom GPU driver this launch loads ([GpuDriverChoice]); null: the system driver (or not on Vulkan). */
     @Volatile private var launchedDriver: GpuDriver? = null
-    @Volatile private var launchedAutoForDriver = false
     /** This launch's custom-driver crash marker ([GpuDriverCrash]): written by the launch, cleared by this screen. */
     private val driverMarker = GpuDriverMarkerGuard { settings.gpuDriverMarker = it }
     /** Clears the marker once the game has presented frames for [GpuDriverCrash.CLEAR_AFTER_MS]. */
@@ -342,7 +337,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * and shows no failure dialog.
      */
     private var relaunching = false
-    @Volatile private var launchEnv: Map<String, String?> = emptyMap()   // Graphics API's core environment for this launch
     /**
      * The core options this launch's Graphics API forced (SwanStation's renderer on Vulkan), and a netplay link session's
      * (NetplayLinkOptions, still set once the game is local): locked for the session, so hidden from Core Options, never
@@ -394,8 +388,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     private lateinit var dataRoot: File
     /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
     private var usingData = false
-    /** Bundled overlays and shaders: app-private for good ([DataRoot.private]). */
-    private lateinit var privateRoot: File
     override lateinit var overlayRoots: Overlays.Roots
         private set
     override lateinit var shaderRoots: Shaders.Roots
@@ -2653,7 +2645,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
         override var usingData by game::usingData
         override var dataRoot by game::dataRoot
-        override var privateRoot by game::privateRoot
         override var overlayRoots by game::overlayRoots
         override var shaderRoots by game::shaderRoots
         override var paths by game::paths
@@ -2667,17 +2658,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var buttonMap by game::buttonMap
         override var segaPad by game::segaPad
         override var segaHeader by game::segaHeader
-        override var launchedSegaSetting by game::launchedSegaSetting
         override var n3dsTitle by game::n3dsTitle
         override var n3dsNew by game::n3dsNew
         override var n3dsSwapMode by game::n3dsSwapMode
         override var n3dsSwapPinnedHalfFolded by game::n3dsSwapPinnedHalfFolded
         override var ndsRenderMode by game::ndsRenderMode
         override var ndsFellBack by game::ndsFellBack
-        override var launchedOnVulkan by game::launchedOnVulkan
         override var launchedDriver by game::launchedDriver
-        override var launchedAutoForDriver by game::launchedAutoForDriver
-        override var launchEnv by game::launchEnv
         override var graphicsForcedOptions by game::graphicsForcedOptions
         override var frontendValues by game::frontendValues
         override var downloadPlayLayout by game::downloadPlayLayout

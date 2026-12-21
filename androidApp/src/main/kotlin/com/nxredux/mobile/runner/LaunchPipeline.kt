@@ -166,7 +166,6 @@ internal interface LaunchHost : GameScreenHost {
 
     var usingData: Boolean
     var dataRoot: File
-    var privateRoot: File
     var overlayRoots: Overlays.Roots
     var shaderRoots: Shaders.Roots
     var paths: NxPaths
@@ -180,19 +179,14 @@ internal interface LaunchHost : GameScreenHost {
     var buttonMap: ButtonMap
     var segaPad: SegaPad?
     var segaHeader: SegaPad?
-    var launchedSegaSetting: String?
     var n3dsTitle: N3dsTitle?
     var n3dsNew: Boolean
     var n3dsSwapMode: String
     var n3dsSwapPinnedHalfFolded: Boolean
     var ndsRenderMode: String?
     var ndsFellBack: Boolean
-    var launchedOnVulkan: Boolean
     /** The custom GPU driver this launch loads; null: the system driver, or not on Vulkan. */
     var launchedDriver: GpuDriver?
-    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
-    var launchedAutoForDriver: Boolean
-    var launchEnv: Map<String, String?>
     var graphicsForcedOptions: Set<String>
     var frontendValues: Map<String, String>
     /** A Download Play row's own layout while its client shows the top screen alone ([DownloadPlayScreen]); null otherwise. */
@@ -283,6 +277,13 @@ internal interface LaunchHost : GameScreenHost {
  * entries the launch took until the screen is destroyed ([onDestroy]). The state it sets is [host]'s.
  */
 internal class LaunchPipeline(private val host: LaunchHost) {
+    /** The Controller Type the core was launched with (Sega pad tags only), to catch up a change made during load. */
+    private var launchedSegaSetting: String? = null
+    /** This launch asked the core for Vulkan (Display → Graphics API): a failure to start it relaunches on GLES. */
+    @Volatile private var launchedOnVulkan = false
+    /** Auto is Vulkan for this launch's custom driver alone ([GraphicsApiOptions.autoForDriver]): its failure goes to OpenGL ES. */
+    @Volatile private var launchedAutoForDriver = false
+    @Volatile private var launchEnv: Map<String, String?> = emptyMap()   // Graphics API's core environment for this launch
     /** A 3DS launch's player name (Settings → System → Player name, else the device's). */
     private var playerName = ""
     /**
@@ -661,7 +662,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     DataRoot.settled(host.activity)   // waits for a move still running
                 }.onFailure { NxLog.w(TAG_LOG, "data root unavailable", it) }.getOrNull()
             } ?: return refuse("The game's storage could not be reached. Try again.")
-            privateRoot = DataRoot.private(activity)
+            // Bundled overlays and shaders: app-private for good.
+            val privateRoot = DataRoot.private(activity)
             overlayRoots = Overlays.Roots.of(privateRoot, dataRoot)
             shaderRoots = Shaders.Roots.of(privateRoot, dataRoot)
             cheatsFolder = CheatFolders.primary(tag, romFileName)
@@ -1771,8 +1773,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     val driver = host.launchedDriver
                     val switch = CoreRegistry.forId(host.gameCoreId)?.vulkan
                     val next = GpuDriverChoice.afterStartFailure(
-                        host.launchedOnVulkan, driver?.id,
-                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || host.launchedAutoForDriver,
+                        launchedOnVulkan, driver?.id,
+                        GraphicsApiOptions.recordedFailure(switch, host.gameCoreId in host.settings.vulkanFailedCores) || launchedAutoForDriver,
                         netplaySession, vulkanOnly = switch?.vulkanOnly == true,
                     )
                     val gamePath = host.activity.intent.getStringExtra(EXTRA_GAME_PATH)
