@@ -2,8 +2,8 @@
 # is distributed under the same licence.
 # reason: nx-redux all/cores/patches/pokemini/0001-fix-resume-audio.patch, its libretro.c part: defers the first
 # retro_unserialize by 40 frames so audio resumes after an auto-resume load (without it the core stays silent). Its
-# source/PokeMini.c part (the state loader matched the audio chunk under "LCD-" instead of "AUD-") is in the pinned
-# upstream already. git apply ignores this preamble.
+# source/PokeMini.c part (the state loader matched the audio chunk under "LCD-" instead of "AUD-") is upstream since
+# 2025-03-28 and was dropped with the 132111b7 bump. git apply ignores this preamble.
 diff --git a/libretro/libretro.c b/libretro/libretro.c
 index 1f8b3c2..aec607d 100644
 --- a/libretro/libretro.c

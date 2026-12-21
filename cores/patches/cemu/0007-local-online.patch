@@ -480,7 +480,7 @@ index 0000000..3d21b52
 +	}
 +
 +	// The server's address, asking the app for one when there is none yet (the game is going online): blocks until the
-+	// app has found or started a server, up to 10 s; empty when there is none (no Wi-Fi).
++	// app has found or started a server, a few seconds at most; empty when there is none (no Wi-Fi).
 +	static std::string RequestHost()
 +	{
 +		std::string host = Get().host;

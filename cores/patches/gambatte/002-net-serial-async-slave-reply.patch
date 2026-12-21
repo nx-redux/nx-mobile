@@ -1,5 +1,5 @@
 # license: modifies Gambatte (https://github.com/libretro/gambatte-libretro), GPL-2.0 (COPYING); this patch is distributed under the same license.
-# nx-redux's Makefile.common hunk (LDFLAGS += -lpthread) is left out: ndk-build links pthreads from bionic's libc.
+# nx-mobile: nx-redux's Makefile.common hunk (LDFLAGS += -lpthread) is left out: ndk-build links pthreads from bionic's libc.
 diff --git a/libgambatte/libretro/net_serial.cpp b/libgambatte/libretro/net_serial.cpp
 index 713cc44..2b5aa62 100644
 --- a/libgambatte/libretro/net_serial.cpp

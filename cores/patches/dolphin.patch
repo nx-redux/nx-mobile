@@ -9,7 +9,7 @@ index 0eca535..d605f3a 100644
  }
  
 +#ifdef __LIBRETRO__
-+// A file adopted from a descriptor (a SAF fd the frontend passed for RetroAchievements hashing)
++// nx-mobile 2026-10-13: a file adopted from a descriptor (a SAF fd the frontend passed for RetroAchievements hashing)
 +// reads that fd directly, even while the libretro VFS is on: it has no VFS handle, and reopening it by path is refused.
 +#if !defined(_WIN32)
 +DirectIOFile DirectIOFile::FromFd(int fd)
@@ -118,7 +118,7 @@ index 6bff9b0..51b7790 100644
              OpenMode open_mode = OpenMode::Default);
  
 +#if defined(__LIBRETRO__) && !defined(_WIN32)
-+  // Takes ownership of an open descriptor; it is read directly, never through the libretro VFS.
++  // nx-mobile: takes ownership of an open descriptor; it is read directly, never through the libretro VFS.
 +  static DirectIOFile FromFd(int fd);
 +#endif
 +
@@ -139,7 +139,7 @@ index 6bff9b0..51b7790 100644
    std::string m_path;
    unsigned m_mode{};
    unsigned m_hints{};
-+  bool m_from_fd = false;
++  bool m_from_fd = false;  // nx-mobile: FromFd
  
    friend bool Resize(DirectIOFile& file, u64 size);
  #endif
@@ -176,7 +176,7 @@ index 3551c31..c43310a 100644
  
  // Factory function - examines the path to choose the right type of BlobReader, and returns one.
  std::unique_ptr<BlobReader> CreateBlobReader(const std::string& filename);
-+// The same, from an already open file. [filename] finds a format's other parts (split WBFS, NFS, a
++// nx-mobile: the same, from an already open file. [filename] finds a format's other parts (split WBFS, NFS, a
 +// directory or .partN.iso set); "" reads the one file only.
 +std::unique_ptr<BlobReader> CreateBlobReader(File::DirectIOFile file, const std::string& filename);
  
@@ -211,7 +211,7 @@ index d976621..e94ac5d 100644
  
 -    if (crosses_50_60)
 -      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
-+    // The runner paces retro_run by the last SET_SYSTEM_AV_INFO fps, so send every rate change.
++    // nx-mobile 2026-10-13: the runner paces retro_run by the last SET_SYSTEM_AV_INFO fps, so send every rate change.
 +    (void)crosses_50_60;
 +    Libretro::environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
@@ -227,7 +227,7 @@ index d976621..e94ac5d 100644
 +  if (!code)
 +    return false;
    std::string incoming(code);
-+  // "ar:" marks a player's Action Replay code; match it against the AR list only, ignoring hex case.
++  // nx-mobile: "ar:" marks a player's Action Replay code; match it against the AR list only, ignoring hex case.
 +  const bool ar_only = incoming.rfind("ar:", 0) == 0;
 +  if (ar_only)
 +    incoming.erase(0, 3);
@@ -262,7 +262,7 @@ index d976621..e94ac5d 100644
 +  return found;
 +}
 +
-+// A code not in the game INIs (the player's own .cht); "ar:" marks Action Replay, else Gecko.
++// nx-mobile: a code not in the game INIs (the player's own .cht); "ar:" marks Action Replay, else Gecko.
 +static bool add_cheat_code(const char* code)
 +{
 +  std::string text(code ? code : "");
@@ -342,7 +342,7 @@ index 0000000..5a810c5
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NxDisc.cpp
 @@ -0,0 +1,57 @@
-+// The raw disc behind any image Dolphin opens (ISO, GCM, WBFS, CISO, GCZ, WIA, RVZ), for the
++// nx-mobile 2026-10-13: the raw disc behind any image Dolphin opens (ISO, GCM, WBFS, CISO, GCZ, WIA, RVZ), for the
 +// frontend's RetroAchievements hashing (rcheevos hashes the raw disc). No emulator state is touched.
 +#include <algorithm>
 +#include <cstdint>
@@ -419,7 +419,7 @@ index a3f108e..20e82d1 100644
          m_backbuffer_width, m_backbuffer_height, 0);
  }
  
-+// The async shader compiler's worker contexts from the nx-mobile runner's private call
++// nx-mobile 2026-10-13: the async shader compiler's worker contexts from the nx-mobile runner's private call
 +// (NX_ENVIRONMENT_GET_SHARED_GL), tried before upstream's own EGL/GLX contexts (any other frontend gets those).
 +namespace
 +{
