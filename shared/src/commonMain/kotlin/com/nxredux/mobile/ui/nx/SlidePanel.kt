@@ -100,7 +100,7 @@ fun SlidePanel(
             Column(
                 Modifier.width(width).fillMaxHeight()
                     .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = corner, bottomStart = corner))
-                    .pointerInput(Unit) { detectTapGestures { } },   // taps inside stay inside
+                    .swallowTaps(),   // taps inside stay inside
             ) {
                 CompositionLocalProvider(LocalOnPanel provides true) { content() }
             }

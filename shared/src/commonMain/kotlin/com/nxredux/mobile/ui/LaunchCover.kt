@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +36,7 @@ import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.nxListLabelSize
+import com.nxredux.mobile.ui.nx.swallowTaps
 
 /** The cover's name gives way to its wheel logo over this long ([LaunchCoverLayer]). */
 private const val WHEEL_FADE_MS = 150
@@ -58,7 +57,7 @@ data class LaunchCover(val name: String, val wheel: String?, val launched: Boole
 fun LaunchCoverLayer(cover: LaunchCover) {
     val colors = LocalNxColors.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } },
+        Modifier.fillMaxSize().background(Color.Black).swallowTaps(),
         contentAlignment = Alignment.Center,
     ) {
         if (cover.returned) return@BoxWithConstraints

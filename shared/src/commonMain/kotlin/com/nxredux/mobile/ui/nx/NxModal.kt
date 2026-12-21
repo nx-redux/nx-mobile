@@ -116,7 +116,7 @@ fun NxModal(
             // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
             // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
             Modifier.padding(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN).widthIn(max = maxWidth).fillMaxWidth().graphicsLayer { alpha = if (placed) 1f else 0f }.overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
+                .swallowTaps()   // taps inside stay inside
                 .padding(if (tight) 6.dp else MODAL_PANEL_PAD),
         ) {
             // The card: its text scrolls; the buttons under it on the panel stay pinned, so a landscape keyboard leaving

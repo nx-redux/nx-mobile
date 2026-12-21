@@ -523,7 +523,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     ) {
         Column(
             Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .pointerInput(Unit) { detectTapGestures { } }   // taps inside stay inside
+                .swallowTaps()   // taps inside stay inside
                 .padding(8.dp),
         ) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(vertical = 12.dp)) {

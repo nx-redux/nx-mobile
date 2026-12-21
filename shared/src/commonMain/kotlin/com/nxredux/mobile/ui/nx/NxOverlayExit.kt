@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 
 internal const val NX_OVERLAY_EXIT_MS = 120
 
@@ -41,6 +40,6 @@ fun <T : Any> NxOverlayExit(value: T?, content: @Composable (T) -> Unit) {
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = if (leaving) alpha.value else 1f }) {
         CompositionLocalProvider(LocalOverlayLeaving provides leaving) { content(shown) }
         // Closed already: a tap now would answer for state that is gone.
-        if (leaving) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+        if (leaving) Box(Modifier.fillMaxSize().inert())
     }
 }

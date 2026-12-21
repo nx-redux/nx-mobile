@@ -60,6 +60,7 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.overlayPanel
 import com.nxredux.mobile.ui.nx.overlayScrim
 import com.nxredux.mobile.ui.nx.rememberOverlayEnter
+import com.nxredux.mobile.ui.nx.swallowTaps
 
 private val CELL = 44.dp
 private val CELL_SHAPE = RoundedCornerShape(12.dp)
@@ -169,7 +170,7 @@ private fun LayoutPanel(
                 .heightIn(max = (maxHeight - top - MENU_SIDE_MARGIN).coerceAtLeast(CELL))
                 .overlayPanel(enter, if (underIcons) TransformOrigin(1f, 0f) else TransformOrigin(0.5f, 0f))
                 .background(colors.modalPanel, PANEL_SHAPE)
-                .pointerInput(Unit) { detectTapGestures { } }
+                .swallowTaps()
                 // After background/tap so both animate with the panel height as rows appear/disappear.
                 .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),

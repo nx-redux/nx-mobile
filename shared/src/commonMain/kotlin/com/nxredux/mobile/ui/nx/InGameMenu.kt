@@ -296,7 +296,7 @@ private fun InGameMenuContent(
         Modifier
             .fillMaxSize()
             .background(if (opaque) LocalNxColors.current.background else LocalNxColors.current.scrimMenuWash)
-            .pointerInput(Unit) { detectTapGestures { /* swallow */ } }
+            .swallowTaps()
             // The wash covers the camera cutout; the cutout above and below pads the content, the side one is in the
             // page inset ([nxPageInset]).
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Vertical)),
@@ -802,7 +802,7 @@ private fun AdjustContent(
         Column(
             Modifier.fillMaxWidth()
                 .background(LocalNxColors.current.scrimAdjust)
-                .pointerInput(Unit) { detectTapGestures { /* swallow */ } },
+                .swallowTaps(),
         ) {
             // The label on the page inset ([nxPageInset]), its pill [MenuPillPadding] outside it; the bar ends as far in.
             Box(
