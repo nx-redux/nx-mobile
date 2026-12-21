@@ -21,12 +21,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.jvm.JvmName
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -58,7 +61,7 @@ internal fun nxPillRowTop(position: Float, firstIndex: Int, firstOffset: Int, pi
     (position - firstIndex) * pitch - firstOffset
 
 /**
- * The one selection pill of an [NxList] or List Home's list ([MainListBody]), drawn behind the rows. It glides between
+ * The one selection pill of a pill list ([NxPillLazyList]; the widget picker's app rows), drawn behind the rows. It glides between
  * rows in row space (a fractional row index), so a list scrolling under it keeps it on its row, and stretches from the
  * old row's measured pill size to the new one's. Rows report their pill-content size into [sizes] by index.
  */
@@ -152,9 +155,49 @@ internal fun Modifier.nxPillGlide(
     clipToBounds().drawBehind {
         val size = glide.size() ?: return@drawBehind
         fun rowTop(position: Float) = topPad + nxPillRowTop(position, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, pitch)
-        val top = rowTop(glide.position) + (pitch - size.height) / 2f
-        val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
-        val radius = minOf(size.width, size.height) / 2f
         val rowsEnd = rows?.let { rowTop(it.toFloat()) } ?: this.size.height
-        clipRect(bottom = rowsEnd.coerceIn(0f, this.size.height)) { drawRoundRect(color, Offset(left, top), size, CornerRadius(radius)) }
+        clipRect(bottom = rowsEnd.coerceIn(0f, this.size.height)) { drawPill(size, rowTop(glide.position), pitch, color, start) }
     }
+
+/**
+ * [nxPillGlide] behind a list whose rows are not evenly spaced (another item lies between two of them): [rowTop] gives
+ * the top of a (possibly fractional) row ([nxPillTopAmong]; null: nothing of it on screen). [cut]: the band, top to
+ * bottom, of the item between the rows, where the pill is not drawn, so it passes that item unseen.
+ */
+internal fun Modifier.nxPillGlide(
+    glide: NxPillGlide, pitch: Int, color: Color, start: Float, cut: () -> ClosedFloatingPointRange<Float>?, rowTop: (Float) -> Float?,
+): Modifier =
+    clipToBounds().drawBehind {
+        val size = glide.size() ?: return@drawBehind
+        val top = rowTop(glide.position) ?: return@drawBehind
+        val band = cut()
+        if (band == null) drawPill(size, top, pitch, color, start)
+        else clipRect(top = band.start, bottom = band.endInclusive, clipOp = ClipOp.Difference) { drawPill(size, top, pitch, color, start) }
+    }
+
+/** The pill, [size] large: a capsule [start] px in from the start edge, centred in the [pitch]-px row whose top is [rowTop]. */
+private fun DrawScope.drawPill(size: Size, rowTop: Float, pitch: Int, color: Color, start: Float) {
+    val top = rowTop + (pitch - size.height) / 2f
+    val left = if (layoutDirection == LayoutDirection.Rtl) this.size.width - size.width - start else start
+    val radius = minOf(size.width, size.height) / 2f
+    drawRoundRect(color, Offset(left, top), size, CornerRadius(radius))
+}
+
+/**
+ * The top of (possibly fractional) row [position] among rows that are not evenly spaced: between the tops of the rows
+ * either side of it ([topOf]: a row's top while it is laid out, else null), a row that is not laid out taken as [pitch]
+ * px from the one that is. Null: neither is on screen.
+ */
+internal fun nxPillTopAmong(position: Float, pitch: Int, topOf: (Int) -> Float?): Float? {
+    val row = floor(position).toInt()
+    val part = position - row
+    val a = topOf(row)
+    if (part == 0f) return a
+    val b = topOf(row + 1)
+    return when {
+        a != null && b != null -> a + (b - a) * part
+        a != null -> a + part * pitch
+        b != null -> b - (1 - part) * pitch
+        else -> null
+    }
+}
