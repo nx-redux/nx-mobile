@@ -62,8 +62,8 @@ class ArtOptionStoreTest {
         assertEquals(listOf(a, b, c), g.options)
         assertEquals(ALL, g.complete)
         assertEquals(mapOf(ArtSlot.SCREENSHOT to a.key), g.picks)
-        assertTrue(s.picked("g", ArtSlot.SCREENSHOT))
-        assertFalse(s.picked("g", ArtSlot.BOX_2D))
+        assertTrue(ArtSlot.SCREENSHOT in s.pickedSlots("g"))
+        assertFalse(ArtSlot.BOX_2D in s.pickedSlots("g"))
         s.record("h", listOf(c), NONE)
         assertEquals(mapOf("g" to setOf(ArtSlot.SCREENSHOT)), s.picks())
     }
@@ -91,7 +91,7 @@ class ArtOptionStoreTest {
         s.setPick("g", ArtSlot.BOX_2D, old.key)
         val fresh = ArtOptionStore(h)   // read back from the saved file
         assertEquals(emptySet<ArtSlot>(), fresh.pickedSlots("g"))
-        assertFalse(fresh.picked("g", ArtSlot.BOX_2D))
+        assertFalse(ArtSlot.BOX_2D in fresh.pickedSlots("g"))
         assertTrue(fresh.picks().isEmpty())
     }
 
@@ -130,7 +130,7 @@ class ArtOptionStoreTest {
         assertEquals(emptySet<ArtSlot>(), s.pickedSlots("other"))
         s.setPick("g", ArtSlot.HERO, "k3")   // the hero is its own file slot, not the screenshot's
         assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.HERO), s.pickedSlots("g"))
-        assertTrue(s.picked("g", ArtSlot.HERO))
+        assertTrue(ArtSlot.HERO in s.pickedSlots("g"))
     }
 
     @Test fun forget_scope_and_all() = runTest {

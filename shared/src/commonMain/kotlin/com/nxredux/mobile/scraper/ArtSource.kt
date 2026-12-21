@@ -50,17 +50,15 @@ class PacedGet(
 ) {
     /**
      * The body of a 200 (null when it carries none), null for any other answer. [stop]: the source's own statuses that
-     * stop it at once, as their note (null = not a stop); [busyNote]: the note of a second 429 / 5xx by its status;
-     * [before]: run ahead of every try.
+     * stop it at once, as their note (null = not a stop); [busyNote]: the note of a second 429 / 5xx by its status.
      */
     suspend fun get(
         url: String, headers: Map<String, String> = emptyMap(), busyNote: (Int) -> String,
-        stop: (Int) -> String? = { null }, before: suspend () -> Unit = {},
+        stop: (Int) -> String? = { null },
     ): ByteArray? {
         var failures = 0
         var busy = false
         while (true) {
-            before()
             val r = pacer.paced { http.get(url, headers) }
             when {
                 r.status == -1 -> { if (failures == tries - 1) throw JobPause(ScrapeEngine.NO_CONNECTION); sleep(backoff[failures++]) }

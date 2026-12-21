@@ -16,7 +16,4 @@ object MapTxt {
         if (key.isEmpty() || name.isEmpty() || listOf(key, name).any { '\t' in it || '\n' in it || '\r' in it }) return text ?: ""
         return render(parse(text ?: "") + (key to name))
     }
-
-    /** [text] without [key]; unchanged when absent. */
-    fun without(text: String?, key: String): String = render(parse(text ?: "") - key)
 }

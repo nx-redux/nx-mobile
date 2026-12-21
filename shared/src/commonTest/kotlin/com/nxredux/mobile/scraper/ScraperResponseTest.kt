@@ -7,6 +7,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ScraperResponseTest {
+    /** The media a write tries first per slot. */
+    private fun best(medias: List<SsMedia>) = ScraperMedia.alternates(medias).mapValues { it.value.first() }
+
     @Test fun parsesMedias() {
         val g = assertIs<GameLookup.Found>(ScraperResponse.parseGame(200, ScraperFixtures.GAME_FOUND))
         assertEquals(7, g.medias.size); assertEquals(SsMedia("ss", "eu", "https://m/ss-eu.png"), g.medias[2])
@@ -36,7 +39,7 @@ class ScraperResponseTest {
     }
     @Test fun ranksBox3dThenBox2dSeparately() {
         val medias = (ScraperResponse.parseGame(200, ScraperFixtures.GAME_FOUND) as GameLookup.Found).medias
-        val c = ScraperMedia.choose(medias)
+        val c = best(medias)
         assertEquals("https://m/box3d-wor.png", c[ArtSlot.BOX_3D]?.url)
         assertEquals("https://m/box2d-us.png", c[ArtSlot.BOX_2D]?.url)
         assertEquals("https://m/ss-eu.png", c[ArtSlot.SCREENSHOT]?.url)   // ss in any region beats sstitle
@@ -45,7 +48,7 @@ class ScraperResponseTest {
         assertTrue(ScraperMedia.rank(medias, ArtSlot.HERO).isEmpty())
     }
     @Test fun screenshotIsSsOnly() {
-        val c = ScraperMedia.choose(listOf(SsMedia("sstitle", "us", "t"), SsMedia("box-2D", "us", "b")))
+        val c = best(listOf(SsMedia("sstitle", "us", "t"), SsMedia("box-2D", "us", "b")))
         assertNull(c[ArtSlot.SCREENSHOT])
         assertEquals("b", c[ArtSlot.BOX_2D]?.url)
         assertNull(ScraperMedia.screenshotOnly(listOf(SsMedia("sstitle", "us", "t"))))
@@ -53,9 +56,9 @@ class ScraperResponseTest {
     @Test fun wheelHdBeforeWheelThenRegion() {
         // As NX Redux's `scraper_api.c`: wheel-hd, then wheel; within each type us, wor, eu, the rest.
         val m = listOf(SsMedia("wheel", "us", "w-us"), SsMedia("wheel-hd", "jp", "hd-jp"), SsMedia("wheel-hd", "eu", "hd-eu"), SsMedia("wheel", "wor", "w-wor"))
-        assertEquals("hd-eu", ScraperMedia.choose(m)[ArtSlot.WHEEL]?.url)
+        assertEquals("hd-eu", best(m)[ArtSlot.WHEEL]?.url)
         assertEquals(listOf("hd-eu", "hd-jp", "w-us", "w-wor"), ScraperMedia.rank(m, ArtSlot.WHEEL).map { it.url })
-        assertEquals("w-us", ScraperMedia.choose(listOf(SsMedia("wheel", "jp", "w-jp"), SsMedia("wheel", "us", "w-us")))[ArtSlot.WHEEL]?.url)
+        assertEquals("w-us", best(listOf(SsMedia("wheel", "jp", "w-jp"), SsMedia("wheel", "us", "w-us")))[ArtSlot.WHEEL]?.url)
         // Every media of each type, ranked: a failed wheel-hd download falls back to the next, the plain wheel after them.
         assertEquals(listOf("hd-eu", "hd-jp", "w-us", "w-wor"), ScraperMedia.alternates(m)[ArtSlot.WHEEL]?.map { it.url })
         assertEquals(listOf("w-us", "w-wor"), ScraperMedia.alternates(m.filter { it.type == "wheel" })[ArtSlot.WHEEL]?.map { it.url })
@@ -63,9 +66,9 @@ class ScraperResponseTest {
     }
     @Test fun regionOrderWithinAType() {
         val m = listOf(SsMedia("ss", "jp", "jp"), SsMedia("ss", "eu", "eu"), SsMedia("ss", "wor", "wor"), SsMedia("ss", null, "none"), SsMedia("ss", "us", "us"))
-        assertEquals("us", ScraperMedia.choose(m)[ArtSlot.SCREENSHOT]?.url)
+        assertEquals("us", best(m)[ArtSlot.SCREENSHOT]?.url)
         assertEquals(listOf("us", "wor", "eu", "jp", "none"), ScraperMedia.rank(m, ArtSlot.SCREENSHOT).map { it.url })   // then API order
-        assertEquals("jp", ScraperMedia.choose(listOf(SsMedia("ss", "jp", "jp")))[ArtSlot.SCREENSHOT]?.url)
+        assertEquals("jp", best(listOf(SsMedia("ss", "jp", "jp")))[ArtSlot.SCREENSHOT]?.url)
     }
     @Test fun jsonNullIsAbsent() {
         val body = """{"response":{"jeu":{"medias":[
@@ -75,9 +78,9 @@ class ScraperResponseTest {
         ]}}}"""
         val g = assertIs<GameLookup.Found>(ScraperResponse.parseGame(200, body))
         assertEquals(listOf(SsMedia("ss", null, "https://m/ss-ok.png")), g.medias)
-        assertEquals("https://m/ss-ok.png", ScraperMedia.choose(g.medias)[ArtSlot.SCREENSHOT]?.url)
+        assertEquals("https://m/ss-ok.png", best(g.medias)[ArtSlot.SCREENSHOT]?.url)
     }
-    @Test fun nothingUseful() = assertTrue(ScraperMedia.choose(listOf(SsMedia("fanart", null, "x"))).isEmpty())
+    @Test fun nothingUseful() = assertTrue(best(listOf(SsMedia("fanart", null, "x"))).isEmpty())
     @Test fun alternates_keeps_every_screenshot_region() {
         val m = listOf(SsMedia("ss", "eu", "ss-eu"), SsMedia("ss", "us", "ss-us"), SsMedia("ss", "jp", "ss-jp"), SsMedia("box-2D", "us", "box-us"))
         val alt = ScraperMedia.alternates(m)
@@ -94,7 +97,7 @@ class ScraperResponseTest {
     @Test fun mixIsMixrbv2ThenMixrbv1() {
         val m = listOf(SsMedia("mixrbv1", "wor", "u1"), SsMedia("mixrbv2", "eu", "u2"))
         assertEquals(listOf("u2", "u1"), ScraperMedia.rank(m, ArtSlot.MIX).map { it.url })
-        assertEquals("u2", ScraperMedia.choose(m)[ArtSlot.MIX]!!.url)
+        assertEquals("u2", best(m)[ArtSlot.MIX]!!.url)
     }
 
     private fun info(jeu: String): SsGameInfo? {

@@ -44,12 +44,9 @@ class ArcadeSetsTest {
     @Test fun malformed_lines_are_skipped() {
         val t = ArcadeSets.parse("\n just text\nok\tOK\t\t\t\n\ttitle-without-name\t\t\t\n")
         assertEquals("OK", t.title("ok"))
-        assertFalse(t.isEmpty)
     }
     @Test fun empty_table_knows_nothing() {
-        assertTrue(ArcadeSets.EMPTY.isEmpty)
         assertNull(ArcadeSets.EMPTY.title("mslug"))
         assertEquals(emptyList(), ArcadeSets.EMPTY.chain("mslug"))
-        assertTrue(ArcadeSets.parse("").isEmpty)
     }
 }

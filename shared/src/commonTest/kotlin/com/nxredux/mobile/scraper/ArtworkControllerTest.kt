@@ -1692,7 +1692,7 @@ class ArtworkControllerTest {
         assertEquals(calls, rig.http.calls.size)
         assertEquals(applied, rig.host.applied.size)
         assertEquals(current.key, ArtOptionStore(rig.host).get(tetris.gamePath)?.picks?.get(ArtSlot.SCREENSHOT))
-        assertTrue(ArtOptionStore(rig.host).picked(tetris.gamePath, ArtSlot.SCREENSHOT))
+        assertTrue(ArtSlot.SCREENSHOT in ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
         // Replace existing leaves the picked screenshot, though the source now gives another picture.
         rig.http.set("https://o/", HttpResult(200, landBytes))
         rig.controller.fetchAll(replaceExisting = true)

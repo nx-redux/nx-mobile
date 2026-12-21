@@ -8,8 +8,6 @@ package com.nxredux.mobile.library
 class ArcadeSets private constructor(private val rows: Map<String, Row>) {
     private class Row(val title: String, val cloneof: String, val romof: String, val bios: Boolean)
 
-    val isEmpty: Boolean get() = rows.isEmpty()
-
     fun title(name: String): String? = rows[name.lowercase()]?.title?.takeIf { it.isNotEmpty() }
 
     fun isBios(name: String): Boolean = rows[name.lowercase()]?.bios == true
