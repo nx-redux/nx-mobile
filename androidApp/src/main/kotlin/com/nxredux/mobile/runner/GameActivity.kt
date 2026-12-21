@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -1060,7 +1060,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal fun resumeAfterMenu() {
         // the menu can close under the Adjust buttons editor (the second screen's panel, netplay, a state load): it goes
         // with it, unsaved, so the game never plays on under it and a menu opened again is not drawn beneath it
-        closeSkinEdit()
+        skinEdit.closeSkinEdit()
         syncKeepScreenOn()
         syncDsMenuCap()
         if (focusPaused) { syncMotionSensors(); shortcuts.pushMicSource(); return }   // another app has the focus: focusResume plays on later
@@ -1926,7 +1926,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     // The in-game menu's view, input and layout, owned by [menu].
     override val menuView: ComposeView? get() = menu.menuView
     override fun menuLayoutParams(orientation: Int, overPanel: Boolean, glass: Boolean): FrameLayout.LayoutParams = menu.menuLayoutParams(orientation, overPanel, glass)
-    internal fun backPressed() = if (skinEditView != null) skinEditBack() else menu.backPressed()
+    internal fun backPressed() = if (skinEdit.shown) skinEdit.skinEditBack() else menu.backPressed()
 
     override val padShortcuts: Map<TouchSlot, TouchShortcut> get() = shortcuts.padShortcuts
 
@@ -1975,76 +1975,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    /** The Adjust buttons editor over the paused game ([adjustButtons]) and its state; null while it isn't up. */
-    private var skinEditView: ComposeView? = null
-    private var skinEditState: SkinEditorState? = null
-
-    /**
-     * The menu's Adjust buttons: the paused frame grabbed, then the skin layout editor for the layout being played over
-     * everything, the menu hidden under it. The game stays paused; Save and Cancel both come back to the menu as it was.
-     */
-    internal fun adjustButtons() {
-        if (!menuOpen || quitting || skinEditView != null) return
-        val edit = padLayout.skinEdit() ?: run { toast("No button layout fits this screen"); return }
-        saves.captureThumbnail(fullSize = true) { frame -> showSkinEdit(edit, frame) }
-    }
-
-    /** The editor for [edit], [frame] behind it (black without one); only over the open menu (it closes with it). */
-    private fun showSkinEdit(edit: PadLayoutController.SkinEdit, frame: Bitmap?) {
-        if (!menuOpen || quitting || skinEditView != null) { frame?.recycle(); return }
-        val root = findViewById<FrameLayout>(R.id.root)
-        // the layout drawn now: the bare buttons are the overlay's, edited apart from the skin's
-        val state = SkinLayoutEdit.state(settings, edit.consoleId, edit.placement, edit.w, edit.h, overlay = edit.bare, minTouchPx = resources.displayMetrics.density * MIN_TOUCH_DP, useStick = edit.useStick)
-        val colors = nxColorsFor(settings.accent, settings.secondaryAccent)
-        val title = CoreRegistry.consoles.firstOrNull { it.id == edit.consoleId }?.displayName ?: "Adjust buttons"
-        val picture = edit.picture.asImageBitmap()
-        val parts = edit.parts?.asImageBitmap()
-        val backdrop = frame?.asImageBitmap()
-        menu.menuRouter.releaseAll()
-        val view = ComposeView(this).apply {
-            setContent {
-                NxTheme(colors = colors) {
-                    BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-                        // a new window size (a turn, a fold) is another layout: the edit ends unsaved
-                        if (constraints.maxWidth != edit.w || constraints.maxHeight != edit.h) {
-                            androidx.compose.runtime.LaunchedEffect(Unit) { closeSkinEdit() }
-                            return@BoxWithConstraints
-                        }
-                        SkinLayoutEditor(
-                            state, picture, parts, edit.bare, backdrop, title,
-                            onSave = { saved ->
-                                SkinLayoutEdit.save(settings, edit.consoleId, edit.placement.spec.id, saved)
-                                closeSkinEdit()
-                                relayoutPad()
-                            },
-                            onClose = ::closeSkinEdit,
-                        )
-                    }
-                }
-            }
-        }
-        skinEditView = view
-        skinEditState = state
-        menu.menuView?.visibility = View.INVISIBLE
-        // last: over the game, the pad, the menu and the notifications
-        root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-    }
-
-    /** The editor goes (saved or not) and the menu shows again as it was (none when the menu closed: [resumeAfterMenu]). */
-    private fun closeSkinEdit() {
-        val view = skinEditView ?: return
-        skinEditView = null
-        skinEditState = null
-        val root = findViewById<FrameLayout>(R.id.root)
-        root.post { root.removeView(view) }   // not from inside its own touch or composition
-        menu.menuView?.visibility = View.VISIBLE
-    }
-
-    /** Back or B over the editor: while "Discard changes?" shows they keep editing; else a cancel (asking first when changed). */
-    private fun skinEditBack() {
-        val e = skinEditState ?: return closeSkinEdit()
-        if (e.confirmDiscard) e.keepEditing() else if (e.requestCancel()) closeSkinEdit()
-    }
+    internal val skinEdit = SkinEditOverlay(this, padLayout, menu, saves)
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
 
@@ -2103,8 +2034,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         val code = event.keyCode
         // The Adjust buttons editor is touch-driven: Back / B leave it, every other key waits (the menu under it and the
         // paused game get none).
-        if (skinEditView != null) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B)) skinEditBack()
+        if (skinEdit.shown) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B)) skinEdit.skinEditBack()
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -2120,7 +2051,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         kidsInputSeen()
         care.input()
-        return skinEditView != null || super.dispatchGenericMotionEvent(event)
+        return skinEdit.shown || super.dispatchGenericMotionEvent(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent?): Boolean = input.onGenericMotionEvent(event)

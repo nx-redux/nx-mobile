@@ -528,7 +528,7 @@ internal class InGameMenuController(
             is MenuEffect.SetSpeed -> { host.speed.setToggle(effect.ff, effect.rewind); closeMenu() }
             is MenuEffect.SetMicButton -> { host.shortcuts.setMicButton(effect.shown); closeMenu() }
             MenuEffect.ResetGame -> { host.resetGame(); closeMenu() }
-            MenuEffect.AdjustButtons -> host.adjustButtons()
+            MenuEffect.AdjustButtons -> host.skinEdit.adjustButtons()
             MenuEffect.UseTopScreen -> { dual.useTakenScreen(); closeMenu() }
             is MenuEffect.SetPlayer -> input.slots?.let { s ->
                 val benchedBefore = s.outOfPlay
