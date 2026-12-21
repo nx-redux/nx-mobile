@@ -390,35 +390,60 @@ private val PickerTapRoom = 6.dp
 private val SwitchWidth = 44.dp
 private val SwitchHeight = 24.dp
 
+/** Where a segmented button stands ([NxSegments]). */
+internal enum class NxSegmentsLook {
+    /** A settings row's control: an outlined track as wide as its words, the pick on the accent pill. */
+    ROW,
+    /**
+     * In a modal or a drawer, where the accent is kept for the main action and the ink marks a pick: a raised track
+     * ([NxColors.modalCard]) across the width given, its choices equal shares, the pick on an [NxColors.inkFaint] pill.
+     */
+    MODAL,
+}
+
 /**
- * A segmented button: its choices in an outlined track, the [selected] one on the accent pill, which glides to a new
- * choice; a tap picks one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row
- * arriving in its place shows its value at once, with no glide.
+ * A segmented button: its choices in a track, the [selected] one on a pill that glides to a new choice; a tap picks
+ * one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row arriving in its
+ * place shows its value at once, with no glide. [size]: a row's value size (its words a step under it), or in a modal
+ * its words' own.
  */
 @Composable
-internal fun NxSegments(choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, id: Any? = null, onPick: ((Int) -> Unit)?) {
+internal fun NxSegments(
+    choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, id: Any? = null,
+    modifier: Modifier = Modifier, look: NxSegmentsLook = NxSegmentsLook.ROW, onPick: ((Int) -> Unit)?,
+) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
+    val modal = look == NxSegmentsLook.MODAL
     // The segments' places outlive the glide: another row with the same choices is not laid out again.
     val spans = remember { mutableStateMapOf<Int, SegmentSpan>() }
     val glide = remember(id, choices) { SegmentGlide(selected, spans) }
     LaunchedEffect(glide, selected) { glide.moveTo(selected) }
-    val accent = colors.accent
+    val pillInk = if (modal) colors.inkFaint else colors.accent
     Row(
-        Modifier.clip(shape).border(1.dp, colors.inkRing, shape).padding(2.dp)
+        modifier.clip(shape).then(if (modal) Modifier.background(colors.modalCard) else Modifier.border(1.dp, colors.inkRing, shape))
+            .padding(if (modal) 4.dp else 2.dp)
             // One pill behind the segments, so it can sit between two of them.
             .drawBehind {
                 val pill = glide.pill() ?: return@drawBehind
-                drawRoundRect(accent, Offset(pill.left, 0f), Size(pill.width, this.size.height), CornerRadius(this.size.height / 2f))
+                drawRoundRect(pillInk, Offset(pill.left, 0f), Size(pill.width, this.size.height), CornerRadius(this.size.height / 2f))
             },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         choices.forEachIndexed { i, label ->
+            val lit = i == glide.lit
             Box(
-                Modifier.onPlaced { glide.place(i, it.positionInParent().x, it.size.width.toFloat()) }.clip(shape)
-                    .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress).padding(horizontal = 10.dp, vertical = 5.dp),
+                (if (modal) Modifier.weight(1f).heightIn(min = NxModalControlHeight - 8.dp) else Modifier)
+                    .onPlaced { glide.place(i, it.positionInParent().x, it.size.width.toFloat()) }.clip(shape)
+                    .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress)
+                    .then(if (modal) Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 10.dp, vertical = 5.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                NxValueText(label, size * 0.9f, if (i == glide.lit) colors.onAccent else colors.listText)
+                if (modal) Text(
+                    label, color = if (lit) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
+                    fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                else NxValueText(label, size * 0.9f, if (lit) colors.onAccent else colors.listText)
             }
         }
     }

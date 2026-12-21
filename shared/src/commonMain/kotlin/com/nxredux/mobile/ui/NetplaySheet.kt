@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,9 +41,10 @@ import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxModalActionRow
-import com.nxredux.mobile.ui.nx.NxModalControlHeight
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxRow
+import com.nxredux.mobile.ui.nx.NxSegments
+import com.nxredux.mobile.ui.nx.NxSegmentsLook
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
@@ -257,39 +254,16 @@ private fun ColumnScope.NetplayDrawerBody(
 private fun sheetScrollWord(scroll: StepScroll, steps: Flow<Int>?): List<String> =
     if (steps != null && LocalFooterMode.current == FooterMode.HINTS && scroll.canScroll) listOf(NX_SCROLL_HINT.label) else emptyList()
 
-/** A tab track's corners, and its plate's inside the track's 4 dp. */
-private val SheetTrackCorner = 12.dp
-private val SheetPlateCorner = 8.dp
-
 /**
- * One choice of a few, as a segmented control under its [caption]: a raised track ([modalCard] over the drawer's
- * [modalPanel]), the picked one ([picked]) highlighted in [inkFaint]. [ring]: the pad is on it (LEFT / RIGHT move).
+ * One choice of a few, as a segmented control under its [caption] ([NxSegments] in its modal look: a raised track, the
+ * picked one ([picked]) on the ink's pill). [ring]: the pad is on it (LEFT / RIGHT move).
  */
 @Composable
 private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: Boolean, onPick: (Int) -> Unit) {
     val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val plate = RoundedCornerShape(SheetPlateCorner)
-    Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = font, fontSize = nxModalSmall())
+    Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall())
     Spacer(Modifier.height(4.dp))
-    Row(
-        Modifier.fillMaxWidth().nxPadRing(ring, SheetTrackCorner).background(colors.modalCard, RoundedCornerShape(SheetTrackCorner)).padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        labels.forEachIndexed { i, label ->
-            val on = i == picked
-            Box(
-                Modifier.weight(1f).heightIn(min = NxModalControlHeight - 8.dp).clip(plate)
-                    .then(if (on) Modifier.background(colors.inkFaint, plate) else Modifier).clickable { onPick(i) }.padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, color = if (on) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = nxModalButton(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    NxSegments(labels, picked, nxModalButton(), id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
 }
 
 /** A line about the pick above it, in its own faint box. */
