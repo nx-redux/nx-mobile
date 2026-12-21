@@ -34,6 +34,11 @@ import com.nxredux.mobile.shortcuts.Shortcuts
  *
  * The host builds a new model each time the menu opens and calls [setFrontend] and [setShaders] right away;
  * [MenuEffect.Close] does not reset the stack.
+ *
+ * The model holds the page stack and takes the keys and the touches. What the pages show is held by its parts, each
+ * reached through the functions at the end of this class: the session and its root page ([InGameMenuSession]), the app's
+ * settings and shaders ([InGameMenuSettings]), the core's options ([InGameMenuCoreOptions]), Shortcuts, Turbo and Button
+ * Mapping ([InGameMenuBindings]) and the game panel ([InGameMenuPanel]).
  */
 class InGameMenuModel(private val gameTitle: String, private val slotCount: Int, initialSlot: Int = 0) {
 

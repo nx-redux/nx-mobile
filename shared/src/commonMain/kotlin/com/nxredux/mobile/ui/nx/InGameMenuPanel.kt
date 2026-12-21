@@ -200,7 +200,7 @@ internal class InGameMenuPanel(private val menu: MenuCore, private val gameTitle
         GamePanelEvent.Reset -> { if (!menu.sessionLocked) menu.askReset(); null }
     }
 
-    /** The menu's tab row is up and live: the root on top with the panel ([panelBeside]); see [menuTabsShown]. */
+    /** The menu's tab row is up and live: the root on top with the panel ([InGameMenuModel.panelBeside]); see [menuTabsShown]. */
     fun tabsShown(): Boolean = menu.panelBeside && state.stack.size == 1 && state.page.kind == PageKind.Root
 
     /** Another tab than Menu is shown: it takes the whole width, the words hidden. */

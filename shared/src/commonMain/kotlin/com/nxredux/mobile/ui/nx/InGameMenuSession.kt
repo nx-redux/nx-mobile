@@ -19,26 +19,29 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
     /** The core's disc count and current disc (0-based), from [setDiscs]; the Disc row shows when [discCount] > 1. */
     private var discCount = 0
     private var discIndex = 0
-    /** From [setSecondScreen]: an app holds the second display, so Use top screen shows on the root. */
+    /** From [InGameMenuModel.setSecondScreen]: an app holds the second display, so Use top screen shows on the root. */
     var screenTaken = false
     /** The Reset dialog up was opened with the menu for it ([openResetDialog]): Cancel and B resume the game. */
     var resetClosesOnCancel = false
 
     /**
      * Settings → Emulation → Save on quit: off, leaving writes no hidden save state, so the root's Quit is the plain
-     * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then [refresh].
+     * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then
+     * [InGameMenuModel.refresh].
      */
     var saveOnQuit: Boolean = true
 
     /**
      * The core can save states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]): without, the root has no Save /
-     * Load and its Quit is the plain [MenuAction.QUIT_ONLY], as no resume point is written. Set before the menu shows, then [refresh].
+     * Load and its Quit is the plain [MenuAction.QUIT_ONLY], as no resume point is written. Set before the menu shows, then
+     * [InGameMenuModel.refresh].
      */
     var saveStates: Boolean = true
 
     /**
      * netplay: a Wi-Fi netplay session is running, so the root page is only "Leave netplay?" (Continue / Leave): states,
-     * options, cheats and the rest would desync the other device. Set before the menu shows, then [refresh].
+     * options, cheats and the rest would desync the other device. Set before the menu shows, then
+     * [InGameMenuModel.refresh].
      */
     var netplay: Boolean = false
 
@@ -54,7 +57,7 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
 
     /**
      * netplay: the session is a link one (GB/GBC/GBA, each player on their own save): Leave ends the link and the game
-     * plays on as a local one, which the root's footer says. Set with [netplay], then [refresh].
+     * plays on as a local one, which the root's footer says. Set with [netplay], then [InGameMenuModel.refresh].
      */
     var netplayLink: Boolean = false
 
@@ -139,7 +142,8 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
     /**
      * netplay: the session ended. [local] (a link session, [com.nxredux.mobile.netplay.NetplaySession.endsAsLocalGame]):
      * the game is a normal local one from now on, so the full root and the panel beside it; otherwise the plain
-     * Continue / Quit ([netplayEnded]), or Quit alone with [quitOnly] ([netplayQuitOnly]). The host sets [cheatsAvailable] first.
+     * Continue / Quit ([netplayEnded]), or Quit alone with [quitOnly] ([netplayQuitOnly]). The host sets
+     * [InGameMenuModel.cheatsAvailable] first.
      */
     fun endNetplay(local: Boolean, quitOnly: Boolean) {
         if (!netplay) return

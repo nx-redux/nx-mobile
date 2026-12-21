@@ -100,7 +100,7 @@ internal class InGameMenuSettings(private val menu: MenuCore) {
     private var nds3dSoftware = false            // the core renders in software: the 3D Resolution rows take no effect
     private var localWirelessNow: String? = null
 
-    /** From [setSecondScreen]: a second display is connected. */
+    /** From [InGameMenuModel.setSecondScreen]: a second display is connected. */
     var secondConnected = false
 
     private var shaders: Map<String, String> = ShaderOptions.fromConfig(emptyMap())

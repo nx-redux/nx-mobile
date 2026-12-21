@@ -5,7 +5,10 @@ import com.nxredux.mobile.options.CoreOptionFilter
 import com.nxredux.mobile.ui.nx.InGameMenuModel.Companion.CORE_OPTIONS_INTRO
 import com.nxredux.mobile.ui.nx.InGameMenuModel.Companion.NO_LIVE_OPTIONS
 
-/** The in-game menu's Emulator page and its categories ([InGameMenuModel] owns it): the core's own options, as the host reads them. */
+/**
+ * The in-game menu's Emulator page and its categories ([InGameMenuModel] owns it): the core's own options, as the host
+ * reads them.
+ */
 internal class InGameMenuCoreOptions(private val menu: MenuCore) {
 
     private val state: MenuState get() = menu.state
