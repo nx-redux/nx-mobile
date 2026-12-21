@@ -1,12 +1,19 @@
 package com.nxredux.mobile.ui.nx
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * A step scroll's running target ([stepScrollTarget]): presses add up, and the target stays within the scroll; the
  * Scroll hint ([scrollHintTarget]) steps down from the same target, and back to the top at the end.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class StepScrollTest {
     @Test fun presses_add_up_from_the_running_target() {
         var t = stepScrollTarget(0, 1, 72f, 1000)
@@ -31,5 +38,26 @@ class StepScrollTest {
     @Test fun the_scroll_hint_wraps_to_the_top_at_the_end() {
         assertEquals(0, scrollHintTarget(1000, 72f, 1000))
         assertEquals(0, scrollHintTarget(0, 72f, 0))
+    }
+
+    // The hint is there only while the text scrolls; the bar's pad order then puts the d-pad before B and A.
+    @Test fun the_scroll_hint_leads_the_hints_only_while_the_text_scrolls() {
+        val back = listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"))
+        assertEquals(back, back.withScrollHint(false))
+        assertEquals(listOf("Scroll", "Back", "Open"), visibleBarHints(back.withScrollHint(true)).map { it.label })
+        assertEquals(NxButton.DOWN, back.withScrollHint(true).first().button)
+    }
+
+    @Test fun up_and_down_are_steps_and_every_other_button_is_left_to_the_caller() = runTest {
+        val presses = ScrollPresses()
+        val seen = ArrayList<Int>()
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { presses.steps.collect { seen += it } }
+        assertTrue(presses.press(NxButton.DOWN))
+        assertTrue(presses.press(NxButton.DOWN))
+        assertTrue(presses.press(NxButton.UP))
+        assertFalse(presses.press(NxButton.A))
+        assertFalse(presses.press(NxButton.LEFT))
+        assertEquals(listOf(1, 1, -1), seen)
+        job.cancel()
     }
 }

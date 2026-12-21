@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +50,7 @@ import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.nxListLabelSize
+import com.nxredux.mobile.ui.nx.nxStepScroll
 import com.nxredux.mobile.ui.nx.rememberStepScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -77,9 +77,6 @@ private val PANEL_EDGE = SLIDE_PANEL_EDGE
 
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
 private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
-
-/** How far one press scrolls the Details tab: three synopsis lines. */
-private val PANEL_SCROLL_STEP = 60.dp
 
 /** The synopsis' size and line height on the Details tab. */
 private val SYNOPSIS_SIZE = 14.sp
@@ -190,9 +187,8 @@ internal fun DrawerShoulderHints(room: androidx.compose.ui.unit.Dp) {
 private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScroll>) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val step = with(LocalDensity.current) { PANEL_SCROLL_STEP.toPx() }
     val steps = remember(scroll) { scroll.map { if (it == PanelScroll.UP) -1 else 1 } }
-    val text = rememberStepScroll(step, steps = steps).state
+    val text = rememberStepScroll(steps = steps)
     var failed by remember { mutableStateOf(emptySet<String>()) }
     val banner = detailsBanner(art, failed)
     val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo) } }
@@ -205,7 +201,7 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
         }
     }
     Column(
-        Modifier.fillMaxSize().nxScrollFade(text).verticalScroll(text)
+        Modifier.fillMaxSize().nxStepScroll(text)
             .padding(start = PANEL_GUTTER, end = PANEL_GUTTER, top = 8.dp, bottom = 8.dp),
     ) {
         if (banner != null) {

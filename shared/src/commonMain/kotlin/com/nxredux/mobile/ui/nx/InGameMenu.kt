@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -760,9 +759,8 @@ private fun Modifier.slotSwipe(onChange: (Int) -> Unit): Modifier {
 private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
     val dismiss by rememberUpdatedState(onDismiss)
-    val stepPx = with(LocalDensity.current) { MessageScrollStep.toPx() }
     // Controller UP/DOWN (the model counts them in scrollSeq): one step per press.
-    val scroll = rememberStepScroll(stepPx, page.scrollSeq, page.scrollDir).state
+    val scroll = rememberStepScroll(page.scrollSeq, page.scrollDir)
     // Message pages have no rows, so a tap anywhere on the message dismisses it (touch equivalent of B).
     Box(
         modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = nxListInset()),   // on the page inset
@@ -777,7 +775,7 @@ private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifie
             lineHeight = NxTextSizes.menuMessageLine,
             textAlign = TextAlign.Center,
             // No line cap: an option's full description can outgrow the page, so it scrolls (centred when it fits).
-            modifier = Modifier.nxScrollFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp),
+            modifier = Modifier.nxStepScroll(scroll).padding(vertical = 8.dp),
         )
     }
 }
@@ -1009,9 +1007,6 @@ private val SlotCardPadSide = 8.dp
 private val SlotCardPadTop = 3.dp
 private val SlotCardPadBottom = 5.dp
 private val SlotDotsStrip = 18.dp   // the dot pager's row: 6 above the 9 dp selected dot, 3 below
-
-/** How far one controller UP/DOWN scrolls a message page. */
-private val MessageScrollStep = 66.dp
 
 /**
  * Screenshot preview of the chosen slot + a dot pager + the slot's label/timestamp. A sideways swipe steps the slot
