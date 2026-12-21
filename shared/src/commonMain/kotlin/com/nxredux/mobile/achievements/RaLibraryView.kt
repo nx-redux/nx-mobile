@@ -2,7 +2,7 @@ package com.nxredux.mobile.achievements
 
 import com.nxredux.mobile.library.IndexedSystem
 import com.nxredux.mobile.library.LibraryIndex
-import com.nxredux.mobile.library.listArt
+import com.nxredux.mobile.library.thumbnailArt
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
 
@@ -13,7 +13,7 @@ object RaLibraryView {
         val confirmedByHash = confirmed.entries(user).groupBy { it.m }
         val indexed = HashMap<Triple<String, String, String>, Indexed>()
         index?.systems?.forEach { s ->
-            s.games.forEach { g -> indexed[Triple(g.source, g.dir, g.file)] = Indexed(g.listArt, s.takeUnless { it.unassigned }) }
+            s.games.forEach { g -> indexed[Triple(g.source, g.dir, g.file)] = Indexed(g.thumbnailArt, s.takeUnless { it.unassigned }) }
         }
         val sessions = HashMap<Int, Set<Int>>()   // a multi-disc set's hashes share one game id and session
         val rows = store.list(RaPaths.GAMES).filter(RaPaths::isHash).mapNotNull { hash ->
