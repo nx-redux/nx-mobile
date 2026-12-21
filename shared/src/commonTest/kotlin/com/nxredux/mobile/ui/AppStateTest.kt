@@ -16419,6 +16419,21 @@ class AppStateTest {
         assertTrue(runner.launched.isEmpty())
     }
 
+    @Test fun a_top_tap_does_nothing_while_the_layout_panel_a_dialog_or_a_message_has_the_bottom() = runTest {
+        val runner = RecordingRunner()
+        val state = dualConsoleState(runner)
+        val tile = assertNotNull(state.topStats.value).shelf.first().entry
+        state.toggleLayoutMenu()
+        assertNotNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        assertNull(state.launchFromTop(tile)); advanceUntilIdle()
+        state.closeLayoutMenu()
+        state.dialogFocus.opened()
+        assertNull(state.launchFromTop(tile)); advanceUntilIdle()
+        state.dialogFocus.closed()
+        assertTrue(runner.launched.isEmpty())
+        assertNotNull(state.launchFromTop(tile)); advanceUntilIdle()
+    }
+
     // GB's BIOS read finishes after the highlight moved to GBA, ignoring the move's cancel: GBA's page must stay.
     @Test fun stats_never_paint_a_console_the_highlight_left() = runTest {
         val gate = CompletableDeferred<Unit>()
