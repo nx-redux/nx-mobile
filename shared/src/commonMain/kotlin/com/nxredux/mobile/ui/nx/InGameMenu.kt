@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,9 +177,11 @@ private class PanelUi(val state: GamePanelState, val onEvent: (GamePanelEvent) -
 
 /** The panel's current tab body in [modifier]'s box (the header and the tab row are the menu's, across its top). */
 @Composable
-private fun MenuGamePanel(panel: PanelUi, modifier: Modifier) {
+private fun MenuGamePanel(panel: PanelUi, detailScroll: StepScroll?, modifier: Modifier) {
     // The body sits on the menu's surface with the list.
-    GamePanel(panel.state, panel.onEvent, modifier, showHeader = false, opaque = false, showTabs = false)
+    CompositionLocalProvider(LocalAchievementDetailScroll provides detailScroll) {
+        GamePanel(panel.state, panel.onEvent, modifier, showHeader = false, opaque = false, showTabs = false)
+    }
 }
 
 /** The menu's tab row under the header ([menuTabsShown]): the panel's tabs, Shortcuts as Menu ([menuLabel]). */
@@ -298,6 +299,12 @@ private fun InGameMenuContent(
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
     val offMenuTab = tabsAbove && GamePanelModel.resolveTab(beside.state.tab, beside.state.tabs) != GamePanelTab.SHORTCUTS
+    // A message's scroll, held here for the hint bar's Scroll: a new message starts at its top. Controller UP/DOWN (the
+    // model counts them in scrollSeq): one step per press.
+    val messageScroll = if (page.kind == PageKind.Message) key(page.footer) { rememberStepScroll(page.scrollSeq, page.scrollDir) } else null
+    // An open achievement's details, as a message: each from its top, stepped by the model's count.
+    val detailScroll = state.achievementDetail?.let { id -> key(id) { rememberStepScroll(state.detailScrollSeq, state.detailScrollDir) } }
+    val readScroll = messageScroll ?: detailScroll
     Column(
         Modifier
             .fillMaxSize()
@@ -325,13 +332,13 @@ private fun InGameMenuContent(
         val slotSwipe = remember(slots.size, slotScope) { SlotSwipe(slots.size, slotScope) }
         CompositionLocalProvider(LocalMenuTabsAbove provides (tabsAbove || breadcrumb.isNotEmpty()), LocalMenuEditing provides state.editing, LocalSlotSwipe provides slotSwipe) {
             if (offMenuTab) {
-                MenuGamePanel(beside, Modifier.weight(1f).fillMaxWidth())
+                MenuGamePanel(beside, detailScroll, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
                 SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else if (split != null) {
                 RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else when (page.kind) {
-                PageKind.Message -> MessageBody(page, onDismiss, Modifier.weight(1f))
+                PageKind.Message -> messageScroll?.let { MessageBody(page, it, onDismiss, Modifier.weight(1f)) }
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
                 else -> key(page.kind) {
                     OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, Modifier.weight(1f))
@@ -361,9 +368,11 @@ private fun InGameMenuContent(
         val detail = state.achievementDetail != null
         MenuHintBar(
             page,
-            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail),
+            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail)
+                .withScrollHint(readScroll?.canScroll == true),
             hintModifier, panelTab = state.panelTab.takeIf { panelFocus != null }, achievementDetail = detail,
-            onHint = { onPress(menuHintButton(it)) },
+            // The Scroll hint's tap is the text's own: a step down, and back to the top from the end.
+            onHint = { if (it == NxButton.DOWN && readScroll != null) readScroll.onScrollHint() else onPress(menuHintButton(it)) },
         )
     }
 }
@@ -757,12 +766,9 @@ private fun Modifier.slotSwipe(onChange: (Int) -> Unit): Modifier {
 }
 
 @Composable
-private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifier) {
+private fun MessageBody(page: MenuPage, scroll: StepScroll, onDismiss: () -> Unit, modifier: Modifier) {
     val colors = LocalNxColors.current
     val dismiss by rememberUpdatedState(onDismiss)
-    val stepPx = with(LocalDensity.current) { MessageScrollStep.toPx() }
-    // Controller UP/DOWN (the model counts them in scrollSeq): one step per press.
-    val scroll = rememberStepScroll(stepPx, page.scrollSeq, page.scrollDir).state
     // Message pages have no rows, so a tap anywhere on the message dismisses it (touch equivalent of B).
     Box(
         modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = nxListInset()),   // on the page inset
@@ -777,7 +783,7 @@ private fun MessageBody(page: MenuPage, onDismiss: () -> Unit, modifier: Modifie
             lineHeight = NxTextSizes.menuMessageLine,
             textAlign = TextAlign.Center,
             // No line cap: an option's full description can outgrow the page, so it scrolls (centred when it fits).
-            modifier = Modifier.nxScrollFade(scroll).verticalScroll(scroll).padding(vertical = 8.dp),
+            modifier = Modifier.nxStepScroll(scroll).padding(vertical = 8.dp),
         )
     }
 }
@@ -1009,9 +1015,6 @@ private val SlotCardPadSide = 8.dp
 private val SlotCardPadTop = 3.dp
 private val SlotCardPadBottom = 5.dp
 private val SlotDotsStrip = 18.dp   // the dot pager's row: 6 above the 9 dp selected dot, 3 below
-
-/** How far one controller UP/DOWN scrolls a message page. */
-private val MessageScrollStep = 66.dp
 
 /**
  * Screenshot preview of the chosen slot + a dot pager + the slot's label/timestamp. A sideways swipe steps the slot

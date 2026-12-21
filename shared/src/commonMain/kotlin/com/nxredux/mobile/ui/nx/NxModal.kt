@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,11 +76,9 @@ fun NxModal(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalNxColors.current
-    val stepPx = with(LocalDensity.current) { SCROLL_STEP.toPx() }
-    val steps = rememberStepScroll(stepPx, steps = scrollSteps)
-    val scroll = steps.state
+    val steps = rememberStepScroll(steps = scrollSteps)
     val base = modalFooter(kind, LocalFooterMode.current, confirmLabel, cancelLabel)
-    val footer = if (scrollSteps != null && base is ModalFooter.Hints && scroll.maxValue > 0) ModalFooter.Hints(listOf(Hint(NxButton.DOWN, "Scroll")) + base.hints) else base
+    val footer = if (base is ModalFooter.Hints) ModalFooter.Hints(base.hints.withScrollHint(scrollSteps != null && steps.canScroll)) else base
     val dismiss = if (kind == ModalKind.INFO) NxButton.A else NxButton.B
     val padVisible = LocalPadBelow.current
     // The Scroll hint's tap is the modal's own: a host maps every button but B to confirm.
@@ -127,7 +124,7 @@ fun NxModal(
             // The card: its text scrolls; the buttons under it on the panel stay pinned, so a landscape keyboard leaving
             // ~125dp still shows them.
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(if (tight) 10.dp else MODAL_CARD_PAD)) {
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxScrollFade(scroll).verticalScroll(scroll)) {
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxStepScroll(steps)) {
                     if (caption != null && !tight) {
                         // The title, brighter than anything the card labels under it.
                         Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -176,9 +173,6 @@ internal fun nxModalCaptionLine(): Dp {
 
 /** The room over a keyboard under which a prompt's box no longer fits as it is: a one-field prompt's own height. */
 private val TIGHT_ROOM = 200.dp
-
-/** How far one d-pad press scrolls a modal's card: about three lines of dialog text. */
-private val SCROLL_STEP = 72.dp
 
 /**
  * The modal's buttons on the panel under its card ([NxModalActionRow]): its words side by side ([footerWords]), the

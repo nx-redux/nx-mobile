@@ -339,7 +339,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             // A newer release, asked once a day at most over the menu; Not now silences that version.
                             updatePopup?.let { r ->
                                 NxDialog("Update available", updateText(r), onConfirm = { state.answerUpdate(true) }, confirmLabel = "Update",
-                                    onCancel = { state.answerUpdate(false) }, cancelLabel = "Not now", scrimDismisses = false, scrollSteps = state.updateScroll)
+                                    onCancel = { state.answerUpdate(false) }, cancelLabel = "Not now", scrimDismisses = false)
                             }
                             PageOverlays(state, chooser, error, notice)
                         }
@@ -452,6 +452,7 @@ internal fun NetplayOverlay(state: AppState, page: NetplayPage?) =
     NetplaySheet(
         page, onButton = state::onButton, onSelect = { i -> state.netplay?.select(i) },
         onConnection = { link -> state.netplay?.pickConnection(link) }, onEmulator = { i -> state.netplay?.pickEmulator(i) },
+        scrollSteps = state.netplay?.textScroll?.steps,
     )
 
 /**
@@ -723,7 +724,7 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
     val updateConfirm by state.updateConfirm.collectAsState()
     NxOverlayExit(updateConfirm) { r ->
         NxDialog("Update to ${r.version}", updateText(r), onConfirm = { state.answerUpdateConfirm(true) }, confirmLabel = "Update",
-            onCancel = { state.answerUpdateConfirm(false) }, cancelLabel = "Cancel", scrimDismisses = false, scrollSteps = state.updateScroll)
+            onCancel = { state.answerUpdateConfirm(false) }, cancelLabel = "Cancel", scrimDismisses = false)
     }
     NxOverlayExit(error) { NxDialog("Problem", it, onConfirm = state::dismissError) }
     val pageMessage by state.message.collectAsState()

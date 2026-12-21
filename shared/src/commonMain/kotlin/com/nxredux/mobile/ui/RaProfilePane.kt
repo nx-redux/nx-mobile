@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,7 +40,10 @@ import com.nxredux.mobile.ui.nx.NxCountPill
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.StepScroll
+import com.nxredux.mobile.ui.nx.nxStepScroll
+import com.nxredux.mobile.ui.nx.rememberStepScroll
+import com.nxredux.mobile.ui.nx.withScrollHint
 
 /** A game's progress in the profile: "18 of 42 achievements". */
 internal fun raProfileProgress(g: RaGameView): String = "${g.unlocked} of ${g.total} achievements"
@@ -55,15 +56,15 @@ internal fun raProfileUnlockLine(u: RaProfileUnlock, time: (Long) -> String): St
  * The player's summary beside the RetroAchievements page on a split window ([RaPageWithProfile]): three sums, the
  * latest unlocks and the games nearest to mastery. To read, not to move through: the pad stays on the page's words.
  * [start]: from the pane's left edge (beside the page: a gap from its words; its own page: the page inset, as its title).
+ * [scroll]: its own page's, which the pad steps there; beside the page only a drag moves it.
  */
 @Composable
-internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp = 28.dp, start: Dp = 20.dp) {
+internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp = 28.dp, start: Dp = 20.dp, scroll: StepScroll = rememberStepScroll()) {
     val colors = LocalNxColors.current
     val label = NxTextSizes.secondary(nxListLabelSize())
     val small = NxTextSizes.secondary(label)
-    val scroll = rememberScrollState()
     Column(
-        modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
+        modifier.fillMaxSize().nxStepScroll(scroll)
             // the content edge on the right, as the words on the left (not a highlight's, a list inset further out)
             .padding(start = start, end = nxPageInset().end, top = top, bottom = pageContentBottom()),   // its end right on the hints' row
     ) {
@@ -95,23 +96,29 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
 }
 
 /**
- * Tools -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint; a line
- * instead while signed out or before its first read. [split]: the column browser's focused right pane.
+ * Tools -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint (and
+ * Scroll while it is taller than the page: UP and DOWN step it, [AppState.raReadScroll]); a line instead while signed
+ * out or before its first read. [split]: the column browser's focused right pane.
  */
 @Composable
 internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = null, split: Boolean = false) {
     val profile by state.raProfile.collectAsState()
     val colors = LocalNxColors.current
+    val scroll = rememberStepScroll(steps = state.raReadScroll)
     Column(Modifier.fillMaxSize()) {
         NxPageTitle(toolPageTitleHead(Screen.RaProfile, split).orEmpty())
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val p = profile
-            if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start)
+            if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start, scroll = scroll)
             else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
                 ProfileText(if (state.settings.raToken == null) "Sign in under Settings to see your profile." else "Reading your achievements…", colors.hint, NxTextSizes.secondary(nxListLabelSize()))
             }
         }
-        NxHintBar(listOf(Hint(NxButton.B, "Back")), onHint = onHint)
+        // The Scroll hint's tap is the page's own: a step down, and back to the top from the end.
+        NxHintBar(
+            listOf(Hint(NxButton.B, "Back")).withScrollHint(scroll.canScroll),
+            onHint = onHint?.let { hint -> { b -> if (b == NxButton.DOWN) scroll.onScrollHint() else hint(b) } },
+        )
     }
 }
 
