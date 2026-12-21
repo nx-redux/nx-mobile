@@ -16,14 +16,22 @@ import com.swordfish.libretrodroid.NxLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, `.minui` slot markers and screenshots):
- * [DataRoot.of], read per call (on the IO dispatcher), so a move or a home change is followed.
+ * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a move or a home change is followed.
  */
-class AndroidUserDataStore(context: Context) : UserDataStore {
-    private val app = context.applicationContext
-    private val root: File get() = DataRoot.of(app)
+class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
+    constructor(context: Context) : this(dataRoot(context.applicationContext))
+
+    private val root: File get() = rootOf()
+
+    /**
+     * The list files whose last read failed. The menu keeps what it read and writes it back changed, so a write after a
+     * failed read would replace every line the file holds with the one being added.
+     */
+    private val unread: MutableSet<File> = ConcurrentHashMap.newKeySet()
 
     override suspend fun readRecents(): List<Recent> = readList(NxPaths.RECENTS, Recents::parse)
 
@@ -47,11 +55,25 @@ class AndroidUserDataStore(context: Context) : UserDataStore {
     override suspend fun writeBadges(choices: Map<String, String>): Boolean = writeText(NxPaths.BADGES, "badges") { GameBadges.render(choices) }
 
     private suspend fun <T> readList(path: String, parse: (String) -> List<T>): List<T> = withContext(Dispatchers.IO) {
-        runCatching { File(root, path).takeIf { it.exists() }?.readText()?.let(parse) }.getOrNull() ?: emptyList()
+        val file = File(root, path)
+        try {
+            val list = file.takeIf { it.exists() }?.readText()?.let(parse) ?: emptyList()
+            unread -= file
+            list
+        } catch (e: Exception) {
+            NxLog.w("UserData", "reading $path failed", e)
+            unread += file
+            emptyList()
+        }
     }
 
     private suspend fun writeText(path: String, what: String, render: () -> String): Boolean = withContext(Dispatchers.IO) {
-        runCatching { File(root, path).writeAtomically(render().encodeToByteArray()); true }
+        val file = File(root, path)
+        if (file in unread) {
+            NxLog.w("UserData", "$what not written: the file could not be read")
+            return@withContext false
+        }
+        runCatching { file.writeAtomically(render().encodeToByteArray()); true }
             .onFailure { NxLog.e("UserData", "writing $what failed", it) }.getOrDefault(false)
     }
 
@@ -69,5 +91,10 @@ class AndroidUserDataStore(context: Context) : UserDataStore {
     override suspend fun hiddenStateShot(tag: String, fileName: String): String? = withContext(Dispatchers.IO) {
         val bmp = File(root, NxPaths(tag, "", fileName).thumb(NxPaths.AUTO_SLOT)).takeIf { it.exists() }
         bmp?.let { FileRefs.versioned(it.absolutePath, it.contentStamp()) }
+    }
+
+    private companion object {
+        /** Holds only the application context, never the activity the store was made from. */
+        fun dataRoot(app: Context): () -> File = { DataRoot.of(app) }
     }
 }

@@ -1,0 +1,77 @@
+package com.nxredux.mobile.runner
+
+import com.nxredux.mobile.storage.NxPaths
+import com.nxredux.mobile.storage.Recent
+import com.nxredux.mobile.storage.Recents
+import com.nxredux.mobile.storage.RecentsRecorder
+import com.nxredux.mobile.storage.Shortcut
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Test
+
+class AndroidUserDataStoreTest {
+    private val root: File = Files.createTempDirectory("userdata").toFile()
+    private val store = AndroidUserDataStore { root }
+    private fun file(rel: String) = File(root, rel).apply { parentFile!!.mkdirs() }
+
+    @After fun cleanup() {
+        root.walkBottomUp().forEach { it.setReadable(true) }
+        root.deleteRecursively()
+    }
+
+    /** [text] at [rel], there but unreadable; the test is skipped where the file still reads (running as root). */
+    private fun unreadable(rel: String, text: String): File = file(rel).apply {
+        writeText(text)
+        setReadable(false)
+        assumeFalse("an unreadable file still reads here", canRead())
+    }
+
+    @Test fun lists_write_and_read_back() = runBlocking {
+        assertEquals(emptyList<Shortcut>(), store.readPins())
+        assertTrue(store.writePins(listOf(Shortcut("/Roms/GBA/A.gba"))))
+        assertEquals(listOf(Shortcut("/Roms/GBA/A.gba")), store.readPins())
+        assertTrue(store.writeHidden(listOf("/Roms/GBA/B.gba")))
+        assertEquals(listOf("/Roms/GBA/B.gba"), store.readHidden())
+    }
+
+    @Test fun a_list_that_could_not_be_read_is_not_replaced() = runBlocking {
+        val pins = unreadable(NxPaths.SHORTCUTS, "/Roms/GBA/A.gba\n/Roms/GBA/B.gba\n")
+        val hidden = unreadable(NxPaths.HIDDEN, "/Roms/GBA/C.gba\n")
+
+        assertEquals(emptyList<Shortcut>(), store.readPins())
+        assertFalse(store.writePins(listOf(Shortcut("/Roms/GBA/New.gba"))))
+        assertEquals(emptyList<String>(), store.readHidden())
+        assertFalse(store.writeHidden(listOf("/Roms/GBA/New.gba")))
+
+        pins.setReadable(true); hidden.setReadable(true)
+        assertEquals("/Roms/GBA/A.gba\n/Roms/GBA/B.gba\n", pins.readText())
+        assertEquals("/Roms/GBA/C.gba\n", hidden.readText())
+        // Once it reads again, the write goes through.
+        assertEquals(2, store.readPins().size)
+        assertTrue(store.writePins(listOf(Shortcut("/Roms/GBA/New.gba"))))
+        assertEquals(listOf(Shortcut("/Roms/GBA/New.gba")), store.readPins())
+    }
+
+    @Test fun a_started_game_does_not_replace_recents_that_could_not_be_read() = runBlocking {
+        val text = Recents.render(listOf(Recent("/Roms/GBA/A.gba"), Recent("/Roms/GBA/B.gba")))
+        val recents = unreadable(NxPaths.RECENTS, text)
+        val recorder = RecentsRecorder(store, CoroutineScope(Dispatchers.Unconfined))
+        recorder.record(Recent("/Roms/GBA/New.gba"))
+        recorder.lock.lock(); recorder.lock.unlock()   // the record's read and write are done
+
+        recents.setReadable(true)
+        assertEquals(text, recents.readText())
+        recorder.record(Recent("/Roms/GBA/New.gba"))
+        recorder.lock.lock(); recorder.lock.unlock()
+        assertEquals(listOf("/Roms/GBA/New.gba", "/Roms/GBA/A.gba", "/Roms/GBA/B.gba"), store.readRecents().map { it.path })
+    }
+}
