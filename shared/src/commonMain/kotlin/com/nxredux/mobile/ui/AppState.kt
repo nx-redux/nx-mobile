@@ -4500,6 +4500,9 @@ class AppState(
     /** The page the root previews while [action] is highlighted; null for none ([ArtworkScreenController.preview]). */
     fun artworkPreview(action: ArtworkAction): Screen? = artworkScreens?.preview(action)
 
+    /** What the Fetch by console preview is counted from ([ArtworkScreenController.consolesKey]). */
+    fun artworkConsolesKey(): List<Any?> = artworkScreens?.consolesKey().orEmpty()
+
     /** A tap on [row] of the root's preview: opens that page on the row, a second tap acts ([ArtworkScreenController.previewTap]). */
     fun artworkPreviewTap(row: Int) { artworkScreens?.previewTap(row) }
 

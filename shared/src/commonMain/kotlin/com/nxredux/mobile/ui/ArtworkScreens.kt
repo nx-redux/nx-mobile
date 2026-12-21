@@ -291,7 +291,9 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
         onWordTap = state::artworkWordTap, blockPage = true, onHint = state::onButton,
         preview = {
             val action = words.rows.getOrNull(current())?.action
-            val preview = remember(s, action, job) { action?.let(state::artworkPreview) }
+            // Fetch by console's rows count the whole library: again when it changed, not on each step of a running fetch.
+            val moved = if (action == ArtworkAction.FETCH_BY_CONSOLE) state.artworkConsolesKey() else job
+            val preview = remember(s, action, moved) { action?.let(state::artworkPreview) }
             // No selection, undimmed, no hints: the highlighted word is the one accent word, as Settings' preview.
             preview?.let { ArtworkPageBody(it, -1, onSelect = state::artworkPreviewTap, onOpen = state::artworkPreviewTap, onHint = {}, split = true, focused = false) }
         },
