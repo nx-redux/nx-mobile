@@ -132,17 +132,17 @@ private const val MINIMAL_RISE_DP = 24f
 private const val MINIMAL_RISE_END = (MINIMAL_RISE_DELAY_MS + MINIMAL_RISE_STAGGER_MS * MINIMAL_RISE_STAGGERED + MINIMAL_RISE_MS).toFloat()
 
 /**
- * A Minimal name's size in dp, the same on every screen: a larger screen shows more
- * names. A short band, one holding fewer than [MINIMAL_SHORT_ROWS] rows at that size (the cover screen with the pad),
- * uses [MINIMAL_NAME_SHORT_DP] instead, whatever the orientation ([minimalNameSize]).
+ * A Minimal name's size ([NxTextSizes.selectionNameLarge]) is the same on every screen: a larger screen shows more
+ * names. A short band, one holding fewer than this many rows at that size (the cover screen with the pad), uses the
+ * role's short step instead, whatever the orientation ([minimalNameSize]).
  */
-private const val MINIMAL_NAME_DP = 38f
-private const val MINIMAL_NAME_SHORT_DP = 30f
 private const val MINIMAL_SHORT_ROWS = 8
 
 /** The names' size, dp, in a band [bandHeightDp] tall: the short size below [MINIMAL_SHORT_ROWS] regular pitches. */
-internal fun minimalNameSize(bandHeightDp: Float): Float =
-    if (bandHeightDp < MINIMAL_SHORT_ROWS * (MINIMAL_NAME_DP + 2f)) MINIMAL_NAME_SHORT_DP else MINIMAL_NAME_DP
+internal fun minimalNameSize(bandHeightDp: Float): Float {
+    val regular = NxTextSizes.selectionNameLarge(short = false).value
+    return NxTextSizes.selectionNameLarge(short = bandHeightDp < MINIMAL_SHORT_ROWS * (regular + 2f)).value
+}
 
 /**
  * The outline ladder: an outlined name's opacity at [d] px (centre to centre) from the selected name's line, [reach] px

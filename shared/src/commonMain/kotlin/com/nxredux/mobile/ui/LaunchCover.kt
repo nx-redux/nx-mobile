@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.swallowTaps
 
@@ -80,8 +80,8 @@ fun LaunchCoverLayer(cover: LaunchCover) {
                 }
                 // Kept under the wheel at no opacity: taking it away would resize the box and move the spinner again.
                 Text(
-                    cover.name, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                    fontSize = (label.value * 1.4f).sp, textAlign = TextAlign.Center,
+                    cover.name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+                    fontSize = NxTextSizes.selectionNameLarge(short = smallScreen()), textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = 1f - wheelIn.value }
                         .then(if (wheelShown) Modifier.clearAndSetSemantics { } else Modifier),
                 )
