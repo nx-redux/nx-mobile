@@ -5,7 +5,6 @@ import com.nxredux.mobile.runner.ContentRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class RaHomeTreeTest {
@@ -37,17 +36,16 @@ class RaHomeTreeTest {
     @Test fun write_creates_folders_and_listing_maps_names_to_models() = runTest {
         val src = raHomeSource(); val home = RaHomeTree(src) { ContentRef("home") }
         val seg = RaBadgeFolders.segments("Game Boy Advance (GBA)", 7)!!
-        val model = home.writeBytes(seg, "1.png", byteArrayOf(1))
+        val model = home.resolve(seg)?.let { home.writeBytes(it, "1.png", byteArrayOf(1)) }
         assertEquals("home/Roms/Game Boy Advance (GBA)/.retroachievements/badges/7/1.png", model)
         assertEquals(mapOf("1.png" to model), home.listing(seg))
-        assertTrue(home.has(seg, "1.png"))
     }
     @Test fun no_home_means_no_folder_and_no_writes() = runTest {
         val home = RaHomeTree(raHomeSource()) { null }
         assertNull(home.folderForTag("GBA"))
-        assertNull(home.writeBytes(listOf("Roms", "X (GBA)"), "a.png", byteArrayOf(1)))
+        assertNull(home.resolve(listOf("Roms", "X (GBA)")))
         assertEquals(emptyMap(), home.listing(listOf("Roms")))
-        assertNull(home.readText(listOf("Roms"), "hashes.json"))
+        assertEquals(RaRead.Failed, home.read(listOf("Roms"), "hashes.json"))
     }
     @Test fun a_display_name_fallback_is_not_remembered() = runTest {
         val src = raHomeSource(); val home = RaHomeTree(src) { ContentRef("home") }

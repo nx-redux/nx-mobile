@@ -38,7 +38,7 @@ class BiosCopiesTest {
         File(bios, "b.bin.part").writeText("cut")
         File(bios, "sub").mkdir(); File(bios, "sub/c.bin").writeText("c")
         val found = TreeSync.Found()
-        TreeSync(FileImportTree).importDir(FileRefs.of(bios.absolutePath), tmp.newFolder("system"), recursive = true, whenDiffers = true, found = found)
+        TreeSync(FileImportTree).importDir(FileRefs.of(bios.absolutePath), tmp.newFolder("system"), found = found)
         assertEquals(setOf("a.bin", "sub/c.bin"), found.seen)
         assertTrue(found.complete)
     }

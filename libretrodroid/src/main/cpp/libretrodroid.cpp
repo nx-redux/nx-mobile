@@ -551,26 +551,6 @@ void LibretroDroid::loadGameFromPath(const std::string& gamePath) {
     loadGame(&game_info);
 }
 
-void LibretroDroid::loadGameFromBytes(std::unique_ptr<int8_t[]> data, size_t size) {
-    LOGD("Performing libretrodroid loadGameFromBytes");
-    gameBytes = std::move(data);
-
-
-    struct retro_game_info game_info {};
-    game_info.path = nullptr;
-    game_info.meta = nullptr;
-
-    if (coreNeedsFullPath()) {
-        game_info.data = nullptr;
-        game_info.size = 0;
-    } else {
-        game_info.data = gameBytes.get();
-        game_info.size = size;
-    }
-
-    loadGame(&game_info);
-}
-
 void LibretroDroid::loadGameFromVirtualFiles(std::vector<VFSFile> virtualFiles) {
     LOGD("Performing libretrodroid loadGameFromVirtualFiles");
 
@@ -609,12 +589,6 @@ void LibretroDroid::loadGameFromVirtualFiles(std::vector<VFSFile> virtualFiles) 
     loadGame(&game_info);
 }
 
-// A core that starts without content (melonDS DS boots the DS menu) is handed no game info at all.
-void LibretroDroid::loadNoContent() {
-    LOGD("Performing libretrodroid loadNoContent");
-    loadGame(nullptr);
-}
-
 void LibretroDroid::addVirtualFiles(std::vector<VFSFile> virtualFiles) {
     VFS::getInstance().add(std::move(virtualFiles));
 }
@@ -648,7 +622,6 @@ void LibretroDroid::releaseCore() {
     // After retro_unload_game: the core may point into these until then (also a load that failed).
     gamePath.clear();
     gameFileData.reset();
-    gameBytes.reset();
 }
 
 void LibretroDroid::destroy() {

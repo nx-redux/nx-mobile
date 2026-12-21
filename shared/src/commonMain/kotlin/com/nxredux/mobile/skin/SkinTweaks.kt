@@ -21,7 +21,7 @@ object SkinTweaks {
      * [t] as [apply] takes it: a scale that is not a size (zero, negative, not finite) counts as none. What limits a
      * move or a size is the room round the group, not the tweak.
      */
-    fun limit(t: SkinTweak): SkinTweak = if (t.scale.isFinite() && t.scale > 0f) t else t.copy(scale = 1f)
+    internal fun limit(t: SkinTweak): SkinTweak = if (t.scale.isFinite() && t.scale > 0f) t else t.copy(scale = 1f)
 
     /** How much of a screen area's width (left and right) and height (top and bottom) a group may cover from its edges. */
     private const val SCREEN_OVERLAP = 0.10f

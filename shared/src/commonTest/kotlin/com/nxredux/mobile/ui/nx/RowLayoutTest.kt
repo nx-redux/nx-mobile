@@ -107,15 +107,6 @@ class RowLayoutTest {
         assertTrue(rowWindow(0f, 0).isEmpty())
     }
 
-    @Test fun carouselLogoInsetScalesWithTheRowNeverGrows() {
-        val land = rowGeometry(RowStyle.CAROUSEL, false, 358f)
-        assertEquals(Pair(22f, 30f), rowLogoInset(land))
-        assertEquals(Pair(22f, 30f), rowLogoInset(land.copy(itemW = 500f)))   // never grown
-        val cover = rowGeometry(RowStyle.CAROUSEL, false, 298f, room)
-        val (side, vertical) = rowLogoInset(cover)
-        assertEquals(22f * cover.itemW / 340f, side, 0.01f); assertEquals(30f * cover.itemW / 340f, vertical, 0.01f)
-    }
-
     @Test fun rowCentresTheTileAndCaptionRoomBetweenHeaderAndHintBar() {
         val r = GRID_RING_ROOM
         // Block = ring room + 240 tile + 90 caption room, centred in the body 400.
@@ -131,30 +122,6 @@ class RowLayoutTest {
         assertEquals(GRID_RING_ROOM, rowBlockTop(0f, 240f, 90f))
         // Exactly fitting: the ring room above, nothing more.
         assertEquals(GRID_RING_ROOM, rowBlockTop(GRID_RING_ROOM + 330f, 240f, 90f), 0.001f)
-    }
-
-    @Test fun carouselToolIconAndNameScaleWithTheTile() {
-        // Full size, every orientation: a 72 dp icon and a 20 sp name.
-        val full = carouselToolSize(rowGeometry(RowStyle.CAROUSEL, false, 500f))
-        assertEquals(72f, full.iconDp, 0.01f); assertEquals(20f, full.nameSp, 0.01f); assertEquals(9f, full.gapDp, 0.01f)
-        // The Flip cover's height-fit tile: both shrink with it, in step, the icon still well over 55 dp.
-        val cover = rowGeometry(RowStyle.CAROUSEL, false, 298f, room)
-        val c = carouselToolSize(cover)
-        assertEquals(0.3f * cover.itemH, c.iconDp, 0.01f)
-        assertEquals(20f * cover.itemH / 240f, c.nameSp, 0.01f)
-        assertTrue(c.iconDp > 55f, "cover icon ${c.iconDp}")
-        // The group fits the tile: icon, gap and two name lines (1.15 line height) under its height.
-        for ((t, h) in listOf(full to 240f, c to cover.itemH)) assertTrue(t.iconDp + t.gapDp + 2 * 1.15f * t.nameSp < h)
-        // Capped so "Achievements" (about 7.4 em) fits a narrow tile's width less its 8 dp sides.
-        val narrow = RowGeometry(itemW = 120f, itemH = 240f, scale = 0.62f, gap = 16f, top = 20f)
-        val n = carouselToolSize(narrow)
-        assertTrue(n.nameSp < 20f)
-        assertTrue(n.nameSp * 12 * 0.62f <= 120f - 16f + 0.01f)
-    }
-
-    @Test fun gridToolSizeIsUnchanged() {
-        assertEquals(ToolTileSize(46f, 13f, 6f), gridToolSize(portrait = false))
-        assertEquals(ToolTileSize(38f, 13f, 6f), gridToolSize(portrait = true))
     }
 
     @Test fun theCarouselRowIsHeldToItsCapAndCentred() {
@@ -267,8 +234,6 @@ class RowLayoutTest {
         val withInfo = rowSelectedTop(335f, 150f, 16f, name + infoLine)
         val nameOnly = rowSelectedTop(335f, 150f, 16f, name)
         assertEquals(withInfo + infoLine / 2, nameOnly, e)
-        // Home: a 114 dp portrait pin's caption (17 dp lines, 8.5 bottom) holds 2 name lines with no info line too.
-        assertEquals(2, homeCaptionTitleLines(114f, 17f, 8.5f))
     }
 
     // As the handheld's Row_itemDxVar: Tools and Collections take their content's width, one gap between edges.
@@ -390,16 +355,6 @@ class RowLayoutTest {
         }
         assertEquals(300f, carouselRowPlace(900f, 30f).g.itemW, 1e-3f)
         assertEquals(300f * 240f / 340f, carouselRowPlace(900f, 30f).g.itemH, 1e-3f)
-    }
-
-    // A game list Carousel's neighbours centre on the screen's centre line, wherever their box starts; unmeasured, none.
-    @Test fun screenCentreLineTopCentresTheTileOnTheScreen() {
-        // A screen 1000 px tall from y 100 (centre 600), the box from y 250, 2.5 px per dp: the centre 140 dp down the box,
-        // so a 120 dp tile's top at 80. A box starting higher puts the tile lower in it.
-        assertEquals(80f, screenCentreLineTop(600f, 250f, 2.5f, 120f)!!, 1e-4f)
-        assertEquals(130f, screenCentreLineTop(600f, 150f, 2.5f, 100f)!!, 1e-4f)
-        assertEquals(null, screenCentreLineTop(null, 150f, 2.5f, 100f))
-        assertEquals(null, screenCentreLineTop(600f, null, 2.5f, 100f))
     }
 
     // A game list Backdrop's box art slot is never wider than 30% of the body: the row, and the stack sideways. Upright the

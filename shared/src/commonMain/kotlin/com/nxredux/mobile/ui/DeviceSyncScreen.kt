@@ -141,9 +141,7 @@ enum class SyncFocus { ROMS, LINK, SKIP }
  * Device Sync's page state: its [title], where the selection is, and whether it is setup's sync step ([inSetup]: a
  * headline and the Skip row, which reads Continue once a sync ended there, [synced]).
  */
-data class SyncSetup(val title: String, val synced: Boolean, val focus: SyncFocus, val inSetup: Boolean = true) {
-    val skipSelected: Boolean get() = focus == SyncFocus.SKIP
-}
+data class SyncSetup(val title: String, val synced: Boolean, val focus: SyncFocus, val inSetup: Boolean = true)
 
 sealed interface SyncSetupRow {
     data object Roms : SyncSetupRow

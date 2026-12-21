@@ -199,7 +199,7 @@ internal class LibraryIndexHolder(
         return map
     }
 
-    /** [LibraryIndex.setArt] at known places: only the consoles holding the game are copied. */
+    /** [art] set on the games at known places: only the consoles holding the game are copied. */
     private fun LibraryIndex.withArtAt(at: List<Pair<Int, Int>>, art: ArtRefs): LibraryIndex {
         val next = systems.toMutableList()
         at.groupBy({ it.first }, { it.second }).forEach { (si, games) ->

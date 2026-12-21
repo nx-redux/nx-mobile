@@ -13,12 +13,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import com.nxredux.mobile.ui.nx.touchOnly
-import com.nxredux.mobile.ui.nx.NxTouchButtons
-import com.nxredux.mobile.ui.nx.emptyStateButtons
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -239,7 +233,7 @@ private fun ArtTabRow(p: ArtPanel, onTab: (Int) -> Unit) {
     val glyph = HINT_GLYPH_SIZE
     val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
     MenuTabRow(
-        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER, underline = false,
+        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER,
         hints = { room ->
             if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Shoulders(shoulders, glyph, colors.inkDim)
         },

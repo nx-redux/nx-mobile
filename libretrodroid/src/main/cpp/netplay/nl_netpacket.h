@@ -29,7 +29,6 @@
 #include <stdint.h>
 
 #define NL_ENVIRONMENT_SET_NETPACKET_INTERFACE 78
-#define NL_NETPACKET_BROADCAST 0xFFFF
 
 typedef void (*nl_netpacket_send_t)(int flags, const void* buf, size_t len, uint16_t client_id);
 typedef void (*nl_netpacket_poll_receive_t)(void);

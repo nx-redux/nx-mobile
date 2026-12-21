@@ -16,7 +16,6 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,11 +70,6 @@ data class NxRow(
     val spacer: Boolean = false, val section: Boolean = false, val tag: String? = null,
     /** A leading icon (a file list's folder), in the label's ink: dark on the pill, the list text off it. */
     val icon: DrawableResource? = null,
-    /**
-     * A small grey name above the row, on its own line in line with the label, never selected or tapped: a menu's group
-     * name over the group's first row ([NX_ROW_HEADER_LINE], [NX_ROW_HEADER_GAP]).
-     */
-    val header: String? = null,
     /** [tag] after the label and its secondary instead of before (a game list's "MATCHED"). */
     val tagAfter: Boolean = false,
     /** Trailing `›` inside the row pill (context-menu items that open a submenu, prompt, or screen). */
@@ -116,15 +109,14 @@ fun NxList(
     textSizeOverride: TextUnit? = null,
     onLongPress: ((Int) -> Unit)? = null,
     endPadOverride: Dp? = null,   // the row's right margin; the scaffold sets it so labels reach 90% of the screen
-    outlined: Boolean = false,    // a button row (Continue): a grey ring round the pill's place while unlit ([nxButtonRing])
     edgeMargin: Int = 0,          // rows kept in view past the selection: 1 under a scroll fade
-    restInk: Color? = null,       // the unlit rows' label and icon ink (the folder picker's: inkName, its actions inkDim); null the list text
+    restInk: Color? = null,       // the unlit rows' label and icon ink (the folder picker's: inkName); null the list text
     wordInk: Color? = null,       // a word list (Settings' sections): no pill, regular weight, the selected row's label in this ink
     greyPill: Boolean = false,    // the pill a fixed grey, the lit row's words in the list text: the accent kept for a page's actions (the folder picker)
     scrollFade: Boolean = false,  // the list wears the scroll fade ([nxScrollFade]) and keeps the selection clear of it ([nxKeepRoom])
 ) = NxList(
     rows, { selectedIndex }, onSelect, onOpen, modifier, listState, rowHeightOverride, pillPaddingOverride, textSizeOverride,
-    onLongPress, endPadOverride, outlined, edgeMargin = edgeMargin, restInk = restInk, wordInk = wordInk, greyPill = greyPill,
+    onLongPress, endPadOverride, edgeMargin = edgeMargin, restInk = restInk, wordInk = wordInk, greyPill = greyPill,
     scrollFade = scrollFade,
 )
 
@@ -147,7 +139,6 @@ internal fun NxList(
     textSizeOverride: TextUnit? = null,
     onLongPress: ((Int) -> Unit)? = null,
     endPadOverride: Dp? = null,
-    outlined: Boolean = false,
     edgeMargin: Int = 0,   // rows kept in view past the selection ([NxKeepSelectedInView]): 1 under a scroll fade
     restInk: Color? = null,
     wordInk: Color? = null,
@@ -156,10 +147,9 @@ internal fun NxList(
 ) {
     val colors = LocalNxColors.current.let { if (greyPill) it.copy(onAccent = it.listText) else it }
     val font = LocalNxFont.current
-    val state = listState
     val tapOpens = LocalNxTapOpens.current
-    if (!scrollFade) NxKeepSelectedInView(state, selectedIndex, rows.size, edgeMargin)
-    val box = if (scrollFade) modifier.nxScrollFade(state) else modifier
+    if (!scrollFade) NxKeepSelectedInView(listState, selectedIndex, rows.size, edgeMargin)
+    val box = if (scrollFade) modifier.nxScrollFade(listState) else modifier
     BoxWithConstraints(box) {
         val rowHeight = rowHeightOverride ?: (maxHeight / nxRowCountFor(maxHeight))
         val listFont = textSizeOverride ?: nxListLabel()   // a fixed size: the rows stretch to fill the height, the text does not
@@ -167,39 +157,27 @@ internal fun NxList(
         val pillPad = pillPaddingOverride ?: nxListInset()
         val density = LocalDensity.current
         val pitch = with(density) { rowHeight.roundToPx() }
-        val headed = rememberNxHeadedLayout(rows, rowHeight)
-        // Whole rows the box shows, a px of float error forgiven.
-        // With names, the rows whose line ends inside it.
         val identity = remember(rows) { nxPillListIdentity(rows) }
-        val shown = headed?.let { h -> maxOf(1, h.rowTops.count { it + pitch <= constraints.maxHeight }) } ?: nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)
+        // Whole rows the box shows, a px of float error forgiven.
+        val shown = nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)
         val glide = rememberNxPillGlide(identity, selectedIndex, rows.size, shown)
         val highlight = if (greyPill) colors.main.copy(alpha = NX_GREY_PILL_ALPHA) else nxHighlight()   // role: a list's grey selection pill
         // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
-        if (scrollFade) {
-            // Each item's own height (a named row's takes its name), so a jump to a row off screen lands it whole.
-            // Kept while the layout holds, so the keep-in-view below runs again only when the heights change.
-            val sizeOf: ((Int) -> Int)? = remember(headed) { headed?.let { h -> { i -> h.itemTops[i + 1] - h.itemTops[i] } } }
-            NxKeepSelectedInView(state, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() }, sizeOf = sizeOf)
-        }
-        val pill = remember(glide, state, pitch, highlight, wordInk, headed, rows.size) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, state, pitch, highlight, headed = headed, rows = rows.size) }
+        if (scrollFade) NxKeepSelectedInView(listState, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() })
+        val pill = remember(glide, listState, pitch, highlight, wordInk, rows.size) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, listState, pitch, highlight, rows = rows.size) }
         // The rows read the selection through this State, each in its own scope ([NxListRow]): a step recomposes the rows
         // whose selected or lit state changed, not every row on screen.
         val selection = rememberUpdatedState(selectedIndex)
-        val style = NxListRowStyle(rowHeight, listFont, sidePad, pillPad, font, colors, outlined, restInk ?: colors.listText, wordInk)
+        val style = NxListRowStyle(rowHeight, listFont, sidePad, pillPad, font, colors, restInk ?: colors.listText, wordInk)
         LazyColumn(
-            state = state,
+            state = listState,
             modifier = pill,
-            flingBehavior = rememberNxRowSnapFling(state),
+            flingBehavior = rememberNxRowSnapFling(listState),
         ) {
             itemsIndexed(rows) { i, row ->
                 val selected by remember(i) { derivedStateOf { i == selection.value() } }
                 val lit by remember(glide, i, wordInk) { derivedStateOf { wordInk == null && i == glide.litIndex } }   // on-pill colours follow the gliding pill (none without one)
-                val header = row.header
-                if (header == null || headed == null) NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
-                else Column {
-                    with(density) { NxRowHeader(header, headed.namePx.toDp(), headed.gapAbove(i).toDp(), style, sidePad) }
-                    NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
-                }
+                NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
             }
         }
     }
@@ -217,7 +195,6 @@ internal const val NX_GREY_PILL_ALPHA = 0.22f
 /** What every row of one [NxList] shares: its pitch, label size, margins, font and colours. */
 internal data class NxListRowStyle(
     val rowHeight: Dp, val listFont: TextUnit, val sidePad: Dp, val pillPad: Dp, val font: FontFamily, val colors: NxColors,
-    val outlined: Boolean = false,
     val rest: Color = colors.listText,   // an unlit row's label and icon
     val word: Color? = null,             // a word list's selected label ([NxList]'s wordInk): Settings' section words; null: the pill marks it
 )
@@ -240,7 +217,6 @@ private fun NxListRow(
     ) {
         // The pill itself is drawn once behind the list (nxPillGlide); the row reports its pill-content size.
         val textModifier = Modifier.onSizeChanged { glide.sizes[i] = it }
-            .then(if (style.outlined && !lit) Modifier.nxButtonRing(style.colors) else Modifier)
             .padding(horizontal = style.pillPad, vertical = style.rowHeight * NX_PILL_PAD)
         val tag = row.tag
         val icon = row.icon
@@ -300,57 +276,6 @@ private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyl
         painterResource(icon), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(size),
         colorFilter = ColorFilter.tint(if (lit) style.colors.onAccent else style.rest),
     )
-}
-
-/**
- * A [NxRow.header]: [gap] of space, then the name centred in a [line] tall line, starting where the labels start, in
- * the hint grey at [NX_ROW_HEADER_TEXT] of the label size. No click: a tap on it does nothing.
- */
-@Composable
-private fun NxRowHeader(name: String, line: Dp, gap: Dp, style: NxListRowStyle, endPad: Dp) {
-    Box(
-        Modifier.fillMaxWidth().padding(top = gap).height(line).padding(start = style.pillPad, end = endPad),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val size = style.listFont * NX_ROW_HEADER_TEXT
-        Text(
-            name, color = style.colors.hint, fontFamily = style.font, fontWeight = FontWeight.SemiBold,
-            fontSize = size, lineHeight = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** A [NxRow.header]'s text as a share of the row label: small enough to read as a caption, not a row. */
-internal const val NX_ROW_HEADER_TEXT = 0.65f
-
-/** A [NxRow.header]'s line as a share of the row height. */
-internal const val NX_ROW_HEADER_LINE = 0.72f
-
-/** The space above a [NxRow.header] that is not the list's first: it sets the group off from the row above. */
-internal val NX_ROW_HEADER_GAP = 8.dp
-
-/** [rows]' [NxHeadedLayout] at [rowHeight], or null when no row carries a [NxRow.header] (an evenly spaced list). */
-@Composable
-internal fun rememberNxHeadedLayout(rows: List<NxRow>, rowHeight: Dp): NxHeadedLayout? {
-    val density = LocalDensity.current
-    val gap = NX_ROW_HEADER_GAP
-    return remember(rows, rowHeight, density, gap) {
-        if (rows.none { it.header != null }) null
-        else with(density) { nxHeadedLayout(rows.map { it.header != null }, rowHeight.roundToPx(), (rowHeight * NX_ROW_HEADER_LINE).roundToPx(), gap.roundToPx()) }
-    }
-}
-
-/**
- * The px [count] rows of [rowPx] take, their names ([headed]) included: the rows' own rounded px, as the lazy list lays
- * them out, so a list sized to it holds them exactly instead of scrolling by the rounding.
- */
-internal fun nxListContentPx(count: Int, rowPx: Int, headed: NxHeadedLayout?): Int = headed?.height ?: (rowPx * count)
-
-/** The height [rows] take in an [NxList] of [rowHeight] rows, their [NxRow.header] names included ([nxListContentPx]). */
-@Composable
-internal fun nxListContentHeight(rows: List<NxRow>, rowHeight: Dp): Dp {
-    val headed = rememberNxHeadedLayout(rows, rowHeight)
-    return with(LocalDensity.current) { nxListContentPx(rows.size, rowHeight.roundToPx(), headed).toDp() }
 }
 
 /** A [NxRowTag]'s fill alpha, lit or not. */
@@ -496,8 +421,8 @@ internal fun nxKeepInViewEdge(
 
 /** [NxKeepSelectedInView] reading [selectedIndex] in its own scope (only this recomposes on a selection step). */
 @Composable
-internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int, count: Int, margin: Int = 0, fade: Int = 0, sizeOf: ((Int) -> Int)? = null) =
-    NxKeepSelectedInView(state, selectedIndex(), count, margin, fade, sizeOf)
+internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int, count: Int, margin: Int = 0, fade: Int = 0) =
+    NxKeepSelectedInView(state, selectedIndex(), count, margin, fade)
 
 /**
  * Keeps the highlighted row of a lazy list on screen: the smallest scroll that brings it fully into view, or a jump
@@ -506,13 +431,12 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: () -> Int
  * top line); the first placement is instant, later moves animate. [margin]: rows kept in view past it on both sides
  * ([nxKeepInViewMargin]; none while the list shows under three rows). [fade]: instead, for rows of differing heights
  * under a fade that many px tall, the fade or the neighbouring row, whichever is taller, kept in view past it on both
- * sides ([nxKeepRoom], [nxKeepInViewEdge]). [sizeOf]: with [fade], each item's px height where the list knows it, for an
- * item not laid out yet (else taken as the list's row); a new one (the heights changed: a text size) keeps it in view again.
+ * sides ([nxKeepRoom], [nxKeepInViewEdge]).
  */
 @Composable
-internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0, sizeOf: ((Int) -> Int)? = null) {
+internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, count: Int, margin: Int = 0, fade: Int = 0) {
     val placed = remember(state) { BooleanArray(1) }   // a plain flag: whether the first placement has happened
-    LaunchedEffect(selectedIndex, count, fade, sizeOf) {
+    LaunchedEffect(selectedIndex, count, fade) {
         if (selectedIndex !in 0 until count) return@LaunchedEffect   // nothing of this list highlighted (an unfocused pane, the rows under it)
         val layoutInfo = snapshotFlow { state.layoutInfo }
             .first { it.totalItemsCount == count && it.viewportEndOffset > it.viewportStartOffset && it.visibleItemsInfo.isNotEmpty() }
@@ -522,8 +446,8 @@ internal fun NxKeepSelectedInView(state: LazyListState, selectedIndex: Int, coun
         val shown = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) / maxOf(1, rowPx)
         val scroll = if (fade > 0) {
             // A neighbour not laid out yet (off screen) is taken as the list's row.
-            fun size(i: Int): Int? = if (i in 0 until count) layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.size ?: sizeOf?.invoke(i) ?: rowPx else null
-            val itemSize = item?.size ?: sizeOf?.invoke(selectedIndex) ?: rowPx
+            fun size(i: Int): Int? = if (i in 0 until count) layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.size ?: rowPx else null
+            val itemSize = item?.size ?: rowPx
             val viewport = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
             val (before, after) = nxKeepRoom(itemSize, size(selectedIndex - 1), size(selectedIndex + 1), fade, viewport)
             nxKeepInViewEdge(

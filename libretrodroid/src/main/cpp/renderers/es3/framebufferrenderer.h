@@ -33,7 +33,7 @@ public:
         unsigned height,
         bool depth,
         bool stencil,
-        ShaderManager::Chain shaders
+        bool linearTexture
     );
     uintptr_t getTexture() override;
     uintptr_t getFramebuffer() override;
@@ -44,8 +44,7 @@ public:
     bool rendersInVideoCallback() override;
     bool hasCoreGlState() override { return true; }
 
-    void setShaders(ShaderManager::Chain shaders) override;
-    PassData getPassData(unsigned int layer) override;
+    void setLinearTexture(bool linear) override;
     std::pair<int, int> getTextureSize() override;
     void releaseGlObjects() override;
 
@@ -69,8 +68,7 @@ private:
 
     std::unique_ptr<ES3Utils::Framebuffer> framebuffer = std::make_unique<ES3Utils::Framebuffer>();
 
-    ShaderManager::Chain shaders;
-    std::unique_ptr<ES3Utils::Framebuffers> framebuffers = std::make_unique<ES3Utils::Framebuffers>();
+    bool linearTexture = true;
 
     void initializeBuffers();
 };

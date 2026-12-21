@@ -25,6 +25,10 @@ class ContextMenusTest {
         return Listed(s, g)
     }
 
+    /** The indices of [items] whose row starts a new group (never 0). */
+    private fun groupStarts(items: List<ContextItem>): Set<Int> =
+        (1 until items.size).filterTo(mutableSetOf()) { items[it].kind.group != items[it - 1].kind.group }
+
     private fun kinds(source: ListSource, e: Listed, pinned: Boolean = false) = ContextMenus.itemsFor(source, e, pinned).map { it.kind }
 
     @Test fun console_lists_offer_pin_hide_rename_collection_then_emulator_for_multi_tag_consoles() {
@@ -390,8 +394,6 @@ class ContextMenusTest {
             full.map { it.kind },
         )
         assertEquals(setOf(2, 6, 10), groupStarts(full))
-        assertEquals(6, menuColumnBreak(full))   // Play and Organise | Set up and This list: a group boundary
-        assertEquals(2, menuColumns(full.size, fitsTwo = true))
     }
 
     @Test fun no_emulator_row_for_one_emulator_android_unassigned_system_rows_recents_or_hidden() {

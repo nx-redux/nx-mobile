@@ -267,12 +267,6 @@ object FrontendOptions {
         else -> option(key)?.values.orEmpty()
     }
 
-    /** The value [delta] steps from [current] (wrapping; from an unknown value, the first/last). Null for an unknown key. */
-    fun cycle(key: String, current: String, delta: Int, overlays: List<String>): String? {
-        if (option(key) == null) return null
-        return CoreOptionFilter.cycle(CoreOption(key, current, values = choices(key, overlays)), delta)
-    }
-
     /** Every frontend key for [tag] with its value from [values] (kept raw), else its default. */
     fun fromConfig(values: Map<String, String>, tag: String = ""): Map<String, String> {
         val defaults = defaults(tag)

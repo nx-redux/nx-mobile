@@ -9634,7 +9634,6 @@ class AppStateTest {
         assertEquals(listOf(MainRow.Collection("Broken", null), MainRow.Collection("Racing", 0), MainRow.Collection("RPGs", 1)), rows.map { (it as MainRow.Collection).copy(previews = emptyList()) })
         // The tile shows the first games' pictures: RPGs' one resolved game; none for an empty or unreadable one.
         assertEquals(listOf(0, 0, 1), rows.map { (it as MainRow.Collection).previews.size })
-        assertEquals(emptyList(), collectionInfoLines(rows[0] as MainRow.Collection))
         // A rebuild that changes no collection (a pin) counts from the cache: no collection file is read again.
         val reads = src.calls.count { it.startsWith("readText:Home/Collections/") }
         assertTrue(reads > 0)
@@ -12232,7 +12231,7 @@ class AppStateTest {
         SettingsKind.SHELF_SHOWN, SettingsKind.HOME_STATS -> SettingsSection.LAYOUT_HOME
         SettingsKind.GAME_LIST_STYLE, SettingsKind.GAME_LIST_ORIENTATION, SettingsKind.LIST_ART,
         SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP -> SettingsSection.LAYOUT_GAMES_TAB
-        SettingsKind.TAB_WORDS, SettingsKind.PAGE_TITLE, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_TOP_ROW
+        SettingsKind.TAB_WORDS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_TOP_ROW
         SettingsKind.BUTTON_HINTS, SettingsKind.HINT_SHOWN -> SettingsSection.LAYOUT_BUTTON_HINTS
         SettingsKind.SWITCHER_LAYOUT -> SettingsSection.LAYOUT_SWITCHER
         else -> SettingsSection.MAIN_MENU

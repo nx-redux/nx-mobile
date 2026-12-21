@@ -20,7 +20,6 @@ class NexWriter(private val structHeaders: Boolean = true) {
     }
 
     fun buffer(b: ByteArray) = apply { u32(b.size); bytes(b) }
-    fun qbuffer(b: ByteArray) = apply { u16(b.size); bytes(b) }
     fun result(code: Int) = u32(code)
     fun pid(p: Int) = u32(p)
     fun dateTime(v: Long) = u64(v)

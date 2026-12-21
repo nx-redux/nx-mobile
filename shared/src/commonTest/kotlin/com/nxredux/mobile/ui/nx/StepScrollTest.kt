@@ -44,7 +44,7 @@ class StepScrollTest {
     @Test fun the_scroll_hint_leads_the_hints_only_while_the_text_scrolls() {
         val back = listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"))
         assertEquals(back, back.withScrollHint(false))
-        assertEquals(listOf("Scroll", "Back", "Open"), visibleBarHints(back.withScrollHint(true)).map { it.label })
+        assertEquals(listOf("Scroll", "Back", "Open"), back.withScrollHint(true).inPadOrder().map { it.label })
         assertEquals(NxButton.DOWN, back.withScrollHint(true).first().button)
     }
 

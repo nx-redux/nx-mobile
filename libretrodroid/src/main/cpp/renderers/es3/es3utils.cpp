@@ -97,47 +97,4 @@ void ES3Utils::deleteFramebuffer(std::unique_ptr<ES3Utils::Framebuffer> data) {
     }
 }
 
-void ES3Utils::deleteFramebuffers(Framebuffers& framebuffers) {
-    for (auto& pass : framebuffers) deleteFramebuffer(std::move(pass));
-    framebuffers.clear();
-}
-
-std::unique_ptr<ES3Utils::Framebuffers> ES3Utils::buildShaderPasses(
-    unsigned int width,
-    unsigned int height,
-    const libretrodroid::ShaderManager::Chain &shaders
-) {
-    auto result = std::make_unique<std::vector<std::unique_ptr<ES3Utils::Framebuffer>>>();
-    const auto& passes = shaders.passes;
-
-    for (size_t i = 0; i + 1 < passes.size(); ++i) {
-        const auto& pass = passes[i];
-        unsigned int passWidth = std::lround(width * pass.scale);
-        unsigned int passHeight = std::lround(height * pass.scale);
-
-        try {
-            result->push_back(ES3Utils::createFramebuffer(passWidth, passHeight, pass.linear, false, false, false));
-        } catch (...) {
-            // The passes already built hold GL names their destructors do not free.
-            deleteFramebuffers(*result);
-            throw;
-        }
-    }
-
-    return result;
-}
-
-Renderer::PassData ES3Utils::passData(const Framebuffers& framebuffers, unsigned int layer) {
-    Renderer::PassData result;
-    if (layer < framebuffers.size()) {
-        result.framebuffer = framebuffers[layer]->framebuffer;
-        result.width = framebuffers[layer]->width;
-        result.height = framebuffers[layer]->height;
-    }
-    if (layer > 0 && layer < framebuffers.size() + 1) {
-        result.texture = framebuffers[layer - 1]->texture;
-    }
-    return result;
-}
-
 } //namespace libretrodroid

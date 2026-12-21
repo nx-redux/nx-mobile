@@ -62,7 +62,7 @@ EglProcs& procs() {
 
 }
 
-AhbRenderer::AhbRenderer(ShaderManager::Chain shaders) : shaders(std::move(shaders)) {
+AhbRenderer::AhbRenderer() {
     procs();
 }
 
@@ -152,33 +152,8 @@ void AhbRenderer::setFrame(AHardwareBuffer* buffer, uint64_t id, unsigned width,
     waitSyncFd(syncFd);
 
     currentTexture = found->texture;
-    if (textureWidth != width || textureHeight != height) {
-        textureWidth = width;
-        textureHeight = height;
-        passesDirty = true;
-    }
-}
-
-void AhbRenderer::onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) {
-    Renderer::onNewFrame(data, width, height, pitch);
-    if (passesDirty) rebuildPasses();
-}
-
-void AhbRenderer::rebuildPasses() {
-    passesDirty = false;
-    ES3Utils::deleteFramebuffers(*framebuffers);
-    if (textureWidth == 0 || textureHeight == 0) return;
-    framebuffers = ES3Utils::buildShaderPasses(textureWidth, textureHeight, shaders);
-}
-
-void AhbRenderer::setShaders(ShaderManager::Chain value) {
-    shaders = std::move(value);
-    passesDirty = true;
-    rebuildPasses();
-}
-
-Renderer::PassData AhbRenderer::getPassData(unsigned int layer) {
-    return ES3Utils::passData(*framebuffers, layer);
+    textureWidth = width;
+    textureHeight = height;
 }
 
 void AhbRenderer::deleteImport(Import& import) {
@@ -204,7 +179,6 @@ void AhbRenderer::abandonGlObjects() {
 void AhbRenderer::releaseGlObjects() {
     for (auto& import : imports) deleteImport(import);
     imports.clear();
-    ES3Utils::deleteFramebuffers(*framebuffers);
 }
 
 }

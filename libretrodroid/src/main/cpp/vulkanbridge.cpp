@@ -474,7 +474,6 @@ bool VulkanBridge::createInstance() {
 
     if (negotiation != nullptr && negotiation->interface_version >= 2 && negotiation->create_instance != nullptr) {
         instance = negotiation->create_instance(vk.getInstanceProcAddr, &app, &createInstanceWrapper, this);
-        ownsInstance = true;
         LOGI("Vulkan bridge: instance from the core's create_instance: %p", (void*) instance);
         return instance != VK_NULL_HANDLE && bindInstance();
     }
@@ -1182,7 +1181,7 @@ void VulkanBridge::destroy() {
         vk.destroySurfaceKHR(instance, surface, nullptr);
     }
     surface = VK_NULL_HANDLE;
-    if (instance != VK_NULL_HANDLE && ownsInstance && vk.destroyInstance != nullptr) vk.destroyInstance(instance, nullptr);
+    if (instance != VK_NULL_HANDLE && vk.destroyInstance != nullptr) vk.destroyInstance(instance, nullptr);
     instance = VK_NULL_HANDLE;
     if (imageReader != nullptr) AImageReader_delete(imageReader);   // also releases its window
     imageReader = nullptr;

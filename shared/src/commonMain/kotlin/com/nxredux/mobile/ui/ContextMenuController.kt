@@ -387,7 +387,7 @@ internal class ContextMenuController(
         m.sub?.let { sub ->
             when (button) {
                 NxButton.UP, NxButton.DOWN ->
-                    setMenu(m.copy(sub = sub.copy(index = menuStep(sub.index, sub.values.size, 1, button))))
+                    setMenu(m.copy(sub = sub.copy(index = menuStep(sub.index, sub.values.size, button))))
                 NxButton.A -> chooseSub(m, sub)
                 NxButton.B -> setMenu(m.copy(sub = null))
                 NxButton.MENU -> closeContextMenu()

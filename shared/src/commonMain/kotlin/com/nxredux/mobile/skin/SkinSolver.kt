@@ -173,8 +173,8 @@ data class SkinPlacement(
  */
 object SkinSolver {
     /** DS screen size, game px. */
-    const val DS_W = 256f
-    const val DS_H = 192f
+    private const val DS_W = 256f
+    private const val DS_H = 192f
 
     /**
      * [spec] in a [windowW] x [windowH] window at [k] window px per picture px. [picture]: a one-screen console's picture
@@ -214,8 +214,6 @@ object SkinSolver {
      * round it at its own border, centred across and kept down against the pieces under it (any height to spare goes above
      * it); or, for a filling frame, the frame over all that room and the screen all of it
      * inside the border (its scale: the picture's as big as fits in it). Null when the window is smaller than the background or leaves no room.
-     * [topInset]: window px at the top the screen keeps clear of (a camera cutout, the status bar); the background still
-     * runs under it, and the frame starts right below it (the inset is its top margin, in place of the render's own).
      * [hingeY]: the fold's middle in window px while half-folded, for a frame made for it ([FrameSpec.hinge]): the frame's
      * room ends above the fold, and every piece must lie below it (else null). [hingeGap]: picture px the frame's room
      * keeps above the fold in place of the frame's own [FrameSpec.hinge] (0 on a board drawn without its hinge: to the middle).
@@ -240,7 +238,7 @@ object SkinSolver {
      * with no fold, is cut to its shape (its border as thin above and below as at the sides), kept at the top, and the
      * pieces with a screen (the touch screen) move up by the height that saves.
      */
-    fun placePieces(spec: SkinLayoutSpec, windowW: Float, windowH: Float, k: Float, picture: Pair<Float, Float>? = null, topInset: Float = 0f, hingeY: Float? = null, topScreen: Pair<Float, Float>? = null, hingeGap: Float? = null, capPad: Float? = null, capLift: Boolean = false, sideInset: Float = 0f, bottomMargin: Float? = null, bottomGlass: Float? = null, row: RowSpacing? = null, centreControls: Boolean = true,
+    fun placePieces(spec: SkinLayoutSpec, windowW: Float, windowH: Float, k: Float, picture: Pair<Float, Float>? = null, hingeY: Float? = null, topScreen: Pair<Float, Float>? = null, hingeGap: Float? = null, capPad: Float? = null, capLift: Boolean = false, sideInset: Float = 0f, bottomMargin: Float? = null, bottomGlass: Float? = null, row: RowSpacing? = null, centreControls: Boolean = true,
         roomLeft: Float? = null, roomRight: Float? = null, roomBottom: Float? = null): SkinPlacement? {
         val frame = spec.frame ?: return null
         if (k <= 0f || spec.refW <= 0 || spec.refH <= 0) return null
@@ -297,13 +295,12 @@ object SkinSolver {
         val left = roomLeft?.takeUnless { boxesBeside }?.let { it / k } ?: gripRow?.get(2) ?: if (frame.side >= 0) frame.side.toFloat() else frame.x.toFloat()
         val right = roomRight?.takeUnless { boxesBeside }?.let { w - it / k } ?: gripRow?.let { w - it[2] - it[3] } ?: if (frame.side >= 0) frame.side.toFloat() else (spec.refW - frame.x - frame.w).toFloat()
         val ownTop = if (frame.top >= 0) frame.top.toFloat() else frame.y.toFloat()
-        val roomTop = if (topInset > 0f) topInset / k else ownTop   // the inset is the frame's top margin
         val roomW = w - left - right
         val folded = hingeY != null && frame.hinge >= 0
         val gap = hingeGap ?: frame.hinge.toFloat()
-        val roomH = if (folded) hingeY / k - gap - roomTop
-            else if (roomBottom != null && !boxesBeside) roomBottom / k - roomTop
-            else h - roomTop - (if (frame.bottom >= 0) frame.bottom.toFloat() else (spec.refH - frame.y - frame.h).toFloat())
+        val roomH = if (folded) hingeY / k - gap - ownTop
+            else if (roomBottom != null && !boxesBeside) roomBottom / k - ownTop
+            else h - ownTop - (if (frame.bottom >= 0) frame.bottom.toFloat() else (spec.refH - frame.y - frame.h).toFloat())
         // half-folded, the pad's pieces all go below the fold
         val belowGap = if (foldBoard) gap else minOf(gap, 40f)
         if (folded && spec.pieces.any { it.y + down(it.level, it.drop) < hingeY / k + belowGap }) return null
@@ -326,7 +323,7 @@ object SkinSolver {
         val fh = gh + bt + bb
         val fx = left + (roomW - fw) / 2f
         // down against what is under it, the spare height above; over boxes, up at the top, the spare height between
-        val fy = if (tight || capped || (roomBottom != null && !boxesBeside)) roomTop else roomTop + (roomH - fh)
+        val fy = if (tight || capped || (roomBottom != null && !boxesBeside)) ownTop else ownTop + (roomH - fh)
         val lift = if (tight) roomH - fh else 0f   // the touch screen follows the shorter frame up
         val pieces = ArrayList<SkinPiece>()
         // the frame: corners as drawn, straight edges stretched from the 2 px slice at their middle (the glass, a hole, skipped).
@@ -536,7 +533,7 @@ object SkinSolver {
                 gy = gx * pg0.h / pg0.w
                 // under a drawn hinge as far as the top screen's frame keeps above it ([FrameSpec.hinge]): the two alike
                 val clear = if (hingeY != null && hingeGap == null && frame.hinge >= 0) frame.hinge.toFloat() else HINGE_CLEAR
-                val ceiling = (hingeY?.let { it / k } ?: roomTop) + clear
+                val ceiling = (hingeY?.let { it / k } ?: ownTop) + clear
                 if (py - gy < ceiling) { gy = maxOf(0f, py - ceiling); gx = gy * pg0.w / pg0.h }
                 px -= gx / 2f; py -= gy
             }

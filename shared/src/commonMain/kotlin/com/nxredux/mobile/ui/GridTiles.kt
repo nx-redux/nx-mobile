@@ -14,12 +14,11 @@ sealed interface GridTile {
      * null urls: a plain title tile ([appId]: an Android game's, its app icon until the tile is measured); [heroShot]:
      * the picture is wide art, landscape art or a SteamGridDB hero ([tileArt]: wide tiles only); [abstractUrl]: its
      * generated picture ([abstractArtFor]), the tile's last fallback, drawn as a screenshot; [squareUrl]: its square
-     * art, drawn first in any tile (none on a resume frame, which comes first).
+     * art, drawn first in any tile.
      */
     data class Game(
         val screenshotUrl: String?, val title: String, val appId: String? = null, val heroShot: Boolean = false,
         val abstractUrl: String? = null,
-        val resumeFrame: Boolean = false,   // the picture is Continue's resume frame: trimmed of its letterbox and zoomed, as Grid Home's card
         val badge: String? = null,   // a pill on its own row over the name ([GameEntry.badge])
         val squareUrl: String? = null,
         val plainUrl: String? = null,   // the real screenshot behind wide art ([shotArt]): a tall or unmeasured tile's
@@ -33,15 +32,6 @@ sealed interface GridTile {
     ) : GridTile
     data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : GridTile   // count: its games; null when unknown; previews: its first games' pictures
 }
-
-/**
- * Whether a game tile [width] x [height] dp shows no real art ([failed]: a card's urls that did not load): [tileArt]
- * without the abstract picture finds nothing (no screenshot, or a hero one in a tile that is not wide), so it draws its
- * abstract picture, an app icon or a title tile. Such a tile's caption always shows
- * ([com.nxredux.mobile.ui.nx.NxMenuTile]); one with real art shows it lit only.
- */
-internal fun GridTile.Game.artLess(width: Float, height: Float, failed: Set<String> = emptySet()): Boolean =
-    if (card != null) card.shown(failed) == null else tileArt(width, height, screenshotUrl, heroShot, square = squareUrl, plain = plainUrl) == null
 
 /**
  * A game list Carousel card's pictures for its [art] type's chain ([cardArt]); [screenshot] is the real one, never the

@@ -140,12 +140,12 @@ class SkinLayoutActivity : ComponentActivity() {
         // only the base shortcuts are known here, not a console's own
         val skinManifest = if (ds || Shortcuts.decodeBase(settings.shortcuts).touch.isNotEmpty()) manifest else manifest.withoutEmptyStrip()
         val skin = if (!settings.padSkin) null else SkinChoice.place(
-            skinManifest, w, h, dpi, tablet, ds, picture, hingeY = null, topInset = 0, foldable = DeviceTraits.canHalfFold, variant = variant,
+            skinManifest, w, h, dpi, tablet, ds, picture, hingeY = null, foldable = DeviceTraits.canHalfFold, variant = variant,
         )
         // the game's rule: the bare buttons wherever the skin is not drawn
         val bare = skin == null
         val placed: SkinPlacement = skin ?: SkinChoice.placeClosest(
-            manifest, w, h, dpi, tablet, ds, picture, hingeY = null, topInset = 0, foldable = DeviceTraits.canHalfFold, variant = variant,
+            manifest, w, h, dpi, tablet, ds, picture, hingeY = null, foldable = DeviceTraits.canHalfFold, variant = variant,
         ) ?: return null
         val stick = profile.stickByDefault || DcGames.stickFirst(base, arcadeSet = false) || profile.kind == PadProfile.Kind.GC
         val image = pack.picture(placed.spec.image)?.asImageBitmap() ?: return null

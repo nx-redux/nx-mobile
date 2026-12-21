@@ -62,9 +62,6 @@ class SessionHandoff {
 
     private val live = mutableListOf<Token>()
 
-    /** Holders that have not released yet (a waiting newcomer counts). */
-    val liveCount: Int get() = live.size
-
     /**
      * Registers a new game screen. Every live holder not yet asked is asked to quit once, through its own
      * [Token.onQuitRequested] (called here, synchronously); [onQuitRequested] is this screen's, for a later newcomer.

@@ -179,7 +179,6 @@ private:
     const retro_hw_render_context_negotiation_interface_vulkan* negotiation = nullptr;
 
     VkInstance instance = VK_NULL_HANDLE;
-    bool ownsInstance = true;
     uint32_t instanceApiVersion = VK_API_VERSION_1_0;
     std::vector<std::string> instanceExtensions;
     VkPhysicalDevice gpu = VK_NULL_HANDLE;

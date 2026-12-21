@@ -2,7 +2,6 @@ package com.nxredux.mobile.options
 
 import com.nxredux.mobile.layout.DeviceTraits
 
-import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.VulkanSwitch
 
 /** What a launch gives the runner for Graphics API: whether to offer Vulkan, the core options to force, the swapchain bound. */
@@ -64,12 +63,6 @@ object GraphicsApiOptions {
         )
         return if (notes.isEmpty()) base else base.copy(info = (listOf(base.info) + notes).joinToString("\n"))
     }
-
-    /**
-     * The row shows for a console whose core can render with Vulkan ([com.nxredux.mobile.runner.CoreDescriptor.vulkan]),
-     * unless Vulkan is all it has ([VulkanSwitch.vulkanOnly]).
-     */
-    fun appliesTo(tag: String): Boolean = CoreRegistry.forTag(tag)?.vulkan?.let { !it.vulkanOnly } == true
 
     /**
      * The launch for [value] on a core with [switch]: Vulkan (its options, offered) only when picked and the phone can run

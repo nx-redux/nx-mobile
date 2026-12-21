@@ -15,9 +15,7 @@ class AccentPresetTest {
             AccentPreset.entries.map { it.label to it.rgb },
         )
         assertEquals(AccentPreset.WHITE, AccentPreset.DEFAULT)
-        assertEquals("e4e4e7", AccentPreset.WHITE.hex)
         assertEquals(0xFFF87171.toInt(), AccentPreset.RED.argb)
-        assertEquals("f87171", AccentPreset.RED.hex)
     }
 
     @Test fun everyIdParsesBackToItsPreset() {

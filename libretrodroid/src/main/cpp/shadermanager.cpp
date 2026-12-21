@@ -89,27 +89,15 @@ ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& confi
         // "LINEAR" = "0" samples the core's frame nearest-neighbour; anything else (or absent) is bilinear.
         auto linearParam = config.params.find("LINEAR");
         bool linear = linearParam == config.params.end() || linearParam->second != "0";
-        return { { { defaultShaderVertex, defaultShaderFragment, true, 1.0 } }, linear };
+        return { { { defaultShaderVertex, defaultShaderFragment } }, linear };
     }
 
     case Type::SHADER_SHARP: {
-        return { { { defaultShaderVertex, defaultSharpFragment, true, 1.0 } }, true };
+        return { { { defaultShaderVertex, defaultSharpFragment } }, true };
     }
     }
     // A type number from Java outside the enum.
     return getShader({ Type::SHADER_DEFAULT });
 }
 
-bool ShaderManager::Chain::operator==(const ShaderManager::Chain &other) const {
-    return this->passes == other.passes && this->linearTexture == other.linearTexture;
-}
-
-bool ShaderManager::Chain::operator!=(const ShaderManager::Chain &other) const {
-    return !(*this == other);
-}
-
-bool ShaderManager::Pass::operator==(const ShaderManager::Pass &other) const {
-    return this->linear == other.linear && this->scale == other.scale &&
-           this->vertex == other.vertex && this->fragment == other.fragment;
-}
 } //namespace libretrodroid

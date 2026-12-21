@@ -263,7 +263,6 @@ internal interface LaunchHost : GameScreenHost {
     fun publishCheats()
     fun applyCheats(view: GLRetroView)
     fun applyPatches(view: GLRetroView)
-    fun applyPatch(view: GLRetroView, name: String, on: Boolean)
     suspend fun refreshPatchList()
     suspend fun readDolphinBuiltIn(): String?
     suspend fun refreshDolphinCheats()

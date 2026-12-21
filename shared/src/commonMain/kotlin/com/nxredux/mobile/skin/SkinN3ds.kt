@@ -22,7 +22,7 @@ object SkinN3ds {
     private const val UPPER_MAX_SHARE = 0.6f
 
     /** Whether a [frameW] x [frameH] frame is the plain stack: 400s x 480s (to a pixel). */
-    fun isPlainStack(frameW: Int, frameH: Int): Boolean =
+    internal fun isPlainStack(frameW: Int, frameH: Int): Boolean =
         frameW > 0 && frameH > 0 && abs(frameW * 6 - frameH * 5) <= 6
 
     /**

@@ -83,7 +83,6 @@ class PrudpPacket(
 class PrudpConnection(val address: InetSocketAddress, val clientPort: Int, val serverSignature: ByteArray) {
     var sessionKey = ByteArray(0)
     var clientSignature = ByteArray(0)
-    var clientSessionId = 0
     val serverSessionId = SecureRandom().nextInt(255) + 1
     var supportedFunctions = 0
     var connected = false
@@ -100,7 +99,6 @@ class PrudpConnection(val address: InetSocketAddress, val clientPort: Int, val s
     internal val fragments = java.io.ByteArrayOutputStream()
     internal var nextSeq = 1
     internal val unacked = LinkedHashMap<Int, Outgoing>()
-    internal var pingSeq = 1
 
     internal class Outgoing(val bytes: ByteArray, var sentAt: Long, var tries: Int = 1)
 
@@ -204,7 +202,6 @@ class PrudpServer(
 
     private fun connect(c: PrudpConnection, p: PrudpPacket) {
         c.clientSignature = p.connectionSignature ?: ByteArray(16)
-        c.clientSessionId = p.sessionId
         if (!c.connected) c.connectResponse = onConnect(c, p.payload) ?: run {
             log.w(name, "$c: CONNECT refused"); connections.remove(c.address to c.clientPort); return
         }

@@ -80,25 +80,25 @@ class FrontendOptionsTest {
     }
 
     @Test fun cycle_wraps_both_ways() {
-        assertEquals("Auto", FrontendOptions.cycle(FrontendOptions.SCALING, "Fullscreen", 1, emptyList()))
-        assertEquals("Fullscreen", FrontendOptions.cycle(FrontendOptions.SCALING, "Auto", -1, emptyList()))
-        assertEquals("-64", FrontendOptions.cycle(FrontendOptions.OFFSET_Y, "64", 1, emptyList()))
+        assertEquals("Auto", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.SCALING, emptyList()), "Fullscreen", 1))
+        assertEquals("Fullscreen", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.SCALING, emptyList()), "Auto", -1))
+        assertEquals("-64", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.OFFSET_Y, emptyList()), "64", 1))
     }
 
     @Test fun cycle_from_a_raw_value_goes_to_first_or_last() {
-        assertEquals("Auto", FrontendOptions.cycle(FrontendOptions.SCALING, "Cropped", 1, emptyList()))
-        assertEquals("Fullscreen", FrontendOptions.cycle(FrontendOptions.SCALING, "Aspect Screen", -1, emptyList()))
+        assertEquals("Auto", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.SCALING, emptyList()), "Cropped", 1))
+        assertEquals("Fullscreen", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.SCALING, emptyList()), "Aspect Screen", -1))
     }
 
     @Test fun overlay_choices_are_none_then_the_files() {
         val files = listOf("Aspect.png", "Native.png")
         assertEquals(listOf("None", "Aspect.png", "Native.png"), FrontendOptions.choices(FrontendOptions.OVERLAY, files))
-        assertEquals("Aspect.png", FrontendOptions.cycle(FrontendOptions.OVERLAY, "None", 1, files))
-        assertEquals("None", FrontendOptions.cycle(FrontendOptions.OVERLAY, "Native.png", 1, files))
+        assertEquals("Aspect.png", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.OVERLAY, files), "None", 1))
+        assertEquals("None", CoreOptionFilter.cycle(FrontendOptions.choices(FrontendOptions.OVERLAY, files), "Native.png", 1))
     }
 
     @Test fun cycle_of_an_unknown_key_is_null() {
-        assertNull(FrontendOptions.cycle("gambatte_gb_palette", "x", 1, emptyList()))
+        assertNull(CoreOptionFilter.cycle(FrontendOptions.choices("gambatte_gb_palette", emptyList()), "x", 1))
     }
 
     @Test fun from_config_fills_defaults_keeps_raw_values_and_drops_other_keys() {

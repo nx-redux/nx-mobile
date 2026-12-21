@@ -73,12 +73,10 @@ class PacedGetTest {
         assertNull(r.get.get("https://h/missing", busyNote = { "busy" }, stop = stop))   // FakeHttp's 404
     }
 
-    @Test fun headersAndBeforeRunOnEveryTry() = runTest {
+    @Test fun headersGoOnEveryTry() = runTest {
         val r = Rig()
         r.http.on("x", HttpResult(-1, null), HttpResult(200, byteArrayOf(3)))
-        var before = 0
-        r.get.get("https://h/x", mapOf("A" to "b"), busyNote = { "busy" }, before = { before++ })
-        assertEquals(2, before)
+        r.get.get("https://h/x", mapOf("A" to "b"), busyNote = { "busy" })
         assertEquals(listOf(mapOf("A" to "b"), mapOf("A" to "b")), r.http.headers)
     }
 

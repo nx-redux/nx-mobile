@@ -19,7 +19,6 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.text.InputFilter
-import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -38,7 +37,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,7 +47,6 @@ import androidx.core.graphics.drawable.toDrawable
 import com.nxredux.mobile.ui.nx.symmetricCutoutInset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -95,7 +92,6 @@ import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.netplay.LocalWirelessText
 import com.nxredux.mobile.netplay.NetplayLinkKind
 import com.nxredux.mobile.netplay.NetplayLinkOptions
-import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.options.AudioOptions
@@ -169,7 +165,6 @@ import com.nxredux.mobile.ui.nx.NxProgressPill
 import com.nxredux.mobile.ui.nx.NxToast
 import com.nxredux.mobile.ui.nx.nxNotificationPlacement
 import com.nxredux.mobile.ui.nx.nxTopCentreMaxWidth
-import com.nxredux.mobile.ui.nx.map
 import com.nxredux.mobile.ui.nx.SlotUi
 import com.nxredux.mobile.ui.nx.PadMic
 import com.nxredux.mobile.ui.nx.PadMotion
@@ -180,9 +175,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -2772,7 +2764,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun publishCheats() = game.publishCheats()
         override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
         override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
-        override fun applyPatch(view: GLRetroView, name: String, on: Boolean) = game.applyPatch(view, name, on)
         override suspend fun refreshPatchList() = game.refreshPatchList()
         override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
         override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()

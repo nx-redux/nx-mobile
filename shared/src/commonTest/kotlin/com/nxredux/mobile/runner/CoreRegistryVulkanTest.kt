@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.ConsoleSettings
 import com.nxredux.mobile.options.GraphicsApiOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,7 +49,7 @@ class CoreRegistryVulkanTest {
         val d = CoreRegistry.forTag("PS2")!!
         assertEquals(VulkanSwitch(gles = mapOf("armsx2_renderer" to "OpenGL"), vulkan = mapOf("armsx2_renderer" to "Vulkan"), autoOnMali = true, autoOnXclipse = true, adrenoAutoWithCustomDriver = true), d.vulkan)
         assertTrue("armsx2_renderer" in d.lockedOptions)
-        assertTrue(GraphicsApiOptions.appliesTo("PS2"))
+        assertTrue(ConsoleSettings.tableFor("PS2").any { it.key == GraphicsApiOptions.KEY })
     }
 
     @Test fun n64_follows_graphics_api_and_offers_parallel_rows_out_of_game() {

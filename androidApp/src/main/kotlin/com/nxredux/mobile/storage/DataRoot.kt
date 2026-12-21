@@ -112,7 +112,7 @@ object DataRoot {
     }
 
     /** The game process [pid] (a provider call) starts using the data root; it counts only while that process lives. */
-    internal fun gameUseBegin(context: Context, pid: Int) {
+    internal fun gameUseBegin(pid: Int) {
         pidAlive = AppProcess.aliveCheck()
         synchronized(lock) { gate.beginFor(pid) }
     }

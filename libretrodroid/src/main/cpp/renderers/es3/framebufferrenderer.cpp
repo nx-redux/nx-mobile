@@ -23,32 +23,18 @@
 
 namespace libretrodroid {
 
-namespace {
-
-// The core renders into the main framebuffer and the intermediate passes into their own: only a change in
-// the intermediate passes needs them rebuilt. The final sampling filter is set per draw by Video.
-bool sameIntermediatePasses(const ShaderManager::Chain& a, const ShaderManager::Chain& b) {
-    if (a.passes.size() != b.passes.size()) return false;
-    for (size_t i = 0; i + 1 < a.passes.size(); ++i) {
-        if (!(a.passes[i] == b.passes[i])) return false;
-    }
-    return true;
-}
-
-}
-
 FramebufferRenderer::FramebufferRenderer(
     unsigned width,
     unsigned height,
     bool depth,
     bool stencil,
-    ShaderManager::Chain shaders
+    bool linearTexture
 ) {
     this->depth = depth;
     this->stencil = stencil;
     this->baseWidth = width;
     this->baseHeight = height;
-    this->shaders = std::move(shaders);
+    this->linearTexture = linearTexture;
 
     // Both limits bind: the colour texture and the depth/stencil renderbuffer share the size.
     GLint maxTexture = 0, maxRenderbuffer = 0;
@@ -92,10 +78,6 @@ void FramebufferRenderer::onNewFrame(const void *data, unsigned width, unsigned 
 void FramebufferRenderer::initializeBuffers() {
     LOGI("Core framebuffer %u x %u (base %u x %u, largest frame %u x %u, GL limit %u)",
          width, height, baseWidth, baseHeight, largestFrameWidth, largestFrameHeight, maxSize);
-    // The pass framebuffers being replaced are deleted, not just dropped: their GL names would leak.
-    ES3Utils::deleteFramebuffers(*framebuffers);
-    framebuffers = ES3Utils::buildShaderPasses(width, height, shaders);
-
     ES3Utils::deleteFramebuffer(std::move(framebuffer));
     // An empty one stands in while the new one is made: if the GPU refuses the size, the error is only reported after
     // retro_run, and the getters must not meet a null until then.
@@ -103,7 +85,7 @@ void FramebufferRenderer::initializeBuffers() {
     framebuffer = ES3Utils::createFramebuffer(
         width,
         height,
-        shaders.linearTexture,
+        linearTexture,
         false,
         depth,
         stencil
@@ -111,7 +93,6 @@ void FramebufferRenderer::initializeBuffers() {
 }
 
 void FramebufferRenderer::releaseGlObjects() {
-    ES3Utils::deleteFramebuffers(*framebuffers);
     ES3Utils::deleteFramebuffer(std::move(framebuffer));
     framebuffer = std::make_unique<ES3Utils::Framebuffer>();
 }
@@ -138,20 +119,12 @@ bool FramebufferRenderer::rendersInVideoCallback() {
     return true;
 }
 
-void FramebufferRenderer::setShaders(ShaderManager::Chain shaders) {
-    bool rebuild = !sameIntermediatePasses(this->shaders, shaders);
-    this->shaders = std::move(shaders);
-    if (rebuild) {
-        isDirty = true;
-    }
+void FramebufferRenderer::setLinearTexture(bool linear) {
+    linearTexture = linear;
 }
 
 std::pair<int, int> FramebufferRenderer::getTextureSize() {
     return { (int) framebuffer->width, (int) framebuffer->height };
-}
-
-Renderer::PassData FramebufferRenderer::getPassData(unsigned int layer) {
-    return ES3Utils::passData(*framebuffers, layer);
 }
 
 } //namespace libretrodroid

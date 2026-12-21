@@ -124,8 +124,8 @@ class NdsOptionsTest {
     }
 
     @Test fun rows_cycle_and_show_labels() {
-        assertEquals("side-by-side", FrontendOptions.cycle(LAYOUT_PORTRAIT, "large", -1, emptyList()))
-        assertEquals("large", FrontendOptions.cycle(LAYOUT_PORTRAIT, "stacked", -1, emptyList()))
+        assertEquals("side-by-side", CoreOptionFilter.cycle(FrontendOptions.choices(LAYOUT_PORTRAIT, emptyList()), "large", -1))
+        assertEquals("large", CoreOptionFilter.cycle(FrontendOptions.choices(LAYOUT_PORTRAIT, emptyList()), "stacked", -1))
         assertEquals("Picture in picture", FrontendOptions.option(LAYOUT_PORTRAIT)!!.labelOf("pip"))
         assertEquals("weird", FrontendOptions.option(LAYOUT_PORTRAIT)!!.labelOf("weird"))
         assertEquals("Aspect", FrontendOptions.option(FrontendOptions.SCALING)!!.labelOf("Aspect"))

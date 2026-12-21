@@ -6,6 +6,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ButtonMapTest {
+    private val triggers = setOf(MapKey.L2, MapKey.R2)
+
     @Test
     fun defaultIsIdentity() {
         for (k in MapKey.entries) assertEquals(k, ButtonMap.DEFAULT.jobFor(k))
@@ -89,12 +91,12 @@ class ButtonMapTest {
     @Test
     fun keepingTriggersStaysPermutation() {
         // A three-key cycle through L2: A's key does L2's job, L2's key does B's, B's key does A's.
-        val m = ButtonMap.DEFAULT.bind(MapKey.L2, MapKey.A).bind(MapKey.B, MapKey.L2).bind(MapKey.R2, MapKey.R1).keepingTriggers()
+        val m = ButtonMap.DEFAULT.bind(MapKey.L2, MapKey.A).bind(MapKey.B, MapKey.L2).bind(MapKey.R2, MapKey.R1).keeping(triggers)
         assertEquals(MapKey.entries.size, MapKey.entries.map { m.jobFor(it) }.toSet().size)
         assertEquals(MapKey.L2, m.jobFor(MapKey.L2))
         assertEquals(MapKey.R2, m.jobFor(MapKey.R2))
         assertEquals(MapKey.R1, m.jobFor(MapKey.R1))
-        assertEquals(ButtonMap.DEFAULT, ButtonMap.DEFAULT.keepingTriggers())
+        assertEquals(ButtonMap.DEFAULT, ButtonMap.DEFAULT.keeping(triggers))
     }
 
     @Test
@@ -119,7 +121,7 @@ class ButtonMapTest {
     @Test
     fun savingFromAGameCubeDiscKeepsTheWiiTriggers() {
         val stored = ButtonMap.DEFAULT.bind(MapKey.A, MapKey.L2)            // the Wii file: A's job on L2
-        val edited = stored.keepingTriggers().bind(MapKey.X, MapKey.Y)      // the GameCube session: L2 held, X and Y swapped
+        val edited = stored.keeping(triggers).bind(MapKey.X, MapKey.Y)      // the GameCube session: L2 held, X and Y swapped
         val saved = ButtonMap.toSave(edited, stored, "WII", "GC")
         assertEquals(MapKey.L2, saved.keyFor(MapKey.A))
         assertEquals(MapKey.A, saved.keyFor(MapKey.L2))

@@ -53,13 +53,10 @@ void ImageRendererES3::onNewFrame(const void *data, unsigned width, unsigned hei
 }
 
 void ImageRendererES3::initializeTextures(unsigned int width, unsigned int height) {
-    ES3Utils::deleteFramebuffers(*framebuffers);
-    framebuffers = libretrodroid::ES3Utils::buildShaderPasses(width, height, shaders);
-
     glBindTexture(GL_TEXTURE_2D, currentTexture);
     glTexImage2D(GL_TEXTURE_2D, 0, glInternalFormat, width, height, 0, glFormat, glType, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, shaders.linearTexture ? GL_LINEAR : GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, shaders.linearTexture ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linearTexture ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linearTexture ? GL_LINEAR : GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
@@ -82,7 +79,6 @@ void ImageRendererES3::applyGLSwizzle(int r, int g, int b, int a) {
 }
 
 void ImageRendererES3::releaseGlObjects() {
-    ES3Utils::deleteFramebuffers(*framebuffers);
     if (currentTexture != 0) glDeleteTextures(1, &currentTexture);
     currentTexture = 0;
 }
@@ -126,13 +122,9 @@ bool ImageRendererES3::rendersInVideoCallback() {
     return false;
 }
 
-void ImageRendererES3::setShaders(ShaderManager::Chain newShaders) {
-    this->shaders = newShaders;
+void ImageRendererES3::setLinearTexture(bool linear) {
+    this->linearTexture = linear;
     this->isDirty = true;
-}
-
-Renderer::PassData ImageRendererES3::getPassData(unsigned int layer) {
-    return ES3Utils::passData(*framebuffers, layer);
 }
 
 } //namespace libretrodroid

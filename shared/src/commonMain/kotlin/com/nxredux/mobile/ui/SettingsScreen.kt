@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDetailListBody
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxRowKind
@@ -45,8 +44,7 @@ import com.nxredux.mobile.ui.nx.nxOptionsLabelSize
 /**
  * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from Library
  * the index is loaded first, and rescanned only when it no longer fits the settings) or, from a sub-page, to its
- * section. The detailed pages ([SettingsSection.detailed]) draw a title, their details and the rows; the rest draw
- * plain rows under their name. A page of only navigation rows uses list rows, one with a value row NX Redux's options rows
+ * section. A page without a value row draws plain rows under its name. A page of only navigation rows uses list rows, one with a value row NX Redux's options rows
  * ([listRowKind]). A page with a value row ([settingsTouchPage]) draws touch rows instead, as the in-game menu's options
  * ([NxSettingsList]): [onSetting] takes their controls' and info icons' taps, [onTruncated] whether the selected row's
  * description fits. [hints] (null: its own): the two-pane Settings' right pane's.
@@ -76,14 +74,6 @@ fun SettingsScreen(
             LayoutPreviewPage(
                 screen.section.label, rows, screen.shot?.let(::layoutShotPicture), LAYOUT_PICTURE_AR, selectedIndex,
                 shownHints, onSelect, onOpen, onHint ?: {},
-            )
-        } else if (screen.section.detailed) {
-            NxDetailListBody(
-                toRow = true,
-                title = screen.section.label, details = screen.details, rows = rows, selectedIndex = selectedIndex,
-                hints = shownHints, onSelect = onSelect, onOpen = onOpen, onHint = onHint,
-                headline = screen.section != SettingsSection.DEFAULT_EMULATORS,   // its lines explain, they are not a status
-                rowKind = rowKind,
             )
         } else {
             NxScreenScaffold(
@@ -363,7 +353,7 @@ internal fun settingsNxRow(row: SettingsRow): NxRow = NxRow(
         SettingsKind.PAD_SKIN, SettingsKind.PAD_THEME,
         SettingsKind.DEFAULT_TAG, SettingsKind.MENU_STYLE, SettingsKind.GAME_LIST_STYLE,
         SettingsKind.MENU_ORIENTATION, SettingsKind.GAME_LIST_ORIENTATION,
-        SettingsKind.CONTROLLER_ART, SettingsKind.TAB_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HINT_SHOWN, SettingsKind.LIST_ART, SettingsKind.HOME_LIST_ART, SettingsKind.HOME_GRID_ART, SettingsKind.HOME_CAROUSEL_ART, SettingsKind.HOME_CAROUSEL_BACKDROP, SettingsKind.WIDGETS_PAGE, SettingsKind.LOCK_WIDGETS, SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.PAGE_TITLE, SettingsKind.TAB_WORDS, SettingsKind.TAB_NAME, SettingsKind.INFO_SHOWN, SettingsKind.RECENT_ICON, SettingsKind.SEARCH_ICON, SettingsKind.TITLE_SHOWN, SettingsKind.BUTTON_HINTS, SettingsKind.HOME_STATS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.SWITCHER_LAYOUT, SettingsKind.PAD_VIBRATION, SettingsKind.GAME_RUMBLE, SettingsKind.BUTTON_LAYOUT_CONSOLE, SettingsKind.BUTTON_LAYOUT_WII_PAD, SettingsKind.BUTTON_LAYOUT_N3DS_PAD, SettingsKind.BUTTON_LAYOUT_SEGA_PAD, SettingsKind.SHORTCUT_TOUCH, SettingsKind.TURBO_VALUE, SettingsKind.ACCENT, SettingsKind.SECONDARY_ACCENT, SettingsKind.UNSELECTED_ART, SettingsKind.APP_ICONS, SettingsKind.DEBUG_LOG, SettingsKind.KEYBOARD, SettingsKind.CABLE_LINK_DELAY, SettingsKind.CABLE_LINK_DELAY_OVERLAY, SettingsKind.SECOND_SCREEN_ENABLE, SettingsKind.BOTTOM_SCREEN, SettingsKind.PAUSE_UNFOCUSED, SettingsKind.SCREEN_CARE, SettingsKind.SAVE_ON_QUIT, SettingsKind.A_RESUMES, SettingsKind.DOWNLOAD_PLAY, SettingsKind.SAVE_FORMAT, SettingsKind.STATE_FORMAT, SettingsKind.EXTRACTED_NAME -> true
+        SettingsKind.CONTROLLER_ART, SettingsKind.TAB_SHOWN, SettingsKind.SHELF_SHOWN, SettingsKind.HINT_SHOWN, SettingsKind.LIST_ART, SettingsKind.HOME_LIST_ART, SettingsKind.HOME_GRID_ART, SettingsKind.HOME_CAROUSEL_ART, SettingsKind.HOME_CAROUSEL_BACKDROP, SettingsKind.WIDGETS_PAGE, SettingsKind.LOCK_WIDGETS, SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP, SettingsKind.TAB_WORDS, SettingsKind.TAB_NAME, SettingsKind.INFO_SHOWN, SettingsKind.RECENT_ICON, SettingsKind.SEARCH_ICON, SettingsKind.TITLE_SHOWN, SettingsKind.BUTTON_HINTS, SettingsKind.HOME_STATS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL, SettingsKind.SWITCHER_LAYOUT, SettingsKind.PAD_VIBRATION, SettingsKind.GAME_RUMBLE, SettingsKind.BUTTON_LAYOUT_CONSOLE, SettingsKind.BUTTON_LAYOUT_WII_PAD, SettingsKind.BUTTON_LAYOUT_N3DS_PAD, SettingsKind.BUTTON_LAYOUT_SEGA_PAD, SettingsKind.SHORTCUT_TOUCH, SettingsKind.TURBO_VALUE, SettingsKind.ACCENT, SettingsKind.SECONDARY_ACCENT, SettingsKind.UNSELECTED_ART, SettingsKind.APP_ICONS, SettingsKind.DEBUG_LOG, SettingsKind.KEYBOARD, SettingsKind.CABLE_LINK_DELAY, SettingsKind.CABLE_LINK_DELAY_OVERLAY, SettingsKind.SECOND_SCREEN_ENABLE, SettingsKind.BOTTOM_SCREEN, SettingsKind.PAUSE_UNFOCUSED, SettingsKind.SCREEN_CARE, SettingsKind.SAVE_ON_QUIT, SettingsKind.A_RESUMES, SettingsKind.DOWNLOAD_PLAY, SettingsKind.SAVE_FORMAT, SettingsKind.STATE_FORMAT, SettingsKind.EXTRACTED_NAME -> true
         else -> false
     },
 )

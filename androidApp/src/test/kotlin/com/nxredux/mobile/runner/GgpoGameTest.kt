@@ -43,7 +43,6 @@ class GgpoGameTest {
     @Test fun leave_without_goodbye_sends_nothing() = runTest {
         val game = GgpoGame(dolphin, this, onPeerLeft = {}, onGraceOver = {}, goodbye = false)
         game.start()
-        assertFalse(game.listening)
         game.leave()
         assertFalse(game.live)
     }

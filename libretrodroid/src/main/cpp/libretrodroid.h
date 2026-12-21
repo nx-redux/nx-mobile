@@ -136,10 +136,7 @@ public:
     void reset();
 
     void loadGameFromPath(const std::string &gamePath);
-    // Takes the buffer: it lives until retro_unload_game, as the core may keep pointing into it.
-    void loadGameFromBytes(std::unique_ptr<int8_t[]> data, size_t size);
     void loadGameFromVirtualFiles(std::vector<VFSFile> virtualFiles);
-    void loadNoContent();
     // Files the core opens by name through the VFS beside the game, however the game itself loads. Before the load.
     void addVirtualFiles(std::vector<VFSFile> virtualFiles);
 
@@ -526,7 +523,6 @@ private:
     // What the loaded game's retro_game_info points at, kept until retro_unload_game.
     std::string gamePath;
     std::unique_ptr<char[]> gameFileData;
-    std::unique_ptr<int8_t[]> gameBytes;
 };
 
 } //namespace libretrodroid

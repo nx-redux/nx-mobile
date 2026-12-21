@@ -46,9 +46,6 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
     }
 }
 
-/** Minimal Home's names for [rows]: [homeListRows], each with its tag, as List Home's. */
-internal fun homeMinimalRows(rows: List<MainRow>): List<NxRow> = homeListRows(rows)
-
 
 @Composable
 internal fun HomeListScreen(

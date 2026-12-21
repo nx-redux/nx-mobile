@@ -213,7 +213,7 @@ internal class StorageUpgradeController(
 
     /** Not now (or no All files access here): the picker home becomes an extra, and the data moves into the media home. */
     private fun upgradeDecline() {
-        val up = deps.storageUpgrade ?: return
+        if (deps.storageUpgrade == null) return
         upgradeBusy = true
         screen.value = Screen.Loading
         scope.launch {

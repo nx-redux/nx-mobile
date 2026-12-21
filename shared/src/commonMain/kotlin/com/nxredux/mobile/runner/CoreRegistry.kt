@@ -803,7 +803,7 @@ object CoreRegistry {
      * BIOS, Game Gear's one player), every other tag itself (uppercase). For tag-keyed tables with no GPGX_<X> row.
      */
     fun baseTag(tag: String): String = tag.trim().uppercase().let { if (it.startsWith(GPGX_PREFIX)) it.removePrefix(GPGX_PREFIX) else it }
-    fun consoleByAlias(name: String): Console? = consoleByAlias[name.trim().lowercase()]
+    internal fun consoleByAlias(name: String): Console? = consoleByAlias[name.trim().lowercase()]
 
     /**
      * The console a folder name mentions: an alias of two or more words or at least four characters counts when it

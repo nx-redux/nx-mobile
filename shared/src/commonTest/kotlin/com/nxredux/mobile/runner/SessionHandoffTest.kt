@@ -13,7 +13,6 @@ class SessionHandoffTest {
         val claim = handoff.claim { error("nobody to ask") }
         assertFalse(claim.mustWait)
         claim.awaitPredecessors()   // returns at once
-        assertEquals(1, handoff.liveCount)
     }
 
     @Test fun a_second_game_asks_the_running_one_to_quit_once() {
@@ -34,7 +33,6 @@ class SessionHandoffTest {
         assertFalse(waiting.isCompleted)
         handoff.release(first.token)
         assertEquals("started", waiting.await())
-        assertEquals(1, handoff.liveCount)
     }
 
     @Test fun a_third_game_asks_only_the_newest_holder_and_waits_for_every_earlier_one() = runTest {
@@ -68,7 +66,7 @@ class SessionHandoffTest {
         val first = handoff.claim {}
         handoff.release(first.token)
         handoff.release(first.token)
-        assertEquals(0, handoff.liveCount)
+        assertFalse(handoff.claim {}.mustWait)
     }
 
     @Test fun releasing_the_waiting_game_does_not_release_its_predecessor() = runTest {
@@ -76,7 +74,6 @@ class SessionHandoffTest {
         handoff.claim {}
         val second = handoff.claim {}
         handoff.release(second.token)   // backed out before it started
-        assertEquals(1, handoff.liveCount)
         val third = handoff.claim {}
         assertTrue(third.mustWait)
     }

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.SetupButtons
 import kotlinx.coroutines.flow.Flow
 
 /**

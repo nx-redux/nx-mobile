@@ -24,11 +24,9 @@ class MapTxtTest {
         assertEquals(mapOf("Mario.gba" to "Mario 2", "Zelda.gba" to "Zelda"), MapTxt.parse(MapTxt.with(two, "Mario.gba", "Mario 2")))
     }
 
-    @Test fun with_refuses_tabs_and_newlines_and_without_drops_a_key() {
+    @Test fun with_refuses_tabs_and_newlines() {
         assertEquals("a.gb\tA\n", MapTxt.with("a.gb\tA\n", "b\tc.gb", "B"))
         assertEquals("a.gb\tA\n", MapTxt.with("a.gb\tA\n", "b.gb", "line\nbreak"))
         assertEquals("", MapTxt.with(null, "", "Empty"))
-        assertEquals("b.gb\tB\n", MapTxt.without("a.gb\tA\nb.gb\tB\n", "a.gb"))
-        assertEquals("a.gb\tA\n", MapTxt.without("a.gb\tA\n", "zzz.gb"))
     }
 }

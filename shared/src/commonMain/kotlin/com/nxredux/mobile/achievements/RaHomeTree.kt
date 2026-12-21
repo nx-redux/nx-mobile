@@ -70,18 +70,8 @@ class RaHomeTree(private val source: RomsSource, private val home: () -> Content
     private suspend fun filesIn(dir: ContentRef): Map<String, String> =
         source.listChildren(dir).filter { !it.isDirectory && (it.sizeBytes ?: 1L) > 0L }.associate { it.name to it.ref.value }
 
-    /** True when [segments] holds a non-empty file [name]. */
-    suspend fun has(segments: List<String>, name: String): Boolean = tryOrNull {
-        val dir = home()?.let { source.findDir(it, segments) } ?: return@tryOrNull null
-        source.child(dir, name)?.takeIf { !it.isDirectory && (it.sizeBytes ?: 1L) > 0L }
-    } != null
-
     /** The folder at [segments], created where missing; null without a home, a write grant, or when a create fails. */
     suspend fun resolve(segments: List<String>): RaHomeDir? = tryOrNull { home()?.let { source.ensurePath(it, segments) }?.let(::RaHomeDir) }
-
-    /** Writes [bytes] as [name] in [segments] (folders created); the file's model, or null. */
-    suspend fun writeBytes(segments: List<String>, name: String, bytes: ByteArray): String? =
-        resolve(segments)?.let { writeBytes(it, name, bytes) }
 
     /** Writes [bytes] as [name] in [dir] (no walk); the file's model, or null. */
     suspend fun writeBytes(dir: RaHomeDir, name: String, bytes: ByteArray): String? = tryOrNull {
@@ -107,9 +97,6 @@ class RaHomeTree(private val source: RomsSource, private val home: () -> Content
         for (s in segments) dir = source.listChildren(dir).firstOrNull { it.name == s && it.isDirectory }?.ref ?: return RaRead.Absent
         return if (source.listChildren(dir).any { it.name == name }) RaRead.Failed else RaRead.Absent
     }
-
-    /** [read]'s text; null when absent or unreadable alike. */
-    suspend fun readText(segments: List<String>, name: String): String? = (read(segments, name) as? RaRead.Text)?.text
 
     /** Writes [text] as [name] in [segments] (folders created, through `.part` where the platform can); false when skipped or failed. */
     suspend fun writeText(segments: List<String>, name: String, text: String): Boolean = tryOrNull {

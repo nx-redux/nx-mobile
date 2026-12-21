@@ -331,7 +331,6 @@ private class WholeScale(private val nativeW: Int, private val nativeH: Int, pri
  * so scales come from the picture's height. Performance is native (1x): there is no Scale row.
  */
 object Ps2Resolution {
-    const val NATIVE_W = 640
     const val NATIVE_H = 448
 
     /** The core's most. */

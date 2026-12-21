@@ -66,12 +66,12 @@ internal fun GameCarouselRow(
             list, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             captionTitle = captionTitle, captionInfo = captionInfo, captionBadge = captionBadge,
             modifier = modifier, layoutKey = layoutKey, alignment = alignment,
-            onPageRows = onPageRows, drained = true, cardAspect = cardAspect,
+            onPageRows = onPageRows, cardAspect = cardAspect,
             itemOverride = itemOverride, rowFocused = rowFocused,
         ) else NxCarousel(
             list, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             captionTitle = captionTitle, captionInfo = horizontalCaptionInfo, captionBadge = captionBadge,
-            modifier = modifier, layoutKey = layoutKey, drained = true, cardAspect = cardAspect,
+            modifier = modifier, layoutKey = layoutKey, cardAspect = cardAspect,
             captionLine = captionLine, itemOverride = itemOverride, rowFocused = rowFocused,
         )
     } else {

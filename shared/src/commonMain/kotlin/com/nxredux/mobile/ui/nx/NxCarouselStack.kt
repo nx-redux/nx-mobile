@@ -1,10 +1,7 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -13,9 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
@@ -37,14 +31,12 @@ fun NxCarouselStack(
     layoutKey: Any? = null,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
-    drained: Boolean = false,   // as Grid Home: no ring, the selected tile in colour, the rest grey ([NxMenuTile]'s drained)
     cardAspect: Float = 1f,   // the card's shape ([carouselCardAspect]), inside the wide card's room
     // Home's: an item drawn in its own way (a stat card) in its card's place; null, the tile.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
     // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
-    val colors = LocalNxColors.current
     val portrait = LocalPortrait.current
     val window = LocalWindowSize.current
     // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose an item.
@@ -66,35 +58,21 @@ fun NxCarouselStack(
             val report by rememberUpdatedState(onPageRows)
             LaunchedEffect(shown) { report(shown) }
         }
-        val itemRow = g.asItemRow()
-        val logoInset = remember(itemRow) { rowLogoInset(itemRow) }
-        val toolSize = carouselToolSize(itemRow)
         val nameSp = CARD_NAME_SIZE   // the horizontal Carousel's, both orientations
         val infoSp = nxStackInfoSize().value
         NxStack(
             tiles.size, selectedIndex, g, RowStyle.CAROUSEL,
             onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             layoutKey = layoutKey, dataKey = tiles,
-            item = { i, selected, distance ->
+            item = { i, selected, _ ->
                 val override = itemOverride?.invoke(i)
                 if (override != null) override()
                 else {
                     val focused = focusedNow.value
                     CompositionLocalProvider(LocalDrainGrey provides unselectedGreys(LocalUnselectedArt.current, focused)) {
-                        NxMenuTile(
-                            tiles[i], lit = selected && focused, caption = false,
-                            info = NoTileInfo, logoInset = logoInset, portrait = portrait,
-                            modifier = Modifier.fillMaxSize(), toolSize = toolSize, drained = drained,
-                        )
+                        NxMenuTile(tiles[i], lit = selected && focused, modifier = Modifier.fillMaxSize())
                     }
                 }
-                // The neighbour's black layer, on the tile's own rounded shape (the ring outside stays bright). Drained, the
-                // greyscale dims the neighbours already.
-                if (!drained) Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(NX_TILE_CORNER.dp))
-                        .graphicsLayer { alpha = stackItem(RowStyle.CAROUSEL, distance(), g).dim }
-                        .background(colors.background),
-                )
             },
             overlay = {
                 StackCaption(

@@ -251,18 +251,6 @@ fun ArtRefs.of(slot: ArtSlot): String? = when (slot) {
     ArtSlot.GRID -> null
 }
 
-/** [game] with all its art refs replaced by [art]; other fields and order kept. Unchanged (same instance) when [game] is not in the index. */
-fun LibraryIndex.setArt(game: IndexedGame, art: ArtRefs): LibraryIndex {
-    var changed = false
-    val next = systems.map { s ->
-        val at = s.games.indexOfFirst { it.source == game.source && it.dir == game.dir && it.file == game.file }
-        if (at < 0) return@map s
-        changed = true
-        s.copy(games = s.games.toMutableList().also { it[at] = it[at].withArt(art) })
-    }
-    return if (changed) copy(systems = next) else this
-}
-
 /** A game's place in the index: its source, dir and file ([LibraryScanner.readArt]'s keys). */
 typealias ArtKey = Triple<String, String, String>
 

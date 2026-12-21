@@ -258,11 +258,6 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "The current tab's name while the tabs are hidden, and a console's or collection's name over its game list. " +
             "Hide leaves the top row with its icons alone.",
     )
-    SettingsKind.PAGE_TITLE -> SettingText(
-        "A console's or collection's game list title",
-        "Hide removes a console's or collection's game list title and its place in the list from the top row. Its " +
-            "room stays empty, so nothing moves.",
-    )
     SettingsKind.BUTTON_HINTS -> quiet(
         "Hints beside the main menu's tabs and along game lists",
         "Hide removes the hints along the bottom of the main menu and the game lists; their room stays empty, so " +

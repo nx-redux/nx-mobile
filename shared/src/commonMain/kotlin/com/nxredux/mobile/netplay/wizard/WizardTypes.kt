@@ -58,13 +58,13 @@ sealed interface HostOutcome {
 /** How a client handshake ended. */
 sealed interface ClientOutcome {
     /**
-     * The host starts [core]; this device plays as [player]. [emptySaves] is always false from [Wizard.client]: a client
-     * never declines offered saves (without rsync it sends SYNC-FAIL), and when the host skips SYNC-READY this device
-     * cannot tell whether it had saves; its empty session copy matches the host either way. [mixed], [peerWl] and [pad]: as
+     * The host starts [core]; this device plays as [player]. No empty-saves flag as the host's: a client never declines
+     * offered saves (without rsync it sends SYNC-FAIL), and when the host skips SYNC-READY this device cannot tell whether
+     * it had saves; its empty session copy matches the host either way. [mixed], [peerWl] and [pad]: as
      * [HostOutcome.Started], for the host; [peerName]: the host's name (null: none traded).
      */
     data class Started(
-        val core: String, val player: Int, val emptySaves: Boolean, val mixed: Boolean = false, val peerWl: String? = null,
+        val core: String, val player: Int, val mixed: Boolean = false, val peerWl: String? = null,
         val cableLink: CableLinkSetup? = null, val peerName: String? = null, val peerDcBios: String? = null, val pad: String? = null,
     ) : ClientOutcome
 

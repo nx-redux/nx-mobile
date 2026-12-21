@@ -804,6 +804,3 @@ fun AppSettings.offeredCarouselArts(current: CarouselArt): List<CarouselArt> = C
 
 /** The List art types offered where art is picked: the fetched ones ([fetches]), and [current] whatever it is. */
 fun AppSettings.offeredListArts(current: GameListArt): List<GameListArt> = GameListArt.entries.filter { it == current || fetches(it) }
-
-/** The value [by] places from [current] in [values], wrapping; [current] missing: the first. */
-fun <T> List<T>.stepIn(current: T, by: Int): T = if (isEmpty()) current else this[(indexOf(current).coerceAtLeast(0) + by).mod(size)]

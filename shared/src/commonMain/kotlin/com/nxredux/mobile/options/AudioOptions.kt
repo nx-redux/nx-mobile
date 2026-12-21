@@ -11,11 +11,8 @@ import com.nxredux.mobile.runner.CoreRegistry
 object AudioOptions {
     const val RESAMPLING = "nx_resampling_quality"
 
-    /** The runner's quality levels ([qualityOf]), the row's values in order. */
-    const val LOW = 0
-    const val MEDIUM = 1
+    /** The default of the runner's quality levels ([qualityOf]: the row's values in order, Low 0 to Max 3). */
     const val HIGH = 2
-    const val MAX = 3
 
     private val levels = listOf("Low", "Medium", "High", "Max")
 

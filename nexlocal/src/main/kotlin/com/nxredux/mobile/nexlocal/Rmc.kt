@@ -4,7 +4,6 @@ package com.nxredux.mobile.nexlocal
 object NexResult {
     const val SUCCESS = 0x00010001
     const val CORE_NOT_IMPLEMENTED = 0x80010002.toInt()
-    const val CORE_ACCESS_DENIED = 0x80010006.toInt()
     const val RV_INVALID_USERNAME = 0x80030064.toInt()
 }
 

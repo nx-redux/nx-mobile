@@ -53,7 +53,7 @@ class RaUiTest {
         assertEquals(emptyList(), raRows(RaState.Authenticating))
     }
     @Test fun tones_map_to_list_tones_and_colours() {
-        assertEquals(listOf(NxTone.SUCCESS, NxTone.WARNING, NxTone.DIM), listOf(RaTone.UNLOCKED, RaTone.PENDING, RaTone.LOCKED).map { it.toNxTone() })
+        assertEquals(listOf(NxTone.WARNING, NxTone.DIM), listOf(RaTone.PENDING, RaTone.LOCKED).map { it.toNxTone() })
         val c = NxColors()
         assertEquals(listOf(c.hint, c.success, c.warning), NxTone.entries.map { c.toneColor(it, selected = false) })
         assertEquals(listOf(c.onAccentMuted, c.successOnAccent, c.warningOnAccent), NxTone.entries.map { c.toneColor(it, selected = true) })

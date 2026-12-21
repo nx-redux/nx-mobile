@@ -163,9 +163,6 @@ class ArtOptionStore(
 
     suspend fun pickedSlots(gamePath: String): Set<ArtSlot> = mutex.withLock { load()[gamePath]?.picks?.keys?.toSet().orEmpty() }
 
-    /** True when the game has a pick in [slot]'s file slot. */
-    suspend fun picked(gamePath: String, slot: ArtSlot): Boolean = mutex.withLock { load()[gamePath]?.picks?.containsKey(slot.fileSlot) == true }
-
     /**
      * Drops [source]'s options of any game but [gameId] (the game the user just picked there); an option still picked
      * stays.

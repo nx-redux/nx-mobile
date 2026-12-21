@@ -161,28 +161,8 @@ private fun rowRestDx(g: RowGeometry, k: Int, i: Int, widths: FloatArray): Float
     return dir * (x + widths[i] * g.sideScale(abs(i - k).toFloat()) / 2)
 }
 
-/** A tool tile's icon (dp), name (sp) and the gap between them (dp); the pair is centred as one group. */
-internal data class ToolTileSize(val iconDp: Float, val nameSp: Float, val gapDp: Float)
-
-/** The Grid's tool tile: a 46 dp icon (38 in portrait) and a 13 sp name, 6 dp apart. */
-internal fun gridToolSize(portrait: Boolean): ToolTileSize =
-    if (portrait) ToolTileSize(38f, 13f, 6f) else ToolTileSize(46f, 13f, 6f)
-
-private const val TOOL_ICON_SHARE = 0.3f   // a Carousel tool icon's height, of the tile's
-private const val TOOL_PAD = 8f            // the tool tile's side padding, dp (NxMenuTile)
 // The longest tool name line, "Achievements" (12 characters), in ems of the tile font's SemiBold, a little generous.
 internal const val TOOL_LONGEST_EM = 12 * 0.62f
-
-/**
- * A Carousel tool tile, scaled with the tile [g]: the icon [TOOL_ICON_SHARE] of its height (72 dp at the full-size 240),
- * the name 20 sp at full size, shrinking with the tile, in both orientations, and never wider than "Achievements" fits in the
- * tile (so "Retro / Achievements" keeps its two lines).
- */
-internal fun carouselToolSize(g: RowGeometry): ToolTileSize {
-    val icon = TOOL_ICON_SHARE * g.itemH
-    val name = min(20f * g.itemH / 240f, (g.itemW - 2 * TOOL_PAD) / TOOL_LONGEST_EM)
-    return ToolTileSize(icon, name, icon / 8)
-}
 
 /** One item of the row at [distance] (index − animated position) from the selection. */
 internal data class RowItem(val dx: Float, val scale: Float, val dim: Float, val alpha: Float, val visible: Boolean)
@@ -267,15 +247,6 @@ internal fun rowComposeWindow(pos: Float, count: Int, reach: Float = ROW_REACH):
 
 /** Steps out from which a row's items are hidden ([rowItem]), unless a Carousel reaches further ([carouselReach]). */
 internal const val ROW_REACH = 4f
-
-/**
- * A console logo's inset in a Carousel tile, (sides, top and bottom) in dp: the Grid's 22 × 30 dp, scaled by the row's
- * own factor (the tile's width over the full-size 340, both orientations), never grown.
- */
-internal fun rowLogoInset(g: RowGeometry): Pair<Float, Float> {
-    val f = min(1f, g.itemW / 340f)
-    return Pair(22f * f, 30f * f)
-}
 
 /**
  * A Carousel / Backdrop row's top y (the centre tile's, or the Backdrop band's) in a body [bodyDp] tall: one block, the
@@ -364,15 +335,6 @@ internal fun rowNeighbourTop(areaDp: Float, itemH: Float): Float = (areaDp - ite
 internal fun rowSelectedTop(areaDp: Float, itemH: Float, captionGap: Float, drawnCaptionDp: Float): Float {
     val under = if (drawnCaptionDp > 0f) captionGap + drawnCaptionDp else 0f
     return ((areaDp - itemH - under) / 2).coerceAtLeast(min(GRID_RING_ROOM, rowNeighbourTop(areaDp, itemH)))
-}
-
-/**
- * A game list Carousel neighbour's top (dp, in its box) for its centre on the screen's centre line: [screenCentreY] and
- * the box's top [boxTopY] in window px ([density] px per dp), the tile [itemH] dp tall. Null until both are measured.
- */
-internal fun screenCentreLineTop(screenCentreY: Float?, boxTopY: Float?, density: Float, itemH: Float): Float? {
-    if (screenCentreY == null || boxTopY == null || density <= 0f) return null
-    return (screenCentreY - boxTopY) / density - itemH / 2
 }
 
 /**

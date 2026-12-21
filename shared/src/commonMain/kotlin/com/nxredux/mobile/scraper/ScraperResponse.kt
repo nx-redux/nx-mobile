@@ -130,12 +130,8 @@ object ScraperMedia {
             .sortedBy { m -> REGIONS.indexOf(m.region).let { if (it < 0) REGIONS.size else it } }   // stable: API order kept
     }
 
-    /** The slots ScreenScraper fills, in [choose]'s order. */
+    /** The slots ScreenScraper fills, in [alternates]'s order. */
     val SLOTS = listOf(ArtSlot.BOX_3D, ArtSlot.BOX_2D, ArtSlot.SCREENSHOT, ArtSlot.WHEEL, ArtSlot.MIX)
-
-    /** The best media per slot ScreenScraper offers (absent slots left out). */
-    fun choose(medias: List<SsMedia>): Map<ArtSlot, SsMedia> =
-        SLOTS.mapNotNull { s -> rank(medias, s).firstOrNull()?.let { s to it } }.toMap()
 
     /**
      * Per slot ScreenScraper offers, every media of every one of its types (every region), ranked as [rank] ranks (the

@@ -179,15 +179,14 @@ fun raProgressFraction(state: RaState): Float? = when (state) {
 fun raAchievementRow(a: RaAchievement, badges: Map<String, String>): NxRichRow =
     NxRichRow(a.title, a.description.ifBlank { null }, thumbnail = raBadgeModel(badges, a), titleBadge = GamePanelModel.pointsBadge(a))
 
-/** How a browser subtitle reads: unlocked (green), pending sync (amber) or locked / plain (dim). */
-enum class RaTone { UNLOCKED, PENDING, LOCKED }
+/** How a browser subtitle reads: pending sync (amber) or locked / plain (dim). */
+enum class RaTone { PENDING, LOCKED }
 
 /** A browser row's second line and its tone. */
 data class RaSubtitle(val text: String, val tone: RaTone)
 
 /** The list tone a subtitle is drawn in. */
 fun RaTone.toNxTone(): NxTone = when (this) {
-    RaTone.UNLOCKED -> NxTone.SUCCESS
     RaTone.PENDING -> NxTone.WARNING
     RaTone.LOCKED -> NxTone.DIM
 }

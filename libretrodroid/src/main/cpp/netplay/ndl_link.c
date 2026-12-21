@@ -354,7 +354,7 @@ static void leave_room(ndl_link* l) {
 static bool start_join(ndl_link* l, const struct sockaddr_in* holder);
 
 /* A sheet joiner knocks again with a fresh budget: the holder may only have gone to the background or stalled, and
- * comes back on the same address. Only the user's own leave (ndl_leave_now, ndl_set_mode) stops it. */
+ * comes back on the same address. Only the user's own leave (ndl_leave_now) stops it. */
 static void member_lost_room(ndl_link* l, const char* why) {
 	NP_LOG("DS link: out of the room (%s)", why);
 	memset(l->members, 0, sizeof(l->members));
@@ -957,15 +957,6 @@ void ndl_destroy(ndl_link* l) {
 	free(l);
 }
 
-void ndl_set_mode(ndl_link* l, ndl_mode m) {
-	if (!l)
-		return;
-	pthread_mutex_lock(&l->mu);
-	apply_mode(l, m);
-	pthread_mutex_unlock(&l->mu);
-	np_wake_poke(&l->wake);
-}
-
 void ndl_radio_changed(ndl_link* l, ndl_radio r) {
 	if (!l)
 		return;
@@ -1216,6 +1207,15 @@ bool ndl_prefer(ndl_room_info a, ndl_room_info b) {
 }
 
 #ifdef NDL_TESTING
+void ndl_set_mode(ndl_link* l, ndl_mode m) {
+	if (!l)
+		return;
+	pthread_mutex_lock(&l->mu);
+	apply_mode(l, m);
+	pthread_mutex_unlock(&l->mu);
+	np_wake_poke(&l->wake);
+}
+
 uint32_t ndl_test_sent(ndl_link* l) {
 	pthread_mutex_lock(&l->mu);
 	uint32_t n = l->test_sent;

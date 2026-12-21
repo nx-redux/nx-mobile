@@ -146,7 +146,6 @@ class GridTilesTest {
         assertEquals(TileArt("l/zelda.png", TileFit.HERO), tileArt(340f, 240f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
         assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(140f, 154f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
         assertEquals(TileArt("s/zelda.png", TileFit.CROP), tileArt(0f, 0f, bothTile.screenshotUrl, bothTile.heroShot, bothTile.abstractUrl, plain = bothTile.plainUrl))
-        assertFalse(bothTile.artLess(140f, 154f))
         assertEquals("s/zelda.png", gameBackground(both))   // the Backdrop: a real screenshot before landscape art's logo
 
         val oldHero = both.copy(game = both.game.copy(heroShot = true))
@@ -287,22 +286,6 @@ class GridTilesTest {
         assertEquals(listOf("s", abstract), continuePictures(null, listed("Zelda", shot = "s"), portrait = true))   // a plain screenshot stays
     }
 
-    // "No real screenshot": the tile's picture would be its abstract one (or none, a title tile). A screenshot is real
-    // art at any size; a hero only on a wide tile, a grid only on a tall or square one (the stand-in [tileArt] draws).
-    @Test fun aTileIsArtLessWithoutRealArtOfItsShape() {
-        val bare = GridTile.Game(null, "Kirby", abstractUrl = "abstract:kirby")
-        assertEquals(true, bare.artLess(200f, 120f))
-        assertEquals(true, bare.artLess(140f, 154f))
-        assertEquals(true, bare.copy(abstractUrl = null).artLess(140f, 154f))               // a title tile
-        val shot = bare.copy(screenshotUrl = "s/kirby.png")
-        assertEquals(false, shot.artLess(200f, 120f))
-        assertEquals(false, shot.artLess(0f, 0f))                                           // unmeasured: still its screenshot
-        val hero = bare.copy(screenshotUrl = "s/kirby.png", heroShot = true)
-        assertEquals(false, hero.artLess(200f, 120f))                                       // wide: the hero
-        assertEquals(true, hero.artLess(140f, 154f))                                        // tall: never a hero, the abstract picture
-        assertEquals(true, hero.artLess(0f, 0f))                                            // unmeasured: a hero waits for the shape
-        assertEquals(true, bare.artLess(0f, 0f))                                            // unmeasured, no screenshot: a title tile
-    }
 
     // The header's line ([gameListHeaderLine]) for games with stats, details, both or neither.
     @Test fun theHeadersLineFollowsWhatEachGameHas() {
@@ -392,15 +375,6 @@ class GridTilesTest {
         val abstract = TileArt(abstractArtUrl("GBA", "Zelda.gba"), TileFit.CROP)
         assertEquals(abstract, art(carded(landscape = "l"), CarouselArt.PORTRAIT))
         assertEquals(abstract, art(carded(square = "sq"), CarouselArt.SQUARE, failed = setOf("sq")))
-        assertTrue(gameGridTiles(listOf(carded(landscape = "l")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
-        assertFalse(gameGridTiles(listOf(carded(portrait = "p")), CarouselArt.PORTRAIT).single().artLess(340f, 240f))
-    }
-
-    // A card whose whole chain failed to load shows the placeholder, so it counts as art-less and its caption is forced.
-    @Test fun a_card_whose_chain_failed_is_art_less() {
-        val tile = gameGridTiles(listOf(carded(square = "sq")), CarouselArt.SQUARE).single()
-        assertFalse(tile.artLess(240f, 240f))
-        assertTrue(tile.artLess(240f, 240f, failed = setOf("sq")))
     }
 
     // Android apps follow the same chains with their stored kinds.
