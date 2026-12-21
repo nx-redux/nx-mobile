@@ -14844,11 +14844,11 @@ class AppStateTest {
         assertEquals(listOf("b/B"), settings.toolApps)
         assertEquals(emptyList(), settings.hiddenApps)
         choose(state, ContextKind.HIDE_APP)
-        state.dialogFocus.opened(check = true)                           // the confirm shows, as NxDialog registers it
+        val confirm = state.dialogFocus.opened(check = true)             // the confirm shows, as NxDialog registers it
         state.onButton(NxButton.X)                                        // ticks Don't show this again
         assertEquals(true, (drawer(state).menu?.prompt as MenuPrompt.HideApp).dontAsk)
         state.onButton(NxButton.A)
-        state.dialogFocus.closed()
+        state.dialogFocus.closed(confirm)
         assertEquals("Hidden, and taken out of Apps and Home", state.notice.value)
         advanceUntilIdle()
         assertEquals(emptyList(), settings.toolApps)
@@ -16447,9 +16447,9 @@ class AppStateTest {
         assertNotNull(assertIs<Screen.Systems>(state.screen.value).layoutMenu)
         assertNull(state.launchFromTop(tile)); advanceUntilIdle()
         state.closeLayoutMenu()
-        state.dialogFocus.opened()
+        val dialog = state.dialogFocus.opened()
         assertNull(state.launchFromTop(tile)); advanceUntilIdle()
-        state.dialogFocus.closed()
+        state.dialogFocus.closed(dialog)
         assertTrue(runner.launched.isEmpty())
         assertNotNull(state.launchFromTop(tile)); advanceUntilIdle()
     }
