@@ -77,6 +77,26 @@ class DiscSetsTest {
         assertNull(DiscSets.discsOf(src, ContentRef("H/PS"), "FF7 (Disc 1).chd", "PS"))
     }
 
+    @Test fun a_playlist_is_written_only_where_its_name_is_free() = runTest {
+        val set = listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")
+        val src = FakeRomsSource(dirs = mapOf("H/PS" to set))
+        assertEquals("FF7.m3u", DiscSets.write(src, ContentRef("H/PS"), set, set)?.name)
+        assertEquals("FF7 (Disc 1).chd\nFF7 (Disc 2).chd\n", src.textAt("H/PS/FF7.m3u"))
+        assertNull(DiscSets.write(src, ContentRef("H/PS"), set, set + "ff7.M3U"))
+    }
+
+    /** The listing was taken before the write: a playlist that arrived since is kept as it is. */
+    @Test fun a_playlist_the_listing_missed_is_not_replaced() = runTest {
+        val set = listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")
+        val src = FakeRomsSource(
+            dirs = mapOf("X/PS" to set + "FF7.m3u"),
+            texts = mapOf("X/PS/FF7.m3u" to "FF7 (Disc 2).chd\n"),
+        )
+        assertNull(DiscSets.write(src, ContentRef("X/PS"), set, set))
+        assertEquals("FF7 (Disc 2).chd\n", src.textAt("X/PS/FF7.m3u"))
+        assertEquals(emptyList(), src.written)
+    }
+
     @Test fun a_missing_track_of_another_disc_is_reported() = runTest {
         val src = FakeRomsSource(
             dirs = mapOf("H/PS" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).cue")),
