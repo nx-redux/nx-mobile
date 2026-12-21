@@ -18,14 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,7 +60,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -107,22 +103,17 @@ private const val MINIMAL_STROKE = 1f
 /** The selected name grows by this much, from its left edge. */
 private const val MINIMAL_SELECTED_SCALE = 1.04f
 
+// A name's tag (Home's Continue, New or Not started; a game list's badge) is an [NxTagPill] after its name, its gap from
+// the name's end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
+// tag. Grey beside an outlined name, in the accent beside the selection's solid one. Centred on the name's
+// x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
+
 /**
- * A name's tag (only Home's games wear one: Continue, New or Not started) after its name, [MINIMAL_TAG_GAP] dp from its end so every name keeps its
- * left edge; a name too long for both is cut short with an ellipsis before the tag. A plain word in [NxColors.inkDim]
- * at [MINIMAL_TAG_SP] sp (pinned; [MINIMAL_TAG_LARGE_SP] beside a name of [MINIMAL_TAG_LARGE_AT] dp or more), in a box
- * padded [MINIMAL_TAG_PAD_Y] × [MINIMAL_TAG_PAD_X] dp; never an accent. Centred on the name's x-height
- * ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
+ * The tag's kind with each of a name's two copies: a row tag's grey with the outlined name, the accent with the
+ * [solid] one (the selection), so the tag's colour crosses over as the name's does and needs no fade of its own.
  */
-private const val MINIMAL_TAG_SP = 13f
-private const val MINIMAL_TAG_LARGE_SP = 16f
-private const val MINIMAL_TAG_LARGE_AT = 50f
-private const val MINIMAL_TAG_LINE_SP = 20f
-private const val MINIMAL_TAG_PAD_X = 8f
-private const val MINIMAL_TAG_PAD_Y = 2f
-private const val MINIMAL_TAG_H = MINIMAL_TAG_LINE_SP + 2 * MINIMAL_TAG_PAD_Y
-private const val MINIMAL_TAG_GAP = 12f
-private const val MINIMAL_TAG_LINE = 1f
+internal fun minimalTagKind(solid: Boolean): NxTagKind = if (solid) NxTagKind.NAME_BADGE else NxTagKind.LABEL
+
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -246,7 +237,7 @@ private fun minimalNameStyle(size: Float): TextStyle {
 }
 
 /**
- * A page body in the Minimal layout: [names] ([NxRow.label], and an [NxRow.tag] on Home's rows; nothing else shows) over
+ * A page body in the Minimal layout: [names] ([NxRow.label], and an [NxRow.tag]: Home's reason, a game list's badge; nothing else shows) over
  * the whole box, the hint bar at the bottom ([NxScreenScaffold]). The band: from [top] down the box (Home's strip room,
  * or the page's icons') to the hint bar's top, or to the box's bottom with [toBoxBottom] (the main menu's box ends on its
  * tab row's top). The selection's line sits a third of the way down it ([minimalAnchor]), the outlines fading to nothing
@@ -429,25 +420,21 @@ private fun MinimalNames(
     val measurer = rememberTextMeasurer()
     // Each name's one line at the row's width (a little narrower for the selection's grow), an ellipsis at the inset.
     val rowW = ((area.width - with(density) { (inset.start + inset.end).toPx() }) / MINIMAL_SELECTED_SCALE).toInt().coerceAtLeast(1)
-    // Each tag's box (its text padded [MINIMAL_TAG_PAD_X] a side) as an inline placeholder after the name and a space,
-    // the placeholder's start making up the rest of the [MINIMAL_TAG_GAP]. Its bottom on the baseline: the box is moved
-    // down onto the x-height's middle where it is drawn ([tagDrop]).
-    val tagStyle = TextStyle(
-        fontFamily = font, fontWeight = FontWeight.SemiBold, color = colors.inkDim,
-        fontSize = ((if (size >= MINIMAL_TAG_LARGE_AT) MINIMAL_TAG_LARGE_SP else MINIMAL_TAG_SP) / density.fontScale).sp,
-        lineHeight = (MINIMAL_TAG_LINE_SP / density.fontScale).sp,
-    )
+    // Each tag's pill as an inline placeholder after the name and a space, the placeholder's start making up the rest
+    // of the tag's gap. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
+    // drawn ([tagDrop]).
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
-    val lead = with(density) { MINIMAL_TAG_GAP.dp.toPx() } - space
-    val boxWidths = remember(names, tagStyle) {
-        names.mapNotNull { it.tag }.distinct().associateWith { tag -> measurer.measure(tag, tagStyle, maxLines = 1).size.width + with(density) { (2 * MINIMAL_TAG_PAD_X).dp.toPx() } }
+    val tagRow = nxTagRowHeight(solid, density)
+    val tagSize = nxTagSize(tagRow)
+    val lead = (with(density) { tagSize.gap.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
+    val tagWidths = remember(names, font, density, lead, tagSize) {
+        names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density, tagSize) + lead).roundToInt() }
     }
-    val tagWidths = remember(boxWidths, lead) { boxWidths.mapValues { (_, w) -> (w + lead).roundToInt() } }
-    val placeholders = remember(tagWidths) {
-        tagWidths.mapValues { (_, w) -> with(density) { Placeholder(w.toSp(), MINIMAL_TAG_H.dp.toSp(), PlaceholderVerticalAlign.AboveBaseline) } }
+    val placeholders = remember(tagWidths, tagSize) {
+        tagWidths.mapValues { (_, w) -> nxTagPlaceholder(w, tagSize, density, PlaceholderVerticalAlign.AboveBaseline) }
     }
     // The tag's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
-    val tagDrop = with(density) { (MINIMAL_TAG_H / 2).dp.toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
+    val tagDrop = with(density) { (tagSize.height / 2).toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
     val texts = remember(names, rowW, solid, tagWidths) { MinimalTexts(names, measurer, solid, rowW, tagWidths) }
     val nameW = with(density) { rowW.toDp() }   // every name drawn at the width it was cut to
     // The names below make room for the selection's grow (it grows down from its top: [MINIMAL_SELECTED_SCALE] of a row,
@@ -531,24 +518,18 @@ private fun MinimalNames(
             ) {
                 val tag = row.tag
                 // The tag, drawn with the outline and with the solid name, so it fades with its row; it keeps its
-                // size while the selected name grows (the row's scale undone round its centre).
-                val badge = tag?.let {
-                    val boxW = with(density) { boxWidths.getValue(it).toDp() }
+                // size while the selected name grows (the row's scale undone round its centre). Grey with the outlined
+                // name and in the accent with the solid one, so its colour crosses over as the name's does.
+                fun badge(kind: NxTagKind) = tag?.let {
                     mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(it)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                            Box(
-                                Modifier.width(boxW).height(MINIMAL_TAG_H.dp)
-                                    .graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }
-                                    // A thin outlined pill, as List Home's tags.
-                                    .border(MINIMAL_TAG_LINE.dp, tagStyle.color, RoundedCornerShape(percent = 50)),
-                                contentAlignment = Alignment.Center,
-                            ) { Text(it, style = tagStyle, maxLines = 1) }
+                            NxTagPill(it, kind = kind, rowHeight = tagRow, modifier = Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
                         }
                     })
                 }.orEmpty()
                 // The outline, fading out as the solid name fades in over it.
                 Box(Modifier.graphicsLayer { alpha = 1f - fill(i); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                    MinimalName(text, outline, nameW, badge, slide = false)
+                    MinimalName(text, outline, nameW, badge(minimalTagKind(solid = false)), slide = false)
                 }
                 if (solidToo) {
                     // The selected name as drawn (its own box, at the text's left): where B's morph lands and where a folder's
@@ -562,7 +543,7 @@ private fun MinimalNames(
                     ) {
                         // Slid whole, the tag after the name's end: the cut text keeps its ellipsis only while still.
                         val slide = lit && slides
-                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge, slide)
+                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge(minimalTagKind(solid = true)), slide)
                     }
                 }
             }

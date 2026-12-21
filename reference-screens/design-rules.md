@@ -65,6 +65,24 @@ The rules are in three layers, each adding to the one above:
 
 **Look.**
 - Pure black ground, one accent colour.
+- One tag pill everywhere ([NxTagPill]): a word in a full pill after a name or in a line (why a game is on Home, a
+  game's badge such as Hack, a genre, an achievement's points, MATCHED). Its kind ([NxTagKind]) picks the colours
+  and nothing else ([nxTagColors]):
+  - a tag beside the selection's name where that name is in the accent (a game's badge on Grid name lines, Carousel,
+    Backdrop and Vertical captions and the tablet title; Minimal's selected name's tag): outlined, the word in the
+    accent, the outline the accent at 70%;
+  - a genre in an info line: filled with the ink, a black word, no outline; it fades with a see-through line;
+  - a tag in a row or beside a plain name (List rows, Minimal's unselected names, a panel's header, the top screen's
+    title, a card with no picture, achievement points): outlined, word and outline the ink at 38%
+    ([NxColors.inkDim]); black at 70% on the accent selection pill, where the accent cannot show.
+- One tag size on every screen, List rows included ([nxTagSize]): the word 10.4 on a 12.8 line
+  ([NX_TAG_TEXT_SP], [NX_TAG_LINE_SP]), padded 6.4 × 1.6 ([NX_TAG_PAD_X], [NX_TAG_PAD_Y]), so 16 tall
+  ([NX_TAG_HEIGHT]); a 1 outline; 9.6 after the name ([NX_TAG_GAP]). Pinned: the system font size does not move it.
+- A tag is never taller than the text row it sits in ([nxTagRowHeight]): in a shorter row the whole tag shrinks to
+  the row's height, its word, padding and gap with it. It never grows beside a bigger name.
+- The word's capitals are centred in the pill ([NX_TAG_CAP_HEIGHT]), not its line box, so a word of capitals and
+  digits does not sit low.
+- BIOS missing (alert colours) and In use (a small solid mark on a picture) are not this tag.
 - No gradients inside tiles; the stat cards' bottom fade is the exception.
 - The unselected art setting (Row focus / Full colour / Greyscale) greys game art only. It never greys tools, text cards
   or the stats' text. It holds on the grids and on every Carousel (cards and cut-outs, Home's and the game lists'):
@@ -112,7 +130,9 @@ The rules are in three layers, each adding to the one above:
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
 area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
 has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
-ground. Home alone adds its pinned tools, its stat cards and its tags.
+ground. Home alone adds its pinned tools and its stat cards. A row's tag on Home says why the game is there; a game
+list's and the Game Switcher's List row and Minimal name carry the game's badge; a Consoles List row its folder when
+two consoles share a name.
 
 **Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
 each only with an item beyond ([CarouselGrounds]), laying out every item that fits up to both edges ([stackSteps]). On a
@@ -211,10 +231,13 @@ Every Home layout and the Games tab share one frame, top to bottom:
   picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
 - With no name line, a selected pinned tool shows as its icon only; nothing names it.
 - List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
-  row's tag after its name, a thin outlined pill, says why it is there: Continue, New, Not started; a Most played game
-  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). Pinned games have none. Every
-  shelf has a Show / Hide in Layouts → Home, Pick up again too.
-- Minimal's names carry the same tags as List's, in the same thin outlined pill (the tag's own grey), after the name.
+  row's tag after its name (the tag pill, 1.1) says why it is there: Continue, New, Not started; a Most played game
+  its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). A pinned game's row shows its
+  badge (Hack, MSU-1) when it has one. Every shelf has a Show / Hide in Layouts → Home, Pick up again too.
+- Minimal's names carry the same tags as List's, the same tag pill after the name, centred on the name's x-height;
+  the selected name's tag is in the accent as the name is, crossing over with it as the selection moves (grey while
+  Home's tools strip holds the selection), and does not grow with the name.
+  A game list's Minimal names carry the game's badge the same way, as its List rows do (1.2).
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
@@ -230,7 +253,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
 ## 2.2 Name line (Grid and Carousel)
 
 - Home Grid: the selected item's name, its console, then why it is on Home ([homeReason]), not its details (the Games
-  tab has those); no badge. Continue "Continue playing", a pin "Pinned", Most played "Most played · 3h 32m",
+  tab has those), with the game's badge after the name when it has one. Continue "Continue playing", a pin
+  "Pinned", Most played "Most played · 3h 32m",
   New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
   card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
   On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no

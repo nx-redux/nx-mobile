@@ -162,7 +162,7 @@ internal fun RowCaption(
         val rows = carouselCaptionRows(title, info)
         return if (title != null && captionLine != null) gameCaptionRows(rows, captionLine(), maxRows) else rows
     }
-    val badged = rememberBadgedTitle(title, captionBadge(), textColor, nameStyle, nameLines, availPx)
+    val badged = rememberBadgedTitle(title, captionBadge(), nameStyle, nameLines, availPx)
     val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
     val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
     val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)

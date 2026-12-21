@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +65,7 @@ private const val NX_SUBTITLE_DIM_ALPHA = 0.55f
  * optional [thumbnail] (any Coil model string: a `file://` path or a content uri) at the left. [placeholder]: the icon
  * drawn in the hint colour on the dark thumbnail slot when there is no [thumbnail] (the gamepad by default, so no slot is empty).
  * [subtitleSpans], when set, replaces [subtitle] on screen with bold values and dimmed words in the same tone colour.
- * [titleBadge]: a short count in a small pill after the title (an achievement's points, [NxCountPill]).
+ * [titleBadge]: a short count in a small pill after the title (an achievement's points, [NxTagPill]).
  */
 data class NxRichRow(
     val title: String,
@@ -82,17 +80,6 @@ data class NxRichRow(
 
 /** How far an unselected rich row's thumbnail and tones are dimmed against the focused row. */
 internal const val NX_RICH_DIM_ALPHA = 0.55f
-
-/** A short count ([text]) in a small hollow pill, muted at rest and tinted in the accent while [lit]. */
-@Composable
-internal fun NxCountPill(text: String, lit: Boolean, fontSize: TextUnit) {
-    val colors = LocalNxColors.current
-    val pillShape = RoundedCornerShape(50)
-    val ring = if (lit) Modifier.border(1.dp, colors.accent.copy(alpha = 0.50f), pillShape) else Modifier.nxButtonRing(colors)   // role: selected count pill border
-    Box(Modifier.clip(pillShape).then(ring).padding(horizontal = 7.dp, vertical = 1.dp)) {
-        Text(text, color = if (lit) colors.accent else colors.inkDim, fontFamily = LocalNxFont.current, fontSize = fontSize, lineHeight = fontSize, maxLines = 1)
-    }
-}
 
 /** The colour of a subtitle in [tone]; [selected] rows sit on the accent pill, so they take its variants. */
 fun NxColors.toneColor(tone: NxTone, selected: Boolean): Color = when (tone) {
@@ -203,8 +190,9 @@ fun NxRichList(
                                     modifier = Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee() else Modifier),
                                 )
                                 row.titleBadge?.let {
-                                    Spacer(Modifier.width(6.dp))
-                                    NxCountPill(it, selected, subtitleSize * 0.85f)
+                                    val tagRow = nxTagRowHeight(titleSize, density, wholeLine = NxTextSizes.line(titleSize))   // the title keeps its whole line
+                                    Spacer(Modifier.width(nxTagSize(tagRow).gap))
+                                    NxTagPill(it, rowHeight = tagRow)
                                 }
                             }
                             val baseTone = colors.toneColor(row.subtitleTone, selected = false)

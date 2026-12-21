@@ -244,7 +244,7 @@ internal fun StackCaption(
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
         val lines = captionLines(LocalGameCaption.current, title)   // a hidden console line or name leaves no row
-        val badged = rememberBadgedTitle(title, badge, colors.accent, nameStyle, 3, widthPx)!!   // [title] is not null here
+        val badged = rememberBadgedTitle(title, badge, nameStyle, 3, widthPx)!!   // [title] is not null here
         if (lines.over) CaptionOverLine(LocalGameCaption.current?.over?.invoke().orEmpty(), infoStyle)
         if (lines.name) Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.

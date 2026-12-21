@@ -658,6 +658,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected:
 @Composable
 private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, dimmed: Boolean, modifier: Modifier, muted: Boolean = false) {
     val colors = LocalNxColors.current
+    val tagRow = nxTagRowHeight(GP_LABEL_SIZE, LocalDensity.current)
     PanelListRow(modifier) {
         Box(
             Modifier.size(GP_BADGE)
@@ -667,10 +668,10 @@ private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, 
             badge?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
         }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(nxTagSize(tagRow).gap)) {
                 RowText(a.title, selected, dimmed, Modifier.weight(1f, fill = false))
-                GamePanelModel.pointsBadge(a)?.let { NxCountPill(it, lit = selected, GP_BADGE_TEXT_SIZE) }
-                if (muted) NxCountPill(MUTED_PILL, lit = selected, GP_BADGE_TEXT_SIZE)
+                GamePanelModel.pointsBadge(a)?.let { NxTagPill(it, rowHeight = tagRow) }
+                if (muted) NxTagPill(MUTED_PILL, rowHeight = tagRow)
             }
             if (a.description.isNotEmpty()) RowSubText(a.description, dimmed = dimmed, maxLines = 2)
         }
@@ -876,5 +877,4 @@ private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
 private val GP_TITLE_SIZE = 17.sp
 private val GP_LABEL_SIZE = 15.sp
 private val GP_SMALL_SIZE = 13.sp
-private val GP_BADGE_TEXT_SIZE = 11.sp   // the points pill
 private const val MUTED_PILL = "Muted"

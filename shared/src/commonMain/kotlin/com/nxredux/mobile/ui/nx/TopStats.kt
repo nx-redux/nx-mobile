@@ -196,6 +196,7 @@ fun TopStatsPage(stats: TopStats, onLaunch: (Listed) -> Unit, prefer: BackdropAr
                 Column {
                     TopTitle(stats.title)
                     TopLine(statsLine(stats, now))
+                    // Not an [NxTagPill]: a warning, so it wears the alert colours a tag's grey would hide.
                     biosPill(stats.bios)?.let { pill ->
                         Text(
                             pill, color = colors.alertText, fontFamily = font, fontSize = 13.sp, maxLines = 1,

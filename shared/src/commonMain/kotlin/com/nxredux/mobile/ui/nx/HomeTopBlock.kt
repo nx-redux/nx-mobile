@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -200,36 +199,26 @@ internal fun HomeNameText(
 ) {
     if (badge == null) {
         Text(
-            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
+            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
             maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
             style = CENTRED_LINES,
         )
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp,
+                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
                 maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
                 style = CENTRED_LINES,
             )
-            Spacer(Modifier.width(6.dp))
-            GameBadgePill(badge, color)
+            val tagRow = nxTagRowHeight(HOME_NAME_SIZE, LocalDensity.current, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
+            Spacer(Modifier.width(nxTagSize(tagRow).gap))
+            NxTagPill(badge, kind = NxTagKind.NAME_BADGE, rowHeight = tagRow)
         }
     }
 }
 
-@Composable
-internal fun GameBadgePill(badge: String, color: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier.border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(50))   // role: the badge pill's outline, a little under its text
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            badge, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Medium,
-            fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
-        )
-    }
-}
+private val HOME_NAME_SIZE = 16.sp
+private val HOME_NAME_LINE = 20.sp
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 

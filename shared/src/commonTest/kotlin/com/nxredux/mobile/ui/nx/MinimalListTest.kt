@@ -13,4 +13,13 @@ class MinimalListTest {
         assertEquals(0..0, minimalWindow(-0.4f, 1, above = 10, below = 10))
         assertTrue(minimalWindow(0f, 0, above = 10, below = 10).isEmpty())
     }
+
+    // A name is drawn twice, outlined and (the selection) solid in the accent; each copy carries the tag in its own colours.
+    @Test fun the_outlined_name_carries_a_grey_tag_and_the_solid_one_an_accent_tag() {
+        val colors = NxColors()
+        assertEquals(NxTagKind.LABEL, minimalTagKind(solid = false))
+        assertEquals(NxTagKind.NAME_BADGE, minimalTagKind(solid = true))
+        assertEquals(colors.inkDim, nxTagColors(colors, minimalTagKind(solid = false)).word)
+        assertEquals(colors.accent, nxTagColors(colors, minimalTagKind(solid = true)).word)
+    }
 }

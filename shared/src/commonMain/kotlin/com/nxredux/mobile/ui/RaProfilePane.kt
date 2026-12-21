@@ -36,7 +36,7 @@ import com.nxredux.mobile.achievements.RaProfileUnlock
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxBadge
-import com.nxredux.mobile.ui.nx.NxCountPill
+import com.nxredux.mobile.ui.nx.NxTagPill
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxPageInset
@@ -82,7 +82,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
             ProfileSection("Recent unlocks", small)
             p.recent.forEach { u ->
                 ProfileRow(u.badge, u.title, raProfileUnlockLine(u, ::formatUnlockTime), label, small) {
-                    if (u.points > 0) NxCountPill(u.points.toString(), lit = false, fontSize = small)
+                    if (u.points > 0) NxTagPill(u.points.toString())
                 }
             }
         }

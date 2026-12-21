@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -46,8 +44,6 @@ import com.nxredux.mobile.ui.genreParts
 
 private const val HOME_LIST_CAPTION_MS = 120
 private val HOME_LIST_PITCH = 36.dp
-private val HOME_LIST_TAG_GAP = 12.dp
-private const val HOME_LIST_TEXT_ON_PILL = 0.70f
 
 /**
  * Scroll offset keeping [margin] rows and at least [clear] px past [selected] visible, or centred if the viewport is shorter.
@@ -91,13 +87,13 @@ internal fun MainListBody(
     val density = LocalDensity.current
     val tapOpens = LocalNxTapOpens.current
     val nameSize = nxListLabel()
-    val infoSize = nxDescSize()
     val basePitch = HOME_LIST_PITCH
     val pill = basePitch * (1 - 2 * NX_PILL_PAD)
     val pitchPx = with(density) { basePitch.roundToPx() }
     val inset = nxPageInset()
     val state = rememberLazyListState()
     val nameStyle = remember(font, nameSize) { TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, lineHeight = nameSize) }
+    val tagRow = nxTagRowHeight(nameStyle, density)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val band = (constraints.maxHeight - with(density) { top.roundToPx() }).coerceAtLeast(pitchPx)
         val pitch = with(density) { pitchPx.toDp() }
@@ -145,7 +141,8 @@ internal fun MainListBody(
                                 modifier = if (selected) Modifier.basicMarquee() else Modifier,
                             )
                         },
-                        tag = name.tag?.let { t -> { HomeListTag(t, lit, infoSize, font) } },
+                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, rowHeight = tagRow) } },
+                        gap = nxTagSize(tagRow).gap,
                     )
                 }
             }
@@ -172,36 +169,22 @@ internal fun homeListKeepScroll(count: Int, pitch: Int, selected: Int, viewport:
 
 /** Measures [tag] first so [name] ellipsizes in the remaining width and [tag] sits right after the rendered text end. */
 @Composable
-private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, tag: (@Composable () -> Unit)?) {
+private fun NameAndTag(name: @Composable ((TextLayoutResult) -> Unit) -> Unit, tag: (@Composable () -> Unit)?, gap: Dp) {
     val end = remember { FloatArray(1) }
     Layout(content = { name { end[0] = it.getLineRight(0) }; tag?.invoke() }) { ms, c ->
-        val gap = HOME_LIST_TAG_GAP.roundToPx()
+        val gapPx = gap.roundToPx()
         val t = ms.getOrNull(1)?.measure(c.copy(minWidth = 0))
-        val room = (c.maxWidth - (t?.let { it.width + gap } ?: 0)).coerceAtLeast(0)
+        val room = (c.maxWidth - (t?.let { it.width + gapPx } ?: 0)).coerceAtLeast(0)
         val n = ms[0].measure(c.copy(minWidth = 0, maxWidth = room))
         val nameEnd = kotlin.math.ceil(end[0]).toInt().coerceIn(0, n.width)
-        val w = if (t != null) nameEnd + gap + t.width else n.width
+        val w = if (t != null) nameEnd + gapPx + t.width else n.width
         val h = maxOf(n.height, t?.height ?: 0)
         layout(w, h) {
             n.place(0, (h - n.height) / 2)
-            t?.place(nameEnd + gap, (h - t.height) / 2)
+            t?.place(nameEnd + gapPx, (h - t.height) / 2)
         }
     }
 }
-
-@Composable
-private fun HomeListTag(tag: String, selected: Boolean, size: TextUnit, font: androidx.compose.ui.text.font.FontFamily) {
-    val colors = LocalNxColors.current
-    val ink = if (selected) colors.onAccent.copy(alpha = HOME_LIST_TEXT_ON_PILL) else colors.inkDim   // role: tag on accent pill
-    Text(
-        tag, color = ink, fontFamily = font, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.3f, maxLines = 1,
-        modifier = Modifier.border(HOME_LIST_TAG_LINE, ink, RoundedCornerShape(percent = 50)).padding(horizontal = HOME_LIST_TAG_PAD_X, vertical = HOME_LIST_TAG_PAD_Y),
-    )
-}
-
-private val HOME_LIST_TAG_LINE = 1.dp
-private val HOME_LIST_TAG_PAD_X = 8.dp
-private val HOME_LIST_TAG_PAD_Y = 1.dp
 
 internal data class CaptionPart(val text: String, val value: Boolean, val trophy: Boolean = false, val genre: Boolean = false, val clock: Boolean = false)
 
@@ -239,7 +222,7 @@ internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modi
     val label = colors.hint
     val icon = with(LocalDensity.current) { size.toDp() }
     Crossfade(remember(lines) { firstGenre(lines) }, modifier, animationSpec = tween(HOME_LIST_CAPTION_MS), label = "facts") { shown ->
-        val info = infoText(shown, label, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
+        val info = infoText(shown, label, size, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
         val text = remember(shown, colors) {
             buildAnnotatedString {
                 homeCaptionParts(shown).forEach { p ->

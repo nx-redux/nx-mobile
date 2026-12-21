@@ -71,10 +71,10 @@ internal fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Bool
             stateLine(a)?.let { DetailLine(it, colors.hint, body, align = align) }
             DetailLine("${raRarityPercent(a.rarity)}% unlock rate", colors.hint, body, align = align)
             if (muted) DetailLine("Muted", colors.hint, body, align = align)
-            // The type is a tag, not a sentence: a hollow pill under the lines, as the list's points.
+            // The type is a tag, not a sentence: a tag pill under the lines, as the list's points.
             a.type?.let {
                 Spacer(Modifier.height(8.dp))
-                NxCountPill(it.label, lit = false, fontSize = body * 0.85f)
+                NxTagPill(it.label)
             }
         }
         // A long description fades where more scrolls in (the lists' cue).

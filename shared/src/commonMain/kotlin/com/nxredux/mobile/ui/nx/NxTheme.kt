@@ -71,7 +71,7 @@ data class NxColors(
     val tagFill: Color = main
     /** A genre tag's outline and word on its [tagFill]: black, as text on the ink. */
     val tagInk: Color = Color(0xFF000000)
-    /** An unlit tag pill (Continue) and the unlit plate behind a word: the [main] ink at 14%. */
+    /** The unlit plate behind a word or a picture (a modal segment's pick, an achievement badge's slot): the [main] ink at 14%. */
     val inkFaint: Color = main.copy(alpha = 0.14f)
     /**
      * The ring of every outlined button and segment: NxModal's secondary button, NxDialog, NxSettingsRow's outlined

@@ -107,6 +107,16 @@ internal fun tagLine(listed: Listed): String? =
 internal fun listShowsConsoleTag(source: ListSource): Boolean = source == ListSource.Hidden || source is ListSource.Search
 
 /**
+ * A game list's List rows: each game's name, its second line (a mixed list's console tag with [showTag], else an extra
+ * copy's folder) and its badge as the row's tag.
+ */
+internal fun gameListRows(entries: List<Listed>, showTag: Boolean): List<NxRow> =
+    entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) }
+
+/** A game list's Minimal names: the name and the badge alone (Minimal shows nothing else), the badge as List's rows carry it. */
+internal fun gameMinimalRows(entries: List<Listed>): List<NxRow> = entries.map { NxRow(it.shown, tag = it.game.badge) }
+
+/**
  * Game list screen (Games tab, console/collection lists, search, and hidden list).
  * Selection-dependent inputs are lambdas read only at leaf scopes to avoid full-screen recomposition.
  */
@@ -168,8 +178,8 @@ fun GameListScreen(
             title, style, hints, { index.value() }, dataKey = listOf(entries, showTag, carouselArt), orientation = orientation, alignment = alignment, consoleList = consoleList,
             gridTiles = { gameGridTiles(entries, carouselArt) }, backdropGames = { backdropGames(entries, carouselArt) },
             cardAspect = carouselCardAspect(carouselArt),
-            listRows = { entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) } },
-            minimalRows = { entries.map { NxRow(it.shown) } },
+            listRows = { gameListRows(entries, showTag) },
+            minimalRows = { gameMinimalRows(entries) },
             captionTitle = { entries.getOrNull(index.value())?.shown },
             captionBadge = { entries.getOrNull(index.value())?.game?.badge },
             onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint, onLongPress = onLongPress,

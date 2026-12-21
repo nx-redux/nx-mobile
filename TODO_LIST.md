@@ -54,6 +54,37 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
 - [ ] Docs (nx-redux-docs): none needed for motion; release note ("smoother menus: fades, a faster game open, swipes
       that follow the finger").
 
+## Tag pill: one component (chore/ui-tag-pill): checks owed
+
+Every small word tag is one pill (`NxTagPill`) in one size: 10.4 sp pinned, 16 dp tall, 9.6 dp after its name, the
+word's capitals centred; shrunk only in a text row shorter than itself. Three kinds differ by colour: a badge beside
+the game name in the accent (Minimal's selected name's tag too), a genre filled, a row's tag grey (dark on the pill).
+Seen on a phone emulator against main: Home List, Home Minimal, Games List / Grid / Carousel with a badged game and
+genres. The rest is unit-tested for its numbers only.
+
+- [ ] Artwork panel, "Which game is this?": MATCHED after the name and year, outlined grey, dark on the selected pill.
+- [ ] Achievement lists (the Details panel, the in-game panel with a muted one, an achievement's type under its
+      details, the RetroAchievements profile's Recent unlocks): points, Muted and the type in the grey tag, selected or
+      not; rows keep their height.
+- [ ] Context menu, Game Settings and the Details panel headers: the badge after the title, grey.
+- [ ] A Carousel card with no picture and a badge: the tag above the centred title.
+- [ ] Tablet / TV Home and a tablet's game details (40 sp names, the accent badge), the top screen's Details title
+      (grey): the 16 dp tag beside the big title reads.
+- [ ] Game Switcher: the genre in its info line, also where the line is scaled down (the tag shrinks with its row).
+- [ ] A caption whose name wraps so the badge starts a line (Vertical Carousel / Backdrop, a long name): the tag's
+      place at the line's start.
+- [ ] System font size at its smallest and largest: tags keep their size on Home List, a Grid name line and a
+      caption; no line grows or clips.
+- [ ] A Backdrop caption over a bright picture: the accent badge and the genre still read.
+- [ ] Game lists in Minimal show the badge after the name (seen on the Nova: the Games tab, Hack and Beta, through
+      moves, a List and back switch and a tab switch). Still to see: a console's and a collection's list in Minimal;
+      a long name cut with an ellipsis before its badge.
+- [ ] Minimal, Home's and the game lists': the selected name's tag is in the accent, the others grey (seen on the
+      Nova: Home's Continue, the Games tab's Hack). Still to see: on a phone, the tag's colour crossing over with the
+      name during the select ease; Home's tools strip holding the selection, where the name is outlined and its tag
+      stays grey.
+- [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
+
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
 
 An empty handheld save no longer replaces the phone's; a failed ROM listing lets the saves sync first; a finished sync

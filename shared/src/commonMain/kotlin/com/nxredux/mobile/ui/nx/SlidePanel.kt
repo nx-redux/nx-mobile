@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -191,7 +192,7 @@ internal fun SlidePanelMessage(text: String) {
 }
 
 /**
- * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and outlined [badge] pill),
+ * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and [badge] as a tag pill),
  * optional muted [subtitle] below it, optional [tabs] row, and a 1 dp hairline divider aligned to [gutter].
  */
 @Composable
@@ -216,8 +217,9 @@ internal fun SlidePanelHeader(
                 fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!badge.isNullOrEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                GameBadgePill(badge, colors.accent)
+                val tagRow = nxTagRowHeight(SLIDE_PANEL_TITLE_SIZE.pinned(), LocalDensity.current)
+                Spacer(Modifier.width(nxTagSize(tagRow).gap))
+                NxTagPill(badge, rowHeight = tagRow)
             }
         }
         if (!subtitle.isNullOrEmpty()) {
