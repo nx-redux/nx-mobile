@@ -34,10 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
+import com.nxredux.mobile.ui.nx.FooterMode
+import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.ModalActionWeight
+import com.nxredux.mobile.ui.nx.NX_SCROLL_HINT
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxList
 import com.nxredux.mobile.ui.nx.NxModalAction
@@ -49,6 +52,7 @@ import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
+import com.nxredux.mobile.ui.nx.StepScroll
 import com.nxredux.mobile.ui.nx.nxDialogBody
 import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxModalSmall
@@ -56,7 +60,10 @@ import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.nx.nxStepScroll
 import com.nxredux.mobile.ui.nx.pinned
+import com.nxredux.mobile.ui.nx.rememberStepScroll
+import kotlinx.coroutines.flow.Flow
 
 private val NETPLAY_HOST_ROW = 34.dp
 private val NETPLAY_HOST_WORD_SIZE = 20.sp
@@ -69,12 +76,15 @@ private fun connectionLabel(link: NetplayLink?): String = when (link) {
 
 /**
  * The Netplay side panel sliding in from the right edge ([SlidePanel]), matching the context menu, Game Settings,
- * Details, and Art panels. Kept mounted while closed so [SlidePanel] animates both in and out.
+ * Details, and Art panels. Kept mounted while closed so [SlidePanel] animates both in and out. [scrollSteps]: the host's
+ * UP and DOWN for a page that is a text (the Join anyway question, an error), which then says Scroll beside its buttons
+ * while the text is longer than the panel, as a dialog does.
  */
 @Composable
 fun NetplaySheet(
     page: NetplayPage?, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit,
     onConnection: (NetplayLink) -> Unit = {}, onEmulator: (Int) -> Unit = {},
+    scrollSteps: Flow<Int>? = null,
 ) {
     var last by remember { mutableStateOf(page) }
     if (page != null) last = page
@@ -94,6 +104,7 @@ fun NetplaySheet(
                 onSelect = { if (page != null) onSelect(it) },
                 onConnection = { if (page != null) onConnection(it) },
                 onEmulator = { if (page != null) onEmulator(it) },
+                scrollSteps = scrollSteps,
             )
         }
     }
@@ -102,7 +113,7 @@ fun NetplaySheet(
 @Composable
 private fun ColumnScope.NetplayDrawerBody(
     page: NetplayPage, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit,
-    onConnection: (NetplayLink) -> Unit, onEmulator: (Int) -> Unit,
+    onConnection: (NetplayLink) -> Unit, onEmulator: (Int) -> Unit, scrollSteps: Flow<Int>?,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -204,11 +215,13 @@ private fun ColumnScope.NetplayDrawerBody(
                 }
             }
             is NetplayPage.JoinAnyway -> {
-                val scroll = rememberScrollState()
-                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxScrollFade(scroll).verticalScroll(scroll).padding(top = 14.dp)) {
+                val scroll = rememberStepScroll(steps = scrollSteps)
+                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxStepScroll(scroll).padding(top = 14.dp)) {
                     Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
                 }
-                NxModalActionRow(listOf("Join", "Back"), focus = -1) { onButton(if (it == 0) NxButton.A else NxButton.B) }
+                NxModalActionRow(listOf("Join", "Back") + sheetScrollWord(scroll, scrollSteps), focus = -1) {
+                    when (it) { 0 -> onButton(NxButton.A); 1 -> onButton(NxButton.B); else -> scroll.onScrollHint() }
+                }
             }
             is NetplayPage.Progress -> {
                 Box(Modifier.weight(1f).fillMaxWidth().then(contentInset), contentAlignment = Alignment.Center) {
@@ -221,17 +234,29 @@ private fun ColumnScope.NetplayDrawerBody(
                 }
             }
             is NetplayPage.Error -> {
-                val scroll = rememberScrollState()
-                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxScrollFade(scroll).verticalScroll(scroll).padding(top = 14.dp)) {
+                val scroll = rememberStepScroll(steps = scrollSteps)
+                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxStepScroll(scroll).padding(top = 14.dp)) {
                     Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
                 }
-                NxModalAction("OK", ModalActionWeight.MAIN, ring = false, modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth()) {
-                    onButton(NxButton.A)
+                // OK alone as it always is; the Scroll word beside it only while the text scrolls.
+                Row(Modifier.padding(horizontal = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    NxModalAction("OK", ModalActionWeight.MAIN, ring = false, modifier = Modifier.weight(1f)) { onButton(NxButton.A) }
+                    sheetScrollWord(scroll, scrollSteps).forEach {
+                        NxModalAction(it, ModalActionWeight.SECOND, ring = false, modifier = Modifier.weight(1f)) { scroll.onScrollHint() }
+                    }
                 }
             }
         }
     }
 }
+
+/**
+ * The Scroll word a text page's buttons end with, as a dialog's ([NxModal]): only with a pad to scroll it with
+ * ([steps], and the pad's hints showing) and while the text is longer than the panel.
+ */
+@Composable
+private fun sheetScrollWord(scroll: StepScroll, steps: Flow<Int>?): List<String> =
+    if (steps != null && LocalFooterMode.current == FooterMode.HINTS && scroll.canScroll) listOf(NX_SCROLL_HINT.label) else emptyList()
 
 /** A tab track's corners, and its plate's inside the track's 4 dp. */
 private val SheetTrackCorner = 12.dp

@@ -21,6 +21,8 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -217,6 +219,39 @@ class NetplayControllerTest {
         assertEquals(false, hostP.screenOn.last())
         assertEquals(0, clientP.browsing)
         assertNull(host.page.value); assertNull(client.page.value)
+    }
+
+    // The question and a failure's reason can be longer than a short panel: UP and DOWN scroll them, and answer nothing.
+    @Test fun up_and_down_scroll_the_join_anyway_and_error_texts() = runTest {
+        val p = FakeNetplayPlatform().apply { connectTo = { PipeChannel.pair().second } }
+        val c = netplayController(p)
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { c.textScroll.steps.collect { steps += it } }
+        c.open(kart); c.press(NxButton.RIGHT, NxButton.A)
+        p.found.emit(FoundHost("10.0.0.1", "Super Metroid (USA)")); runCurrent()
+        c.press(NxButton.DOWN)                              // the host list's own: its selection, no scroll step
+        assertEquals(emptyList(), steps)
+        c.press(NxButton.A)
+        val ask = assertIs<NetplayPage.JoinAnyway>(c.page.value)
+        c.press(NxButton.DOWN, NxButton.DOWN, NxButton.UP)
+        assertEquals(listOf(1, 1, -1), steps)
+        assertEquals(ask, c.page.value)
+        assertTrue(p.connected.isEmpty())
+        seen.cancel()
+    }
+
+    @Test fun up_and_down_scroll_an_error_and_a_still_closes_it() = runTest {
+        val c = netplayController(FakeNetplayPlatform(wifiInfo = null))
+        val steps = ArrayList<Int>()
+        val seen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { c.textScroll.steps.collect { steps += it } }
+        c.open(netplayEntry("FC", "Contra (USA).nes")); c.press(NxButton.A)   // Host Game with no Wi-Fi
+        val err = assertIs<NetplayPage.Error>(c.page.value)
+        c.press(NxButton.DOWN, NxButton.UP)
+        assertEquals(listOf(1, -1), steps)
+        assertEquals(err, c.page.value)
+        c.press(NxButton.A)
+        assertIs<NetplayPage.Role>(c.page.value)
+        seen.cancel()
     }
 
     @Test fun join_different_game_asks_join_anyway() = runTest {

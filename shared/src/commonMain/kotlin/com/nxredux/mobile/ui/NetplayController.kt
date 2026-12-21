@@ -30,6 +30,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.PadMap
 import com.nxredux.mobile.runner.SegaPadType
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.ScrollPresses
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,8 @@ class NetplayController(
 ) {
     private val _page = MutableStateFlow<NetplayPage?>(null)
     val page: StateFlow<NetplayPage?> = _page.asStateFlow()
+    /** UP and DOWN on a page that is a text to read (the Join anyway question, an error): its scroll's steps. */
+    val textScroll = ScrollPresses()
 
     private var entry: Listed? = null
     /** [entry]'s GBA link mode token, read once when the sheet opens on it; null for a game without a GBA link core. */
@@ -192,7 +195,7 @@ class NetplayController(
         showRole(r.copy(selected = r.rows.indexOf(NetplayRoleRow.HOST)))   // Host Game highlighted, under the tabs
     }
 
-    /** A pad press while the sheet is open: A selects, B goes back or cancels, UP/DOWN move, LEFT/RIGHT change a tab or move between Host and Join. */
+    /** A pad press while the sheet is open: A selects, B goes back or cancels, UP/DOWN move (or scroll a text page), LEFT/RIGHT change a tab or move between Host and Join. */
     fun onButton(button: NxButton) {
         when (val p = _page.value ?: return) {
             is NetplayPage.Role -> onRole(p, button)
@@ -201,7 +204,7 @@ class NetplayController(
             is NetplayPage.JoinAnyway -> when (button) {
                 NxButton.A -> connect(p.host, any = true)
                 NxButton.B -> if (cableOn) backToRole() else showHosts()
-                else -> Unit
+                else -> textScroll.press(button)
             }
             is NetplayPage.Progress -> if (button == NxButton.B && probeJob?.isActive == true) close()
             else if (button == NxButton.B && p.line != NetplayText.STARTING) {
@@ -212,7 +215,7 @@ class NetplayController(
                 is NetplayPage.Role -> backToRole()
                 is NetplayPage.Hosts -> showHosts()
                 else -> close()
-            }
+            } else textScroll.press(button)
         }
     }
 

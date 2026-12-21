@@ -452,6 +452,7 @@ internal fun NetplayOverlay(state: AppState, page: NetplayPage?) =
     NetplaySheet(
         page, onButton = state::onButton, onSelect = { i -> state.netplay?.select(i) },
         onConnection = { link -> state.netplay?.pickConnection(link) }, onEmulator = { i -> state.netplay?.pickEmulator(i) },
+        scrollSteps = state.netplay?.textScroll?.steps,
     )
 
 /**
