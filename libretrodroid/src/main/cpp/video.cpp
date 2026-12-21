@@ -148,7 +148,7 @@ void Video::updateProgram() {
     for (const auto& entry : shadersChain) glDeleteProgram(entry.gProgram);
     shadersChain = std::move(chain);
 
-    renderer->setShaders(shaders);
+    renderer->setLinearTexture(shaders.linearTexture);
 }
 
 Video::ShaderChainEntry Video::createShaderChainEntry(const ShaderManager::Pass& pass) {
@@ -165,8 +165,6 @@ Video::ShaderChainEntry Video::createShaderChainEntry(const ShaderManager::Pass&
     shader.gvCoordinateHandle = glGetAttribLocation(shader.gProgram, "vCoordinate");
 
     shader.gTextureHandle = glGetUniformLocation(shader.gProgram, "texture");
-
-    shader.gPreviousPassTextureHandle = glGetUniformLocation(shader.gProgram, "previousPass");
 
     shader.gTextureSizeHandle = glGetUniformLocation(shader.gProgram, "textureSize");
 
@@ -441,7 +439,7 @@ void Video::drawFrame() {
     // Set per draw, not only when a renderer (re)creates its texture: a paused frame and a GL core's
     // framebuffer keep their texture, and a sharpness change must still show on them.
     // Bind on unit 0: a GL core may leave another unit active with its own texture bound, and it caches
-    // those bindings. Unit 0 is rebound and cleared by the pass loop below anyway.
+    // those bindings. Unit 0 is rebound and cleared by the draw below anyway.
     GLint filter = linearTexture ? GL_LINEAR : GL_NEAREST;
     frameFilter.invalidate();
     setFrameFilter(filter);
@@ -583,8 +581,6 @@ void Video::renderQuads(const std::vector<RegionQuad>& quads, VideoLayout& layou
                 frameFilter.invalidate();   // its first pass sets the filter of the texture it samples
             }
         } else {
-            // Built-in shaders: single-pass ones (all the app uses) draw each region exactly; the
-            // multi-pass upscalers are not region-aware.
             // A downscaled region samples linearly whatever the sharpness; put back after, as drawPlain does.
             bool down = regionDownscales(quad, (float) texW, (float) texH, (float) screenW, (float) screenH);
             GLint filter = (linearTexture || down) ? GL_LINEAR : GL_NEAREST;
@@ -611,59 +607,38 @@ void Video::applyFrameFilter(GLint filter) {
 
 void Video::drawBuiltInChain(const std::array<float, 12>& vertices, const std::array<float, 12>& coordinates,
                              unsigned screenWidth, unsigned screenHeight) {
-    for (int i = 0; i < shadersChain.size(); ++i) {
-        auto shader = shadersChain[i];
-        auto passData = renderer->getPassData(i);
-        auto isLastPass = i == shadersChain.size() - 1;
+    if (shadersChain.empty()) return;
+    const auto& shader = shadersChain.front();
 
-        glBindFramebuffer(GL_FRAMEBUFFER, passData.framebuffer.value_or(0));
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, (GLsizei) screenWidth, (GLsizei) screenHeight);
 
-        glViewport(
-            0,
-            0,
-            passData.width.value_or(screenWidth),
-            passData.height.value_or(screenHeight)
-        );
+    glUseProgram(shader.gProgram);
 
-        glUseProgram(shader.gProgram);
+    glVertexAttribPointer(shader.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());
+    glEnableVertexAttribArray(shader.gvPositionHandle);
 
-        const auto& passVertices = isLastPass ? vertices : videoLayout.getFramebufferVertices();
-        glVertexAttribPointer(shader.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, passVertices.data());
-        glEnableVertexAttribArray(shader.gvPositionHandle);
+    glVertexAttribPointer(shader.gvCoordinateHandle, 2, GL_FLOAT, GL_FALSE, 0, coordinates.data());
+    glEnableVertexAttribArray(shader.gvCoordinateHandle);
 
-        glVertexAttribPointer(shader.gvCoordinateHandle, 2, GL_FLOAT, GL_FALSE, 0, coordinates.data());
-        glEnableVertexAttribArray(shader.gvCoordinateHandle);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, frameTexture());
+    glUniform1i(shader.gTextureHandle, 0);
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, frameTexture());
-        glUniform1i(shader.gTextureHandle, 0);
+    glUniform2f(shader.gTextureSizeHandle, getTextureStorageWidth(), getTextureStorageHeight());
 
-        if (shader.gPreviousPassTextureHandle != -1 && passData.texture.has_value()) {
-            glActiveTexture(GL_TEXTURE0 + 1);
-            glBindTexture(GL_TEXTURE_2D, passData.texture.value());
-            glUniform1i(shader.gPreviousPassTextureHandle, 1);
-        }
+    // Screen px per frame px of the picture this draws (its own box, not the whole surface): what the sharp
+    // shader's blend band is sized by.
+    glUniform1f(shader.gScreenDensityHandle, pictureDensity(vertices, coordinates, screenWidth, screenHeight));
 
-        glUniform2f(shader.gTextureSizeHandle, getTextureStorageWidth(), getTextureStorageHeight());
+    glDrawArrays(GL_TRIANGLES, 0, 6);
 
-        // Screen px per frame px of the picture this draws (its own box, not the whole surface): what the sharp
-        // shader's blend band is sized by.
-        glUniform1f(shader.gScreenDensityHandle, pictureDensity(vertices, coordinates, screenWidth, screenHeight));
+    glDisableVertexAttribArray(shader.gvPositionHandle);
+    glDisableVertexAttribArray(shader.gvCoordinateHandle);
 
-        glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
-        glDisableVertexAttribArray(shader.gvPositionHandle);
-        glDisableVertexAttribArray(shader.gvCoordinateHandle);
-
-        if (shader.gPreviousPassTextureHandle != -1 && passData.texture.has_value()) {
-            glActiveTexture(GL_TEXTURE0 + 1);
-            glBindTexture(GL_TEXTURE_2D, 0);
-        }
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, 0);
-
-        glUseProgram(0);
-    }
+    glUseProgram(0);
 }
 
 GLuint Video::cropRegion(RegionCrop& crop, const std::array<float, 12>& coordinates, unsigned width, unsigned height) {
@@ -1110,10 +1085,8 @@ void Video::updateShaderType(ShaderManager::Config shaderConfig) {
 }
 
 void Video::initializeRenderer(RenderingOptions renderingOptions) {
-    auto shaders = ShaderManager::getShader(requestedShaderConfig);
-
     if (renderingOptions.vulkanBridge) {
-        auto ahb = std::make_unique<AhbRenderer>(std::move(shaders));
+        auto ahb = std::make_unique<AhbRenderer>();
         ahbRenderer = ahb.get();
         renderer = std::move(ahb);
     } else if (renderingOptions.hardwareAccelerated) {
@@ -1122,7 +1095,7 @@ void Video::initializeRenderer(RenderingOptions renderingOptions) {
             renderingOptions.height,
             renderingOptions.useDepth,
             renderingOptions.useStencil,
-            std::move(shaders)
+            ShaderManager::getShader(requestedShaderConfig).linearTexture
         );
     } else {
         renderer = std::make_unique<ImageRendererES3>();

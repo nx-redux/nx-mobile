@@ -42,9 +42,8 @@ public:
 
     bool rendersInVideoCallback() override;
 
-    void setShaders(ShaderManager::Chain shaders) override;
+    void setLinearTexture(bool linear) override;
 
-    PassData getPassData(unsigned int layer) override;
     void releaseGlObjects() override;
 
 private:
@@ -64,8 +63,7 @@ private:
     unsigned int currentTexture = 0;
     std::vector<uint16_t> convertedPixels;
 
-    ShaderManager::Chain shaders;
-    std::unique_ptr<ES3Utils::Framebuffers> framebuffers = std::make_unique<ES3Utils::Framebuffers>();
+    bool linearTexture = true;
 };
 
 }

@@ -23,11 +23,9 @@
 #include <GLES3/gl3.h>
 #include <android/hardware_buffer.h>
 
-#include <memory>
 #include <vector>
 
 #include "../renderer.h"
-#include "es3utils.h"
 
 namespace libretrodroid {
 
@@ -36,7 +34,7 @@ namespace libretrodroid {
 // layout, shaders and presets work unchanged. Row 0 of the buffer is the top of the picture (Vulkan's origin).
 class AhbRenderer: public Renderer {
 public:
-    explicit AhbRenderer(ShaderManager::Chain shaders);
+    AhbRenderer();
 
     // The buffer to draw next. [syncFd] (owned, -1 = none): GL waits on it (GPU side) before sampling. [liveBuffers]:
     // how many buffers the bridge cycles through; that many imports are kept. [oldestLiveId]: imports with a lower id
@@ -49,12 +47,9 @@ public:
 
     uintptr_t getTexture() override { return currentTexture; }
     uintptr_t getFramebuffer() override { return 0; }
-    void onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) override;
     void setPixelFormat(int pixelFormat) override {}
     void updateRenderedResolution(unsigned int width, unsigned int height) override {}
     bool rendersInVideoCallback() override { return true; }
-    void setShaders(ShaderManager::Chain shaders) override;
-    PassData getPassData(unsigned int layer) override;
     std::pair<int, int> getTextureSize() override { return { (int) textureWidth, (int) textureHeight }; }
     void releaseGlObjects() override;
     void abandonGlObjects() override;
@@ -68,7 +63,6 @@ private:
 
     void waitSyncFd(int fd);
     void deleteImport(Import& import);
-    void rebuildPasses();
 
     std::vector<Import> imports;
     // The display the images were made on: they belong to it, not to a context, so they can be destroyed with none
@@ -78,10 +72,6 @@ private:
     GLuint currentTexture = 0;
     unsigned textureWidth = 0;
     unsigned textureHeight = 0;
-    bool passesDirty = true;
-
-    ShaderManager::Chain shaders;
-    std::unique_ptr<ES3Utils::Framebuffers> framebuffers = std::make_unique<ES3Utils::Framebuffers>();
 };
 
 }

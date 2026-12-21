@@ -54,7 +54,6 @@ public:
         GLint gvPositionHandle = 0;
         GLint gvCoordinateHandle = 0;
         GLint gTextureHandle = 0;
-        GLint gPreviousPassTextureHandle = 0;
         GLint gScreenDensityHandle = 0;
         GLint gTextureSizeHandle = 0;
     };

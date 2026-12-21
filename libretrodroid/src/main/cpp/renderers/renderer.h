@@ -20,22 +20,10 @@
 
 #include <cstdint>
 #include <utility>
-#include <vector>
-#include <optional>
-
-#include "../shadermanager.h"
 
 namespace libretrodroid {
 
 class Renderer {
-public:
-    struct PassData {
-        std::optional<unsigned int> framebuffer = std::nullopt;
-        std::optional<unsigned int> texture = std::nullopt;
-        std::optional<unsigned int> width = std::nullopt;
-        std::optional<unsigned int> height = std::nullopt;
-    };
-
 public:
     virtual uintptr_t getFramebuffer() = 0;
     virtual uintptr_t getTexture() = 0;
@@ -47,8 +35,8 @@ public:
     // The core draws with this GL context (a GL hw core), so a draw has to shield the state it leaves bound. A
     // Vulkan core never touches this context: its frames arrive as buffers, like a software frame's.
     virtual bool hasCoreGlState() { return false; }
-    virtual void setShaders(ShaderManager::Chain shaders) = 0;
-    virtual PassData getPassData(unsigned int layer) = 0;
+    // The filter a texture the renderer creates starts with; Video sets the one it draws with on every draw.
+    virtual void setLinearTexture(bool linear) {}
     // The texture's size in texels. A GL core's framebuffer is sized to the largest frame it has delivered (at least its
     // base geometry, clamped to the GPU limit), and a frame (lastFrameSize) fills only its bottom-left corner; a
     // software frame's texture is the frame's size.

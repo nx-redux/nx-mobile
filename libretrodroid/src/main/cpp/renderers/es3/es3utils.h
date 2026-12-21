@@ -20,13 +20,9 @@
 
 #include <optional>
 #include <memory>
-#include <vector>
 
 #include "GLES3/gl3.h"
 #include "GLES3/gl3ext.h"
-
-#include "../../shadermanager.h"
-#include "../renderer.h"
 
 namespace libretrodroid {
 
@@ -42,14 +38,6 @@ public:
     };
 
 public:
-    using Framebuffers = std::vector<std::unique_ptr<ES3Utils::Framebuffer>>;
-
-    static std::unique_ptr<Framebuffers> buildShaderPasses(
-        unsigned int width,
-        unsigned int height,
-        const ShaderManager::Chain &shaders
-    );
-
     static std::unique_ptr<ES3Utils::Framebuffer> createFramebuffer(
         unsigned int width,
         unsigned int height,
@@ -60,12 +48,6 @@ public:
     );
 
     static void deleteFramebuffer(std::unique_ptr<Framebuffer> data);
-
-    // Deletes every pass framebuffer and empties the list.
-    static void deleteFramebuffers(Framebuffers& framebuffers);
-
-    // Layer n draws into framebuffers[n] (none for the last, on-screen pass) and samples framebuffers[n - 1].
-    static Renderer::PassData passData(const Framebuffers& framebuffers, unsigned int layer);
 };
 
 }
