@@ -169,7 +169,7 @@ fun GameListScreen(
             gridTiles = { gameGridTiles(entries, carouselArt) }, backdropGames = { backdropGames(entries, carouselArt) },
             cardAspect = carouselCardAspect(carouselArt),
             listRows = { entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) } },
-            minimalRows = { entries.map { NxRow(it.shown) } },
+            minimalRows = { entries.map { NxRow(it.shown, tag = it.game.badge) } },
             captionTitle = { entries.getOrNull(index.value())?.shown },
             captionBadge = { entries.getOrNull(index.value())?.game?.badge },
             onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint, onLongPress = onLongPress,

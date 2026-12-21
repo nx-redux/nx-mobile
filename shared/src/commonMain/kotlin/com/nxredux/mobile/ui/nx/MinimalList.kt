@@ -103,7 +103,7 @@ private const val MINIMAL_STROKE = 1f
 /** The selected name grows by this much, from its left edge. */
 private const val MINIMAL_SELECTED_SCALE = 1.04f
 
-// A name's tag (only Home's games wear one: Continue, New or Not started) is an [NxTagPill] after its name, its gap from
+// A name's tag (Home's Continue, New or Not started; a game list's badge) is an [NxTagPill] after its name, its gap from
 // the name's end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
 // tag. Never on the accent pill's ink: Minimal has no pill, the selection is the solid name. Centred on the name's
 // x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
@@ -231,7 +231,7 @@ private fun minimalNameStyle(size: Float): TextStyle {
 }
 
 /**
- * A page body in the Minimal layout: [names] ([NxRow.label], and an [NxRow.tag] on Home's rows; nothing else shows) over
+ * A page body in the Minimal layout: [names] ([NxRow.label], and an [NxRow.tag]: Home's reason, a game list's badge; nothing else shows) over
  * the whole box, the hint bar at the bottom ([NxScreenScaffold]). The band: from [top] down the box (Home's strip room,
  * or the page's icons') to the hint bar's top, or to the box's bottom with [toBoxBottom] (the main menu's box ends on its
  * tab row's top). The selection's line sits a third of the way down it ([minimalAnchor]), the outlines fading to nothing
