@@ -43,7 +43,7 @@ index 9082a5dc0..bdab06ad5 100755
  {
  #ifndef GLES2
 -	if (gl.gl_major >= 3)
-+	// nx-mobile: never delete name 0 (a vertex array that was never bound, e.g. the post-processor's on the blit path).
++	// Never delete name 0 (a vertex array that was never bound, e.g. the post-processor's on the blit path).
 +	// The spec ignores it, but the Android emulator's GLES stack drops the default vertex array's client state, and
 +	// every later draw with client-side arrays (the frontend's presentation quad) draws nothing.
 +	if (gl.gl_major >= 3 && vertexArray != 0)
@@ -66,7 +66,7 @@ index 1e8fbebe9..e45eaab14 100644
  	// Required swapchain extension
  	tryAddDeviceExtension(vk::KHRSwapchainExtensionName);
  
-+	// nx-mobile: also the frontend's required extensions (libretro_vulkan.h asks a core to enable them): its bridge imports
++	// Also the frontend's required extensions (libretro_vulkan.h asks a core to enable them): its bridge imports
 +	// each frame into an AHardwareBuffer, which needs VK_ANDROID_external_memory_android_hardware_buffer and its deps.
 +	for (unsigned i = 0; i < num_required_device_extensions; i++)
 +	{
@@ -86,7 +86,7 @@ index 87c41a8f1..8d120f028 100644
  	if ((per_content_vmus == 1 && port == "A1")
  			|| per_content_vmus == 2)
  	{
-+		// nx-mobile: name per-game VMUs after the content file (not the disc's game ID) so the frontend's
++		// Name per-game VMUs after the content file (not the disc's game ID) so the frontend's
 +		// saves mirror can tie <content>.A1.bin to its game. A game-ID file from an earlier run is read once, then
 +		// rewritten as <content>.A1.bin and deleted (maple_devs.cpp OnSetup: the save path differs from the read one).
  		std::string vmuDir = vmu_dir_no_slash + std::string(PATH_DEFAULT_SLASH());
@@ -122,7 +122,7 @@ index 87c41a8f1..8d120f028 100644
  	}
  	else {
 -		return std::string(game_dir_no_slash) + std::string(PATH_DEFAULT_SLASH()) + "vmu_save_" + port + ".bin";
-+		// nx-mobile: shared VMUs (every port with per_content_vmus Disabled, the ports other than A1 with "VMU A1") live
++		// Shared VMUs (every port with per_content_vmus Disabled, the ports other than A1 with "VMU A1") live
 +		// in the save directory like the per-game ones, so the frontend syncs them as saves; dc_nvmem/flash stay in the
 +		// system folder. Loaded and saved there only: a card left in the system folder is not read (no migration).
 +		return std::string(vmu_dir_no_slash) + std::string(PATH_DEFAULT_SLASH()) + "vmu_save_" + port + ".bin";

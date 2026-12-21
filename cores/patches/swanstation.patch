@@ -6,7 +6,7 @@ index a1dd840..c1f6919 100644
    // iso_header_start + 0x12D4, 0x12D6, 0x12D8 supposedly contain data on block size, num clusters, and num blocks
    // Might be useful for error checking, but probably not that important as of now
  
-+  // nx-mobile: some converters leave the whole TOC zeroed (Tekken 3, SLPS-01300). PCSX-ReARMed falls back to one data
++  // Some converters leave the whole TOC zeroed (Tekken 3, SLPS-01300). PCSX-ReARMed falls back to one data
 +  // track for such a disc; do the same with the TOC a single data track has: first and last track 1, the sectors on file
 +  // (from the block table, 16 per block) in A2, and track 1's 2-second pregap not on file. A disc that had audio tracks
 +  // opens as its data track only (it failed to open before).

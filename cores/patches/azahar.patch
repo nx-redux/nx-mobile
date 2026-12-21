@@ -183,7 +183,7 @@ index 54df4dcdc..c1515a980 100644
      if (LibRetro::HasUpdatedConfig()) {
          LibRetro::ParseCoreOptions();
 +        LibRetro::RoomLink::OnOptionsChanged();
-+        // nx-mobile 2026-10-20: re-reading the options resets swap_screen to citra_swap_screen; keep
++        // Re-reading the options resets swap_screen to citra_swap_screen; keep
 +        // a swap made with the swap button (toggled, or held right now).
 +        if (LibRetro::settings.swap_screen_mode == "Toggle" ? screens_swapped : screen_swap_button_state)
 +            Settings::values.swap_screen = !Settings::values.swap_screen.GetValue();
@@ -556,18 +556,18 @@ index c9c946449..9240e5ea7 100644
          LibRetro::FetchVariable(config::layout::large_screen_proportion, "4.00");
      Settings::values.large_screen_proportion = std::stof(large_screen_proportion);
 +
-+    // nx-mobile 2026-10-20: Large screen's small screen sits top-right. Upstream's default is
++    // Large screen's small screen sits top-right. Upstream's default is
 +    // BottomRight, and the libretro core never sets it.
 +    Settings::values.small_screen_position = Settings::SmallScreenPosition::TopRight;
 +
-+    // nx-mobile 2026-10-20: the app sets this per orientation (landscape: 3, the top screen taking
++    // The app sets this per orientation (landscape: 3, the top screen taking
 +    // three quarters of the height); not a declared option, so it is absent from the core's list.
 +    Settings::values.stacked_small_proportion =
 +        std::max(1.f, std::stof(LibRetro::FetchVariable("citra_stacked_small_proportion", "1")));
-+    // nx-mobile 2026-10-20: set by the app while its on-screen buttons are over the game.
++    // Set by the app while its on-screen buttons are over the game.
 +    Settings::values.touch_main_only =
 +        LibRetro::FetchVariable("citra_touch_main_only", "disabled") == "enabled";
-+    // nx-mobile 2026-10-20: set by the app while its stylus mode is on.
++    // Set by the app while its stylus mode is on.
 +    Settings::values.cursor_always_visible =
 +        LibRetro::FetchVariable("citra_cursor_visible", "disabled") == "enabled";
 +
@@ -634,7 +634,7 @@ index c9c946449..9240e5ea7 100644
              ",engine:libretro";
      } else {
 -        Settings::values.current_input_profile.motion_device = "engine:motion_emu";
-+        // nx-mobile 2026-10-14: no motion device. motion_emu (upstream's fallback) is the Qt
++        // No motion device. motion_emu (upstream's fallback) is the Qt
 +        // frontend's mouse emulation, never registered here ("Unknown engine name: motion_emu").
 +        Settings::values.current_input_profile.motion_device = "engine:null";
      }
@@ -726,7 +726,7 @@ index 307e14af6..31ae45d28 100644
 -        baseX = Core::kScreenTopWidth;
 -        baseY = Core::kScreenTopHeight + Core::kScreenBottomHeight;
 +    default: {
-+        // nx-mobile: the second screen stacked_small_proportion times smaller (1 upstream), as
++        // The second screen stacked_small_proportion times smaller (1 upstream), as
 +        // DefaultFrameLayout draws it, so the frame has no empty band below it.
 +        const float p = Settings::values.stacked_small_proportion;
 +        const unsigned large_w = swapped ? Core::kScreenBottomWidth : Core::kScreenTopWidth;
@@ -911,7 +911,7 @@ index 7766b23e8..efa2efbc7 100644
                            const Layout::FramebufferLayout& layout) {
      bool state = false;
      bool wasMoved = false;
-+    // nx-mobile: no finger or mouse touch on a bottom screen that is not the main one.
++    // No finger or mouse touch on a bottom screen that is not the main one.
 +    const bool pointer_blocked =
 +        Settings::values.touch_main_only && !Settings::values.swap_screen.GetValue();
  
@@ -931,7 +931,7 @@ index 7766b23e8..efa2efbc7 100644
      constexpr auto timeout_secs = 4; // TODO: Make this configurable maybe? -OS
 -    if (LibRetro::settings.enable_touch_pointer_timeout && since_last_moved >= timeout_secs) {
 +    if (LibRetro::settings.enable_touch_pointer_timeout && since_last_moved >= timeout_secs &&
-+        !Settings::values.cursor_always_visible) { // nx-mobile: stylus mode keeps it shown
++        !Settings::values.cursor_always_visible) { // stylus mode keeps it shown
          visible = false;
      }
      return {visible, projectedX, projectedY};
@@ -939,7 +939,7 @@ index 7766b23e8..efa2efbc7 100644
          vertex += fragment_shader_precision_OES;
      }
  
-+    // nx-mobile: a colour per vertex, for the pen dot (video_core/cursor_dot.h).
++    // A colour per vertex, for the pen dot (video_core/cursor_dot.h).
      vertex += R"(
          in vec2 position;
 +        in vec4 vertexColor;
@@ -990,7 +990,7 @@ index 7766b23e8..efa2efbc7 100644
 -    // Use shared coordinate calculation
 -    CursorCoordinates coords(bufferWidth, bufferHeight, projectedX, projectedY, renderRatio,
 -                             layout);
-+    // nx-mobile: the pen dot (video_core/cursor_dot.h); GL's y points up, so the centre's flips.
++    // The pen dot (video_core/cursor_dot.h); GL's y points up, so the centre's flips.
 +    const float cx = (projectedX / bufferWidth) * 2 - 1;
 +    const float cy = -((projectedY / bufferHeight) * 2 - 1);
 +    const std::vector<float> dot =
@@ -1058,7 +1058,7 @@ index 7766b23e8..efa2efbc7 100644
 -        std::min(centerY + radius / 5, static_cast<int>(layout.bottom_screen.bottom));
 -
 -    // Draw cursor directly to framebuffer (assuming RGBA8888 format)
-+    // nx-mobile: the pen dot (video_core/cursor_dot.h): the dark ring's disc, then the light disc, kept to the bottom
++    // The pen dot (video_core/cursor_dot.h): the dark ring's disc, then the light disc, kept to the bottom
 +    // screen. Both colours are grey, so the pixel's channel order does not matter.
 +    const float r = renderRatio;
      uint32_t* pixels = static_cast<uint32_t*>(framebuffer_data);
@@ -2459,7 +2459,7 @@ index 0fb50ed6b..7d4ae278d 100644
  }
  
 +#ifdef HAVE_LIBRETRO_VFS
-+// nx-mobile 2026-10-14: a file only the frontend's VFS serves (the game as /rom/<name>, read from the descriptor the
++// A file only the frontend's VFS serves (the game as /rom/<name>, read from the descriptor the
 +// app holds: it has no storage permission, so there is no path to stat) is missed by a plain stat. Ask the VFS by
 +// opening it: its size, or -1 when the VFS has no such file either.
 +static int64_t VfsOnlySize(const std::string& filename) {
@@ -2508,14 +2508,14 @@ index 2e040e462..1a5b0758c 100644
      SwitchableSetting<float, true> large_screen_proportion{4.f, 1.f, 16.f,
                                                             Keys::large_screen_proportion};
      SwitchableSetting<int> screen_gap{0, Keys::screen_gap};
-+    // nx-mobile: how many times smaller the second screen is in the Default (top over bottom)
++    // How many times smaller the second screen is in the Default (top over bottom)
 +    // layout; 1 upstream. The libretro core reads it from citra_stacked_small_proportion.
 +    float stacked_small_proportion = 1.f;
-+    // nx-mobile: the frontend's on-screen buttons are over the game, so a finger touch reaches the
++    // The frontend's on-screen buttons are over the game, so a finger touch reaches the
 +    // bottom screen only while it is the main one (swapped). The libretro core reads it from
 +    // citra_touch_main_only. The right-stick cursor (R3) still touches anywhere.
 +    bool touch_main_only = false;
-+    // nx-mobile: the frontend's stylus mode is on, so the touch cursor stays visible however long it
++    // The frontend's stylus mode is on, so the touch cursor stays visible however long it
 +    // is left still (citra_cursor_visible); otherwise it hides after its idle timeout.
 +    bool cursor_always_visible = false;
      SwitchableSetting<SmallScreenPosition> small_screen_position{SmallScreenPosition::BottomRight,
@@ -2569,7 +2569,7 @@ index 8b53e5891..6781ac2cd 100644
  public:
 -    explicit SaveDataArchive(const std::string& mount_point_, bool allow_zero_size_create_ = true)
 -        : mount_point(mount_point_), allow_zero_size_create(allow_zero_size_create_) {}
-+    // nx-mobile 2026-10-14: sets the save data delay generator (savedata_archive.cpp); without one
++    // Sets the save data delay generator (savedata_archive.cpp); without one
 +    // an open fell back to the RomFS default delay (~9.4 ms against ~0.27 ms) and logged an error.
 +    explicit SaveDataArchive(const std::string& mount_point_, bool allow_zero_size_create_ = true);
  
@@ -2597,7 +2597,7 @@ index 2c823a53b..24ffaaead 100644
 -            width = Core::kScreenTopWidth * res_scale;
 -            height = (Core::kScreenTopHeight + Core::kScreenBottomHeight) * res_scale + gap;
 +        default: {
-+            // nx-mobile: the second screen stacked_small_proportion times smaller (1 upstream).
++            // The second screen stacked_small_proportion times smaller (1 upstream).
 +            const bool swapped = Settings::values.swap_screen.GetValue();
 +            const float p = Settings::values.stacked_small_proportion;
 +            const u32 large_w = swapped ? Core::kScreenBottomWidth : Core::kScreenTopWidth;
@@ -2777,7 +2777,7 @@ index 49a04faaf..289d4608d 100644
  
  NIM_AOC::~NIM_AOC() = default;
  
-+// nx-mobile 2026-10-14: stubbed as success (what the unimplemented path already answered, but
++// Stubbed as success (what the unimplemented path already answered, but
 +// logged as an error on every boot of a game that checks for DLC).
 +void NIM_AOC::Initialize(Kernel::HLERequestContext& ctx) {
 +    IPC::RequestParser rp(ctx);
@@ -3425,7 +3425,7 @@ index 000000000..bb33f0274
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
 +
-+// nx-mobile: the stylus cursor drawn as NX Redux's DS pen dot (a light #D8D8D8 disc in a dark ring) instead of the
++// The stylus cursor drawn as NX Redux's DS pen dot (a light #D8D8D8 disc in a dark ring) instead of the
 +// upstream white crosshair, by every cursor renderer (OpenGL, Vulkan, software).
 +
 +#pragma once
@@ -3470,7 +3470,7 @@ index 66c147bf4..8fc72a0ad 100644
  #version 450 core
  #extension GL_ARB_separate_shader_objects : enable
  
-+layout (location = 0) in vec4 frag_color; // nx-mobile: the pen dot's colour
++layout (location = 0) in vec4 frag_color; // the pen dot's colour
  layout (location = 0) out vec4 color;
  
  void main() {
@@ -3485,7 +3485,7 @@ index 98462bcdd..51236c2b2 100644
  #extension GL_ARB_separate_shader_objects : enable
  
  layout (location = 0) in vec2 vert_position;
-+layout (location = 1) in vec4 vert_color; // nx-mobile: the pen dot's per-vertex colour (video_core/cursor_dot.h)
++layout (location = 1) in vec4 vert_color; // the pen dot's per-vertex colour (video_core/cursor_dot.h)
 +
 +layout (location = 0) out vec4 frag_color;
  
@@ -3541,7 +3541,7 @@ index e94eeb137..dea227cda 100644
          DrawScreens(frame, layout, flipped);
          scheduler.Flush(frame->render_ready);
 +#ifdef HAVE_LIBRETRO
-+        // nx-mobile: the libretro frontend copies the presented image on its own queue right after this; wait for the
++        // The libretro frontend copies the presented image on its own queue right after this; wait for the
 +        // worker to submit the frame first, or the copy can run before the frame is rendered.
 +        scheduler.WaitWorker();
 +#endif
@@ -3552,7 +3552,7 @@ index e94eeb137..dea227cda 100644
  
      // Build cursor pipeline (simple position-only, inverted color blending)
      {
-+        // nx-mobile: position and colour per vertex (the pen dot, video_core/cursor_dot.h).
++        // Position and colour per vertex (the pen dot, video_core/cursor_dot.h).
          const vk::VertexInputBindingDescription cursor_binding = {
              .binding = 0,
 -            .stride = sizeof(float) * 2,
@@ -3596,7 +3596,7 @@ index e94eeb137..dea227cda 100644
              .blendEnable = true,
 -            .srcColorBlendFactor = vk::BlendFactor::eOneMinusDstColor,
 -            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcColor,
-+            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,          // nx-mobile: the pen dot over the picture
++            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,          // the pen dot over the picture
 +            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
              .colorBlendOp = vk::BlendOp::eAdd,
              .srcAlphaBlendFactor = vk::BlendFactor::eOne,
@@ -3616,7 +3616,7 @@ index e94eeb137..dea227cda 100644
 -    const float vr = std::fmin(cx + rw / 5.0f, br);
 -    const float vt = std::fmax(cy - rh, bt);
 -    const float vb = std::fmin(cy + rh, bb);
-+    // nx-mobile: the pen dot (video_core/cursor_dot.h) instead of the crosshair.
++    // The pen dot (video_core/cursor_dot.h) instead of the crosshair.
 +    const std::vector<float> vertices = CursorDot::Vertices(cx, cy, rw * 2.0f, rh * 2.0f);
 +    const u32 vertex_count = static_cast<u32>(vertices.size() / CursorDot::kFloatsPerVertex);
  

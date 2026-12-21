@@ -1,7 +1,7 @@
 """Writes cemu-deps.txt: the copyright files of the vcpkg packages linked into the Cemu core (one per distinct text,
 with the packages that share it) and the licences of the submodules compiled in.
 
-Run from anywhere after `gmake -C cores cemu CORES=cemu`; with no arguments it reads cores/build and cores/src:
+Run from anywhere after `gmake -C cores cemu`; with no arguments it reads cores/build and cores/src:
     python3 cores/notices/gen_cemu_notices.py [vcpkg-share-dir] [cemu-source-dir] [out-file]
 """
 import os

@@ -81,7 +81,7 @@ check-tools:
 # ---- core list and per-core variables ------------------------------------
 # <core>_LICENSE lists the licence files in the core's pinned checkout; the build concatenates them into
 # output/licenses/<core>.txt and the app ships that as the asset licenses/<core>.txt. A core without one (fbneo, melondsds,
-# flycast, yabasanshiro) has a curated ../LICENSES/<core>.txt instead. check-licenses fails when a core has neither.
+# flycast, yabasanshiro, azahar) has a curated ../LICENSES/<core>.txt instead. check-licenses fails when a core has neither.
 CORES = gambatte fceumm snes9x genesis_plus_gx mgba melondsds mupen64plus_next ppsspp \
   race mednafen_pce_fast mednafen_vb handy stella2014 prosystem a5200 mednafen_wswan mednafen_supafaust pokemini fake08 prboom gpsp pcsx_rearmed \
   swanstation picodrive gearcoleco fbneo flycast yabasanshiro azahar dolphin armsx2 cemu px68k
@@ -138,6 +138,8 @@ mgba_ARTIFACT = mgba_libretro.so
 
 # patches/mupen64plus_next/0012 (nx-redux's): retro_cheat_set sizes its code arrays to the code; database codes with
 # more than 256 parts overflowed them.
+# patches/mupen64plus_next/0013: a GLideN64 hi-res pack (<ident>_HIRESTEXTURES.hts) is read through the frontend's VFS,
+# so the app can hand it over as an open descriptor (no All files access).
 # patches/mupen64plus_next/0014: the app's 3D Resolution applies mid-game (GLideN64 resizes its window, ParaLLEl-RDP
 # remakes its command processor at a new upscaling).
 mupen64plus_next_REPO = https://github.com/libretro/mupen64plus-libretro-nx
@@ -175,8 +177,12 @@ ppsspp_LICENSE = LICENSE.TXT ext/ffmpeg/LICENSE.md
 # so ARTIFACT has no lib/ prefix and already carries the _android suffix.
 # patches/ppsspp/0011 (nx-redux's numbering) keeps every cheat retro_cheat_set is given: it took the cheat file's
 # header for a slot, so each cheat replaced the one before.
+# patches/ppsspp/0012: PSP ad hoc between devices on one Wi-Fi; the runner (nx_psp_link.h) chooses which device runs
+# the ad hoc server and routes every ad hoc socket onto its network.
 # patches/ppsspp/0013: a Rendering Resolution change on Vulkan rebuilds the render buffers too (GLES gets a context
 # reset); without it a game kept drawing at the scale it started at.
+# patches/ppsspp/0014: the same ad hoc over the phone-to-phone USB cable; sockets are routed again after each login, so
+# they follow the link when it moves between Wi-Fi and cable.
 ppsspp_KIND = cmake
 ppsspp_ARTIFACT = ppsspp_libretro_android.so
 # Flags per the PPSSPP libretro Android build: LIBRETRO=ON selects the core target,
@@ -257,7 +263,7 @@ a5200_REPO = https://github.com/libretro/a5200
 a5200_HASH = 40c6f2f1ad4a3145b328d5baaf010fae6c7e752b
 a5200_LICENSE = License.txt
 
-# No Brick pak: pinned at upstream HEAD on the day it was added.
+# No Brick pak.
 mednafen_wswan_REPO = https://github.com/libretro/beetle-wswan-libretro
 mednafen_wswan_HASH = 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
 mednafen_wswan_LICENSE = COPYING
@@ -318,9 +324,9 @@ pcsx_rearmed_SUBMODULES = frontend/libpicofe
 # VFS (content arrives as /rom/<name> virtual files, never a real path).
 pcsx_rearmed_FLAGS = USE_LIBRETRO_VFS=1
 
-# SwanStation (PSX folder), libretro's DuckStation fork. 631f0fb3 (2026-11-08) is past the Brick's PSX.pak pin dd480561:
-# save states went from version 55 to 57 (older ones still load), so netplay and states with a Brick need nx-redux bumped
-# too. The Vulkan device comes from the core's create_device2 (negotiation v2). CMake kind like mgba: src/libretro/CMakeLists.txt adds the SHARED
+# SwanStation (PSX folder), libretro's DuckStation fork, past the Brick's PSX.pak pin dd480561: save states are version
+# 57 (older ones still load), so netplay and states with a Brick need nx-redux bumped too. The Vulkan device comes
+# from the core's create_device2 (negotiation v2). CMake kind like mgba: src/libretro/CMakeLists.txt adds the SHARED
 # target swanstation_libretro (empty prefix, build root, OUTPUT_NAME swanstation_libretro_android on Android). No
 # submodules. GLES hardware renderer through the libretro HW context. patches/swanstation.patch: a PBP whose TOC is all
 # zero (Tekken 3 SLPS-01300) opens as one data track (PCSX-ReARMed's fallback), sized from its block table; save states
@@ -359,7 +365,7 @@ fbneo_REPO = https://github.com/libretro/FBNeo
 fbneo_HASH = 7d4e059d77e13316ae69445082176d246c066e8f
 fbneo_BUILD_PATH = src/burner/libretro
 
-# flycast (Dreamcast). master 7adbf3ca (93 commits past v2.7; no release since). CMake kind like
+# flycast (Dreamcast), master past v2.7 (no release since). CMake kind like
 # mgba/ppsspp: the top-level CMakeLists.txt builds the SHARED target flycast_libretro (empty prefix, build root) when
 # LIBRETRO=ON. Flags follow flycast's own libretro Android CI recipe (.gitlab-ci.yml .core-defs-android: LIBRETRO=ON,
 # USE_OPENMP=OFF, Vulkan left at its default ON). USE_GLES=ON is a no-op next to ANDROID (the LIBRETRO+ANDROID branch
@@ -398,7 +404,7 @@ flycast_SUBMODULES = --recursive core/deps/libchdr core/deps/tinygettext core/de
   core/deps/glslang core/deps/Vulkan-Headers core/deps/VulkanMemoryAllocator
 flycast_FLAGS = -DLIBRETRO=ON -DUSE_GLES=ON -DUSE_OPENMP=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DNX_LIBRETRO_GGPO=ON
 
-# YabaSanshiro (Saturn): libretro/yabause's yabasanshiro branch, head 848ad362 (2026-12-13). ndk-build in
+# YabaSanshiro (Saturn): libretro/yabause's yabasanshiro branch. ndk-build in
 # yabause/src/libretro (jni/Android.mk, LOCAL_MODULE retro): GLES 3, the arm64 SH-2 dynarec. Its one submodule (eigen,
 # for the standalone retro_arena UI) is not built, so it is not fetched. Licence notices: LICENSES/yabasanshiro.txt.
 # patches/yabasanshiro/0001: Low and High Work RAM as one fixed block, exposed as SYSTEM_RAM and as a memory map at
@@ -479,8 +485,8 @@ azahar_FLAGS = -DENABLE_LIBRETRO=ON -DENABLE_VULKAN=ON -DENABLE_OPENGL=ON -DENAB
 # launch's nx_dolphin_netplay* options (the app pairs the two devices); the boot waits for NetPlay's session, the
 # match runs at the lower of the two internal resolutions, and port devices stay as NetPlay set them.
 # patches/dolphin/0005: the game's [OnFrame] patches are written to <name>.nx-patches.txt beside its .cht after every
-# load, retro_cheat_set "patch:<name>" switches one live (kept across reloads), and retro_cheat_reset leaves them. Sys/ is staged to system/dolphin-emu/Sys, where the core looks, minus Themes/ (Qt GUI icons, useless to
-# libretro). dolphin_LICENSE ships the notice of every statically linked external (and the GC font licences) in licenses/dolphin.txt.
+# load, retro_cheat_set "patch:<name>" switches one live (kept across reloads), and retro_cheat_reset leaves them.
+# dolphin_LICENSE ships the notice of every statically linked external (and the GC font licences) in licenses/dolphin.txt.
 # libiconv/libcharset (LGPL-2.1+) vendor no licence text; libusb's COPYING is the same FSF LGPL-2.1 text, from the pinned
 # checkout. KissFFT's BSD notice lives only in its source header, so notices/dolphin-kissfft.txt carries it.
 dolphin_REPO = https://github.com/libretro/dolphin
@@ -513,6 +519,10 @@ dolphin_FLAGS = -DLIBRETRO=ON -DENABLE_LTO=ON -DANDROID_STL=c++_static
 # Renders on GLES 3.2 or Vulkan (armsx2_renderer, set by the app per Graphics API). bin/resources (shaders, GameIndex,
 # fonts) is staged to system/pcsx2/resources, where the core looks; the BIOS goes in system/pcsx2/bios (Bios/PS2/).
 # Upstream reads the host page size when the core loads (Pcsx2Defs.h), so one core runs on 4 KB and 16 KB kernels.
+# patches/armsx2/0002: one memory card per game, <save dir>/<content stem>/Mcd001.ps2, set before the VM boots.
+# patches/armsx2/0003: a state load waits for a boot still under way (the VM boots on its own thread while retro_run
+# already returns frames), and a GL context loss is carried out on the CPU thread between Execute() calls, so the GS
+# stops receiving work before it lets go of its context.
 # patches/armsx2/0007: the settings interfaces that 0004 keeps for the process are saved in retro_deinit, and the save
 # lock is never destroyed; a dirty one saved itself at library unload, after the lock was gone (abort on Android).
 # patches/armsx2/0008: a state load unmaps every replaced TLB entry before mapping the new ones; entry by entry, a load
@@ -614,7 +624,7 @@ cemu_FLAGS = -DANDROID_STL=c++_static -DENABLE_LIBRETRO=ON -DENABLE_BLUEZ=OFF -D
   -DENABLE_WAYLAND=OFF -DENABLE_DISCORD_RPC=OFF -DVCPKG_TARGET_TRIPLET=arm64-android \
   -DVCPKG_HOST_TRIPLET=$(CEMU_HOST_TRIPLET)
 
-# No Brick pak: pinned at upstream HEAD on the day it was added.
+# No Brick pak.
 px68k_REPO = https://github.com/libretro/px68k-libretro
 px68k_HASH = d61c37ba7d744137642d0f871fd2296ac3337527
 px68k_LICENSE = COPYING midi/mt32emu/munt/mt32emu/COPYING.LESSER.txt m68000/musashi/softfloat/README.txt
@@ -659,7 +669,8 @@ $(OUTPUT_ROOT)/system/flycast/sets.tsv: $(OUTPUT_ROOT)/flycast_libretro_android.
 	python3 scripts/flycast-sets.py $(SRC_ROOT)/flycast/core/hw/naomi/naomi_roms.cpp $@
 flycast: $(OUTPUT_ROOT)/system/flycast/sets.tsv
 
-# Deviation, like ppsspp's: Dolphin reads its data files (game INIs, shaders, fonts) from <system>/dolphin-emu/Sys/.
+# Deviation, like ppsspp's: Dolphin reads its data files (game INIs, shaders, fonts) from <system>/dolphin-emu/Sys/;
+# Themes/ holds Qt GUI icons only, so it is left out.
 $(OUTPUT_ROOT)/system/dolphin-emu/Sys/.staged: $(OUTPUT_ROOT)/dolphin_libretro_android.so
 	rm -rf $(OUTPUT_ROOT)/system/dolphin-emu/Sys
 	mkdir -p $(OUTPUT_ROOT)/system/dolphin-emu/Sys

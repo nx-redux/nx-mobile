@@ -1165,7 +1165,7 @@ index caa185d..1fe08c6 100644
      retro_assert(IsReady());
      if (receivedPackets.empty()) {
 -        for(std::clock_t start = std::clock(); std::clock() < (start + (RECV_TIMEOUT_MS * CLOCKS_PER_SEC / 1000));) {
-+        // Wall clock: std::clock counts CPU time, which stretches the wait many times over while this thread sleeps in poll.
++        // Wall clock: std::clock counts CPU time, not elapsed time.
 +        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(RECV_TIMEOUT_MS);
 +        while (std::chrono::steady_clock::now() < deadline) {
              _sendFn(RETRO_NETPACKET_FLUSH_HINT, NULL, 0, RETRO_NETPACKET_BROADCAST);
@@ -1363,8 +1363,8 @@ index f6b5dfc..d3c0d5b 100644
 +    void WmbBootFailed() noexcept { _wmb.BootFailed(); }
 +    void SetWmbKeptDir(std::string dir) noexcept { _wmb.SetKeptDir(std::move(dir)); }
 +    void WmbRoomStopped() noexcept { _wmb.RoomStopped(); }
-+    /// The received game booted: from now on its host leaving is reported.
-+    /// The received game runs: its [host] leaving ends it; [own] is this console's address.
++    /// The received game runs: its [host] leaving ends it, reported once;
++    /// [own] is this console's address.
 +    void DownloadPlayStarted(const GroupId& host, const GroupId& own) noexcept {
 +        _dlpChild = true;
 +        _dlpHostLeftReported = false;

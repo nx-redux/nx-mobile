@@ -37,7 +37,7 @@ index 441cbbf..586d5a5 100644
    return sizeof(race_state_t);
  }
 +
-+/* nx-mobile: a state from before the real-time clock fields were appended
++/* A state from before the real-time clock fields were appended
 + * ends at ldcRegs (plus padding) and fails the size check; restore it with the
 + * clock started afresh, as a game load does. */
 +int state_restore_mem_compat(const void *data, size_t size)
