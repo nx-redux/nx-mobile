@@ -19,11 +19,11 @@ object TurboOptions {
     const val SOURCE_APP = "App"
 
     /**
-     * The buttons an emulator fires turbo with itself (gambatte, gpSP and mGBA read RetroPad X / Y as Turbo A / B, mGBA
-     * also L2 / R2 as Turbo L / R; gpSP's R2 is its fast-forward), each with the button it pulses; empty for one without.
+     * The buttons an emulator fires turbo with itself (gambatte, gpSP, mGBA and fceumm read RetroPad X / Y as Turbo A / B,
+     * mGBA also L2 / R2 as Turbo L / R; gpSP's R2 is its fast-forward), each with the button it pulses; empty for one without.
      */
     fun coreTurbo(tag: String?): Map<NxButton, NxButton> = when (tag) {
-        "GB", "GBC", "SGB", "GBA" -> mapOf(NxButton.X to NxButton.A, NxButton.Y to NxButton.B)
+        "GB", "GBC", "SGB", "GBA", "FC", "FDS" -> mapOf(NxButton.X to NxButton.A, NxButton.Y to NxButton.B)
         "MGBA" -> mapOf(NxButton.X to NxButton.A, NxButton.Y to NxButton.B, NxButton.L2 to NxButton.L1, NxButton.R2 to NxButton.R1)
         else -> emptyMap()
     }

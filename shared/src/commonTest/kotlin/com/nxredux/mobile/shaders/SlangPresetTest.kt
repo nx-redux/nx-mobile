@@ -109,6 +109,21 @@ class SlangPresetTest {
         assertFailsWith<PresetException> { SlangPreset.parse("a.slangp", files("a.slangp" to "#reference \"a.slangp\"\n")) }
     }
 
+    /** A reader that fails the test once [limit] files were read: an unbounded walk would otherwise run for hours. */
+    private fun counted(limit: Int, read: (String) -> String?): (String) -> String? {
+        var reads = 0
+        return { p -> if (++reads > limit) throw AssertionError("read $reads files") else read(p) }
+    }
+
+    @Test fun references_that_fan_out_without_a_loop_are_bounded() {
+        // Each preset names the next one twice: no loop, yet the walk doubles at every level.
+        val read: (String) -> String? = { p ->
+            val n = p.removeSuffix(".slangp").toInt()
+            "#reference \"${n + 1}.slangp\"\n#reference \"${n + 1}.slangp\"\n".takeIf { n < 30 } ?: "shaders = 0\n"
+        }
+        assertFailsWith<PresetException> { SlangPreset.parse("0.slangp", counted(1_000, read)) }
+    }
+
     @Test fun textures_carry_their_sampling() {
         val preset = "shaders = 1\nshader0 = a.slang\ntextures = \"A;B\"\nA = a.png\nA_linear = false\nA_mipmap = true\nA_wrap_mode = repeat\nB = \"sub/b.png\"\n"
         val chain = SlangPreset.parse("p/a.slangp", files("p/a.slangp" to preset, "p/a.slang" to stock))

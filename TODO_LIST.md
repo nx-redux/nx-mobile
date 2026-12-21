@@ -56,6 +56,30 @@ stick" row sits under them. Unit-tested; installed on the Nova, not yet checked 
 - [ ] A game's own mapping with C-Up bound saves and loads (Save for game, relaunch).
 - [ ] Docs (nx-redux-docs): the N64 Button Mapping rows and the right-stick note; release note; reply on #368.
 
+## Launch and in-game guards (fix/launch-guards): checks owed
+
+A launch that fails unexpectedly says so; a graphics fallback no longer restarts a game just quit; a game that loads
+while another app has the focus starts held and silent; motion sensors stop during a focus pause; a USB cable started
+as the game closes is stopped; NES treats X / Y as Turbo A / B; a cheat's repeat count and a fanned-out shader preset
+are bounded. On the Nova (2026-12-21): nine consoles launch, run and quit; the NES Turbo page shows TA / TB Turbo and
+no Toggle Turbo X / Y.
+
+- [ ] Launch guard: make a launch throw (a read-only fceumm `.cfg`, or internal storage full): a "could not start"
+      dialog, not a silent return to the menu.
+- [ ] Wii game on 4:3 and 16:9 Wii Screen: shape and touch pointer right; the menu opened while a PS2 / GameCube game
+      still loads lists the Patches tab.
+- [ ] Launcher mode, a Vulkan game with `SIMULATE_VULKAN_FAIL`, quit before the first frame: the game does not come
+      back.
+- [ ] Pause when unfocused on, split screen: start a game and focus the other window while it loads: no sound or
+      motion until focus returns; hold MENU through that and one MENU tap still opens the menu afterwards.
+- [ ] Wii / 3DS / Wii U game with motion, another window focused: `dumpsys sensorservice` shows no accelerometer or
+      gyro connection from the game; they come back with focus.
+- [ ] Two phones on a cable, DS game on the automatic route, quit as the wireless comes on: the cable is not left
+      running.
+- [ ] NES: Hold Turbo Button's list has no X / Y; TA / TB on App fires at the Turbo Period. A normal repeat cheat
+      still works.
+- [ ] Release note (NES TA / TB Turbo row).
+
 ## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
 
 Save state / Load state are no longer on the touch slots out of the box (a player who never set the shortcuts loses

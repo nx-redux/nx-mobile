@@ -103,7 +103,8 @@ class AchievementsBridge(private val controller: RaController, private val setti
         scope.launch {
             view.getAchievementServerCalls().collect { call ->
                 launch(Dispatchers.IO) {
-                    val award = RaRequestKind.of(call.postData).r == "awardachievement"
+                    // A malformed escape throws in the decoder; uncaught here it would end the game's process.
+                    val award = runCatching { RaRequestKind.of(call.postData).r == "awardachievement" }.getOrDefault(false)
                     val r = try {
                         // An award is journaled before its POST (RaTransport), so a process end mid-POST loses nothing; it
                         // still finishes the POST after stop() cancels the scope. Only the answer to the native client below
@@ -127,7 +128,12 @@ class AchievementsBridge(private val controller: RaController, private val setti
                 }
             }
         }
-        scope.launch { view.getAchievementEvents().collect { e -> onNative(e) } }
+        safeLaunch {
+            view.getAchievementEvents().collect { e ->
+                // One event that cannot be read is dropped; the ones after it still arrive.
+                try { onNative(e) } catch (x: Exception) { NxLog.e(TAG, "achievement event failed", x) }
+            }
+        }
     }
 
     /**

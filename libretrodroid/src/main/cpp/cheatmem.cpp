@@ -174,7 +174,9 @@ int CheatMem_apply(const CheatMem* mem, const struct CheatMemPatch* const* patch
 
 		written++;
 		unsigned bit_mask = c->bit_mask;
-		for (unsigned r = 0; r < c->repeat_count; r++) {
+		// This runs every frame under the core's lock: a count past one pass of the memory only writes it again.
+		size_t repeats = c->repeat_count < mem->total ? c->repeat_count : mem->total;
+		for (size_t r = 0; r < repeats; r++) {
 			p = locate(mem, idx, bytes);
 			if (!p)
 				break;
@@ -191,13 +193,21 @@ int CheatMem_apply(const CheatMem* mem, const struct CheatMemPatch* const* patch
 
 			set = (set + c->repeat_add_to_value) & mask;
 			if (bits < 8) {
-				for (unsigned a = 0; a < c->repeat_add_to_address; a++) {
+				auto step = [&] {
 					bit_mask = (bit_mask << bits) & 0xFF;
 					if (!bit_mask) {
 						bit_mask = mask;
 						idx++;
 					}
-				}
+				};
+				// One field at a time up to a byte's first field; from there every 8 / bits steps are one byte, taken
+				// at once, so a huge step costs no more than a small one.
+				unsigned a = c->repeat_add_to_address;
+				for (; a > 0 && bit_mask != mask; a--)
+					step();
+				idx += a / (8 / bits);
+				for (a %= 8 / bits; a > 0; a--)
+					step();
 			} else {
 				idx += (size_t)c->repeat_add_to_address * bytes;
 			}

@@ -758,7 +758,8 @@ internal class GameInputRouter(private val host: GameActivity) {
         p0.selectHeld = false
         p0.startHeld = false
         for (p in 1 until inputs.count) releasePort(p)
-        val view = host.retroView ?: return
+        // Still loading: nothing is held in the core, but the shortcut keys' releases (a held MENU) still go elsewhere.
+        val view = host.retroView ?: return releaseShortcuts()
         releaseCoreInputs(view, port = 0)
         if (gcPad) gcClearTriggers()
         ndsHotkeys.releaseAll()

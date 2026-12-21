@@ -679,10 +679,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         saves.startFrom(SaveSession.startSlot(afterKill, savedSlot, launchSlot, settings.saveOnQuit, netplay != null))
         val claim = sessions.claim(::onSessionHandedOff).also { sessionClaim = it }
         // From the claim to the final release: the menu reads this as "a game screen is alive" (playing, suspended, closing).
-        liveGameStore.write(LiveGame(
-            Process.myPid(), launchId, intent.getStringExtra(EXTRA_GAME_PATH), intent.getStringExtra(EXTRA_CORE_ID) ?: "",
-            intentTag ?: "UNKNOWN", saves.resumeSlot, netplay != null,
-        ))
+        // Not written (storage full): the game still starts, and the menu reads it as it reads a dead process's.
+        runCatching {
+            liveGameStore.write(LiveGame(
+                Process.myPid(), launchId, intent.getStringExtra(EXTRA_GAME_PATH), intent.getStringExtra(EXTRA_CORE_ID) ?: "",
+                intentTag ?: "UNKNOWN", saves.resumeSlot, netplay != null,
+            ))
+        }.onFailure { NxLog.w(TAG_LOG, "could not record the live game", it) }
         launchRecords.keepSwitcherReturnFor(launchId)   // a switcher mark of another launch is not this game's to end on
         kidsReportsInput = settings.kidsEnabled
         lifecycleScope.launch {
@@ -1058,6 +1061,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         focusPaused = true
         syncDsMenuCap()
         syncKeepScreenOn()
+        syncMotionSensors()
         if (menuOpen) return
         input.releaseAllGameInput()
         holdCore()
@@ -1068,6 +1072,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!focusPaused) return
         focusPaused = false
         syncDsMenuCap()
+        syncMotionSensors()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rejoinSessionRoom()
         syncKeepScreenOn()
         if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -1410,7 +1415,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * launch ends with a message and nothing is recorded.
      */
     private fun relaunchOnGles(record: Boolean = true, notice: String = VulkanFallback.NOTICE) {
-        if (isFinishing || relaunching || failShown) return
+        // quitting: a quit waiting to be hidden ([finish]) is not finishing yet, and a recreation would start the game again.
+        if (isFinishing || quitting || relaunching || failShown) return
         if (CoreRegistry.forId(gameCoreId)?.vulkan?.vulkanOnly == true) return fail(GpuDriverChoice.VULKAN_ONLY_FAIL, START_FAILED)
         relaunching = true
         clearDriverMarker()
@@ -1429,7 +1435,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * OpenGL ES ([GpuDriverChoice.afterStartFailure]).
      */
     private fun relaunchOnSystemDriver() {
-        if (isFinishing || relaunching || failShown) return
+        if (isFinishing || quitting || relaunching || failShown) return
         val driver = launchedDriver ?: return relaunchOnGles()
         relaunching = true
         clearDriverMarker()
@@ -1513,9 +1519,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         }
     }
 
-    /** A one-button notice the launch waits on. A controller's A or B leaves ([releaseKeyListener]). */
-    suspend fun confirmNotice(message: String) {
-        if (isFinishing || isDestroyed) return
+    /** A one-button notice the launch waits on; false when it was not shown. A controller's A or B leaves ([releaseKeyListener]). */
+    suspend fun confirmNotice(message: String): Boolean {
+        if (isFinishing || isDestroyed) return false
         val answered = CompletableDeferred<Unit>()
         val dialog = AlertDialog.Builder(this)
             .setMessage(message)
@@ -1528,6 +1534,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             OnBackInvokedDispatcher.PRIORITY_OVERLAY,
         ) { dialog.dismiss() }
         try { answered.await() } finally { if (dialog.isShowing) dialog.dismiss() }
+        return true
     }
 
     /** The core's text entry open now (its box may be down, after Cancel); null: none. */

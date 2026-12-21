@@ -625,9 +625,9 @@ internal class InGameMenuController(
         val store = host.configStore
         // The menu has already popped to Options; say so rather than silently doing nothing. Nothing restored: the
         // model's dropped shortcut overrides and button map come back.
-        if (store == null || host.retroView == null) { host.toast("Could not save options"); updateModel(::republishEdits); return }
+        if (store == null || host.retroView == null) { host.toast("Could not restore options"); updateModel(::republishEdits); return }
         lifecycleScope.launch {
-            val all = readCoreOptions() ?: run { host.toast("Could not save options"); updateModel(::republishEdits); return@launch }
+            val all = readCoreOptions() ?: run { host.toast("Could not restore options"); updateModel(::republishEdits); return@launch }
             val restored = host.configWrites.withLock {   // after any hotkey save in flight, not interleaved with it
                 withContext(Dispatchers.IO) {
                     runCatching {
@@ -644,7 +644,7 @@ internal class InGameMenuController(
             }
             val next = restored?.first
             if (next == null) {
-                host.toast("Could not save options")
+                host.toast("Could not restore options")
             } else {
                 // The renderer is never switched live; the restored config picks it at the next launch.
                 pendingRestartOptions.clear()

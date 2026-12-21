@@ -50,13 +50,13 @@ internal class PhoneMotion(private val host: WiiDolphinHost) {
     fun recenter() { sensors?.recenter() }
 
     /**
-     * The sensors listen for [feed] (null: none) only while the game runs (not paused, menu closed, in front).
+     * The sensors listen for [feed] (null: none) only while the game runs (no menu or focus pause holding it, in front).
      * [foreground]: onResume and onPause pass it, as the lifecycle state there does not say yet which side of the pause
      * this is.
      */
     fun sync(feed: Feed?, foreground: Boolean = host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
         val sensors = sensors ?: return
-        val run = feed != null && host.gameReady && !host.menuOpen && !host.quitting && foreground
+        val run = feed != null && host.gameReady && !host.menuOpen && !host.focusPaused && !host.quitting && foreground
         when {
             !run -> sensors.stop()
             feed is Feed.N3ds -> sensors.startN3ds(::displayRotation)

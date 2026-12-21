@@ -1,6 +1,7 @@
 package com.nxredux.mobile.runner
 
 import android.app.Activity
+import android.content.Context
 import android.net.VpnService
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -13,10 +14,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
@@ -30,7 +33,8 @@ import kotlin.concurrent.thread
 class DsCable(private val activity: ComponentActivity, private val scope: CoroutineScope) {
     private var auto = DsCableAuto()
     private var job: Job? = null
-    @Volatile private var token: Long? = null
+    private val token = AtomicReference<Long?>()
+    @Volatile private var closed = false
     private var consent: CompletableDeferred<Boolean>? = null
     private val askConsent = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         consent?.complete(r.resultCode == Activity.RESULT_OK)
@@ -46,6 +50,7 @@ class DsCable(private val activity: ComponentActivity, private val scope: Corout
     fun watch(withGame: Boolean) {
         if (job != null) return
         auto = DsCableAuto(withGame)
+        closed = false
         job = scope.launch { poll() }
     }
 
@@ -53,18 +58,32 @@ class DsCable(private val activity: ComponentActivity, private val scope: Corout
         val app = activity.applicationContext
         suspend fun ask(start: Boolean) = withContext(Dispatchers.IO) {
             runCatching { PrefsProvider.usbCableAuto(app, start) }.onFailure { NxLog.w(TAG, "no answer on the USB cable", it) }.getOrNull()
+                // Kept here, not by the caller: a close during the call cancels the caller, which then never sees the answer.
+                ?.also { answer -> answer.token?.let { keep(app, it) } }
         }
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             ask(start = false)?.let { answer ->
                 var step = auto.step(answer.status, wireless, SystemClock.elapsedRealtime())
                 if (step.start && consented()) ask(start = true)?.let { started ->
-                    started.token?.let { token = it; NxLog.i(TAG, "local wireless: USB cable started for this game") }
                     step = auto.step(started.status, wireless, SystemClock.elapsedRealtime())
                 }
                 LibretroNetplay.dsSetCable(step.cable.code)
             }
             delay(POLL_MS)
         }
+    }
+
+    /** The cable just started is this game's to stop ([t]); stopped at once when the game closed meanwhile. Any thread. */
+    private fun keep(app: Context, t: Long) {
+        token.set(t)
+        NxLog.i(TAG, "local wireless: USB cable started for this game")
+        if (closed) stopMine(app)
+    }
+
+    /** Stops the cable this game started, once: [close] and a start that answers after it both come here. */
+    private fun stopMine(app: Context) {
+        val t = token.getAndSet(null) ?: return
+        runCatching { PrefsProvider.usbCableStopIf(app, t) }.onFailure { NxLog.w(TAG, "could not stop the USB cable", it) }
     }
 
     /** Android's VPN consent (the cable's network is a VPN), asked when the app does not hold it; false when the player says no. */
@@ -79,16 +98,12 @@ class DsCable(private val activity: ComponentActivity, private val scope: Corout
     /** The game ends: the cable it started stops (one the sheet or Device Sync started is theirs). */
     fun close() {
         if (job == null) return
+        closed = true
         job?.cancel()
         job = null
         LibretroNetplay.dsSetCable(DsCableAuto.Cable.NONE.code)
         val app = activity.applicationContext
-        token?.let { t ->
-            token = null
-            thread(name = "usb-cable-stop") {
-                runCatching { PrefsProvider.usbCableStopIf(app, t) }.onFailure { NxLog.w(TAG, "could not stop the USB cable", it) }
-            }
-        }
+        if (token.get() != null) thread(name = "usb-cable-stop") { stopMine(app) }
     }
 
     private companion object {

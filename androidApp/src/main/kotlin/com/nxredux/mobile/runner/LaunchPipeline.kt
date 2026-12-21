@@ -229,8 +229,8 @@ internal interface LaunchHost : GameScreenHost {
     fun startGameTime(rec: GameTimeRecorder)
 
     fun fail(message: String, title: String = GameActivity.START_FAILED)
-    /** A one-button notice the launch waits on; returns once the player has answered (at once when the screen is gone). */
-    suspend fun confirmNotice(message: String)
+    /** A one-button notice the launch waits on; returns once the player has answered; false when the screen is gone and it was never shown. */
+    suspend fun confirmNotice(message: String): Boolean
     /** [record] false: the core's Vulkan failure is not recorded (a custom driver failed); [notice]: the toast. */
     fun relaunchOnGles(record: Boolean = true, notice: String = VulkanFallback.NOTICE)
     /** The custom driver could not start: the same launch again on the system driver ([GameActivity.EXTRA_FORCE_SYSTEM_DRIVER]). */
@@ -601,10 +601,18 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     private var resumeCover: ResumeCover? = null   // the resume's screenshot over the game until its frame shows (main thread only)
 
     suspend fun start() {
-        val cfg = resolveConfig() ?: return
-        val prepared = prepareContent(cfg) ?: return
-        val data = buildViewData(cfg, prepared) ?: return
-        attachView(cfg, prepared, data)
+        try {
+            val cfg = resolveConfig() ?: return
+            val prepared = prepareContent(cfg) ?: return
+            val data = buildViewData(cfg, prepared) ?: return
+            attachView(cfg, prepared, data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The caller's scope has no handler: uncaught, this would end the game's process with nothing said.
+            NxLog.e(TAG_LOG, "launch failed", e)
+            host.fail("${host.intentTitle ?: "The game"} could not start: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun totalRam(): Long =
@@ -628,10 +636,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // A core with no OpenGL ES renderer on a phone without Vulkan: refused before anything is unpacked or loaded.
             withContext(Dispatchers.IO) { GraphicsApiOptions.vulkanRefusal(descriptor?.vulkan) { LibretroDroid.isVulkanSupported() } }
                 ?.let { return refuse(it) }
-            if (WiiuRamWarning.due(tag, totalRam(), settings.wiiuRamWarned)) {
-                confirmNotice(WiiuRamWarning.MESSAGE)
-                settings.wiiuRamWarned = true
-            }
+            if (WiiuRamWarning.due(tag, totalRam(), settings.wiiuRamWarned) && confirmNotice(WiiuRamWarning.MESSAGE)) settings.wiiuRamWarned = true
             val players = CoreRegistry.playersFor(tag, descriptor)
             playerCount = players
             // netplay: no slots, so every pad and the touch pad drive native port 0, the engine's local word.
@@ -1168,6 +1173,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val launchSegaPad = segaPad
             launchedSegaSetting = launchSega
             val nds3dLaunch = res3d.launchOption()   // read on the main thread: the window's size
+            val wiiScreen = wii.screenOption(wiiSavedRows())   // on the main thread: it sets what the pointer and the Patches tab read there
             // PS2 BIOS row: the pick while its file is still in the folder, else Auto (the core's own choice).
             val ps2BiosOption = if (Ps2Options.appliesTo(cfg.tag)) {
                 Ps2Options.biosOption(frontendValues[Ps2Options.BIOS], prepared.biosPresent.filter { it.endsWith(".bin", ignoreCase = true) })
@@ -1254,12 +1260,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     // netplay link: the link options are this launch's too (a session's port, mode and peer; a solo mGBA's cable): never saved.
                     graphicsForcedOptions = graphics.forcedOptions.keys + cfg.linkOptions.keys + prepared.hleOptions.keys +
                         DownloadPlayScreen.unsavedOptions(cfg.dsMenu, cfg.n3dsDownloadPlay)
-                    // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
-                    if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
-                        PatchSource.DOLPHIN_CHEATS ->
-                            DolphinPatches.listPath(host.activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
-                        else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
-                    }
                     GLRetroViewData(host.activity).apply {
                         coreFilePath = cfg.coreFile
                         systemDirectory = prepared.systemDir.absolutePath
@@ -1273,11 +1273,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             NxLog.i(TAG_LOG, "N64 hi-res VRAM limit: $limit MB (device ${total / (1024 * 1024)} MB)")
                             mapOf(N64HiresPack.VRAM_KEY to limit)
                         } else emptyMap()
-                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wii.screenOption(wiiSavedRows()) + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
+                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wiiScreen + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()
-                        host.launchCoreValues = variables.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }.toMap()
                         rumbleEventsEnabled = gameRumble != GameRumble.OFF   // Game rumble Off: the runner does not even read the core's state
                         // DS / 3DS: the frontend feeds the core's mic ([ShortcutsMicController.applyMic] picks silence, the phone mic or noise).
                         enableMicrophone = shortcuts.canMic
@@ -1360,6 +1359,14 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             } finally {
                 copying?.cancel()
                 copyToast?.cancel()
+            }
+            // Read on the main thread (the menu can open while the game loads), so set there.
+            launchCoreValues = data.variables.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }.toMap()
+            // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
+            if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
+                PatchSource.DOLPHIN_CHEATS ->
+                    DolphinPatches.listPath(activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
+                else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
             }
             driverCrashNotice?.let { toast(it) }
             preflightNotice?.let { toast(it) }

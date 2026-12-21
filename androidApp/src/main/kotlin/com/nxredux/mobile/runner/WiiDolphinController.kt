@@ -31,6 +31,7 @@ internal interface WiiDolphinHost : GameScreenHost {
     val isN3ds: Boolean
     val gameReady: Boolean
     val menuOpen: Boolean
+    val focusPaused: Boolean
     val playerCount: Int
     val frontendValues: Map<String, String>
     val lockedOptions: Set<String>

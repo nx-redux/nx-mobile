@@ -40,7 +40,8 @@ class LaunchRecords(private val dir: File, private val now: () -> Long = System:
     @Synchronized fun drainStarted(): List<Recent> {
         val files = dir.listFiles() ?: return emptyList()
         val out = ArrayList<Recent>()
-        for (f in files.sortedBy { it.name }) {
+        // Oldest launch first (a pending record carries its launch time, and the rename keeps it): ids are random.
+        for (f in files.sortedBy { it.lastModified() }) {
             when (f.extension) {
                 "started" -> {
                     val text = runCatching { f.readSmallText(LiveGameStore.MAX_BYTES) }.getOrNull()

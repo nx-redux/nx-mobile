@@ -26,6 +26,18 @@ class LaunchRecordsTest {
         assertEquals(emptyList<Recent>(), r.drainStarted())
     }
 
+    @Test fun startedAreDrainedInLaunchOrderAcrossInstances() {
+        // Ids are seeded at random per instance, so the names say nothing of the order: many rounds, so chance cannot pass it.
+        repeat(20) { round ->
+            val first = records().let { r -> r.started(r.pending(Recent("/roms/first$round.gba", null))) }
+            clock += 10_000
+            val second = records().let { r -> r.started(r.pending(Recent("/roms/second$round.gba", null))) }
+            clock += 10_000
+            assertTrue(first && second)
+            assertEquals(listOf(Recent("/roms/first$round.gba", null), Recent("/roms/second$round.gba", null)), records().drainStarted())
+        }
+    }
+
     @Test fun pendingIsNotDrainedUntilStarted() {
         val r = records()
         r.pending(Recent("/roms/a.gba", null))
