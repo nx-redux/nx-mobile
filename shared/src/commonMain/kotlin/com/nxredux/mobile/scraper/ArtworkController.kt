@@ -527,7 +527,7 @@ class ArtworkController(
 
     /**
      * The top screen's art fetch for [ref], lacking art ([wantsArt]): only the active layout's relevant slots and
-     * fallback [chains] are fetched ([ScrapeEngine.scrapeBrowse]). Outside [state], keep-alive and [busy]. ScreenScraper
+     * fallback [chains] are fetched ([scrapeBrowse]). Outside [state], keep-alive and [busy]. ScreenScraper
      * stopping throws [SourceStop], no connection a [JobPause], as [lookupInfo] does. Under [singleLock] as [lookupInfo],
      * the game read after its wait.
      */
