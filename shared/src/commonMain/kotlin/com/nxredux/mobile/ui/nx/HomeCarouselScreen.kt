@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.scraper.StoredGameInfo
@@ -157,8 +159,12 @@ internal fun HomeCarouselScreen(
         val badge = remember(items, view.top, pinned) {
             { if (pinned() != null) null else items.getOrNull(focus())?.let { homeTopBadge(it, view) } }
         }
+        // Read through states, not keys: the caller's lambdas change with every refresh of the game info or the clock, and
+        // a key would rebuild every lambda below with them; this way only what shows the line reads it again.
+        val latestGameInfo by rememberUpdatedState(gameInfo)
+        val latestNow by rememberUpdatedState(now)
         val gameReason = remember(items, stats) {
-            { items.getOrNull(focus())?.let { r -> homeReason(r, gameInfo(r), stats, now()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
+            { items.getOrNull(focus())?.let { r -> homeReason(r, latestGameInfo(r), stats, latestNow()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
         }
         val shown = LocalLauncherChrome.current.toggles.home
         val allInfo = remember(items, stats, gameReason, facts) {
