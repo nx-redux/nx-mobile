@@ -178,7 +178,7 @@ internal fun gamesLabel(n: Int): String = if (n == 1) "1 game" else "$n games"
 internal fun gamesCountLabel(n: Int): String = if (n == 0) "None" else gamesLabel(n)
 
 /** Where the game at [path] is in the list; null when it is not there (or no path is given). */
-private fun List<Listed>.indexOfPath(path: String?): Int? =
+internal fun List<Listed>.indexOfPath(path: String?): Int? =
     path?.let { p -> indexOfFirst { it.game.path == p } }?.takeIf { it >= 0 }
 
 /** [flow] whose every `value` write is reported to [onSet] after it lands ([AppState]'s screen: leaving the Shortcuts page). */
@@ -284,9 +284,8 @@ class AppState(
     private val systemsLock = Mutex()
     private var systemsTaken = 0L
     private var systemsWritten = 0L
-    /** The last search confirmed this run (START's prompt opens on it); not saved. */
-    internal var lastSearch: String = ""
-        private set
+    /** The last search confirmed this run ([SearchController.lastSearch]). */
+    internal val lastSearch: String get() = search.lastSearch
     private val collections = Collections(deps.source, deps.sidecarStore) { home() }
     private var allMenuTabs: List<MenuTab> = emptyList()   // every tab with content as last built, hidden ones too (no I/O to show it again)
     /**
@@ -502,6 +501,20 @@ class AppState(
     )
     /** Counts the layout picks: a page redraws on it ([LayoutPanelController.layoutPicks]). */
     val layoutPicks: StateFlow<Int> get() = layoutPanel.layoutPicks
+
+    /** START's search and a game list's own. */
+    private val search = SearchController(
+        scope, _screen, _selection,
+        host = object : SearchHost {
+            override fun systems(): List<SystemFolder> = systemsCache
+            override fun rememberMenuSelection() = this@AppState.rememberMenuSelection()
+            override fun intendNav(motion: NavMotion) = this@AppState.intendNav(motion)
+            override fun showList(source: ListSource, entries: List<Listed>, select: Int) = this@AppState.showList(source, entries, select)
+            override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
+            override fun leaveList(source: ListSource) = this@AppState.leaveList(source)
+            override fun freshSource(source: ListSource): ListSource = this@AppState.freshSource(source)
+        },
+    )
 
     private val _dualMenu = MutableStateFlow(false)
     private val _pageTablet = MutableStateFlow(false)
@@ -2993,7 +3006,7 @@ class AppState(
         ListSource.Recent -> deps.userData.readRecents().map { it.path }.let { paths -> resolveDistinct(playableOffMain(), paths) }
         is ListSource.Collection -> collections.read(source.name).let { lines -> playableOffMain().let { lookup -> lines.mapNotNull { resolveIn(lookup, it) } } }
         ListSource.Hidden -> hiddenEntries()
-        is ListSource.Search -> GameSearch.search(searchCorpus(), source.query)
+        is ListSource.Search -> GameSearch.search(search.searchCorpus(), source.query)
         is ListSource.Filtered -> GameSearch.filter(entriesFor(source.parent), source.query)
         ListSource.AllGames -> allGames()
     }
@@ -3013,66 +3026,20 @@ class AppState(
         }
     }
 
-    /** What START searches: the playable consoles' games (no Unassigned, nothing without a core; Android apps are not in the cache). */
-    private fun searchCorpus(): List<SystemFolder> = systemsCache.filter { !it.unassigned && it.core != null }
-
-    /**
-     * START's search confirmed on the main menu: [query]'s matches as a game list, even none ("No results"), B landing
-     * back on the tab and row it was typed on. Blank, or off the main menu: nothing.
-     */
-    fun showSearch(query: String) {
-        val q = query.trim()
-        if (q.isEmpty() || !_screen.value.isMainMenu) return
-        lastSearch = q
-        rememberMenuSelection()
-        intendNav(NavMotion.FORWARD)
-        showList(ListSource.Search(q), GameSearch.search(searchCorpus(), q))
-    }
-
-    /**
-     * The main menu has something for START to search (its hint shows only then). [systemsCache] is not Compose state:
-     * the hint reads this on the recomposition a Screen change drives (a scan lands as a new Screen).
-     */
-    val canSearch: Boolean get() = systemsCache.any { !it.unassigned && it.core != null && it.games.isNotEmpty() }
-
-    /**
-     * START on the main menu (content or tab row): the search prompt, on the last search. Not over a menu. On the Games
-     * tab it is the list's [Screen.Games.search] field, which there is this prompt (the tab has no list search of its own).
-     */
-    fun openSearch() {
-        when (val s = _screen.value) {
-            is Screen.Systems -> if (s.menu == null && s.search == null && s.layoutMenu == null && canSearch) _screen.value = s.copy(search = lastSearch)
-            is Screen.Games -> if (s.isTab && s.menu == null && s.search == null && s.layoutMenu == null && canSearch) _screen.value = s.copy(search = lastSearch)
-            else -> Unit
-        }
-    }
+    /** START's search confirmed on the main menu: [query]'s matches as a game list ([SearchController.showSearch]). */
+    fun showSearch(query: String) = search.showSearch(query)
+    /** The main menu has something for START to search ([SearchController.canSearch]). */
+    val canSearch: Boolean get() = search.canSearch
+    /** START on the main menu: the search prompt, on the last search ([SearchController.openSearch]). */
+    fun openSearch() = search.openSearch()
 
     /** Player name's text as typed in its prompt, cut to what a console holds. */
     fun playerNameDraft(text: String) {
         (_screen.value as? Screen.Settings)?.takeIf { it.nameDraft != null }?.let { _screen.value = it.copy(nameDraft = text.take(PlayerName.MAX)) }
     }
 
-    /** The search prompt's live text (the composable reports every change), so A can confirm with it. */
-    fun searchDraft(text: String) {
-        when (val s = _screen.value) {
-            is Screen.Systems -> if (s.search != null) _screen.value = s.copy(search = text)
-            is Screen.Games -> if (s.search != null) _screen.value = s.copy(search = text)   // a game list's own search
-            else -> Unit
-        }
-    }
-
-    /**
-     * The search prompt has the buttons: A searches (blank: stays open), B closes, and START too (it toggles the prompt,
-     * as NX Redux's KB_START_CANCELS); the rest are the text field's.
-     */
-    private fun onSearchButton(s: Screen, draft: String, button: NxButton) {
-        val closed = when (s) { is Screen.Systems -> s.copy(search = null); is Screen.Games -> s.copy(search = null); else -> return }
-        when (button) {
-            NxButton.A -> if (draft.isNotBlank()) { _screen.value = closed; showSearch(draft) }
-            NxButton.B, NxButton.START -> _screen.value = closed
-            else -> Unit
-        }
-    }
+    /** The search prompt's live text ([SearchController.searchDraft]). */
+    fun searchDraft(text: String) = search.searchDraft(text)
 
     /** Where B from a list lands. */
     private fun leaveList(source: ListSource) {
@@ -3083,58 +3050,14 @@ class AppState(
             ListSource.Hidden -> backToLibraryRow(SettingsKind.HIDDEN)
             ListSource.AllGames -> showSystemsNow(MenuCategory.GAMES)   // the Games tab itself
             is ListSource.Search -> showSystemsNow()   // the tab and row remembered when the search opened
-            is ListSource.Filtered -> leaveListSearch(source)
+            is ListSource.Filtered -> search.leaveListSearch(source)
         }
     }
 
-    // --- A game list's own search and its Layout dropdown ---
+    // --- Search and the Layout dropdown: SearchController and LayoutPanelController ---
 
-    /** The row of the list a search was opened on: B from its results lands there when their game is not in it. */
-    private var listSearchFrom = 0
-
-    /** START (or the Search icon) on a game list: its search prompt, on the query of the results shown (else empty). */
-    fun openListSearch() {
-        val s = _screen.value as? Screen.Games ?: return
-        if (s.menu != null || s.search != null || s.layoutMenu != null || !s.source.searchable) return
-        _screen.value = s.copy(search = (s.source as? ListSource.Filtered)?.query.orEmpty())
-    }
-
-    /** The list's search prompt has the buttons: A searches (blank: stays open), B and START close it; the rest are the field's. */
-    private fun onListSearchButton(s: Screen.Games, draft: String, button: NxButton) {
-        when (button) {
-            NxButton.A -> if (draft.isNotBlank()) showListSearch(s, draft.trim())
-            NxButton.B, NxButton.START -> _screen.value = s.copy(search = null)
-            else -> Unit
-        }
-    }
-
-    /**
-     * [query]'s matches among the list's games ([GameSearch.filter]) as a list of their own, even none ("No results").
-     * From the results, a new query searches the same list again, in place.
-     */
-    private fun showListSearch(s: Screen.Games, query: String) {
-        val parent = s.source.base
-        val again = s.source is ListSource.Filtered
-        if (!again) { listSearchFrom = _selection.value.index; intendNav(NavMotion.FORWARD) }
-        scope.launch {
-            val all = if (again) entriesFor(parent) else s.entries
-            if (_screen.value !== s) return@launch   // the user moved on meanwhile
-            showList(ListSource.Filtered(parent, query), GameSearch.filter(all, query))
-        }
-    }
-
-    /** B from a list's search results: the list again, on the game highlighted in the results (else the row it was opened on). */
-    private fun leaveListSearch(source: ListSource.Filtered) {
-        val here = _screen.value
-        val picked = (here as? Screen.Games)?.entries?.getOrNull(_selection.value.index)?.game?.path
-        scope.launch {
-            val entries = entriesFor(source.parent)
-            if (_screen.value !== here) return@launch
-            if (entries.isEmpty()) { leaveList(source.parent); return@launch }
-            val at = entries.indexOfPath(picked) ?: listSearchFrom
-            showList(freshSource(source.parent), entries, at)
-        }
-    }
+    /** START (or the Search icon) on a game list: its search prompt ([SearchController.openListSearch]). */
+    fun openListSearch() = search.openListSearch()
 
     /** [source], a console's with its systems as they are now (a hide may have emptied one tag of a merged console). */
     private fun freshSource(source: ListSource): ListSource =
@@ -4520,7 +4443,7 @@ class AppState(
         (_screen.value as? Screen.ToolApps)?.takeIf { it.menu == null }?.let { androidApps.onToolAppsButton(button); return }
         _screen.value.contextMenu?.let { contextMenus.onMenuButton(it, button); return }
         (_screen.value as? Screen.Systems)?.let { s ->
-            s.search?.let { onSearchButton(s, it, button); return }
+            s.search?.let { search.onSearchButton(s, it, button); return }
             s.layoutMenu?.let { layoutPanel.onLayoutMenuButton(it, button); return }
             _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }
@@ -4532,7 +4455,7 @@ class AppState(
             }
         }
         (_screen.value as? Screen.Games)?.let { s ->
-            s.search?.let { if (s.isTab) onSearchButton(s, it, button) else onListSearchButton(s, it, button); return }   // the tab's is START's
+            s.search?.let { if (s.isTab) search.onSearchButton(s, it, button) else search.onListSearchButton(s, it, button); return }   // the tab's is START's
             s.layoutMenu?.let { layoutPanel.onLayoutMenuButton(it, button); return }
             _artNameDraft.value?.let { onArtNameButton(it, button); return }
             if (artPanel.value != null) { artPanels?.onButton(button); return }   // the art panel takes every press while open
