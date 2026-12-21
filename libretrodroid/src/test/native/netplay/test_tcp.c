@@ -405,7 +405,7 @@ static void run_case(const char* name, int (*fn)(uint16_t)) {
 
 int main(void) {
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	/* Below the ephemeral range (49152): a listen port there can collide with this test's own outgoing sockets. */
+	/* Below the ephemeral range (from 32768 on Linux): a listen port there can collide with this test's own outgoing sockets. */
 	next_port = (uint16_t)(20000 + (getpid() % 180) * 50);
 
 	run_case("outq_grows_compacts_and_caps", case_outq_grows_compacts_and_caps);
