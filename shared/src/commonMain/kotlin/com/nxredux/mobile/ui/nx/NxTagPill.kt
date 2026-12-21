@@ -5,11 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -148,6 +150,15 @@ internal fun nxTagWidthPx(word: String, measurer: TextMeasurer, font: FontFamily
         2 * with(density) { size.padX.roundToPx() }
 
 /**
+ * Where the word's text box goes down from the pill's top, px: its capitals' box (from [baseline], measured from the
+ * text box's top, up [capitals]) in the middle of [height]. From the baseline as laid out, so where the platform puts
+ * the word inside its line box makes no difference.
+ */
+internal fun nxTagWordTop(height: Int, capitals: Float, baseline: Int): Int = ((height + capitals) / 2).roundToInt() - baseline
+
+private val NxTagShape = RoundedCornerShape(percent = 50)
+
+/**
  * The app's one tag: [word] in a full pill, its colours by its [kind] ([nxTagColors]), its one size held to the text
  * row it sits in ([rowHeight], [nxTagSize]). [colors]: the list's own when it swaps the pill's inks.
  */
@@ -157,22 +168,26 @@ internal fun NxTagPill(
     colors: NxColors = LocalNxColors.current, rowHeight: Dp = Dp.Unspecified, alpha: Float = 1f,
 ) {
     val ink = nxTagColors(colors, kind, onAccentPill, alpha)
-    val size = nxTagSize(rowHeight)
-    val shape = RoundedCornerShape(percent = 50)
-    val style = nxTagTextStyle(LocalNxFont.current, LocalDensity.current.fontScale, size).copy(color = ink.word)
-    Layout(
-        content = { BasicText(word, style = style, maxLines = 1, softWrap = false) },
-        modifier = modifier.then(if (ink.fill != null) Modifier.background(ink.fill, shape) else Modifier)
-            .then(if (ink.outline != null) Modifier.border(NX_TAG_OUTLINE, ink.outline, shape) else Modifier),
-    ) { measurables, _ ->
-        val text = measurables.first().measure(Constraints())
-        val height = size.height.roundToPx()
-        val capitals = size.textSp.dp.toPx() * NX_TAG_CAP_HEIGHT
-        // The capitals' box (baseline up to the cap height) in the pill's middle, from the baseline as laid out: where
-        // the platform puts the word inside its line box then makes no difference.
-        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: ((text.height + capitals) / 2).roundToInt()
-        layout(text.width + 2 * size.padX.roundToPx(), height) {
-            text.place(size.padX.roundToPx(), ((height + capitals) / 2).roundToInt() - baseline)
+    val font = LocalNxFont.current
+    val fontScale = LocalDensity.current.fontScale
+    // Kept across recompositions: a List row recomposes as the selection passes, and a new style or measure policy
+    // would lay its tag out again each time.
+    val size = remember(rowHeight) { nxTagSize(rowHeight) }
+    val style = remember(font, fontScale, size, ink.word) { nxTagTextStyle(font, fontScale, size).copy(color = ink.word) }
+    val place = remember(size) {
+        MeasurePolicy { measurables, _ ->
+            val text = measurables.first().measure(Constraints())
+            val height = size.height.roundToPx()
+            val pad = size.padX.roundToPx()
+            val capitals = size.textSp.dp.toPx() * NX_TAG_CAP_HEIGHT
+            val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: ((text.height + capitals) / 2).roundToInt()
+            layout(text.width + 2 * pad, height) { text.place(pad, nxTagWordTop(height, capitals, baseline)) }
         }
     }
+    Layout(
+        content = { BasicText(word, style = style, maxLines = 1, softWrap = false) },
+        modifier = modifier.then(if (ink.fill != null) Modifier.background(ink.fill, NxTagShape) else Modifier)
+            .then(if (ink.outline != null) Modifier.border(NX_TAG_OUTLINE, ink.outline, NxTagShape) else Modifier),
+        measurePolicy = place,
+    )
 }
