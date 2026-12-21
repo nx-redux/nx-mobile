@@ -174,7 +174,7 @@ internal data class NxListRowStyle(
     val word: Color? = null,             // a word list's selected label ([NxList]'s wordInk); null: the pill marks it
 )
 
-/** One [NxList] row: its tag ([NxRow.tag]), label (and muted secondary), on-pill colours while [lit], scrolling (marquee) while [selected]. */
+/** One [NxList] row: its label (and muted secondary), its tag ([NxRow.tag]) after them, on-pill colours while [lit], scrolling (marquee) while [selected]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NxListRow(

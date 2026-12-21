@@ -420,7 +420,7 @@ private fun MinimalNames(
     // of the [NX_TAG_GAP]. Its bottom on the baseline: the pill is moved down onto the x-height's middle where it is
     // drawn ([tagDrop]).
     val space = remember(solid) { measurer.measure(" ", solid, maxLines = 1).size.width.toFloat() }
-    val lead = with(density) { NX_TAG_GAP.toPx() } - space
+    val lead = (with(density) { NX_TAG_GAP.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
     val tagWidths = remember(names, font, density, lead) {
         names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density) + lead).roundToInt() }
     }
