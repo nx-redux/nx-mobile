@@ -4,7 +4,6 @@ import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,8 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.nxTileFrame
+import com.nxredux.mobile.ui.nx.nxTileGround
 import com.nxredux.mobile.ui.nx.toolIcon
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,13 +119,12 @@ private val KEY_CARD_STACKED = 460.dp
 /**
  * The Artwork page's SteamGridDB key card: the accent's icon tile, [SGDB_TIP_TITLE] over [SGDB_TIP_DESCRIPTION] (its
  * [SGDB_TIP_LINK] a link, [onLink], touch only), and [SGDB_TIP_BUTTONS] as the modal's pills ([NxPillButton]). [focus]: the button the pad is
- * on (-1: none), lit in the accent and the card ringed in it. A tap on a button calls [onButton] with its index.
+ * on (-1: none), lit in the accent and the card ringed as a selected tile ([nxTileFrame]). A tap on a button calls [onButton] with its index.
  */
 @Composable
 internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val shape = RoundedCornerShape(12.dp)
     val focused = focus >= 0
     // On a short screen the page scrolls: the card comes into view when the pad reaches it.
     val inView = remember { BringIntoViewRequester() }
@@ -140,9 +140,7 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
             }
         }
         Column(
-            Modifier.fillMaxWidth().clip(shape)
-                .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.inkLine, shape)
-                .background(colors.inkEdge).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().nxTileFrame(focused, ringGround = colors.background).nxTileGround().padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(colors.accentFaint), contentAlignment = Alignment.Center) {
