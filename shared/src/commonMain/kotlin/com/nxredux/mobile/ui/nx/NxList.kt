@@ -22,32 +22,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -158,26 +149,16 @@ internal fun NxList(
         val identity = remember(rows) { nxPillListIdentity(rows) }
         // Whole rows the box shows, a px of float error forgiven.
         val shown = nxWholeRows(maxHeight, rowHeight, pxSlack = 1f / density.density)
-        val glide = rememberNxPillGlide(identity, selectedIndex, rows.size, shown)
         val highlight = if (greyPill) colors.main.copy(alpha = NX_GREY_PILL_ALPHA) else nxHighlight()   // role: a list's grey selection pill
-        // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
-        if (scrollFade) NxKeepSelectedInView(listState, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() })
-        val pill = remember(glide, listState, pitch, highlight, wordInk, rows.size) { if (wordInk != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().nxPillGlide(glide, listState, pitch, highlight, rows = rows.size) }
-        // The rows read the selection through this State, each in its own scope ([NxListRow]): a step recomposes the rows
-        // whose selected or lit state changed, not every row on screen.
-        val selection = rememberUpdatedState(selectedIndex)
         val style = NxListRowStyle(rowHeight, listFont, sidePad, pillPad, font, colors, restInk ?: colors.listText, wordInk)
-        LazyColumn(
-            state = listState,
-            modifier = pill,
-            flingBehavior = rememberNxRowSnapFling(listState),
-        ) {
-            itemsIndexed(rows) { i, row ->
-                val selected by remember(i) { derivedStateOf { i == selection.value() } }
-                val lit by remember(glide, i, wordInk) { derivedStateOf { wordInk == null && i == glide.litIndex } }   // on-pill colours follow the gliding pill (none without one)
-                NxListRow(row, i, selected, lit, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
-            }
+        // A word list ([wordInk]) draws no pill: the selected row's ink alone marks it.
+        NxPillLazyList(
+            rows, identity, selectedIndex, listState, Modifier.fillMaxSize(), pitch, shown,
+            pill = highlight.takeIf { wordInk == null }, pillRows = rows.size,
+        ) { i, row, selected, lit, glide ->
+            NxListRow(row, i, selected.value, lit.value, style, sidePad, glide, tapOpens, onSelect, onOpen, onLongPress)
         }
+        if (scrollFade) NxKeepSelectedInView(listState, selectedIndex, rows.size, fade = with(density) { NX_SCROLL_FADE.roundToPx() })
     }
 }
 
@@ -206,12 +187,12 @@ private fun NxListRow(
 ) {
     Box(
         Modifier.fillMaxWidth().height(style.rowHeight)
-            .nxPlainTap(onLongPress?.let { lp -> { lp(i) } }) { nxTap(i, selected, tapOpens(i), onSelect, onOpen) }
+            .nxRowTap(i, { selected }, tapOpens, onSelect, onOpen, onLongPress)
             .padding(end = endPad),   // flush to the left edge; keep the right margin for landscape (and the top icons clear)
         contentAlignment = Alignment.CenterStart,
     ) {
         // The pill itself is drawn once behind the list (nxPillGlide); the row reports its pill-content size.
-        val textModifier = Modifier.onSizeChanged { glide.sizes[i] = it }
+        val textModifier = Modifier.nxPillSize(glide, i)
             .padding(horizontal = style.pillPad, vertical = style.rowHeight * NX_PILL_PAD)
         val tag = row.tag
         val icon = row.icon
@@ -282,19 +263,16 @@ private fun NxListRowLabel(row: NxRow, selected: Boolean, lit: Boolean, style: N
     val colors = style.colors
     val listFont = style.listFont
     Text(
-        text = buildAnnotatedString {
-            append(row.label)
-            row.secondary?.let {
-                append("  ")
-                // Secondary text (a folder, a tag, a count) is muted and smaller than the label.
-                val muted = when {
-                    lit -> colors.onAccentMuted
-                    selected && style.word != null -> style.word
-                    else -> colors.hint
-                }
-                withStyle(SpanStyle(color = muted, fontSize = NxTextSizes.secondary(listFont))) { append(it) }
-            }
-        },
+        // Secondary text (a folder, a tag, a count) is muted and smaller than the label.
+        text = nxRowLabel(
+            row,
+            muted = when {
+                lit -> colors.onAccentMuted
+                selected && style.word != null -> style.word
+                else -> colors.hint
+            },
+            listFont,
+        ),
         color = when {
             lit -> colors.onAccent
             selected && style.word != null -> style.word

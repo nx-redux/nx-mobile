@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.foundation.border
@@ -22,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,9 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.InfoLine
-import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.SpanStyle
@@ -121,49 +115,38 @@ internal fun MainListBody(
         }
         val fits = total <= band
         val identity = remember(names) { nxPillListIdentity(names) }
-        val glide = rememberNxPillGlide(identity, selection, names.size, maxOf(1, viewport / maxOf(1, pitchPx)))
         val pillStart = with(density) { inset.pillStart.toPx() }
-        val selectionState = rememberUpdatedState(selection)
-        val shownState = rememberUpdatedState(lit())
-        val shown = shownState.value
         val startPx = with(density) { top.roundToPx() }
         val listTop = if (contentArea) startPx else homeListTopPx(startPx, band, total, pitchPx)
-        LazyColumn(
+        NxPillLazyList(
+            names, identity, selection, state,
             Modifier.align(Alignment.TopStart).padding(top = with(density) { listTop.toDp() })
-                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null)
-                .then(if (shown) Modifier.nxPillGlide(glide, state, pitchPx, colors.accent, start = pillStart) else Modifier),
-            state = state, verticalArrangement = Arrangement.Bottom, flingBehavior = rememberNxRowSnapFling(state),
-        ) {
-            itemsIndexed(names) { r, name ->
-                // Unlit (Home's strip has the selection), the row in its place is not the selection: a tap selects it.
-                val selected by remember(r) { derivedStateOf { r == selectionState.value() && shownState.value } }
-                val lit by remember(glide, r) { derivedStateOf { r == glide.litIndex && shownState.value } }
+                .fillMaxWidth().height(with(density) { (if (fits) total else viewport).toDp() }).nxScrollFade(state, start = onMore == null, end = onMore == null),
+            pitchPx, maxOf(1, viewport / maxOf(1, pitchPx)), pill = colors.accent, pillStart = pillStart, shown = lit(),
+            verticalArrangement = Arrangement.Bottom,
+        ) { r, name, selectedState, litState, glide ->
+            val selected by selectedState
+            val lit by litState
+            Box(
+                Modifier.fillMaxWidth().height(pitch)
+                    .nxRowTap(r, { selected }, tapOpens, onSelect, onOpen, onLongPress)
+                    .padding(start = inset.pillStart, end = maxOf(inset.pillEnd, endRoom), top = (pitch - pill) / 2, bottom = (pitch - pill) / 2),
+            ) {
                 Box(
-                    Modifier.fillMaxWidth().height(pitch)
-                        .nxPlainTap(onLongPress?.let { lp -> { lp(r) } }) { nxTap(r, selected, tapOpens(r), onSelect, onOpen) }
-                        .padding(start = inset.pillStart, end = maxOf(inset.pillEnd, endRoom), top = (pitch - pill) / 2, bottom = (pitch - pill) / 2),
+                    Modifier.fillMaxHeight().nxPillSize(glide, r).padding(horizontal = nxListInset()),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Box(
-                        Modifier.fillMaxHeight().onSizeChanged { glide.sizes[r] = it }.padding(horizontal = nxListInset()),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        NameAndTag(
-                            name = {
-                                val label = name.secondary?.let { sec ->
-                                    buildAnnotatedString {
-                                        append(name.label); append("  ")
-                                        withStyle(SpanStyle(color = if (lit) colors.onAccentMuted else colors.hint, fontSize = NxTextSizes.secondary(nameSize))) { append(sec) }
-                                    }
-                                } ?: AnnotatedString(name.label)
-                                Text(
-                                    label, color = if (lit) colors.onAccent else colors.inkName, style = nameStyle,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = it,
-                                    modifier = if (selected) Modifier.basicMarquee() else Modifier,
-                                )
-                            },
-                            tag = name.tag?.let { t -> { HomeListTag(t, lit, infoSize, font) } },
-                        )
-                    }
+                    NameAndTag(
+                        name = {
+                            Text(
+                                nxRowLabel(name, if (lit) colors.onAccentMuted else colors.hint, nameSize),
+                                color = if (lit) colors.onAccent else colors.inkName, style = nameStyle,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = it,
+                                modifier = if (selected) Modifier.basicMarquee() else Modifier,
+                            )
+                        },
+                        tag = name.tag?.let { t -> { HomeListTag(t, lit, infoSize, font) } },
+                    )
                 }
             }
         }
