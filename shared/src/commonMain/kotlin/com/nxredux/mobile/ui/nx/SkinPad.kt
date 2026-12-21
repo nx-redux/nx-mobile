@@ -50,8 +50,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import com.nxredux.mobile.skin.SkinPackManifest
 import com.nxredux.mobile.skin.SkinPiece
 import com.nxredux.mobile.skin.SkinPlacement
-import kotlin.math.ceil
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
