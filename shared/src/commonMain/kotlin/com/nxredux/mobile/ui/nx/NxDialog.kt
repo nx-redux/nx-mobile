@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
  * A confirm (with [onCancel]: B cancels, A confirms) or an info dialog (A or a scrim tap dismisses), in the shared modal
@@ -58,6 +60,13 @@ fun NxDialog(
     }
 }
 
+/** A tick in [ink] across this square: a checkbox's, a badge's. */
+internal fun DrawScope.drawNxTick(ink: Color) {
+    val w = size.width
+    val tick = Path().apply { moveTo(w * 0.24f, w * 0.52f); lineTo(w * 0.42f, w * 0.70f); lineTo(w * 0.77f, w * 0.32f) }
+    drawPath(tick, ink, style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
 /** A dialog's checkbox: [label], ticked when [checked]; a tap (or X, routed by the host) calls [onToggle]. */
 data class DialogCheck(val label: String, val checked: Boolean, val onToggle: () -> Unit)
 
@@ -73,9 +82,7 @@ private fun DialogCheckRow(check: DialogCheck) {
                 .then(if (check.checked) Modifier.background(colors.accent) else Modifier.border(2.dp, colors.listText, RoundedCornerShape(4.dp))),
         ) {
             if (check.checked) {
-                val w = size.width
-                val tick = Path().apply { moveTo(w * 0.24f, w * 0.52f); lineTo(w * 0.42f, w * 0.70f); lineTo(w * 0.77f, w * 0.32f) }
-                drawPath(tick, colors.onAccent, style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawNxTick(colors.onAccent)
             }
         }
         Spacer(Modifier.width(10.dp))
