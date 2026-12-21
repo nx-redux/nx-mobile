@@ -460,8 +460,8 @@ class NetplayControllerTest {
 
     @Test fun md_netplay_runs_picodrive_which_is_also_the_folder_core() = runTest {
         val lan = FakeLan()
-        val hostP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.1", "Host Phone"))
-        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone"))
+        val hostP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.1", "Host Phone")).apply { segaPad = "3" }   // Auto settled from the header
+        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { segaPad = "3" }
         val hostLaunches = NetplayLaunches(); val clientLaunches = NetplayLaunches()
         val host = netplayController(hostP, hostLaunches)
         val client = netplayController(clientP, clientLaunches)
@@ -469,14 +469,33 @@ class NetplayControllerTest {
         client.open(sonic); client.press(NxButton.RIGHT, NxButton.A); runCurrent()
         clientP.found.emit(FoundHost("10.0.0.1", "Sonic The Hedgehog (USA)")); runCurrent()
         client.press(NxButton.A); runCurrent()
-        assertEquals(listOf(NetplaySession(NetplayRole.HOST, "10.0.0.2", "picodrive", "picodrive", segaPad = "auto")), hostLaunches.all.map { it.second })
-        assertEquals(listOf(NetplaySession(NetplayRole.CLIENT, "10.0.0.1", "picodrive", "picodrive", segaPad = "auto")), clientLaunches.all.map { it.second })
+        assertEquals(listOf(NetplaySession(NetplayRole.HOST, "10.0.0.2", "picodrive", "picodrive", segaPad = "3")), hostLaunches.all.map { it.second })
+        assertEquals(listOf(NetplaySession(NetplayRole.CLIENT, "10.0.0.1", "picodrive", "picodrive", segaPad = "3")), clientLaunches.all.map { it.second })
+    }
+
+    @Test fun a_picodrive_host_never_sends_auto() = runTest {
+        // Unreadable, unsettled, out of range: picodrive's own Auto with no header, the 6-button pad. The joiner plays
+        // what the host sent, as the handheld does.
+        for (read in listOf(null, "auto", "junk")) {
+            val lan = FakeLan()
+            val hostP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.1", "Host Phone")).apply { segaPad = read }
+            val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { segaPad = "3" }
+            val hostLaunches = NetplayLaunches(); val clientLaunches = NetplayLaunches()
+            val host = netplayController(hostP, hostLaunches)
+            val client = netplayController(clientP, clientLaunches)
+            host.open(sonic); host.press(NxButton.A); runCurrent()
+            client.open(sonic); client.press(NxButton.RIGHT, NxButton.A); runCurrent()
+            clientP.found.emit(FoundHost("10.0.0.1", "Sonic The Hedgehog (USA)")); runCurrent()
+            client.press(NxButton.A); runCurrent()
+            assertEquals(listOf("6"), hostLaunches.all.map { it.second.segaPad }, "read=$read")
+            assertEquals(listOf("6"), clientLaunches.all.map { it.second.segaPad }, "read=$read")
+        }
     }
 
     @Test fun both_phones_play_the_hosts_controller_type() = runTest {
         val lan = FakeLan()
         val hostP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.1", "Host Phone")).apply { segaPad = "6" }
-        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { segaPad = null }   // unreadable: Auto
+        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { segaPad = null }   // unreadable
         val hostLaunches = NetplayLaunches(); val clientLaunches = NetplayLaunches()
         val host = netplayController(hostP, hostLaunches)
         val client = netplayController(clientP, clientLaunches)

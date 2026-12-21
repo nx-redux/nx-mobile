@@ -605,16 +605,22 @@ class NetplayController(
 
     /**
      * The game's Sega Controller Type for the handshake on [core] ([NetplayPlatform.segaPadSetting]): null outside the Sega
-     * pad tags, Auto when the settings cannot be read.
+     * pad tags, Auto when the settings cannot be read. picodrive never sends Auto: the handheld has no row for it and
+     * falls back to its 3-button pad, while picodrive's own Auto with no header read is the 6-button pad.
      */
     private suspend fun segaPad(tag: String, core: String, rom: String, e: Listed): String? {
         if (!PadMap.isSegaPadTag(tag)) return null
-        return try {
-            withContext(work) { platform.segaPadSetting(tag, core, rom, e.game.ref) }.takeIf { it in SegaPadType.SETTINGS } ?: SegaPadType.AUTO
+        val read = try {
+            withContext(work) { platform.segaPadSetting(tag, core, rom, e.game.ref) }.takeIf { it in SegaPadType.SETTINGS }
         } catch (c: CancellationException) {
             throw c
         } catch (x: Exception) {
-            SegaPadType.AUTO
+            null
+        }
+        return when {
+            core != SegaPadType.PICODRIVE -> read ?: SegaPadType.AUTO
+            read == SegaPadType.THREE -> SegaPadType.THREE
+            else -> SegaPadType.SIX
         }
     }
 
