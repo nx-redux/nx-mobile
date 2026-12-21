@@ -108,6 +108,12 @@ private const val MINIMAL_SELECTED_SCALE = 1.04f
 // tag. Grey beside an outlined name, in the accent beside the selection's solid one. Centred on the name's
 // x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.
 
+/**
+ * The tag's kind with each of a name's two copies: a row tag's grey with the outlined name, the accent with the
+ * [solid] one (the selection), so the tag's colour crosses over as the name's does and needs no fade of its own.
+ */
+internal fun minimalTagKind(solid: Boolean): NxTagKind = if (solid) NxTagKind.NAME_BADGE else NxTagKind.LABEL
+
 /** The name font's x-height as a share of its size (MiSans), where the tag centres. */
 private const val MINIMAL_X_HEIGHT = .52f
 private const val MINIMAL_TAG_INLINE = "tag"
@@ -523,7 +529,7 @@ private fun MinimalNames(
                 }.orEmpty()
                 // The outline, fading out as the solid name fades in over it.
                 Box(Modifier.graphicsLayer { alpha = 1f - fill(i); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                    MinimalName(text, outline, nameW, badge(NxTagKind.LABEL), slide = false)
+                    MinimalName(text, outline, nameW, badge(minimalTagKind(solid = false)), slide = false)
                 }
                 if (solidToo) {
                     // The selected name as drawn (its own box, at the text's left): where B's morph lands and where a folder's
@@ -537,7 +543,7 @@ private fun MinimalNames(
                     ) {
                         // Slid whole, the tag after the name's end: the cut text keeps its ellipsis only while still.
                         val slide = lit && slides
-                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge(NxTagKind.NAME_BADGE), slide)
+                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge(minimalTagKind(solid = true)), slide)
                     }
                 }
             }
