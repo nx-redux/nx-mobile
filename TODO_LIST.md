@@ -63,6 +63,27 @@ fixes: the Layout panel's ground now takes the travelling height, and the press 
 - [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
       fade there is fine).
 
+## Native safety fixes (fix/native-safety): checks owed
+
+A refused core framebuffer no longer leaves a null one; game size reports from a core's own thread are read under a
+lock; a microphone closed mid-disconnect is not written after it is freed; a dead netplay listener ends the session;
+smaller GL, rewind and JNI fixes. Host tests cover the rewind budget, the lifted pointer and the listener; the rest is
+by reading. On the Nova (2026-12-21): nine consoles (GL and Vulkan) launch, draw and quit with no framebuffer error.
+
+- [ ] A GL core changing resolution mid-game (PS1 hi-res menus, a DS layout change at 2x+): one clean resize, no
+      "Error while creating framebuffer".
+- [ ] A Vulkan core (GameCube, PS2, Wii U): screen off and on until the surface is recreated: the picture comes back,
+      no EGL error, graphics memory does not grow per loss.
+- [ ] Dreamcast games that switch video mode, and a PS1 resolution change: size and aspect follow at once, also in
+      fast forward; quitting a running Dreamcast game does not hang.
+- [ ] DS mic game with the phone mic live: talking works; another app takes the mic: the game falls back to noise;
+      quit right then: no crash or hang. Plug a headset in and out while live.
+- [ ] DS / 3DS Screen shader Sharp with one screen unshaded at a fractional scale: even pixels. A multi-pass GLSL and
+      slang preset looks as before; rewind on a large-state core still works.
+- [ ] DS and Wii touch / pointer games: taps land where pressed, lifting ends the touch.
+- [ ] Netplay: host a lockstep match and a GBA link and join: connects as before; host and cancel leaves at once.
+- [ ] Handheld (nx-redux): whether the rewind budget and the netplay listener change need porting.
+
 ## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
 
 Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
