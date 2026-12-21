@@ -44,7 +44,7 @@ class TurboOptionsTest {
         val values = listOf(TurboOptions.BUTTON, TurboOptions.PERIOD, TurboOptions.DUTY_CYCLE)
         assertEquals(values, keys(null))
         assertEquals(values, keys("NES"))
-        for (tag in listOf("GB", "GBC", "SGB", "GBA", "MGBA")) assertEquals(listOf(TurboOptions.BUTTON, TurboOptions.SOURCE, TurboOptions.PERIOD, TurboOptions.DUTY_CYCLE), keys(tag))
+        for (tag in listOf("GB", "GBC", "SGB", "GBA", "MGBA", "FC", "FDS")) assertEquals(listOf(TurboOptions.BUTTON, TurboOptions.SOURCE, TurboOptions.PERIOD, TurboOptions.DUTY_CYCLE), keys(tag))
         assertEquals(null, TurboOptions.row(TurboOptions.SOURCE, "NES"))
     }
 
@@ -52,6 +52,8 @@ class TurboOptionsTest {
         val choices = { tag: String? -> TurboOptions.row(TurboOptions.BUTTON, tag)!!.values }
         assertEquals(listOf("A", "B", "X", "Y", "L", "L2", "R", "R2"), choices("NES"))
         assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("GB"))
+        assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("FC"))
+        assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("FDS"))
         assertEquals(listOf("A", "B", "L", "L2", "R", "R2"), choices("GBA"))
         assertEquals(listOf("A", "B", "L", "R"), choices("MGBA"))
     }
