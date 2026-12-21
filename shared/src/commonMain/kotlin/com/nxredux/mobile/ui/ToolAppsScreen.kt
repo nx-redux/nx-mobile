@@ -30,10 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +75,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.nxredux.mobile.ui.nx.drawNxTick
 
 /** The grid's page title: the app drawer's tool name, or what the games picker picks. */
 internal fun toolAppsTitle(pick: AppPick): String = if (pick == AppPick.GAMES) "Android games" else checkNotNull(ToolKind.APPS.toolName)
@@ -286,12 +283,6 @@ internal fun toolAppBadgeColors(colors: NxColors, lit: Boolean): Pair<Color, Col
 @Composable
 private fun CheckBadge(fill: Color, ink: Color, modifier: Modifier) {
     Canvas(modifier.size(18.dp).clip(CircleShape).background(fill)) {
-        val w = size.width
-        val tick = Path().apply {
-            moveTo(w * 0.27f, w * 0.52f)
-            lineTo(w * 0.44f, w * 0.68f)
-            lineTo(w * 0.74f, w * 0.35f)
-        }
-        drawPath(tick, ink, style = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawNxTick(ink)
     }
 }

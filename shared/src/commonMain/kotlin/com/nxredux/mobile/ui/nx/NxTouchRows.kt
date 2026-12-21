@@ -19,13 +19,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -392,35 +390,60 @@ private val PickerTapRoom = 6.dp
 private val SwitchWidth = 44.dp
 private val SwitchHeight = 24.dp
 
+/** Where a segmented button stands ([NxSegments]). */
+internal enum class NxSegmentsLook {
+    /** A settings row's control: an outlined track as wide as its words, the pick on the accent pill. */
+    ROW,
+    /**
+     * In a modal or a drawer, where the accent is kept for the main action and the ink marks a pick: a raised track
+     * ([NxColors.modalCard]) across the width given, its choices equal shares, the pick on an [NxColors.inkFaint] pill.
+     */
+    MODAL,
+}
+
 /**
- * A segmented button: its choices in an outlined track, the [selected] one on the accent pill, which glides to a new
- * choice; a tap picks one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row
- * arriving in its place shows its value at once, with no glide.
+ * A segmented button: its choices in a track, the [selected] one on a pill that glides to a new choice; a tap picks
+ * one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row arriving in its
+ * place shows its value at once, with no glide. [size]: a row's value size (its words a step under it), or in a modal
+ * its words' own.
  */
 @Composable
-internal fun NxSegments(choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, id: Any? = null, onPick: ((Int) -> Unit)?) {
+internal fun NxSegments(
+    choices: List<String>, selected: Int, size: TextUnit, onLongPress: (() -> Unit)? = null, id: Any? = null,
+    modifier: Modifier = Modifier, look: NxSegmentsLook = NxSegmentsLook.ROW, onPick: ((Int) -> Unit)?,
+) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(50)
+    val modal = look == NxSegmentsLook.MODAL
     // The segments' places outlive the glide: another row with the same choices is not laid out again.
     val spans = remember { mutableStateMapOf<Int, SegmentSpan>() }
     val glide = remember(id, choices) { SegmentGlide(selected, spans) }
     LaunchedEffect(glide, selected) { glide.moveTo(selected) }
-    val accent = colors.accent
+    val pillInk = if (modal) colors.inkFaint else colors.accent
     Row(
-        Modifier.clip(shape).border(1.dp, colors.inkRing, shape).padding(2.dp)
+        modifier.clip(shape).then(if (modal) Modifier.background(colors.modalCard) else Modifier.nxButtonRing(colors, shape))
+            .padding(if (modal) 4.dp else 2.dp)
             // One pill behind the segments, so it can sit between two of them.
             .drawBehind {
                 val pill = glide.pill() ?: return@drawBehind
-                drawRoundRect(accent, Offset(pill.left, 0f), Size(pill.width, this.size.height), CornerRadius(this.size.height / 2f))
+                drawRoundRect(pillInk, Offset(pill.left, 0f), Size(pill.width, this.size.height), CornerRadius(this.size.height / 2f))
             },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         choices.forEachIndexed { i, label ->
+            val lit = i == glide.lit
             Box(
-                Modifier.onPlaced { glide.place(i, it.positionInParent().x, it.size.width.toFloat()) }.clip(shape)
-                    .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress).padding(horizontal = 10.dp, vertical = 5.dp),
+                (if (modal) Modifier.weight(1f).heightIn(min = NxModalControlHeight - 8.dp) else Modifier)
+                    .onPlaced { glide.place(i, it.positionInParent().x, it.size.width.toFloat()) }.clip(shape)
+                    .nxTapOrHold(onPick?.let { p -> { p(i) } }, onLongPress)
+                    .then(if (modal) Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 10.dp, vertical = 5.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                NxValueText(label, size * 0.9f, if (i == glide.lit) colors.onAccent else colors.listText)
+                if (modal) Text(
+                    label, color = if (lit) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
+                    fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                else NxValueText(label, size * 0.9f, if (lit) colors.onAccent else colors.listText)
             }
         }
     }
@@ -507,9 +530,10 @@ private val PickerRow = 44.dp
 private const val PICKER_ROWS = 7
 
 /**
- * The value picker: NxModal's frame (scrim, panel, card with the row's name) around every choice, the d-pad's [cursor]
- * on the accent pill and the value set ([current]) marked with a dot. A tap picks a value ([onPick]); a tap on the scrim
- * closes it ([onDismiss]). A long list (an offset, a shader parameter) scrolls, the cursor kept in view.
+ * The value picker: the modal frame ([NxModalFrame]: scrim, panel, card with the row's name) around every choice, the
+ * d-pad's [cursor] on the accent pill and the value set ([current]) marked with a dot. A tap picks a value ([onPick]);
+ * a tap on the scrim closes it ([onDismiss]). A long list (an offset, a shader parameter) scrolls, the cursor kept in
+ * view.
  */
 @Composable
 fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
@@ -517,30 +541,18 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     val rowH = PickerRow
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (cursor - 2).coerceAtLeast(0))
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
-    val enter = rememberOverlayEnter()
-    Box(
-        Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().overlayPanel(enter).background(LocalNxColors.current.modalPanel, RoundedCornerShape(24.dp))
-                .swallowTaps()   // taps inside stay inside
-                .padding(8.dp),
+    NxModalFrame(onScrimTap = onDismiss, cardPad = PaddingValues(vertical = 12.dp)) {
+        Text(
+            title, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        )
+        LazyColumn(
+            Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
+            state = list,
         ) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalNxColors.current.modalCard).padding(vertical = 12.dp)) {
-                Text(
-                    title, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                    fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                )
-                LazyColumn(
-                    Modifier.fillMaxWidth().height(rowH * minOf(choices.size, PICKER_ROWS)).nxScrollFade(list),
-                    state = list,
-                ) {
-                    itemsIndexed(choices) { i, label ->
-                        PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
-                    }
-                }
+            itemsIndexed(choices) { i, label ->
+                PickerRowView(label, cursor = i == cursor, current = i == current, rowH) { onPick(i) }
             }
         }
     }

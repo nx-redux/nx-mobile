@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -11,6 +12,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
  * only a few of the screen's shades, which a plain gradient shows as bands.
  */
 internal expect fun ditheredVerticalGradient(stops: List<Pair<Float, Color>>, top: Float, height: Float, blendMode: BlendMode = BlendMode.SrcOver): DrawScope.() -> Unit
+
+/**
+ * A mask over [rect] (DstIn), as a draw to keep and call: [stops] (0 to 1) along the height ([vertical]) or the width
+ * from [from] to [to] px, the end stops held past them, so a rect that runs on past the gradient (an edge's margin) is
+ * erased or kept whole there. Dithered, as [ditheredVerticalGradient].
+ */
+internal expect fun ditheredEdgeMask(stops: List<Pair<Float, Color>>, vertical: Boolean, from: Float, to: Float, rect: Rect): DrawScope.() -> Unit
 
 /**
  * [color] fading from [from] alpha to [to] alpha along a smoothstep curve: flat at both ends, so the fade meets the

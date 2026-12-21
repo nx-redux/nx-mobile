@@ -359,6 +359,55 @@ Kids Mode included (the tab is hidden there, so only one APPS shows).
       Apps, the landing page; release note.
 - [ ] Code comments that still say "Tools tab": swept only where they held a "Tools → …" path.
 
+## One settings list, modal frame, edge fade and segmented control (chore/ui-settings-list): checks owed
+
+The in-game options draw through Settings' list, the value picker stands in NxModal's frame, the stack, Carousel and
+tab row fades are one dithered mask, Netplay's tabs are NxSegments, and the drawers share their scaffolding. Built and
+unit-tested only; nothing run on a device.
+On the Nova (2026-12-21, debug build, pad): the in-game Display, Gameplay, Controls and Emulator pages draw through
+the Settings list (a segment steps only after A, a switch flips on A); the Netplay sheet's Connection tabs are full
+pills; the Layout panel opens as before.
+
+- [ ] In game, Menu, Options and each page under it (Display, Controls, Shortcuts, Turbo, Button Mapping, Shaders and
+      its Parameters, a core category): descriptions are a step larger than before (0.9 of the name, as Settings) and
+      still two lines at most; a switch, a segmented row, a "Value ›" picker row, a value-only row and a `›` submenu
+      look as before; Reset Parameters and the Save Changes rows are still words on the accent pill.
+- [ ] Same pages by touch: a tap on a switch row flips it, on a picker row opens the picker, on a segmented row only
+      selects it, on a visual row (Scaling, a shader parameter) enters adjust, on a submenu opens it. New: a long press
+      on a row whose description is cut off or has a longer text opens its help note; on any other row it acts as the tap.
+- [ ] Same pages with a pad: A, LEFT / RIGHT after A, the `<` `>` arrows round the control and the secondary plate while
+      editing; the selection stays clear of the fades down a long page (a core's options) and back up.
+- [ ] Shortcuts with no controller connected: the intro text sits above the rows, in the larger description size, and
+      does not scroll with them. A dimmed segmented row (a locked Button Mapping key) shows its value as text on the right.
+- [ ] Shaders: the Shader row is a "preset ›" picker row and opens the shader picker; a preset in the picker has no `›`,
+      a folder has one. 3D Resolution reads "… · 2x now" while a game runs above its setting.
+- [ ] The in-game menu on a short screen (under a pad skin) and in landscape: the first row sits level with the tab
+      words (or right under the tabs) as before, no extra gap above it.
+- [ ] Value picker in Settings, in game and on Widgets (Edit, tap a widget's menu): opens rising with the scrim,
+      closes with the fade; same panel, card and row sizes as before; a tap outside closes it; a long list scrolls.
+- [ ] A dialog, a text prompt over the NX keyboard and over Android's keyboard, in landscape on a short screen: the
+      panel sits where it did (above the keys, tight under 200 dp), buttons under the card.
+- [ ] Layout panel (the Layout icon): opens a touch slower (180 ms, as every modal) from under the icon.
+- [ ] Carousel and Backdrop stood on end (Vertical) over dark covers: the top and bottom fades show no banding; on the
+      first item there is no top fade, on the last no bottom fade; a caption or count near the body's edge is whole there.
+- [ ] A horizontal Carousel and a Backdrop row's sides, and a left-anchored Carousel with games past either edge: the
+      side fades start inside the screen's margin as before, no banding over art; with few games (none past an edge)
+      the left-anchored row draws as before.
+- [ ] Main menu tab row with more consoles than fit: the words fade at the cut side only; a row that fits looks as before.
+- [ ] A long Settings page and a dialog's long text: the 20 dp scroll fades are unchanged.
+- [ ] Netplay panel, Connection (Wi-Fi / USB / Cable Link) and Emulator tabs: the track and the picked plate are now
+      full pills and the plate glides to a new pick; equal-width segments, the pad's ring a pill round the track,
+      LEFT / RIGHT with a pad and a tap still pick.
+- [ ] Each drawer closing with its content still drawn while it slides out: a game's context menu, Details
+      (RetroAchievements), Change art, Game Settings, Netplay. L1 / R1 glyphs at the end of the context menu's, Details'
+      and Change art's tab rows; Change art's "Looking for pictures…" and Details' "This game has no achievements." lines.
+- [ ] Context menu rows and Netplay's Select host list: the same word list as before (34 dp rows, the selected word in
+      the accent).
+- [ ] An empty page (no ROM folder) and an empty box (Change art with nothing found), touch-only and with a pad: the
+      buttons or hint pills under the text as before.
+- [ ] App Drawer: a shown app's tick badge (the tick is the dialog checkbox's, a hair wider); a dialog's "Don't show this
+      again" tick unchanged.
+
 ## Netplay sheet and Wii U local online fixes (fix/netplay-lifecycle): checks owed
 
 The Join list drops a host that stopped and follows one that changed game; a Kids Mode lock closes the Netplay sheet;

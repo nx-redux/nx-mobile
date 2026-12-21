@@ -90,9 +90,7 @@ import com.nxredux.mobile.ui.nx.MenuTabRow
 import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NX_TILE_CORNER
-import com.nxredux.mobile.ui.nx.NxBadgeGlyph
 import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxButtonGlyph
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxHintBar
 import com.nxredux.mobile.ui.nx.NxList
@@ -106,6 +104,9 @@ import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
+import com.nxredux.mobile.ui.nx.DrawerShoulderHints
+import com.nxredux.mobile.ui.nx.PanelShoulderGlyphs
+import com.nxredux.mobile.ui.nx.SlidePanelMessage
 
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp
@@ -124,8 +125,6 @@ private val IN_USE_BOTTOM = 6.dp
 private val GRID_PAD = 8.dp
 /** A tile label's line as a share of its text size. */
 private const val TILE_LABEL_LINE = 1.4f
-/** The gap between the L1 and R1 glyphs. */
-private val SHOULDER_GAP = 6.dp
 /** The gap between the game list's source words. */
 private val SOURCE_GAP = 14.dp
 /** The game list's row height, and its tallest before it scrolls. */
@@ -159,12 +158,7 @@ private fun LazyGridItemScope.artItemFade(leaves: Boolean): Modifier = Modifier.
 fun ArtPanelOverlay(
     panel: ArtPanel?, onTap: (Int) -> Unit, onTab: (Int) -> Unit, onHint: (NxButton) -> Unit, onDismiss: () -> Unit,
 ) {
-    // The last panel shown, so it slides out with its content after it closed.
-    var last by remember { mutableStateOf(panel) }
-    if (panel != null) last = panel
-    SlidePanel(panel != null, onDismiss, fullWidth = true) {
-        last?.let { ArtPanelBody(it, onTap, onTab, onHint) }
-    }
+    SlidePanel(panel, onDismiss, fullWidth = true) { ArtPanelBody(it, onTap, onTab, onHint) }
     panel?.confirmDelete?.let { slot ->
         val kind = panel.tabs.firstOrNull { it.slot == slot }?.title ?: artTabTitle(slot)
         NxDialog(
@@ -204,9 +198,9 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         when {
             tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap, onHint)
-            p.phase == ArtPanelPhase.FETCHING -> ArtPanelMessage("Fetching art…")
-            p.phase == ArtPanelPhase.LOADING -> ArtPanelMessage("Looking for pictures…")
-            else -> ArtPanelMessage("None found")
+            p.phase == ArtPanelPhase.FETCHING -> SlidePanelMessage("Fetching art…")
+            p.phase == ArtPanelPhase.LOADING -> SlidePanelMessage("Looking for pictures…")
+            else -> SlidePanelMessage("None found")
         }
     }
     val ready = p.phase == ArtPanelPhase.READY && tab != null
@@ -228,29 +222,7 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
 /** The tabs as the main menu's ([MenuTabRow]: the current word in the accent), the keys that step them ([panelShoulders]) at its right end. */
 @Composable
 private fun ArtTabRow(p: ArtPanel, onTab: (Int) -> Unit) {
-    val colors = LocalNxColors.current
-    val glyph = HINT_GLYPH_SIZE
-    val shoulders = panelShoulders(LocalControllerConnected.current, LocalPadBelow.current)
-    MenuTabRow(
-        p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER,
-        hints = { room ->
-            if (shoulders != PanelShoulders.NONE && room >= glyph * 2 + SHOULDER_GAP) Shoulders(shoulders, glyph, colors.inkDim)
-        },
-    )
-}
-
-/** L1 and R1 as the hint bar draws them: a controller's glyphs, else the on-screen pad's cap names. */
-@Composable
-private fun Shoulders(shoulders: PanelShoulders, size: Dp, tint: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(SHOULDER_GAP)) {
-        if (shoulders == PanelShoulders.CONTROLLER) {
-            NxButtonGlyph(NxButton.L1, size, tint = tint)
-            NxButtonGlyph(NxButton.R1, size, tint = tint)
-        } else {
-            NxBadgeGlyph("L", size, tint = tint)
-            NxBadgeGlyph("R", size, tint = tint)
-        }
-    }
+    MenuTabRow(p.tabs.map { it.title }, p.tab, onTab = onTab, gutter = ART_PANEL_GUTTER, hints = { room -> DrawerShoulderHints(room) })
 }
 
 /**
@@ -531,12 +503,6 @@ private fun InUseBadge(modifier: Modifier) {
     )
 }
 
-@Composable
-private fun ArtPanelMessage(text: String) {
-    val colors = LocalNxColors.current
-    Text(text, Modifier.padding(horizontal = 24.dp), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
-}
-
 /**
  * "Which game is this?" over the panel: the game, its sources (L1 / R1, or a tap on one), ScreenScraper's console, then
  * the source's games (name, year, MATCHED on the one the game is matched to now) and "Search another name…" last. A tap
@@ -630,6 +596,6 @@ private fun SourceRow(g: GamePick, onHint: (NxButton) -> Unit) {
                 )
             }
         }
-        if (g.sources.size > 1 && shoulders != PanelShoulders.NONE) Shoulders(shoulders, HINT_GLYPH_SIZE, colors.inkDim)
+        if (g.sources.size > 1 && shoulders != PanelShoulders.NONE) PanelShoulderGlyphs(shoulders, HINT_GLYPH_SIZE, colors.inkDim)
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.ToolRow
 import kotlin.math.max
@@ -64,7 +63,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
             Modifier.width(width.dp).heightIn(max = maxHeight - 76.dp).overlayPanel(enter).background(colors.modalPanel, RoundedCornerShape(16.dp))
                 .swallowTaps().padding(vertical = SHEET_PAD.dp),
         ) {
-            Text("Pinned apps", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
+            Text("Pinned apps", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), modifier = Modifier.padding(horizontal = SHEET_PAD.dp))
             Column(
                 Modifier.padding(top = 14.dp).weight(1f, fill = false).nxScrollFade(scroll).verticalScroll(scroll).padding(horizontal = SHEET_PAD.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(HOME_GAP.dp),
@@ -81,7 +80,7 @@ internal fun PinnedToolsSheet(tools: List<ToolRow>, selected: Int, onSelect: (In
                     }
                 }
             }
-            Text("Pin more from Apps", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(start = SHEET_PAD.dp, top = 10.dp))
+            Text("Pin more from Apps", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxModalSmall(), modifier = Modifier.padding(start = SHEET_PAD.dp, top = 10.dp))
         }
     }
 }

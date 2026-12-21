@@ -115,7 +115,6 @@ private val VALUE_ROW_SHAPE = RoundedCornerShape(50)
 private val VALUE_MIN_WIDTH = 88.dp
 private val ARROW_SIZE = 12.dp
 private const val GLYPH_SCALE = 0.8f
-private const val LAYOUT_PANEL_ENTER_MS = 160
 private const val LAYOUT_PANEL_HEIGHT_MS = 200
 
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
@@ -157,7 +156,7 @@ private fun LayoutPanel(
         scroll.scrollTo(scrollToShow(scroll.value, viewport[0], bounds.top.toInt(), bounds.bottom.toInt()))
     }
     fun Modifier.placed(item: LayoutPanelItem) = onGloballyPositioned { placed[item] = it }
-    val enter = rememberOverlayEnter(LAYOUT_PANEL_ENTER_MS)
+    val enter = rememberOverlayEnter()
     // detectTapGestures avoids a full-screen ripple; the inner gesture absorbs panel taps.
     BoxWithConstraints(Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         val endPad = nxPageInset().end - TOP_ICON_INSET
