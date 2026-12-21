@@ -1,5 +1,13 @@
 # TODO list
 
+## RetroAchievements and Game Tracker list art order (fix/list-art-order): check owed
+
+Both lists take a game's square art, else its 2D cover, else its screenshot (never a SteamGridDB hero), else its 3D
+box. Unit-tested for RetroAchievements.
+
+- [ ] Achievements and Game Tracker on a phone: games with square art show it; a game with only a 3D box still shows it.
+- [ ] Release note ("achievements and Game Tracker lists show square art first").
+
 ## RetroAchievements: an online unlock is kept on disk (fix/ra-online-unlock): check owed
 
 An unlock the server takes during play is written to the confirmed journal, so the menu shows it unlocked without a
