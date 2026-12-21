@@ -503,9 +503,9 @@ ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run bet
 `NxList` and List Home's list share one core (the glide, the pill, each row's selected and lit state, the tap, the
 label), and the four effects that keep a selection in view are one. Nothing of those should look or behave differently.
 Meant to be seen: the value picker's pill and the widget picker's app-row pill now glide between rows (150 ms) where
-they jumped. Not run on a device.
+they jumped. On the Nova: the benchmark below, and the Games tab in List by eye (pill, steps, a wrap).
 
-- [ ] Nova, perf build: `tools/device-tests/ui_bench.py` over the six game-list layouts against main: no more janky
+- [x] Nova, perf build: `tools/device-tests/ui_bench.py` over the six game-list layouts against main: no more janky
       frames, no slower frame times on a held step.
 - [ ] List Home by eye against `reference-screens/`: the 36 dp pitch, the pill's size and start, the tag right after
       the name, the top and bottom fades; a held step, a wrap (last to first and back), R1 / L1 pages, a tap on another
