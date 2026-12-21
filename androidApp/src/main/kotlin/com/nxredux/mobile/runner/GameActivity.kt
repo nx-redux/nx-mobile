@@ -189,7 +189,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost {
+    SaveSessionHost, GameCheatsHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -409,8 +409,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     var launchCoreValues: Map<String, String> = emptyMap()
         set(value) { field = value; appliedCoreValues = emptyMap() }
     private var appliedCoreValues: Map<String, String> = emptyMap()   // set mid-game ([applyOptions]), over the launch's
-    override var cheatsSupported = true   // false for a core that ignores cheats (the panels hide their Cheats tab); set at launch
-        private set
+    override val cheatsSupported: Boolean get() = cheats.cheatsSupported
     @Volatile override var gameReady = false   // set on the first rendered frame; SRAM is only valid after load
         private set
     // This launch's record: marked started on the first frame (the game is recent), dropped on a refusal or finish.
@@ -498,41 +497,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun padProfile(): PadProfile =
         padProfileCache ?: PadProfile.forTag(layoutTag(), segaPad, n3dsNew, wiiPad, gameCube = wii.gameCube).also { padProfileCache = it }
 
-    // ---- cheats ----
-    internal var cheatSet: CheatSet = CheatSet.EMPTY   // resolved on IO after start; toggles live here until Save Changes
-    private var dolphinPlayerCheats: CheatSet? = null  // the player's own set; kept while Dolphin's built-in file is not written yet
-    private var dolphinSavedCheats: List<String> = emptyList()
-    private var dolphinBuiltInPath: String? = null     // named after the ROM-cache copy Dolphin loads
-    internal var cheatsLoad: Job? = null               // done once cheatSet holds the resolved (and saved-state-applied) set
-        private set
-    private var pendingCheatsLoad: (() -> Job)? = null // deferred when no cheats are saved until menu or dual panel opens
-    internal var cheatsFolder = ""                     // the folder the empty Cheats tab names (CheatFolders.primary), set at start
-        private set
-
-    /** Starts the deferred cheat scan (no saved active cheats at launch) once the in-game menu or dual panel needs it. */
-    internal fun ensureCheatsLoaded() {
-        val load = pendingCheatsLoad ?: return
-        pendingCheatsLoad = null
-        cheatsLoad = load()
-    }
-
-    // ---- PS2 and GameCube / Wii patches ----
-    internal var patchesSupported = false   // the panels' Patches tab; set at launch
-        private set
-    internal var patchSet: Ps2PatchSet = Ps2PatchSet.EMPTY   // toggles live here until Save Changes
-    private var patchListPath: String? = null   // the core's list of the game's patches (Ps2Patches.listPath, DolphinPatches.listPath)
-    // That file's text when it was last read; reads take turns, so an older one never lands after a newer one. By
-    // content, not timestamp: a FAT32 card's 2-second steps can hide a rewrite (a loader's list, then the game's).
-    private var patchListText: String? = null
-    private val patchListReads = Mutex()
-    internal var gameCubeSwitches = DolphinPatches.GameCubeSwitches()
-    internal fun patchRowsSaved(savedPatches: List<String>?, savedCheats: List<String>?) = wii.rowsSaved(DolphinPatches.SavedRows(savedPatches, savedCheats))
-    internal val dolphinPatchCodes: Boolean get() = patchesSupported && isDolphin
-    internal val launchNotes: DolphinPatches.LaunchNotes? get() = when {
-        !dolphinPatchCodes -> null
-        isWii -> wii.launchShape
-        else -> gameCubeSwitches
-    }
+    internal val cheats = GameCheats(this, dual, wii)
 
     // ---- netplay (see the "netplay" block) ----
     internal val gameNetplay = GameNetplay(this)
@@ -1944,102 +1909,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         view.queueEvent { runCatching { view.updateVariables(*vars.toTypedArray()) }.onFailure { NxLog.w(TAG_LOG, "setting options failed", it) } }
     }
 
-    private suspend fun readDolphinBuiltIn(): String? = withContext(Dispatchers.IO) {
-        val file = File(dolphinBuiltInPath ?: return@withContext null)
-        if (file.isFile) runCatching { file.readText() }.onFailure { NxLog.w(TAG_LOG, "cannot read Dolphin's cheats", it) }.getOrNull() else null
-    }
-
-    /** First launch of a Wii/GameCube game: Dolphin has written its built-in list by the first frame, so combine again. */
-    private suspend fun refreshDolphinCheats() {
-        val player = dolphinPlayerCheats ?: return
-        val builtIn = readDolphinBuiltIn() ?: return
-        dolphinPlayerCheats = null
-        cheatSet = DolphinCheats.refresh(builtIn, player, cheatSet.enabledKeys(), dolphinSavedCheats)
-        publishCheats()
-    }
-
-    private fun publishCheats() {
-        withMenu { it.setCheats(cheatSet.entries, cheatsFolder, cheatSet.expected) }
-        dual.refreshDualPanel()
-    }
-
-    /**
-     * PS2: the enabled patch groups to the core in one job, after a reset that drops the last set ([applyCheats]'s calls).
-     * Dolphin: every listed patch's wanted state (so a default-on one can be switched off), never a reset, which would
-     * drop the player's cheats; before the list, the enabled names. The PS2 reset clears the core's whole list: safe
-     * because the PS2 core takes no code cheats (its descriptor's cheats = false), so applyCheats never resets it after
-     * this.
-     */
-    fun applyPatches(view: GLRetroView) {
-        if (isDolphin) {
-            val states = patchSet.states().ifEmpty { patchSet.enabled.sorted().map { it to true } }
-            view.queueEvent {
-                runCatching {
-                    states.forEachIndexed { i, (name, on) -> view.setCheat(i, on, Ps2Patches.code(name), useEmulationThread = false) }
-                }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
-            }
-            return
-        }
-        val codes = patchSet.codes()
-        view.queueEvent {
-            runCatching {
-                LibretroDroid.resetCheat()
-                codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
-            }.onFailure { NxLog.w(TAG_LOG, "applying patches failed", it) }
-        }
-    }
-
-    internal suspend fun refreshPatchList() {
-        val path = patchListPath ?: return
-        patchListReads.withLock { readPatchList(path) }
-    }
-
-    private suspend fun readPatchList(path: String) {
-        val text = withContext(Dispatchers.IO) { runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull() }
-        if (text == null || text == patchListText) return
-        val list = Ps2Patches.parseList(text) ?: return
-        patchListText = text
-        val before = patchSet
-        patchSet = patchSet.withList(list)
-        publishPatches()
-        if (!gameReady) return
-        val resend = if (isDolphin) DolphinPatches.resendAfterList(patchSet) else Ps2PatchSet.resendAfterList(before, patchSet)
-        if (resend) retroView?.let(::applyPatches)
-    }
-
-    private fun publishPatches() {
-        withMenu { it.setPatches(patchSet) }
-        dual.refreshDualPanel()
-    }
-
-    internal fun applyPatch(view: GLRetroView, name: String, on: Boolean) {
-        val code = Ps2Patches.code(name)
-        view.queueEvent {
-            runCatching { view.setCheat(0, on, code, useEmulationThread = false) }.onFailure { NxLog.w(TAG_LOG, "applying a patch failed", it) }
-        }
-    }
-
     override fun onStateLoaded() {
-        if (patchesSupported) retroView?.let(::applyPatches)
-    }
-
-    /**
-     * Sends the enabled cheats to the core on the emulation thread in one job: a reset, then only the enabled
-     * ones with contiguous indices (PCSX-ReARMed treats the index as a slot and skips a cheat behind a gap,
-     * libretro issue #116), and the enabled RAM patches, which replace the last set. Caught so a JNI failure never kills
-     * the GL thread.
-     */
-    internal fun applyCheats(view: GLRetroView) {
-        val codes = cheatSet.enabledCodes()
-        // RetroArch RAM patches: the native side writes them before every frame, never in a netplay or link session.
-        val patches = cheatSet.enabledPatches().flatMap { it.packed().asList() }.toIntArray()
-        view.queueEvent {
-            runCatching {
-                LibretroDroid.resetCheat()
-                codes.forEachIndexed { i, code -> view.setCheat(i, true, code, useEmulationThread = false) }
-                LibretroDroid.setMemoryCheats(patches)
-            }.onFailure { NxLog.w(TAG_LOG, "applying cheats failed", it) }
-        }
+        if (cheats.patchesSupported) retroView?.let(cheats::applyPatches)
     }
 
     /**
@@ -2121,10 +1992,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         shortcuts.onSessionEnded()
         if (canSaveStates) saves.openLocal(dataRoot, paths) { slot -> withMenu { it.showSlot(slot - 1) } }
         localCheats?.let { load ->
-            val job = load().also { cheatsLoad = it }
+            val job = load().also { cheats.cheatsLoad = it }
             lifecycleScope.launch {
                 job.join()
-                if (!quitting && cheatSet.hasEnabled()) retroView?.let(::applyCheats)
+                if (!quitting && cheats.cheatSet.hasEnabled()) retroView?.let(cheats::applyCheats)
             }
         }
         dual.refreshDiscs()
@@ -2444,10 +2315,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             // (only switching Local Wireless on would bring it back otherwise).
             withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && localWirelessShownOn()) LibretroNetplay.dsRejoin() }
         }
-        if (patchesSupported) {
-            patchSet = patchSet.afterReset()
-            publishPatches()
-            applyPatches(view)
+        if (cheats.patchesSupported) {
+            cheats.patchSet = cheats.patchSet.afterReset()
+            cheats.publishPatches()
+            cheats.applyPatches(view)
         }
     }
 
@@ -2621,6 +2492,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override val shortcuts get() = game.shortcuts
         override val saves get() = game.saves
         override val wii get() = game.wii
+        override val cheats get() = game.cheats
         override val wiiuMotion get() = game.wiiuMotion
         override val res3d get() = game.res3d
         override val gameNetplay get() = game.gameNetplay
@@ -2677,17 +2549,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override var forcedOptions by game::forcedOptions
         override var hiddenValues by game::hiddenValues
         override var descriptorDefaults by game::descriptorDefaults
-        override var cheatsSupported by game::cheatsSupported
-        override var cheatsFolder by game::cheatsFolder
-        override var cheatSet by game::cheatSet
-        override var cheatsLoad by game::cheatsLoad
-        override var pendingCheatsLoad by game::pendingCheatsLoad
-        override var dolphinPlayerCheats by game::dolphinPlayerCheats
-        override var dolphinSavedCheats by game::dolphinSavedCheats
-        override var dolphinBuiltInPath by game::dolphinBuiltInPath
-        override var patchesSupported by game::patchesSupported
-        override var patchSet by game::patchSet
-        override var patchListPath by game::patchListPath
 
         override fun onViewCreated(view: GLRetroView) { game.retroView = view }
         override fun onGameReady() { game.gameReady = true }
@@ -2726,12 +2587,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)
         override fun publishNds3d(model: InGameMenuModel) = game.publishNds3d(model)
-        override fun publishCheats() = game.publishCheats()
-        override fun applyCheats(view: GLRetroView) = game.applyCheats(view)
-        override fun applyPatches(view: GLRetroView) = game.applyPatches(view)
-        override suspend fun refreshPatchList() = game.refreshPatchList()
-        override suspend fun readDolphinBuiltIn() = game.readDolphinBuiltIn()
-        override suspend fun refreshDolphinCheats() = game.refreshDolphinCheats()
         override fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?) =
             game.prepareAchievements(tag, romFileName, content, inner)
         override fun onAchievementEvent(e: RaEvent) = game.onAchievementEvent(e)

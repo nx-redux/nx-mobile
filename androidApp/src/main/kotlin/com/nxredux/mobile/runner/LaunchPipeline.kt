@@ -144,6 +144,7 @@ internal interface LaunchHost : GameScreenHost {
     val shortcuts: ShortcutsMicController
     val saves: SaveSession
     val wii: WiiDolphinController
+    val cheats: GameCheats
     val wiiuMotion: WiiuMotionController
     val res3d: Res3dController
     val gameNetplay: GameNetplay
@@ -201,17 +202,6 @@ internal interface LaunchHost : GameScreenHost {
     var forcedOptions: Set<String>
     var hiddenValues: Map<String, Set<String>>
     var descriptorDefaults: Map<String, String>
-    var cheatsSupported: Boolean
-    var cheatsFolder: String
-    var cheatSet: CheatSet
-    var cheatsLoad: Job?
-    var pendingCheatsLoad: (() -> Job)?
-    var dolphinPlayerCheats: CheatSet?
-    var dolphinSavedCheats: List<String>
-    var dolphinBuiltInPath: String?
-    var patchesSupported: Boolean
-    var patchSet: Ps2PatchSet
-    var patchListPath: String?
 
     /** The game's view exists: from here the saves, the quit and every controller act on it. */
     fun onViewCreated(view: GLRetroView)
@@ -254,12 +244,6 @@ internal interface LaunchHost : GameScreenHost {
     fun publishMenuShaders()
     fun withMenu(block: (InGameMenuModel) -> Unit)
     fun publishNds3d(model: InGameMenuModel)
-    fun publishCheats()
-    fun applyCheats(view: GLRetroView)
-    fun applyPatches(view: GLRetroView)
-    suspend fun refreshPatchList()
-    suspend fun readDolphinBuiltIn(): String?
-    suspend fun refreshDolphinCheats()
     fun prepareAchievements(tag: String, romFileName: String, content: ContentRef, inner: File?)
     fun onAchievementEvent(e: RaEvent)
     /** A core's on-screen message, shown as the in-game toast when it is worth it ([CoreMessageToasts]). */
@@ -649,8 +633,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             rumbles = Array(players) { RumbleMotor(activity, gameRumble, phoneFallback = it == 0) }
             // A core that ignores codes still takes RAM patches (ramCheats).
             val cheatsOk = descriptor?.let { it.cheats || it.ramCheats } ?: true
-            cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
-            patchesSupported = np == null && descriptor?.patches != null
+            cheats.cheatsSupported = np == null && cheatsOk   // netplay: cheats would desync the other device
+            cheats.patchesSupported = np == null && descriptor?.patches != null
             // A SAF document URI, or a file ref with All files access: opened only through [refs], never Uri.parse.
             val content = ContentRef(activity.intent.getStringExtra(EXTRA_CONTENT_URI) ?: return refuse("No content given"))
             val romFileName = activity.intent.getStringExtra(EXTRA_FILE_NAME)
@@ -666,7 +650,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val privateRoot = DataRoot.private(activity)
             overlayRoots = Overlays.Roots.of(privateRoot, dataRoot)
             shaderRoots = Shaders.Roots.of(privateRoot, dataRoot)
-            cheatsFolder = CheatFolders.primary(tag, romFileName)
+            cheats.cheatsFolder = CheatFolders.primary(tag, romFileName)
             // The battery-save, clock and state names follow the handheld's save settings. The save setup waits
             // for the unpack (after the inner-file check below), since Use extracted file name names them after the
             // archive's inner file; the config and marker names never depend on the settings.
@@ -726,12 +710,12 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             ndsRenderMode = resolved.values[NdsRenderer.RENDER_MODE]
             input.n3dsCoreValues(resolved.values)
             val savedCheats = CheatSet.savedFrom(resolved.values, resolved.source)
-            if (descriptor?.patches == PatchSource.PS2_CARD && patchesSupported) {
+            if (descriptor?.patches == PatchSource.PS2_CARD && cheats.patchesSupported) {
                 // The retired Widescreen / No-Interlacing options' stored values: the resolve drops locked keys.
                 val raw = Ps2Patches.layered(rawConsole?.values, rawGame?.values)
-                patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
-            } else if (patchesSupported) {
-                patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
+                cheats.patchSet = Ps2PatchSet.start(Ps2Patches.initialEnabled(Ps2Patches.savedFrom(resolved.values, resolved.source), raw))
+            } else if (cheats.patchesSupported) {
+                cheats.patchSet = Ps2PatchSet.dolphin(Ps2Patches.savedFrom(resolved.values, resolved.source))
             }
             val dolphinContent = CompletableDeferred<String>()
             // Off the critical path: deferred when the game explicitly saved all cheats off (and no dual panel is up);
@@ -745,26 +729,26 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     }.let { if (descriptor?.cheats == false) it.ramPatchesOnly() else it }   // its codes would do nothing
                 }
                 val combined = if (isDolphin) {
-                    dolphinBuiltInPath = DolphinCheats.builtInFile(activity.filesDir.absolutePath, CoreRegistry.contentName(tag, dolphinContent.await()))
-                    val builtIn = readDolphinBuiltIn()
+                    cheats.dolphinBuiltInPath = DolphinCheats.builtInFile(activity.filesDir.absolutePath, CoreRegistry.contentName(tag, dolphinContent.await()))
+                    val builtIn = cheats.readDolphinBuiltIn()
                     // Dolphin writes its list at boot, only if absent: a first launch has none yet (see the first-frame re-resolve).
-                    if (builtIn == null) { dolphinPlayerCheats = resolvedSet; dolphinSavedCheats = savedCheats.orEmpty() }
+                    if (builtIn == null) { cheats.dolphinPlayerCheats = resolvedSet; cheats.dolphinSavedCheats = savedCheats.orEmpty() }
                     DolphinCheats.combine(builtIn, resolvedSet)
                 } else resolvedSet
-                cheatSet = savedCheats?.let(combined::withSaved) ?: combined
-                publishCheats()
+                cheats.cheatSet = savedCheats?.let(combined::withSaved) ?: combined
+                cheats.publishCheats()
                 // A lazy load that finishes after first frame must stay in sync with the core.
-                if (gameReady && !quitting && cheatSet.hasEnabled()) retroView?.let(::applyCheats)
+                if (gameReady && !quitting && cheats.cheatSet.hasEnabled()) retroView?.let(cheats::applyCheats)
             } }
             if (np == null) {
                 if (savedCheats != null && savedCheats.isEmpty() && !dual.panelShown()) {
-                    pendingCheatsLoad = loadCheats
+                    cheats.pendingCheatsLoad = loadCheats
                 } else {
-                    cheatsLoad = loadCheats()
+                    cheats.cheatsLoad = loadCheats()
                 }
             }
             // netplay link: the cheats come once the session has ended and the game is a local one.
-            if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheatsSupported = cheatsOk; loadCheats() }
+            if (np?.endsAsLocalGame == true) gameNetplay.localCheats = { cheats.cheatsSupported = cheatsOk; loadCheats() }
             // Resolved and decoded before the view exists, so the first frame already has its overlay. Only the
             // configured one (none by default): the full list is scanned when the in-game menu opens.
             // A DS or Wii U game starts split (every layout draws its screens as regions), which shows no overlay: none is
@@ -1140,7 +1124,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      * default-on patches are not known before its list, which comes after the boot.
      */
     private fun wiiSavedRows(): DolphinPatches.SavedRows =
-        if (!host.patchesSupported) DolphinPatches.SavedRows()
+        if (!host.cheats.patchesSupported) DolphinPatches.SavedRows()
         else DolphinPatches.SavedRows(Ps2Patches.savedFrom(host.storedValues, host.configSource), CheatSet.savedFrom(host.storedValues, host.configSource))
 
     /**
@@ -1359,7 +1343,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // Read on the main thread (the menu can open while the game loads), so set there.
             launchCoreValues = data.variables.mapNotNull { v -> v.key?.let { it to v.value.orEmpty() } }.toMap()
             // The core's card folder is named after the file it opens (/rom/<name>); Dolphin's list sits beside its built-in cheats.
-            if (patchesSupported) patchListPath = when (cfg.descriptor?.patches) {
+            if (cheats.patchesSupported) cheats.patchListPath = when (cfg.descriptor?.patches) {
                 PatchSource.DOLPHIN_CHEATS ->
                     DolphinPatches.listPath(activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
                 else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
@@ -1658,23 +1642,23 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (cfg.np != null && !gameNetplay.onFirstFrame(cfg.np, cfg.descriptor?.name ?: cfg.coreId)) return
             // Patches before the resume: they only set the core's enabled list, which a state load keeps, and a
             // widescreen group's aspect is then in place before the cover lifts.
-            if (patchesSupported) applyPatches(view)
+            if (cheats.patchesSupported) cheats.applyPatches(view)
             saves.resumeAtFirstFrame(view, dataRoot, paths)
             dropResumeCover(view)
             // Single-screen launches warm the 9 save slots only after the first frame is on screen, never competing with ROM load.
             if (!dual.panelShown() && saves.slotsUi.value.isEmpty()) saves.refreshSlots()
             // Cheats sit on top of the resumed state, as minarch applies them after load.
-            cheatsLoad?.join()
-            refreshDolphinCheats()
-            if (cheatSet.hasEnabled()) applyCheats(view)
-            if (patchesSupported) {
+            cheats.cheatsLoad?.join()
+            cheats.refreshDolphinCheats()
+            if (cheats.cheatSet.hasEnabled()) cheats.applyCheats(view)
+            if (cheats.patchesSupported) {
                 // The core lists the patches once the game's own code starts (seconds after a cold boot's BIOS, minutes
                 // on a slow disc) and lists them again for another disc; the second-screen panel shows the tab all along.
                 lifecycleScope.launch {
                     host.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         while (true) {
-                            refreshPatchList()
-                            delay(Ps2Patches.pollDelayMs(listed = patchSet.groups != null))
+                            cheats.refreshPatchList()
+                            delay(Ps2Patches.pollDelayMs(listed = cheats.patchSet.groups != null))
                         }
                     }
                 }

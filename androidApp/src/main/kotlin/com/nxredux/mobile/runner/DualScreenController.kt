@@ -603,7 +603,7 @@ internal class DualScreenController(
         }
         panelWasShown = shown
         if (shown) {
-            owner.ensureCheatsLoaded()
+            owner.cheats.ensureCheatsLoaded()
             if (owner.slotsUi.value.isEmpty()) owner.refreshSlots()
             refreshDualPanel()
         } else dualPanel.value = null
@@ -788,9 +788,9 @@ internal class DualScreenController(
             raAvailable = list.isNotEmpty(),
             players = !owner.sessionLocked && players != null && GamePanelModel.playersShown(players.first, players.second),
             cheats = owner.cheatsSupported && !owner.sessionLocked, settings = !owner.kidsSettingsHidden,
-            patches = owner.patchesSupported && !owner.sessionLocked,
+            patches = owner.cheats.patchesSupported && !owner.sessionLocked,
         )
-        val cheats = owner.cheatSet
+        val cheats = owner.cheats.cheatSet
         val (disc, count) = discs ?: (0 to 0)
         val (ff, rewind) = owner.speed.tiles()
         return GamePanelState(
@@ -814,13 +814,13 @@ internal class DualScreenController(
             achievementBack = true,
             players = players?.first.orEmpty(),
             playerPads = players?.second.orEmpty(),
-            cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.dolphinPatchCodes),
-            noCheatsText = GamePanelModel.noCheatsText(owner.cheatsFolder, cheats.expected),
-            patches = GamePanelModel.patchTabRows(owner.patchSet, cheats.entries, owner.dolphinPatchCodes, owner.launchNotes),
+            cheats = GamePanelModel.cheatTabRows(cheats.entries, owner.cheats.dolphinPatchCodes),
+            noCheatsText = GamePanelModel.noCheatsText(owner.cheats.cheatsFolder, cheats.expected),
+            patches = GamePanelModel.patchTabRows(owner.cheats.patchSet, cheats.entries, owner.cheats.dolphinPatchCodes, owner.cheats.launchNotes),
             patchesText = GamePanelModel.patchesText(
-                owner.patchSet, GamePanelModel.patchCodes(cheats.entries, owner.dolphinPatchCodes).map { it.value }, owner.dolphinPatchCodes,
+                owner.cheats.patchSet, GamePanelModel.patchCodes(cheats.entries, owner.cheats.dolphinPatchCodes).map { it.value }, owner.cheats.dolphinPatchCodes,
             ).orEmpty(),
-            patchesReset = owner.patchSet.needsReset(),
+            patchesReset = owner.cheats.patchSet.needsReset(),
             showGamePill = dualMode == DualMode.PANEL_UP,
             gamePillCorner = padLayout.cornerShown.value,   // the Panel pill was the corner buttons' (a controller attached)
         )
@@ -939,7 +939,7 @@ internal class DualScreenController(
             is GamePanelEvent.SelectTab -> { dualPanelTab = e.tab; dualAchievement = null; refreshDualPanel() }
             is GamePanelEvent.SetPlayer -> owner.menu.handle(MenuEffect.SetPlayer(e.slot, e.key))
             is GamePanelEvent.SetCheat -> owner.menu.handle(MenuEffect.SetCheat(e.index, e.on))
-            is GamePanelEvent.SetPatch -> when (val t = GamePanelModel.patchTarget(e.index, owner.patchSet, owner.cheatSet.entries, owner.dolphinPatchCodes)) {
+            is GamePanelEvent.SetPatch -> when (val t = GamePanelModel.patchTarget(e.index, owner.cheats.patchSet, owner.cheats.cheatSet.entries, owner.cheats.dolphinPatchCodes)) {
                 is GamePanelModel.PatchTarget.Group -> owner.menu.handle(MenuEffect.SetPatch(t.name, e.on))
                 is GamePanelModel.PatchTarget.Code -> owner.menu.handle(MenuEffect.SetCheat(t.index, e.on))
                 null -> Unit
