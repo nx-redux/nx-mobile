@@ -2,6 +2,7 @@ package com.nxredux.mobile.achievements
 
 import com.nxredux.mobile.library.IndexedSystem
 import com.nxredux.mobile.library.LibraryIndex
+import com.nxredux.mobile.library.listArt
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
 
@@ -11,9 +12,8 @@ object RaLibraryView {
         val pendingByHash = journal.entries(user).groupBy { it.m }
         val confirmedByHash = confirmed.entries(user).groupBy { it.m }
         val indexed = HashMap<Triple<String, String, String>, Indexed>()
-        // A game's art: its screenshot (not a SteamGridDB hero's), else its 3D box, else its 2D cover.
         index?.systems?.forEach { s ->
-            s.games.forEach { g -> indexed[Triple(g.source, g.dir, g.file)] = Indexed(g.screenshot?.takeIf { !g.heroShot } ?: g.boxart ?: g.box2d, s.takeUnless { it.unassigned }) }
+            s.games.forEach { g -> indexed[Triple(g.source, g.dir, g.file)] = Indexed(g.listArt, s.takeUnless { it.unassigned }) }
         }
         val sessions = HashMap<Int, Set<Int>>()   // a multi-disc set's hashes share one game id and session
         val rows = store.list(RaPaths.GAMES).filter(RaPaths::isHash).mapNotNull { hash ->
