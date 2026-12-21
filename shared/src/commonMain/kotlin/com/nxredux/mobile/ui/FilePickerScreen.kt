@@ -75,8 +75,8 @@ fun FilePickerScreen(
             selectedIndex = selectedIndex, hints = filePickerHints(screen, selectedIndex),
             // A file is shown, not picked: a tap on it neither selects nor opens.
             onSelect = { if (screen.rows.getOrNull(it) !is PickerRow.File) onSelect(it) },
-            onOpen = { if (screen.rows.getOrNull(it) !is PickerRow.File) onOpen(it) }, onHint = onHint, rowsAtTop = true, pinnedBottom = pickerPinnedRows(screen.rows),
-            actionsSideBySide = true,   // the actions as a modal footer: side by side, the first on the accent, the next outlined
+            onOpen = { if (screen.rows.getOrNull(it) !is PickerRow.File) onOpen(it) }, onHint = onHint, rowsAtTop = true,
+            pinnedBottom = pickerPinnedRows(screen.rows),   // the actions as a modal footer: side by side, the first on the accent, the next outlined
             quietRows = true,   // unlit folders in inkName
             fromLine = 0.5f,   // from half the body down, as setup's pages; its actions stay at the bottom
             modifier = Modifier.padding(start = inset.pillStart, end = inset.pillEnd),
