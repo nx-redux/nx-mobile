@@ -337,16 +337,6 @@ class AppState(
     val androidGamesAsk: StateFlow<AndroidGamesAsk?> = _androidGamesAsk.asStateFlow()
     private var androidAskGuard: Job? = null   // active for [ANDROID_ASK_GUARD_MILLIS] after the dialog shows: its answers are ignored
 
-    private val _firstTip = MutableStateFlow<FirstTip?>(null)
-    /** The first-launch tip showing ([FirstTip]): a dialog over the main menu or a game list; null for none. */
-    val firstTip: StateFlow<FirstTip?> = _firstTip.asStateFlow()
-    /** The tips shown this launch: Got it closes one until the next launch. */
-    private val tipsShown = HashSet<FirstTip>()
-    private var tipGuard: Job? = null   // as [androidAskGuard]: a button held from before the tip doesn't answer it
-    private val _downloadPlayAsk = MutableStateFlow<DownloadPlayAsk?>(null)
-    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
-    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> = _downloadPlayAsk.asStateFlow()
-    private var downloadPlayGuard: Job? = null   // as [androidAskGuard]: the A that opened the console doesn't answer it
     /**
      * A game list's panel is open (the Details panel or the art panel): on the Games tab the menu is then not free
      * ([menuFree]). Declared before its readers; it follows the panels from where they are built ([artPanel]).
@@ -367,6 +357,25 @@ class AppState(
     val updatePopup: StateFlow<AppRelease?> get() = updates.updatePopup
     /** About's update row's label; null without an updater. */
     internal val updateLabel: StateFlow<String?> get() = updates.updateLabel
+    /** The first-launch tips and the Download Play question. */
+    private val asks = MenuAsksController(
+        scope, _screen, _error, _androidGamesAsk, _panelOpen, deps, updates,
+        host = object : MenuAsksHost {
+            override fun kidsToolsAllowed(): Boolean = kidsUi.kidsToolsAllowed
+            override fun kidsLocked(): Boolean = kidsUi.kidsLocked
+            override fun firstSetup(): Boolean = onboardingUi.firstSetup
+            override fun loaderActive(): Boolean = loader.active
+            override fun netplayOpen(): Boolean = netplay?.page?.value != null
+            override fun downloadPlayOn(tag: String): Boolean = this@AppState.downloadPlayOn(tag)
+            override fun back(): Boolean = this@AppState.back()
+            override suspend fun downloadPlayChanged() = this@AppState.downloadPlayChanged()
+            override fun showNotice(text: String) = this@AppState.showNotice(text)
+        },
+    )
+    /** The first-launch tip showing ([FirstTip]): a dialog over the main menu or a game list; null for none. */
+    val firstTip: StateFlow<FirstTip?> get() = asks.firstTip
+    /** "Keep Download Play?" over an empty DS or 3DS console ([DownloadPlayAsk]); null when not showing. */
+    val downloadPlayAsk: StateFlow<DownloadPlayAsk?> get() = asks.downloadPlayAsk
     /** First-launch onboarding and Settings → Run setup again ([OnboardingController]). */
     val onboarding = OnboardingController()
     private var afterAndroidStep: (() -> Unit)? = null   // what first setup's Android games step goes on to (a load or the extra's scan)
@@ -2767,56 +2776,15 @@ class AppState(
         val source = ListSource.Console(consoleGroup(system) ?: listOf(system))
         val entries = consoleEntries(source.systems)
         showList(source, entries, select?.let { p -> entries.indexOfFirst { it.game.path == p } } ?: 0)
-        maybeAskDownloadPlay(source.systems)
+        asks.maybeAskDownloadPlay(source.systems)
     }
 
-    /**
-     * Asks "Keep Download Play?" over a DS or 3DS console holding only its Download Play row, once an answer. Not in
-     * Kids Mode (the answer changes a setting), nor over another dialog.
-     */
-    private fun maybeAskDownloadPlay(systems: List<SystemFolder>) {
-        if (!kidsUi.kidsToolsAllowed || _downloadPlayAsk.value != null) return
-        if (_androidGamesAsk.value != null || _firstTip.value != null || updates.updateConfirm.value != null || _error.value != null) return
-        val ask = DownloadPlayAsk.askFor(systems, ::downloadPlayOn, deps.settings.downloadPlayAsked) ?: return
-        downloadPlayGuard?.cancel()
-        downloadPlayGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-        _downloadPlayAsk.value = ask
-    }
-
-    /** The Download Play question's pad: LEFT / RIGHT light Keep or Hide, A answers the lit one, B closes it unanswered. */
-    private fun onDownloadPlayAskButton(ask: DownloadPlayAsk, button: NxButton) {
-        when (button) {
-            NxButton.LEFT -> _downloadPlayAsk.value = ask.copy(focus = 0)
-            NxButton.RIGHT -> _downloadPlayAsk.value = ask.copy(focus = 1)
-            NxButton.A -> answerDownloadPlay(keep = ask.focus == 0)
-            NxButton.B -> dismissDownloadPlayAsk()
-            else -> Unit
-        }
-    }
-
-    /** B on the Download Play question: closed with no answer, so the console asks again next time. */
-    fun dismissDownloadPlayAsk() { _downloadPlayAsk.value = null }
-
-    /**
-     * Keep: never asked again. Hide: that console's Download Play goes off (Settings → Emulation turns it back on), its
-     * empty console leaves the menu (its open list goes back), and a notice says so. Ignored in the dialog's first
-     * [ANDROID_ASK_GUARD_MILLIS], so the A that opened the console doesn't answer it.
-     */
-    fun answerDownloadPlay(keep: Boolean) {
-        if (downloadPlayGuard?.isActive == true) return
-        val ask = _downloadPlayAsk.value ?: return
-        _downloadPlayAsk.value = null
-        deps.settings.downloadPlayAsked = deps.settings.downloadPlayAsked + ask.tag
-        if (keep) return
-        deps.settings.downloadPlayOff = deps.settings.downloadPlayOff + ask.tag
-        // Leave the list before the refresh, which can wait on a scan: until it lands, A there would still start the row.
-        val list = _screen.value as? Screen.Games
-        if (list != null && (list.source as? ListSource.Console)?.systems?.singleOrNull()?.tag == ask.tag) back()
-        scope.launch {
-            downloadPlayChanged()
-            showNotice(ask.hidden)
-        }
-    }
+    /** B on the Download Play question: closed with no answer ([MenuAsksController.dismissDownloadPlayAsk]). */
+    fun dismissDownloadPlayAsk() = asks.dismissDownloadPlayAsk()
+    /** Keep or Hide to the Download Play question ([MenuAsksController.answerDownloadPlay]). */
+    fun answerDownloadPlay(keep: Boolean) = asks.answerDownloadPlay(keep)
+    /** The tip's answer: Got it, or [hide] (Don't show again) ([MenuAsksController.answerTip]). */
+    fun answerTip(hide: Boolean) = asks.answerTip(hide)
 
     /**
      * The playable systems shown as [system]'s console row: Unassigned alone, the Android games console as it is now
@@ -2979,8 +2947,8 @@ class AppState(
      */
     private fun layoutStepBlocked(): Boolean =
         dialogFocus.isOpen || launches.minimalPending || controlBindings.capturingShortcut.value != null ||
-            _error.value != null || _message.value != null || _androidGamesAsk.value != null || _firstTip.value != null ||
-            updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
+            _error.value != null || _message.value != null || _androidGamesAsk.value != null || asks.firstTip.value != null ||
+            updates.updateConfirm.value != null || asks.downloadPlayAsk.value != null || updates.updatePopupShows() || keyboard.entry.value != null || loader.active || launches.waiting.value ||
             netplay?.page?.value != null || homeTab.toolsSheet.value != null || ra.raPanel.value != null || artPanel.value != null
 
     /** The Layout icon: opens the dropdown on the layout in use, or closes it when open ([LayoutPanelController.toggleLayoutMenu]). */
@@ -3371,7 +3339,7 @@ class AppState(
     fun launchFromTop(entry: Listed): Job? {
         if (loader.active || launches.minimalPending || kidsUi.kidsLocked || textEntryOpen) return null
         if (settingsUi.chooser.value != null || settingsUi.settingInfo.value != null || controlBindings.capturingShortcut.value != null) return null
-        if (_androidGamesAsk.value != null || _firstTip.value != null || updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return null
+        if (_androidGamesAsk.value != null || asks.firstTip.value != null || updates.updateConfirm.value != null || asks.downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return null
         if (netplay?.page?.value != null || dialogFocus.isOpen || _message.value != null) return null
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
@@ -4191,12 +4159,12 @@ class AppState(
             if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
             return
         }
-        if (_firstTip.value != null) {   // a first-launch tip: A Got it, B (or its lit Don't show again) never again
+        if (asks.firstTip.value != null) {   // a first-launch tip: A Got it, B (or its lit Don't show again) never again
             if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
             return
         }
         if (updates.updateConfirm.value != null) { updates.onUpdateDialogButton(button, ::answerUpdateConfirm); return }   // About's confirm: A Update, B Cancel
-        _downloadPlayAsk.value?.let { onDownloadPlayAskButton(it, button); return }
+        asks.downloadPlayAsk.value?.let { asks.onDownloadPlayAskButton(it, button); return }
         if (updates.updatePopupShows()) { updates.onUpdateDialogButton(button, ::answerUpdate); return }   // the update dialog: A Update, B Not now
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
@@ -4435,9 +4403,9 @@ class AppState(
         if (emulatorSettings.cancelBind()) return true   // likewise an emulator page's Turbo bind row
         if (controlBindings.systemButtonWaiting != null) { controlBindings.systemButtonWaiting = null; settingsUi.refreshSettings(); return true }   // likewise System buttons' wait
         if (_androidGamesAsk.value != null) { answerAndroidGames(false); return true }   // the dialog's B: Not now
-        if (_firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
+        if (asks.firstTip.value != null) { answerTip(hide = true); return true }   // a tip's B: Don't show again
         if (updates.updateConfirm.value != null) { answerUpdateConfirm(false); return true }   // About's confirm: Cancel
-        if (_downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
+        if (asks.downloadPlayAsk.value != null) { dismissDownloadPlayAsk(); return true }   // asked again next visit
         if (updates.updatePopupShows()) { answerUpdate(false); return true }   // the update dialog's B: Not now
         netplay?.takeIf { it.page.value != null }?.let { it.onButton(NxButton.B); return true }   // the Netplay sheet: its own B
         switcher.cancelLoad()   // B while the switcher loads abandons it
@@ -4754,54 +4722,11 @@ class AppState(
     fun kidsDayRow(index: Int) = kidsUi.kidsDayRow(index)
     fun kidsDaySetting(event: NxSettingEvent) = kidsUi.kidsDaySetting(event)
 
-    /**
-     * Shows the first-launch tip the screen calls for, if it is due ([FirstTip]): the main menu's on a main menu tab, then a
-     * game list's on a game list or the Games tab. Each once a launch, until its Don't show again; never over another
-     * dialog, a context menu, a prompt or a panel, nor while first setup or Kids Mode has the screen.
-     */
-    private fun maybeShowTip() {
-        if (_firstTip.value != null || onboardingUi.firstSetup || loader.active || kidsUi.kidsLocked) return
-        if (_androidGamesAsk.value != null || updates.updateConfirm.value != null || _downloadPlayAsk.value != null || updates.updatePopupShows() || _error.value != null) return
-        if (netplay?.page?.value != null) return
-        val s = _screen.value
-        val free = s.contextMenu == null && when (s) {
-            is Screen.Systems -> s.isMainMenu && s.search == null && s.layoutMenu == null
-            is Screen.Games -> s.search == null && s.layoutMenu == null && !_panelOpen.value
-            else -> false
-        }
-        if (!free) return
-        fun due(t: FirstTip) = t !in tipsShown && !when (t) {
-            FirstTip.MAIN_MENU -> deps.settings.mainMenuTipHidden
-            FirstTip.GAME_LIST -> deps.settings.gameListTipHidden
-        }
-        val tip = when {
-            s.isMainMenu && due(FirstTip.MAIN_MENU) -> FirstTip.MAIN_MENU
-            s is Screen.Games && due(FirstTip.GAME_LIST) -> FirstTip.GAME_LIST
-            else -> return
-        }
-        tipsShown += tip
-        tipGuard?.cancel()
-        tipGuard = scope.launch { delay(ANDROID_ASK_GUARD_MILLIS) }
-        _firstTip.value = tip
-    }
-
-    /** The tip's answer: Got it closes it until the next launch; [hide] (Don't show again) never shows it again. */
-    fun answerTip(hide: Boolean) {
-        if (tipGuard?.isActive == true) return
-        val tip = _firstTip.value ?: return
-        if (hide) when (tip) {
-            FirstTip.MAIN_MENU -> deps.settings.mainMenuTipHidden = true
-            FirstTip.GAME_LIST -> deps.settings.gameListTipHidden = true
-        }
-        _firstTip.value = null
-        maybeShowTip()   // the Games tab: its own tip next
-    }
-
     init {
         // Last in the class: every property [KidsScreensController.onKidsMode] reads is set by now.
         kids?.let { k -> scope.launch { k.mode.collect { kidsUi.onKidsMode(it); contextMenus.onKidsRestricted(); if (libraryShown) scope.launch { syncPhoneShortcuts() } } } }
         // The first-launch tips follow the screen (and a panel closing over it).
-        scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { maybeShowTip() } }
+        scope.launch { combine(_screen, _panelOpen) { _, _ -> }.collect { asks.maybeShowTip() } }
     }
 }
 
