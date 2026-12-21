@@ -58,12 +58,10 @@ object LibretroNetplay {
     @JvmStatic external fun setDelayPin(frames: Int)
     /** This device's input delay in frames (2 outside pair mode). */
     @JvmStatic external fun currentDelay(): Int
-    /** Frames between pair-mode drift checks. */
-    const val PAIR_CHECK_INTERVAL = 120
     /**
      * Frames the session has run (-1 when not started). Read on the GL thread right after a lockstep frame: a non-zero
-     * multiple of [PAIR_CHECK_INTERVAL] is a drift-check frame, so snapshot the local save there keyed by it; once
-     * [lastVerifiedFrame] equals that frame the snapshot is verified. A snapshot it passes over is never verified.
+     * multiple of np_engine.h's NP_PAIR_CHECK_INTERVAL is a drift-check frame, so snapshot the local save there keyed by
+     * it; once [lastVerifiedFrame] equals that frame the snapshot is verified. A snapshot it passes over is never verified.
      */
     @JvmStatic external fun runFrame(): Long
     /**
