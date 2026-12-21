@@ -59,6 +59,7 @@ import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.SwitcherBarInfoLine
 import com.nxredux.mobile.ui.nx.SwitcherInfoRow
 import com.nxredux.mobile.ui.nx.nxPageInset
+import com.nxredux.mobile.ui.nx.nxSelectionName
 import com.nxredux.mobile.ui.nx.nxEasedFade
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.MenuStyle
@@ -258,7 +259,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             ) {
                 Text(
                     text = entry.game.shownName,
-                    color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
+                    color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName(),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
                 )
                 Text(
