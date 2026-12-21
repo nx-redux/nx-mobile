@@ -380,17 +380,17 @@ private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePan
                 try { tryAwaitRelease() } finally { pressed = false; send(GamePanelEvent.Touch(touch, down = false)) }
             })
         }
-        else -> Modifier.clickable { GamePanelModel.eventFor(s)?.let(send) }
+        else -> Modifier.nxPress { GamePanelModel.eventFor(s)?.let(send) }
     }
     Column(
         modifier.heightIn(min = GP_TILE_HEIGHT)
             .clip(shape)
+            .then(press)
             .then(
                 if (filled) Modifier.background(colors.listText)
                 else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent)   // role: a pressed tile's shade
                     .nxButtonRing(colors, shape),
             )
-            .then(press)
             .padding(horizontal = GP_PILL_PAD, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -456,7 +456,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = GP_QUICK_ROW).clip(RoundedCornerShape(GP_SLOT_RADIUS))
-                .clickable { onEvent(GamePanelEvent.OpenOptions) },
+                .nxPress { onEvent(GamePanelEvent.OpenOptions) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP * 2),
         ) {
             Text("Changes apply now. Save them from All options.", Modifier.weight(1f), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2)
@@ -603,7 +603,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Row(
-        modifier.quickPillFrame(colors).clickable(onClick = onOpen).padding(horizontal = 16.dp),
+        modifier.height(GP_QUICK_CONTROL).clip(RoundedCornerShape(50)).nxPress(onOpen).nxButtonRing(colors).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
