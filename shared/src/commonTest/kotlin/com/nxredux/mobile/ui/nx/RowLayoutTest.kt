@@ -23,7 +23,7 @@ class RowLayoutTest {
     }
 
     // One size, the landscape spec, in every orientation; shrunk only so the tile and its caption fit the body's height.
-    private val room = 83f   // about the Carousel's caption room at text scale 1: the 16 dp gap, two 18 sp name lines, a 14 sp info line
+    private val room = 83f   // about the Carousel's caption room at text scale 1: the 16 dp gap, two 18 sp name lines, an info line
 
     @Test fun geometryIsTheSpecWhenTheHeightFits() {
         val g = rowGeometry(RowStyle.CAROUSEL, false, 358f, room)
