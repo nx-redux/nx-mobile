@@ -177,12 +177,12 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
 
 /**
  * nx-redux's Game Switcher: one recent game at a time — its resume screenshot (or box art) filling the
- * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row, and
- * B Back · Y Remove · A Resume. LEFT/RIGHT moves at once; a horizontal swipe carries the picture with the finger
- * (resisted past the first and last game), and past [SWIPE_THRESHOLD] or on a fling moves too, the game arriving
- * in a short slide from the side the finger was heading for.
+ * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row where it
+ * fits there whole ([SwitcherInfoRow]), and B Back · Y Remove · A Resume. LEFT/RIGHT moves at once; a horizontal swipe
+ * carries the picture with the finger (resisted past the first and last game), and past [SWIPE_THRESHOLD] or on a
+ * fling moves too, the game arriving in a short slide from the side the finger was heading for.
  * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows its Info group
- * (the caller's [info]), and with Button hints hidden (where they can be) it moves into the bar's row, over its scrim.
+ * (the caller's [info]), and with Button hints hidden (where they can be) it has the bar's whole row, over its scrim.
  */
 @Composable
 private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton) -> Unit, modifier: Modifier, info: List<InfoLine>, backdropArt: BackdropArt) {
@@ -278,8 +278,9 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             val swallow = Modifier.swallowTaps()
             // Hidden: the bar is laid out unseen, so its row keeps its room and its scrim, the info line in it.
             SwitcherInfoRow(if (entry != null) info else emptyList(), swallow, hintsSeen = hintsShown) {
+                val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
                 // The row lays the scrim, under the info too.
-                NxHintBar(hints, if (hintsShown) Modifier else Modifier.alpha(0f), onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
+                NxHintBar(hints, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
             }
         }
         if (screen.confirmRemove && entry != null) RemoveDialog(entry, onButton)
