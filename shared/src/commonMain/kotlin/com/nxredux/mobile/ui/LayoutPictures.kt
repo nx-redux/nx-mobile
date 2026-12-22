@@ -76,7 +76,6 @@ import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxOptionsList
 import com.nxredux.mobile.ui.nx.nxOptionsFitHeight
 import com.nxredux.mobile.ui.nx.NxListPitch
-import com.nxredux.mobile.ui.nx.NxTextSizes
 import org.jetbrains.compose.resources.DrawableResource
 import com.nxredux.mobile.ui.nx.pageInView
 import coil3.annotation.ExperimentalCoilApi
@@ -313,7 +312,7 @@ internal fun LayoutPreviewPage(
             else Column {
                 val optionPitch = NxListPitch
                 NxOptionsList(
-                    rows, selected.takeIf { it < rows.size } ?: -1, onSelect, onRow, rowHeight = optionPitch, listText = NxTextSizes.listLabel(optionPitch),
+                    rows, selected.takeIf { it < rows.size } ?: -1, onSelect, onRow, rowHeight = optionPitch,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(nxOptionsFitHeight(rows, optionPitch)),
                 )
                 BoxWithConstraints(Modifier.fillMaxWidth()) {

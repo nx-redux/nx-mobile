@@ -10,7 +10,6 @@ import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.rememberNxRowSnapFling
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.nxListLabel
-import com.nxredux.mobile.ui.nx.nxOptionsLabelSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,7 +70,6 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
 import com.nxredux.mobile.ui.nx.pinned
 import org.jetbrains.compose.resources.painterResource
-import com.nxredux.mobile.ui.nx.nxDescSize
 import com.nxredux.mobile.ui.nx.splitWindow
 import com.nxredux.mobile.ui.nx.nxPlainTap
 
@@ -242,7 +240,7 @@ internal fun SettingsWordHead(headline: String?, description: List<String>, gap:
             fontSize = SETUP_TITLE_SIZE.pinned(), lineHeight = SETUP_TITLE_SIZE.pinned() * 1.15f, maxLines = 2,
         )
         if (description.isNotEmpty()) {
-            val body = nxOptionsLabelSize(nxListLabel())
+            val body = NxTextSizes.secondary(nxListLabel())
             Text(
                 description.joinToString("\n"), color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
                 fontSize = body, lineHeight = body * 1.45f, modifier = Modifier.padding(top = 4.dp),
@@ -474,7 +472,7 @@ internal fun SettingsWordList(
     val colors = LocalNxColors.current
     val style = settingsWordStyle()
     val tapOpens = LocalNxTapOpens.current
-    val tagSize = nxDescSize()   // a Settings row's description size
+    val tagSize = NxTextSizes.settingDescription
     val tagFont = LocalNxFontWeights.current
     val gap = with(LocalDensity.current) { style.lineHeight.toDp() } * NX_OPTIONS_GAP
     NxKeepSelectedInView(listState, selection, rows.size, 1)   // the next row in view past the selection, under the fade

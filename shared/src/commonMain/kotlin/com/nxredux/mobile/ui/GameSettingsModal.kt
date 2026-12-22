@@ -62,7 +62,7 @@ internal fun GameSettingsModal(
         if (guide != null) {
             Text(
                 guide, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
-                fontSize = NxTextSizes.menuInfo.pinned(), lineHeight = NxTextSizes.menuInfoLine.pinned(),
+                fontSize = NxTextSizes.settingDescription, lineHeight = NxTextSizes.settingDescriptionLine,
                 modifier = Modifier.fillMaxWidth().padding(start = SLIDE_PANEL_GUTTER, end = SLIDE_PANEL_GUTTER, top = 10.dp, bottom = 2.dp),
             )
         }

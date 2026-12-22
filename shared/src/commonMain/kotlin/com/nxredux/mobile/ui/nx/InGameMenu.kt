@@ -789,8 +789,8 @@ private fun AdjustContent(
     val row = page.rows.firstOrNull() as? MenuRow.Option ?: return
     val selection = nxOptionsSelection(LocalNxColors.current)
     val font = LocalNxFont.current
-    val fontSize = nxListLabel()
-    val valueSize = NxTextSizes.secondary(fontSize)
+    val fontSize = NxTextSizes.settingName
+    val valueSize = NxTextSizes.settingValue
     val pillHeight = rowHeight * 0.84f
     val dismiss by rememberUpdatedState(onDismiss)
     val background = LocalNxColors.current.background

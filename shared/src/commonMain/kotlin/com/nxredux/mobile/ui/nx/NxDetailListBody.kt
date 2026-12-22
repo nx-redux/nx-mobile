@@ -107,7 +107,7 @@ fun NxDetailListBody(
                 if (gap > 0.dp) Spacer(Modifier.height(gap))
                 if (rowKind == NxRowKind.OPTIONS) {
                     NxOptionsList(
-                        rows, listSelected, onSelect, onOpen, rowHeight = listPitch, listText = label,
+                        rows, listSelected, onSelect, onOpen, rowHeight = listPitch,
                         modifier = Modifier.fillMaxWidth().height(optionsHeight), listState = listState,
                     )
                 } else {

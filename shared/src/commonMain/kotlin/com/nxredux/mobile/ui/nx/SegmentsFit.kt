@@ -23,7 +23,7 @@ internal fun rememberSegmentsFitLine(valueSize: TextUnit, lineWidth: Dp): (List<
     val density = LocalDensity.current
     val font = LocalNxFont.current
     return remember(valueSize, lineWidth, measurer, density, font) {
-        val style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize * 0.9f)
+        val style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize)
         val cache = HashMap<List<String>, Boolean>()
         val fits: (List<String>) -> Boolean = { choices ->
             cache.getOrPut(choices) {
@@ -37,7 +37,7 @@ internal fun rememberSegmentsFitLine(valueSize: TextUnit, lineWidth: Dp): (List<
 
 /**
  * Whether a segmented control of choices fits on the right of a touch row [rowWidth] wide, beside its name: the control's
- * natural width (each label at 0.9 × [valueSize] with its 10 dp sides, the track's 2 dp inset and 1 dp border) plus the
+ * natural width (each label at [valueSize] with its 10 dp sides, the track's 2 dp inset and 1 dp border) plus the
  * 12 dp gap, next to the name in full (bold, [labelSize]) with room for its info icon, and never leaving the text under
  * [SEGMENTS_TEXT_MIN_SHARE] of the row.
  */
@@ -47,9 +47,9 @@ internal fun rememberSegmentsFitRight(valueSize: TextUnit, labelSize: TextUnit, 
     val density = LocalDensity.current
     val font = LocalNxFont.current
     return remember(valueSize, labelSize, rowWidth, measurer, density, font) {
-        val style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize * 0.9f)
+        val style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize)
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = labelSize)
-        // The info icon beside the name: its disc (1.25 × the description, ~0.9 × the name) and its padding.
+        // The info icon beside the name: its disc (1.25 × the description, about the name's size) and its padding.
         val iconRoom = with(density) { (labelSize * 1.15f).toDp() } + 12.dp
         val cache = HashMap<Pair<String, List<String>>, Boolean>()
         val fits: (String, List<String>) -> Boolean = { name, choices ->

@@ -162,24 +162,23 @@ internal val TOUCH_ROW_AIR = 7.dp
 /** A touch row's gap to its neighbours, outside its plate (part of [TOUCH_ROW_AIR]). */
 private val TOUCH_ROW_GAP = 2.dp
 
-/** The touch rows' sizes for list rows [itemHeight] high and [rowWidth] wide, the description [descOfLabel] of the name. */
+/** The touch rows' sizes for list rows [itemHeight] high and [rowWidth] wide. */
 @Composable
-internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp, descOfLabel: Float): NxTouchRowSizes {
-    val listText = nxListLabel()
-    val label = nxOptionsLabelSize(listText)
-    val desc = label * descOfLabel
-    val descLine = desc * 1.25f
+internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp): NxTouchRowSizes {
+    val label = NxTextSizes.settingName
+    val desc = NxTextSizes.settingDescription
+    val descLine = NxTextSizes.settingDescriptionLine
     // The name, two description lines and [TOUCH_ROW_AIR] above and below them: the fades' and keep-in-view's measure.
     val labelLine = with(LocalDensity.current) { (label * 1.25f).toDp() }
     val descLineDp = with(LocalDensity.current) { descLine.toDp() }
     val row = labelLine + descLineDp * SETTING_DESC_LINES + TOUCH_ROW_AIR * 2
-    val value = nxOptionsValueSize(listText)
+    val value = NxTextSizes.settingValue
     // The segments' line under a segmented row's text: the track (2 dp inset, a choice's 5 dp padding, its text) and a gap.
-    val segments = with(LocalDensity.current) { (value * 0.9f).toDp() + (label * LABEL_LEADING).toDp() } + (2.dp + 5.dp) * 2 + 2.dp + SEGMENTS_GAP
+    val segments = with(LocalDensity.current) { value.toDp() + (label * LABEL_LEADING).toDp() } + (2.dp + 5.dp) * 2 + 2.dp + SEGMENTS_GAP
     val bare = with(LocalDensity.current) { (label * 1.25f).toDp() } + TOUCH_ROW_AIR * 2
     // The tallest control: a picker's value ("Value ›", its `›` at 1.2 and 6 dp tap room above and below) or a segmented
-    // track (a choice's 0.9 text, 5 dp padding, the 2 dp inset).
-    val controlMin = with(LocalDensity.current) { maxOf((value * 1.2f).toDp() + PickerTapRoom * 2, (value * 0.9f).toDp() + (2.dp + 5.dp) * 2) }
+    // track (a choice's text, 5 dp padding, the 2 dp inset).
+    val controlMin = with(LocalDensity.current) { maxOf((value * 1.2f).toDp() + PickerTapRoom * 2, value.toDp() + (2.dp + 5.dp) * 2) }
     val fitsRight = rememberSegmentsFitRight(value, label, rowWidth - NxOptionsInnerPad * 2)
     val fitsLine = rememberSegmentsFitLine(value, rowWidth - NxOptionsInnerPad * 2)
     // One instance while the measures hold: the list recomposes on every selection step, and a row handed a new
@@ -401,8 +400,7 @@ internal enum class NxSegmentsLook {
 /**
  * A segmented button: its choices in a track, the [selected] one on a pill that glides to a new choice; a tap picks
  * one ([onPick], null none), a long press is [onLongPress]. [id]: what the row is, so another row arriving in its
- * place shows its value at once, with no glide. [size]: a row's value size (its words a step under it), or in a modal
- * its words' own.
+ * place shows its value at once, with no glide. [size]: its words'.
  */
 @Composable
 internal fun NxSegments(
@@ -440,7 +438,7 @@ internal fun NxSegments(
                     label, color = if (lit) colors.listText else colors.hint, fontFamily = LocalNxFontWeights.current,
                     fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                else NxValueText(label, size * 0.9f, if (lit) colors.onAccent else colors.listText)
+                else NxValueText(label, size, if (lit) colors.onAccent else colors.listText)
             }
         }
     }

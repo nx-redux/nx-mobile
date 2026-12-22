@@ -119,7 +119,7 @@ fun NxScreenScaffold(
                         Box(Modifier.fillMaxWidth().height(slot).then(if (fade) Modifier.nxScrollFade(listState) else Modifier)) {
                             if (rowKind == NxRowKind.OPTIONS) {
                                 NxOptionsList(
-                                    rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight, listText = NxTextSizes.listLabel(bandPitch),
+                                    rows, selectedIndex, onSelect, onOpen, rowHeight = rowHeight,
                                     modifier = Modifier.fillMaxSize(), listState = listState, onLongPress = onLongPress,
                                 )
                             } else if (!showArt) {
@@ -226,7 +226,7 @@ internal fun NxRowsBlockPage(
         SettingsRowsBlock(block, title, Modifier.weight(1f), header) {
             if (rowKind == NxRowKind.OPTIONS) {
                 NxOptionsList(
-                    rows, selection(), onSelect, onOpen, rowHeight = pitch, listText = NxTextSizes.listLabel(pitch),
+                    rows, selection(), onSelect, onOpen, rowHeight = pitch,
                     modifier = Modifier.fillMaxWidth().height(nxOptionsFitHeight(rows, pitch)), listState = listState,
                     onLongPress = onLongPress,
                 )

@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.sp
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
  * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the modal and
- *   dialog texts, the in-game menu's message and info texts, the notices.
+ *   dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of an empty or waiting state**, each the size of the role it stands beside: an empty page's title and
@@ -34,7 +34,7 @@ object NxTextSizes {
     /**
      * One step smaller than the text it goes with: the secondary text. Of the list label it is a row's muted secondary
      * span, a detail line under a headline, an achievement's info lines and a rich row's title; of a rich title, its
-     * second line; of the save-slot label, its date; of the adjust strip's label, its value.
+     * second line; of the save-slot label, its date.
      */
     const val STEP = 0.8f
     /** A line box as a share of its text size (rich rows, the achievement page). */
@@ -82,6 +82,20 @@ object NxTextSizes {
     /** The in-game options page's info area and its line height. */
     val menuInfo: TextUnit = 13.sp
     val menuInfoLine: TextUnit = 17.sp
+
+    // --- A setting's row ---
+    //
+    // One setting: its name, its value or the control that changes it, and the text that explains it. The same three
+    // sizes wherever a setting is: the Settings and options pages, the in-game Options page and adjust strip, the game
+    // panel's Settings tab, the Layout popup.
+
+    /** A setting's name on its row. */
+    val settingName: TextUnit = 16.sp
+    /** A setting's value on its row, whatever draws it: the text, a picker's, a stepper's, a choice's word in a segmented control. */
+    val settingValue: TextUnit = 13.sp
+    /** The text that explains a setting: under its name, across the list, or a note beside the rows. */
+    val settingDescription: TextUnit = 13.sp
+    val settingDescriptionLine: TextUnit = 17.sp
 
     /** The in-game notices (toasts, the progress pill). */
     val notice: TextUnit = 15.sp

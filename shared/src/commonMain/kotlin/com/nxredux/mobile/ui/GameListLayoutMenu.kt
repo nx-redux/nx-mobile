@@ -52,6 +52,7 @@ import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxColors
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -108,8 +109,6 @@ private val PANEL_SHAPE = RoundedCornerShape(16.dp)
 private val PANEL_GAP = 12.dp
 private val CELLS_ROWS_GAP = 6.dp
 private val VALUE_ROW_HEIGHT = 28.dp
-private const val VALUE_TEXT = 12f
-private const val VALUE_LINE = 16f
 private val VALUE_ROW_SHAPE = RoundedCornerShape(50)
 private val VALUE_MIN_WIDTH = 88.dp
 private val ARROW_SIZE = 12.dp
@@ -201,8 +200,6 @@ private fun LayoutPanel(
 private fun LayoutValueRow(label: String, value: String, focused: Boolean, modifier: Modifier, onStep: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val textSize = VALUE_TEXT.sp
-    val lineHeight = VALUE_LINE.sp
     Row(
         modifier.fillMaxWidth().heightIn(min = VALUE_ROW_HEIGHT)
             .background(layoutRowPlate(colors, focused), VALUE_ROW_SHAPE)
@@ -210,14 +207,14 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = textSize,
-            lineHeight = lineHeight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingName,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             LayoutArrow(left = true, layoutArrowInk(colors, focused), "Previous value", ARROW_SIZE) { onStep(-1) }
             Text(
                 value, color = layoutValueInk(colors, focused), fontFamily = font, fontWeight = FontWeight.SemiBold,
-                fontSize = textSize, lineHeight = lineHeight, maxLines = 1, textAlign = TextAlign.Center,
+                fontSize = NxTextSizes.settingValue, maxLines = 1, textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = VALUE_MIN_WIDTH),
             )
             LayoutArrow(left = false, layoutArrowInk(colors, focused), "Next value", ARROW_SIZE) { onStep(1) }
