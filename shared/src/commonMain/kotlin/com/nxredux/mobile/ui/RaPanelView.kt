@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
@@ -166,7 +165,7 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(
-                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = NxTextSizes.selectionSynopsis(), fontWeight = FontWeight.Normal,
+                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = NxTextSizes.selectionSynopsis, fontWeight = FontWeight.Normal,
                 lineHeight = NxTextSizes.selectionSynopsisLine(), modifier = modifier,
             )
         }

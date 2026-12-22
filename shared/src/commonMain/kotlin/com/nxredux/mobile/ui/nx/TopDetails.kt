@@ -197,7 +197,7 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
         firstParagraph(synopsisOf(details.scraped))?.let(::breakAfterHyphens)?.let { synopsis ->
             // Its 5 lines whatever the screen's height (a half-folded screen's too): the details sit over it in the room above.
             Text(
-                synopsis, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionSynopsis(), lineHeight = NxTextSizes.selectionSynopsisLine(),
+                synopsis, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionSynopsis, lineHeight = NxTextSizes.selectionSynopsisLine(),
                 maxLines = TD_SYNOPSIS_LINES, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = TD_SYNOPSIS_GAP),
             )
         }

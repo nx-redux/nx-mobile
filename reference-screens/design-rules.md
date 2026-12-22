@@ -237,7 +237,7 @@ hairline ([LocalHomeRing]). Its caption shows every info row,
 one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
 game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
 the synopsis is its first paragraph in grey at the rows'
-size (13, as everywhere: `NxTextSizes.selectionSynopsis`), as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
+size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
 ([CaptionSynopsis], the page's Description on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
@@ -348,6 +348,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Game Switcher's lines, the Details panel's facts line, a tablet's top block, the top screen's lines. 12 only on a
   small screen, and only in a block that shares fixed room with the name ([nxSelectionBlockFacts]): Home's reason
   line, a game list Grid's second line, a centred caption's rows and the line over its name.
+- The selected game's description is one text role ([NxTextSizes.selectionSynopsis]), at the facts' size, 13 sp on a
+  1.35 line: the captions', the Details panel's, a tablet's top block's, the top screen's.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the

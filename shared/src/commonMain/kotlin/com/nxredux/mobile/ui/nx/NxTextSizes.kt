@@ -125,11 +125,11 @@ object NxTextSizes {
     fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 13.sp
     /**
      * The selected game's description, a paragraph read with its facts and at their size: the captions', the Details
-     * panel's, a tablet's top block's, the top screen's. [small]: the step of the facts it stands with.
+     * panel's, a tablet's top block's, the top screen's.
      */
-    fun selectionSynopsis(small: Boolean = false): TextUnit = selectionFacts(small)
+    val selectionSynopsis: TextUnit = selectionFacts()
     /** The description's line height at its [size], a little open for a paragraph. */
-    fun selectionSynopsisLine(size: TextUnit = selectionSynopsis()): TextUnit = size * 1.35f
+    fun selectionSynopsisLine(size: TextUnit = selectionSynopsis): TextUnit = size * 1.35f
 
     // --- Empty and waiting states ---
     //
