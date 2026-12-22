@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.sp
  * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the modal and
  *   dialog texts, the in-game menu's message and info texts, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
- *   [selectionNameDisplay]) and the facts that go with it ([selectionFacts]).
+ *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of an empty or waiting state**, each the size of the role it stands beside: an empty page's title and
  *   description ([emptyTitle], [emptyBody]), an empty box's ([emptyBoxTitle], [emptyBoxBody]) and the one line in
  *   place of content ([emptyNote], [emptyNotePanel]).
@@ -123,6 +123,13 @@ object NxTextSizes {
      * of fixed room with the name ([nxSelectionBlockFacts]).
      */
     fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 13.sp
+    /**
+     * The selected game's description, a paragraph read with its facts and at their size: the captions', the Details
+     * panel's, a tablet's top block's, the top screen's.
+     */
+    val selectionSynopsis: TextUnit = selectionFacts()
+    /** The description's line height at its [size], a little open for a paragraph. */
+    fun selectionSynopsisLine(size: TextUnit = selectionSynopsis): TextUnit = size * 1.35f
 
     // --- Empty and waiting states ---
     //

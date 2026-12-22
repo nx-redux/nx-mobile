@@ -1,5 +1,14 @@
 # TODO list
 
+## Selection description: one text role (chore/ui-text-synopsis): checks owed
+
+The selected game's description is one text role (`NxTextSizes.selectionSynopsis`), 13 sp as the facts beside it: the
+Details panel's (was 14), a tablet's top block's (15) and the top screen's (16) come down to the captions'. Seen on the
+Nova, and on a phone emulator set to a tablet's size.
+
+- [ ] Tablet, a long title over two lines: the description's one line (three on a tall one) and the figures under it
+      sit clear of the grid.
+
 ## Home's welcome card (fix/home-stat-card): checks owed
 
 With no recent games, the card in Continue's place shows its whole text in every Grid and Carousel card size; the

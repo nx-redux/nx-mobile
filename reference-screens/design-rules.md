@@ -348,6 +348,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Game Switcher's lines, the Details panel's facts line, a tablet's top block, the top screen's lines. 12 only on a
   small screen, and only in a block that shares fixed room with the name ([nxSelectionBlockFacts]): Home's reason
   line, a game list Grid's second line, a centred caption's rows and the line over its name.
+- The selected game's description is one text role ([NxTextSizes.selectionSynopsis]), at the facts' size, 13 sp on a
+  1.35 line: the captions', the Details panel's, a tablet's top block's, the top screen's.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the

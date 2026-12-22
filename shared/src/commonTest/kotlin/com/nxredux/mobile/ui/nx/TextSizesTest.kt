@@ -60,6 +60,11 @@ class TextSizesTest {
         assertEquals(12f, NxTextSizes.selectionFacts(small = true).value)
     }
 
+    @Test fun theDescriptionIsTheFactsSizeOnAnOpenLine() {
+        assertEquals(NxTextSizes.selectionFacts().value, NxTextSizes.selectionSynopsis.value)
+        assertEquals(17.55f, NxTextSizes.selectionSynopsisLine().value, 1e-4f)
+    }
+
     @Test fun emptyAndWaitingTextIsTheSizeOfTheRoleBesideIt() {
         assertEquals(NxTextSizes.headline(label).value, NxTextSizes.emptyTitle(label).value, 1e-4f)
         assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyBody(label).value, 1e-4f)

@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
@@ -72,10 +71,6 @@ private val PANEL_EDGE = SLIDE_PANEL_EDGE
 
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
 private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
-
-/** The synopsis' size and line height on the Details tab. */
-private val SYNOPSIS_SIZE = 14.sp
-private val SYNOPSIS_LINE_HEIGHT = 20.sp
 
 /**
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
@@ -170,8 +165,8 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(
-                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = SYNOPSIS_SIZE, fontWeight = FontWeight.Normal,
-                lineHeight = SYNOPSIS_LINE_HEIGHT, modifier = modifier,
+                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = NxTextSizes.selectionSynopsis, fontWeight = FontWeight.Normal,
+                lineHeight = NxTextSizes.selectionSynopsisLine(), modifier = modifier,
             )
         }
     }
