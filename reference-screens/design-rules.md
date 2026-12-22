@@ -353,7 +353,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
 - A setting's row has three text roles, the same wherever a setting is (Settings and options pages, the in-game Options
   page and adjust strip, the game panel's Settings tab, the Layout panel): its name 16 sp ([NxTextSizes.settingName]);
   its value 13 ([NxTextSizes.settingValue]), whatever draws it (the text, a picker's, a stepper's, a choice's word in a
-  segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]). In the
+  segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]);
+  the lines under a page's title are the page's, at the secondary size ([NxTextSizes.secondary]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".

@@ -228,8 +228,8 @@ fun SettingsWordBlock(
 
 /**
  * A tool's head in its word block (RetroAchievements, Cheats & Patches): [headline] bold in ink at a setup page's title
- * size ([SETUP_TITLE_SIZE], up to two lines), then [description] one line each in the hint grey at a row description's
- * size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
+ * size ([SETUP_TITLE_SIZE], up to two lines), then [description] one line each in the hint grey at the
+ * secondary size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
  */
 @Composable
 internal fun SettingsWordHead(headline: String?, description: List<String>, gap: Boolean = true) {

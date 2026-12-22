@@ -24,7 +24,6 @@ import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.pinned
 import kotlinx.coroutines.flow.StateFlow
 
 /**

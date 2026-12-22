@@ -126,12 +126,12 @@ fun nxSettingControl(choices: List<String>): NxSettingControl = when {
 internal const val SETTING_DESC_LINES = 2
 
 /**
- * The touch rows' sizes from a list row's pitch: the name, the description and its line, the value, a two-line row
- * ([row]: the fades' and keep-in-view's measure), a segmented row's extra line. [labelLineDp] and [descLineDp]: the
+ * The touch rows' heights: a two-line row ([row]: the fades' and keep-in-view's measure), a segmented row's extra line
+ * ([segments]). [labelLineDp] and [descLineDp]: the
  * name's and a description line's height.
  */
 internal class NxTouchRowSizes(
-    val label: TextUnit, val desc: TextUnit, val descLine: TextUnit, val value: TextUnit, val row: Dp, val segments: Dp,
+    val row: Dp, val segments: Dp,
     /** Whether a segmented row's choices fit on its right ([rememberSegmentsFitRight]); else they go under its text. */
     val segmentsRight: (String, List<String>) -> Boolean = { _, _ -> false },
     /** A list gap's measure (an options gap, a spacer): a bare row at least the list's pitch. */
@@ -166,11 +166,9 @@ private val TOUCH_ROW_GAP = 2.dp
 @Composable
 internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp): NxTouchRowSizes {
     val label = NxTextSizes.settingName
-    val desc = NxTextSizes.settingDescription
-    val descLine = NxTextSizes.settingDescriptionLine
     // The name, two description lines and [TOUCH_ROW_AIR] above and below them: the fades' and keep-in-view's measure.
     val labelLine = with(LocalDensity.current) { (label * 1.25f).toDp() }
-    val descLineDp = with(LocalDensity.current) { descLine.toDp() }
+    val descLineDp = with(LocalDensity.current) { NxTextSizes.settingDescriptionLine.toDp() }
     val row = labelLine + descLineDp * SETTING_DESC_LINES + TOUCH_ROW_AIR * 2
     val value = NxTextSizes.settingValue
     // The segments' line under a segmented row's text: the track (2 dp inset, a choice's 5 dp padding, its text) and a gap.
@@ -179,13 +177,13 @@ internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp): NxTouchRowSizes {
     // The tallest control: a picker's value ("Value ›", its `›` at 1.2 and 6 dp tap room above and below) or a segmented
     // track (a choice's text, 5 dp padding, the 2 dp inset).
     val controlMin = with(LocalDensity.current) { maxOf((value * 1.2f).toDp() + PickerTapRoom * 2, value.toDp() + (2.dp + 5.dp) * 2) }
-    val fitsRight = rememberSegmentsFitRight(value, label, rowWidth - NxOptionsInnerPad * 2)
-    val fitsLine = rememberSegmentsFitLine(value, rowWidth - NxOptionsInnerPad * 2)
+    val fitsRight = rememberSegmentsFitRight(rowWidth - NxOptionsInnerPad * 2)
+    val fitsLine = rememberSegmentsFitLine(rowWidth - NxOptionsInnerPad * 2)
     // One instance while the measures hold: the list recomposes on every selection step, and a row handed a new
     // instance each time could never be skipped.
-    return remember(label, desc, descLine, value, row, itemHeight, segments, fitsRight, bare, labelLine, descLineDp, fitsLine, controlMin) {
+    return remember(row, itemHeight, segments, fitsRight, bare, labelLine, descLineDp, fitsLine, controlMin) {
         NxTouchRowSizes(
-            label, desc, descLine, value, maxOf(row, itemHeight), segments, fitsRight,
+            maxOf(row, itemHeight), segments, fitsRight,
             maxOf(bare, itemHeight), labelLine, descLineDp, fitsLine, controlMin,
         )
     }
@@ -246,7 +244,7 @@ internal fun NxTouchRow(
     Column(
         Modifier.fillMaxWidth().padding(vertical = TOUCH_ROW_GAP)
             // The selected row's bounds, where the help note leaves it lit ([NxSettingInfoPopup]).
-            .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), sizes.desc) } else Modifier)
+            .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), NxTextSizes.settingDescription) } else Modifier)
             .clip(shape)
             .nxEditingPlate(colors, editing)
             .nxTapOrHold(onTap, onLongPress).padding(horizontal = NxOptionsInnerPad, vertical = TOUCH_ROW_AIR - TOUCH_ROW_GAP)
@@ -262,17 +260,17 @@ internal fun NxTouchRow(
                 Row(Modifier.height(sizes.labelLineDp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                        fontSize = sizes.label, lineHeight = sizes.label * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = NxTextSizes.settingName, lineHeight = NxTextSizes.settingName * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     // Cut off, or a fuller text behind it: the popup shows it. Only on the selected row, so a page of long
                     // descriptions isn't a column of icons.
-                    if (nxInfoIconShown(selected, truncated, moreInfo)) NxInfoIcon(sizes.desc, onInfo)
+                    if (nxInfoIconShown(selected, truncated, moreInfo)) NxInfoIcon(NxTextSizes.settingDescription, onInfo)
                 }
                 if (info.isNotBlank()) {
                     Text(
                         info, color = if (warning) colors.warning else colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
-                        fontSize = sizes.desc, lineHeight = sizes.descLine, maxLines = SETTING_DESC_LINES, overflow = TextOverflow.Ellipsis,
+                        fontSize = NxTextSizes.settingDescription, lineHeight = NxTextSizes.settingDescriptionLine, maxLines = SETTING_DESC_LINES, overflow = TextOverflow.Ellipsis,
                         onTextLayout = { r -> truncated = r.hasVisualOverflow || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) },
                     )
                 }
@@ -280,7 +278,7 @@ internal fun NxTouchRow(
             if (below == null) {
                 Spacer(Modifier.width(12.dp))
                 // An unusual A ([NxSettingRow.action]) on the focused row while a pad is in use: its glyph and word there.
-                if (selected && action != null && LocalFooterMode.current == FooterMode.HINTS) NxRowAction(action, sizes.value)
+                if (selected && action != null && LocalFooterMode.current == FooterMode.HINTS) NxRowAction(action, NxTextSizes.settingValue)
                 else control()
             }
         }
@@ -289,7 +287,7 @@ internal fun NxTouchRow(
             // In the Settings rows block, right-aligned under the label (the pane never widens for it); elsewhere at the text's start.
             Box(Modifier.fillMaxWidth(), contentAlignment = if (LocalSettingsBlock.current != null) Alignment.CenterEnd else Alignment.CenterStart) { below() }
             // The name's line leading above its text, matched under the control: the same room above the name and below it.
-            Spacer(Modifier.height(with(LocalDensity.current) { (sizes.label * LABEL_LEADING).toDp() }))
+            Spacer(Modifier.height(with(LocalDensity.current) { (NxTextSizes.settingName * LABEL_LEADING).toDp() }))
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,8 +71,8 @@ class InGameOptionsRowsTest {
     }
 
     @Test fun segmentsGoUnderTheTextOnlyOnAnEnabledRowTheyDontFitBeside() {
-        val narrow = NxTouchRowSizes(16.sp, 12.sp, 15.sp, 13.sp, row = 60.dp, segments = 30.dp, segmentsRight = { _, _ -> false })
-        val wide = NxTouchRowSizes(16.sp, 12.sp, 15.sp, 13.sp, row = 60.dp, segments = 30.dp, segmentsRight = { _, _ -> true })
+        val narrow = NxTouchRowSizes(row = 60.dp, segments = 30.dp, segmentsRight = { _, _ -> false })
+        val wide = NxTouchRowSizes(row = 60.dp, segments = 30.dp, segmentsRight = { _, _ -> true })
         val row = MenuRow.Option("Segments", "k", "Mid", choices = three, index = 1)
         assertTrue(narrow.segmentsBelow(row.asSettingRow()))
         assertFalse(wide.segmentsBelow(row.asSettingRow()))

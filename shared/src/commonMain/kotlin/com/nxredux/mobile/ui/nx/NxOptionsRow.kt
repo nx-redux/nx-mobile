@@ -91,7 +91,7 @@ fun nxOptionsSelection(colors: NxColors): NxOptionsSelection =
  */
 @Composable
 fun NxOptionsRow(
-    row: NxRow, selected: Boolean, rowHeight: Dp, labelSize: TextUnit, valueSize: TextUnit, innerPad: Dp,
+    row: NxRow, selected: Boolean, rowHeight: Dp, innerPad: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalNxColors.current
@@ -110,7 +110,7 @@ fun NxOptionsRow(
             ) {
                 Text(
                     row.label, color = when { selected -> selection.text; row.section -> colors.hint; else -> colors.listText },
-                    fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = labelSize, lineHeight = labelSize,
+                    fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingName, lineHeight = NxTextSizes.settingName,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(alpha),   // role: a disabled row
                 )
             }
@@ -121,7 +121,7 @@ fun NxOptionsRow(
                 ) {
                     Text(
                         value, color = if (selected) selection.barText else colors.listText,
-                        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize, lineHeight = valueSize,
+                        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingValue, lineHeight = NxTextSizes.settingValue,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(alpha),   // role: a disabled row
                     )
                 }
@@ -188,7 +188,7 @@ fun NxOptionsList(
                 if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(gapDp)); return@itemsIndexed }
                 val selected = i == selectedIndex
                 NxOptionsRow(
-                    row, selected, rowDp, NxTextSizes.settingName, NxTextSizes.settingValue, innerPad,
+                    row, selected, rowDp, innerPad,
                     Modifier.combinedClickable(
                         onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                         onLongClick = onLongPress?.let { lp -> { lp(i) } },

@@ -95,7 +95,7 @@ object NxTextSizes {
     val settingNameCompact: TextUnit = 13.sp
     /** A setting's value on its row, whatever draws it: the text, a picker's, a stepper's, a choice's word in a segmented control. */
     val settingValue: TextUnit = 13.sp
-    /** The text that explains a setting: under its name, across the list, or a note beside the rows. */
+    /** The text that explains a setting: under its name, across the list, or a note beside the rows; not the lines under a page's title ([secondary]). */
     val settingDescription: TextUnit = 13.sp
     val settingDescriptionLine: TextUnit = 17.sp
 

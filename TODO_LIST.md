@@ -665,7 +665,7 @@ the Settings list (a segment steps only after A, a switch flips on A); the Netpl
 pills; the Layout panel opens as before.
 
 - [ ] In game, Menu, Options and each page under it (Display, Controls, Shortcuts, Turbo, Button Mapping, Shaders and
-      its Parameters, a core category): descriptions are a step larger than before (0.9 of the name, as Settings) and
+      its Parameters, a core category): descriptions are 13 sp on a 17 line, as Settings', and
       still two lines at most; a switch, a segmented row, a "Value ›" picker row, a value-only row and a `›` submenu
       look as before; Reset Parameters and the Save Changes rows are still words on the accent pill.
 - [ ] Same pages by touch: a tap on a switch row flips it, on a picker row opens the picker, on a segmented row only
@@ -673,7 +673,7 @@ pills; the Layout panel opens as before.
       on a row whose description is cut off or has a longer text opens its help note; on any other row it acts as the tap.
 - [ ] Same pages with a pad: A, LEFT / RIGHT after A, the `<` `>` arrows round the control and the secondary plate while
       editing; the selection stays clear of the fades down a long page (a core's options) and back up.
-- [ ] Shortcuts with no controller connected: the intro text sits above the rows, in the larger description size, and
+- [ ] Shortcuts with no controller connected: the intro text sits above the rows, at the descriptions' size, and
       does not scroll with them. A dimmed segmented row (a locked Button Mapping key) shows its value as text on the right.
 - [ ] Shaders: the Shader row is a "preset ›" picker row and opens the shader picker; a preset in the picker has no `›`,
       a folder has one. 3D Resolution reads "… · 2x now" while a game runs above its setting.
