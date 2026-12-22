@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,8 +35,10 @@ import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NX_FONT_LINE
+import com.nxredux.mobile.ui.nx.NxSpinner
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
+import com.nxredux.mobile.ui.nx.nxSpinnerDiameter
 import com.nxredux.mobile.ui.nx.swallowTaps
 
 /** The cover's name gives way to its wheel logo over this long ([LaunchCoverLayer]). */
@@ -64,6 +64,7 @@ fun LaunchCoverLayer(cover: LaunchCover) {
         contentAlignment = Alignment.Center,
     ) {
         if (cover.returned) return@BoxWithConstraints
+        // The cover has no message of its own: its spinner is the loading overlay's, sized by that one's text.
         val label = nxListLabelSize()
         val roomH = maxHeight * 0.3f
         val wheelRoom = Modifier.sizeIn(maxWidth = maxWidth * 0.6f, maxHeight = roomH)
@@ -93,11 +94,9 @@ fun LaunchCoverLayer(cover: LaunchCover) {
                         .then(if (wheelShown) Modifier.clearAndSetSemantics { } else Modifier),
                 )
             }
-            Spacer(Modifier.height((label.value * 1.2f).dp))
-            CircularProgressIndicator(
-                Modifier.size((label.value * 1.2f).dp), color = colors.hint, trackColor = Color.Transparent,
-                strokeWidth = (label.value * 0.14f).dp,
-            )
+            // One spinner's height between them.
+            Spacer(Modifier.height(nxSpinnerDiameter(label, LocalDensity.current)))
+            NxSpinner(label)
         }
     }
 }
