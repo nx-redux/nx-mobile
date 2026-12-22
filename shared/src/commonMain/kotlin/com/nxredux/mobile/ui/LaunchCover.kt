@@ -26,14 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.NX_FONT_LINE
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.swallowTaps
@@ -62,7 +65,11 @@ fun LaunchCoverLayer(cover: LaunchCover) {
     ) {
         if (cover.returned) return@BoxWithConstraints
         val label = nxListLabelSize()
-        val wheelRoom = Modifier.sizeIn(maxWidth = maxWidth * 0.6f, maxHeight = maxHeight * 0.3f)
+        val roomH = maxHeight * 0.3f
+        val wheelRoom = Modifier.sizeIn(maxWidth = maxWidth * 0.6f, maxHeight = roomH)
+        val nameSize = NxTextSizes.selectionNameLarge(short = smallScreen())
+        // Whole lines only: a long name ends in an ellipsis rather than a line cut through by the room's edge.
+        val nameLines = with(LocalDensity.current) { (roomH / (nameSize.toDp() * NX_FONT_LINE)).toInt().coerceAtLeast(1) }
         var wheelShown by remember(cover.wheel) { mutableStateOf(false) }
         // 0: the name; 1: the wheel. Read where each is drawn, so the fade recomposes nothing.
         val wheelIn = remember(cover.wheel) { Animatable(0f) }
@@ -81,7 +88,7 @@ fun LaunchCoverLayer(cover: LaunchCover) {
                 // Kept under the wheel at no opacity: taking it away would resize the box and move the spinner again.
                 Text(
                     cover.name, color = colors.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                    fontSize = NxTextSizes.selectionNameLarge(short = smallScreen()), textAlign = TextAlign.Center,
+                    fontSize = nameSize, textAlign = TextAlign.Center, maxLines = nameLines, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = 1f - wheelIn.value }
                         .then(if (wheelShown) Modifier.clearAndSetSemantics { } else Modifier),
                 )
