@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +43,6 @@ data class ArtTint(val saturation: Float, val brightness: Float)
 private val FULL = ArtTint(1f, 1f)
 private const val ROW_GREY = 0.6f        // Row focus: another row's game art
 private const val ALL_GREY = 0.45f       // Greyscale: every unselected picture
-private const val ROW_FADE_MS = 150
 
 internal fun homeArtTint(mode: UnselectedArt, selected: Boolean, inFocusRow: Boolean): ArtTint = when {
     selected || mode == UnselectedArt.FULL_COLOUR -> FULL
@@ -65,8 +63,8 @@ internal fun Modifier.homeArt(tint: ArtTint, instant: Boolean): Modifier {
     LaunchedEffect(tint, instant) {
         if (instant) { sat.snapTo(tint.saturation); bright.snapTo(tint.brightness); return@LaunchedEffect }
         coroutineScope {
-            launch { sat.animateTo(tint.saturation, tween(ROW_FADE_MS)) }
-            launch { bright.animateTo(tint.brightness, tween(ROW_FADE_MS)) }
+            launch { sat.animateTo(tint.saturation, NxMotion.glide()) }
+            launch { bright.animateTo(tint.brightness, NxMotion.glide()) }
         }
     }
     return artLayer(sat, bright)
@@ -109,8 +107,8 @@ internal fun rememberArtFade(tint: ArtTint, instant: Boolean): ArtFade {
         if (instant) { sat.snapTo(tint.saturation); bright.snapTo(tint.brightness); rest = tint; return@LaunchedEffect }
         rest = null
         coroutineScope {
-            launch { sat.animateTo(tint.saturation, tween(ROW_FADE_MS)) }
-            launch { bright.animateTo(tint.brightness, tween(ROW_FADE_MS)) }
+            launch { sat.animateTo(tint.saturation, NxMotion.glide()) }
+            launch { bright.animateTo(tint.brightness, NxMotion.glide()) }
         }
         rest = tint
     }

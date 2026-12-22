@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
@@ -63,13 +61,6 @@ private val TAB_WORD_LIFT = 3.5.dp
 /** The line beside the tab words a list next to them centres its first row on, in dp from the tab row's top. */
 internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_LIFT
 
-/** The easing every main menu glide uses (CSS cubic-bezier(.2,.8,.2,1)). */
-internal val NxMenuEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-internal const val NX_MENU_GLIDE_MS = 240
-/** How long the content takes to follow the selection, in every layout. */
-internal const val NX_FOLLOW_MS = 300
-
-
 /**
  * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
  * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
@@ -103,7 +94,7 @@ fun MenuTabRow(
         // Focused, the capsule reaches [TAB_PLATE_X] past the word: the fade's margin grows by that, so it stays clear too.
         val margin = with(density) { NX_SCROLL_FADE.roundToPx() } + if (focused) inset else 0
         val to = tabScrollTarget(tx + inset, tw, scroll.value, view, scroll.maxValue, margin) ?: return@LaunchedEffect
-        scroll.animateScrollTo(to, tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing))
+        scroll.animateScrollTo(to, NxMotion.travel())
     }
     val gap = if (portrait) 14.dp else 20.dp
     val inset = nxPageInset().let { if (gutter == null) it else it.copy(start = gutter, end = gutter) }   // the first word on it, the row's end too
@@ -130,7 +121,7 @@ fun MenuTabRow(
                             i == selected -> colors.accent
                             else -> colors.inkDim
                         },
-                        tween(NX_MENU_GLIDE_MS, easing = NxMenuEasing),
+                        NxMotion.travel(),
                         label = "tabColor",
                     )
                     // Read while drawing, so the ease redraws the word without recomposing the row.

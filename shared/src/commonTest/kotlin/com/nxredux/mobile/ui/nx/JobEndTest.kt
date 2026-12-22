@@ -25,6 +25,6 @@ class JobEndTest {
     }
 
     @Test fun the_page_is_kept_for_the_bar_s_glide_and_a_moment_more() {
-        assertEquals(260, NX_JOB_END_MS)
+        assertEquals(280, NX_JOB_END_MS)
     }
 }

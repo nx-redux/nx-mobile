@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -360,7 +359,7 @@ internal fun NxSwitch(on: Boolean, onClick: (() -> Unit)?, lit: Boolean = false,
     val colors = LocalNxColors.current
     // 0 off, 1 on. It starts on its value, and again for another row in its place ([id]): only a flip glides.
     val at = remember(id) { Animatable(if (on) 1f else 0f) }
-    LaunchedEffect(at, on) { at.animateTo(if (on) 1f else 0f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing)) }
+    LaunchedEffect(at, on) { at.animateTo(if (on) 1f else 0f, NxMotion.quick()) }
     val offTrack = if (lit) colors.background.copy(alpha = 0.35f) else colors.main.copy(alpha = 0.22f)   // role: a switch's off track, lit and unlit
     val onTrack = colors.accent
     val offKnob = colors.main
@@ -481,7 +480,7 @@ internal fun NxSwatches(swatches: List<Int>, selected: Int, auto: Color, onLongP
                 val fill = if (argb == NX_SWATCH_AUTO) auto else Color(argb)
                 // The ring's strength, 0 to 1. It starts on its value, and again for another row in its place ([id]).
                 val ring = remember(id, argb) { Animatable(if (i == selected) 1f else 0f) }
-                LaunchedEffect(ring, i == selected) { ring.animateTo(if (i == selected) 1f else 0f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing)) }
+                LaunchedEffect(ring, i == selected) { ring.animateTo(if (i == selected) 1f else 0f, NxMotion.quick()) }
                 Box(
                     Modifier.size(d).clip(CircleShape)
                         // Over the disc, as a border draws: 2 dp wide, inside the swatch's edge.

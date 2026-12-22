@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
@@ -72,7 +71,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.ui.MINIMAL_LEAVE_MS
 import com.nxredux.mobile.ui.NavMotion
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -90,9 +88,6 @@ import kotlin.math.roundToInt
  * Minimal pages a folder morphs ([MinimalFlight]): its name flies into the list's title as the list's names rise in, and
  * B drops the title back into its row as the other names fade in.
  */
-
-/** The selected name's solid fill and grow, easing in or out as the list takes or gives up the selection. */
-private const val MINIMAL_LIT_MS = 340
 
 /** A jump of more than this many names (a wrap from the last to the first) snaps instead of gliding through them all. */
 internal const val MINIMAL_SNAP_STEPS = 8
@@ -125,11 +120,10 @@ private const val MINIMAL_THROW_S = .25f
 internal const val MINIMAL_MORPH_MS = 280
 internal val MinimalMorphEasing = CubicBezierEasing(.65f, 0f, .35f, 1f)
 private const val MINIMAL_RISE_DELAY_MS = 80
-private const val MINIMAL_RISE_MS = 220
 private const val MINIMAL_RISE_STAGGER_MS = 30
 private const val MINIMAL_RISE_STAGGERED = 8   // names past this many from the top rise with the last
 private const val MINIMAL_RISE_DP = 24f
-private const val MINIMAL_RISE_END = (MINIMAL_RISE_DELAY_MS + MINIMAL_RISE_STAGGER_MS * MINIMAL_RISE_STAGGERED + MINIMAL_RISE_MS).toFloat()
+private const val MINIMAL_RISE_END = (MINIMAL_RISE_DELAY_MS + MINIMAL_RISE_STAGGER_MS * MINIMAL_RISE_STAGGERED + NxMotion.TRAVEL).toFloat()
 
 /**
  * A Minimal name's size ([NxTextSizes.selectionNameLarge]) is the same on every screen: a larger screen shows more
@@ -275,7 +269,7 @@ internal fun MinimalScreen(
     val rise = remember { Animatable(if (page?.arriving(NavMotion.MINIMAL_FORWARD, "rise") == true) 0f else MINIMAL_RISE_END) }
     LaunchedEffect(rise) { if (rise.value < MINIMAL_RISE_END) rise.animateTo(MINIMAL_RISE_END, tween(MINIMAL_RISE_END.toInt(), easing = LinearEasing)) }
     val leave = remember { Animatable(1f) }
-    LaunchedEffect(leaving) { if (leaving) leave.animateTo(0f, tween(MINIMAL_LEAVE_MS.toInt())) else leave.snapTo(1f) }
+    LaunchedEffect(leaving) { if (leaving) leave.animateTo(0f, NxMotion.quick()) else leave.snapTo(1f) }
     val motion = remember {
         MinimalMotion(
             others = { leave.value * morph.value },
@@ -283,7 +277,7 @@ internal fun MinimalScreen(
             selection = { if (back != null && morph.value < 1f) 0f else 1f },
             rise = { k ->
                 val t = rise.value - MINIMAL_RISE_DELAY_MS - MINIMAL_RISE_STAGGER_MS * k.coerceIn(0, MINIMAL_RISE_STAGGERED)
-                EaseOutCubic.transform((t / MINIMAL_RISE_MS).coerceIn(0f, 1f))
+                NxMenuEasing.transform((t / NxMotion.TRAVEL).coerceIn(0f, 1f))
             },
             settled = { morph.value >= 1f && rise.value >= MINIMAL_RISE_END },
         )
@@ -412,7 +406,7 @@ private fun MinimalNames(
     val near = remember(count, at) { derivedStateOf { floor(at()).toInt().coerceIn(0, count - 1)..ceil(at()).toInt().coerceIn(0, count - 1) } }
     // Unlit, the solid fill and the grow ease out: the selection outlined in its place as the others.
     // Read where drawn, so the ease redraws the names without recomposing them.
-    val litness = animateFloatAsState(if (lit()) 1f else 0f, tween(MINIMAL_LIT_MS), label = "minimal-lit")
+    val litness = animateFloatAsState(if (lit()) 1f else 0f, NxMotion.follow(), label = "minimal-lit")
     val fill = { i: Int -> (1f - abs(i - at())).coerceIn(0f, 1f) * litness.value }
     // The selection solid in the accent (Appearance → Accent); the others outlined in the ink.
     val solid = minimalNameStyle(size)
@@ -471,7 +465,7 @@ private fun MinimalNames(
         Modifier.fillMaxSize()
             .axisSwipe(
                 vertical = true, key = pos, value = pos, live = dragPos, perDp = -1f / pitch,
-                lo = 0f, hi = (count - 1).toFloat(), give = .5f, ms = NX_FOLLOW_MS,
+                lo = 0f, hi = (count - 1).toFloat(), give = .5f,
                 target = { start, drag, velocity ->
                     val i = (start - (drag + velocity * MINIMAL_THROW_S) / pitch).roundToInt().coerceIn(0, count - 1)
                     i to i.toFloat()
@@ -558,7 +552,7 @@ private fun MinimalFollow(pos: Animatable<Float, AnimationVector1D>, selection: 
     LaunchedEffect(pos, sel) {
         // A wrap (or any far jump) snaps: gliding through every name between would race past hundreds of them.
         if (abs(sel - pos.targetValue) > MINIMAL_SNAP_STEPS) pos.snapTo(sel.toFloat())
-        else pos.easeUnlessSettling(sel.toFloat(), tween(NX_FOLLOW_MS, easing = NxMenuEasing))
+        else pos.easeUnlessSettling(sel.toFloat(), NxMotion.follow())
     }
 }
 

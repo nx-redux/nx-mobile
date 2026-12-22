@@ -9,7 +9,6 @@ import com.nxredux.mobile.ui.TOOL_APPS_GAP
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.placeLabel
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -228,7 +227,7 @@ internal fun UnitGridViewport(
     LaunchedEffect(focusRow, u, gridRows, scroll) {
         val row = focusRow ?: return@LaunchedEffect
         val to = homeGridScroll(row, gridRows, u, g)
-        if (to != scroll.value) scroll.animateTo(to, tween(NX_FOLLOW_MS, easing = NxMenuEasing))
+        if (to != scroll.value) scroll.animateTo(to, NxMotion.follow())
     }
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()

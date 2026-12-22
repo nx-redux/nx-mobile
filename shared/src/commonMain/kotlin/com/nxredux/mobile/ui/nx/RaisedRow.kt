@@ -78,7 +78,7 @@ internal fun raisedPlace(g: RaisedGeometry, d: Float): Triple<Float, Float, Floa
 
 /**
  * A narrow box's Carousel on two screens (no caption, [captionHidden]; [raisedRowShown]): the selection lifted out
- * large above a strip of the others ([raisedGeometry], [raisedPlace]). It slides with the selection ([NX_FOLLOW_MS],
+ * large above a strip of the others ([raisedGeometry], [raisedPlace]). It slides with the selection ([NxMotion.FOLLOW],
  * [NxMenuEasing]) and follows a finger dragged across it; a tap on a strip item selects it, a tap on the lifted one opens it, a long press calls
  * [onLongPress]. [item] draws item i in the lifted item's box (scaled for the strip); `lit` is whether it is the
  * selection, `distance` its steps from the shown position (read at draw time).
@@ -93,7 +93,7 @@ internal fun RaisedRow(
 ) {
     if (count <= 0 || g.bigW <= 1f || g.bigH <= 1f) return
     val pos = rememberRowPosition(selectedIndex, count, *keys)
-    FollowSelection(pos, selectedIndex, count, NX_FOLLOW_MS)
+    FollowSelection(pos, selectedIndex, count)
     // While a finger drags the row: the position it shows (NaN otherwise, the animated one).
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
@@ -108,7 +108,7 @@ internal fun RaisedRow(
     Box(
         Modifier.fillMaxSize().horizontalSwipe(
             key = pos, value = pos, live = dragPos, perDp = -1f / g.pitch.coerceAtLeast(1f),
-            lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = NX_FOLLOW_MS,
+            lo = 0f, hi = (count - 1).toFloat(), give = 0.5f,
             target = { start, drag, velocity ->
                 val i = (start - (drag + velocity * SWIPE_FLING_S) / pitch.coerceAtLeast(1f)).roundToInt().coerceIn(0, count - 1)
                 i to i.toFloat()

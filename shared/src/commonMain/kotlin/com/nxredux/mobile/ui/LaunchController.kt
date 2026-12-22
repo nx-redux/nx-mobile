@@ -22,6 +22,7 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.ListSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -381,7 +382,7 @@ internal fun goneText(fileName: String): String = "Could not find $fileName. If 
  * A Minimal page's folder open: the other names fade out over [MINIMAL_LEAVE_MS] and its list opens then; the opening
  * clears this long after. A game or a tool opens at once instead.
  */
-internal const val MINIMAL_LEAVE_MS = 120L
+internal const val MINIMAL_LEAVE_MS = NxMotion.QUICK.toLong()
 
 /**
  * A Minimal page's folder being opened ([AppState.minimalOpening]): the page it is on ([page]: a tab's [MenuCategory], a

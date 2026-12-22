@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,13 +73,8 @@ fun nxNotificationInsetSides(placement: NxNotificationPlacement): WindowInsetsSi
 fun nxNotificationPlacement(overlayPadShown: Boolean, onPicture: Boolean = false): NxNotificationPlacement =
     if (overlayPadShown || onPicture) NxNotificationPlacement.TOP_CENTRE else NxNotificationPlacement.CORNERS
 
-internal const val NX_TOAST_FADE_IN_MS = 160
-internal const val NX_TOAST_GROW_MS = 200
-internal const val NX_TOAST_FADE_OUT_MS = 120
-internal const val NX_TOAST_SHRINK_MS = 160
-
-private val toastEnter = fadeIn(tween(NX_TOAST_FADE_IN_MS, easing = NxMenuEasing)) + expandVertically(tween(NX_TOAST_GROW_MS, easing = NxMenuEasing))
-private val toastExit = fadeOut(tween(NX_TOAST_FADE_OUT_MS, easing = NxMenuEasing)) + shrinkVertically(tween(NX_TOAST_SHRINK_MS, easing = NxMenuEasing))
+private val toastEnter = fadeIn(NxMotion.settle()) + expandVertically(NxMotion.settle())
+private val toastExit = fadeOut(NxMotion.quick()) + shrinkVertically(NxMotion.settle())
 /** An unlock's badge starts this much smaller and springs to its size: the one toast that was earned. */
 private const val BADGE_POP_FROM = 0.8f
 private val badgePop = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,8 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-
-internal const val NX_OVERLAY_EXIT_MS = 120
 
 /** True inside an overlay its host has closed, while it fades out ([NxOverlayExit]): it must hold nothing (the pad's focus) meanwhile. */
 val LocalOverlayLeaving = compositionLocalOf { false }
@@ -34,7 +31,7 @@ fun <T : Any> NxOverlayExit(value: T?, content: @Composable (T) -> Unit) {
     val alpha = remember { Animatable(1f) }
     LaunchedEffect(value) {
         if (value != null) { kept = value; alpha.snapTo(1f) }
-        else if (kept != null) { alpha.animateTo(0f, tween(NX_OVERLAY_EXIT_MS, easing = NxMenuEasing)); kept = null }
+        else if (kept != null) { alpha.animateTo(0f, NxMotion.quick()); kept = null }
     }
     val (shown, leaving) = overlayShown(value, kept) ?: return
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = if (leaving) alpha.value else 1f }) {

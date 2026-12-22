@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NX_FONT_LINE
@@ -40,9 +39,6 @@ import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxSpinnerDiameter
 import com.nxredux.mobile.ui.nx.swallowTaps
-
-/** The cover's name gives way to its wheel logo over this long ([LaunchCoverLayer]). */
-private const val WHEEL_FADE_MS = 150
 
 /**
  * The cover over the menu while a phone shortcut's game starts ([AppState.launchCover]): the shortcut's [name], or its
@@ -75,7 +71,7 @@ fun LaunchCoverLayer(cover: LaunchCover) {
         // 0: the name; 1: the wheel. Read where each is drawn, so the fade recomposes nothing.
         val wheelIn = remember(cover.wheel) { Animatable(0f) }
         LaunchedEffect(wheelIn, wheelShown) {
-            if (wheelShown) wheelIn.animateTo(1f, tween(WHEEL_FADE_MS, easing = LinearEasing)) else wheelIn.snapTo(0f)
+            if (wheelShown) wheelIn.animateTo(1f, NxMotion.fade()) else wheelIn.snapTo(0f)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(wheelRoom, contentAlignment = Alignment.Center) {

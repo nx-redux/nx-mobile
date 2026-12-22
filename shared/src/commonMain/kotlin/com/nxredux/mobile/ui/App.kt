@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.backdropPictureDelayMs
 import com.nxredux.mobile.ui.nx.TabletGameFacts
 import com.nxredux.mobile.ui.nx.LocalDualMenu
@@ -59,7 +60,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -493,12 +493,8 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
  * out, then Home's fade in ([NavMotion.SETUP_DONE]).
  */
 private const val NX_PAGE_SLIDE_MS = 250
-private const val NOTICE_IN_MS = 160
-private const val NOTICE_OUT_MS = 120
 private val NOTICE_RISE = 8.dp
-/** Setup's last page fading away, then Home fading in as it rises into place. */
-private const val SETUP_DONE_OUT_MS = 160
-private const val SETUP_DONE_IN_MS = 300
+/** How far Home rises into place as it fades in, once setup's last page has faded away. */
 private val SETUP_DONE_RISE = 8.dp
 
 private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform {
@@ -510,9 +506,9 @@ private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform 
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
         // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
         NavMotion.SETUP_DONE ->
-            (fadeIn(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) +
-                slideInVertically(tween(SETUP_DONE_IN_MS, delayMillis = SETUP_DONE_OUT_MS, easing = NxMenuEasing)) { setupRise }) togetherWith
-                fadeOut(tween(SETUP_DONE_OUT_MS, easing = LinearEasing))
+            (fadeIn(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) +
+                slideInVertically(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) { setupRise }) togetherWith
+                fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
@@ -736,9 +732,9 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
     val risePx = with(LocalDensity.current) { NOTICE_RISE.roundToPx() }
     AnimatedVisibility(
         notice != null, modifier = Modifier.align(Alignment.TopCenter),
-        enter = fadeIn(tween(NOTICE_IN_MS, easing = NxMenuEasing)) +
-            slideInVertically(tween(NOTICE_IN_MS, easing = NxMenuEasing)) { -risePx },
-        exit = fadeOut(tween(NOTICE_OUT_MS, easing = NxMenuEasing)),
+        enter = fadeIn(NxMotion.settle()) +
+            slideInVertically(NxMotion.settle()) { -risePx },
+        exit = fadeOut(NxMotion.quick()),
     ) {
         Text(
             noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,

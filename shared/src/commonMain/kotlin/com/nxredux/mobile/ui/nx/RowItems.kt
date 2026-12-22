@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
@@ -27,13 +26,13 @@ internal fun selectionNow(selectedIndex: () -> Int, count: Int): Int =
     Snapshot.withoutReadObservation { selectedIndex() }.coerceIn(0, maxOf(0, count - 1))
 
 /**
- * Eases [pos] to the selection ([ms], [NxMenuEasing]) whenever it changes; a swipe's release already settling there
+ * Eases [pos] to the selection ([NxMotion.FOLLOW]) whenever it changes; a swipe's release already settling there
  * keeps its spring ([easeUnlessSettling]). Its own scope: only this recomposes on a selection step.
  */
 @Composable
-internal fun FollowSelection(pos: Animatable<Float, AnimationVector1D>, selectedIndex: () -> Int, count: Int, ms: Int) {
+internal fun FollowSelection(pos: Animatable<Float, AnimationVector1D>, selectedIndex: () -> Int, count: Int) {
     val sel = selectedIndex().coerceIn(0, maxOf(0, count - 1))
-    LaunchedEffect(pos, sel) { pos.easeUnlessSettling(sel.toFloat(), tween(ms, easing = NxMenuEasing)) }
+    LaunchedEffect(pos, sel) { pos.easeUnlessSettling(sel.toFloat(), NxMotion.follow()) }
 }
 
 /** The position a row or stack shows: the finger's while it drags ([dragPos] not NaN), else the animated [pos]. */
@@ -88,12 +87,12 @@ internal class CaptionGlide {
 
 /**
  * The caption's glide in [glide]: starts at [drawn] (a new [glide], with a new list or screen, snaps) and animates to
- * each new [drawn] over [ms] ([NxMenuEasing]), with the row's slide.
+ * each new [drawn] with the row's slide ([NxMotion.FOLLOW]).
  */
 @Composable
-internal fun GlideCaptionHeight(glide: CaptionGlide, drawn: Float, ms: Int) {
+internal fun GlideCaptionHeight(glide: CaptionGlide, drawn: Float) {
     val capH = remember(glide) { Animatable(drawn).also { glide.anim = it } }
-    LaunchedEffect(capH, drawn) { capH.animateTo(drawn, tween(ms, easing = NxMenuEasing)) }
+    LaunchedEffect(capH, drawn) { capH.animateTo(drawn, NxMotion.follow()) }
 }
 
 /**

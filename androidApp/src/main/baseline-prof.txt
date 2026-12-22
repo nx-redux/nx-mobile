@@ -46209,7 +46209,7 @@ HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->access$MenuTabRow_o9s3Kzo$lambda$5(L
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->access$getTAB_PLATE_X$p()F
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->getMENU_FRAMED_ROW_HEIGHT()F
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->getMENU_TAB_ROW_HEIGHT()F
-HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->getNxMenuEasing()Landroidx/compose/animation/core/CubicBezierEasing;
+HSPLcom/nxredux/mobile/ui/nx/NxMotionKt;->getNxMenuEasing()Landroidx/compose/animation/core/CubicBezierEasing;
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->nxScrollEdgeFade$lambda$0(Landroidx/compose/ui/graphics/GraphicsLayerScope;)Lkotlin/Unit;
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->nxScrollEdgeFade$lambda$1(Landroidx/compose/foundation/ScrollState;Landroidx/compose/ui/graphics/drawscope/ContentDrawScope;)Lkotlin/Unit;
 HSPLcom/nxredux/mobile/ui/nx/MenuTabRowKt;->nxScrollEdgeFade(Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/ScrollState;)Landroidx/compose/ui/Modifier;

@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -55,9 +53,6 @@ private const val PANEL_SHARE_LANDSCAPE = 0.45f
 /** Room for a tab row's two words, a count and the shoulder glyphs after them. */
 private const val PANEL_MIN_DP = 360f
 private const val PANEL_MAX_SHARE = 0.8f
-private const val SLIDE_IN_MS = 220
-/** Leaving is the system's answer to a close: quicker than the arrival. */
-private const val SLIDE_OUT_MS = 160
 
 /** Shared inset and typography tokens for right-edge [SlidePanel] drawers (Context Menu, Details, Game Settings, Netplay). */
 internal val SLIDE_PANEL_GUTTER = 24.dp
@@ -87,7 +82,7 @@ fun SlidePanel(
     // The modals' scrim over the list behind; a tap on it closes the panel, as on a modal.
     AnimatedVisibility(
         visible, modifier = Modifier.fillMaxSize(),
-        enter = fadeIn(tween(NX_OVERLAY_SCRIM_MS, easing = LinearEasing)), exit = fadeOut(tween(SLIDE_OUT_MS, easing = LinearEasing)),
+        enter = fadeIn(NxMotion.fade()), exit = fadeOut(NxMotion.fade()),
     ) {
         Box(
             Modifier.fillMaxSize().background(LocalNxColors.current.scrimModal)
@@ -103,8 +98,8 @@ fun SlidePanel(
         // The panel alone slides, by its own width: it is on screen from the first frame.
         AnimatedVisibility(
             visible, modifier = Modifier.align(Alignment.TopEnd),
-            enter = slideInHorizontally(tween(SLIDE_IN_MS, easing = NxMenuEasing)) { it },
-            exit = slideOutHorizontally(tween(SLIDE_OUT_MS, easing = NxMenuEasing)) { it },
+            enter = slideInHorizontally(NxMotion.travel()) { it },
+            exit = slideOutHorizontally(NxMotion.settle()) { it },
         ) {
             Column(
                 Modifier.width(width).fillMaxHeight()
