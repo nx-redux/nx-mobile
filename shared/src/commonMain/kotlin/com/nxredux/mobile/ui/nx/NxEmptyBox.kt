@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 /**
@@ -30,7 +29,7 @@ import androidx.compose.ui.unit.dp
  * nothing yet (Change art's, a game panel tab's).
  */
 @Composable
-internal fun NxEmptyBox(modifier: Modifier = Modifier, minHeight: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun NxEmptyBox(modifier: Modifier, minHeight: Dp, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalNxColors.current
     val shape = RoundedCornerShape(NX_CARD_CORNER.dp)
     Column(
@@ -42,23 +41,26 @@ internal fun NxEmptyBox(modifier: Modifier = Modifier, minHeight: Dp = 0.dp, con
 
 /**
  * [NxEmptyBox] saying why there is nothing: [title], [body] under it, and [hints] as its ways out (touch only: buttons,
- * as an empty page's, [NxEmptyState]; none: no row of them).
+ * as an empty page's, [NxEmptyState]; none: no row of them). [wait]: the rows or tiles are still coming, so the spinner
+ * sits over the title; an empty box never has it.
  */
 @Composable
 internal fun NxEmptyBoxMessage(
-    title: String, body: String, modifier: Modifier = Modifier, minHeight: Dp = 0.dp,
-    titleSize: TextUnit = nxModalText(), bodySize: TextUnit = nxModalSmall(),
+    title: String, body: String, modifier: Modifier = Modifier, minHeight: Dp = 0.dp, wait: Boolean = false,
     hints: List<Hint> = emptyList(), onHint: (NxButton) -> Unit = {},
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
+    val titleSize = NxTextSizes.emptyBoxTitle
+    val bodySize = NxTextSizes.emptyBoxBody
     NxEmptyBox(modifier, minHeight) {
+        if (wait) NxSpinnerAbove(titleSize)
         Text(title, color = colors.listText, fontFamily = font, fontSize = titleSize, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (body.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
                 body, Modifier.widthIn(max = 420.dp), color = colors.hint, fontFamily = font, fontSize = bodySize,
-                textAlign = TextAlign.Center, lineHeight = bodySize * 1.35f,
+                textAlign = TextAlign.Center, lineHeight = NxTextSizes.line(bodySize),
             )
         }
         if (hints.isNotEmpty()) {

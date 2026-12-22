@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -561,22 +559,15 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
 }
 
 /**
- * A tab with no rows: its [text] in the empty box ([NxEmptyBox]) filling the tab, the first line its title and the rest
- * under it (how to get some); [loading]: the rows are still coming, a spinner over the title.
+ * A tab with no rows: its [text] in the empty box ([NxEmptyBoxMessage]) filling the tab, the first line its title and
+ * the rest under it (how to get some); [loading]: the rows are still coming, the box a waiting one.
  */
 @Composable
 private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
-    val modifier = Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight()
-    if (!loading) {
-        NxEmptyBoxMessage(text.substringBefore('\n'), text.substringAfter('\n', ""), modifier, titleSize = GP_LABEL_SIZE, bodySize = GP_SMALL_SIZE)
-        return
-    }
-    val colors = LocalNxColors.current
-    NxEmptyBox(modifier) {
-        CircularProgressIndicator(Modifier.size(22.dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = 2.5.dp)
-        Spacer(Modifier.height(12.dp))
-        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-    }
+    NxEmptyBoxMessage(
+        text.substringBefore('\n'), text.substringAfter('\n', ""),
+        Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight(), wait = loading,
+    )
 }
 
 @Composable

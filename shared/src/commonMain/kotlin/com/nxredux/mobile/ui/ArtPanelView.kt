@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -72,8 +71,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtSlot
-import com.nxredux.mobile.ui.nx.NxEmptyBox
 import com.nxredux.mobile.ui.nx.NxEmptyBoxMessage
+import com.nxredux.mobile.ui.nx.NxSpinner
 import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
 import com.nxredux.mobile.settings.BackdropArt
@@ -321,29 +320,17 @@ private fun artKindName(tab: ArtTab): String {
 /** The kinds named by their shape, which read as art kinds only with "art" after them. */
 private val ART_WORD_KINDS = setOf(ArtSlot.SQUARE, ArtSlot.LANDSCAPE, ArtSlot.PORTRAIT, ArtSlot.HERO)
 
-/** A tab with nothing yet while the art is fetched or the sources asked: a spinner in the accent and what is looked for. */
+/** A tab with nothing yet while the art is fetched or the sources asked: the waiting box ([NxEmptyBoxMessage]) saying what is looked for. */
 @Composable
 private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    val body = nxModalSmall()
-    val title = nxModalText()
-    NxEmptyBox(minHeight = fill) {
-        CircularProgressIndicator(
-            Modifier.size((title.value * 1.4f).dp), color = colors.accent, trackColor = colors.inkEdge, strokeWidth = (title.value * 0.13f).dp,
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            if (p.phase == ArtPanelPhase.FETCHING) "Fetching ${artKindName(tab)}…" else "Searching for ${artKindName(tab)}…",
-            color = colors.listText, fontFamily = font, fontSize = title, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text("Pictures show here as each source answers.", color = colors.hint, fontFamily = font, fontSize = body, textAlign = TextAlign.Center)
-    }
+    NxEmptyBoxMessage(
+        if (p.phase == ArtPanelPhase.FETCHING) "Fetching ${artKindName(tab)}…" else "Searching for ${artKindName(tab)}…",
+        "Pictures show here as each source answers.", minHeight = fill, wait = true,
+    )
 }
 
 /**
- * After the found ones while a source still answers: a dashed empty tile with an accent spinner and "Looking…" where
+ * After the found ones while a source still answers: a dashed empty tile with the spinner and "Looking…" where
  * the next one lands. Never focused (the d-pad moves over the found ones only), fading out once the search ends.
  */
 @Composable
@@ -351,7 +338,7 @@ private fun LookingTile(aspect: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
     val corner = with(LocalDensity.current) { NX_TILE_RADIUS.toPx() }
     val edge = colors.inkEdge
-    val title = nxModalText()
+    val caption = nxModalSmall()
     Column(modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(aspect).nxTileGround(colors.pictureGround).drawBehind {
@@ -363,13 +350,11 @@ private fun LookingTile(aspect: Float, modifier: Modifier) {
             },
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(
-                Modifier.size((title.value * 1.2f).dp), color = colors.accent, trackColor = edge, strokeWidth = (title.value * 0.12f).dp,
-            )
+            NxSpinner(caption)
         }
         Text(
             "Looking…", Modifier.fillMaxWidth().padding(top = 4.dp), color = colors.inkDim, fontFamily = LocalNxFont.current,
-            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            fontSize = caption, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }
