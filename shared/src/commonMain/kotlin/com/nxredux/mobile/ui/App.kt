@@ -506,8 +506,8 @@ private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform 
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
         // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
         NavMotion.SETUP_DONE ->
-            (fadeIn(tween(NxMotion.FOLLOW, delayMillis = NxMotion.GLIDE, easing = NxMenuEasing)) +
-                slideInVertically(tween(NxMotion.FOLLOW, delayMillis = NxMotion.GLIDE, easing = NxMenuEasing)) { setupRise }) togetherWith
+            (fadeIn(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) +
+                slideInVertically(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) { setupRise }) togetherWith
                 fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None

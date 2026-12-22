@@ -132,7 +132,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
     val n = kept[0] ?: return
     val close by rememberUpdatedState(onClose)   // the tap gesture starts once: it closes through the handler now on screen
     AnimatedVisibility(shown, enter = fadeIn(NxMotion.fade()), exit = fadeOut(NxMotion.quick())) {
-        val rise by transition.animateDp({ if (targetState == EnterExitState.Visible) NxMotion.settle() else NxMotion.quick() }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
+        val rise by transition.animateDp({ if (targetState == EnterExitState.Visible) NxMotion.glide() else NxMotion.quick() }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
         val colors = LocalNxColors.current
         val density = LocalDensity.current
         val steps = rememberStepScroll(n.scrollSeq, n.scrollDir)

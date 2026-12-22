@@ -35,7 +35,8 @@ internal fun overlayEnters(live: Int, sinceLeftMs: Long?): Boolean =
 internal class NxOverlayEnter(val scrim: Animatable<Float, *>, val panel: Animatable<Float, *>)
 
 /**
- * The enter of a scrim and its panel: the scrim fades in, the panel fades and grows from [NX_OVERLAY_SCALE_FROM]. The exit is its host's ([NxOverlayExit]).
+ * The enter of a scrim and its panel: the scrim fades in, the panel fades and grows from [NX_OVERLAY_SCALE_FROM].
+ * The exit is its host's ([NxOverlayExit]).
  */
 @Composable
 internal fun rememberOverlayEnter(): NxOverlayEnter {

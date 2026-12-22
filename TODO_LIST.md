@@ -105,6 +105,18 @@ genres. The rest is unit-tested for its numbers only.
       stays grey.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
+## Motion: one set of timings (chore/ui-motion): checks owed
+
+Every menu animation takes its time and easing from `NxMotion` (quick 120, glide 150, settle 180, travel 220, follow
+300, a linear fade 150). No time moved by more than 40 ms. Tried by hand on the Nova; a phone emulator walked Home,
+Games, Consoles, the Netplay and Details drawers and the Game Switcher.
+
+- [ ] In-game toasts and the progress pill: they open and close with no jump of the ones under them.
+- [ ] Widgets page: Edit's controls and veil coming and going, a widget gliding to a new cell, a resize settling.
+- [ ] Setup's last page giving way to Home.
+- [ ] Android's Remove animations on: no animation runs, nothing is stuck half way.
+- [ ] A 60 Hz and a 120 Hz screen: held D-pad steps in a list, a Carousel and Minimal keep up.
+
 ## Bars: one bar in the accent, one section title (chore/ui-progress-bar): checks owed
 
 Every bar is `NxBar`: the accent over the ink at 22%, round ends, 4 tall (the game panel's volume 14). The

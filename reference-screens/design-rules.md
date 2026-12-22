@@ -154,10 +154,26 @@ The rules are in three layers, each adding to the one above:
   ([NxColors.barTrack]), both with round ends. 4 tall where it is only read ([NX_BAR]): a progress page's (70% of the
   width), the top screen's achievements, the RetroAchievements profile's games in progress. 14 for the game panel's
   volume, which a finger sets. A little shows as a dot, never a sliver; nothing done draws the track alone.
-- A progress page's bar glides to each report (200 ms, linear); the volume follows the finger; the others do not move.
+- A progress page's bar glides to each report (220 ms, linear); the volume follows the finger; the others do not move.
 - One section title over a group of rows ([NxSectionTitle]): 11 sp capitals, 1 sp apart, semibold, the ink at 30% (36%
   on a slide panel), 8 over its first row ([NX_SECTION_GAP]). Settings' groups and the RetroAchievements profile's
   Recent unlocks and In progress. Never in the accent.
+
+**Motion.**
+- One easing ([NxMenuEasing], cubic-bezier 0.2, 0.8, 0.2, 1) and one set of timings ([NxMotion]), each named by what
+  moves; no site writes its own:
+  - **quick, 120:** a small control changing (a switch, a segment, a swatch's ring, a press going down) and anything small
+    leaving (a modal, a notice, the help note, a Minimal page's other names);
+  - **glide, 150:** the selection's pill, a tile's colour as it is selected, a press let go, the help note rising in;
+  - **settle, 180:** a modal's panel, a notice arriving, a box changing size, a drawer or the keyboard
+    leaving (quicker than it came);
+  - **travel, 220:** a drawer or the keyboard arriving, the tab row and its words' colour, a widget to its new cell, an empty page's parts and
+    a Minimal list's names rising in, a progress bar to its new share (linear);
+  - **follow, 300:** the content following the selection in every layout, Minimal's lit name, Home after setup;
+  - **fade, 150, linear:** a scrim or a picture coming or going in place.
+- Set apart: the page slide (250, ease-out cubic, NextUI's), a Minimal folder's morph (280), the Backdrop's crossfade
+  (600), the wrong PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another (an
+  empty page's, a Minimal list's names). A drag's release uses a spring.
 
 ## 1.2 Every main menu tab (and the Games tab)
 

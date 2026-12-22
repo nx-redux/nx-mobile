@@ -61,8 +61,6 @@ private val TAB_WORD_LIFT = 3.5.dp
 /** The line beside the tab words a list next to them centres its first row on, in dp from the tab row's top. */
 internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_LIFT
 
-
-
 /**
  * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
  * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
