@@ -60,6 +60,27 @@ class TextSizesTest {
         assertEquals(12f, NxTextSizes.selectionFacts(small = true).value)
     }
 
+    @Test fun emptyAndWaitingTextIsTheSizeOfTheRoleBesideIt() {
+        assertEquals(NxTextSizes.headline(label).value, NxTextSizes.emptyTitle(label).value, 1e-4f)
+        assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyBody(label).value, 1e-4f)
+        assertEquals(16f, NxTextSizes.emptyBoxTitle.value)
+        assertEquals(12f, NxTextSizes.emptyBoxBody.value)
+        assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyNote(label).value, 1e-4f)
+        assertEquals(12f, NxTextSizes.emptyNotePanel.value)
+        // On the list's own label: a 23.17 sp title over 16.12 sp words.
+        assertEquals(23.17f, NxTextSizes.emptyTitle(nxListLabelSize()).value, 0.01f)
+        assertEquals(16.12f, NxTextSizes.emptyBody(nxListLabelSize()).value, 0.01f)
+    }
+
+    @Test fun aNotesPlaceAloneGivesItsSize() {
+        assertEquals(NxTextSizes.emptyNote(nxListLabelSize()), nxNoteSize(NxNotePlace.PAGE))
+        assertEquals(12f, nxNoteSize(NxNotePlace.PANEL).value)
+        assertEquals(13f, nxNoteSize(NxNotePlace.IN_GAME_MENU).value)
+        assertEquals(NxTextSizes.line(nxNoteSize(NxNotePlace.PAGE)), nxNoteLine(NxNotePlace.PAGE))
+        assertEquals(14.4f, nxNoteLine(NxNotePlace.PANEL).value, 1e-4f)
+        assertEquals(17f, nxNoteLine(NxNotePlace.IN_GAME_MENU).value)   // the in-game menu's own line
+    }
+
     @Test fun noticesAreFixed() {
         assertEquals(15f, NxTextSizes.notice.value, 1e-4f)
     }

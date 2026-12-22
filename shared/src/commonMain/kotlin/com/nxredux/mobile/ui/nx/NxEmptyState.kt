@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
@@ -119,6 +120,17 @@ internal enum class NxNotePlace {
     IN_GAME_MENU,
 }
 
+/** A [CentredNote]'s text size at [place]. */
+internal fun nxNoteSize(place: NxNotePlace): TextUnit = when (place) {
+    NxNotePlace.PAGE -> NxTextSizes.emptyNote(nxListLabelSize())
+    NxNotePlace.PANEL -> NxTextSizes.emptyNotePanel
+    NxNotePlace.IN_GAME_MENU -> NxTextSizes.menuInfo
+}
+
+/** A [CentredNote]'s line height at [place]: the in-game menu keeps its own line, every other place the shared one. */
+internal fun nxNoteLine(place: NxNotePlace): TextUnit =
+    if (place == NxNotePlace.IN_GAME_MENU) NxTextSizes.menuInfoLine else NxTextSizes.line(nxNoteSize(place))
+
 /**
  * The one line in place of content, centred in [modifier]'s box in the hint grey: what a page, a tab or a panel says
  * where its rows would be. [wait]: the content is still coming, so the spinner sits over the line; a line saying
@@ -126,12 +138,8 @@ internal enum class NxNotePlace {
  */
 @Composable
 internal fun CentredNote(text: String, modifier: Modifier = Modifier, place: NxNotePlace = NxNotePlace.PAGE, wait: Boolean = false) {
-    val size = when (place) {
-        NxNotePlace.PAGE -> NxTextSizes.emptyNote(nxListLabelSize())
-        NxNotePlace.PANEL -> NxTextSizes.emptyNotePanel
-        NxNotePlace.IN_GAME_MENU -> NxTextSizes.menuInfo
-    }
-    val line = if (place == NxNotePlace.IN_GAME_MENU) NxTextSizes.menuInfoLine else NxTextSizes.line(size)
+    val size = nxNoteSize(place)
+    val line = nxNoteLine(place)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (wait) NxSpinnerAbove(size)
         Text(text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = size, lineHeight = line, textAlign = TextAlign.Center)
