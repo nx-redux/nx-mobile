@@ -6,6 +6,7 @@ import com.nxredux.mobile.ui.nx.detectStepSwipe
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
+import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.nx.NxEmptyState
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.HintTouch
@@ -210,8 +211,12 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             },
     ) {
         if (entry == null) {
-            // Its ways out are the empty page's own, so no bar is drawn under it.
-            NxEmptyState("No recents", "Play a game to see it here", switcherHints(null), onButton)
+            // Its ways out are the empty page's own, so no bar is drawn under it. They stand for the bar's hints, so
+            // Button hints hidden hides them and their room, as on every empty page that follows the setting (B still
+            // goes back on a pad).
+            CompositionLocalProvider(LocalNxHintBarHidden provides !hintsShown) {
+                NxEmptyState("No recents", "Play a game to see it here", switcherHints(null), onButton)
+            }
         } else {
             // Tapping the preview resumes; the hint bar drawn on top swallows its own taps (see below).
             Box(Modifier.fillMaxSize().pointerInput(entry) { detectTapGestures { onButton(NxButton.A) } })

@@ -125,7 +125,8 @@ The rules are in three layers, each adding to the one above:
 - Three blocks say it, each with its text roles ([NxTextSizes], "Empty and waiting states"):
   - **a whole page** ([NxEmptyState]): the NX mark 64, 16, the title ([emptyTitle], the headline, 23.17 sp, ink,
     semibold), 12, the description ([emptyBody], the secondary size, 16.12 sp, hint grey, on a 1.2 line), 24
-    ([NX_EMPTY_ACTIONS_GAP]), the ways out (hint pills; touch only, buttons); 32 at the sides ([NX_EMPTY_SIDE]); the
+    ([NX_EMPTY_ACTIONS_GAP]), the ways out (hint pills; touch only, buttons, B Back left out; with Button hints hidden,
+    none and no room for them, the Game Switcher's too); 32 at the sides ([NX_EMPTY_SIDE]); the
     parts rise in one after another. Never a spinner. Game Tracker, RetroAchievements' cached games, Apps, the
     widget picker, the Game Switcher with no recents. The Widgets page with none shares its description, sides and
     gap: the line, then Add widget;
