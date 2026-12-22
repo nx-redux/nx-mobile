@@ -105,6 +105,41 @@ genres. The rest is unit-tested for its numbers only.
       stays grey.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
+## Waits and empties: one spinner, three blocks (chore/ui-spinner-empty): checks owed
+
+Every wait shows the app's own spinner (`NxSpinner`: one arc in the hint grey, 1.2 × the text it sits with, above the
+words) in place of the Material one; an empty state never does. An empty page, an empty or waiting box and the one line
+in place of content are three blocks (`NxEmptyState`, `NxEmptyBoxMessage`, `CentredNote`) with six text roles. Netplay's
+texts end in "…". Seen on a phone emulator held upright (1080 x 2400) only: Device Sync Wi-Fi searching, Netplay Select
+Host searching, Change art's tab searching box and "Looking…" tile, search "No results", the Game Switcher with no
+recents, RetroAchievements' profile signed out and Achievements "No cached games".
+
+- [ ] Loading overlay (a source sign-in, Delete art, Scanning library…, Saving… on Save & Quit): the 24 dp spinner over
+      the message, centred; record the screen, it is short.
+- [ ] Launch cover from a home-screen icon: the spinner one diameter under the name or logo.
+- [ ] Game panel (touch-only phone or the Nova's two screens): Cheats and Achievements tabs with none (16 title, 12
+      body), the Patches tab while it loads (spinner over "Loading the game's patches…").
+- [ ] Widgets page with no widget: the line, then Add widget 24 under it; in Edit, the line alone.
+- [ ] Details panel's Achievements tab: "Loading…" and "Downloading this game's achievements…" with the spinner; "This
+      game has no achievements." and the could-not-download line without.
+- [ ] RetroAchievements profile: "Reading your achievements…" with the spinner, centred; an account with no unlocks:
+      the centred 16 sp line under the three sums.
+- [ ] Netplay: Host Game's page (the spinner over "Waiting for player…", the address and the Wi-Fi line above it);
+      Join a real host (Connecting…, Receiving saves…, You are Player 2); USB Cable with no cable (the USB lines with the
+      spinner, nothing cut); a GBA game's "Reading the game…".
+- [ ] Progress pages: RetroAchievements Sync now ("Starting sync…", "Checking your account…" with the spinner, then the
+      bar) and Cheats & Patches "Checking for updates…": how far the status line moves when the bar replaces the
+      spinner.
+- [ ] In-game menu → Shaders → a shader with no parameters → its settings: "No settings for this shader." at 13.
+- [ ] Game Switcher Full screen, a recent game with no picture at all: "No preview".
+- [ ] RetroAchievements → a mastered game with Locked only: "Everything unlocked." centred at 16, and inside the
+      Settings rows block on its left edge.
+- [ ] Game Switcher with no recents: with Button hints hidden, with a pad (B Back), touch only (no button).
+- [ ] A small screen, a tablet, a phone held sideways, and the largest and smallest system font size: the spinner
+      grows and shrinks with its words; nothing cut in the Change art box and tile, the Netplay sheet, the game panel.
+- [ ] Docs: the docs site may quote "No Recents", "No Preview" or the netplay texts with "..."; update them to "No
+      recents", "No preview" and "…".
+
 ## Selection facts: one text role (chore/ui-selection-facts): checks owed
 
 The text that goes with the selection's name (console, genre, year, publisher, play time, trophies, why it is on Home,
