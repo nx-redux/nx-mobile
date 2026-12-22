@@ -94,7 +94,6 @@ private fun GameListCarousel(
     val colors = LocalNxColors.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val font = LocalNxFont.current
-        // The selected title's info rows at the vertical stack's share of its name ([StackCaption]).
         val nameSize = nxSelectionName()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
         val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center)

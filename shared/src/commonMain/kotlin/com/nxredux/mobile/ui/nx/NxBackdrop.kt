@@ -721,7 +721,7 @@ fun NxBackdrop(
         }
         val slot = backdropSlot(games != null, tiles)
         // The games caption's styles and its room: the name's one line and two info rows (kept on every tab), as drawn.
-        // The info rows at 80% of the name (as the Carousel's); the room, and so the row, follows them.
+        // The info rows are the Carousel's ([nxCaptionInfoSize]); the room, and so the row, follows them.
         val font = LocalNxFont.current
         val shadow = Shadow(colors.background, blurRadius = 6f)
         val nameSize = nxSelectionName()

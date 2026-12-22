@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The app's text sizes. Every size here is a role, named for what the text is, and defined once; a page asks for a
- * role and never writes a size or multiplies one.
+ * role and never writes a size or multiplies one at its call site.
  *
  * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.sp
  * A size owned by a component is defined with that component:
  * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
  *
- * The pill button and the hint bar own none: they draw [modalButton] and [hint]. Sizes still written at a site are
- * being moved here, a role at a time.
+ * The pill button and the hint bar own none: they draw [modalButton] and [hint]. Not every size is here yet: the ones
+ * still written at a site are to move here, a role at a time.
  */
 object NxTextSizes {
     /** The list label as a share of its row pitch. */

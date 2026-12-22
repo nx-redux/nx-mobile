@@ -56,11 +56,9 @@ class TextSizesTest {
         assertEquals(40f, NxTextSizes.selectionNameDisplay.value)
     }
 
-    // Under a caption's name: 80% of it, 75% on a small screen; a left-anchored row's and a vertical stack's never step down.
-    @Test fun captionInfoRowsAreAShareOfTheSelectionName() {
+    // A left-anchored row's and a vertical stack's info rows: 80% of the regular name, on a small screen too.
+    @Test fun stackInfoRowsAreAShareOfTheRegularSelectionName() {
         assertEquals(14.4f, nxStackInfoSize().value, 1e-4f)
-        assertEquals(14.4f, (NxTextSizes.selectionName(smallScreen = false) * STACK_INFO_SHARE).value, 1e-4f)
-        assertEquals(12f, (NxTextSizes.selectionName(smallScreen = true) * SMALL_CAPTION_INFO_SHARE).value, 1e-4f)
     }
 
     @Test fun noticesAreFixed() {
