@@ -1,5 +1,14 @@
 # TODO list
 
+## A setting's row: three text roles (chore/ui-text-settings): checks owed
+
+A setting's name is 16 sp, its value and choice words 13, its description 13 on a 17 line, on every page that shows
+settings (the Layout panel's names are 13). Seen on the Nova and two emulators.
+
+- [ ] Two screens: the game panel's Settings tab on the bottom screen (seen on a test page only).
+- [ ] Fold's cover upright: a setting with long choice words (Screen Scaling) keeps its segments beside or under its
+      name, none cut.
+
 ## Selection description: one text role (chore/ui-text-synopsis): checks owed
 
 The selected game's description is one text role (`NxTextSizes.selectionSynopsis`), 13 sp as the facts beside it: the
