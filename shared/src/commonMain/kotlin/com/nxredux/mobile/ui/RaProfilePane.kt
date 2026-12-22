@@ -35,8 +35,10 @@ import com.nxredux.mobile.achievements.RaProfile
 import com.nxredux.mobile.achievements.RaProfileUnlock
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.NX_SECTION_GAP
 import com.nxredux.mobile.ui.nx.NxBadge
 import com.nxredux.mobile.ui.nx.NxBar
+import com.nxredux.mobile.ui.nx.NxSectionTitle
 import com.nxredux.mobile.ui.nx.NxTagPill
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
@@ -80,7 +82,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
             return@Column
         }
         if (p.recent.isNotEmpty()) {
-            ProfileSection("Recent unlocks", small)
+            ProfileSection("Recent unlocks")
             p.recent.forEach { u ->
                 ProfileRow(u.badge, u.title, raProfileUnlockLine(u, ::formatUnlockTime), label, small) {
                     if (u.points > 0) NxTagPill(u.points.toString())
@@ -88,7 +90,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
             }
         }
         if (p.inProgress.isNotEmpty()) {
-            ProfileSection("In progress", small)
+            ProfileSection("In progress")
             p.inProgress.forEach { g ->
                 ProfileRow(g.art, g.title, raProfileProgress(g), label, small, share = g.unlocked.toFloat() / g.total)
             }
@@ -148,10 +150,10 @@ private fun ProfileSum(value: String, name: String, ink: Color, label: TextUnit,
 }
 
 @Composable
-private fun ProfileSection(text: String, size: TextUnit) {
+private fun ProfileSection(text: String) {
     Spacer(Modifier.height(18.dp))
-    Text(text, color = LocalNxColors.current.sectionHeader, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size)
-    Spacer(Modifier.height(6.dp))
+    NxSectionTitle(text)
+    Spacer(Modifier.height(NX_SECTION_GAP))
 }
 
 /** A picture ([image]; its room kept without one), a name and a dim line under it; [share]: a progress bar under them; [trailing] at the end. */
