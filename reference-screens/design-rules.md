@@ -237,7 +237,7 @@ hairline ([LocalHomeRing]). Its caption shows every info row,
 one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
 game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
 the synopsis is its first paragraph in grey at the rows'
-size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
+size (13, as everywhere: `NxTextSizes.selectionSynopsis`), as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
 ([CaptionSynopsis], the page's Description on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is
