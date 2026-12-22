@@ -80,8 +80,8 @@ sealed interface NetplayPage {
      */
     data class Hosting(val title: String, val address: String, val status: String, val medium: String = NetplayText.SAME_WIFI) : NetplayPage
 
-    /** Select Host: the hosts found so far; [empty] is what an empty list says (searching, then no host found). */
-    data class Hosts(val hosts: List<FoundHost>, val selected: Int, val empty: String) : NetplayPage
+    /** Select Host: the hosts found so far; [searching] until the search gives up, which is what an empty list says (searching, then no host found). */
+    data class Hosts(val hosts: List<FoundHost>, val selected: Int, val searching: Boolean) : NetplayPage
 
     /** The host runs another game: the handheld's "Join anyway?" prompt (A joins, B goes back to the list). */
     data class JoinAnyway(val host: FoundHost, val text: String) : NetplayPage
@@ -129,7 +129,7 @@ class NetplayController(
     private var roleAction = NetplayRoleRow.HOST        // Host or Join, whichever the pad was last on: UP / DOWN come back to it
     private var hosts: List<FoundHost> = emptyList()
     private var hostIndex = 0
-    private var searchText = NetplayText.SEARCHING
+    private var searching = true
     private var job: Job? = null                        // the hosting loop, or a join's connect and handshake
     private var browseJob: Job? = null
     private var noHostJob: Job? = null
@@ -470,7 +470,7 @@ class NetplayController(
         stopBrowse()
         hosts = emptyList()
         hostIndex = 0
-        searchText = NetplayText.SEARCHING
+        searching = true
         showHosts()
         browseJob = scope.launch {
             // A host advertises until its game starts or it stops hosting: one not heard for HOST_GONE_TICKS is gone.
@@ -495,7 +495,7 @@ class NetplayController(
         }
         noHostJob = scope.launch {
             delay(NO_HOST_MS)
-            searchText = NetplayText.NO_HOST
+            searching = false
             if (_page.value is NetplayPage.Hosts) showHosts()
         }
         watchLink()
@@ -531,7 +531,7 @@ class NetplayController(
     }
 
     private fun hostsPage(): NetplayPage.Hosts =
-        NetplayPage.Hosts(hosts, hostIndex.coerceIn(0, maxOf(0, hosts.size - 1)), searchText)
+        NetplayPage.Hosts(hosts, hostIndex.coerceIn(0, maxOf(0, hosts.size - 1)), searching)
 
     private fun showHosts() { _page.value = hostsPage() }
 

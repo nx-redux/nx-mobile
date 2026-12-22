@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.NetplayLink
+import com.nxredux.mobile.ui.nx.CentredNote
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.LocalFooterMode
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -34,6 +35,7 @@ import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxModalActionRow
+import com.nxredux.mobile.ui.nx.NxNotePlace
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxSegments
@@ -166,7 +168,8 @@ private fun ColumnScope.NetplayDrawerBody(
                     Spacer(Modifier.height(12.dp))
                     Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Text(page.status, color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)
+                    // The page is a wait from end to end (for a player, then for the saves), whatever the status says.
+                    CentredNote(page.status, place = NxNotePlace.PANEL, wait = true)
                 }
                 NxPillButton("Cancel", NxPillWeight.SECOND, Modifier.padding(horizontal = 4.dp).fillMaxWidth(), padRing = false) {
                     onButton(NxButton.B)
@@ -174,9 +177,10 @@ private fun ColumnScope.NetplayDrawerBody(
             }
             is NetplayPage.Hosts -> {
                 if (page.hosts.isEmpty()) {
-                    Box(Modifier.weight(1f).fillMaxWidth().then(contentInset), contentAlignment = Alignment.Center) {
-                        Text(page.empty, color = colors.hint, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
-                    }
+                    CentredNote(
+                        if (page.searching) NetplayText.SEARCHING else NetplayText.NO_HOST,
+                        Modifier.weight(1f).fillMaxWidth().then(contentInset), NxNotePlace.PANEL, wait = page.searching,
+                    )
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth().then(contentInset).padding(top = 10.dp)) {
                         SlidePanelWordList(
@@ -197,9 +201,8 @@ private fun ColumnScope.NetplayDrawerBody(
                 }
             }
             is NetplayPage.Progress -> {
-                Box(Modifier.weight(1f).fillMaxWidth().then(contentInset), contentAlignment = Alignment.Center) {
-                    Text(page.line, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
-                }
+                // Every Progress page is a step on its way (reading, connecting, copying, starting).
+                CentredNote(page.line, Modifier.weight(1f).fillMaxWidth().then(contentInset), NxNotePlace.PANEL, wait = true)
                 if (page.line != NetplayText.STARTING) {
                     NxPillButton("Cancel", NxPillWeight.SECOND, Modifier.padding(horizontal = 4.dp).fillMaxWidth(), padRing = false) {
                         onButton(NxButton.B)

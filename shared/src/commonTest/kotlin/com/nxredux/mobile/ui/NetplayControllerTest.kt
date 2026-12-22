@@ -207,7 +207,7 @@ class NetplayControllerTest {
         assertEquals(listOf(true), hostP.screenOn)
 
         client.open(kart); client.press(NxButton.RIGHT, NxButton.A); runCurrent()
-        assertEquals(NetplayPage.Hosts(emptyList(), 0, NetplayText.SEARCHING), client.page.value)
+        assertEquals(NetplayPage.Hosts(emptyList(), 0, searching = true), client.page.value)
         clientP.found.emit(FoundHost("10.0.0.1", "Super Mario Kart (USA)")); runCurrent()
         assertEquals(listOf(FoundHost("10.0.0.1", "Super Mario Kart (USA)")), assertIs<NetplayPage.Hosts>(client.page.value).hosts)
         client.press(NxButton.A); runCurrent()
@@ -325,9 +325,9 @@ class NetplayControllerTest {
         c.open(kart); c.press(NxButton.RIGHT, NxButton.A); runCurrent()
         assertEquals(1, p.browsing)
         advanceTimeBy(119_000)
-        assertEquals(NetplayText.SEARCHING, assertIs<NetplayPage.Hosts>(c.page.value).empty)
+        assertTrue(assertIs<NetplayPage.Hosts>(c.page.value).searching)
         advanceTimeBy(2_000)
-        assertEquals(NetplayText.NO_HOST, assertIs<NetplayPage.Hosts>(c.page.value).empty)
+        assertFalse(assertIs<NetplayPage.Hosts>(c.page.value).searching)
         c.press(NxButton.B); runCurrent()
         assertIs<NetplayPage.Role>(c.page.value)
         assertEquals(0, p.browsing)
@@ -672,7 +672,7 @@ class NetplayControllerTest {
         p.found.emit(stays); p.found.emit(gone); runCurrent()
         c.press(NxButton.DOWN)
         repeat(6) { advanceTimeBy(1_000); p.found.emit(stays); runCurrent() }
-        assertEquals(NetplayPage.Hosts(listOf(stays), 0, NetplayText.SEARCHING), c.page.value)
+        assertEquals(NetplayPage.Hosts(listOf(stays), 0, searching = true), c.page.value)
     }
 
     @Test fun y_does_nothing_and_b_on_role_closes() = runTest {

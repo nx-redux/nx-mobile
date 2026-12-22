@@ -130,8 +130,8 @@ class NetplayCableLinkControllerTest {
     }
 
     @Test fun transfer_text_counts_up() {
-        assertEquals("Receiving game... 0%", NetplayText.transfer(sending = false, done = 0, total = 1_000))
-        assertEquals("Sending game... 50%", NetplayText.transfer(sending = true, done = 500, total = 1_000))
-        assertEquals("Sending game... 100%", NetplayText.transfer(sending = true, done = 1_000, total = 1_000))
+        assertEquals("Receiving game… 0%", NetplayText.transfer(sending = false, done = 0, total = 1_000))
+        assertEquals("Sending game… 50%", NetplayText.transfer(sending = true, done = 500, total = 1_000))
+        assertEquals("Sending game… 100%", NetplayText.transfer(sending = true, done = 1_000, total = 1_000))
     }
 }
