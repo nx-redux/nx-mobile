@@ -78,21 +78,25 @@ internal fun BoxScope.TopMark() = SettingsMark(Modifier.align(Alignment.TopEnd))
 /** Trimmed line spacing: a title and the line under it read as one block. */
 private val TOP_TIGHT_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
 
-/** A top page's title: big and bold, two lines at most. */
+/**
+ * A top page's title: big and bold, two lines at most. [selection]: the selected game's name, in the accent as on
+ * every screen, its [badge] with it; a console's or a collection's stays in the ink.
+ */
 @Composable
-internal fun TopTitle(text: String, maxLines: Int = 2, badge: String? = null) {
+internal fun TopTitle(text: String, maxLines: Int = 2, badge: String? = null, selection: Boolean = false) {
     val colors = LocalNxColors.current
+    val ink = if (selection) colors.accent else colors.listText
     val style = TextStyle(
-        fontFamily = LocalNxFont.current, fontSize = 40.sp, lineHeight = 42.sp,
+        fontFamily = LocalNxFont.current, fontSize = NxTextSizes.selectionNameDisplay, lineHeight = 42.sp,
         fontWeight = FontWeight.Bold, lineHeightStyle = TOP_TIGHT_LINES,
     )
     if (badge == null) {
-        Text(text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style)
+        Text(text, color = ink, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style)
     } else {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val badged = rememberBadgedTitle(text, badge, style, maxLines, constraints.maxWidth, NxTagKind.LABEL)
+            val badged = rememberBadgedTitle(text, badge, style, maxLines, constraints.maxWidth, if (selection) NxTagKind.NAME_BADGE else NxTagKind.LABEL)
             if (badged != null) Text(
-                badged.text, color = colors.listText, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+                badged.text, color = ink, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
                 style = style, inlineContent = badged.inlineContent,
             )
         }

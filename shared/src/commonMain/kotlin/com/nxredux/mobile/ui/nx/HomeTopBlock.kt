@@ -33,7 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,32 +196,62 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
 internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
     fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
 
+/** The selection's name on a name line, in the accent, with its [badge] after it: one row ([homeNameRowPx]) at any size. */
 @Composable
-internal fun HomeNameText(
-    text: String, color: Color, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
-    badge: String? = null,
-) {
+internal fun HomeNameText(text: String, modifier: Modifier = Modifier, badge: String? = null) {
+    val color = LocalNxColors.current.accent
+    val size = nxSelectionName()
     if (badge == null) {
-        Text(
-            text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
-            maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier,
-            style = CENTRED_LINES,
-        )
+        HomeNameLineText(text, color, size, modifier)
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = HOME_NAME_SIZE, lineHeight = HOME_NAME_LINE,
-                maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = Modifier.weight(1f, fill = false),
-                style = CENTRED_LINES,
-            )
-            val tagRow = nxTagRowHeight(HOME_NAME_SIZE, LocalDensity.current, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
+            HomeNameLineText(text, color, size, Modifier.weight(1f, fill = false))
+            val tagRow = nxTagRowHeight(size, LocalDensity.current, wholeLine = HOME_NAME_LINE)   // [CENTRED_LINES] keeps the line whole
             Spacer(Modifier.width(nxTagSize(tagRow).gap))
             NxTagPill(badge, kind = NxTagKind.NAME_BADGE, rowHeight = tagRow)
         }
     }
 }
 
-private val HOME_NAME_SIZE = 16.sp
+/** The grey words that follow the name on its line (a separator, the place): the line's facts' size, never cut. */
+@Composable
+internal fun HomeNameLineWord(text: String) =
+    HomeNameLineText(text, LocalNxColors.current.hint, HOME_LINE_FACTS_SIZE.sp, softWrap = false, overflow = TextOverflow.Clip)
+
+@Composable
+private fun HomeNameLineText(
+    text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier, softWrap: Boolean = true, overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    val style = homeNameLineStyle(size)
+    Text(text, color = color, maxLines = 1, softWrap = softWrap, overflow = overflow, modifier = modifier.heldToRow(homeNameRowPx()), style = style)
+}
+
+@Composable
+private fun homeNameLineStyle(size: TextUnit): TextStyle = CENTRED_LINES.copy(
+    fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = HOME_NAME_LINE,
+)
+
+/**
+ * The name line's row, px: what a line of the facts' size measures in the line's style. An untrimmed line is never
+ * drawn shorter than the font's own, so that, not [HOME_NAME_LINE], is the row the fixed band holds; measured, not
+ * computed, so it is the text engine's own rounding.
+ */
+@Composable
+private fun homeNameRowPx(): Int {
+    val measurer = rememberTextMeasurer()
+    val style = homeNameLineStyle(HOME_LINE_FACTS_SIZE.sp)
+    return remember(measurer, style, LocalDensity.current) { measurer.measure("A", style, maxLines = 1).size.height }
+}
+
+/** A one-line text takes exactly [row] px, drawn centred on it: a larger name's taller line adds nothing to the band. */
+private fun Modifier.heldToRow(row: Int): Modifier = layout { measurable, c ->
+    val text = measurable.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(text.width, row) { text.place(0, (row - text.height) / 2) }
+}
+
+/** The facts beside the name on a one-line name line, and the grey words after the name. */
+private const val HOME_LINE_FACTS_SIZE = 16f
+/** The line height the name line's texts ask for, whatever the name's size; the row they take is [homeNameRowPx]. */
 private val HOME_NAME_LINE = 20.sp
 
 private val CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
@@ -247,14 +281,14 @@ internal fun HomeDetailsLine(
     fun factsSlot(value: HomeFacts) {
         if (value.isEmpty()) Box(Modifier)
         else Row(verticalAlignment = Alignment.CenterVertically) {
-            if (shown.name) HomeNameText(INFO_SEPARATOR, colors.hint, softWrap = false, overflow = TextOverflow.Clip)
-            HomeFactsWords(value, colors.listText, size = 16f)
+            if (shown.name) HomeNameLineWord(INFO_SEPARATOR)
+            HomeFactsWords(value, colors.listText, size = HOME_LINE_FACTS_SIZE)
         }
     }
     Layout(
         modifier = modifier,
         content = {
-            if (shown.name) HomeNameText(name, colors.accent, badge = badge) else Box(Modifier)
+            if (shown.name) HomeNameText(name, badge = badge) else Box(Modifier)
             if (showFacts) factsSlot(facts)
             if (hasConsole) factsSlot(shortFacts)
         },
@@ -283,7 +317,7 @@ internal fun HomeDetailsLine(
 internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modifier = Modifier, nameShown: Boolean = true, badge: String? = null) {
     val colors = LocalNxColors.current
     Column(modifier) {
-        if (nameShown) HomeNameText(name, colors.accent, badge = badge)
+        if (nameShown) HomeNameText(name, badge = badge)
         if (reason != null) HomeFactsRow(reason, colors.listText)
     }
 }

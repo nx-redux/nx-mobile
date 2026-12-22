@@ -48,7 +48,7 @@ internal val NX_TAG_HEIGHT = NX_TAG_LINE_SP.dp + NX_TAG_PAD_Y * 2
  * The font's own line (ascent and descent) as a share of its size (MiSans: 1044 + 282 of 1000 units): how tall a one-line
  * text is drawn when its style does not hold it to a whole line of its own.
  */
-private const val NX_FONT_LINE = 1.326f
+internal const val NX_FONT_LINE = 1.326f
 
 /**
  * What a tag says, which alone picks its colours ([nxTagColors]). Every kind is the same pill: one shape, one size.

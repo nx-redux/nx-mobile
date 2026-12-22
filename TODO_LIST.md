@@ -31,6 +31,26 @@ sync, and an offline start does not pop it again. Unit-tested.
       offline: no second pop-up.
 - [ ] Release note ("achievements unlocked online show at once in the menu").
 
+## Selection name: one text role (chore/ui-selection-name): checks owed
+
+The selected item's name is one text role in the accent (`NxTextSizes.selectionName` and its steps): 18 sp (16 on a
+small screen) on name lines, in Carousel and Backdrop captions and as the Game Switcher's Full screen name; 38 (30) for
+Minimal's names and the launch cover; 40 on a tablet's top block and the top screen's game title. Seen on a phone
+emulator against main: Home, Games and Consoles in Grid, the Game Switcher's Full screen name, the Games Carousel
+caption.
+
+- [ ] Launch cover (a game's home screen icon): the name at 38 in the accent; a long name wraps inside its room and is
+      not cut; a game with no wheel art keeps the name.
+- [ ] Small screen (under 360 dp tall): Carousel-Vertical and Backdrop-Vertical captions' name at 16; the Game
+      Switcher's Full screen band (name at 16 over its subtitle); the left-anchored Carousel and Backdrop rows; the
+      launch cover at 30.
+- [ ] Two screens: the top screen's game title in the accent with its badge in the accent; a console's or a
+      collection's title still in the ink.
+- [ ] Tablet: the top block's name on Home and a game list, unchanged.
+- [ ] A system font size other than the default (largest and smallest): the name line's second line stays in place on
+      a game list's Grid; the name is not cut.
+- [ ] A name with accented capitals on a name line (Grid): the accents are not cut by the row above.
+
 ## Menu and game motion, second pass (feat/motion-pass-2): checks and docs owed
 
 Fades, glides and finger-following swipes across the menu and the game screen: overlays fade out, in-game toasts and

@@ -69,11 +69,11 @@ The rules are in three layers, each adding to the one above:
   game's badge such as Hack, a genre, an achievement's points, MATCHED). Its kind ([NxTagKind]) picks the colours
   and nothing else ([nxTagColors]):
   - a tag beside the selection's name where that name is in the accent (a game's badge on Grid name lines, Carousel,
-    Backdrop and Vertical captions and the tablet title; Minimal's selected name's tag): outlined, the word in the
+    Backdrop and Vertical captions, the tablet title and the top screen's game title; Minimal's selected name's tag): outlined, the word in the
     accent, the outline the accent at 70%;
   - a genre in an info line: filled with the ink, a black word, no outline; it fades with a see-through line;
-  - a tag in a row or beside a plain name (List rows, Minimal's unselected names, a panel's header, the top screen's
-    title, a card with no picture, achievement points): outlined, word and outline the ink at 38%
+  - a tag in a row or beside a plain name (List rows, Minimal's unselected names, a panel's header, a card with no
+    picture, achievement points): outlined, word and outline the ink at 38%
     ([NxColors.inkDim]); black at 70% on the accent selection pill, where the accent cannot show.
 - One tag size on every screen, List rows included ([nxTagSize]): the word 10.4 on a 12.8 line
   ([NX_TAG_TEXT_SP], [NX_TAG_LINE_SP]), padded 6.4 × 1.6 ([NX_TAG_PAD_X], [NX_TAG_PAD_Y]), so 16 tall
@@ -185,13 +185,13 @@ kept for one screen). With landscape-like art (Landscape cards, Wheel: twice as 
 wider than tall (under 1.25: the skin's bottom screen) the Carousel is the lifted row ([RaisedRow]); Square, Portrait,
 box art and Mix keep the row, their card grown: the selection lifted out at 80% of the width, the others in a strip under it at 30% of its size,
 24 below it, the previous ones left of the hole it left and the next ones right; an item rises and grows into the
-selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. Its name (3 lines at most) and its genre line run
+selection as the row slides. The top screen's synopsis is its first paragraph, 5 lines at most. Its name (3 lines at most, the selection's name at its display step, in the accent; a console's or a collection's title there stays in the ink) and its genre line run
 across the whole width over the details; its synopsis keeps 5 lines whatever the screen's height; its picture on the right shows only for a game with a resume save, uncaptioned (the play line
 says when, from the save's time when there is no play record); without one the details take the width. Its genre line and play line wrap to a
 second line rather than being cut. Behind the details, the game's hero (else its screenshot) as tall as the screen at its own aspect,
 against the right edge, at the Backdrop's 15%, shaded darker towards the bottom left under the details ([TopBackground]). A Grid on two screens has no name line
-(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name at 18 sp and the grey rows at 80% of it; on a small screen
-(under 360 dp tall) a centred caption is 16 sp with its rows at 75% ([nxCaptionNameSize], [nxCaptionInfoShare]): the console in grey (the Games
+(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name the selection's name ([NxTextSizes.selectionName]: 18 sp, 16 on a small screen, under 360 dp tall, in every caption: centred, left-anchored, vertical) and the grey rows at 14.4 (80% of the 18 name; [nxStackInfoSize]),
+except a small screen's centred caption, whose rows are 12 (75% of its 16 name; [nxCaptionInfoSize]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
@@ -233,7 +233,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
 |---|---|---|
 | Top edge | 12 touch-only, 0 framed ([SCREEN_EDGE], [menuEdge]) | nothing |
 | Top row | 35 ([HOME_TOP_ROW]) | the tab words, the icons |
-| Name line (Grid, Carousel) | 24 ([HOME_NAME_H]): the name in its top 20, 4 padding under ([HOME_NAME_PAD]) | the selection's details |
+| Name line (Grid, Carousel) | 24 ([HOME_NAME_H]): the name's row in its top 20 (one row whatever the name's size, [homeNameRowPx]), 4 padding under ([HOME_NAME_PAD]) | the selection's details |
 | Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
 | Content | the rest | the grid, list or carousel |
 | Bottom fade | 20 ([HOME_FADE]), the content area's last 20 | the content fading into black |
@@ -263,12 +263,18 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Screenshot fills the screen with the long diagonal fade, dimmed under the names; Mix, 3D box art, 2D box art and
   Wheel sit whole in a box on the right at full strength, with no fade or dim, the names stopping short of it; None
   is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
-- On one line, whatever follows the name is at the name's size (16), grey, after the separator dot: "Name · Game Boy
+- The selection's name is one text role ([NxTextSizes.selectionName] and its steps), always in the accent: 18 sp, 16 on
+  a small screen, on a name line, in a caption (Carousel and Backdrop, either orientation, the left-anchored rows) and
+  as the Game Switcher's Full screen name; 38, 30 on a short band or a small screen, where the name is the page
+  (Minimal's names, the launch cover: [NxTextSizes.selectionNameLarge]); 40 where it is read from further away (a
+  tablet's top block, the top screen's game title: [NxTextSizes.selectionNameDisplay]).
+- On one line, whatever follows the name is at 16, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
   screen's reason, a game list's console and stats) stays at 12.
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
-  tab words than the content. Its text splits its spare line height evenly over and under the letters, so the badge,
-  the name and the facts share one centre.
+  tab words than the content. Every text of the line takes one row, a 16 line's, and is centred on it
+  ([homeNameRowPx]), so an 18 name adds no height and the line under it never moves; the badge, the name and the facts
+  share one centre, the name's baseline a little under the facts'.
 
 ## 2.2 Name line (Grid and Carousel)
 

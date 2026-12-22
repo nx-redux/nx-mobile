@@ -199,15 +199,15 @@ internal fun stackCaptionParts(lines: List<InfoLine>): Pair<List<List<InfoLine>>
  * [StackGeometry.captionX] to [bodyW] less [StackGeometry.captionRight], left-aligned ([alignment] LEFT: the text starts
  * the caption gap after the stack) or right-aligned (RIGHT, the mirror: it ends the gap before the stack, so it hugs the
  * stack rather than the screen edge), the block vertically centred on the selected item ([StackGeometry.centreY]). The
- * name ([title], [nameSp] SemiBold, up to three balanced lines, then an ellipsis), then
- * the trophy count with "Next: <name>", then the time, a row each, at [STACK_INFO_SHARE] of the name's size in grey
+ * name ([title], [nxSelectionName] SemiBold, up to three balanced lines, then an ellipsis), then
+ * the trophy count with "Next: <name>", then the time, a row each, at [infoSp] in grey
  * ([stackCaptionRows] via [CaptionInfoRows]: a
  * row without data is left out; a next goal too long takes up to two lines, the block growing round its centre), 3 dp
  * apart. [shadow]: Backdrop's text shadow (over a picture).
  */
 @Composable
 internal fun StackCaption(
-    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, nameSp: Float = 18f, infoSp: Float = nameSp * STACK_INFO_SHARE,
+    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, infoSp: Float,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     badge: String? = null,      // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     upright: Boolean = false,   // a screen held upright: the game's synopsis under the rows, where it has room ([CaptionSynopsis])
@@ -218,7 +218,7 @@ internal fun StackCaption(
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val textShadow = if (shadow) Shadow(colors.background, blurRadius = 6f) else null
-    val nameSize = nameSp.sp
+    val nameSize = nxSelectionName()
     val nameStyle = TextStyle(
         fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = align,
         lineBreak = LineBreak.Heading, shadow = textShadow,

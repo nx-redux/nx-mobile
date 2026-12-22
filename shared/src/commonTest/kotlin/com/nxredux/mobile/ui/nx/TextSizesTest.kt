@@ -48,6 +48,19 @@ class TextSizesTest {
         assertEquals(0.85f, nxFontScale(0.5f))
     }
 
+    @Test fun theSelectionNameHasThreeSteps() {
+        assertEquals(18f, NxTextSizes.selectionName(smallScreen = false).value)
+        assertEquals(16f, NxTextSizes.selectionName(smallScreen = true).value)
+        assertEquals(38f, NxTextSizes.selectionNameLarge(short = false).value)
+        assertEquals(30f, NxTextSizes.selectionNameLarge(short = true).value)
+        assertEquals(40f, NxTextSizes.selectionNameDisplay.value)
+    }
+
+    // A left-anchored row's and a vertical stack's info rows: 80% of the regular name, on a small screen too.
+    @Test fun stackInfoRowsAreAShareOfTheRegularSelectionName() {
+        assertEquals(14.4f, nxStackInfoSize().value, 1e-4f)
+    }
+
     @Test fun noticesAreFixed() {
         assertEquals(15f, NxTextSizes.notice.value, 1e-4f)
     }

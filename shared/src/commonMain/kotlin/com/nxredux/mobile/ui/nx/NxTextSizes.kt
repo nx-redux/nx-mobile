@@ -5,13 +5,25 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * The one set of text sizes outside the main menu's own layouts (Home, Grid, Carousel, Backdrop, the pad). Each role's
- * factor is defined here once; pages ask for a role, never multiply a size themselves.
+ * The app's text sizes. Every size here is a role, named for what the text is, and defined once; a page asks for a
+ * role and never writes a size or multiplies one at its call site.
  *
- * Most roles are a share of the **list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the
- * rows a list's height fits, so it is the same in either orientation): the headline above it, the secondary text one
- * [STEP] below it, a caption two steps below. The page title, the hint bar, the pad's labels, the modal and in-game
- * message texts and the notices are fixed. No page text is a share of the screen height.
+ * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
+ *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
+ *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
+ * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the game info
+ *   line, the modal and dialog texts, the in-game menu's message and info texts, the notices.
+ * - **A role with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
+ *   [selectionNameDisplay]).
+ *
+ * No text is a share of the screen height. Sizes are sp: a text follows the system font size unless its site pins it
+ * ([pinned]: text on a fixed shape).
+ *
+ * A size owned by a component is defined with that component:
+ * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
+ *
+ * The pill button and the hint bar own none: they draw [modalButton] and [hint]. Not every size is here yet: the ones
+ * still written at a site are to move here, a role at a time.
  */
 object NxTextSizes {
     /** The list label as a share of its row pitch. */
@@ -72,7 +84,33 @@ object NxTextSizes {
 
     /** The in-game notices (toasts, the progress pill). */
     val notice: TextUnit = 15.sp
+
+    // --- The selection's name ---
+    //
+    // The name of the item selected right now (a game, a console, a collection, a tool): the main thing on its screen,
+    // drawn in the accent. One role in three steps, by how the layout shows the name:
+    // - [selectionName]: the name on a line of its own or in a caption;
+    // - [selectionNameLarge]: the name is the page itself;
+    // - [selectionNameDisplay]: the name read from further away.
+
+    /**
+     * The selection's name on a line of its own or in a caption: Home's and the Grid's name line, the Carousel's and
+     * Backdrop's captions in either orientation, the Game Switcher's full screen name. 18, and 16 on a small screen
+     * ([com.nxredux.mobile.ui.smallScreen]), where the name shares a short box with its card.
+     */
+    fun selectionName(smallScreen: Boolean): TextUnit = if (smallScreen) 16.sp else 18.sp
+    /**
+     * The selection's name where the name is the page itself: Minimal's names, the launch cover. 38, and 30 where the
+     * room is [short] (a Minimal band holding too few rows, the cover on a small screen).
+     */
+    fun selectionNameLarge(short: Boolean): TextUnit = if (short) 30.sp else 38.sp
+    /** The selection's name read from further away: a tablet's top block, the top screen's title. 40 on every screen. */
+    val selectionNameDisplay: TextUnit = 40.sp
 }
+
+/** [NxTextSizes.selectionName] on this screen. */
+@androidx.compose.runtime.Composable
+internal fun nxSelectionName(): TextUnit = NxTextSizes.selectionName(com.nxredux.mobile.ui.smallScreen())
 
 /**
  * A modal's text sizes under Android's font size, as every list's text (held by [NxTheme]): [NxTextSizes.modalText]
