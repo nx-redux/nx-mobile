@@ -96,14 +96,29 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
     }
 }
 
+/** The profile page's line while it has no summary: only a read on its way waits, with the spinner. */
+internal enum class RaProfileNote(val text: String, val wait: Boolean) {
+    SIGNED_OUT("Sign in under Settings to see your profile.", false),
+    READING("Reading your achievements…", true),
+    FAILED("Couldn't read your achievements.", false),
+}
+
+/** Which [RaProfileNote] the page shows with no summary: signed out first, then a failed read, else the read on its way. */
+internal fun raProfileNote(signedOut: Boolean, failed: Boolean): RaProfileNote = when {
+    signedOut -> RaProfileNote.SIGNED_OUT
+    failed -> RaProfileNote.FAILED
+    else -> RaProfileNote.READING
+}
+
 /**
  * Tools -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint (and
  * Scroll while it is taller than the page: UP and DOWN step it, [AppState.raReadScroll]); a line instead while signed
- * out or before its first read. [split]: the column browser's focused right pane.
+ * out, before its first read or after that read failed ([raProfileNote]). [split]: the column browser's focused right pane.
  */
 @Composable
 internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = null, split: Boolean = false) {
     val profile by state.raProfile.collectAsState()
+    val failed by state.raProfileFailed.collectAsState()
     val scroll = rememberStepScroll(steps = state.raReadScroll)
     Column(Modifier.fillMaxSize()) {
         NxPageTitle(toolPageTitleHead(Screen.RaProfile, split).orEmpty())
@@ -111,12 +126,8 @@ internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = nu
             val p = profile
             if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start, scroll = scroll)
             else {
-                // Signed out there is nothing to wait for; signed in the first read is on its way.
-                val signedOut = state.settings.raToken == null
-                CentredNote(
-                    if (signedOut) "Sign in under Settings to see your profile." else "Reading your achievements…",
-                    Modifier.fillMaxSize().padding(horizontal = 28.dp), wait = !signedOut,
-                )
+                val note = raProfileNote(signedOut = state.settings.raToken == null, failed = failed)
+                CentredNote(note.text, Modifier.fillMaxSize().padding(horizontal = 28.dp), wait = note.wait)
             }
         }
         // The Scroll hint's tap is the page's own: a step down, and back to the top from the end.

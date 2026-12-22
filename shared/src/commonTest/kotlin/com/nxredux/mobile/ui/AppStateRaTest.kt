@@ -367,6 +367,56 @@ class AppStateRaTest : AppStateRig() {
     private fun FakeRaStore.hold(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { held -> beforeList = { held.await() } }
     private fun RaFixture.openAchievements() { state.select(RaAction.entries.indexOf(RaAction.ACHIEVEMENTS)); state.openSelected() }
 
+    // A failed first read of the profile says so in place of the wait; opening the page again reads again, the wait back
+    // until it lands.
+    @Test fun a_failed_profile_read_says_so_and_a_new_read_waits_again() = runTest {
+        val store = FakeRaStore(); val held = store.hold()
+        val state = raSnapshotFixture(store).state
+        assertNull(state.raProfile.value); assertFalse(state.raProfileFailed.value)          // reading
+        store.failList = true; held.complete(Unit); advanceUntilIdle()
+        assertNull(state.raProfile.value); assertTrue(state.raProfileFailed.value)
+        store.failList = false
+        val again = store.hold()
+        state.select(RaAction.entries.indexOf(RaAction.PROFILE)); state.openSelected()
+        assertEquals(Screen.RaProfile, state.screen.value)
+        assertFalse(state.raProfileFailed.value)                                            // reading again
+        again.complete(Unit); advanceUntilIdle()
+        assertNotNull(state.raProfile.value); assertFalse(state.raProfileFailed.value)
+    }
+
+    @Test fun a_profile_read_that_lands_shows_the_summary() = runTest {
+        val store = FakeRaStore(); val held = store.hold()
+        val state = raSnapshotFixture(store).state
+        assertNull(state.raProfile.value)
+        held.complete(Unit); advanceUntilIdle()
+        assertNotNull(state.raProfile.value); assertFalse(state.raProfileFailed.value)
+    }
+
+    // A read that fails after the account changed belongs to the old account: nothing is marked.
+    @Test fun a_profile_read_for_an_account_gone_meanwhile_marks_no_failure() = runTest {
+        val store = FakeRaStore(); val held = store.hold()
+        val state = raSnapshotFixture(store).state
+        state.settings.raUsername = "other"
+        store.failList = true; held.complete(Unit); advanceUntilIdle()
+        assertNull(state.raProfile.value); assertFalse(state.raProfileFailed.value)
+    }
+
+    @Test fun signed_out_the_profile_never_fails() = runTest {
+        val (state, store) = stateWithAchievements()
+        store.failList = true
+        openRa(state); advanceUntilIdle()
+        assertNull(state.settings.raToken)
+        assertNull(state.raProfile.value); assertFalse(state.raProfileFailed.value)
+    }
+
+    @Test fun the_profile_pages_line_waits_only_while_a_read_is_on_its_way() {
+        assertEquals(RaProfileNote.SIGNED_OUT, raProfileNote(signedOut = true, failed = true))
+        assertEquals(RaProfileNote.FAILED, raProfileNote(signedOut = false, failed = true))
+        assertEquals(RaProfileNote.READING, raProfileNote(signedOut = false, failed = false))
+        assertEquals(listOf(RaProfileNote.READING), RaProfileNote.entries.filter { it.wait })
+        assertEquals("Couldn't read your achievements.", RaProfileNote.FAILED.text)
+    }
+
     @Test fun achievements_with_a_snapshot_opens_at_once_and_the_refresh_keeps_the_row_by_console_and_game() = runTest {
         val lines = mutableListOf<String>()
         val f = raSnapshotFixture(log = { lines += it }); val state = f.state

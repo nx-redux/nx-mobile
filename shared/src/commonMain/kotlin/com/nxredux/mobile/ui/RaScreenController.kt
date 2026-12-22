@@ -368,6 +368,9 @@ internal class RaScreenController(
     private val _raProfile = MutableStateFlow<RaProfile?>(null)
     /** The signed-in player's summary beside the RetroAchievements page ([RaProfile]); null signed out or before its first read. */
     val raProfile: StateFlow<RaProfile?> = _raProfile.asStateFlow()
+    private val _raProfileFailed = MutableStateFlow(false)
+    /** The last read of [raProfile] failed while signed in: with no summary yet, the page says so in place of a wait. */
+    val raProfileFailed: StateFlow<Boolean> = _raProfileFailed.asStateFlow()
     private var raProfileJob: Job? = null
 
     /** The summary is on screen: beside the page, or as its own page. */
@@ -383,16 +386,18 @@ internal class RaScreenController(
 
     /**
      * Reads the profile again in the background: the cached games (the browser's snapshot, else a read of its own)
-     * and the latest unlocks, each with its points and badge from its game's set. A failed read keeps what is shown.
+     * and the latest unlocks, each with its points and badge from its game's set. A failed read keeps what is shown and
+     * marks [raProfileFailed]; a read skipped because the account or the data changed meanwhile marks nothing.
      */
     private fun refreshRaProfile() {
-        val c = achievements ?: return
-        if (!host.raSignedIn()) { raProfileJob?.cancel(); _raProfile.value = null; return }
+        if (!host.raSignedIn()) { raProfileJob?.cancel(); _raProfile.value = null; _raProfileFailed.value = false; return }
+        val c = achievements ?: run { _raProfileFailed.value = true; return }
         val user = settings.raUsername
         raProfileJob?.cancel()
+        _raProfileFailed.value = false
         raProfileJob = scope.launch {
-            tryOrNull {
-                val gen = games.generation
+            val gen = games.generation
+            val read = tryOrNull {
                 // With no snapshot the games are read for the sums alone: Achievements still makes its own first read.
                 val list = games.peek(user) ?: games.load(user) ?: readRaGames(c)
                 val sets = HashMap<String, Pair<Map<Int, RaAchievement>, Map<String, String>>>()   // a game's set and badge listing, read once
@@ -403,8 +408,10 @@ internal class RaScreenController(
                     val a = byId[u.id]
                     RaProfileUnlock(u.title, u.game, u.at, a?.points ?: 0, a?.let { raBadgeModel(badges, it) })
                 }
-                if (settings.raUsername == user && gen == games.generation) _raProfile.value = RaProfiles.of(list, recent)
+                RaProfiles.of(list, recent)
             }
+            if (settings.raUsername != user || gen != games.generation) return@launch
+            if (read != null) _raProfile.value = read else _raProfileFailed.value = true
         }
     }
 
@@ -790,7 +797,7 @@ internal class RaScreenController(
         games.clear()
         raFetches.values.removeAll { it is RaGameFetch.Cached }   // their data may be gone: the panel downloads the game again
         raRefreshJob?.cancel(); raRefreshJob = null
-        raProfileJob?.cancel(); _raProfile.value = null
+        raProfileJob?.cancel(); _raProfile.value = null; _raProfileFailed.value = false
         raConsolesScreen = null; raGamesScreen = null
     }
 
