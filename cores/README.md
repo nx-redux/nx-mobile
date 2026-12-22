@@ -221,15 +221,16 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
 - `sio_lockstep/`: the real link cable's lockstep state machine, copied from nx-redux `workspace/all/cores/sio_lockstep`
   with its host tests (`gmake test-sio-lockstep`). GPL-2.0-or-later; `NOTICE.txt` is appended to the gpSP and mGBA
   licence files.
-- gpSP: nx-redux `patches/gpsp/001` (RFU disconnect fix), `002` (RFU queue 4 → 16) and `004` (real link cable:
-  `gpsp_serial` `lockstep`, and `auto_cable`, which the app sets for `auto` over the USB cable) after our `gpsp.patch`;
-  their `003` is left out (our patch covers the JIT cache). `NX_SIOLS_DIR` is passed on the ndk-build line.
+- gpSP: nx-redux `patches/gpsp/001` (RFU disconnect fix), `002` (RFU queue 4 → 16), `004` (real link cable:
+  `gpsp_serial` `lockstep`, and `auto_cable`, which the app sets for `auto` over the USB cable), `007` and `009` (bounds
+  checks on what a peer and the game itself send) after our `gpsp.patch`; their `003` is left out (our patch covers the
+  JIT cache). `NX_SIOLS_DIR` is passed on the ndk-build line.
 - mGBA: nx-redux `patches/mgba/001` as is (real link cable; a `CMakeLists.txt` hunk compiles `sio_lockstep` in through
   `-DNX_SIOLS_DIR`). The combined core is GPL-2.0-or-later (MPL-2.0 §3.3).
 - mGBA: nx-redux `patches/mgba/003` (the `mgba_link_mode` option: gpSP's Wireless Adapter and Pokemon / Advance Wars
   cable protocols), built on `001` alone. It compiles `gba_wifi_link/` in through `-DNX_GWL_DIR`, the shared protocol
   library copied from nx-redux `workspace/all/cores/gba_wifi_link` with its host tests (`gmake test-gwl`, which check
-  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001` and `002`). Its `NOTICE.txt` is appended to the mGBA
+  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001`, `002` and `009`). Its `NOTICE.txt` is appended to the mGBA
   licence file. The app asks `gwl_mode.c` (compiled into libretrodroid) which mode a ROM uses.
 - mGBA: `patches/mgba/004-pair-cable.patch`, phone only (nx-redux never carries it), for Cable Link over Wi-Fi: pair
   mode runs two GBAs in one core, joined by mGBA's own in-process link cable (`src/gba/sio/lockstep.c`, which the

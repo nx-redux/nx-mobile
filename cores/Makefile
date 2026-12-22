@@ -309,9 +309,10 @@ gpsp_REPO = https://github.com/libretro/gpsp
 gpsp_HASH = 5819380c2ffb0900219d700a382ee68c464ebb99
 gpsp_LICENSE = COPYING
 # Link: patches/gpsp/ holds nx-redux's 001 (RFU disconnect), 002 (RFU queue), 004 (real link
-# cable, gpsp_serial "lockstep"/"auto_cable") and 007 (rfu_net_receive bounds-checks a peer's broadcast and client
-# packets); its 003 (JIT cache) is left out, patches/gpsp.patch covers it. 004 compiles in cores/sio_lockstep through
-# NX_SIOLS_DIR (its Makefile.common default is nx-redux's layout).
+# cable, gpsp_serial "lockstep"/"auto_cable"), 007 (rfu_net_receive bounds-checks a peer's broadcast and client
+# packets) and 009 (bounds-checks what the game itself sends over the adapter and the Advance Wars cable); its 003 (JIT
+# cache) is left out, patches/gpsp.patch covers it. 004 compiles in cores/sio_lockstep through NX_SIOLS_DIR (its
+# Makefile.common default is nx-redux's layout).
 gpsp_FLAGS = NX_SIOLS_DIR=$(CURDIR)/sio_lockstep
 gpsp_LICENSE_EXTRA = sio_lockstep/NOTICE.txt
 
