@@ -15,7 +15,9 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -135,7 +137,7 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
         stats = homeTvStats(facts.info(entry), facts.signedIn, facts.now()), centred = centred,
         badge = entry.game.badge,
         head = {
-            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+            Text(entry.system.displayName, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
         },
     )
 }
@@ -329,12 +331,14 @@ private fun GamesTopBlock(
             }
             val facts = line()
             val consoleDrawn = console && consoleShown
-            if (consoleDrawn || facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            // As tall as its line is drawn, so the console and the facts beside it share one row and one baseline.
+            if (consoleDrawn || facts.isNotEmpty()) Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                val size = nxSelectionBlockFacts()
                 if (consoleDrawn) Text(
                     entry.system.displayName + if (facts.isNotEmpty()) INFO_SEPARATOR else "", color = colors.hint, fontFamily = font,
-                    fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false,
+                    fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (size.value + 4).sp, maxLines = 1, softWrap = false,
                 )
-                HomeFactsLine(facts, 12.sp, Modifier.weight(1f).height(16.sp.value.dp))
+                HomeFactsLine(facts, size, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }

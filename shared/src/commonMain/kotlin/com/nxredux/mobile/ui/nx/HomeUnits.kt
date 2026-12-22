@@ -17,7 +17,8 @@ data class HomeUnits(
     val edge: Float = 0f,   // the margin above the top row and below the bottom row ([menuEdge])
     val hints: Boolean = true,   // the bottom row's button hints ([homeViewBottom])
     val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
-    val twoLineName: Boolean = false,   // the name over its reason, a taller name line ([homeDetailsHeight])
+    val twoLineName: Boolean = false,   // the name over its facts line, a taller name line ([homeDetailsHeight])
+    val smallFacts: Boolean = false,   // a small screen: that facts line at the role's small step ([nxSelectionBlockFacts])
     val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
     val topRow: Boolean = true,   // the top row at all: dropped, the content starts near the screen's top ([homeUntitledTop])
     val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
@@ -48,15 +49,20 @@ internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) u.row else 0f
 /** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = homeUntitledTop(u) - homeTopRowRoom(u)
 
-/** The name line's height; with [HomeUnits.twoLineName] its reason's line under the name too. */
+/** The name line's height; with [HomeUnits.twoLineName] the facts line under the name too. */
 internal fun homeDetailsHeight(u: HomeUnits): Float = when {
     !u.nameLine -> 0f   // two screens: no name line, the grid right under the top row
-    u.twoLineName -> HOME_NAME_H + HOME_REASON_H
+    u.twoLineName -> HOME_NAME_H + if (u.smallFacts) HOME_FACTS_H_SMALL else HOME_FACTS_H
     else -> HOME_NAME_H
 }
 private const val HOME_NAME_H = 24f
-/** The reason's line under the name on a small screen (12 sp on 16). */
-private const val HOME_REASON_H = 16f
+/**
+ * The facts line under the name in a two-line block: a 15 sp line's row (20), and 2 more for what the name's row takes
+ * past the 20 [HOME_NAME_H] counts for it ([HomeNameText]'s row is a 16 sp line's, 21.7), so the facts line is whole.
+ */
+private const val HOME_FACTS_H = 22f
+/** The same on a small screen, whose facts line is the role's small step (12 sp on 16). */
+private const val HOME_FACTS_H_SMALL = 16f
 /** Under the name, inside its line: the name sits nearer the tabs than the grid. */
 internal const val HOME_NAME_PAD = 4f
 
@@ -116,7 +122,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, nameLine = f.nameLine, topRow = f.topRow, row = f.row)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, smallFacts = f.smallFacts, nameLine = f.nameLine, topRow = f.topRow, row = f.row)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
     // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
     return when {

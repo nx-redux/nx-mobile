@@ -19,6 +19,7 @@ data class HomeFrame(
     val hints: Boolean = true,
     val landscape: Boolean = false,
     val twoLineName: Boolean = false,
+    val smallFacts: Boolean = false,
     val nameLine: Boolean = true,
     val topRow: Boolean = true,
     val row: Float = MENU_TAB_ROW_HEIGHT.value,
