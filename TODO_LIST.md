@@ -1,5 +1,15 @@
 # TODO list
 
+## Home's welcome card (fix/home-stat-card): checks owed
+
+With no recent games, the card in Continue's place shows its whole text in every Grid and Carousel card size; the
+Carousel has no All games card beside it and says "Pick a game" under the welcome line. The All games card's line is
+the consoles alone, Most played's the time alone. Seen on a phone (upright) and a 3.3" emulator.
+
+- [ ] Tablet, no recent games: the welcome card and its details in the Grid and the Carousel.
+- [ ] Carousel, no recent games: play a first game, quit: Continue is selected and All games is left of it.
+- [ ] Release note ("the welcome card on a new Home no longer cuts its text").
+
 ## App drawer: Add to Android games, App info, Uninstall; Remove from Android games (feat/drawer-uninstall): checks and docs owed
 
 The drawer's menu adds Add to Android games, App info and Uninstall (apps the user installed only; Android's own

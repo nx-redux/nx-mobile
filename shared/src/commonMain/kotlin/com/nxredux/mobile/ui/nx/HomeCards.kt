@@ -41,6 +41,7 @@ import com.nxredux.mobile.ui.homeMonthAchievements
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
+import com.nxredux.mobile.ui.consolesLabel
 import com.nxredux.mobile.ui.gameShotBackground
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
@@ -201,14 +202,14 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
         CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
             Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 14f else 16f).sp, lineHeight = (if (small) 17f else 19f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            time?.let { Text("$it this month", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            time?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
 
 /**
  * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of black between them (greyed with the row), the
- * title band, then the big [count] and "games · [consoles] consoles" over a bottom fade.
+ * title band, then the big [count] and "[consoles] consoles" over a bottom fade.
  */
 @Composable
 internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePictures>, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
@@ -227,24 +228,29 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
             Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(homeAllGamesLine(count, consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(consolesLabel(consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** The All games card's line under its count of [games]: the count's noun, then the consoles. */
-internal fun homeAllGamesLine(games: Int, consoles: Int): String =
-    "${if (games == 1) "game" else "games"} · $consoles ${if (consoles == 1) "console" else "consoles"}"
-
 internal fun homeWelcomeTitle(games: Int): String = "${gamesLabel(games)} ready"
 
-/** A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. */
+/**
+ * A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. A narrow
+ * card (Carousel's square, a small screen's Landscape grid) takes smaller text, and a square one "80 games" alone.
+ */
 @Composable
 internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Column(modifier.nxTileFrame(selected).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
-        Text(homeWelcomeTitle(count), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
+    BoxWithConstraints(modifier.nxTileFrame(selected)) {
+        val small = maxWidth < 200.dp
+        val square = maxWidth < 150.dp
+        val size = if (square) 16f else if (small) 17f else 22f
+        val lineSize = if (square) 11f else if (small) 12f else 13f
+        Column(Modifier.align(Alignment.BottomStart).padding(if (small) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp)) {
+            Text(if (square) gamesLabel(count) else homeWelcomeTitle(count), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size.sp.pinned(), lineHeight = (size + 4f).sp.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = lineSize.sp.pinned(), lineHeight = (lineSize + 3f).sp.pinned())
+        }
     }
 }

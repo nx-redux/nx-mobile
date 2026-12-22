@@ -372,7 +372,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Layout panel and Layouts → Home), and its Orientation as the game lists' (Horizontal, Vertical left or right,
   [AppSettings.homeCarouselAlignment]; Vertical: the game lists' stacks; UP / DOWN
   along the stack, DOWN past its end to the bottom row, LEFT / RIGHT switch tab). All games, Most played and This
-  month stay Home's own cards, before Continue.
+  month stay Home's own cards, before Continue. Before the first play there is no All games card: the welcome card in
+  Continue's place has the same count, and the reason line says "Pick a game".
   Under the selection the game lists' caption: the console in grey, the name (up to two lines beside a small screen's
   card), then the reason on one line. Its box is the content area; the tools in the bottom row.
 - The small-screen row is centred in its box, from under the tab words ([carouselBox]) to the bottom row: as far from
@@ -412,6 +413,10 @@ Adds to Parts 1 and 2.
   - The grid takes the most columns whose unit is still 56 or more ([HOME_MIN_UNIT]).
   - On a body too short for the top block, a row and the bottom row, it adds two columns at a time, down to a 40 unit.
 - A game is 2 × 2 units, Continue 4 × 2. The This month and Most played cards come right after Continue.
+- **The welcome card** ([HomeWelcomeCard], in Continue's place before the first play, the Grid's and Carousel's alike):
+  "80 games ready" over "The last game you play waits here", both wrapping, never cut. 22 and 13 sp, 17 and 12 on a
+  card under 200 wide, 16 and 11 under 150, where the title is "80 games" alone. The sizes ignore the system font
+  scale, as the card cannot grow.
 - **Art type** (Home's own, [AppSettings.homeGridArt], in Home's Layout panel and Layouts → Home): Square art (the
   default), each game 2 × 2 of its square art; Landscape art, each game 4 × 2 (two squares and their gap wide) of its
   landscape art, else its hero, else its screenshot, as the game lists' landscape Grid. The stat cards go 4 × 2 too

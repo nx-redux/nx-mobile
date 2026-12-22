@@ -164,7 +164,7 @@ internal fun HomeCarouselScreen(
         val latestGameInfo by rememberUpdatedState(gameInfo)
         val latestNow by rememberUpdatedState(now)
         val gameReason = remember(items, stats) {
-            { items.getOrNull(focus())?.let { r -> homeReason(r, latestGameInfo(r), stats, latestNow()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
+            { items.getOrNull(focus())?.let { r -> if (r == MainRow.PickAGame) PICK_A_GAME else homeReason(r, latestGameInfo(r), stats, latestNow()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
         }
         val shown = LocalLauncherChrome.current.toggles.home
         val allInfo = remember(items, stats, gameReason, facts) {

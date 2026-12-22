@@ -7,6 +7,7 @@ import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.abstractArtFor
+import com.nxredux.mobile.ui.consolesLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,9 +19,8 @@ class HomeCardsTest {
     @Test fun oneGameAndOneConsoleReadInTheSingular() {
         assertEquals("1 game ready", homeWelcomeTitle(1))
         assertEquals("12 games ready", homeWelcomeTitle(12))
-        assertEquals("game · 1 console", homeAllGamesLine(1, 1))
-        assertEquals("games · 1 console", homeAllGamesLine(5, 1))
-        assertEquals("games · 3 consoles", homeAllGamesLine(40, 3))
+        assertEquals("1 console", consolesLabel(1))
+        assertEquals("3 consoles", consolesLabel(3))
     }
 
     @Test fun gameTilesTakeSquareArtFirstAndTrimSaveFrame() {

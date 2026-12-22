@@ -45,6 +45,8 @@ import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.INFO_SEPARATOR
+import com.nxredux.mobile.ui.consolesLabel
+import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.whenText
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
@@ -112,8 +114,8 @@ internal fun homeFacts(
         listOfNotNull(stats.unlocks?.takeIf { signedIn }?.let { "$it achievements" }, "${stats.days.count { it > 0L }} of ${stats.days.size} days"),
     )
     MainRow.MostPlayedCard -> HomeFacts(topConsole)
-    MainRow.AllGames -> HomeFacts(null, extra = listOf("$games games", "$consoles consoles"))
-    MainRow.PickAGame -> HomeFacts(null, extra = listOf("$games games ready"))
+    MainRow.AllGames -> HomeFacts(null, extra = listOf(gamesLabel(games), consolesLabel(consoles)))
+    MainRow.PickAGame -> HomeFacts(null, extra = listOf("${gamesLabel(games)} ready"))
     is MainRow.PinnedTool -> HomeFacts(null, extra = listOf(if (row.row.appId != null) "Android app" else "App"))
     is MainRow.MoreTools -> HomeFacts(null, extra = listOf("${row.count} more"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null)
