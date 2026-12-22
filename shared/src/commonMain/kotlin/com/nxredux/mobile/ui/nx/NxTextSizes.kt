@@ -115,11 +115,11 @@ object NxTextSizes {
     /**
      * The selection's facts, beside the name, under it or over it: a name line's facts and place, the line under the
      * name in a two-line block, the Carousel's and Backdrop's caption rows in either orientation, the Game Switcher's
-     * lines, the Details panel's facts line, a tablet's top block and the top screen's lines. 15 on every screen.
+     * lines, the Details panel's facts line, a tablet's top block and the top screen's lines. 13 on every screen.
      * [small]: 12, the step a small screen ([com.nxredux.mobile.ui.smallScreen]) takes where the facts share a block
      * of fixed room with the name ([nxSelectionBlockFacts]).
      */
-    fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 15.sp
+    fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 13.sp
 }
 
 /** [NxTextSizes.selectionName] on this screen. */
@@ -129,7 +129,7 @@ internal fun nxSelectionName(): TextUnit = NxTextSizes.selectionName(com.nxredux
 /**
  * [NxTextSizes.selectionFacts] in a block that shares fixed room with the name, on this screen: a centred caption's
  * rows and the line over its name, the line under the name in a two-line block (Home's reason, a game list Grid's
- * console and stats). The small step on a small screen; every other site draws the role at 15 on any screen.
+ * console and stats). The small step on a small screen; every other site draws the role at 13 on any screen.
  */
 @androidx.compose.runtime.Composable
 internal fun nxSelectionBlockFacts(): TextUnit = NxTextSizes.selectionFacts(small = com.nxredux.mobile.ui.smallScreen())

@@ -56,7 +56,7 @@ class TextSizesTest {
     }
 
     @Test fun theSelectionFactsHaveASmallStep() {
-        assertEquals(15f, NxTextSizes.selectionFacts().value)
+        assertEquals(13f, NxTextSizes.selectionFacts().value)
         assertEquals(12f, NxTextSizes.selectionFacts(small = true).value)
     }
 

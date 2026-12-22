@@ -57,11 +57,11 @@ internal fun homeDetailsHeight(u: HomeUnits): Float = when {
 }
 private const val HOME_NAME_H = 24f
 /**
- * The facts line under the name in a two-line block: a 15 sp line's row (20), and 2 more for what the name's row takes
+ * The facts line under the name in a two-line block: a 13 sp line's row (18), and 2 more for what the name's row takes
  * past the 20 [HOME_NAME_H] counts for it ([HomeNameText]'s row is a 16 sp line's, about 21.7), so the facts line and
  * the tails of its letters are drawn whole.
  */
-private const val HOME_FACTS_H = 22f
+private const val HOME_FACTS_H = 20f
 /** The same on a small screen, whose facts line is the role's small step (12 sp on 16). */
 private const val HOME_FACTS_H_SMALL = 16f
 /** Under the name, inside its line: the name sits nearer the tabs than the grid. */
