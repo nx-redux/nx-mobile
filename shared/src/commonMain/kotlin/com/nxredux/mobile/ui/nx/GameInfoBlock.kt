@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
 import com.nxredux.mobile.ui.GENRE_JOIN
 import com.nxredux.mobile.ui.firstGenre
@@ -336,12 +335,12 @@ internal fun CaptionFittedRows(fitted: List<CaptionInfoRow>, style: TextStyle, i
     }
 }
 
-/** An info line's font size as its genre tags are sized by: [style]'s, or the default text's where it sets none. */
-private fun infoLineSize(style: TextStyle): TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
+/** An info line's font size as its genre tags are sized by: [style]'s, or the facts' own where it sets none. */
+private fun infoLineSize(style: TextStyle): TextUnit = if (style.fontSize.isSpecified) style.fontSize else NxTextSizes.selectionFacts()
 
 /** The info lines' text style, without colour or shadow. */
 @Composable
-private fun infoStyle() = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.gameInfo)
+private fun infoStyle() = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.selectionFacts())
 
 private val ICON = 12.dp   // a segment's icon (the trophy, the clock)
 private val INFO_ICON_GAP = 6.dp   // between a segment's icon (the trophy, the clock) and its text

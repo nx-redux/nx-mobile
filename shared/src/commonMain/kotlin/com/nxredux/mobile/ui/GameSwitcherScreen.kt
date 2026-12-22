@@ -55,6 +55,7 @@ import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenBackground
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
 import com.nxredux.mobile.ui.nx.SwitcherBarInfoLine
 import com.nxredux.mobile.ui.nx.SwitcherInfoRow
@@ -264,7 +265,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                 )
                 Text(
                     text = switcherSubtitle(entry.system.displayName, screen.index, screen.entries.size),
-                    color = colors.hint, fontFamily = font, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             // Touch only, Remove is a trash icon at the top right, level with the game's name.

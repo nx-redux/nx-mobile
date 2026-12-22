@@ -165,7 +165,7 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     val text = rememberPanelScroll(scroll)
     var failed by remember { mutableStateOf(emptySet<String>()) }
     val banner = detailsBanner(art, failed)
-    val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.gameInfo) } }
+    val facts: (@Composable () -> Unit)? = d.facts?.let { { Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts()) } }
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(

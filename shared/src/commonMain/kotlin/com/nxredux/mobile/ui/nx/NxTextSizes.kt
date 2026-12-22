@@ -11,8 +11,8 @@ import androidx.compose.ui.unit.sp
  * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
- * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the game info
- *   line, the modal and dialog texts, the in-game menu's message and info texts, the notices.
+ * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the modal and
+ *   dialog texts, the in-game menu's message and info texts, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]) and the facts that go with it ([selectionFacts]).
  *
@@ -65,8 +65,6 @@ object NxTextSizes {
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
     /** A pad label drawn as a badge on a disc [disc] across. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
-    /** The game info line (the Game Switcher's, the captions'). */
-    val gameInfo: TextUnit = 14.sp
     /** A modal's body text: a text field, a popup list's rows. */
     val modalText: TextUnit = 16.sp
     /** A modal's small text: its caption, a field's label, its key hints. */

@@ -31,7 +31,6 @@ class TextSizesTest {
         assertEquals(14f, NxTextSizes.pageTitle.value)
         assertEquals(10.8f, NxTextSizes.hint.value, 1e-4f)
         assertEquals(8.37f, NxTextSizes.badge(13.5.dp).value, 1e-4f)
-        assertEquals(14f, NxTextSizes.gameInfo.value)
         assertEquals(16f, NxTextSizes.modalText.value)
         assertEquals(12f, NxTextSizes.modalSmall.value)
         assertEquals(14f, NxTextSizes.modalButton.value)
