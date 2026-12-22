@@ -128,11 +128,11 @@ internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTi
 
 private const val CARD_FADE_SHARE = 0.55f
 
-/** A card's title at its top ([title]), small and grey. */
+/** A card's label at its top ([title]), small and grey. */
 @Composable
-private fun CardTitle(title: String, small: Boolean, modifier: Modifier = Modifier) = Text(
+private fun CardLabel(title: String, modifier: Modifier = Modifier) = Text(
     title, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-    fontSize = (if (small) 11f else 12f).sp, lineHeight = 14.sp, maxLines = 1, modifier = modifier,
+    fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, modifier = modifier,
 )
 
 /** The cards' bottom fade: black at the foot to clear [CARD_FADE_SHARE] up, so the text over it reads. */
@@ -180,11 +180,11 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
             HomeMonthGrid(cells, selected, cell, gap, Modifier.padding(start = pad, top = 28.dp).fillMaxSize())
             CardFade(Modifier.align(Alignment.BottomCenter))
         }
-        CardTitle("This month", small, Modifier.padding(start = pad, top = pad))
+        CardLabel("This month", Modifier.padding(start = pad, top = pad))
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
-            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 17f else 20f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(small), lineHeight = NxTextSizes.line(NxTextSizes.cardFigure(small)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             homeMonthAchievements(strip)?.let {
-                Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -204,10 +204,10 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
         HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().then(fade.layer), fade.filter)
         CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
-        CardTitle("Most played", small, Modifier.padding(start = 10.dp, top = 8.dp))
+        CardLabel("Most played", Modifier.padding(start = 10.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 14f else 16f).sp, lineHeight = (if (small) 17f else 19f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            time?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(small), lineHeight = NxTextSizes.line(NxTextSizes.cardTitle(small)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            time?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -230,10 +230,10 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         }
         CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
-        CardTitle("All games", small = false, modifier = Modifier.padding(start = 12.dp, top = 8.dp))
+        CardLabel("All games", Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(consolesLabel(consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(), lineHeight = NxTextSizes.line(NxTextSizes.cardFigure()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(consolesLabel(consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

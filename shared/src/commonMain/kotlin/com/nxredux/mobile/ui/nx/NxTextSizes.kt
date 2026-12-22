@@ -147,6 +147,29 @@ object NxTextSizes {
     /** The description's line height at its [size], a little open for a paragraph. */
     fun selectionSynopsisLine(size: TextUnit = selectionSynopsis): TextUnit = size * 1.35f
 
+    // --- Cards and tiles ---
+    //
+    // What is written on a card or a tile: its main line (words, or a figure that is the point of the card), its small
+    // grey line, a tile's name, and the words that stand where its picture would be.
+
+    /** A card's main line in words: the most played game's name, a collection's. [small]: a card under 150 dp wide. */
+    fun cardTitle(small: Boolean = false): TextUnit = if (small) 14.sp else 16.sp
+    /** The one line written across a whole picture card (Pick a game). */
+    val cardTitleLarge: TextUnit = 20.sp
+    /**
+     * A figure shown big because it is the point: the month's play time, the library's count, a tablet's stats.
+     * [small]: a card under 150 dp wide, or figures side by side (the RetroAchievements profile's sums).
+     */
+    fun cardFigure(small: Boolean = false): TextUnit = if (small) 18.sp else 24.sp
+    /** The small grey line of a card or a tile: a card's label at its top, what stands under its main line, a tile's second line. */
+    val cardSmall: TextUnit = 12.sp
+    /** A tile's name under its icon or picture. */
+    val tileName: TextUnit = 12.sp
+    /** A tile's name where tiles are large and few: Kids Mode's, the top screen's shelf. */
+    val tileNameLarge: TextUnit = 14.sp
+    /** The words in place of a missing picture: the game's name, "Empty", "No preview". */
+    val artPlaceholder: TextUnit = 14.sp
+
     // --- Empty and waiting states ---
     //
     // What a page, a box or a panel says where its content would be: it has nothing to list, or the content is still

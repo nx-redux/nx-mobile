@@ -58,7 +58,6 @@ internal const val NX_CARD_CORNER = 14f
  */
 internal const val NX_CARD_CLEAR = 3f
 private const val LINE_HEIGHT = 1.15f        // a tile text's line height, times its size
-private val TITLE_SP = 14.sp                 // a card with no picture: its name
 private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon, of the tile's smaller side
 
 /**
@@ -127,7 +126,7 @@ private fun GameTile(tile: GridTile.Game, lit: Boolean) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 tile.badge?.let { NxTagPill(it) }
-                TileTitle(tile.title, colors.listText, TITLE_SP)
+                TileTitle(tile.title, colors.listText, NxTextSizes.artPlaceholder)
             }
         }
     }

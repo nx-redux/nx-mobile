@@ -280,7 +280,6 @@ private fun InGameMenuContent(
     // Without the panel beside the root (netplay) the header stays; the root's right side is left empty.
     val beside = panel?.takeIf { panelBeside }
     // The save-slot card's text: the list label size.
-    val slotTextSize = nxListLabel()
     val selectedRow = page.rows.getOrNull(page.selected)
     // Not over the Options page drawn whole (no panes): it is a page deeper, as any other.
     val tabsAbove = beside != null && menuTabsShown(state) && (state.stack.size == 1 || split != null)
@@ -319,9 +318,9 @@ private fun InGameMenuContent(
             if (offMenuTab) {
                 MenuGamePanel(beside, detailScroll, Modifier.weight(1f).fillMaxWidth())
             } else if (split?.wide == true) {
-                SplitBody(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
+                SplitBody(state, split, slots, rowHeight, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else if (split != null) {
-                RootBody(state, split, beside, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange, Modifier.weight(1f))
+                RootBody(state, split, beside, slots, rowHeight, onSelect, onActivate, onChange, Modifier.weight(1f))
             } else when (page.kind) {
                 PageKind.Message -> messageScroll?.let { MessageBody(page, it, onDismiss, Modifier.weight(1f)) }
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
@@ -374,7 +373,6 @@ private fun RootBody(
     panel: PanelUi?,
     slots: List<SlotUi>,
     rowHeight: Dp,
-    slotTextSize: TextUnit,
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
@@ -403,13 +401,13 @@ private fun RootBody(
             Column(Modifier.fillMaxSize()) {
                 // The words keep [StackedRightMin] clear under them (they scroll past it), so the slot card or the page still shows.
                 list(Modifier.fillMaxWidth().heightIn(max = wordsMax))
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
+                MenuRightPane(state, split, slots, rowHeight, onSelect, onActivate, onChange,
                     Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
             }
         } else {
             Row(Modifier.fillMaxSize()) {
                 list(Modifier.width(words).fillMaxHeight())
-                MenuRightPane(state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
+                MenuRightPane(state, split, slots, rowHeight, onSelect, onActivate, onChange,
                     Modifier.weight(1f).fillMaxHeight().padding(start = RootColumnGap))
             }
         }
@@ -492,7 +490,6 @@ private fun MenuRightPane(
     split: SplitUi,
     slots: List<SlotUi>,
     rowHeight: Dp,
-    slotTextSize: TextUnit,
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
@@ -505,7 +502,6 @@ private fun MenuRightPane(
             slot = slots.getOrNull(state.slotIndex),
             slotIndex = state.slotIndex,
             slotCount = slots.size,
-            textSize = slotTextSize,
             onTap = { onActivate(state.page.selected) },
             onChange = onChange,
             modifier = slotModifier,
@@ -649,7 +645,6 @@ private fun SplitBody(
     split: SplitUi,
     slots: List<SlotUi>,
     rowHeight: Dp,
-    slotTextSize: TextUnit,
     onSelect: (Int) -> Unit,
     onActivate: (Int) -> Unit,
     onChange: (Int) -> Unit,
@@ -669,7 +664,7 @@ private fun SplitBody(
             },
             right = {
                 MenuRightPane(
-                    state, split, slots, rowHeight, slotTextSize, onSelect, onActivate, onChange,
+                    state, split, slots, rowHeight, onSelect, onActivate, onChange,
                     Modifier.fillMaxSize(),
                     slotModifier = Modifier.fillMaxSize().padding(start = 16.dp, end = nxListInset(), top = 8.dp, bottom = 8.dp),   // its end on the page inset
                 )
@@ -1011,7 +1006,6 @@ private fun SlotPreview(
     slot: SlotUi?,
     slotIndex: Int,
     slotCount: Int,
-    textSize: TextUnit,
     onTap: () -> Unit,
     onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -1020,7 +1014,7 @@ private fun SlotPreview(
     val shift = LocalSlotSwipe.current.shift
     val thumb = slot?.thumbPath
     val aspect = slot?.aspect ?: (4f / 3f)
-    val small = NxTextSizes.secondary(textSize)
+    val small = NxTextSizes.cardSmall
     val occupied = slot?.occupied == true
     // A white "polaroid" card that hugs the screenshot (photo box uses the shot's own aspect, so no
     // black padding). The top strip shows the save's date/time; the bottom strip holds the dot pager.
@@ -1069,7 +1063,7 @@ private fun SlotPreview(
                         color = LocalNxColors.current.main,
                         fontFamily = LocalNxFont.current,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = textSize,
+                        fontSize = NxTextSizes.artPlaceholder,
                     )
                 }
             }

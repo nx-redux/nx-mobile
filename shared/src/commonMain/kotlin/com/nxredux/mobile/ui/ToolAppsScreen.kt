@@ -30,11 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.TOOL_TILE_LINE
 import com.nxredux.mobile.ui.nx.TOOL_TILE_NAME_GAP
-import com.nxredux.mobile.ui.nx.TOOL_TILE_NAME_SP
 import com.nxredux.mobile.ui.nx.TOOL_TILE_PAD_V
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -240,7 +239,7 @@ private fun ToolAppTile(app: ToolAppRow, lit: Boolean, tileW: Float, dim: Float,
             Spacer(Modifier.height(TOOL_TILE_NAME_GAP.dp))
             Text(
                 app.label, color = content, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = TOOL_TILE_NAME_SP.sp, lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center),
+                style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.tileName, lineHeight = NxTextSizes.tileName * TOOL_TILE_LINE, textAlign = TextAlign.Center),
             )
         }
     }

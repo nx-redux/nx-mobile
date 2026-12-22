@@ -55,12 +55,11 @@ internal const val GRID_RING_ROOM = NX_CARD_CLEAR + 1f
 
 /**
  * A tile with an icon over a two-line name, as the app drawer's and the Tools grid's: its padding above and below, the
- * gap under the icon, the name's size (sp) and line height (of its size). Every tile one size on every screen, so the
+ * gap under the icon, and the name's line height (of its size, [NxTextSizes.tileName]). Every tile one size on every screen, so the
  * icons line up and a two-line name never moves its icon.
  */
 internal const val TOOL_TILE_PAD_V = 10f
 internal const val TOOL_TILE_NAME_GAP = 6f
-internal const val TOOL_TILE_NAME_SP = 12f
 internal const val TOOL_TILE_LINE = 1.15f
 
 /**

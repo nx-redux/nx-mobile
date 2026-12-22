@@ -72,9 +72,9 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
             .padding(start = start, end = nxPageInset().end, top = top, bottom = pageContentBottom()),   // its end right on the hints' row
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileSum(groupThousands(p.achievements), if (p.achievements == 1) "Achievement" else "Achievements", colors.listText, label, small, Modifier.weight(1f))
-            ProfileSum(groupThousands(p.played), if (p.played == 1) "Game played" else "Games played", colors.listText, label, small, Modifier.weight(1f))
-            ProfileSum(groupThousands(p.mastered), "Mastered", if (p.mastered > 0) colors.success else colors.listText, label, small, Modifier.weight(1f))
+            ProfileSum(groupThousands(p.achievements), if (p.achievements == 1) "Achievement" else "Achievements", colors.listText, Modifier.weight(1f))
+            ProfileSum(groupThousands(p.played), if (p.played == 1) "Game played" else "Games played", colors.listText, Modifier.weight(1f))
+            ProfileSum(groupThousands(p.mastered), "Mastered", if (p.mastered > 0) colors.success else colors.listText, Modifier.weight(1f))
         }
         if (p.empty) {
             Spacer(Modifier.height(18.dp))
@@ -141,11 +141,11 @@ internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = nu
 }
 
 @Composable
-private fun ProfileSum(value: String, name: String, ink: Color, label: TextUnit, small: TextUnit, modifier: Modifier) {
+private fun ProfileSum(value: String, name: String, ink: Color, modifier: Modifier) {
     val colors = LocalNxColors.current
     Column(modifier.background(colors.modalCard, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 9.dp)) {
-        Text(value, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.headline(label), maxLines = 1)
-        Text(name, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = ink, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.cardFigure(small = true), maxLines = 1)
+        Text(name, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
