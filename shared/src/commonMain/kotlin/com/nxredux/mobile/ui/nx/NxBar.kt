@@ -20,10 +20,10 @@ internal fun nxBarFill(share: Float, width: Float, height: Float): Float {
 }
 
 /**
- * The app's one bar: how much of a whole is done or in use, filled from the left in the ink over [NxColors.barTrack],
- * both with round ends. Never in the accent, which is the selection's alone. [share] (0 to 1) is read while drawing,
- * so a value that glides or follows a finger recomposes nothing; how it moves is the site's. [height]: only a bar that
- * is also touched is thicker than [NX_BAR].
+ * The app's one bar: how much of a whole is done or in use, filled from the left in the accent over
+ * [NxColors.barTrack], both with round ends. [share] (0 to 1) is read while drawing, so a value that glides or follows
+ * a finger recomposes nothing; how it moves is the site's. [height]: only a bar that is also touched is thicker than
+ * [NX_BAR].
  */
 @Composable
 internal fun NxBar(share: () -> Float, modifier: Modifier = Modifier, height: Dp = NX_BAR) {
@@ -32,6 +32,6 @@ internal fun NxBar(share: () -> Float, modifier: Modifier = Modifier, height: Dp
         val round = CornerRadius(size.height / 2)
         drawRoundRect(colors.barTrack, cornerRadius = round)
         val fill = nxBarFill(share(), size.width, size.height)
-        if (fill > 0f) drawRoundRect(colors.listText, size = Size(fill, size.height), cornerRadius = round)
+        if (fill > 0f) drawRoundRect(colors.accent, size = Size(fill, size.height), cornerRadius = round)
     }
 }
