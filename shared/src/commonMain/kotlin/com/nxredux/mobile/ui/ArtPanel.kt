@@ -38,7 +38,12 @@ import kotlinx.coroutines.sync.withPermit
 enum class ArtMenuItem { NONE, FETCH, CHANGE }
 
 /** The art panel's step: the game's art being fetched (Fetch art), its options being read or searched, or the options. */
-enum class ArtPanelPhase { FETCHING, LOADING, READY }
+enum class ArtPanelPhase {
+    FETCHING, LOADING, READY;
+
+    /** The options are still coming: the panel's line is a wait, with the spinner. */
+    val waits: Boolean get() = this == FETCHING || this == LOADING
+}
 
 /** One option in the panel: its [label] (source and note), its preview once loaded, [failed] when it could not be. */
 data class ArtTile(val option: ArtOption, val label: String, val image: ContentRef?, val failed: Boolean)

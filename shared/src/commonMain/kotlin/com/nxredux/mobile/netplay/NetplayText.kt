@@ -14,17 +14,17 @@ object NetplayText {
     const val NEED_WIFI = "Connect to Wi-Fi first"
     const val WIFI_SETTINGS = "Wi-Fi settings"
     const val SAME_WIFI = "Other device must be on the same Wi-Fi"
-    const val WAITING_PLAYER = "Waiting for player..."
+    const val WAITING_PLAYER = "Waiting for player…"
     const val PLAYER_CONNECTED = "Player connected"
     const val SELECT_HOST = "Select Host"
-    const val SEARCHING = "Searching for hosts..."
+    const val SEARCHING = "Searching for hosts…"
     const val NO_HOST = "No host found.\n\nMake sure the host has\nstarted hosting first."
-    const val SENDING = "Sending saves..."
-    const val RECEIVING = "Receiving saves..."
-    const val STARTING = "Connected - starting game..."
-    const val CONNECTING = "Connecting..."
+    const val SENDING = "Sending saves…"
+    const val RECEIVING = "Receiving saves…"
+    const val STARTING = "Connected - starting game…"
+    const val CONNECTING = "Connecting…"
     /** While the GBA game's link mode is read, before the Role page. */
-    const val READING_GAME = "Reading the game..."
+    const val READING_GAME = "Reading the game…"
     const val HOST_FAILED = "Could not start hosting.\n\nPlease try again."
     const val NO_ANSWER = "The host did not answer.\n\nPlease try again."
     const val NOT_WAITING = "That device is not waiting\nfor a netplay player."
@@ -42,8 +42,8 @@ object NetplayText {
      * another connection: the two look the same on the wire); both screens show it.
      */
     const val CABLE_LINK_NOT_PICKED = "The other phone isn't on Cable Link over Wi-Fi. Pick it on both phones, and update NX Redux if it isn't there."
-    const val SENDING_GAME = "Sending game..."
-    const val RECEIVING_GAME = "Receiving game..."
+    const val SENDING_GAME = "Sending game…"
+    const val RECEIVING_GAME = "Receiving game…"
     /** The Hosting page's one-line status after a Cable Link ROM exchange failed. */
     const val GAME_TRANSFER_FAILED = "Couldn't send the game - waiting for another player"
     const val CABLE_LINK_COPY_FAILED = "Could not swap games and saves\nwith the other phone.\n\nPlease try again."
@@ -61,7 +61,7 @@ object NetplayText {
     const val CABLE_LINK_READ_FAILED = "Could not read the game\nfor Cable Link over Wi-Fi."
     const val CABLE_LINK_OPEN_FAILED = "Couldn't open the game file.\n\nIt may have been moved or deleted."
     /** In game, while the host's state replaces this phone's after the two games drifted apart. */
-    const val SYNCING = "Syncing..."
+    const val SYNCING = "Syncing…"
     const val ENDED_DRIFT = "The two games drifted apart, so the session ended. Your progress up to a few seconds ago is saved."
     const val ENDED_TOO_SLOW = "This phone can't run both games at full speed, so the session ended."
     const val ENDED_PEER_TOO_SLOW = "The other phone can't run both games at full speed, so the session ended."
@@ -73,7 +73,7 @@ object NetplayText {
     const val WIFI = "Wi-Fi"
     const val USB_CABLE = "USB Cable"
     const val USB_CONNECT = "Connect the phone to the handheld's bottom port, or to another phone."
-    const val USB_STARTING = "Starting USB link..."
+    const val USB_STARTING = "Starting USB link…"
     const val USB_VPN_NOTE = "Android will ask to allow a VPN. It only carries the cable link."
     const val USB_NO_LINK = "No USB link.\n\nA handheld: use its bottom port and\npick USB Cable on it.\n\nTwo phones: on one phone, open the USB\nnotification and switch \"USB controlled by\"."
     const val USB_PEER_HOST = "No USB link: the other device took\ncontrol of the USB connection.\n\nOpen this phone's USB notification\nand switch \"USB controlled by\"."
@@ -126,7 +126,7 @@ object NetplayText {
     const val FAILED_CONNECT = "Could not reach the other device."
     const val FAILED_TIMEOUT = "The other device stopped responding."
     const val FAILED_IO = "The connection was lost."
-    fun waiting(seconds: Int) = "Waiting for the other player... ($seconds s)"
+    fun waiting(seconds: Int) = "Waiting for the other player… ($seconds s)"
     fun peerPaused(seconds: Int) = "Other player paused ($seconds s)"
     fun usingCopy(coreName: String) = "Using $coreName for this match - progress won't be saved."
     // Wii / GameCube: the Dolphin core's own lines (cores/patches/dolphin/0004), the same text both sides.
@@ -172,7 +172,7 @@ object NetplayText {
     fun coreTurnedAway(name: String) = "A player using $name was turned away."
     fun joinAnyway(host: String, own: String) =
         "The host is running\n${elide(host)}\n\nYou are running\n${elide(own)}\n\nJoin anyway?"
-    fun youArePlayer(n: Int) = "You are Player $n\nWaiting for host to start..."
+    fun youArePlayer(n: Int) = "You are Player $n\nWaiting for host to start…"
     fun reject(reason: RejectReason): String = when (reason) {
         RejectReason.VERSION -> "The host is running a\ndifferent netplay version."
         RejectReason.GAME -> "The host is running a\ndifferent game."
@@ -181,6 +181,6 @@ object NetplayText {
         RejectReason.CABLE_LINK -> CABLE_LINK_NOT_PICKED
         RejectReason.CORE, RejectReason.LINK, RejectReason.OTHER -> "The host refused the connection."
     }
-    /** Titles in prompts are cut to 40 characters plus "..." (the handheld's PROMPT_TITLE_MAX). */
-    fun elide(title: String): String = if (title.length <= 40) title else title.take(40) + "..."
+    /** Titles in prompts are cut to 40 characters plus "…" (the handheld's PROMPT_TITLE_MAX). */
+    fun elide(title: String): String = if (title.length <= 40) title else title.take(40) + "…"
 }

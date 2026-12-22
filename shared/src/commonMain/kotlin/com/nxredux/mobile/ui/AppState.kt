@@ -642,6 +642,8 @@ class AppState(
     fun selectRaPanelTab(tab: PanelTab) = ra.selectRaPanelTab(tab)
     /** The signed-in player's summary beside the RetroAchievements page ([RaScreenController.raProfile]). */
     val raProfile: StateFlow<com.nxredux.mobile.achievements.RaProfile?> = ra.raProfile
+    /** Its last read failed with no summary yet ([RaScreenController.raProfileFailed]). */
+    val raProfileFailed: StateFlow<Boolean> = ra.raProfileFailed
     /** The top screen's details and stats pages and the highlighted game's info. */
     private val topScreen: TopScreenController = TopScreenController(
         scope, _screen, _selection, _dualMenu, _gameInfo, deps, ra,

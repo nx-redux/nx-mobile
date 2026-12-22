@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.ui.nx.CentredNote
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
@@ -75,7 +76,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
         }
         if (p.empty) {
             Spacer(Modifier.height(18.dp))
-            ProfileText("Play a game with achievements and your unlocks show here.", colors.hint, small)
+            CentredNote("Play a game with achievements and your unlocks show here.", Modifier.fillMaxWidth())
             return@Column
         }
         if (p.recent.isNotEmpty()) {
@@ -95,23 +96,38 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
     }
 }
 
+/** The profile page's line while it has no summary: only a read on its way waits, with the spinner. */
+internal enum class RaProfileNote(val text: String, val wait: Boolean) {
+    SIGNED_OUT("Sign in under Settings to see your profile.", false),
+    READING("Reading your achievements…", true),
+    FAILED("Couldn't read your achievements.", false),
+}
+
+/** Which [RaProfileNote] the page shows with no summary: signed out first, then a failed read, else the read on its way. */
+internal fun raProfileNote(signedOut: Boolean, failed: Boolean): RaProfileNote = when {
+    signedOut -> RaProfileNote.SIGNED_OUT
+    failed -> RaProfileNote.FAILED
+    else -> RaProfileNote.READING
+}
+
 /**
  * Tools -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint (and
  * Scroll while it is taller than the page: UP and DOWN step it, [AppState.raReadScroll]); a line instead while signed
- * out or before its first read. [split]: the column browser's focused right pane.
+ * out, before its first read or after that read failed ([raProfileNote]). [split]: the column browser's focused right pane.
  */
 @Composable
 internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = null, split: Boolean = false) {
     val profile by state.raProfile.collectAsState()
-    val colors = LocalNxColors.current
+    val failed by state.raProfileFailed.collectAsState()
     val scroll = rememberStepScroll(steps = state.raReadScroll)
     Column(Modifier.fillMaxSize()) {
         NxPageTitle(toolPageTitleHead(Screen.RaProfile, split).orEmpty())
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val p = profile
             if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start, scroll = scroll)
-            else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                ProfileText(if (state.settings.raToken == null) "Sign in under Settings to see your profile." else "Reading your achievements…", colors.hint, NxTextSizes.secondary(nxListLabelSize()))
+            else {
+                val note = raProfileNote(signedOut = state.settings.raToken == null, failed = failed)
+                CentredNote(note.text, Modifier.fillMaxSize().padding(horizontal = 28.dp), wait = note.wait)
             }
         }
         // The Scroll hint's tap is the page's own: a step down, and back to the top from the end.
@@ -136,11 +152,6 @@ private fun ProfileSection(text: String, size: TextUnit) {
     Spacer(Modifier.height(18.dp))
     Text(text, color = LocalNxColors.current.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size)
     Spacer(Modifier.height(6.dp))
-}
-
-@Composable
-private fun ProfileText(text: String, color: Color, size: TextUnit) {
-    Text(text, color = color, fontFamily = LocalNxFont.current, fontSize = size, lineHeight = NxTextSizes.line(size))
 }
 
 /** A picture ([image]; its room kept without one), a name and a dim line under it; [share]: a progress bar under them; [trailing] at the end. */

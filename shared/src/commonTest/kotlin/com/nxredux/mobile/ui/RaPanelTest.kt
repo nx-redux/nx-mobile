@@ -249,4 +249,14 @@ class RaPanelTest {
             assertFalse(panelOffered(signedIn, details, dual, android = true, info = null))
         }
     }
+
+    // Read or downloading is a wait with the spinner; a failure, no set or no game is a line saying so, without it.
+    @Test
+    fun onlyAchievementsStillComingWait() {
+        assertTrue(RaPanelContent.Loading.waits)
+        assertTrue(RaPanelContent.Downloading.waits)
+        for (done in listOf(RaPanelContent.NoData, RaPanelContent.Failed("no connection"), RaPanelContent.Unrecognised("h"), RaPanelContent.Unreadable, game)) {
+            assertFalse(done.waits, done.toString())
+        }
+    }
 }

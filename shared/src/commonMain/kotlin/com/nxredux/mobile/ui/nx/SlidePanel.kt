@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import com.nxredux.mobile.ui.PanelShoulders
 import com.nxredux.mobile.ui.panelShoulders
 
@@ -181,15 +180,6 @@ internal fun SlidePanelWordList(rows: List<NxRow>, selected: Int, onSelect: (Int
 /** A drawer word list's row pitch and word size. */
 private val SLIDE_PANEL_WORD_ROW = 34.dp
 private val SLIDE_PANEL_WORD_SIZE = 20.sp
-
-/** A panel's one line in place of its content (nothing found, still loading): small, grey, centred. */
-@Composable
-internal fun SlidePanelMessage(text: String) {
-    Text(
-        text, Modifier.padding(horizontal = 24.dp), color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current,
-        fontSize = nxModalSmall(), textAlign = TextAlign.Center,
-    )
-}
 
 /**
  * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and [badge] as a tag pill),

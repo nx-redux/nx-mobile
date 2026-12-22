@@ -113,7 +113,7 @@ class NetplayCableLinkControllerTest {
         assertEquals("gpsp", g.folderCoreId)
         assertEquals(2, g.localSlot)
         assertTrue(h.otherRomPath.isNotEmpty() && g.otherRomPath.isNotEmpty())   // each received the other's game
-        assertTrue(clientLines.any { it.startsWith(NetplayText.RECEIVING_GAME) || it.startsWith(NetplayText.SENDING_GAME) }, clientLines.toString())   // the game transfer replaces "Waiting for host to start..."
+        assertTrue(clientLines.any { it.startsWith(NetplayText.RECEIVING_GAME) || it.startsWith(NetplayText.SENDING_GAME) }, clientLines.toString())   // the game transfer replaces "Waiting for host to start…"
         assertNull(host.page.value); assertNull(client.page.value)
     }
 
@@ -130,8 +130,8 @@ class NetplayCableLinkControllerTest {
     }
 
     @Test fun transfer_text_counts_up() {
-        assertEquals("Receiving game... 0%", NetplayText.transfer(sending = false, done = 0, total = 1_000))
-        assertEquals("Sending game... 50%", NetplayText.transfer(sending = true, done = 500, total = 1_000))
-        assertEquals("Sending game... 100%", NetplayText.transfer(sending = true, done = 1_000, total = 1_000))
+        assertEquals("Receiving game… 0%", NetplayText.transfer(sending = false, done = 0, total = 1_000))
+        assertEquals("Sending game… 50%", NetplayText.transfer(sending = true, done = 500, total = 1_000))
+        assertEquals("Sending game… 100%", NetplayText.transfer(sending = true, done = 1_000, total = 1_000))
     }
 }

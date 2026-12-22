@@ -22,6 +22,9 @@ sealed interface RaPanelContent {
     data object Unreadable : RaPanelContent
     /** The game's achievements (sorted as Settings says) and its badge listing. */
     data class Game(val hash: String, val achievements: List<RaAchievement>, val badges: Map<String, String>) : RaPanelContent
+
+    /** The achievements are still coming: the tab's line is a wait, with the spinner. */
+    val waits: Boolean get() = this == Loading || this == Downloading
 }
 
 /**

@@ -5,7 +5,9 @@ import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.SourceId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The message the art panel says beside the game's name. */
 class ArtPanelNoteTest {
@@ -40,5 +42,12 @@ class ArtPanelNoteTest {
 
     @Test fun a_panel_without_its_kinds_says_nothing() {
         assertNull(artPanelNote(panel("No connection", tabs = false)))
+    }
+
+    // Before its tabs: fetching and looking are waits with the spinner, "None found" once ready is not.
+    @Test fun only_a_panel_still_fetching_or_looking_waits() {
+        assertTrue(ArtPanelPhase.FETCHING.waits)
+        assertTrue(ArtPanelPhase.LOADING.waits)
+        assertFalse(ArtPanelPhase.READY.waits)
     }
 }

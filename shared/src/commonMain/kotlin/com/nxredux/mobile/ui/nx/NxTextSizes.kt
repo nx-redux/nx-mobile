@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.sp
  *   dialog texts, the in-game menu's message and info texts, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]) and the facts that go with it ([selectionFacts]).
+ * - **Roles of an empty or waiting state**, each the size of the role it stands beside: an empty page's title and
+ *   description ([emptyTitle], [emptyBody]), an empty box's ([emptyBoxTitle], [emptyBoxBody]) and the one line in
+ *   place of content ([emptyNote], [emptyNotePanel]).
  *
  * No text is a share of the screen height. Sizes are sp: a text follows the system font size unless its site pins it
  * ([pinned]: text on a fixed shape).
@@ -120,6 +123,25 @@ object NxTextSizes {
      * of fixed room with the name ([nxSelectionBlockFacts]).
      */
     fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 13.sp
+
+    // --- Empty and waiting states ---
+    //
+    // What a page, a box or a panel says where its content would be: it has nothing to list, or the content is still
+    // coming (then with the spinner, [NxSpinner]). Three blocks draw them: a whole page ([NxEmptyState]), a box where
+    // rows or tiles would be ([NxEmptyBoxMessage]) and one line in place of content ([CentredNote]).
+
+    /** An empty page's title, saying what is missing ("No play activity"): the page's headline. */
+    fun emptyTitle(label: TextUnit): TextUnit = headline(label)
+    /** An empty page's description under its title, saying how to get some: the secondary text. */
+    fun emptyBody(label: TextUnit): TextUnit = secondary(label)
+    /** An empty or waiting box's title inside a tab or a panel ("No 3D box found", "Searching for 3D box…"): the modal's body text. */
+    val emptyBoxTitle: TextUnit = modalText
+    /** An empty or waiting box's body under its title: the modal's small text. */
+    val emptyBoxBody: TextUnit = modalSmall
+    /** The one line in place of a page's content ("No results", "Reading your achievements…"): the secondary text. */
+    fun emptyNote(label: TextUnit): TextUnit = secondary(label)
+    /** The one line in place of content inside a modal, a sheet or a slide panel ("None found", "Loading…"): the modal's small text. */
+    val emptyNotePanel: TextUnit = modalSmall
 }
 
 /** [NxTextSizes.selectionName] on this screen. */

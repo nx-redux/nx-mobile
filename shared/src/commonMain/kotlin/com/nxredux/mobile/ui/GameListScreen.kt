@@ -23,7 +23,6 @@ import com.nxredux.mobile.ui.nx.HomeFrame
 import com.nxredux.mobile.ui.nx.GamesGridScreen
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.library.GameEntry
@@ -71,8 +70,8 @@ import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalTopRow
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.ui.nx.Hint
+import com.nxredux.mobile.ui.nx.CentredNote
 import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.carouselCardAspect
@@ -378,11 +377,7 @@ internal fun GameListFrame(
             }
             if (topTabs != null) WithIconCount(titleIcons, topTabs)
             TitleIcons(titleIcons)
-            emptyText?.let {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(it, color = LocalNxColors.current.listText, fontFamily = LocalNxFont.current, fontSize = nxModalText())
-                }
-            }
+            emptyText?.let { CentredNote(it, Modifier.fillMaxSize()) }
             // The folder's name landing in the title (none with the name hidden: it fades where it was).
             if (flight != null && flown.value < 1f) WithTitle(titleOf) { title ->
                 MinimalFlight(flight, title, menuTitleStyle(), { titleText[0]?.takeIf { it.isAttached && titleShown.name }?.let(::morphPlace) }, { flown.value }, { pageBox[0] })

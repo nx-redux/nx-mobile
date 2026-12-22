@@ -51,7 +51,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
@@ -68,8 +67,11 @@ import com.nxredux.mobile.ui.nx.LocalLauncherChrome
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.LocalPageView
+import com.nxredux.mobile.ui.nx.NX_EMPTY_ACTIONS_GAP
+import com.nxredux.mobile.ui.nx.NX_EMPTY_SIDE
 import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxEmptyDescription
 import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.NxOverlayExit
 import com.nxredux.mobile.ui.nx.NxSettingPicker
@@ -413,20 +415,16 @@ private fun AddWidgetButton(onTap: (() -> Unit)?, fade: () -> Float, modifier: M
 }
 
 /**
- * No widgets: the Add widget button (A's, so a tap and the pad do the same; [button] false in Edit, which has its
- * floating one) over one line saying where widgets come from.
+ * No widgets, in an empty page's order ([NxEmptyState]): one line saying where widgets come from, then the way out,
+ * the Add widget button (A's, so a tap and the pad do the same; [button] false in Edit, which has its floating one).
  */
 @Composable
 private fun WidgetsEmpty(onButton: (NxButton) -> Unit, button: Boolean) {
-    val colors = LocalNxColors.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().padding(horizontal = NX_EMPTY_SIDE), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        NxEmptyDescription("Add widgets from the apps installed on this device.")
         if (button) {
+            Spacer(Modifier.height(NX_EMPTY_ACTIONS_GAP))
             NxTouchButtons(listOf(FooterAction(NxButton.A, "Add widget", primary = true)), onButton)
-            Spacer(Modifier.height(12.dp))
         }
-        Text(
-            "Add widgets from the apps installed on this device.",
-            color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalText(), textAlign = TextAlign.Center,
-        )
     }
 }
