@@ -104,6 +104,32 @@ class HomeUnitsTest {
         assertEquals(homeDetailsTop(shown), homeTopFadeTop(shown))
         assertEquals(0f, homeTopFadeTop(dropped))
     }
+
+    // The name line's band: 24 for the name alone; a two-line block adds its facts line's room, 20 for a 13 sp line or
+    // on a small screen 16 for a 12 sp line, and the grid starts that much lower.
+    @Test fun a_two_line_block_adds_its_facts_lines_row() {
+        val phone = HomeFrame(400f, 800f, true, edge = 12f)
+        val oneLine = homeUnits(phone)
+        val twoLines = homeUnits(phone.copy(twoLineName = true))
+        val small = homeUnits(phone.copy(twoLineName = true, smallFacts = true))
+        assertEquals(24f, homeDetailsHeight(oneLine))
+        assertEquals(44f, homeDetailsHeight(twoLines))
+        assertEquals(40f, homeDetailsHeight(small))
+        assertEquals(20f, homeGridTop(twoLines) - homeGridTop(oneLine))
+        assertEquals(16f, homeGridTop(small) - homeGridTop(oneLine))
+    }
+
+    // The small step is the block's alone: a one-line name line on a small screen is the 24 of any screen.
+    @Test fun a_small_screens_one_line_name_line_is_no_shorter() {
+        val small = homeUnits(HomeFrame(427f, 320f, false, smallFacts = true))
+        assertEquals(24f, homeDetailsHeight(small))
+    }
+
+    @Test fun landscape_games_keep_the_blocks_band() {
+        val small = homeUnits(HomeFrame(427f, 320f, false, landscape = true, twoLineName = true, smallFacts = true))
+        assertTrue(small.landscape)
+        assertEquals(40f, homeDetailsHeight(small))
+    }
 }
 
 class PinnedSheetColsTest {

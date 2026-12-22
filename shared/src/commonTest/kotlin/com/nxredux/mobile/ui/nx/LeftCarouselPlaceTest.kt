@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LeftCarouselPlaceTest {
-    // The caption: an 18 sp name line (≈ 21.1 dp), 14.4 sp info rows (≈ 16.9 dp).
+    // The caption's sample measures: a name line of 21.1 dp, info rows of 16.9 dp.
     private val nameH = 21.1f
     private val rowH = 16.9f
     private val inset = PAGE_INSET_TOUCH

@@ -39,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
@@ -166,9 +165,6 @@ private fun StackItem(
     }
 }
 
-/** A game-list caption's info rows' size as a share of its name's: the stacks' and the horizontal Carousel's. */
-internal const val STACK_INFO_SHARE = 0.8f
-
 /** Between a game-list stack's caption lines (the name and each info row), as the horizontal Carousel's game caption. */
 internal val STACK_CAPTION_GAP = 3.dp
 
@@ -200,14 +196,14 @@ internal fun stackCaptionParts(lines: List<InfoLine>): Pair<List<List<InfoLine>>
  * the caption gap after the stack) or right-aligned (RIGHT, the mirror: it ends the gap before the stack, so it hugs the
  * stack rather than the screen edge), the block vertically centred on the selected item ([StackGeometry.centreY]). The
  * name ([title], [nxSelectionName] SemiBold, up to three balanced lines, then an ellipsis), then
- * the trophy count with "Next: <name>", then the time, a row each, at [infoSp] in grey
+ * the trophy count with "Next: <name>", then the time, a row each, at [NxTextSizes.selectionFacts] in grey
  * ([stackCaptionRows] via [CaptionInfoRows]: a
  * row without data is left out; a next goal too long takes up to two lines, the block growing round its centre), 3 dp
  * apart. [shadow]: Backdrop's text shadow (over a picture).
  */
 @Composable
 internal fun StackCaption(
-    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean, infoSp: Float,
+    title: String?, info: List<InfoLine>, g: StackGeometry, bodyW: Float, bodyH: Float, shadow: Boolean,
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     badge: String? = null,      // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     upright: Boolean = false,   // a screen held upright: the game's synopsis under the rows, where it has room ([CaptionSynopsis])
@@ -223,7 +219,7 @@ internal fun StackCaption(
         fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = align,
         lineBreak = LineBreak.Heading, shadow = textShadow,
     )
-    val infoStyle = TextStyle(fontFamily = font, fontSize = infoSp.sp, textAlign = align, shadow = textShadow)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = NxTextSizes.selectionFacts(), textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
     val synopsis = if (upright) LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke() else null
     // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
@@ -231,7 +227,7 @@ internal fun StackCaption(
     val (details, played) = stackCaptionParts(info)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
-        synopsis, infoStyle.copy(color = colors.hint, lineHeight = (infoSp * CAPTION_SYNOPSIS_LINE).sp),
+        synopsis, infoStyle.copy(color = colors.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE),
         room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp,
         modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         tail = if (played.isEmpty()) null else { {

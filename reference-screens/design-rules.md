@@ -144,6 +144,12 @@ The rules are in three layers, each adding to the one above:
   Netplay, then Recent and Search), drawn in pad order; beside Home's pinned tools, the
   first one (upright) or two.
 - The Games tab picks its hints by priority.
+- The Game Switcher's Full screen bottom row ([SwitcherInfoRow]): the selected game's stats on one line at the start
+  side's margin, the hints at the end, 24 at least between them ([SWITCHER_INFO_GAP]). The stats show only where the
+  whole line fits ([switcherInfoFits]); a line that does not fit is left out, never cut short and never wrapped onto
+  a second line, so the hints' row never grows for them. Button hints hidden: the row keeps its room and the stats
+  have its whole width. Touch only (no hint bar): the row is the stats' own, and there is none when they are left out.
+  The eased fade over the row (64, [NX_EASED_FADE_REACH]) is drawn only while the stats show.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
@@ -190,8 +196,8 @@ across the whole width over the details; its synopsis keeps 5 lines whatever the
 says when, from the save's time when there is no play record); without one the details take the width. Its genre line and play line wrap to a
 second line rather than being cut. Behind the details, the game's hero (else its screenshot) as tall as the screen at its own aspect,
 against the right edge, at the Backdrop's 15%, shaded darker towards the bottom left under the details ([TopBackground]). A Grid on two screens has no name line
-(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name the selection's name ([NxTextSizes.selectionName]: 18 sp, 16 on a small screen, under 360 dp tall, in every caption: centred, left-anchored, vertical) and the grey rows at 14.4 (80% of the 18 name; [nxStackInfoSize]),
-except a small screen's centred caption, whose rows are 12 (75% of its 16 name; [nxCaptionInfoSize]): the console in grey (the Games
+(Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name the selection's name ([NxTextSizes.selectionName]: 18 sp, 16 on a small screen, under 360 dp tall, in every caption: centred, left-anchored, vertical) and the grey rows the selection's facts ([NxTextSizes.selectionFacts]: 13 sp),
+except a small screen's centred caption, whose rows are 12 ([nxSelectionBlockFacts]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
@@ -205,7 +211,7 @@ alone. Tools take square tiles smaller than the drawer's: 68 on every screen ([T
 stretched to the width and never smaller on a small screen (so the Fold cover upright and the Nova match), the icon
 0.6 of the tile; in the fewest columns that hold every tool in the rows in view, never fewer than a square block's
 ([toolsColumns]; more tools than fit: every column that fits, the rest scrolls), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([toolsCentred]), the line saying the tool's place ("3 / 15"). The game lists keep their
-game name line, on two lines on every screen (40 tall, the grid 16 lower): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
+game name line, on two lines on every screen (44 tall, the grid 20 lower; on a small screen 40 and 16, [homeDetailsHeight]): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 
@@ -268,13 +274,22 @@ Every Home layout and the Games tab share one frame, top to bottom:
   as the Game Switcher's Full screen name; 38, 30 on a short band or a small screen, where the name is the page
   (Minimal's names, the launch cover: [NxTextSizes.selectionNameLarge]); 40 where it is read from further away (a
   tablet's top block, the top screen's game title: [NxTextSizes.selectionNameDisplay]).
-- On one line, whatever follows the name is at 16, grey, after the separator dot: "Name · Game Boy
-  Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298". A second line (a small
-  screen's reason, a game list's console and stats) stays at 12.
+- The selection's facts are one text role ([NxTextSizes.selectionFacts]), the text that goes with the name: its
+  console, genre, year and publisher, its play time and trophies, why it is on Home, its place ("12 / 340"), the dot
+  between them and the line over the name. 13 sp on every screen: beside the name on a name line, under it on a game
+  list Grid's second line, a caption's rows (Carousel and Backdrop, either orientation, the left-anchored rows), the
+  Game Switcher's lines, the Details panel's facts line, a tablet's top block, the top screen's lines. 12 only on a
+  small screen, and only in a block that shares fixed room with the name ([nxSelectionBlockFacts]): Home's reason
+  line, a game list Grid's second line, a centred caption's rows and the line over its name.
+- On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
+  Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
   tab words than the content. Every text of the line takes one row, a 16 line's, and is centred on it
   ([homeNameRowPx]), so an 18 name adds no height and the line under it never moves; the badge, the name and the facts
   share one centre, the name's baseline a little under the facts'.
+- A game list Grid's second line adds 20 to the line ([HOME_FACTS_H]): its 13 line's row, and what the name's row
+  takes past its 20, so the facts and the tails of their letters are drawn whole. On a small screen it adds 16
+  ([HOME_FACTS_H_SMALL]), as Home's reason line does.
 
 ## 2.2 Name line (Grid and Carousel)
 
@@ -343,6 +358,8 @@ Adds to Parts 1 and 2.
 
 - The first row (Continue) starts at top row 35 + name 24 + gap 10 = **69** below the top edge (81 on a touch-only
   device, with the 12 edge). The ring clears the name.
+- A game list's Grid, under its two-line name line (1.2), starts 20 lower: 35 + 44 + 10 = **89**; on a small screen
+  16 lower, 85, as Home's Grid there (2.2).
 
 ## 3.3 Scrolling
 

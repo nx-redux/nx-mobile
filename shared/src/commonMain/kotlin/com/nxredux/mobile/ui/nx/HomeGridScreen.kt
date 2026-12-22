@@ -120,7 +120,7 @@ internal fun HomeTvDetails(
         badge = homeTopBadge(row, view),
         head = {
             HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
         },
     ) {
         if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
@@ -158,7 +158,7 @@ internal fun TvDetailsBlock(
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
-            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             synopsis?.let {
                 Text(
                     it, color = colors.hint, fontFamily = font, fontSize = 15.sp, lineHeight = 20.sp,

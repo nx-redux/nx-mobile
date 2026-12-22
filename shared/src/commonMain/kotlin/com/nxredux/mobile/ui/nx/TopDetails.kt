@@ -218,7 +218,7 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
                             withStyle(SpanStyle(color = colors.hint)) { append("Next: ") }
                             append(a.next)
                         },
-                        color = colors.listText, fontFamily = font, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = colors.listText, fontFamily = font, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -226,7 +226,7 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
         }
         // A Download Play row is a different game each session: a play line for the row itself would mean nothing.
         if (!SystemRows.isRow(details.entry.game.ref.value)) Text(
-            playLine(details.info, now, details.resume.savedAt), color = colors.listText, fontFamily = font, fontSize = 18.sp, maxLines = 2,   // wraps, not cut
+            playLine(details.info, now, details.resume.savedAt), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.selectionFacts(), maxLines = 2,   // wraps, not cut
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (achievements != null) 20.dp else 16.dp),
         )
     }

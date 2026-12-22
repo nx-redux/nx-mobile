@@ -31,7 +31,6 @@ class TextSizesTest {
         assertEquals(14f, NxTextSizes.pageTitle.value)
         assertEquals(10.8f, NxTextSizes.hint.value, 1e-4f)
         assertEquals(8.37f, NxTextSizes.badge(13.5.dp).value, 1e-4f)
-        assertEquals(14f, NxTextSizes.gameInfo.value)
         assertEquals(16f, NxTextSizes.modalText.value)
         assertEquals(12f, NxTextSizes.modalSmall.value)
         assertEquals(14f, NxTextSizes.modalButton.value)
@@ -56,9 +55,9 @@ class TextSizesTest {
         assertEquals(40f, NxTextSizes.selectionNameDisplay.value)
     }
 
-    // A left-anchored row's and a vertical stack's info rows: 80% of the regular name, on a small screen too.
-    @Test fun stackInfoRowsAreAShareOfTheRegularSelectionName() {
-        assertEquals(14.4f, nxStackInfoSize().value, 1e-4f)
+    @Test fun theSelectionFactsHaveASmallStep() {
+        assertEquals(13f, NxTextSizes.selectionFacts().value)
+        assertEquals(12f, NxTextSizes.selectionFacts(small = true).value)
     }
 
     @Test fun noticesAreFixed() {

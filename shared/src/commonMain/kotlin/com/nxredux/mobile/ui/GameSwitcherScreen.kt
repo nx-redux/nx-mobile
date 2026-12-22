@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,12 +54,11 @@ import com.nxredux.mobile.ui.nx.LocalPortrait
 import com.nxredux.mobile.ui.nx.LocalNxTapOpens
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxScreenBackground
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.NxTapNeverOpens
-import com.nxredux.mobile.ui.nx.SwitcherBarInfoLine
 import com.nxredux.mobile.ui.nx.SwitcherInfoRow
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxSelectionName
-import com.nxredux.mobile.ui.nx.nxEasedFade
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.shared.res.Res
@@ -70,7 +68,6 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxDialog
 import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NX_SWITCHER_BAR_ALPHA
 import com.nxredux.mobile.ui.nx.NX_EASED_FADE_REACH
 import com.nxredux.mobile.ui.nx.nxTopBandFade
 import com.nxredux.mobile.ui.nx.swallowTaps
@@ -180,12 +177,12 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
 
 /**
  * nx-redux's Game Switcher: one recent game at a time — its resume screenshot (or box art) filling the
- * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row, and
- * B Back · Y Remove · A Resume. LEFT/RIGHT moves at once; a horizontal swipe carries the picture with the finger
- * (resisted past the first and last game), and past [SWIPE_THRESHOLD] or on a fling moves too, the game arriving
- * in a short slide from the side the finger was heading for.
+ * screen, the title on top (the system and n / N under it), the game's info at the start of the hints' row where it
+ * fits there whole ([SwitcherInfoRow]), and B Back · Y Remove · A Resume. LEFT/RIGHT moves at once; a horizontal swipe
+ * carries the picture with the finger (resisted past the first and last game), and past [SWIPE_THRESHOLD] or on a
+ * fling moves too, the game arriving in a short slide from the side the finger was heading for.
  * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows its Info group
- * (the caller's [info]), and with Button hints hidden (where they can be) it moves into the bar's row, over its scrim.
+ * (the caller's [info]), and with Button hints hidden (where they can be) it has the bar's whole row, over its scrim.
  */
 @Composable
 private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton) -> Unit, modifier: Modifier, info: List<InfoLine>, backdropArt: BackdropArt) {
@@ -264,7 +261,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                 )
                 Text(
                     text = switcherSubtitle(entry.system.displayName, screen.index, screen.entries.size),
-                    color = colors.hint, fontFamily = font, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             // Touch only, Remove is a trash icon at the top right, level with the game's name.
@@ -279,18 +276,11 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             val hints = switcherHints(entry)
             // Consume taps on the bar itself so a miss between hints never falls through to the preview's resume.
             val swallow = Modifier.swallowTaps()
-            if (hintsShown) {
-                SwitcherInfoRow(if (entry != null) info else emptyList(), swallow) {
-                    NxHintBar(hints, onHint = onButton, scrim = Color.Transparent)   // the row lays the scrim, under the info too
-                }
-            } else {
-                // Hidden: the bar's row keeps its room and its scrim, the info line centred in it under the same fade.
-                if (entry != null && info.isNotEmpty()) Box(Modifier.fillMaxWidth().height(NX_EASED_FADE_REACH).nxEasedFade(colors.background, NX_SWITCHER_BAR_ALPHA))
-                Box(swallow) {
-                    NxHintBar(hints, Modifier.alpha(0f))   // role: laid out unseen, the shown bar's room exactly
-                    Box(Modifier.matchParentSize().background(colors.scrimSwitcher))
-                    if (entry != null) SwitcherBarInfoLine(info, Modifier.matchParentSize())
-                }
+            // Hidden: the bar is laid out unseen, so its row keeps its room and its scrim, the info line in it.
+            SwitcherInfoRow(if (entry != null) info else emptyList(), swallow, hintsSeen = hintsShown) {
+                val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
+                // The row lays the scrim, under the info too.
+                NxHintBar(hints, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
             }
         }
         if (screen.confirmRemove && entry != null) RemoveDialog(entry, onButton)

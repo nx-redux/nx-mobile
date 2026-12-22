@@ -96,7 +96,7 @@ private fun GameListCarousel(
         val font = LocalNxFont.current
         val nameSize = nxSelectionName()
         val nameStyle = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center)
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nxSelectionBlockFacts(), textAlign = TextAlign.Center)
         val (nameOnlyH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
         val nameH = nameOnlyH + captionOverRoom(rowH)   // the room kept for the caption holds the line over the name
         val area = maxHeight.value
@@ -113,7 +113,7 @@ private fun GameListCarousel(
             return@BoxWithConstraints
         }
         if (carouselLeftAnchored(area, LocalCarouselBoxSlack.current)) {
-            val leftInfoSize = nxStackInfoSize()
+            val leftInfoSize = NxTextSizes.selectionFacts()
             val (leftNameH, leftRowH) = rememberCaptionLineHeights(nameStyle, infoStyle.copy(fontSize = leftInfoSize))
             LeftGameListCarousel(
                 tiles, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,

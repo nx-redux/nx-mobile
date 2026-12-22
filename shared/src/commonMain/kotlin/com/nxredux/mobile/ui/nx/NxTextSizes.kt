@@ -11,10 +11,10 @@ import androidx.compose.ui.unit.sp
  * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
- * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the game info
- *   line, the modal and dialog texts, the in-game menu's message and info texts, the notices.
- * - **A role with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
- *   [selectionNameDisplay]).
+ * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the modal and
+ *   dialog texts, the in-game menu's message and info texts, the notices.
+ * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
+ *   [selectionNameDisplay]) and the facts that go with it ([selectionFacts]).
  *
  * No text is a share of the screen height. Sizes are sp: a text follows the system font size unless its site pins it
  * ([pinned]: text on a fixed shape).
@@ -65,8 +65,6 @@ object NxTextSizes {
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
     /** A pad label drawn as a badge on a disc [disc] across. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
-    /** The game info line (the Game Switcher's, the captions'). */
-    val gameInfo: TextUnit = 14.sp
     /** A modal's body text: a text field, a popup list's rows. */
     val modalText: TextUnit = 16.sp
     /** A modal's small text: its caption, a field's label, its key hints. */
@@ -106,11 +104,35 @@ object NxTextSizes {
     fun selectionNameLarge(short: Boolean): TextUnit = if (short) 30.sp else 38.sp
     /** The selection's name read from further away: a tablet's top block, the top screen's title. 40 on every screen. */
     val selectionNameDisplay: TextUnit = 40.sp
+
+    // --- The selection's facts ---
+    //
+    // The text that goes with the selection's name: its console, genre, year and publisher, its play time and
+    // trophies, why it is on Home, its place in the list ("12 / 340"), the dot that parts them, and the line over the
+    // name (a console, a kind word). One role wherever the name is, in each site's own colours (the hint grey, values
+    // in the ink).
+
+    /**
+     * The selection's facts, beside the name, under it or over it: a name line's facts and place, the line under the
+     * name in a two-line block, the Carousel's and Backdrop's caption rows in either orientation, the Game Switcher's
+     * lines, the Details panel's facts line, a tablet's top block and the top screen's lines. 13 on every screen.
+     * [small]: 12, the step a small screen ([com.nxredux.mobile.ui.smallScreen]) takes where the facts share a block
+     * of fixed room with the name ([nxSelectionBlockFacts]).
+     */
+    fun selectionFacts(small: Boolean = false): TextUnit = if (small) 12.sp else 13.sp
 }
 
 /** [NxTextSizes.selectionName] on this screen. */
 @androidx.compose.runtime.Composable
 internal fun nxSelectionName(): TextUnit = NxTextSizes.selectionName(com.nxredux.mobile.ui.smallScreen())
+
+/**
+ * [NxTextSizes.selectionFacts] in a block that shares fixed room with the name, on this screen: a centred caption's
+ * rows and the line over its name, the line under the name in a two-line block (Home's reason, a game list Grid's
+ * console and stats). The small step on a small screen; every other site draws the role at 13 on any screen.
+ */
+@androidx.compose.runtime.Composable
+internal fun nxSelectionBlockFacts(): TextUnit = NxTextSizes.selectionFacts(small = com.nxredux.mobile.ui.smallScreen())
 
 /**
  * A modal's text sizes under Android's font size, as every list's text (held by [NxTheme]): [NxTextSizes.modalText]
