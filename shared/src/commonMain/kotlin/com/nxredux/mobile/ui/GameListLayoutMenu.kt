@@ -207,7 +207,7 @@ private fun LayoutValueRow(label: String, value: String, focused: Boolean, modif
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingName,
+            label, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingNameCompact,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

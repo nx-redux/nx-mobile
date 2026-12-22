@@ -91,6 +91,8 @@ object NxTextSizes {
 
     /** A setting's name on its row. */
     val settingName: TextUnit = 16.sp
+    /** A setting's name in the Layout popup, a small panel whose name, arrows and value share a narrow row: its value's size. */
+    val settingNameCompact: TextUnit = 13.sp
     /** A setting's value on its row, whatever draws it: the text, a picker's, a stepper's, a choice's word in a segmented control. */
     val settingValue: TextUnit = 13.sp
     /** The text that explains a setting: under its name, across the list, or a note beside the rows. */
