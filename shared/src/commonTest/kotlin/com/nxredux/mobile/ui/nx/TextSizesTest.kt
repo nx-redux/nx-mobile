@@ -70,6 +70,18 @@ class TextSizesTest {
         assertEquals(17.55f, NxTextSizes.selectionSynopsisLine().value, 1e-4f)
     }
 
+    @Test fun cardsAndTilesHaveASmallStepForLowRoom() {
+        assertEquals(16f, NxTextSizes.cardTitle().value)
+        assertEquals(14f, NxTextSizes.cardTitle(small = true).value)
+        assertEquals(20f, NxTextSizes.cardTitleLarge.value)
+        assertEquals(24f, NxTextSizes.cardFigure().value)
+        assertEquals(18f, NxTextSizes.cardFigure(small = true).value)
+        assertEquals(12f, NxTextSizes.cardSmall.value)
+        assertEquals(12f, NxTextSizes.tileName.value)
+        assertEquals(14f, NxTextSizes.tileNameLarge.value)
+        assertEquals(14f, NxTextSizes.artPlaceholder.value)
+    }
+
     @Test fun emptyAndWaitingTextIsTheSizeOfTheRoleBesideIt() {
         assertEquals(NxTextSizes.headline(label).value, NxTextSizes.emptyTitle(label).value, 1e-4f)
         assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyBody(label).value, 1e-4f)

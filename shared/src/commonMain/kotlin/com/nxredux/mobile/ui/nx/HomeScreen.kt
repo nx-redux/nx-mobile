@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import androidx.compose.ui.unit.TextUnit
 import com.nxredux.mobile.ui.menuBarHeight
 import com.nxredux.mobile.ui.menuEdge
 import com.nxredux.mobile.ui.smallScreen
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.HomeMonthCell

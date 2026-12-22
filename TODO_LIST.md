@@ -1,5 +1,16 @@
 # TODO list
 
+## Cards and tiles: text roles (chore/ui-text-cards): checks owed
+
+The words on cards and tiles are roles (`NxTextSizes`, "Cards and tiles"): figures 24 (18 on a narrow or landscape
+card), a card's name 16 (14), the small grey line 12, a tile's name 12 (14 in Kids Mode and on the top screen's shelf),
+words in place of a picture 14. Seen on a phone, a tablet-sized and a 3.3" emulator.
+
+- [ ] Two screens: the top screen's shelf (names 14, captions 12) and the game panel's slot strip on the bottom screen
+      (seen on a test page only).
+- [ ] Game Switcher, a game with no preview: "No preview" (14 sp) reads well on the full screen.
+- [ ] Layout popup: every layout's name (12 sp) fits its cell, none cut, also at Android's largest font size.
+
 ## A setting's row: three text roles (chore/ui-text-settings): checks owed
 
 A setting's name is 16 sp, its value and choice words 13, its description 13 on a 17 line, on every page that shows

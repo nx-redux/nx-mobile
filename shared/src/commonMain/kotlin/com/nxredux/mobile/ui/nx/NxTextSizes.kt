@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.sp
  *   dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
+ * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
+ *   ([cardFigure]), its small grey line ([cardSmall]), a tile's name ([tileName], [tileNameLarge]) and the words in
+ *   place of a missing picture ([artPlaceholder]).
  * - **Roles of an empty or waiting state**, each the size of the role it stands beside: an empty page's title and
  *   description ([emptyTitle], [emptyBody]), an empty box's ([emptyBoxTitle], [emptyBoxBody]) and the one line in
  *   place of content ([emptyNote], [emptyNotePanel]).
@@ -34,7 +37,7 @@ object NxTextSizes {
     /**
      * One step smaller than the text it goes with: the secondary text. Of the list label it is a row's muted secondary
      * span, a detail line under a headline, an achievement's info lines and a rich row's title; of a rich title, its
-     * second line; of the save-slot label, its date.
+     * second line.
      */
     const val STEP = 0.8f
     /** A line box as a share of its text size (rich rows, the achievement page). */
