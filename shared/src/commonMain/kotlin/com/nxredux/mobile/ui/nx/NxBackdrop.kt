@@ -737,7 +737,7 @@ fun NxBackdrop(
             gameCaptionRowCount(maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), nameH, infoRowH)
         } else 2
         // A game list's synopsis where the box keeps room for it (as the Carousel's, its Portrait cards'), in the reserve.
-        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)).second
+        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize))).second
         val hasSynopsis = games != null && LocalGameCaption.current?.synopsis != null
         val synopsisLines = remember(maxHeight, maxWidth, nameH, infoRowH, captionRows, synopsisLineH, hasSynopsis) {
             if (!hasSynopsis) 0 else gameSynopsisLines(

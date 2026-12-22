@@ -227,7 +227,7 @@ internal fun StackCaption(
     val (details, played) = stackCaptionParts(info)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
-        synopsis, infoStyle.copy(color = colors.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE),
+        synopsis, infoStyle.copy(color = colors.hint, lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize)),
         room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp,
         modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         tail = if (played.isEmpty()) null else { {

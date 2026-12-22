@@ -161,7 +161,7 @@ internal fun TvDetailsBlock(
             if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             synopsis?.let {
                 Text(
-                    it, color = colors.hint, fontFamily = font, fontSize = 15.sp, lineHeight = 20.sp,
+                    it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionSynopsis(), lineHeight = NxTextSizes.selectionSynopsisLine(),
                     maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
                     textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
                 )

@@ -73,10 +73,6 @@ private val PANEL_EDGE = SLIDE_PANEL_EDGE
 /** The panel's text inset from its sides: the game's name, the tab words and the details line up on it. */
 private val PANEL_GUTTER = SLIDE_PANEL_GUTTER
 
-/** The synopsis' size and line height on the Details tab. */
-private val SYNOPSIS_SIZE = 14.sp
-private val SYNOPSIS_LINE_HEIGHT = 20.sp
-
 /**
  * The Details panel ([RaPanel]) sliding in from the right over a game list, its full height (the title row's icons
  * under it too). Its game's name, then its tabs ([panelTabs]): with two, a tab row (L1 / R1, or a tap on a word) over
@@ -170,8 +166,8 @@ private fun DetailsTab(d: PanelDetails, art: DetailsArt?, scroll: Flow<PanelScro
     val synopsis: (@Composable (Modifier) -> Unit)? = d.synopsis?.let {
         { modifier ->
             Text(
-                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = SYNOPSIS_SIZE, fontWeight = FontWeight.Normal,
-                lineHeight = SYNOPSIS_LINE_HEIGHT, modifier = modifier,
+                it, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontSize = NxTextSizes.selectionSynopsis(), fontWeight = FontWeight.Normal,
+                lineHeight = NxTextSizes.selectionSynopsisLine(), modifier = modifier,
             )
         }
     }

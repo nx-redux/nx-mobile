@@ -125,7 +125,7 @@ private fun GameListCarousel(
         val rows = remember(area, bodyW, cardAspect, nameH, rowH, oneRow) { if (oneRow) 1 else gameCaptionRowCount(area, bodyW, cardAspect, nameH, rowH) }
         val captionH = gameCaptionH(nameH, rowH, rows)
         // A game list's synopsis where the box keeps room for it (Description on), from the box alone so no game moves the card.
-        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)).second
+        val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize))).second
         val hasSynopsis = LocalGameCaption.current.let { it?.synopsis != null && it.synopsisShown }
         val synopsisLines = remember(area, bodyW, cardAspect, captionH, nameH, rowH, synopsisLineH, hasSynopsis) {
             if (hasSynopsis) gameSynopsisLines(area, bodyW, cardAspect, captionH, gameCaptionH(nameH, rowH, 1), synopsisLineH) else 0

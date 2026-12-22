@@ -182,7 +182,7 @@ internal fun RowCaption(
     // The synopsis where the box keeps room: under the details, the trophies and play time after it, its lines as the
     // text runs (up to the room) and counted in the height the row centres on.
     val synopsis = caption?.synopsis?.takeIf { synopsisLines > 0 && title != null && caption.synopsisShown }?.invoke()
-    val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = infoStyle.fontSize * CAPTION_SYNOPSIS_LINE)
+    val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize))
     // The trophies and the play time go under the synopsis; the rest (Home's reason, the details) stay over it.
     val (played, details) = fitted.partition { row -> row.lines.any { it.isStat || it.kind == InfoKind.TIME } }
     // Narrower than the caption's width: a margin each side, and a measure a paragraph reads at on a wide screen.
@@ -258,8 +258,6 @@ internal fun captionHeadH(parts: List<Float>, gap: Float): Float = if (parts.isE
 /** A caption's drawn height, dp: its name ([nameH]), then each of [rowHs] with [gap] before it. */
 internal fun captionDrawnHeight(nameH: Float, rowHs: List<Float>, gap: Float): Float = nameH + rowHs.sumOf { (gap + it).toDouble() }.toFloat()
 
-/** A synopsis' line height against its size, a little open for a paragraph. */
-internal const val CAPTION_SYNOPSIS_LINE = 1.35f
 /** A horizontal caption's synopsis width against the caption's: a tenth kept clear each side. */
 internal const val CAPTION_SYNOPSIS_WIDTH_SHARE = 0.8f
 /** Its widest, so its lines stay a readable length on a tablet. */
