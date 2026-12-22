@@ -33,14 +33,13 @@ import com.nxredux.mobile.shared.res.nx_mark
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Color
 
-private const val EMPTY_ENTER_MS = 220
 private const val EMPTY_STAGGER_MS = 40
 private val EMPTY_RISE = 6.dp
 
 /** Part [index] of an empty state as it arrives: fading in and rising into place, each part a beat after the last ([progress] runs 0 to 1 over the whole entrance). */
 private fun Modifier.emptyPart(index: Int, parts: Int, progress: Animatable<Float, *>): Modifier = graphicsLayer {
-    val total = EMPTY_ENTER_MS + EMPTY_STAGGER_MS * (parts - 1)
-    val t = ((progress.value * total - EMPTY_STAGGER_MS * index) / EMPTY_ENTER_MS).coerceIn(0f, 1f)
+    val total = NxMotion.TRAVEL + EMPTY_STAGGER_MS * (parts - 1)
+    val t = ((progress.value * total - EMPTY_STAGGER_MS * index) / NxMotion.TRAVEL).coerceIn(0f, 1f)
     val eased = NxMenuEasing.transform(t)
     alpha = eased
     translationY = (1f - eased) * EMPTY_RISE.toPx()
@@ -68,7 +67,7 @@ fun NxEmptyState(
     val font = LocalNxFont.current
     // One clock for the four parts, linear: each part eases over its own stretch of it.
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(enter) { enter.animateTo(1f, tween(EMPTY_ENTER_MS + EMPTY_STAGGER_MS * 3, easing = LinearEasing)) }
+    LaunchedEffect(enter) { enter.animateTo(1f, tween(NxMotion.TRAVEL + EMPTY_STAGGER_MS * 3, easing = LinearEasing)) }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = NX_EMPTY_SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(Res.drawable.nx_mark), contentDescription = null, modifier = Modifier.size(64.dp).emptyPart(0, 4, enter), colorFilter = ColorFilter.tint(colors.main))

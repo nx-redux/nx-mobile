@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.keyboard
 
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.modalDrawnAtOnce
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +34,7 @@ class KeyboardSlideTest {
     }
 
     @Test fun it_leaves_quicker_than_it_arrives() {
-        assertTrue(KEYBOARD_OUT_MS < KEYBOARD_IN_MS)
+        assertTrue(NxMotion.SETTLE < NxMotion.TRAVEL)
     }
 
     @Test fun a_typed_prompt_and_a_box_over_the_keyboard_wait_a_frame_for_their_place() {

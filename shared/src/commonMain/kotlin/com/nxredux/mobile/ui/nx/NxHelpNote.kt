@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -132,8 +131,8 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
     shown.targetState = note != null
     val n = kept[0] ?: return
     val close by rememberUpdatedState(onClose)   // the tap gesture starts once: it closes through the handler now on screen
-    AnimatedVisibility(shown, enter = fadeIn(tween(120)), exit = fadeOut(tween(90))) {
-        val rise by transition.animateDp({ tween(120) }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
+    AnimatedVisibility(shown, enter = fadeIn(NxMotion.fade()), exit = fadeOut(NxMotion.quick())) {
+        val rise by transition.animateDp({ if (targetState == EnterExitState.Visible) NxMotion.settle() else NxMotion.quick() }, label = "rise") { if (it == EnterExitState.Visible) 0.dp else HelpRise }
         val colors = LocalNxColors.current
         val density = LocalDensity.current
         val steps = rememberStepScroll(n.scrollSeq, n.scrollDir)

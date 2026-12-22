@@ -41,10 +41,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.EaseOut
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.TileFit
 import com.nxredux.mobile.ui.shownArt
@@ -159,9 +157,6 @@ private fun TileTitle(text: String, color: Color, size: TextUnit) {
 /** Between a tile's badge and its name. */
 private val TILE_BADGE_GAP = 3.dp
 
-/** The selection ([nxDrain]): a card's picture eases from grey to colour over this as it is selected. */
-internal const val NX_DRAIN_MS = 150
-
 /**
  * An unselected picture's opacity (greyscale, enough left to read what it shows), and an unselected art-less tile's ink.
  */
@@ -172,7 +167,7 @@ private const val DRAIN_INK_ALPHA = 0.42f   // role: Grid Home's unselected icon
 internal val NX_DRAIN_EDGE = 2.dp
 
 /**
- * How lit a tile is, 0 (not) to 1 (selected), eased over [NX_DRAIN_MS] (ease-out) as [lit] changes. A game tile's
+ * How lit a tile is, 0 (not) to 1 (selected), eased ([NxMotion.glide]) as [lit] changes. A game tile's
  * name, subtitle and badge and a mark tile's mark read it at draw time; a tile showing info lines reads it in
  * composition, so it recomposes through the ease. A tile holds no animation until [lit] first changes: most tiles in
  * a scrolling list are never selected, and each would otherwise start an animation and its coroutine as it scrolls in.
@@ -181,7 +176,7 @@ internal val NX_DRAIN_EDGE = 2.dp
 internal fun nxLitness(lit: Boolean): () -> Float {
     val held = remember { Litness(lit) }
     val anim = held.animationFor(lit) ?: return held.still
-    LaunchedEffect(anim, lit) { anim.animateTo(if (lit) 1f else 0f, tween(NX_DRAIN_MS, easing = EaseOut)) }
+    LaunchedEffect(anim, lit) { anim.animateTo(if (lit) 1f else 0f, NxMotion.glide()) }
     return held.eased
 }
 

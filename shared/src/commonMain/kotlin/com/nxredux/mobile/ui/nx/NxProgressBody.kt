@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 /** The bar's glide to each reported value. */
-internal const val NX_PROGRESS_GLIDE_MS = 200
+internal const val NX_PROGRESS_GLIDE_MS = NxMotion.TRAVEL
 
 /** The room under a status line of [status] that holds the bar, or the spinner in its place: the gap, then the bar. */
 internal fun nxProgressSlot(status: TextUnit): Dp = status.value.dp + NX_BAR

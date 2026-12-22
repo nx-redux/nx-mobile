@@ -6,7 +6,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
@@ -170,7 +169,7 @@ internal fun rowSwipeTarget(startPos: Float, dragDp: Float, velocityDp: Float, c
  * settles there on a critically damped spring that starts at the finger's velocity and only slows from there
  * ([swipeSettleOmega], [swipeSettleVelocity]; the owner's own animation to a new selection goes through
  * [easeUnlessSettling]), and [onSelect] is called with the index.
- * A cancel eases back over [ms]. The selection never changes while the finger is down.
+ * A cancel eases back ([NxMotion.FOLLOW]). The selection never changes while the finger is down.
  * Apply this before any translating `graphicsLayer`, so the finger's positions are in a frame that doesn't move.
  * The items keep their own taps: a drag past the touch slop consumes the pointer, which cancels their tap and long press.
  */
@@ -179,12 +178,12 @@ internal fun Modifier.horizontalSwipe(
     key: Any?,
     value: Animatable<Float, AnimationVector1D>,
     live: MutableFloatState,
-    perDp: Float, lo: Float, hi: Float, give: Float, ms: Int,
+    perDp: Float, lo: Float, hi: Float, give: Float,
     target: (start: Float, dragDp: Float, velocityDp: Float) -> Pair<Int, Float>,
     onSelect: (Int) -> Unit,
     toValue: (dragDp: Float) -> Float = { it * perDp },   // the value's change for a drag (a row: its items' positions)
     slope: (dragDp: Float) -> Float = { perDp },          // [toValue]'s rate there, for the settle's starting speed
-): Modifier = axisSwipe(false, key, value, live, perDp, lo, hi, give, ms, target, onSelect, toValue, slope)
+): Modifier = axisSwipe(false, key, value, live, perDp, lo, hi, give, target, onSelect, toValue, slope)
 
 /**
  * [horizontalSwipe] on either axis: [vertical] drags on Y (a vertical stack), where a drag down is positive, as a drag
@@ -197,7 +196,7 @@ internal fun Modifier.axisSwipe(
     key: Any?,
     value: Animatable<Float, AnimationVector1D>,
     live: MutableFloatState,
-    perDp: Float, lo: Float, hi: Float, give: Float, ms: Int,
+    perDp: Float, lo: Float, hi: Float, give: Float,
     target: (start: Float, dragDp: Float, velocityDp: Float) -> Pair<Int, Float>,
     onSelect: (Int) -> Unit,
     toValue: (dragDp: Float) -> Float = { it * perDp },
@@ -208,7 +207,7 @@ internal fun Modifier.axisSwipe(
     val scope = rememberCoroutineScope()
     val pick by rememberUpdatedState(target)
     val select by rememberUpdatedState(onSelect)
-    return pointerInput(vertical, key, value, live, perDp, lo, hi, give, ms) {
+    return pointerInput(vertical, key, value, live, perDp, lo, hi, give) {
         val tracker = VelocityTracker()
         val drag = SwipeDrag(live)
         var heading = value.value   // where value was going when the drag stopped it: a cancelled drag eases back there
@@ -240,7 +239,7 @@ internal fun Modifier.axisSwipe(
             if (scope.isActive) scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 if (mine != drag.gesture) return@launch
                 if (!from.isNaN()) value.snapTo(from)
-                value.animateTo(heading, tween(ms, easing = NxMenuEasing))
+                value.animateTo(heading, NxMotion.follow())
             }
         }
         val onStart = { _: Offset ->

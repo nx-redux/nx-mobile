@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +15,6 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.launch
 
-internal const val NX_OVERLAY_SCRIM_MS = 150
-internal const val NX_OVERLAY_PANEL_MS = 180
 internal const val NX_OVERLAY_SCALE_FROM = 0.96f
 
 /** An overlay opening this soon after another closed is the same moment to the eye (a menu handing over to its prompt). */
@@ -39,8 +35,7 @@ internal fun overlayEnters(live: Int, sinceLeftMs: Long?): Boolean =
 internal class NxOverlayEnter(val scrim: Animatable<Float, *>, val panel: Animatable<Float, *>)
 
 /**
- * The enter of a scrim and its panel: the scrim fades in (linear), the panel fades and grows from
- * [NX_OVERLAY_SCALE_FROM] ([NxMenuEasing]). The exit is its host's ([NxOverlayExit]).
+ * The enter of a scrim and its panel: the scrim fades in, the panel fades and grows from [NX_OVERLAY_SCALE_FROM]. The exit is its host's ([NxOverlayExit]).
  */
 @Composable
 internal fun rememberOverlayEnter(): NxOverlayEnter {
@@ -53,8 +48,8 @@ internal fun rememberOverlayEnter(): NxOverlayEnter {
         onDispose { overlaysLive--; overlayLeft = TimeSource.Monotonic.markNow() }
     }
     LaunchedEffect(enter) {
-        launch { enter.scrim.animateTo(1f, tween(NX_OVERLAY_SCRIM_MS, easing = LinearEasing)) }
-        launch { enter.panel.animateTo(1f, tween(NX_OVERLAY_PANEL_MS, easing = NxMenuEasing)) }
+        launch { enter.scrim.animateTo(1f, NxMotion.fade()) }
+        launch { enter.panel.animateTo(1f, NxMotion.settle()) }
     }
     return enter
 }

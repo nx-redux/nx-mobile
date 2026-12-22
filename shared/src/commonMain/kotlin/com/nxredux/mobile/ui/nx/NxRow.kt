@@ -50,7 +50,7 @@ internal fun rememberRowPosition(selectedIndex: () -> Int, count: Int, vararg ke
 
 /**
  * A horizontal row (Carousel / Backdrop, orientation Horizontal), the row counterpart of [NxStack]: it slides [pos]
- * ([NX_FOLLOW_MS], [NxMenuEasing]) to keep the selection centred ([FollowSelection]); a horizontal drag over the band (from
+ * ([NxMotion.FOLLOW], [NxMenuEasing]) to keep the selection centred ([FollowSelection]); a horizontal drag over the band (from
  * [bandTop], [bandH] tall: it covers every drawn item) moves it live by its items' positions ([rowSwipeDelta] on
  * [swipeG]) and, on release, selects the item nearest where it would come to rest ([rowSwipeTarget]). A tap on a side
  * item selects it, a tap on the centre item opens it ([LocalNxTapOpens]), a long press calls [onLongPress].
@@ -71,7 +71,7 @@ internal fun NxRow(
     bandShift: () -> Float = { 0f },   // dp the band and its items sit under [bandTop] (read in placement only)
     item: @Composable BoxScope.(i: Int, lit: Boolean, at: () -> Float, taps: ItemTaps) -> Unit,
 ) {
-    FollowSelection(pos, selectedIndex, count, NX_FOLLOW_MS)
+    FollowSelection(pos, selectedIndex, count)
     // While a finger drags the row: the position it shows (NaN otherwise, the animated one).
     val dragPos = remember(pos) { mutableFloatStateOf(Float.NaN) }
     val at = rememberShownPosition(pos, dragPos)
@@ -80,7 +80,7 @@ internal fun NxRow(
     Box(Modifier.fillMaxWidth().offset { IntOffset(0, (bandTop + bandShift()).dp.roundToPx()) }.height(bandH.dp)
             .horizontalSwipe(
                 key = pos, value = pos, live = dragPos, perDp = -1f / rowSwipeStep(swipeG),
-                lo = 0f, hi = (count - 1).toFloat(), give = 0.5f, ms = NX_FOLLOW_MS,
+                lo = 0f, hi = (count - 1).toFloat(), give = 0.5f,
                 target = { start, drag, velocity ->
                     val i = rowSwipeTarget(start, drag, velocity, count, swipeG)
                     i to i.toFloat()
@@ -191,7 +191,7 @@ internal fun RowCaption(
     val synopsisH = rememberSynopsisHeight(synopsis, synopsisStyle, synopsisLines, synopsisPx)
     val synopsisRoom = if (synopsis == null || synopsisH <= 0f) 0f
         else CAPTION_SYNOPSIS_GAP + synopsisH + if (played.isNotEmpty()) CAPTION_SYNOPSIS_GAP - rowGap.value else 0f
-    GlideCaptionHeight(glide, laid + synopsisRoom, NX_FOLLOW_MS)
+    GlideCaptionHeight(glide, laid + synopsisRoom)
     if (badged != null) {
         Column(
             Modifier.fillMaxWidth()

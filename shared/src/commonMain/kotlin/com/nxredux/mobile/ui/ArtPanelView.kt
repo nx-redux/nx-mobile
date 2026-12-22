@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
@@ -17,6 +15,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.nxModalCaptionLine
 import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
@@ -136,16 +135,12 @@ private val PICK_LIST_MAX = 280.dp
 private val ART_NOTE_MAX = 220.dp
 /** The gap between the game's name and the message after it. */
 private val ART_NOTE_GAP = 12.dp
-/** The "Searching…" box giving way to the results, a result joining them, and the "Looking…" tile leaving. */
-private const val ART_RESULTS_FADE_MS = 150
-/** A result's picture arriving in its tile. */
-private const val ART_PICTURE_FADE_MS = 150
 
 /** A grid item that fades in where it joins a tab already showing, and out where it leaves ([leaves]); it never slides. */
 private fun LazyGridItemScope.artItemFade(leaves: Boolean): Modifier = Modifier.animateItem(
-    fadeInSpec = tween(ART_RESULTS_FADE_MS, easing = LinearEasing),
+    fadeInSpec = NxMotion.fade(),
     placementSpec = null,
-    fadeOutSpec = if (leaves) tween(ART_RESULTS_FADE_MS, easing = LinearEasing) else null,
+    fadeOutSpec = if (leaves) NxMotion.fade() else null,
 )
 
 /**
@@ -456,7 +451,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     val waited = remember { image == null }
     val shown = remember { Animatable(artPictureFadeStart(image != null)) }
     var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, tween(ART_PICTURE_FADE_MS, easing = LinearEasing)) }
+    LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, NxMotion.fade()) }
     Column(modifier.fillMaxWidth().nxPlainTap(onTap = onTap)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(aspect).nxTileFrame(lit, ringGround = colors.modalPanel).nxTileGround(colors.pictureGround),

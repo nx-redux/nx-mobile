@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -30,8 +29,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.HOME_RING_OUT
-import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.swipeSettleVelocity
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
@@ -52,7 +51,6 @@ private val AUTO_SCROLL_STEP = 12.dp
 /** The drop spring's frequency (rad/s): the square root of its stiffness ([Spring.StiffnessMediumLow], 400). */
 private const val DROP_OMEGA = 20f
 private val DROP_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = Offset(1f, 1f))
-private const val RESIZE_SETTLE_MS = 160
 
 /** Whether a release at [from] × [fromSize] has anywhere to go: not within half a pixel of its cell ([to] × [toSize]). */
 internal fun widgetSettles(from: Offset, fromSize: Size, to: Offset, toSize: Size): Boolean =
@@ -192,7 +190,7 @@ internal class WidgetDrags(private val state: AppState, private val scope: Corou
                 if (d.part == DragPart.BODY) {
                     val speed = d.speed.calculateVelocity()
                     landing.spot.animateTo(to, DROP_SPRING, widgetDropVelocity(from, to, Offset(speed.x, speed.y)))
-                } else landing.sized.animateTo(1f, tween(RESIZE_SETTLE_MS, easing = NxMenuEasing))
+                } else landing.sized.animateTo(1f, NxMotion.settle())
             } finally {
                 if (rest === landing) rest = null
             }

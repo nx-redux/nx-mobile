@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.keyboard
 
 import androidx.compose.runtime.CompositionLocalProvider
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,9 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
-import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.overlayShown
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -147,10 +146,6 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
     }
 }
 
-/** The keyboard's slide up from under the bottom edge; leaving is the answer to a close, so quicker. */
-internal const val KEYBOARD_IN_MS = 220
-internal const val KEYBOARD_OUT_MS = 160
-
 /** How far under its place the keyboard is drawn: [hidden] of its own [height] (1: all of it under the edge, 0: at rest). */
 internal fun keyboardSlideY(hidden: Float, height: Float): Float = hidden.coerceIn(0f, 1f) * height
 
@@ -178,10 +173,10 @@ fun NxKeyboardBar(state: AppState, modifier: Modifier = Modifier) {
     LaunchedEffect(up) {
         if (up) {
             nxKeyboardTop.value = keyboardTopFor(restTop[0], leaving = false)
-            hidden.animateTo(0f, tween(KEYBOARD_IN_MS, easing = NxMenuEasing))
+            hidden.animateTo(0f, NxMotion.travel())
         } else if (kept != null) {
             nxKeyboardTop.value = null
-            hidden.animateTo(1f, tween(KEYBOARD_OUT_MS, easing = NxMenuEasing))
+            hidden.animateTo(1f, NxMotion.settle())
             kept = null
         }
     }

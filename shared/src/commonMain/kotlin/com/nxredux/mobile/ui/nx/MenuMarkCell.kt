@@ -51,8 +51,8 @@ import kotlin.math.sqrt
  * The main menu's Consoles, Collections and Tools tabs in the Grid style: each tile its mark on the ground (a console's
  * logo, a collection's name, a tool's icon) inside the tile's hairline, no plate; the selected one ringed ([nxTileFrame]).
  * Every logo fills the same optical area ([consoleLogoBox]), so a thin wordmark and a two-line logo read at one weight.
- * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases over
- * [NX_DRAIN_MS] ([MenuMarkCell]).
+ * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases in
+ * ([MenuMarkCell]).
  */
 
 private const val CONSOLE_DIM_ALPHA = 0.42f   // role: an unselected console logo

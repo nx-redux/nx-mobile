@@ -1,9 +1,7 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.zIndex
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.FooterAction
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.HOME_RING_OUT
@@ -117,8 +116,6 @@ private val REMOVE_TOUCH = 40.dp
 private val REMOVE_DOT = 24.dp
 /** A carried widget's lift: a shadow only, as a scale would scale the finger's moves with it. */
 private val LIFT = 12.dp
-/** A block's glide to a new cell when the flow changes under it. */
-private const val REFLOW_MS = 200
 
 /** How far from its cell a block is drawn, px: on its way there from [spot]; none while a drag places it ([held]). */
 internal fun widgetGlideShift(spot: Offset, cell: Offset, held: Boolean): Offset = if (held) Offset.Zero else spot - cell
@@ -126,8 +123,6 @@ internal fun widgetGlideShift(spot: Offset, cell: Offset, held: Boolean): Offset
 /** Edit's floating Add widget button: a touch button's size, and its gap above the hints row and the lowest widget. */
 private val ADD_BUTTON = 56.dp
 private val ADD_BUTTON_GAP = 12.dp
-private const val EDIT_ENTER_MS = 150
-private const val EDIT_EXIT_MS = 120
 /** How far Edit's Add widget button rises into place as it fades in. */
 private val ADD_RISE = 6.dp
 
@@ -144,16 +139,16 @@ internal fun widgetControlFade(t: Float): Float = NxMenuEasing.transform(t.coerc
 @Stable
 private class EditFade(val drawn: WidgetEdit?, val leaving: Boolean, val at: () -> Float)
 
-/** [edit]'s [EditFade]: in over [EDIT_ENTER_MS], out over [EDIT_EXIT_MS] with the step it left kept drawn. */
+/** [edit]'s [EditFade]; fading out, the step it left stays drawn. */
 @Composable
 private fun rememberEditFade(edit: WidgetEdit?): EditFade {
     var kept by remember { mutableStateOf(edit) }
     val fade = remember { Animatable(widgetEditFadeStart(edit != null)) }
     LaunchedEffect(edit) { if (edit != null) kept = edit }
     LaunchedEffect(edit != null) {
-        if (edit != null) fade.animateTo(1f, tween(EDIT_ENTER_MS, easing = LinearEasing))
+        if (edit != null) fade.animateTo(1f, NxMotion.fade())
         else if (kept != null) {
-            fade.animateTo(0f, tween(EDIT_EXIT_MS, easing = LinearEasing))
+            fade.animateTo(0f, NxMotion.fade())
             kept = null
         }
     }
@@ -293,7 +288,7 @@ private fun WidgetBlock(
     val spot = remember(grid, density) { Animatable(cell, Offset.VectorConverter) }
     LaunchedEffect(spot, cell, held != null) {
         // Out of its cell the drag places it: the glide waits at the cell for it.
-        if (held != null) spot.snapTo(cell) else spot.animateTo(cell, tween(REFLOW_MS, easing = NxMenuEasing))
+        if (held != null) spot.snapTo(cell) else spot.animateTo(cell, NxMotion.travel())
     }
     LaunchedEffect(lit, bounds, held) {
         if (!lit || held != null) return@LaunchedEffect   // a drag keeps its own place under the finger

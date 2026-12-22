@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +41,6 @@ import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
 
-private const val HOME_LIST_CAPTION_MS = 120
 private val HOME_LIST_PITCH = 36.dp
 
 /**
@@ -221,7 +219,7 @@ internal fun HomeFactsLine(lines: List<InfoLine>, size: TextUnit, modifier: Modi
     val colors = LocalNxColors.current
     val label = colors.hint
     val icon = with(LocalDensity.current) { size.toDp() }
-    Crossfade(remember(lines) { firstGenre(lines) }, modifier, animationSpec = tween(HOME_LIST_CAPTION_MS), label = "facts") { shown ->
+    Crossfade(remember(lines) { firstGenre(lines) }, modifier, animationSpec = NxMotion.fade(), label = "facts") { shown ->
         val info = infoText(shown, label, size, icon)   // scoped to `shown` so outgoing crossfade frames keep their genre pills
         val text = remember(shown, colors) {
             buildAnnotatedString {

@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -46,13 +45,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.ui.nx.NxMotion
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
 import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
 import com.nxredux.mobile.ui.nx.LayoutGlyph
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxColors
-import com.nxredux.mobile.ui.nx.NxMenuEasing
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -115,7 +114,6 @@ private val VALUE_ROW_SHAPE = RoundedCornerShape(50)
 private val VALUE_MIN_WIDTH = 88.dp
 private val ARROW_SIZE = 12.dp
 private const val GLYPH_SCALE = 0.8f
-private const val LAYOUT_PANEL_HEIGHT_MS = 200
 
 internal fun layoutRowPlate(colors: NxColors, focused: Boolean): Color =
     if (focused) colors.accent.copy(alpha = 0.14f) else Color.Transparent   // role: focused layout option row plate
@@ -171,7 +169,7 @@ private fun LayoutPanel(
                 .background(colors.modalPanel, PANEL_SHAPE)
                 .swallowTaps()
                 // After background/tap so both animate with the panel height as rows appear/disappear.
-                .animateContentSize(tween(LAYOUT_PANEL_HEIGHT_MS, easing = NxMenuEasing), alignment = Alignment.TopStart)
+                .animateContentSize(NxMotion.settle(), alignment = Alignment.TopStart)
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(PANEL_GAP),
         ) {

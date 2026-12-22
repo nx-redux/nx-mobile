@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -10,9 +9,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-
-/** A switch's knob, a segmented button's pill and a swatch's ring change in this: short, as the pad repeats them. */
-internal const val NX_CONTROL_GLIDE_MS = 120
 
 /** A segment's place in its track, px: its left edge and its width. */
 internal data class SegmentSpan(val left: Float, val width: Float)
@@ -63,6 +59,6 @@ internal class SegmentGlide(initial: Int, private val spans: SnapshotStateMap<In
         fromIndex = wasLit
         to = index
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(NX_CONTROL_GLIDE_MS, easing = NxMenuEasing))
+        progress.animateTo(1f, NxMotion.quick())
     }
 }
