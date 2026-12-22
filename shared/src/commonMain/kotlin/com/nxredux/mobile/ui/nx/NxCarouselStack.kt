@@ -58,7 +58,6 @@ fun NxCarouselStack(
             val report by rememberUpdatedState(onPageRows)
             LaunchedEffect(shown) { report(shown) }
         }
-        val infoSp = nxStackInfoSize().value
         NxStack(
             tiles.size, selectedIndex, g, RowStyle.CAROUSEL,
             onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -75,7 +74,7 @@ fun NxCarouselStack(
             },
             overlay = {
                 StackCaption(
-                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false, infoSp = infoSp,
+                    captionTitle(), captionInfo(), g, bodyW, bodyH, shadow = false,
                     alignment = alignment,
                     badge = captionBadge(),
                     upright = stackPortraitFamily(screenW, screenH, portrait),

@@ -721,14 +721,14 @@ fun NxBackdrop(
         }
         val slot = backdropSlot(games != null, tiles)
         // The games caption's styles and its room: the name's one line and two info rows (kept on every tab), as drawn.
-        // The info rows are the Carousel's ([nxCaptionInfoSize]); the room, and so the row, follows them.
+        // The info rows are the Carousel's ([nxSelectionBlockFacts]); the room, and so the row, follows them.
         val font = LocalNxFont.current
         val shadow = Shadow(colors.background, blurRadius = 6f)
         val nameSize = nxSelectionName()
         val nameStyle = TextStyle(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
-        val infoStyle = TextStyle(fontFamily = font, fontSize = nxCaptionInfoSize(), textAlign = TextAlign.Center, shadow = shadow)
+        val infoStyle = TextStyle(fontFamily = font, fontSize = nxSelectionBlockFacts(), textAlign = TextAlign.Center, shadow = shadow)
         // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
         // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
         val (nameOnlyH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
@@ -979,7 +979,7 @@ private fun BoxScope.LeftCutOutRow(
     val nameStyle = TextStyle(
         fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName(), textAlign = TextAlign.Start, shadow = shadow,
     )
-    val infoStyle = TextStyle(fontFamily = font, fontSize = nxStackInfoSize(), textAlign = TextAlign.Start, shadow = shadow)
+    val infoStyle = TextStyle(fontFamily = font, fontSize = NxTextSizes.selectionFacts(), textAlign = TextAlign.Start, shadow = shadow)
     val (nameH, rowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
     val inset = nxPageInset()
     val art = games.firstOrNull()?.art ?: CarouselArt.BOX3D

@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.nx
 
-import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -46,24 +45,6 @@ const val NX_OPTIONS_VALUE_OF_LABEL = 0.8f
 
 /** The list label: the label of [NxListPitch], whatever height the rows fit. */
 fun nxListLabel(): TextUnit = nxListLabelSize(NxListPitch)
-
-/**
- * A centred caption's info rows: [STACK_INFO_SHARE] of its name ([NxTextSizes.selectionName]), on a small screen
- * [SMALL_CAPTION_INFO_SHARE].
- */
-@Composable
-internal fun nxCaptionInfoSize(): TextUnit = smallScreen().let { small ->
-    NxTextSizes.selectionName(small) * if (small) SMALL_CAPTION_INFO_SHARE else STACK_INFO_SHARE
-}
-
-/**
- * A left-anchored caption's info rows, and a vertical stack's: [STACK_INFO_SHARE] of the name's regular size, on a small
- * screen too.
- */
-internal fun nxStackInfoSize(): TextUnit = NxTextSizes.selectionName(smallScreen = false) * STACK_INFO_SHARE
-
-/** The info rows' share of the name on a small screen: a step further under the name, still readable at about 12 sp. */
-internal const val SMALL_CAPTION_INFO_SHARE = 0.75f
 
 /** An options row's label as a share of its list's label. */
 const val NX_OPTIONS_LABEL_OF_LIST = 0.8f
