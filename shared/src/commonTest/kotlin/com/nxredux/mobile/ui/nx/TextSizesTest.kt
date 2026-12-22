@@ -56,9 +56,9 @@ class TextSizesTest {
         assertEquals(40f, NxTextSizes.selectionNameDisplay.value)
     }
 
-    // A left-anchored row's and a vertical stack's info rows: 80% of the regular name, on a small screen too.
-    @Test fun stackInfoRowsAreAShareOfTheRegularSelectionName() {
-        assertEquals(14.4f, nxStackInfoSize().value, 1e-4f)
+    @Test fun theSelectionFactsHaveASmallStep() {
+        assertEquals(15f, NxTextSizes.selectionFacts().value)
+        assertEquals(12f, NxTextSizes.selectionFacts(small = true).value)
     }
 
     @Test fun noticesAreFixed() {
