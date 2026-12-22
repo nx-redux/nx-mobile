@@ -108,6 +108,42 @@ The rules are in three layers, each adding to the one above:
   Full colour never greys the side items, Greyscale always does, Row focus only while the row does not hold the
   selection (Home's bottom row does) ([unselectedGreys]).
 
+**Waits and empties.**
+- A wait (something is on its way, how long is not known) shows the spinner over its words; an empty state (there is
+  nothing to show) never has it. The same spot may be both: Select Host's "Searching for hosts…" spins, its "No host
+  found" does not; Change art's "Fetching art…" spins, its "None found" does not.
+- One spinner ([NxSpinner]), the app's own: one arc of three quarters of a turn with round ends, no ring behind it, in
+  the hint grey on every ground (never the accent), turning once a second at a constant speed. Its one measure is the
+  text it sits with: 1.2 × that text's size ([NX_SPINNER_OF_TEXT]), through the system font size as the text is; the
+  stroke a tenth of that ([NX_SPINNER_STROKE_OF_DIAMETER]); 0.75 × the text between it and the words under it
+  ([NX_SPINNER_GAP_OF_TEXT], [NxSpinnerAbove]). Always above the words, centred, never beside them. A screen reader
+  hears it as a wait. Sizes at the default font size: 24.18 over the loading overlay's 20.15 sp message and on the
+  launch cover (which has no words: the overlay's spinner, one diameter under the name or logo); 19.34 over a page's
+  16.12 sp line or a progress page's status; 19.2 over an empty box's 16 sp title; 14.4 over a panel's 12 sp line and
+  in Change art's "Looking…" tile (its 12 sp caption).
+- Three blocks say it, each with its text roles ([NxTextSizes], "Empty and waiting states"):
+  - **a whole page** ([NxEmptyState]): the NX mark 64, 16, the title ([emptyTitle], the headline, 23.17 sp, ink,
+    semibold), 12, the description ([emptyBody], the secondary size, 16.12 sp, hint grey, on a 1.2 line), 24
+    ([NX_EMPTY_ACTIONS_GAP]), the ways out (hint pills; touch only, buttons); 32 at the sides ([NX_EMPTY_SIDE]); the
+    parts rise in one after another. Never a spinner. Game Tracker, RetroAchievements' cached games, Apps, the
+    widget picker, the Game Switcher with no recents. The Widgets page with none shares its description, sides and
+    gap: the line, then Add widget;
+  - **a box where rows or tiles would be** ([NxEmptyBoxMessage]): in the tiles' look, the title ([emptyBoxTitle],
+    16 sp, ink, semibold), 8, the body ([emptyBoxBody], 12 sp, hint grey, on a 1.2 line, 420 wide at most); waiting,
+    the spinner over the title. Change art's tabs (searching, nothing found) and the game panel's tabs (none, Patches
+    loading);
+  - **one line in place of content** ([CentredNote]), centred, in the hint grey, its size by where it sits
+    ([NxNotePlace]): on a page ([emptyNote], the secondary size, 16.12 sp, 1.2 line: the game list's "No results",
+    RetroAchievements' profile lines, a whole-page rich list's "Everything unlocked."); in a modal, sheet or slide panel
+    ([emptyNotePanel], 12 sp, 1.2 line: Change art before its tabs, the Achievements tab of the Details panel, the
+    Netplay sheet's Select Host, Progress and Hosting lines); in the in-game menu (its own 13 sp on a 17 line).
+    Waiting, the spinner over the line.
+- A progress page ([NxProgressBody]) with no measure yet (searching, signing in, checking) shows the spinner over its
+  status line where the bar would be; once the step has a total, the bar.
+- Empty titles are in sentence case ("No recents", "No preview", "No cached games"). A wait's words end in the
+  ellipsis character "…", never three dots; the one exception is a core's own line shown as it is (Dolphin's
+  "Waiting for player 2...").
+
 ## 1.2 Every main menu tab (and the Games tab)
 
 **Top row** (35, [HOME_TOP_ROW]), from the top edge:
