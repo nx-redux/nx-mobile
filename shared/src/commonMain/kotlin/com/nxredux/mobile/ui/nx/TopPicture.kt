@@ -103,10 +103,10 @@ internal fun TopTitle(text: String, maxLines: Int = 2, badge: String? = null, se
     }
 }
 
-/** The one grey line under a [TopTitle]. */
+/** The one grey line under a [TopTitle]: the selection's facts. */
 @Composable
 internal fun TopLine(text: String, maxLines: Int = 1) = Text(
-    text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = 18.sp, maxLines = maxLines,
+    text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.selectionFacts(), maxLines = maxLines,
     overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeightStyle = TOP_TIGHT_LINES), modifier = Modifier.padding(top = 2.dp),
 )
 
