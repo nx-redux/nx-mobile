@@ -6,6 +6,7 @@ import com.nxredux.mobile.ui.nx.detectStepSwipe
 import com.nxredux.mobile.ui.nx.touchOnly
 import com.nxredux.mobile.ui.nx.touchIcons
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
+import com.nxredux.mobile.ui.nx.NxEmptyState
 import com.nxredux.mobile.ui.nx.NxTopIcons
 import com.nxredux.mobile.ui.nx.HintTouch
 import androidx.compose.animation.core.Animatable
@@ -209,16 +210,14 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             },
     ) {
         if (entry == null) {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No Recents", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
-                Text("Play a game to see it here", color = colors.hint, fontFamily = font, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-            }
+            // Its ways out are the empty page's own, so no bar is drawn under it.
+            NxEmptyState("No recents", "Play a game to see it here", switcherHints(null), onButton)
         } else {
             // Tapping the preview resumes; the hint bar drawn on top swallows its own taps (see below).
             Box(Modifier.fillMaxSize().pointerInput(entry) { detectTapGestures { onButton(NxButton.A) } })
             // The resume preview, else the scraped screenshot or the wide art in its place ([switcherCardPicture],
             // [shotArt]); else the box chain by Art type then 3D → 2D → portrait → wheel ([boxShown]): the 3D box,
-            // portrait art or a wheel Fit, a 2D front in the case; else an Android game's screenshot Fit; else "No Preview".
+            // portrait art or a wheel Fit, a 2D front in the case; else an Android game's screenshot Fit; else "No preview".
             var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
             val g = entry.game
             val preview = switcherCardPicture(entry.resume.previewPath, g.shotArt.url, failed)
@@ -242,7 +241,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                     }
                     box is BoxShown.Wheel -> FitPicture(box.url, Modifier.fillMaxSize(0.6f).align(Alignment.Center)) { failed = failed + it }
                     androidShot != null -> FitPicture(androidShot, Modifier.fillMaxSize()) { failed = failed + it }
-                    else -> Text("No Preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+                    else -> Text("No preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
                 }
             }
             // The title, and under it the game's system and its place among the recents, on a full-width fade mirroring the
@@ -272,12 +271,12 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
         }
         // The info and the hints at the bottom, darker than the menus' bar under an eased fade that stays dark across the
         // text: a light screenshot would wash the info line out.
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+        if (entry != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
             val hints = switcherHints(entry)
             // Consume taps on the bar itself so a miss between hints never falls through to the preview's resume.
             val swallow = Modifier.swallowTaps()
             // Hidden: the bar is laid out unseen, so its row keeps its room and its scrim, the info line in it.
-            SwitcherInfoRow(if (entry != null) info else emptyList(), swallow, hintsSeen = hintsShown) {
+            SwitcherInfoRow(info, swallow, hintsSeen = hintsShown) {
                 val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
                 // The row lays the scrim, under the info too.
                 NxHintBar(hints, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
