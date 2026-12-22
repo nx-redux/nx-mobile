@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_mark
@@ -45,7 +45,16 @@ private fun Modifier.emptyPart(index: Int, parts: Int, progress: Animatable<Floa
     translationY = (1f - eased) * EMPTY_RISE.toPx()
 }
 
-/** A centred empty state (mark, title, explanation, pills), like the handheld's UI_renderEmptyState. */
+/** An empty page's side room. */
+internal val NX_EMPTY_SIDE = 32.dp
+
+/** Between an empty page's description and its ways out. */
+internal val NX_EMPTY_ACTIONS_GAP = 24.dp
+
+/**
+ * A centred empty state for a whole page with nothing in it (mark, title, explanation, ways out), like the handheld's
+ * UI_renderEmptyState. Never with a spinner: a page still loading is a wait, not an empty one.
+ */
 @Composable
 fun NxEmptyState(
     title: String,
@@ -60,29 +69,31 @@ fun NxEmptyState(
     val enter = remember { Animatable(0f) }
     LaunchedEffect(enter) { enter.animateTo(1f, tween(EMPTY_ENTER_MS + EMPTY_STAGGER_MS * 3, easing = LinearEasing)) }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // Sized like a detail page: the headline and its secondary text, from the list label of this space.
-        val label = nxListLabelSize()
-        val body = NxTextSizes.secondary(label)
-        Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = NX_EMPTY_SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(Res.drawable.nx_mark), contentDescription = null, modifier = Modifier.size(64.dp).emptyPart(0, 4, enter), colorFilter = ColorFilter.tint(colors.main))
             Spacer(Modifier.height(16.dp))
             Text(
                 title,
                 color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                fontSize = NxTextSizes.headline(label), textAlign = TextAlign.Center,
+                fontSize = NxTextSizes.emptyTitle(nxListLabelSize()), textAlign = TextAlign.Center,
                 modifier = Modifier.emptyPart(1, 4, enter),
             )
             Spacer(Modifier.height(12.dp))
-            Text(
-                description,
-                color = colors.hint, fontFamily = font, fontSize = body,
-                textAlign = TextAlign.Center, lineHeight = body * 1.35f,
-                modifier = Modifier.emptyPart(2, 4, enter),
-            )
-            Spacer(Modifier.height(24.dp))
+            NxEmptyDescription(description, Modifier.emptyPart(2, 4, enter))
+            Spacer(Modifier.height(NX_EMPTY_ACTIONS_GAP))
             Box(Modifier.emptyPart(3, 4, enter)) { NxEmptyActions(hints, onHint) }
         }
     }
+}
+
+/** An empty page's explanation ([NxTextSizes.emptyBody]), centred in the hint grey: how to get what is missing. */
+@Composable
+internal fun NxEmptyDescription(text: String, modifier: Modifier = Modifier) {
+    val size = NxTextSizes.emptyBody(nxListLabelSize())
+    Text(
+        text, modifier, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = size,
+        textAlign = TextAlign.Center, lineHeight = NxTextSizes.line(size),
+    )
 }
 
 /**
@@ -98,10 +109,31 @@ internal fun NxEmptyActions(hints: List<Hint>, onHint: (NxButton) -> Unit, scrim
     }
 }
 
-/** A short note centred in [modifier]'s box, in the hint ink: what an empty page or tab says in place of its rows. */
+/** Where a [CentredNote] sits, which alone gives its text role. */
+internal enum class NxNotePlace {
+    /** On a page ([NxTextSizes.emptyNote]). */
+    PAGE,
+    /** Inside a modal, a sheet or a slide panel ([NxTextSizes.emptyNotePanel]). */
+    PANEL,
+    /** Inside the in-game menu, on that menu's own scale ([NxTextSizes.menuInfo] and its line). */
+    IN_GAME_MENU,
+}
+
+/**
+ * The one line in place of content, centred in [modifier]'s box in the hint grey: what a page, a tab or a panel says
+ * where its rows would be. [wait]: the content is still coming, so the spinner sits over the line; a line saying
+ * there is nothing never has it. [place] gives the size.
+ */
 @Composable
-internal fun CentredNote(text: String, modifier: Modifier, fontSize: TextUnit, fontWeight: FontWeight? = null, lineHeight: TextUnit = TextUnit.Unspecified) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Text(text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = fontWeight, fontSize = fontSize, lineHeight = lineHeight, textAlign = TextAlign.Center)
+internal fun CentredNote(text: String, modifier: Modifier = Modifier, place: NxNotePlace = NxNotePlace.PAGE, wait: Boolean = false) {
+    val size = when (place) {
+        NxNotePlace.PAGE -> NxTextSizes.emptyNote(nxListLabelSize())
+        NxNotePlace.PANEL -> NxTextSizes.emptyNotePanel
+        NxNotePlace.IN_GAME_MENU -> NxTextSizes.menuInfo
+    }
+    val line = if (place == NxNotePlace.IN_GAME_MENU) NxTextSizes.menuInfoLine else NxTextSizes.line(size)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        if (wait) NxSpinnerAbove(size)
+        Text(text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = size, lineHeight = line, textAlign = TextAlign.Center)
     }
 }

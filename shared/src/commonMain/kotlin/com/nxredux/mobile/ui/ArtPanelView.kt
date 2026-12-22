@@ -71,7 +71,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.ui.nx.CentredNote
 import com.nxredux.mobile.ui.nx.NxEmptyBoxMessage
+import com.nxredux.mobile.ui.nx.NxNotePlace
 import com.nxredux.mobile.ui.nx.NxSpinner
 import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
@@ -107,7 +109,6 @@ import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
 import com.nxredux.mobile.ui.nx.DrawerShoulderHints
 import com.nxredux.mobile.ui.nx.PanelShoulderGlyphs
-import com.nxredux.mobile.ui.nx.SlidePanelMessage
 
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp
@@ -199,9 +200,15 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         when {
             tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap, onHint)
-            p.phase == ArtPanelPhase.FETCHING -> SlidePanelMessage("Fetching art…")
-            p.phase == ArtPanelPhase.LOADING -> SlidePanelMessage("Looking for pictures…")
-            else -> SlidePanelMessage("None found")
+            else -> {
+                val text = when (p.phase) {
+                    ArtPanelPhase.FETCHING -> "Fetching art…"
+                    ArtPanelPhase.LOADING -> "Looking for pictures…"
+                    else -> "None found"
+                }
+                val wait = p.phase == ArtPanelPhase.FETCHING || p.phase == ArtPanelPhase.LOADING
+                CentredNote(text, Modifier.padding(horizontal = ART_PANEL_GUTTER), NxNotePlace.PANEL, wait)
+            }
         }
     }
     val ready = p.phase == ArtPanelPhase.READY && tab != null

@@ -64,7 +64,8 @@ import coil3.request.ImageRequest
 import com.nxredux.mobile.ui.nx.boxDropShadow
 import coil3.size.Size as CoilSize
 import com.nxredux.mobile.ui.nx.DrawerShoulderHints
-import com.nxredux.mobile.ui.nx.SlidePanelMessage
+import com.nxredux.mobile.ui.nx.CentredNote
+import com.nxredux.mobile.ui.nx.NxNotePlace
 
 /** The room above the panel's header and under its list. */
 private val PANEL_EDGE = SLIDE_PANEL_EDGE
@@ -295,7 +296,7 @@ private const val SYNOPSIS_ID = "synopsis"
 /** The banner's corner radius. */
 private val BANNER_CORNER = 12.dp
 
-/** What the Achievements tab says of [p]'s achievements in place of their rows. */
+/** What the Achievements tab says of [p]'s achievements in place of their rows: with the spinner while they are read or downloaded. */
 @Composable
 private fun ContentMessage(p: RaPanel) {
     val noAchievements = if (p.path == null) "No game selected." else "This game has no achievements."
@@ -310,5 +311,6 @@ private fun ContentMessage(p: RaPanel) {
         RaPanelContent.Unreadable -> "Couldn't read this game's file to identify it."
         is RaPanelContent.Game -> noAchievements
     }
-    SlidePanelMessage(text)
+    val wait = p.content == RaPanelContent.Loading || p.content == RaPanelContent.Downloading
+    CentredNote(text, Modifier.padding(horizontal = PANEL_GUTTER), NxNotePlace.PANEL, wait)
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
+import com.nxredux.mobile.ui.nx.CentredNote
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
@@ -75,7 +76,7 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
         }
         if (p.empty) {
             Spacer(Modifier.height(18.dp))
-            ProfileText("Play a game with achievements and your unlocks show here.", colors.hint, small)
+            CentredNote("Play a game with achievements and your unlocks show here.", Modifier.fillMaxWidth())
             return@Column
         }
         if (p.recent.isNotEmpty()) {
@@ -103,15 +104,19 @@ internal fun RaProfilePane(p: RaProfile, modifier: Modifier = Modifier, top: Dp 
 @Composable
 internal fun RaProfileScreen(state: AppState, onHint: ((NxButton) -> Unit)? = null, split: Boolean = false) {
     val profile by state.raProfile.collectAsState()
-    val colors = LocalNxColors.current
     val scroll = rememberStepScroll(steps = state.raReadScroll)
     Column(Modifier.fillMaxSize()) {
         NxPageTitle(toolPageTitleHead(Screen.RaProfile, split).orEmpty())
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val p = profile
             if (p != null) RaProfilePane(p, top = 8.dp, start = if (split) 20.dp else nxPageInset().start, scroll = scroll)
-            else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                ProfileText(if (state.settings.raToken == null) "Sign in under Settings to see your profile." else "Reading your achievements…", colors.hint, NxTextSizes.secondary(nxListLabelSize()))
+            else {
+                // Signed out there is nothing to wait for; signed in the first read is on its way.
+                val signedOut = state.settings.raToken == null
+                CentredNote(
+                    if (signedOut) "Sign in under Settings to see your profile." else "Reading your achievements…",
+                    Modifier.fillMaxSize().padding(horizontal = 28.dp), wait = !signedOut,
+                )
             }
         }
         // The Scroll hint's tap is the page's own: a step down, and back to the top from the end.
@@ -136,11 +141,6 @@ private fun ProfileSection(text: String, size: TextUnit) {
     Spacer(Modifier.height(18.dp))
     Text(text, color = LocalNxColors.current.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size)
     Spacer(Modifier.height(6.dp))
-}
-
-@Composable
-private fun ProfileText(text: String, color: Color, size: TextUnit) {
-    Text(text, color = color, fontFamily = LocalNxFont.current, fontSize = size, lineHeight = NxTextSizes.line(size))
 }
 
 /** A picture ([image]; its room kept without one), a name and a dim line under it; [share]: a progress bar under them; [trailing] at the end. */

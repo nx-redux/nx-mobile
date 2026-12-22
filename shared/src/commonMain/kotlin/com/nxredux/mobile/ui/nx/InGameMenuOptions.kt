@@ -34,7 +34,7 @@ internal fun OptionsBody(
     modifier: Modifier,
 ) {
     if (page.rows.isEmpty()) {
-        CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxTextSizes.menuInfo, FontWeight.SemiBold, NxTextSizes.menuInfoLine)
+        CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxNotePlace.IN_GAME_MENU)
         return
     }
     val tapOpens = LocalNxTapOpens.current

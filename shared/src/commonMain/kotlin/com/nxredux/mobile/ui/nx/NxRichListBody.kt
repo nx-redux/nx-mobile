@@ -16,8 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 
 /**
  * A tool page around an [NxRichList]: the grey title, the list centred below it, fading at an edge more rows scroll in
@@ -43,7 +41,8 @@ fun NxRichListBody(
         Column(modifier.fillMaxSize()) {
             val header: (@Composable () -> Unit)? = when {
                 rows.isEmpty() && emptyText != null -> ({
-                    Text(emptyText, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.secondary(nxListLabelSize()), modifier = Modifier.padding(horizontal = nxListInset()))
+                    // The block's first line, on its words' left edge: a line of the block, not a note in a page's middle.
+                    Text(emptyText, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.emptyNote(nxListLabelSize()), modifier = Modifier.padding(horizontal = nxListInset()))
                 })
                 icons != null -> ({ Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { icons() } })
                 else -> null
@@ -80,7 +79,7 @@ fun NxRichListBody(
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (rows.isEmpty() && emptyText != null) {
-                                Text(emptyText, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = label, textAlign = TextAlign.Center)
+                                CentredNote(emptyText, Modifier.padding(horizontal = inset))
                             } else {
                                 // The list starts so the thumbnail's left edge sits on the title's first letter (the inset); the
                                 // capsule keeps its padding around it, so its edge lies that padding left of the image.
