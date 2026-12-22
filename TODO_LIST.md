@@ -110,7 +110,7 @@ genres. The rest is unit-tested for its numbers only.
 Every wait shows the app's own spinner (`NxSpinner`: one arc in the hint grey, 1.2 × the text it sits with, above the
 words) in place of the Material one; an empty state never does. An empty page, an empty or waiting box and the one line
 in place of content are three blocks (`NxEmptyState`, `NxEmptyBoxMessage`, `CentredNote`) with six text roles. Netplay's
-texts end in "…". Seen on a phone emulator held upright (1080 x 2400) only: Device Sync Wi-Fi searching, Netplay Select
+texts end in "…". A progress page's spinner takes the bar's place under the status line. Seen on a phone emulator held upright (1080 x 2400) only: Device Sync Wi-Fi searching, Netplay Select
 Host searching, Change art's tab searching box and "Looking…" tile, search "No results", the Game Switcher with no
 recents, RetroAchievements' profile signed out and Achievements "No cached games".
 
@@ -123,18 +123,20 @@ recents, RetroAchievements' profile signed out and Achievements "No cached games
 - [ ] Details panel's Achievements tab: "Loading…" and "Downloading this game's achievements…" with the spinner; "This
       game has no achievements." and the could-not-download line without.
 - [ ] RetroAchievements profile: "Reading your achievements…" with the spinner, centred; an account with no unlocks:
-      the centred 16 sp line under the three sums.
+      the centred 16 sp line under the three sums; a failed first read (offline with no cached data) says "Couldn't
+      read your achievements." with no spinner, and opening Profile again brings the reading line back.
 - [ ] Netplay: Host Game's page (the spinner over "Waiting for player…", the address and the Wi-Fi line above it);
       Join a real host (Connecting…, Receiving saves…, You are Player 2); USB Cable with no cable (the USB lines with the
       spinner, nothing cut); a GBA game's "Reading the game…".
-- [ ] Progress pages: RetroAchievements Sync now ("Starting sync…", "Checking your account…" with the spinner, then the
-      bar) and Cheats & Patches "Checking for updates…": how far the status line moves when the bar replaces the
-      spinner.
+- [ ] Progress pages: Device Sync searching, RetroAchievements Sync now ("Starting sync…", "Checking your account…",
+      then the bar) and Cheats & Patches "Checking for updates…": the spinner under the status line where the bar
+      goes, the status line not moving as they swap; at the largest font size the spinner clear of a detail line.
 - [ ] In-game menu → Shaders → a shader with no parameters → its settings: "No settings for this shader." at 13.
 - [ ] Game Switcher Full screen, a recent game with no picture at all: "No preview".
 - [ ] RetroAchievements → a mastered game with Locked only: "Everything unlocked." centred at 16, and inside the
       Settings rows block on its left edge.
-- [ ] Game Switcher with no recents: with Button hints hidden, with a pad (B Back), touch only (no button).
+- [ ] Game Switcher with no recents: with Button hints hidden no B Back pill and B still goes back on a pad; hints
+      shown, the pill; touch only, no button.
 - [ ] A small screen, a tablet, a phone held sideways, and the largest and smallest system font size: the spinner
       grows and shrinks with its words; nothing cut in the Change art box and tile, the Netplay sheet, the game panel.
 - [ ] Docs: the docs site may quote "No Recents", "No Preview" or the netplay texts with "..."; update them to "No
