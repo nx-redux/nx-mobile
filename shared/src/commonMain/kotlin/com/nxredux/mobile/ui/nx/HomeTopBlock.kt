@@ -233,8 +233,8 @@ private fun homeNameLineStyle(size: TextUnit): TextStyle = CENTRED_LINES.copy(
 
 /**
  * The name line's row, px: what a line of the facts' size measures in the line's style. An untrimmed line is never
- * drawn shorter than the font's own, so that, not [HOME_NAME_LINE], is the row the fixed band was laid out around;
- * measured, not computed, so it is the text engine's own rounding.
+ * drawn shorter than the font's own, so that, not [HOME_NAME_LINE], is the row the fixed band holds; measured, not
+ * computed, so it is the text engine's own rounding.
  */
 @Composable
 private fun homeNameRowPx(): Int {
