@@ -59,7 +59,7 @@ class BackdropRowTest {
 
     // The band, an 18 dp × f gap and the caption reserve centred as one block; the slot grows to fill
     // the body less 16 dp above and below, at most 1.3 × the spec's.
-    private val text = 62f   // about the caption reserve: one 18 sp name line and two 14 sp info rows
+    private val text = 62f   // about the caption reserve: one 18 sp name line and two info rows
 
     private fun placed(bodyH: Float): Triple<Float, RowGeometry, BackdropPlacement> {
         val spec = rowGeometry(RowStyle.BACKDROP, false, bodyH, BACKDROP_ROW_CAPTION_GAP + text)

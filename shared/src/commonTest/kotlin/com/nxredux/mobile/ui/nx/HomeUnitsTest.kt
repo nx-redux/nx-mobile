@@ -105,8 +105,8 @@ class HomeUnitsTest {
         assertEquals(0f, homeTopFadeTop(dropped))
     }
 
-    // The name line's band: 24 for the name alone; a two-line block adds its facts line's row, a 13 sp line's (20) or
-    // on a small screen a 12 sp line's (16), and the grid starts that much lower.
+    // The name line's band: 24 for the name alone; a two-line block adds its facts line's room, 20 for a 13 sp line or
+    // on a small screen 16 for a 12 sp line, and the grid starts that much lower.
     @Test fun a_two_line_block_adds_its_facts_lines_row() {
         val phone = HomeFrame(400f, 800f, true, edge = 12f)
         val oneLine = homeUnits(phone)
