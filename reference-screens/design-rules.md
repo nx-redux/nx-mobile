@@ -116,10 +116,11 @@ The rules are in three layers, each adding to the one above:
   the hint grey on every ground (never the accent), turning once a second at a constant speed. Its one measure is the
   text it sits with: 1.2 × that text's size ([NX_SPINNER_OF_TEXT]), through the system font size as the text is; the
   stroke a tenth of that ([NX_SPINNER_STROKE_OF_DIAMETER]); 0.75 × the text between it and the words under it
-  ([NX_SPINNER_GAP_OF_TEXT], [NxSpinnerAbove]). Always above the words, centred, never beside them. A screen reader
+  ([NX_SPINNER_GAP_OF_TEXT], [NxSpinnerAbove]). Above the words, centred, never beside them; a progress page is the one
+  exception (below). A screen reader
   hears it as a wait. Sizes at the default font size: 24.18 over the loading overlay's 20.15 sp message and on the
   launch cover (which has no words: the overlay's spinner, one diameter under the name or logo); 19.34 over a page's
-  16.12 sp line or a progress page's status; 19.2 over an empty box's 16 sp title; 14.4 over a panel's 12 sp line and
+  16.12 sp line and under a progress page's status; 19.2 over an empty box's 16 sp title; 14.4 over a panel's 12 sp line and
   in Change art's "Looking…" tile (its 12 sp caption).
 - Three blocks say it, each with its text roles ([NxTextSizes], "Empty and waiting states"):
   - **a whole page** ([NxEmptyState]): the NX mark 64, 16, the title ([emptyTitle], the headline, 23.17 sp, ink,
@@ -138,8 +139,11 @@ The rules are in three layers, each adding to the one above:
     ([emptyNotePanel], 12 sp, 1.2 line: Change art before its tabs, the Achievements tab of the Details panel, the
     Netplay sheet's Select Host, Progress and Hosting lines); in the in-game menu (its own 13 sp on a 17 line).
     Waiting, the spinner over the line.
-- A progress page ([NxProgressBody]) with no measure yet (searching, signing in, checking) shows the spinner over its
-  status line where the bar would be; once the step has a total, the bar.
+- A progress page ([NxProgressBody]) with no measure yet (searching, signing in, checking) shows the spinner in the
+  bar's place, under its status line: the bar and the spinner are one wait shown two ways, so they share one slot
+  ([nxProgressSlot]: the status size, then the 6 bar; 22.12 at the default size) and the status line never moves as a
+  job's steps swap them. The spinner is centred on the bar's line ([nxProgressSpinnerTop]) and may reach past the
+  slot's foot; once the step has a total, the bar.
 - Empty titles are in sentence case ("No recents", "No preview", "No cached games"). A wait's words end in the
   ellipsis character "…", never three dots; the one exception is a core's own line shown as it is (Dolphin's
   "Waiting for player 2...").
