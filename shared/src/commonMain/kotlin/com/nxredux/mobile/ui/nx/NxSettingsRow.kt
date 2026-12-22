@@ -34,11 +34,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.LocalSettingsBlock
 import com.nxredux.mobile.ui.SettingsRowsBlock
 
@@ -229,18 +227,17 @@ internal fun NxTouchRowSizes.segmentsBelow(r: NxSettingRow): Boolean =
     r.enabled && (r.control == NxSettingControl.SWATCHES || r.control == NxSettingControl.SEGMENTED && !segmentsRight(r.label, r.choices))
 
 /**
- * Row [r]'s height: a spacer half a bare row, a group label half a row and [SECTION_GAP]. A touch row lays out as tall as its text
+ * Row [r]'s height: a spacer half a bare row, a group label half a row and [NX_SECTION_GAP]. A touch row lays out as tall as its text
  * ([NxTouchRowSizes.height]); here, before it has, the most it can take (a description's two lines).
  */
 internal fun NxTouchRowSizes.heightOf(r: NxSettingRow): Dp = when {
     r.spacer -> bare * NX_OPTIONS_GAP
-    r.section -> row * SECTION_OF_ROW + SECTION_GAP
+    r.section -> row * SECTION_OF_ROW + NX_SECTION_GAP
     else -> height(descLines = if (r.info.isBlank()) 0 else SETTING_DESC_LINES, segmentsBelow = segmentsBelow(r))
 }
 
-/** A group label's row as a share of a row, and the room between its label and the first row under it. */
+/** A group label's row as a share of a row, before [NX_SECTION_GAP]. */
 private const val SECTION_OF_ROW = 0.5f
-private val SECTION_GAP = 8.dp
 
 /**
  * A titled settings page of touch rows: the [title], an optional [header] under it (a banner, a page's lines), the rows
@@ -472,16 +469,10 @@ private fun NxSettingTouchRow(
     dimmed: Boolean = false,
     precededByGap: Boolean = false,
 ) {
-    val colors = LocalNxColors.current
     if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(sizes.heightOf(row))); return }
     if (row.section) {
-        val sectionSize = 11.sp.pinned()
-        val sectionColor = if (LocalOnPanel.current) colors.sectionHeaderOnPanel else colors.sectionHeader
-        Box(Modifier.fillMaxWidth().height(sizes.heightOf(row)).padding(start = NxOptionsInnerPad, end = NxOptionsInnerPad, bottom = SECTION_GAP), contentAlignment = Alignment.BottomStart) {
-            Text(
-                row.label.uppercase(), color = sectionColor, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                fontSize = sectionSize, lineHeight = sectionSize, letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+        Box(Modifier.fillMaxWidth().height(sizes.heightOf(row)).padding(start = NxOptionsInnerPad, end = NxOptionsInnerPad, bottom = NX_SECTION_GAP), contentAlignment = Alignment.BottomStart) {
+            NxSectionTitle(row.label)
         }
         return
     }

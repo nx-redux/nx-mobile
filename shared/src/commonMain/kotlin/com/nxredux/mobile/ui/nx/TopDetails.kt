@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -209,9 +208,7 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
                     "ACHIEVEMENTS$INFO_SEPARATOR${a.unlocked} OF ${a.total}", color = colors.hint, fontFamily = font, fontSize = 12.sp,
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.inkFaint)) {
-                    if (a.unlocked > 0) Box(Modifier.fillMaxWidth(a.unlocked.toFloat() / a.total).fillMaxHeight().background(colors.listText))
-                }
+                NxBar({ a.unlocked.toFloat() / a.total }, Modifier.padding(top = 6.dp))
                 if (fit.next && a.next != null) {
                     Text(
                         buildAnnotatedString {

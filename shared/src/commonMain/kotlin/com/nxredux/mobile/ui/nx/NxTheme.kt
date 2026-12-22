@@ -40,7 +40,7 @@ data class NxColors(
     /**
      * The one colour of every selection mark: the NxList pill, the tab-focus plate, a game tile's ring, Home's lit
      * cards, ToolAppsScreen's lit tile, NxOptionsRow's label rect (as NX Redux's UI_renderSettingsRow) and the in-game
-     * menu's pill, options rows and adjust strip. The Accent setting ([nxColorsFor]); default White, zinc-200 #E4E4E7,
+     * menu's pill, options rows and adjust strip; and a bar's fill ([NxBar]). The Accent setting ([nxColorsFor]); default White, zinc-200 #E4E4E7,
      * a step brighter than the [main] ink so the pill stands out from the text. Plain text, unselected greys, art and
      * separators keep theirs. The unlit plate edges (tilePlate's edge, the 8% edges, the Backdrop placeholder spine,
      * App's 16% console logo) stay on [main] / [listTextSelected] whatever the accent.
@@ -73,6 +73,8 @@ data class NxColors(
     val tagInk: Color = Color(0xFF000000)
     /** The unlit plate behind a word or a picture (a modal segment's pick, an achievement badge's slot): the [main] ink at 14%. */
     val inkFaint: Color = main.copy(alpha = 0.14f)
+    /** A bar's track, the part not filled ([NxBar]): the [main] ink at 22%. */
+    val barTrack: Color = main.copy(alpha = 0.22f)
     /**
      * The ring of every outlined button and segment: NxModal's secondary button, NxDialog, NxSettingsRow's outlined
      * button and NxTouchRows' segmented control. The [main] ink at 30%.

@@ -105,6 +105,19 @@ genres. The rest is unit-tested for its numbers only.
       stays grey.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
+## Bars: one bar in the accent, one section title (chore/ui-progress-bar): checks owed
+
+Every bar is `NxBar`: the accent over the ink at 22%, round ends, 4 tall (the game panel's volume 14). The
+RetroAchievements profile's section titles are Settings' own (`NxSectionTitle`). Seen on a phone emulator held upright
+(1080 x 2400) with made-up data, in White and Sky, and looked at on the Nova.
+
+- [ ] A real job (RetroAchievements Sync now, a Cheats & Patches download): the bar glides to each report, runs to full
+      and the result follows.
+- [ ] Two screens: the top screen's achievements bar with a set part done, none done (the track alone) and mastered.
+- [ ] The game panel's volume: a tap, a drag and the volume keys move the bar at once; 0% draws the track alone.
+- [ ] Settings' group titles (a page, a slide panel, the largest system font size) as they were.
+- [ ] A small screen, a tablet and a phone held sideways: a progress page and the RetroAchievements profile.
+
 ## Waits and empties: one spinner, three blocks (chore/ui-spinner-empty): checks owed
 
 Every wait shows the app's own spinner (`NxSpinner`: one arc in the hint grey, 1.2 × the text it sits with, above the
