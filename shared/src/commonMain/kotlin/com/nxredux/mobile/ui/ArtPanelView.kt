@@ -206,8 +206,7 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
                     ArtPanelPhase.LOADING -> "Looking for pictures…"
                     else -> "None found"
                 }
-                val wait = p.phase == ArtPanelPhase.FETCHING || p.phase == ArtPanelPhase.LOADING
-                CentredNote(text, Modifier.padding(horizontal = ART_PANEL_GUTTER), NxNotePlace.PANEL, wait)
+                CentredNote(text, Modifier.padding(horizontal = ART_PANEL_GUTTER), NxNotePlace.PANEL, p.phase.waits)
             }
         }
     }

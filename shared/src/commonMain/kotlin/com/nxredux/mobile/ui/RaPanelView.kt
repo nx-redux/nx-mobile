@@ -311,6 +311,5 @@ private fun ContentMessage(p: RaPanel) {
         RaPanelContent.Unreadable -> "Couldn't read this game's file to identify it."
         is RaPanelContent.Game -> noAchievements
     }
-    val wait = p.content == RaPanelContent.Loading || p.content == RaPanelContent.Downloading
-    CentredNote(text, Modifier.padding(horizontal = PANEL_GUTTER), NxNotePlace.PANEL, wait)
+    CentredNote(text, Modifier.padding(horizontal = PANEL_GUTTER), NxNotePlace.PANEL, p.content.waits)
 }
