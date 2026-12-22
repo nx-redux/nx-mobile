@@ -70,7 +70,7 @@ fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hi
                     // Starts on the value it opens with, then eases to each report: a slow job reads as moving, not stuck then lurching.
                     val shown = remember { Animatable(fraction.coerceIn(0f, 1f)) }
                     LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(NX_PROGRESS_GLIDE_MS, easing = LinearEasing)) }
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f)) { NxBar({ shown.value }) }
+                    NxBar({ shown.value }, Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f))
                 } else {
                     // Unbounded: at a large font size the spinner is taller than the slot and must stay round.
                     NxSpinner(

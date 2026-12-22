@@ -40,7 +40,7 @@ data class NxColors(
     /**
      * The one colour of every selection mark: the NxList pill, the tab-focus plate, a game tile's ring, Home's lit
      * cards, ToolAppsScreen's lit tile, NxOptionsRow's label rect (as NX Redux's UI_renderSettingsRow) and the in-game
-     * menu's pill, options rows and adjust strip. The Accent setting ([nxColorsFor]); default White, zinc-200 #E4E4E7,
+     * menu's pill, options rows and adjust strip; and a bar's fill ([NxBar]). The Accent setting ([nxColorsFor]); default White, zinc-200 #E4E4E7,
      * a step brighter than the [main] ink so the pill stands out from the text. Plain text, unselected greys, art and
      * separators keep theirs. The unlit plate edges (tilePlate's edge, the 8% edges, the Backdrop placeholder spine,
      * App's 16% console logo) stay on [main] / [listTextSelected] whatever the accent.

@@ -236,7 +236,7 @@ internal fun NxTouchRowSizes.heightOf(r: NxSettingRow): Dp = when {
     else -> height(descLines = if (r.info.isBlank()) 0 else SETTING_DESC_LINES, segmentsBelow = segmentsBelow(r))
 }
 
-/** A group label's row as a share of a row, and the room between its label and the first row under it. */
+/** A group label's row as a share of a row, before [NX_SECTION_GAP]. */
 private const val SECTION_OF_ROW = 0.5f
 
 /**
@@ -469,7 +469,6 @@ private fun NxSettingTouchRow(
     dimmed: Boolean = false,
     precededByGap: Boolean = false,
 ) {
-    val colors = LocalNxColors.current
     if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(sizes.heightOf(row))); return }
     if (row.section) {
         Box(Modifier.fillMaxWidth().height(sizes.heightOf(row)).padding(start = NxOptionsInnerPad, end = NxOptionsInnerPad, bottom = NX_SECTION_GAP), contentAlignment = Alignment.BottomStart) {

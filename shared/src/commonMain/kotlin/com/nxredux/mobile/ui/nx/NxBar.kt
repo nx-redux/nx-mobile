@@ -16,13 +16,13 @@ internal val NX_BAR = 4.dp
 /** How wide a bar's fill is for [share] of [width], both ends round at [height]: never under a dot, so a little still shows. */
 internal fun nxBarFill(share: Float, width: Float, height: Float): Float {
     val fill = width * share.coerceIn(0f, 1f)
-    return if (fill > 0f) maxOf(fill, height) else 0f
+    return if (fill > 0f) maxOf(fill, height).coerceAtMost(width) else 0f
 }
 
 /**
  * The app's one bar: how much of a whole is done or in use, filled from the left in the accent over
- * [NxColors.barTrack], both with round ends. [share] (0 to 1) is read while drawing, so a value that glides or follows
- * a finger recomposes nothing; how it moves is the site's. [height]: only a bar that is also touched is thicker than
+ * [NxColors.barTrack], both with round ends. [share] (0 to 1) is read while drawing, so a glide
+ * recomposes nothing; how it moves is the site's. [height]: only a bar that is also touched is thicker than
  * [NX_BAR].
  */
 @Composable

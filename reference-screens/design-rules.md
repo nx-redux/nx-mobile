@@ -142,12 +142,22 @@ The rules are in three layers, each adding to the one above:
     Waiting, the spinner over the line.
 - A progress page ([NxProgressBody]) with no measure yet (searching, signing in, checking) shows the spinner in the
   bar's place, under its status line: the bar and the spinner are one wait shown two ways, so they share one slot
-  ([nxProgressSlot]: the status size, then the 6 bar; 22.12 at the default size) and the status line never moves as a
+  ([nxProgressSlot]: the status size, then the 4 bar; 20.12 at the default size) and the status line never moves as a
   job's steps swap them. The spinner is centred on the bar's line ([nxProgressSpinnerTop]) and may reach past the
   slot's foot; once the step has a total, the bar.
 - Empty titles are in sentence case ("No recents", "No preview", "No cached games"). A wait's words end in the
   ellipsis character "…", never three dots; the one exception is a core's own line shown as it is (Dolphin's
   "Waiting for player 2...").
+
+**Bars and section titles.**
+- One bar ([NxBar]): how much of a whole is done or in use, filled from the left in the accent over the ink at 22%
+  ([NxColors.barTrack]), both with round ends. 4 tall where it is only read ([NX_BAR]): a progress page's (70% of the
+  width), the top screen's achievements, the RetroAchievements profile's games in progress. 14 for the game panel's
+  volume, which a finger sets. A little shows as a dot, never a sliver; nothing done draws the track alone.
+- A progress page's bar glides to each report (200 ms, linear); the volume follows the finger; the others do not move.
+- One section title over a group of rows ([NxSectionTitle]): 11 sp capitals, 1 sp apart, semibold, the ink at 30% (36%
+  on a slide panel), 8 over its first row ([NX_SECTION_GAP]). Settings' groups and the RetroAchievements profile's
+  Recent unlocks and In progress. Never in the accent.
 
 ## 1.2 Every main menu tab (and the Games tab)
 
