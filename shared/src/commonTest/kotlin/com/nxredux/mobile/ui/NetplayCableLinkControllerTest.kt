@@ -113,7 +113,7 @@ class NetplayCableLinkControllerTest {
         assertEquals("gpsp", g.folderCoreId)
         assertEquals(2, g.localSlot)
         assertTrue(h.otherRomPath.isNotEmpty() && g.otherRomPath.isNotEmpty())   // each received the other's game
-        assertTrue(clientLines.any { it.startsWith(NetplayText.RECEIVING_GAME) || it.startsWith(NetplayText.SENDING_GAME) }, clientLines.toString())   // the game transfer replaces "Waiting for host to start..."
+        assertTrue(clientLines.any { it.startsWith(NetplayText.RECEIVING_GAME) || it.startsWith(NetplayText.SENDING_GAME) }, clientLines.toString())   // the game transfer replaces "Waiting for host to start…"
         assertNull(host.page.value); assertNull(client.page.value)
     }
 

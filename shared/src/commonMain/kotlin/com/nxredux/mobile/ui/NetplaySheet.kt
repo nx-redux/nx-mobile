@@ -178,7 +178,7 @@ private fun ColumnScope.NetplayDrawerBody(
             is NetplayPage.Hosts -> {
                 if (page.hosts.isEmpty()) {
                     CentredNote(
-                        if (page.searching) NetplayText.SEARCHING else NetplayText.NO_HOST,
+                        page.emptyText,
                         Modifier.weight(1f).fillMaxWidth().then(contentInset), NxNotePlace.PANEL, wait = page.searching,
                     )
                 } else {

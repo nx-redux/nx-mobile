@@ -80,8 +80,11 @@ sealed interface NetplayPage {
      */
     data class Hosting(val title: String, val address: String, val status: String, val medium: String = NetplayText.SAME_WIFI) : NetplayPage
 
-    /** Select Host: the hosts found so far; [searching] until the search gives up, which is what an empty list says (searching, then no host found). */
-    data class Hosts(val hosts: List<FoundHost>, val selected: Int, val searching: Boolean) : NetplayPage
+    /** Select Host: the hosts found so far; [searching] until the search gives up, which an empty list says as a wait, then as no host found. */
+    data class Hosts(val hosts: List<FoundHost>, val selected: Int, val searching: Boolean) : NetplayPage {
+        /** What the page says with no host listed. */
+        val emptyText: String get() = if (searching) NetplayText.SEARCHING else NetplayText.NO_HOST
+    }
 
     /** The host runs another game: the handheld's "Join anyway?" prompt (A joins, B goes back to the list). */
     data class JoinAnyway(val host: FoundHost, val text: String) : NetplayPage
