@@ -164,7 +164,6 @@ private const val ACCESS_OFF = FileRefs.ACCESS_OFF_MESSAGE
 private const val LISTING_HIDDEN = "Storage did not list a folder just now; the library is unchanged. Use Rescan in Settings → Library in a moment."
 private const val LISTING_HIDDEN_NO_INDEX = "Storage did not list the library folders just now. Reopen the app in a moment."
 
-/** "1 game" / "<n> games" for the Library page and the rescan notice. */
 internal fun gamesLabel(n: Int): String = if (n == 1) "1 game" else "$n games"
 
 internal fun consolesLabel(n: Int): String = if (n == 1) "1 console" else "$n consoles"

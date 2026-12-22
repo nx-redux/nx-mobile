@@ -233,10 +233,9 @@ internal fun folderSummaryRows(s: Screen.FolderSummary): List<SummaryRow> = buil
 internal fun folderMoveAsk(s: Screen.FolderSummary): Pair<String, String>? {
     if (!s.move || s.result != null || s.progress != null || s.extraId != Recents.HOME) return null
     val sum = s.summary
-    fun games(n: Int) = if (n == 1) "1 game" else "$n games"
     if (sum.outside == 0 && sum.split == 0) return null
     val parts = listOfNotNull(
-        if (sum.outside > 0) "${games(sum.outside)} outside Roms will be moved into ${s.home}/Roms" else null,
+        if (sum.outside > 0) "${gamesLabel(sum.outside)} outside Roms will be moved into ${s.home}/Roms" else null,
         if (sum.split > 0) (if (sum.split == 1) "1 console's folders will be merged into one" else "${sum.split} consoles' folders will be merged into one") else null,
     )
     return "Move games?" to (parts.joinToString(", and ") + ". Folders left empty are removed.")
@@ -245,7 +244,7 @@ internal fun folderMoveAsk(s: Screen.FolderSummary): Pair<String, String>? {
 /** The summary page's headline and lines: what was found, per console, where the unassigned are; the move's progress or result. */
 internal fun folderSummaryDetails(s: Screen.FolderSummary): List<String> = buildList {
     val sum = s.summary
-    add(if (sum.games == 0) "No games found in ${s.name}" else if (sum.games == 1) "Found 1 game in ${s.name}" else "Found ${sum.games} games in ${s.name}")
+    add(if (sum.games == 0) "No games found in ${s.name}" else "Found ${gamesLabel(sum.games)} in ${s.name}")
     sum.byConsole.forEach { (name, n) -> add("$name ($n)") }   // a line each, largest first
     val after = ArrayList<String>()
     val progress = s.progress

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -26,8 +27,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -235,22 +240,48 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
 
 internal fun homeWelcomeTitle(games: Int): String = "${gamesLabel(games)} ready"
 
+private const val HOME_WELCOME_LINE = "The last game you play waits here"
+
+/** The welcome card's text at one size: its [title] and [line] sp, [pad] around them and [gap] between, for a card [minWidth] wide or more. */
+private class WelcomeSize(val minWidth: Dp, val title: Float, val line: Float, val pad: Dp, val gap: Dp, val ready: Boolean = false)
+
+private val WELCOME_SIZES = listOf(
+    WelcomeSize(200.dp, 22f, 13f, 16.dp, 6.dp, ready = true),
+    WelcomeSize(150.dp, 17f, 12f, 12.dp, 4.dp, ready = true),
+    WelcomeSize(0.dp, 16f, 11f, 12.dp, 4.dp),
+    WelcomeSize(0.dp, 14f, 10f, 8.dp, 2.dp),
+)
+
 /**
- * A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. A narrow
- * card (Carousel's square, a small screen's Landscape grid) takes smaller text, and a square one "80 games" alone.
+ * A fresh install's card in Continue's place: the library ready to play, and where the last game will wait. At the
+ * largest of [WELCOME_SIZES] whose text fits the card; one too short for any (a phone's Landscape stack) has the count alone.
  */
 @Composable
 internal fun HomeWelcomeCard(count: Int, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
-    val font = LocalNxFont.current
+    val base = LocalTextStyle.current.copy(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold)
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier.nxTileFrame(selected)) {
-        val small = maxWidth < 200.dp
-        val square = maxWidth < 150.dp
-        val size = if (square) 16f else if (small) 17f else 22f
-        val lineSize = if (square) 11f else if (small) 12f else 13f
-        Column(Modifier.align(Alignment.BottomStart).padding(if (small) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp)) {
-            Text(if (square) gamesLabel(count) else homeWelcomeTitle(count), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size.sp.pinned(), lineHeight = (size + 4f).sp.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("The last game you play waits here", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = lineSize.sp.pinned(), lineHeight = (lineSize + 3f).sp.pinned())
+        val w = maxWidth
+        val h = maxHeight
+        fun WelcomeSize.words() = if (ready) homeWelcomeTitle(count) else gamesLabel(count)
+        // The card cannot grow, so its text keeps its size whatever the font scale.
+        fun style(size: Float, lead: Float) = with(density) { base.copy(fontSize = size.dp.toSp(), lineHeight = (size + lead).dp.toSp()) }
+        val fit = remember(count, w, h, base, density) {
+            WELCOME_SIZES.firstOrNull { s ->
+                w >= s.minWidth && with(density) {
+                    val room = Constraints(maxWidth = (w - s.pad * 2).roundToPx().coerceAtLeast(0))
+                    val title = measurer.measure(s.words(), style(s.title, 4f), constraints = room).size.height
+                    val line = measurer.measure(HOME_WELCOME_LINE, style(s.line, 3f), constraints = room).size.height
+                    title + line + (s.pad * 2 + s.gap).roundToPx() <= h.roundToPx()
+                }
+            }
+        }
+        val s = fit ?: WELCOME_SIZES.last()
+        Column(Modifier.align(Alignment.BottomStart).padding(s.pad), verticalArrangement = Arrangement.spacedBy(s.gap)) {
+            Text(s.words(), color = colors.listText, style = style(s.title, 4f))
+            if (fit != null) Text(HOME_WELCOME_LINE, color = colors.hint, style = style(s.line, 3f))
         }
     }
 }

@@ -115,7 +115,7 @@ internal fun homeFacts(
     )
     MainRow.MostPlayedCard -> HomeFacts(topConsole)
     MainRow.AllGames -> HomeFacts(null, extra = listOf(gamesLabel(games), consolesLabel(consoles)))
-    MainRow.PickAGame -> HomeFacts(null, extra = listOf("${gamesLabel(games)} ready"))
+    MainRow.PickAGame -> HomeFacts(null, extra = listOf(homeWelcomeTitle(games)))
     is MainRow.PinnedTool -> HomeFacts(null, extra = listOf(if (row.row.appId != null) "Android app" else "App"))
     is MainRow.MoreTools -> HomeFacts(null, extra = listOf("${row.count} more"))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null)

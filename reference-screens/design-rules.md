@@ -414,9 +414,10 @@ Adds to Parts 1 and 2.
   - On a body too short for the top block, a row and the bottom row, it adds two columns at a time, down to a 40 unit.
 - A game is 2 × 2 units, Continue 4 × 2. The This month and Most played cards come right after Continue.
 - **The welcome card** ([HomeWelcomeCard], in Continue's place before the first play, the Grid's and Carousel's alike):
-  "80 games ready" over "The last game you play waits here", both wrapping, never cut. 22 and 13 sp, 17 and 12 on a
-  card under 200 wide, 16 and 11 under 150, where the title is "80 games" alone. The sizes ignore the system font
-  scale, as the card cannot grow.
+  "80 games ready" over "The last game you play waits here", both wrapping, never cut: the largest of 22 and 13 sp (a
+  card 200 wide or more), 17 and 12 (150 or more), 16 and 11, 14 and 10 whose text fits, the last two with "80 games"
+  alone. A card too short for both lines (a phone's Vertical Carousel of Landscape art) has the count alone. The sizes
+  ignore the system font scale, as the card cannot grow.
 - **Art type** (Home's own, [AppSettings.homeGridArt], in Home's Layout panel and Layouts → Home): Square art (the
   default), each game 2 × 2 of its square art; Landscape art, each game 4 × 2 (two squares and their gap wide) of its
   landscape art, else its hero, else its screenshot, as the game lists' landscape Grid. The stat cards go 4 × 2 too
