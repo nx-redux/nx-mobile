@@ -213,10 +213,10 @@ internal fun HomeNameText(text: String, modifier: Modifier = Modifier, badge: St
     }
 }
 
-/** The grey words that follow the name on its line (a separator, the place): the line's facts' size, never cut. */
+/** The grey words that follow the name on its line (a separator, the place): the selection's facts, never cut. */
 @Composable
 internal fun HomeNameLineWord(text: String) =
-    HomeNameLineText(text, LocalNxColors.current.hint, HOME_LINE_FACTS_SIZE.sp, softWrap = false, overflow = TextOverflow.Clip)
+    HomeNameLineText(text, LocalNxColors.current.hint, NxTextSizes.selectionFacts(), softWrap = false, overflow = TextOverflow.Clip)
 
 @Composable
 private fun HomeNameLineText(
@@ -232,25 +232,31 @@ private fun homeNameLineStyle(size: TextUnit): TextStyle = CENTRED_LINES.copy(
 )
 
 /**
- * The name line's row, px: what a line of the facts' size measures in the line's style. An untrimmed line is never
+ * The name line's row, px: what a line of [HOME_NAME_ROW_TEXT] measures in the line's style. An untrimmed line is never
  * drawn shorter than the font's own, so that, not [HOME_NAME_LINE], is the row the fixed band holds; measured, not
  * computed, so it is the text engine's own rounding.
  */
 @Composable
 private fun homeNameRowPx(): Int {
     val measurer = rememberTextMeasurer()
-    val style = homeNameLineStyle(HOME_LINE_FACTS_SIZE.sp)
+    val style = homeNameLineStyle(HOME_NAME_ROW_TEXT)
     return remember(measurer, style, LocalDensity.current) { measurer.measure("A", style, maxLines = 1).size.height }
 }
 
-/** A one-line text takes exactly [row] px, drawn centred on it: a larger name's taller line adds nothing to the band. */
+/**
+ * A one-line text takes exactly [row] px, drawn centred on it: a larger name's taller line adds nothing to the band,
+ * and every text of the line, whatever its size, is centred by the same rounding.
+ */
 private fun Modifier.heldToRow(row: Int): Modifier = layout { measurable, c ->
     val text = measurable.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     layout(text.width, row) { text.place(0, (row - text.height) / 2) }
 }
 
-/** The facts beside the name on a one-line name line, and the grey words after the name. */
-private const val HOME_LINE_FACTS_SIZE = 16f
+/**
+ * The text size whose line is the name line's row: the band and everything under it are placed round that row, so it
+ * stays this line's whatever sizes the name and the facts beside it are drawn at.
+ */
+private val HOME_NAME_ROW_TEXT = 16.sp
 /** The line height the name line's texts ask for, whatever the name's size; the row they take is [homeNameRowPx]. */
 private val HOME_NAME_LINE = 20.sp
 
@@ -282,7 +288,7 @@ internal fun HomeDetailsLine(
         if (value.isEmpty()) Box(Modifier)
         else Row(verticalAlignment = Alignment.CenterVertically) {
             if (shown.name) HomeNameLineWord(INFO_SEPARATOR)
-            HomeFactsWords(value, colors.listText, size = HOME_LINE_FACTS_SIZE)
+            HomeFactsWords(value, colors.listText, NxTextSizes.selectionFacts(), Modifier.heldToRow(homeNameRowPx()))
         }
     }
     Layout(
@@ -318,13 +324,13 @@ internal fun HomeNameOverReason(name: String, reason: HomeFacts?, modifier: Modi
     val colors = LocalNxColors.current
     Column(modifier) {
         if (nameShown) HomeNameText(name, badge = badge)
-        if (reason != null) HomeFactsRow(reason, colors.listText)
+        if (reason != null) HomeFactsRow(reason, colors.listText, nxSelectionBlockFacts())
     }
 }
 
 /** Falls back to console-only (or reason-only for reason lines) when the full facts row overflows. */
 @Composable
-internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
+internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: TextUnit) {
     if (facts.console == null) return HomeFactsWords(facts, ink, size)
     val short = if (facts.time == null && facts.extra.isNotEmpty()) facts.copy(console = null) else HomeFacts(facts.console)
     Layout(content = { HomeFactsWords(facts, ink, size); HomeFactsWords(short, ink, size) }) { ms, c ->
@@ -335,18 +341,18 @@ internal fun HomeFactsRow(facts: HomeFacts, ink: Color, size: Float = 12f) {
 }
 
 @Composable
-private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: Float) {
+private fun HomeFactsWords(facts: HomeFacts, ink: Color, size: TextUnit, modifier: Modifier = Modifier) {
     val font = LocalNxFont.current
-    @Composable fun word(text: String, color: Color, modifier: Modifier = Modifier) = Text(
-        text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size + 4).sp,
-        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier, style = CENTRED_LINES,
+    @Composable fun word(text: String, color: Color, wordModifier: Modifier = Modifier) = Text(
+        text, color = color, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = (size.value + 4).sp,
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = wordModifier, style = CENTRED_LINES,
     )
     val grey = LocalNxColors.current.hint
-    @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.dp), colorFilter = ColorFilter.tint(grey))
+    @Composable fun icon(kind: ToolKind) = Image(painterResource(toolIcon(kind)), null, Modifier.size(size.value.dp), colorFilter = ColorFilter.tint(grey))
     if (facts.console != null && facts.time == null && facts.extra.isNotEmpty()) {
-        return word((listOf(facts.console) + facts.extra).joinToString(INFO_SEPARATOR), grey)
+        return word((listOf(facts.console) + facts.extra).joinToString(INFO_SEPARATOR), grey, modifier)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         facts.console?.let { word(it, grey) }
         facts.time?.let { t ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
