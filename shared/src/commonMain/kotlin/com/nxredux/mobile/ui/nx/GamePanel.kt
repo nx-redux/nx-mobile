@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
 import kotlin.math.abs
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -54,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -467,9 +464,6 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
  */
 @Composable
 private fun QuickVolumeBar(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier) {
-    val colors = LocalNxColors.current
-    val lit = colors.listText
-    val track = colors.hint.copy(alpha = 0.3f)   // role: the track past the volume
     val latest by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     Box(
@@ -501,13 +495,7 @@ private fun QuickVolumeBar(value: Float, onChange: (Float) -> Unit, onDone: () -
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(GP_VOLUME_BAR)) {
-            val r = CornerRadius(size.height / 2f)
-            drawRoundRect(track, cornerRadius = r)
-            val w = size.width * value.coerceIn(0f, 1f)
-            // never thinner than its round ends, so a little volume still reads as a dot
-            if (w > 0f) drawRoundRect(lit, size = Size(maxOf(w, size.height), size.height), cornerRadius = r)
-        }
+        NxBar({ value }, height = GP_VOLUME_BAR)
     }
 }
 
@@ -841,7 +829,7 @@ private val GP_NO_HEADER_BELOW = 290.dp
 private val GP_QUICK_GAP = 14.dp
 /** Each side of a value in a Settings row's segment. */
 private val GP_SEG_PAD = 8.dp
-/** The volume bar's height. */
+/** The volume bar's height: over a bar only read ([NX_BAR]), as a finger sets it. */
 private val GP_VOLUME_BAR = 14.dp
 /** Between the one-line header and the tabs. */
 private val GP_COMPACT_BOTTOM = 6.dp

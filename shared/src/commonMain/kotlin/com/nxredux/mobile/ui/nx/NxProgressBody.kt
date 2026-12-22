@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.nx
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,16 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,18 +31,15 @@ import androidx.compose.ui.unit.dp
 /** The bar's glide to each reported value. */
 internal const val NX_PROGRESS_GLIDE_MS = 200
 
-/** The bar's thickness. */
-private val NX_PROGRESS_BAR = 6.dp
-
 /** The room under a status line of [status] that holds the bar, or the spinner in its place: the gap, then the bar. */
-internal fun nxProgressSlot(status: TextUnit): Dp = status.value.dp + NX_PROGRESS_BAR
+internal fun nxProgressSlot(status: TextUnit): Dp = status.value.dp + NX_BAR
 
 /**
  * Where the spinner's top sits in that slot ([nxProgressSlot]): centred on the bar's line, so the two mark one place.
  * It may reach past the slot's foot; the slot alone is laid out, so the status line stays where the bar has it.
  */
 internal fun nxProgressSpinnerTop(status: TextUnit, density: Density): Dp =
-    nxProgressSlot(status) - NX_PROGRESS_BAR / 2 - nxSpinnerDiameter(status, density) / 2
+    nxProgressSlot(status) - NX_BAR / 2 - nxSpinnerDiameter(status, density) / 2
 
 /**
  * A title, one status line, a bar and an optional detail line (the current item), over the hint bar: the shape of a
@@ -78,11 +70,7 @@ fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hi
                     // Starts on the value it opens with, then eases to each report: a slow job reads as moving, not stuck then lurching.
                     val shown = remember { Animatable(fraction.coerceIn(0f, 1f)) }
                     LaunchedEffect(fraction) { shown.animateTo(fraction.coerceIn(0f, 1f), tween(NX_PROGRESS_GLIDE_MS, easing = LinearEasing)) }
-                    val fill = colors.listText
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f).height(NX_PROGRESS_BAR).background(colors.hint.copy(alpha = 0.35f), RoundedCornerShape(3.dp))   // role: a progress bar's track
-                            .drawBehind { drawRoundRect(fill, size = Size(size.width * shown.value, size.height), cornerRadius = CornerRadius(3.dp.toPx())) },
-                    )
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f)) { NxBar({ shown.value }) }
                 } else {
                     // Unbounded: at a large font size the spinner is taller than the slot and must stay round.
                     NxSpinner(

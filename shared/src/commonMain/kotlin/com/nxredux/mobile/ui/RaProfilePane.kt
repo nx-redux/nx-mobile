@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +36,7 @@ import com.nxredux.mobile.achievements.RaProfileUnlock
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxBadge
+import com.nxredux.mobile.ui.nx.NxBar
 import com.nxredux.mobile.ui.nx.NxTagPill
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListLabelSize
@@ -169,9 +169,7 @@ private fun ProfileRow(
             Text(line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (share != null) {
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(colors.fieldGround)) {
-                    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(colors.accent))
-                }
+                NxBar({ share })
             }
         }
         Spacer(Modifier.width(8.dp))

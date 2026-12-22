@@ -73,6 +73,8 @@ data class NxColors(
     val tagInk: Color = Color(0xFF000000)
     /** The unlit plate behind a word or a picture (a modal segment's pick, an achievement badge's slot): the [main] ink at 14%. */
     val inkFaint: Color = main.copy(alpha = 0.14f)
+    /** A bar's track, the part not filled ([NxBar]): the [main] ink at 22%. */
+    val barTrack: Color = main.copy(alpha = 0.22f)
     /**
      * The ring of every outlined button and segment: NxModal's secondary button, NxDialog, NxSettingsRow's outlined
      * button and NxTouchRows' segmented control. The [main] ink at 30%.
