@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -56,8 +57,8 @@ internal fun NxSpinner(textSize: TextUnit, modifier: Modifier = Modifier) {
     val color = LocalNxColors.current.hint
     val diameter = nxSpinnerDiameter(textSize, LocalDensity.current)
     val angle = rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(NX_SPINNER_TURN_MS, easing = LinearEasing)))
-    // The angle is read while drawing: a turn recomposes and lays out nothing.
-    Canvas(modifier.size(diameter)) {
+    // The angle is read while drawing: a turn recomposes and lays out nothing. A screen reader hears it as a wait.
+    Canvas(modifier.progressSemantics().size(diameter)) {
         val stroke = size.minDimension * NX_SPINNER_STROKE_OF_DIAMETER
         drawArc(
             color, startAngle = angle.value - 90f, sweepAngle = NX_SPINNER_SWEEP, useCenter = false,
