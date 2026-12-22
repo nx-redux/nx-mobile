@@ -152,13 +152,13 @@ object NxTextSizes {
     // What is written on a card or a tile: its main line (words, or a figure that is the point of the card), its small
     // grey line, a tile's name, and the words that stand where its picture would be.
 
-    /** A card's main line in words: the most played game's name, a collection's. [small]: a card under 150 dp wide. */
+    /** A card's main line in words: the most played game's name, a collection's. [small]: a narrow card, or one lying on its side. */
     fun cardTitle(small: Boolean = false): TextUnit = if (small) 14.sp else 16.sp
     /** The one line written across a whole picture card (Pick a game). */
     val cardTitleLarge: TextUnit = 20.sp
     /**
      * A figure shown big because it is the point: the month's play time, the library's count, a tablet's stats.
-     * [small]: a card under 150 dp wide, or figures side by side (the RetroAchievements profile's sums).
+     * [small]: a narrow card, one lying on its side, or figures side by side (the RetroAchievements profile's sums).
      */
     fun cardFigure(small: Boolean = false): TextUnit = if (small) 18.sp else 24.sp
     /** The small grey line of a card or a tile: a card's label at its top, what stands under its main line, a tile's second line. */

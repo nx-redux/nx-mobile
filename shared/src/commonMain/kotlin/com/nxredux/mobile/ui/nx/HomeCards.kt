@@ -128,6 +128,12 @@ internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTi
 
 private const val CARD_FADE_SHARE = 0.55f
 
+/** A landscape card (Home Grid's Art type Landscape). */
+private fun wideCard(w: Dp, h: Dp): Boolean = w > h * 1.4f
+
+/** A card whose main line takes the small step: a narrow one, or a landscape one, too low for two lines under its label and with the day grid beside its time. */
+private fun smallCard(w: Dp, h: Dp): Boolean = w < 150.dp || wideCard(w, h)
+
 /** A card's label at its top ([title]), small and grey. */
 @Composable
 private fun CardLabel(title: String, modifier: Modifier = Modifier) = Text(
@@ -166,12 +172,12 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
-        val small = maxWidth < 150.dp
+        val small = smallCard(maxWidth, maxHeight)
         val pad = 10.dp
         val gap = 3.dp
         // A landscape card (Home Grid's Art type Landscape): the day grid on the right, centred top to bottom, the
         // title and the play time beside it on the left; a square one: the grid across, the text over its foot.
-        val wide = maxWidth > maxHeight * 1.4f
+        val wide = wideCard(maxWidth, maxHeight)
         if (wide) {
             val cell = (maxHeight - CARD_ART_TOP - pad - gap * 4) / 5
             HomeMonthGrid(cells, selected, cell, gap, Modifier.align(Alignment.CenterEnd).padding(end = pad).width(cell * 7 + gap * 6).height(cell * 5 + gap * 4))
@@ -199,7 +205,7 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
-        val small = maxWidth < 150.dp
+        val small = smallCard(maxWidth, maxHeight)
         val fade = rememberArtFade(tint, instant)
         HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().then(fade.layer), fade.filter)
         CardTopFade()
