@@ -43,7 +43,7 @@ internal fun OptionsBody(
     val rows = remember(page.rows, page.selected, editing) { page.rows.mapIndexed { i, r -> r.asSettingRow(editing = editing && i == page.selected) } }
     Column(modifier.fillMaxWidth().padding(top = topPad)) {
         // The page's intro: plain text above the rows, as Settings' paragraphs; never selected, tapped or scrolled.
-        if (page.intro.isNotEmpty()) Box(Modifier.padding(horizontal = NxOptionsSidePad)) { NxSettingParagraph(page.intro, nxDescSize()) }
+        if (page.intro.isNotEmpty()) Box(Modifier.padding(horizontal = NxOptionsSidePad)) { NxSettingParagraph(page.intro) }
         NxSettingsList(
             rows, page.selected, onSelect, onActivate,
             onEvent = { onOption(it.asOptionEvent()) },

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.nx
 
+import androidx.compose.ui.text.font.FontWeight
 import kotlin.math.abs
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -410,7 +411,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val widestByKey = remember(rows, font, density) {
-        val style = TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE)
+        val style = TextStyle(fontFamily = font, fontSize = NxTextSizes.settingValue)
         rows.filterIsInstance<QuickSetting.Choice>().associate { c ->
             val px = c.labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
             c.key to with(density) { px.toDp() }
@@ -429,7 +430,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
                 Modifier.fillMaxWidth().heightIn(min = GP_QUICK_ROW).padding(vertical = 4.dp).alpha(if (enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled control
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP),
             ) {
-                Text(row.label, Modifier.width(labelWidth), color = colors.listText, fontFamily = font, fontSize = GP_LABEL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(row.label, Modifier.width(labelWidth), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 when (row) {
                     is QuickSetting.Volume -> {
                         // The thumb follows the finger; the device's volume has whole steps, so the row's own value lands on release.
@@ -438,7 +439,7 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
                             value = drag ?: row.value, onChange = { drag = it; onEvent(GamePanelEvent.SetVolume(it)) },
                             onDone = { drag = null }, modifier = Modifier.weight(1f),
                         )
-                        Text("${((drag ?: row.value) * 100).roundToInt()}%", Modifier.width(44.dp), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1, textAlign = TextAlign.End)
+                        Text("${((drag ?: row.value) * 100).roundToInt()}%", Modifier.width(44.dp), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, textAlign = TextAlign.End)
                     }
                     is QuickSetting.Choice -> if (row.segments && quickSegmentsFit(width, widestByKey[row.key] ?: 0.dp, row.values.size)) QuickSegments(row, Modifier.weight(1f), onEvent)
                         else QuickStepper(row, Modifier.weight(1f), onEvent)
@@ -451,8 +452,9 @@ private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePane
                 .nxPress { onEvent(GamePanelEvent.OpenOptions) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP * 2),
         ) {
-            Text("Changes apply now. Save them from All options.", Modifier.weight(1f), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2)
-            Text("All options  \u203A", color = colors.listText, fontFamily = font, fontSize = GP_LABEL_SIZE, maxLines = 1)
+            Text("Changes apply now. Save them from All options.", Modifier.weight(1f), color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
+                fontSize = NxTextSizes.settingDescription, lineHeight = NxTextSizes.settingDescriptionLine, maxLines = 2)
+            Text("All options  \u203A", color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
         }
     }
     }
@@ -517,7 +519,7 @@ private fun QuickSegments(c: QuickSetting.Choice, modifier: Modifier, onEvent: (
             ) {
                 Text(
                     c.labels.getOrElse(i) { v }, color = if (on) colors.background else colors.hint, fontFamily = LocalNxFont.current,
-                    fontSize = GP_SMALL_SIZE, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -539,7 +541,7 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
             Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
             Text(
                 c.labels.getOrNull(c.index) ?: GamePanelModel.quickFileLabel(c.current), Modifier.weight(1f), color = colors.listText,
-                fontFamily = font, fontSize = GP_LABEL_SIZE, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
             Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
         }
@@ -583,7 +585,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            value, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = GP_LABEL_SIZE, maxLines = 1,
+            value, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
@@ -842,7 +844,7 @@ private val GP_SLOT_DATE = 12.sp
 private val GP_QUICK_ROW = 50.dp      // a Settings tab row
 private val GP_QUICK_RADIUS = 10.dp   // its pressed shade's corner
 private val GP_QUICK_LABEL = 124.dp   // its name's column
-private val GP_QUICK_LABEL_NARROW = 100.dp   // a two-word name breaks onto two lines, its control keeps the room
+private val GP_QUICK_LABEL_NARROW = 104.dp   // a two-word name breaks onto two lines, its control keeps the room
 private val GP_QUICK_CONTROL = 38.dp  // its segments or stepper
 private val GP_TILE_RADIUS = 18.dp
 private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)

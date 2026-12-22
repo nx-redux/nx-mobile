@@ -37,6 +37,11 @@ class TextSizesTest {
         assertEquals(15f, NxTextSizes.dialogBody.value)
         assertEquals(16f, NxTextSizes.menuMessage.value)
         assertEquals(13f, NxTextSizes.menuInfo.value)
+        assertEquals(16f, NxTextSizes.settingName.value)
+        assertEquals(13f, NxTextSizes.settingNameCompact.value)
+        assertEquals(13f, NxTextSizes.settingValue.value)
+        assertEquals(13f, NxTextSizes.settingDescription.value)
+        assertEquals(17f, NxTextSizes.settingDescriptionLine.value)
     }
 
     // The system font size is followed between 0.85 and 1.3, held there past either end (Android goes to 2.0).

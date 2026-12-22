@@ -350,6 +350,12 @@ Every Home layout and the Games tab share one frame, top to bottom:
   line, a game list Grid's second line, a centred caption's rows and the line over its name.
 - The selected game's description is one text role ([NxTextSizes.selectionSynopsis]), at the facts' size, 13 sp on a
   1.35 line: the captions', the Details panel's, a tablet's top block's, the top screen's.
+- A setting's row has three text roles, the same wherever a setting is (Settings and options pages, the in-game Options
+  page and adjust strip, the game panel's Settings tab, the Layout panel): its name 16 sp ([NxTextSizes.settingName]);
+  its value 13 ([NxTextSizes.settingValue]), whatever draws it (the text, a picker's, a stepper's, a choice's word in a
+  segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]);
+  the lines under a page's title are the page's, at the secondary size ([NxTextSizes.secondary]). In the
+  Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the

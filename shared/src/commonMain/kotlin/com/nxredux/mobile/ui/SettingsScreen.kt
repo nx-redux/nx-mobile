@@ -30,6 +30,7 @@ import com.nxredux.mobile.ui.nx.NxRowKind
 import com.nxredux.mobile.ui.nx.NxBanner
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NX_EDIT_HINTS
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.valueHints
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import com.nxredux.mobile.ui.nx.NxSettingRow
@@ -39,7 +40,6 @@ import com.nxredux.mobile.ui.nx.hasMoreInfo
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.nxListInset
 import com.nxredux.mobile.ui.nx.nxListLabel
-import com.nxredux.mobile.ui.nx.nxOptionsLabelSize
 
 /**
  * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from
@@ -155,7 +155,7 @@ private const val MORE_ICON = "more"
  */
 @Composable
 internal fun SettingsDetailLines(lines: List<String>, separator: String = " ", onMore: (() -> Unit)? = null) {
-    val body = nxOptionsLabelSize(nxListLabel())
+    val body = NxTextSizes.secondary(nxListLabel())
     val text = buildAnnotatedString {
         lines.forEachIndexed { i, line ->
             if (i > 0) append(separator)
@@ -168,7 +168,6 @@ internal fun SettingsDetailLines(lines: List<String>, separator: String = " ", o
     }.orEmpty()
     Text(
         text, inlineContent = icon, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,   // Regular, as a row's description
-        // The body size: an options row's label (16 sp), the help note's line height.
         fontSize = body, lineHeight = body * 1.45f,
         modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset(), vertical = 4.dp),
     )

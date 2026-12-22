@@ -40,20 +40,8 @@ import androidx.compose.ui.unit.dp
  */
 enum class NxRowKind { PILL, OPTIONS }
 
-/** An options row's value of its label: smaller, so the label leads. */
-const val NX_OPTIONS_VALUE_OF_LABEL = 0.8f
-
 /** The list label: the label of [NxListPitch], whatever height the rows fit. */
 fun nxListLabel(): TextUnit = nxListLabelSize(NxListPitch)
-
-/** An options row's label as a share of its list's label. */
-const val NX_OPTIONS_LABEL_OF_LIST = 0.8f
-
-/** An options row's label from its list's label [listText] ([NX_OPTIONS_LABEL_OF_LIST]). */
-fun nxOptionsLabelSize(listText: TextUnit): TextUnit = listText * NX_OPTIONS_LABEL_OF_LIST
-
-/** An options row's value from its list's label [listText]: [NX_OPTIONS_VALUE_OF_LABEL] of the row's label. */
-fun nxOptionsValueSize(listText: TextUnit): TextUnit = nxOptionsLabelSize(listText) * NX_OPTIONS_VALUE_OF_LABEL
 
 /** An options spacer's height ([NxRow.spacer]) as a share of the options row. */
 const val NX_OPTIONS_GAP = 0.5f
@@ -103,7 +91,7 @@ fun nxOptionsSelection(colors: NxColors): NxOptionsSelection =
  */
 @Composable
 fun NxOptionsRow(
-    row: NxRow, selected: Boolean, rowHeight: Dp, labelSize: TextUnit, valueSize: TextUnit, innerPad: Dp,
+    row: NxRow, selected: Boolean, rowHeight: Dp, innerPad: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalNxColors.current
@@ -122,7 +110,7 @@ fun NxOptionsRow(
             ) {
                 Text(
                     row.label, color = when { selected -> selection.text; row.section -> colors.hint; else -> colors.listText },
-                    fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = labelSize, lineHeight = labelSize,
+                    fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingName, lineHeight = NxTextSizes.settingName,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(alpha),   // role: a disabled row
                 )
             }
@@ -133,7 +121,7 @@ fun NxOptionsRow(
                 ) {
                     Text(
                         value, color = if (selected) selection.barText else colors.listText,
-                        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = valueSize, lineHeight = valueSize,
+                        fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingValue, lineHeight = NxTextSizes.settingValue,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(alpha),   // role: a disabled row
                     )
                 }
@@ -157,8 +145,7 @@ fun NxOptionsRow(
 }
 
 /**
- * A scrolling list of [NxOptionsRow]s at [rowHeight], sized from the pill list's [listText] (the label and value take
- * NX Redux's proportions of it). Selection, taps and long presses behave as [NxList]'s ([nxTap]). The rows fade at the
+ * A scrolling list of [NxOptionsRow]s at [rowHeight]. Selection, taps and long presses behave as [NxList]'s ([nxTap]). The rows fade at the
  * edge they scroll on ([nxScrollFade]), the selection kept a row clear of the fades (while the list shows three rows or
  * more).
  */
@@ -166,14 +153,12 @@ fun NxOptionsRow(
 @Composable
 fun NxOptionsList(
     rows: List<NxRow>, selectedIndex: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
-    rowHeight: Dp, listText: TextUnit,
+    rowHeight: Dp,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onLongPress: ((Int) -> Unit)? = null,
 ) {
     val innerPad = NxOptionsInnerPad
-    val labelSize = nxOptionsLabelSize(listText)
-    val valueSize = nxOptionsValueSize(listText)
     val tapOpens = LocalNxTapOpens.current
     BoxWithConstraints(modifier) {
         // Whole-px rows and gaps, the heights the list lays out, so the rests ([NxOptionsGeometry]) are exact.
@@ -203,7 +188,7 @@ fun NxOptionsList(
                 if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(gapDp)); return@itemsIndexed }
                 val selected = i == selectedIndex
                 NxOptionsRow(
-                    row, selected, rowDp, labelSize, valueSize, innerPad,
+                    row, selected, rowDp, innerPad,
                     Modifier.combinedClickable(
                         onClick = { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
                         onLongClick = onLongPress?.let { lp -> { lp(i) } },

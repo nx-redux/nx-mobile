@@ -23,7 +23,6 @@ import com.nxredux.mobile.ui.nx.hasMoreInfo
 import com.nxredux.mobile.ui.nx.nxSettingControl
 import com.nxredux.mobile.ui.nx.nxSwitchOnIndex
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.NxTouchRowSizes
 import com.nxredux.mobile.ui.nx.TOUCH_ROW_AIR
 import kotlin.test.Test
@@ -150,7 +149,7 @@ class SettingsTouchRowsTest {
 
     // Every touch row: its text (the name, then its description's own lines) with the same air above and below.
     @Test fun touchRowsKeepTheSameAirWhateverTheirText() {
-        val sizes = NxTouchRowSizes(16.sp, 14.4.sp, 18.sp, 14.sp, row = 100.dp, segments = 30.dp, bare = 64.dp, labelLineDp = 20.dp, descLineDp = 18.dp)
+        val sizes = NxTouchRowSizes(row = 100.dp, segments = 30.dp, bare = 64.dp, labelLineDp = 20.dp, descLineDp = 18.dp)
         val air = TOUCH_ROW_AIR * 2
         assertEquals(20.dp + air, sizes.height(descLines = 0, segmentsBelow = false))            // the name alone: no list-pitch minimum
         assertEquals(20.dp + 18.dp + air, sizes.height(descLines = 1, segmentsBelow = false))   // one line: no room for a second
@@ -163,7 +162,7 @@ class SettingsTouchRowsTest {
 
     // Every one-line row is one height: the tallest control's line, whether the row has a picker, segments or plain text.
     @Test fun oneLineRowsAreOneHeightWhateverTheirControl() {
-        val sizes = NxTouchRowSizes(16.sp, 14.4.sp, 18.sp, 14.sp, row = 100.dp, segments = 30.dp, bare = 64.dp, labelLineDp = 20.dp, descLineDp = 18.dp, controlMin = 29.dp)
+        val sizes = NxTouchRowSizes(row = 100.dp, segments = 30.dp, bare = 64.dp, labelLineDp = 20.dp, descLineDp = 18.dp, controlMin = 29.dp)
         val air = TOUCH_ROW_AIR * 2
         assertEquals(29.dp + air, sizes.height(descLines = 0, segmentsBelow = false))                    // a value as text
         assertEquals(29.dp + air, sizes.height(descLines = 0, segmentsBelow = false, control = 29.dp))   // a picker

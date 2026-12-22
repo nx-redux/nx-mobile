@@ -215,13 +215,6 @@ internal fun nxFooterKeep(
     return if (footerPx + rowPx + above + edge <= viewportPx) NxFooterKeep.FOOTER else NxFooterKeep.ROW_AT_TOP
 }
 
-/** A description as a share of its name. */
-internal const val SETTING_DESC_OF_LABEL = 0.9f   // one text-size step ([NxTextSizes.STEP]) over 0.72
-
-/** A Settings row's description size ([SETTING_DESC_OF_LABEL] of its name's), for small text set beside a list's. */
-@Composable
-internal fun nxDescSize(): TextUnit = nxOptionsLabelSize(nxListLabel()) * SETTING_DESC_OF_LABEL
-
 /** Row [r]'s segments go under its text: an enabled segmented row whose choices don't fit on its right. */
 internal fun NxTouchRowSizes.segmentsBelow(r: NxSettingRow): Boolean =
     r.enabled && (r.control == NxSettingControl.SWATCHES || r.control == NxSettingControl.SEGMENTED && !segmentsRight(r.label, r.choices))
@@ -300,7 +293,7 @@ fun NxSettingsList(
     rowTap: ((Int, Boolean) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = topPad), contentAlignment = Alignment.TopCenter) {
-        val sizes = nxTouchRowSizes(rowHeight, maxWidth, SETTING_DESC_OF_LABEL)
+        val sizes = nxTouchRowSizes(rowHeight, maxWidth)
         // A forced segmented row too wide for even its own line here: a picker instead.
         val rows = remember(given, sizes.segmentsFitLine) { given.map { it.fittedTo(sizes.segmentsFitLine) } }
         // Rows (a touch row's description one or two lines, a paragraph) are as tall as they lay out: the list is as tall
@@ -399,7 +392,7 @@ fun NxSettingsSingleRow(
 ) {
     val itemHeight = NxListPitch
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = NxOptionsSidePad).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
-        val sizes = nxTouchRowSizes(itemHeight, maxWidth, SETTING_DESC_OF_LABEL)
+        val sizes = nxTouchRowSizes(itemHeight, maxWidth)
         val fitted = remember(row, sizes.segmentsFitLine) { row.fittedTo(sizes.segmentsFitLine) }
         NxSettingTouchRow(
             fitted, selected, sizes, index = 0,
@@ -476,7 +469,7 @@ private fun NxSettingTouchRow(
         }
         return
     }
-    if (row.paragraph) return NxSettingParagraph(row.label, sizes.desc)
+    if (row.paragraph) return NxSettingParagraph(row.label)
     if (row.word) return ActionWordRow(row.label, selected, onTap)
     val choose: ((Int) -> Unit)? = if (row.enabled) onEvent?.let { e -> { k: Int -> e(NxSettingEvent.Choose(index, k)) } } else null
     val info = onEvent?.let { e -> { e(NxSettingEvent.Info(index)) } }
@@ -497,7 +490,7 @@ private fun NxSettingTouchRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NxPillButton(
-                row.label, NxPillWeight.SECOND, lit = selected, padding = PillRowButtonPad, textSize = sizes.label,
+                row.label, NxPillWeight.SECOND, lit = selected, padding = PillRowButtonPad, textSize = NxTextSizes.settingName,
                 onLongPress = hold, onClick = onButton.takeIf { onEvent != null && row.enabled } ?: onTap,
             )
         }
@@ -509,16 +502,16 @@ private fun NxSettingTouchRow(
         onTap = onTap, onInfo = info, onTruncated = onTruncated,
         enabled = row.enabled, warning = row.warning, onLongPress = hold, onFits = { cut = !it },
         action = row.action.takeIf { row.button == null },
-        leading = if (row.adds) { { NxAddGlyph(sizes.label) } } else null,
+        leading = if (row.adds) { { NxAddGlyph(NxTextSizes.settingName) } } else null,
         editing = editing,
         dimmed = dimmed,
         below = when {
             !sizes.segmentsBelow(row) -> null
-            row.control == NxSettingControl.SWATCHES -> { { NxEditArrows(editing, sizes.value) { NxSwatches(row.swatches.orEmpty(), row.index, nxAutoSecondary(), hold, id = row.label, onPick = choose) } } }
-            else -> { { NxEditArrows(editing, sizes.value) { NxSegments(row.choices, row.index, sizes.value, hold, id = row.label, onPick = choose) } } }
+            row.control == NxSettingControl.SWATCHES -> { { NxEditArrows(editing, NxTextSizes.settingValue) { NxSwatches(row.swatches.orEmpty(), row.index, nxAutoSecondary(), hold, id = row.label, onPick = choose) } } }
+            else -> { { NxEditArrows(editing, NxTextSizes.settingValue) { NxSegments(row.choices, row.index, NxTextSizes.settingValue, hold, id = row.label, onPick = choose) } } }
         },
     ) {
-        NxEditArrows(editing, sizes.value) {
+        NxEditArrows(editing, NxTextSizes.settingValue) {
             SettingControlView(
                 row, selected, sizes, choose, onEvent?.let { e -> { e(NxSettingEvent.OpenPicker(index)) } },
                 onButton.takeIf { onEvent != null && row.enabled }, hold,
@@ -529,12 +522,13 @@ private fun NxSettingTouchRow(
 
 /**
  * Plain text across a list's width (a paragraph row, a page's intro above its rows): the hint colour in MiSans Regular
- * ([LocalNxFontWeights]) at a description's [size], wrapping, on the rows' text edge.
+ * ([LocalNxFontWeights]) at a description's size, wrapping, on the rows' text edge.
  */
 @Composable
-internal fun NxSettingParagraph(text: String, size: TextUnit) {
+internal fun NxSettingParagraph(text: String) {
     Text(
-        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = size, lineHeight = size * 1.25f,
+        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
+        fontSize = NxTextSizes.settingDescription, lineHeight = NxTextSizes.settingDescriptionLine,
         modifier = Modifier.fillMaxWidth().padding(horizontal = NxOptionsInnerPad, vertical = 6.dp),
     )
 }
@@ -572,16 +566,16 @@ private fun SettingControlView(
     val current = row.shown ?: row.choices.getOrNull(row.index) ?: row.value
     when {
         row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
-            NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), sizes.value, enabled = true, choose, openPicker, onLongPress)
+            NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), NxTextSizes.settingValue, enabled = true, choose, openPicker, onLongPress)
         row.button != null -> NxPillButton(
-            row.button, NxPillWeight.SECOND, lit = selected, minHeight = RowButtonHeight, padding = RowButtonPad, textSize = sizes.value,
+            row.button, NxPillWeight.SECOND, lit = selected, minHeight = RowButtonHeight, padding = RowButtonPad, textSize = NxTextSizes.settingValue,
             onLongPress = onLongPress, onClick = onButton,
         )
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
-            if (current != null) NxValueText(current, sizes.value, colors.listText, Modifier.widthIn(max = 180.dp))
+            if (current != null) NxValueText(current, NxTextSizes.settingValue, colors.listText, Modifier.widthIn(max = 180.dp))
             if (row.opens) {
                 if (current != null) Spacer(Modifier.width(6.dp))
-                NxValueText("›", if (current != null) sizes.value * 1.2f else sizes.label, if (current != null) colors.hint else colors.listText)
+                NxValueText("›", if (current != null) NxTextSizes.settingValue * 1.2f else NxTextSizes.settingName, if (current != null) colors.hint else colors.listText)
             }
         }
     }
