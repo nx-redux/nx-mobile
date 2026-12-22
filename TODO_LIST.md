@@ -9,7 +9,8 @@ words in place of a picture 14. Seen on a phone, a tablet-sized and a 3.3" emula
 - [ ] Two screens: the top screen's shelf (names 14, captions 12) and the game panel's slot strip on the bottom screen
       (seen on a test page only).
 - [ ] Game Switcher, a game with no preview: "No preview" (14 sp) reads well on the full screen.
-- [ ] Layout popup: every layout's name (12 sp) fits its cell, none cut, also at Android's largest font size.
+- [ ] Layout popup: every layout's name (12 sp) fits its cell, none cut; at Android's largest font size the words
+      stay as they are.
 
 ## A setting's row: three text roles (chore/ui-text-settings): checks owed
 

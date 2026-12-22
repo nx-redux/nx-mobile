@@ -285,6 +285,6 @@ private fun WidgetTile(
             w.label, color = if (lit) colors.accent else colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = style.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
         )
-        Text(widgetSizeText(columns, rows), color = colors.hint, maxLines = 1, style = style, modifier = Modifier.padding(bottom = 4.dp))
+        Text(widgetSizeText(columns, rows), color = colors.hint, maxLines = 1, style = style.copy(fontSize = NxTextSizes.cardSmall), modifier = Modifier.padding(bottom = 4.dp))
     }
 }

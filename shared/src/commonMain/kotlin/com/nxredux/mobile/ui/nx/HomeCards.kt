@@ -128,11 +128,18 @@ internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTi
 
 private const val CARD_FADE_SHARE = 0.55f
 
-/** A landscape card (Home Grid's Art type Landscape). */
+/** A landscape card (Art type Landscape). */
 private fun wideCard(w: Dp, h: Dp): Boolean = w > h * 1.4f
 
-/** A card whose main line takes the small step: a narrow one, or a landscape one, too low for two lines under its label and with the day grid beside its time. */
+/** A card whose main line takes the small step: a narrow one, or a landscape one, low and with the day grid beside its time. */
 private fun smallCard(w: Dp, h: Dp): Boolean = w < 150.dp || wideCard(w, h)
+
+/** Where a landscape card's day grid may start: past "12 achievements" at [NxTextSizes.cardSmall]. */
+private val WIDE_GRID_START = 108.dp
+/** The smallest day cell that still reads as a day; a card too narrow for it lets the grid start sooner. */
+private val WIDE_GRID_MIN_CELL = 4.5.dp
+/** The lowest card with room for a name of two lines between its label and its time. */
+private val TWO_LINE_CARD_MIN_H = 80.dp
 
 /** A card's label at its top ([title]), small and grey. */
 @Composable
@@ -153,7 +160,7 @@ private fun CardFade(modifier: Modifier) {
 private val CARD_ART_TOP = 26.dp
 private val CARD_TOP_FADE = 28.dp
 
-/** A picture card's top fade: the ground under the title band melting into the picture, so it has no hard top edge. */
+/** A picture card's top fade: the ground under the label band melting into the picture, so it has no hard top edge. */
 @Composable
 private fun CardTopFade() {
     val ground = LocalNxColors.current.background
@@ -163,7 +170,7 @@ private fun CardTopFade() {
 }
 
 /**
- * This month: its title at the top, the month's day grid as the background (7 a row), a bottom fade under the play
+ * This month: its label at the top, the month's day grid as the background (7 a row), a bottom fade under the play
  * time and the achievements; on a landscape card the grid on the right beside them instead. Selected, the played days
  * take the accent. Never greyed.
  */
@@ -175,11 +182,11 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
         val small = smallCard(maxWidth, maxHeight)
         val pad = 10.dp
         val gap = 3.dp
-        // A landscape card (Home Grid's Art type Landscape): the day grid on the right, centred top to bottom, the
-        // title and the play time beside it on the left; a square one: the grid across, the text over its foot.
         val wide = wideCard(maxWidth, maxHeight)
         if (wide) {
-            val cell = (maxHeight - CARD_ART_TOP - pad - gap * 4) / 5
+            val byHeight = (maxHeight - CARD_ART_TOP - pad - gap * 4) / 5
+            val byWidth = (maxWidth - WIDE_GRID_START - pad - gap * 6) / 7
+            val cell = minOf(byHeight, maxOf(byWidth, WIDE_GRID_MIN_CELL))
             HomeMonthGrid(cells, selected, cell, gap, Modifier.align(Alignment.CenterEnd).padding(end = pad).width(cell * 7 + gap * 6).height(cell * 5 + gap * 4))
         } else {
             val cell = (maxWidth - pad * 2 - gap * 6) / 7
@@ -187,8 +194,9 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
             CardFade(Modifier.align(Alignment.BottomCenter))
         }
         CardLabel("This month", Modifier.padding(start = pad, top = pad))
+        val figure = NxTextSizes.cardFigure(small)
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
-            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(small), lineHeight = NxTextSizes.line(NxTextSizes.cardFigure(small)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = figure, lineHeight = NxTextSizes.line(figure), maxLines = 1, overflow = TextOverflow.Ellipsis)
             homeMonthAchievements(strip)?.let {
                 Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -197,8 +205,8 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
 }
 
 /**
- * Most played this month: the title band at the top, the game's picture through the middle (greyed with its row),
- * a bottom fade under its [name] (two lines at most) and its [time] this month.
+ * Most played this month: the label band at the top, the game's picture through the middle (greyed with its row),
+ * a bottom fade under its [name] (two lines at most, one on a low card) and its [time] this month.
  */
 @Composable
 internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
@@ -211,8 +219,10 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
         CardTopFade()
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardLabel("Most played", Modifier.padding(start = 10.dp, top = 8.dp))
+        val title = NxTextSizes.cardTitle(small)
+        val lines = if (maxHeight < TWO_LINE_CARD_MIN_H) 1 else 2
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(small), lineHeight = NxTextSizes.line(NxTextSizes.cardTitle(small)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = title, lineHeight = NxTextSizes.line(title), maxLines = lines, overflow = TextOverflow.Ellipsis)
             time?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
@@ -220,13 +230,14 @@ internal fun HomeMostPlayedCard(name: String, time: String?, pictures: HomePictu
 
 /**
  * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of black between them (greyed with the row), the
- * title band, then the big [count] and "[consoles] consoles" over a bottom fade.
+ * label band, then the big [count] and "[consoles] consoles" over a bottom fade.
  */
 @Composable
 internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePictures>, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    Box(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
+        val figure = NxTextSizes.cardFigure(smallCard(maxWidth, maxHeight))
         Column(Modifier.fillMaxSize().padding(top = CARD_ART_TOP).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (r in 0 until 2) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (c in 0 until 2) Box(Modifier.weight(1f).fillMaxHeight().background(colors.modalPanel)) {
@@ -238,7 +249,7 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         CardFade(Modifier.align(Alignment.BottomCenter))
         CardLabel("All games", Modifier.padding(start = 12.dp, top = 8.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(), lineHeight = NxTextSizes.line(NxTextSizes.cardFigure()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count", color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = figure, lineHeight = NxTextSizes.line(figure), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(consolesLabel(consoles), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

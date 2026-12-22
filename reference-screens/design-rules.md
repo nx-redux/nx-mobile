@@ -365,7 +365,8 @@ Every Home layout and the Games tab share one frame, top to bottom:
   included, is 12 ([NxTextSizes.cardSmall]). A tile's name is 12 ([NxTextSizes.tileName]), 14 where tiles are large and
   few ([NxTextSizes.tileNameLarge]: Kids Mode, the top screen's shelf). The words in place of a missing picture are 14
   ([NxTextSizes.artPlaceholder]: the game's name, "Empty", "No preview"). The welcome card has its own steps, the
-  largest its whole text fits at.
+  largest its whole text fits at, and a console without a logo or a collection without pictures writes its name as the
+  tile's own mark, at the list label's size.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
