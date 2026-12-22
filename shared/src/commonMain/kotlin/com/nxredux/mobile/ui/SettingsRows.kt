@@ -280,7 +280,7 @@ internal class SettingsRows(
         // At the top: the games and consoles (a merged console counts once, as on the main menu), the last good scan
         // under them, and the Rescan button on the right.
         val consoles = host.systems().filter { !it.unassigned }.map { it.displayName }.distinct().size
-        val counts = "${gamesLabel(host.systems().sumOf { it.gameCount })} · ${if (consoles == 1) "1 console" else "$consoles consoles"}"
+        val counts = "${gamesLabel(host.systems().sumOf { it.gameCount })} · ${consolesLabel(consoles)}"
         add(SettingsRow(SettingsKind.RESCAN, counts, ix?.scannedAt?.let { "Last scan: ${formatDateTime(it)}" }))
         val root = host.home()
         val homeOffline = root != null && host.offlineHome() == root

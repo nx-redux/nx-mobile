@@ -34,6 +34,7 @@ import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.Listed
 import com.nxredux.mobile.ui.TopContent
 import com.nxredux.mobile.ui.abstractArtFor
+import com.nxredux.mobile.ui.consolesLabel
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.nowMs
 import com.nxredux.mobile.ui.panelArt
@@ -98,7 +99,7 @@ private fun lastPlayed(entries: List<Listed>, info: Map<String, GameInfo>) = ent
  */
 internal fun statsLine(stats: TopStats, now: Long): String = listOfNotNull(
     gamesLabel(stats.games),
-    stats.consoles?.let { if (it == 1) "1 console" else "$it consoles" },
+    stats.consoles?.let(::consolesLabel),
     "${hoursText(stats.playedMs)} played".takeIf { stats.playedMs > 0 },
     stats.lastPlayed?.let { "last played " + whenText(now, it).lowercase() },
 ).joinToString(INFO_SEPARATOR)

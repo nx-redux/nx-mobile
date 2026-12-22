@@ -35,8 +35,9 @@ internal fun buildMenuTabs(
 /**
  * Home's rows in [style]: the games (Grid and Carousel with the stats cards), then the tools strip ([homeStripRows]).
  * Grid: Continue or Pick a game, This month and Most played, the pinned games, the shelves. List and Minimal: the same
- * without the cards. Carousel: All games, Most played and This month to the left of Continue, then the games. The cards
- * need a last game (no stats before the first play) and [cards] (Layouts → Home stats); Most played also needs one.
+ * without the cards. Carousel: All games, Most played and This month to the left of Continue, then the games; no All
+ * games beside Pick a game, whose card has the same count. Most played and This month need a last game (no stats before
+ * the first play) and [cards] (Layouts → Home stats); Most played also needs its time.
  * [tv]: a tablet, whose cards are chips in the dock after the tools (List and Minimal show them only there).
  */
 internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolean = true, tv: Boolean = false): List<MainRow> {
@@ -47,13 +48,14 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
     // Most played only once its time is in (pending stats show "…"): the card then only ever comes, never goes.
     val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most?.time != null })
     val games = home.pins + home.shelves
+    val allGames = listOfNotNull(MainRow.AllGames.takeIf { top.firstOrNull() != MainRow.PickAGame })
     val strip = homeStripRows(tools, toolsFit)
     return when (style) {
         // The tablet: the cards are the dock's chips, after its tools.
         MenuStyle.GRID -> if (tv) top + games + strip + month + most else top + month + most + games + strip
         // The tablet's Carousel sits in the Grid's frame: its games in the row, the cards the dock's chips after its tools.
         // On it the games sit either side of Continue ([homeBalanced]), so the row opens balanced.
-        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (tv) homeBalanced(top + games) + strip + month + most else listOf(MainRow.AllGames) + most + month + top + games + strip
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (tv) homeBalanced(top + games) + strip + month + most else allGames + most + month + top + games + strip
         MenuStyle.LIST, MenuStyle.MINIMAL -> if (tv) top + games + strip + month + most else top + games + strip
     }
 }

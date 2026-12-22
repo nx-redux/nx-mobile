@@ -64,7 +64,7 @@ class HomeLayoutsModelTest {
         val home = buildHome(null, emptyList(), emptyList(), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
         assertEquals(listOf(MainRow.PickAGame, MainRow.Shelf(c, HomeShelf.NEW)), homeRows(home, MenuStyle.GRID, toolsFit = 8))
         val carousel = homeRows(home, MenuStyle.CAROUSEL, toolsFit = 8)
-        assertEquals(listOf(MainRow.AllGames, MainRow.PickAGame), carousel.take(2))
+        assertEquals(listOf(MainRow.PickAGame, MainRow.Shelf(c, HomeShelf.NEW)), carousel)
     }
     @Test fun statsOffHasNoCards() {
         val rows = homeRows(buildHome(cont, emptyList(), emptyList(), stats), MenuStyle.GRID, toolsFit = 8, cards = false)

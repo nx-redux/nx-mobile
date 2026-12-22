@@ -174,6 +174,16 @@ class HomeControllerTest {
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
     }
 
+    // Carousel after the first play: the stat cards come in before Continue, and the selection goes to Continue.
+    @Test fun firstPlayMovesPickAGameToContinue() {
+        val from = listOf(MainRow.PickAGame, MainRow.Pin(g2))
+        val to = listOf(MainRow.AllGames, MainRow.MonthCard, MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))
+        val (c, _) = controller(Host(MenuStyle.CAROUSEL), from, sel = 0)
+        assertEquals(2, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
+        c.rememberHomeRow(from, 0)
+        assertEquals(2, c.rememberedRow(ListSelection(0, from.size), to).index)
+    }
+
     // The last card unpinned: the selection stays among the cards (the one before it), never jumping into the strip.
     @Test fun removedLastCardStaysInTheRow() {
         for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) {
