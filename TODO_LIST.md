@@ -105,6 +105,40 @@ genres. The rest is unit-tested for its numbers only.
       stays grey.
 - [ ] Unchanged: BIOS missing on the top screen's console stats, In use on an artwork choice.
 
+## Selection facts: one text role (chore/ui-selection-facts): checks owed
+
+The text that goes with the selection's name (console, genre, year, publisher, play time, trophies, why it is on Home,
+its place, the line over the name) is one text role (`NxTextSizes.selectionFacts`): 13 sp on every screen, 12 on a
+small screen where it shares a block with the name. A game list Grid's two-line name line is 44 tall (40 on a small
+screen), its grid starting 4 lower than it did. The Game Switcher's Full screen bottom row shows the stats on one line
+whole or leaves them out. Seen on a phone emulator held upright (1080 x 2400) only: Home, Games and Consoles Grid name
+lines, the Game Switcher with hints shown (stats left out, the line under the name), the Games Carousel caption.
+
+- [ ] Small screen (under 360 dp tall): Home Grid's reason line and a game list Grid's second line at 12 in their 40
+      band, the grid where it was; a centred Carousel and Backdrop caption's rows at 12; the place after the name and
+      the tabs' "Arcade · 34 games" at 13 beside a 16 name; left-anchored rows and Vertical captions at 13 (name lines
+      kept and side cards' size against `reference-screens/nx_333`).
+- [ ] A console's or a collection's list in Grid (no console word, the place in the top row): the facts line alone
+      under the name, its letters' tails whole; with Page title → Name off too.
+- [ ] A game list Grid's facts line with a play time and trophies (their icons), and with a genre pill (16 tall,
+      whole): the console word and the facts on one baseline.
+- [ ] A phone held sideways: Home, Games and Consoles Grid name lines, the grid's start, the Carousel caption.
+- [ ] Carousel-Vertical and Backdrop (horizontal and vertical) captions: the rows and the line over the name at 13; an
+      upright phone shows a synopsis where three lines fit at 13; the card does not move between games.
+- [ ] Game Switcher where the stats fit: held sideways, a wide screen, Button hints hidden (the stats across the whole
+      row, nothing unseen answering a tap), touch only (the row the stats' own; no dark strip left when they do not
+      fit). Moving between a game whose stats fit and one whose do not: the fade comes and goes, the hints stay put.
+      A tap on the row beside a hint never resumes the game; a tap on a hint still acts.
+- [ ] Details panel: the facts line at 13, with a banner and box and without.
+- [ ] Tablet: Home's top block (the kind word beside the badge, the facts line) and a game list's (the console over
+      the name).
+- [ ] Two screens: the top screen's game details (genre line, next achievement, play line under the title) and a
+      console's stats page at 13.
+- [ ] A system font size other than the default (largest and smallest): a game list Grid's facts line whole in its
+      band; the Game Switcher's stats whole or left out, never cut.
+- [ ] Real devices: the Nova (the Grid's band, captions, the Game Switcher with its pad) and the Fold (cover and
+      inner screens).
+
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
 
 An empty handheld save no longer replaces the phone's; a failed ROM listing lets the saves sync first; a finished sync
