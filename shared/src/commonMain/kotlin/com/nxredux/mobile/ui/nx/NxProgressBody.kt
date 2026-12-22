@@ -30,7 +30,11 @@ import androidx.compose.ui.unit.dp
 /** The bar's glide to each reported value. */
 internal const val NX_PROGRESS_GLIDE_MS = 200
 
-/** A title, one status line, an optional bar and an optional detail line (the current item), over the hint bar: the shape of a long-running tool page. */
+/**
+ * A title, one status line, a bar and an optional detail line (the current item), over the hint bar: the shape of a
+ * long-running tool page. [fraction] null: a step with no measure (searching, signing in, checking), so the spinner
+ * over the status line stands where the bar would move.
+ */
 @Composable
 fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hint>, modifier: Modifier = Modifier, detail: String? = null, onHint: ((NxButton) -> Unit)? = null) {
     val colors = LocalNxColors.current
@@ -48,6 +52,7 @@ fun NxProgressBody(title: String, line: String, fraction: Float?, hints: List<Hi
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
             // The secondary size: a status line, not a page headline; the detail line is the caption, one step below it.
             // The gaps follow the status size (1.0 x above the bar, 0.75 x above the detail line).
+            if (fraction == null) NxSpinnerAbove(status)
             Text(line, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = status, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
             if (fraction != null) {
                 Spacer(Modifier.height(status.value.dp))
