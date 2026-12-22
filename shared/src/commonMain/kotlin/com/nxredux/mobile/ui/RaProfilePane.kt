@@ -150,7 +150,7 @@ private fun ProfileSum(value: String, name: String, ink: Color, label: TextUnit,
 @Composable
 private fun ProfileSection(text: String, size: TextUnit) {
     Spacer(Modifier.height(18.dp))
-    Text(text, color = LocalNxColors.current.accent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size)
+    Text(text, color = LocalNxColors.current.sectionHeader, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size)
     Spacer(Modifier.height(6.dp))
 }
 
