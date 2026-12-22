@@ -383,10 +383,11 @@ private const val SWITCHER_ROW_INFO = "info"
  * The Game Switcher's Full screen bottom row: the selected game's [lines] on one line on the page inset's start
  * ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
  * [SWITCHER_INFO_GAP] at least between, on the switcher's scrim. The info shows only where it fits whole
- * ([switcherInfoFits]), so the row never grows past the hint bar's. With [hintsSeen] off (Button hints hidden) the bar is
- * laid out unseen for its room and the info has the whole row. With info shown, an eased fade ([nxEasedFade]) from the
- * scrim's alpha reaches [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]:
- * the row's, not the fade's.
+ * ([switcherInfoFits]), so a drawn hint bar's row never grows for it; touch only, with no bar, the row is the info's
+ * own and there is none without it. With [hintsSeen] off (Button hints hidden) the bar is laid out unseen for its room
+ * and the info has the whole row. With info shown, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
+ * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the
+ * fade's.
  */
 @Composable
 internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
@@ -414,7 +415,7 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
         val bar = barM.measure(Constraints.fixedWidth(width))
         val fits = infoM != null &&
             switcherInfoFits(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), SWITCHER_INFO_GAP.toPx())
-        val info = if (fits) infoM?.measure(Constraints(maxWidth = row)) else null
+        val info = if (fits) infoM.measure(Constraints(maxWidth = row)) else null
         val fade = if (fits) measurables.first { it.layoutId == SWITCHER_ROW_FADE }.measure(Constraints.fixed(width, NX_EASED_FADE_REACH.roundToPx())) else null
         // A touch-only screen has no bar: the info's own row then.
         val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() } ?: 0)
