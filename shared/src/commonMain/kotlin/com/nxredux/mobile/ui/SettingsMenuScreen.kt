@@ -17,6 +17,7 @@ import com.nxredux.mobile.ui.components.LocalFooterMode
 import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.NX_HINT_BAR_PAD
 import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.nxScrollFade
 import com.nxredux.mobile.ui.pad.NxButton
 
@@ -70,7 +71,7 @@ fun SettingsRootScreen(
                 verticalArrangement = if (lines.isEmpty() && top == null) SettingsRootBlockArrangement else Arrangement.SpaceBetween,
             ) {
                 if (lines.isNotEmpty() || top != null) Column(
-                    Modifier.padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = settingsPlateEnd()),
+                    Modifier.padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = nxPageInset().end),
                 ) {
                     top?.invoke()
                     if (lines.isNotEmpty()) SettingsStatusLines(lines)

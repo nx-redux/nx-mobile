@@ -1,5 +1,13 @@
 # TODO list
 
+## Two screens: Home's Carousel sits high after a game: bug, not fixed
+
+Nova with its second display, debug build, 2026-12-23, twice: start a game from Games, quit it, go to Home. The row sits
+where it does over a caption, with empty room under it, though the top screen has the details; other games and tabs
+leave it there, a restart of the app centres it. It did not happen the one time it was tried on a perf build of main.
+
+- [ ] Find why the row keeps the captioned place ([captionHidden], [GameCarouselRow]) and fix it.
+
 ## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
 
 The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
@@ -8,10 +16,12 @@ notices and the warning box 15, a page's lines 16. Seen on a phone and a 3.3" em
 - [ ] A game's menu (hold or X) on a narrow upright phone and on the 3.3" screen: the drawer (up to 90% of the
       page) leaves enough of the list to tap; its rows whole ("Remove from Android games" ends in "…" at 360 dp until
       selected), the last row reachable.
-- [ ] Two screens: the game panel's Players, Cheats, Patches and Achievements tabs on the bottom screen.
+- [x] Two screens: the game panel's Cheats, Patches and Achievements tabs on the bottom screen (Nova, 2026-12-23).
+- [ ] Two screens: the game panel's Players tab.
 - [ ] Kids Mode, unlocking on a phone held sideways, at the default and the largest font size: one row of four chips,
       then two rows of two.
-- [ ] Menu: a short message at the top (pin a game, for example) reads well at 15 sp and fits a narrow phone.
+- [x] Menu: a short message at the top reads well at 15 sp (Nova, 2026-12-23).
+- [ ] Menu: a long message at the top on a narrow phone wraps clear of the screen's edges.
 - [ ] Widgets, Edit: the ✕ and + sit centred on their discs.
 - [ ] Button layout editor, a phone upright: "Size N% · drag the corner" whole at 13 sp.
 - [ ] Kids Mode: the clock and the tiles; a wrong PIN's line.
@@ -21,10 +31,10 @@ notices and the warning box 15, a page's lines 16. Seen on a phone and a 3.3" em
 A panel's or pop-up's title is 16 sp, the grey line under it 13, a group's title the small capitals of Settings, now in
 the hint grey everywhere, a step's or a tool's big title 30. Seen on a phone and a 3.3" emulator, mostly on a test page.
 
-- [ ] Two screens: the top screen's "ACHIEVEMENTS · 12 OF 96" over a bright screenshot, and the game panel's title, clock
+- [x] Nova, 2026-12-23. Two screens: the top screen's "ACHIEVEMENTS · 12 OF 96" over a bright screenshot, and the game panel's title, clock
       and Save states on the bottom screen.
 - [ ] Change art: the game's line (13 sp) and the note at its right ("Saved to …") on a narrow panel, a long title.
-- [ ] Artwork & Metadata without a SteamGridDB key: the key card's title (14) and text (12).
+- [x] Nova, 2026-12-23. Artwork & Metadata without a SteamGridDB key: the key card's title (14) and text (12).
 - [ ] Button layout editor: Cancel after a change asks "Discard changes?" (15 sp).
 - [ ] Netplay, Host Game over Wi-Fi, a narrow upright phone at Android's largest font size: the device's name and address
       (23 sp) with the address whole; over a cable, USB.
@@ -54,7 +64,7 @@ The words on cards and tiles are roles (`NxTextSizes`, "Cards and tiles"): figur
 card), a card's name 16 (14), the small grey line 12, a tile's name 12 (14 in Kids Mode and on the top screen's shelf),
 words in place of a picture 14. Seen on a phone, a tablet-sized and a 3.3" emulator.
 
-- [ ] Two screens: the top screen's shelf (names 14, captions 12) and the game panel's slot strip on the bottom screen
+- [x] Nova, 2026-12-23. Two screens: the top screen's shelf (names 14, captions 12) and the game panel's slot strip on the bottom screen
       (seen on a test page only).
 - [ ] Game Switcher, a game with no preview: "No preview" (14 sp) reads well on the full screen.
 - [ ] Layout popup: every layout's name (12 sp) fits its cell, none cut; at Android's largest font size the words
@@ -65,7 +75,7 @@ words in place of a picture 14. Seen on a phone, a tablet-sized and a 3.3" emula
 A setting's name is 16 sp, its value and choice words 13, its description 13 on a 17 line, on every page that shows
 settings (the Layout panel's names are 13). Seen on the Nova and two emulators.
 
-- [ ] Two screens: the game panel's Settings tab on the bottom screen (seen on a test page only).
+- [x] Two screens: the game panel's Settings tab on the bottom screen (Nova, 2026-12-23).
 - [ ] Fold's cover upright: a setting with long choice words (Screen Scaling) keeps its segments beside or under its
       name, none cut.
 
@@ -132,7 +142,7 @@ caption.
 - [ ] Small screen (under 360 dp tall): Carousel-Vertical and Backdrop-Vertical captions' name at 16; the Game
       Switcher's Full screen band (name at 16 over its subtitle); the left-anchored Carousel and Backdrop rows; the
       launch cover at 30.
-- [ ] Two screens: the top screen's game title in the accent with its badge in the accent; a console's or a
+- [x] Nova, 2026-12-23. Two screens: the top screen's game title in the accent with its badge in the accent; a console's or a
       collection's title still in the ink.
 - [ ] Tablet: the top block's name on Home and a game list, unchanged.
 - [ ] A system font size other than the default (largest and smallest): the name line's second line stays in place on

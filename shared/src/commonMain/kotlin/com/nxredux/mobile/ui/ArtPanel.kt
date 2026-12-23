@@ -217,7 +217,13 @@ internal fun artSourceName(source: String): String = when (source) {
     else -> source
 }
 
-/** A tile's label: the source's name, then the slot for SteamGridDB or the source's note ("ScreenScraper · us"). */
+/** ScreenScraper's region codes in words; any other code is shown in capitals. */
+private val REGION_WORDS = mapOf("us" to "USA", "wor" to "World", "eu" to "Europe", "jp" to "Japan")
+
+/**
+ * A tile's label: the slot for SteamGridDB, ScreenScraper's region or another source's note, then the source's name
+ * ("World · ScreenScraper"). What tells two tiles apart comes first: a narrow tile cuts the end.
+ */
 internal fun artTileLabel(o: ArtOption): String {
     val name = artSourceName(o.source)
     val extra = when {
@@ -226,9 +232,9 @@ internal fun artTileLabel(o: ArtOption): String {
         o.source == SourceId.SGDB && o.slot == ArtSlot.HERO -> "Hero"
         o.source == SourceId.SGDB && o.slot == ArtSlot.SQUARE -> "Square"
         o.source == SourceId.SGDB && o.slot == ArtSlot.PORTRAIT -> "Portrait"
-        else -> o.note?.takeIf { it.isNotBlank() }
+        else -> o.note?.takeIf { it.isNotBlank() }?.let { if (o.source == SourceId.SS) REGION_WORDS[it] ?: it.uppercase() else it }
     }
-    return if (extra == null) name else "$name · $extra"
+    return if (extra == null) name else "$extra · $name"
 }
 
 /**
