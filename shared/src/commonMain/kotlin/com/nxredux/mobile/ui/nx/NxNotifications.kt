@@ -194,9 +194,9 @@ fun NxNotifications(
 }
 
 /**
- * A toast's button ([NxNotifications]): a pill ([NxPillButton]) no taller than its [word] needs, so a
- * toast covers no more of the game for it; the [primary] one (the left, Close) filled with the accent, the other
- * outlined. A tap calls [onTap].
+ * A toast's button ([NxNotifications]): a pill ([NxPillButton]) no taller than its [word] needs, so a toast covers
+ * no more of the game for it; the [primary] one (the left, Close) filled with the accent, the other outlined. A tap
+ * calls [onTap].
  */
 @Composable
 private fun NoticeButton(word: String, primary: Boolean = false, onTap: () -> Unit) {

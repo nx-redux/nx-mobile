@@ -245,7 +245,7 @@ private fun EditorToolbar(title: String, state: SkinEditorState, editor: Rect, o
             if (sel == null) title else "Size ${(state.scaleOf(sel) * 100).roundToInt()}% · drag the corner",
             color = colors.hint, fontFamily = font, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolbarButton("Reset group", enabled = sel != null, onClick = state::resetGroup)
             ToolbarButton("Reset all", onClick = state::resetAll)
             ToolbarButton("Cancel", onClick = onCancel)
@@ -263,8 +263,11 @@ private fun ToolbarButton(label: String, enabled: Boolean = true, primary: Boole
         // A disabled button still takes its taps, so they never reach the layout under the toolbar.
         (if (enabled) Modifier.nxPress(onClick) else Modifier.swallowTaps())
             .background(bg.copy(alpha = if (enabled) 1f else 0.4f), RoundedCornerShape(50))   // role: a disabled toolbar button
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) { Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.button.pinned()) }   // four in one row, as wide as a phone at this size
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        // Pinned: the four share one row, which a larger font would push past a phone's width.
+        Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.button.pinned(), maxLines = 1)
+    }
 }
 
 /**

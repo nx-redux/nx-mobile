@@ -105,7 +105,10 @@ object NxTextSizes {
 
     // --- Buttons ---
 
-    /** The word on a button: every pill button wherever it stands, a touch shortcut's, the button layout editor's. */
+    /**
+     * The word on a button: every pill button wherever it stands, a touch shortcut's, the button layout
+     * editor's, and a choice's in a modal's segmented control, which stands among them.
+     */
     val button: TextUnit = 14.sp
     /** The word on a button that is its screen's one thing to press: the welcome page's, the Bottom screen step's. */
     val buttonLarge: TextUnit = 17.sp

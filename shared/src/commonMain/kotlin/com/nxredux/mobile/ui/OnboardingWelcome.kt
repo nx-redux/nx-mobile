@@ -27,8 +27,8 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
-import org.jetbrains.compose.resources.painterResource
 import com.nxredux.mobile.ui.nx.NxTextSizes
+import org.jetbrains.compose.resources.painterResource
 
 /** The welcome's button: its share of the page's width, up to a cap. */
 private const val WELCOME_BUTTON_SHARE = 0.6f

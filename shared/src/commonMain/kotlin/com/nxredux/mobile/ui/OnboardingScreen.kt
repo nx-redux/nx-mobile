@@ -219,12 +219,12 @@ internal fun SetupBottomRow(
 }
 
 /**
- * A setup page's buttons ([NxPillButton]): the first is the page's main
- * action on the accent pill (its on-pill text) whether or not the pad is on it (a lone Skip too: the page's only
- * action), the others outlined. The pad's place ([first] + its place is
- * [selected]) is the modal's white ring round the button ([nxPadRing], shown only where there is a pad). Each word
- * stays on its text edge, the pill reaching [nxListInset] past it either side (the ring's room hangs outside it), so the
- * words keep their places and spacing; a tap target [SETUP_BUTTON_TAP] tall. A tap selects and opens it.
+ * A setup page's buttons ([NxPillButton]): the first is the page's main action on the accent pill (its on-pill text)
+ * whether or not the pad is on it (a lone Skip too: the page's only action), the others outlined. The pad's place
+ * ([first] + its place is [selected]) is the modal's white ring round the button ([nxPadRing], shown only where there
+ * is a pad). Each word stays on its text edge, the pill reaching [nxListInset] past it either side (the ring's room
+ * hangs outside it), so the words keep their places and spacing; a tap target [SETUP_BUTTON_TAP] tall. A tap selects
+ * and opens it.
  */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)

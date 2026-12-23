@@ -38,6 +38,7 @@ import com.nxredux.mobile.kids.LocalNow
 import com.nxredux.mobile.kids.PinPurpose
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
@@ -173,7 +174,7 @@ private fun PinKeyButton(k: PinKey, lit: Boolean, size: Dp, onTap: () -> Unit) {
         val digit = k is PinKey.Digit
         Text(
             label, color = content, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = if (digit) (size.value * 0.4f).roundToInt().sp else 14.sp,
+            fontSize = if (digit) (size.value * 0.4f).roundToInt().sp else NxTextSizes.button,
         )
     }
 }
