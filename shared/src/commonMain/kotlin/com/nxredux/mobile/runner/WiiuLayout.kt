@@ -107,15 +107,12 @@ object WiiuLayout {
         return s.takeIf { it.width >= 1f && it.height >= 1f }
     }
 
-    private fun centred(space: PxRect, w: Float, h: Float) =
-        PxRect(space.x + NdsLayout.wholePx((space.width - w) / 2f), space.y + NdsLayout.wholePx((space.height - h) / 2f), w, h)
-
-    private fun fit(space: PxRect, cols: Float, rows: Float): PxRect? = size(space, cols, rows)?.let { centred(space, it.width, it.height) }
+    private fun fit(space: PxRect, cols: Float, rows: Float): PxRect? = size(space, cols, rows)?.let { NdsLayout.centred(space, it.width, it.height) }
 
     /** Both screens one size, [first] then the other, edge to edge across ([cols] 2) or down ([rows] 2), centred. */
     private fun pair(space: PxRect, first: NdsScreen, cols: Int, rows: Int): List<NdsRegion>? {
         val s = size(space, cols.toFloat(), rows.toFloat()) ?: return null
-        val at = centred(space, s.width * cols, s.height * rows)
+        val at = NdsLayout.centred(space, s.width * cols, s.height * rows)
         val second = if (cols == 2) PxRect(at.x + s.width, at.y, s.width, s.height) else PxRect(at.x, at.y + s.height, s.width, s.height)
         return listOf(screen(first, PxRect(at.x, at.y, s.width, s.height)), screen(first.other, second))
     }
@@ -132,13 +129,13 @@ object WiiuLayout {
         val other = NdsLayout.ScreenSize(s.width * LARGE_OTHER, ASPECT)
         if (other.width < 1f || other.height < 1f) return null
         return if (besideWins) {
-            val at = centred(space, s.width + other.width, s.height)
+            val at = NdsLayout.centred(space, s.width + other.width, s.height)
             listOf(
                 screen(big, PxRect(at.x, at.y, s.width, s.height)),
                 screen(big.other, PxRect(at.x + s.width, at.y + s.height - other.height, other.width, other.height)),
             )
         } else {
-            val at = centred(space, s.width, s.height + other.height)
+            val at = NdsLayout.centred(space, s.width, s.height + other.height)
             listOf(
                 screen(big, PxRect(at.x, at.y, s.width, s.height)),
                 screen(big.other, PxRect(at.x + NdsLayout.wholePx((s.width - other.width) / 2f), at.y + s.height, other.width, other.height)),
@@ -148,17 +145,11 @@ object WiiuLayout {
 
     /** The big screen in [big] and the other as an inset in its corner, as the DS's picture in picture. */
     private fun pip(big: PxRect, s: NdsSettings, margin: Float): List<NdsRegion> {
-        val width = minOf(big.width * s.size.fraction, (big.height - 2f * margin) * ASPECT, big.width - 2f * margin)
-        if (width <= 0f) return listOf(screen(s.big, big))
-        val height = width / ASPECT
-        val left = s.corner == PipCorner.TOP_LEFT || s.corner == PipCorner.BOTTOM_LEFT
-        val top = s.corner == PipCorner.TOP_LEFT || s.corner == PipCorner.TOP_RIGHT
-        val x = if (left) big.x + margin else big.x + big.width - margin - width
-        val y = if (top) big.y + margin else big.y + big.height - margin - height
+        val at = NdsLayout.inset(big, s, margin, ASPECT) ?: return listOf(screen(s.big, big))
         val small = s.big.other
         return listOf(
             screen(s.big, big),
-            NdsRegion(small, src(small), PxRect(x, y, width, height), shaded = false, touch = false, inset = true, alpha = s.opacity.alpha),
+            NdsRegion(small, src(small), at, shaded = false, touch = false, inset = true, alpha = s.opacity.alpha),
         )
     }
 }

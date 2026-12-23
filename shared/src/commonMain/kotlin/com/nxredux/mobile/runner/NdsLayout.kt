@@ -169,7 +169,7 @@ object NdsLayout {
         floor(min(space.width / (SCREEN_WIDTH * cols), space.height / (SCREEN_HEIGHT * rows)) + EPSILON).toInt().coerceAtLeast(0)
 
     /** A [w] x [h] block centred in [space] at whole-pixel positions. */
-    private fun centred(space: PxRect, w: Float, h: Float) =
+    internal fun centred(space: PxRect, w: Float, h: Float) =
         PxRect(space.x + wholePx((space.width - w) / 2f), space.y + wholePx((space.height - h) / 2f), w, h)
 
     /** One screen at the largest whole scale in [space], centred; one step less on a wide tablet in landscape (at least 1x). */
@@ -180,20 +180,26 @@ object NdsLayout {
         return centred(space, SCREEN_WIDTH * k, SCREEN_HEIGHT * k)
     }
 
-    /** The big screen at [big] and the other as an inset in its corner; the inset's width is a fraction of the big screen's. */
-    private fun pip(big: PxRect, s: NdsSettings, margin: Float): List<NdsRegion> {
+    /** Where the small screen (of [aspect]) sits as an inset in [big]'s corner, its width a fraction of [big]'s; null with no room for one. */
+    internal fun inset(big: PxRect, s: NdsSettings, margin: Float, aspect: Float): PxRect? {
         // Never bigger than fits inside the big screen with its margins (a height-limited big screen, split screen).
-        val width = minOf(big.width * s.size.fraction, (big.height - 2f * margin) * ASPECT, big.width - 2f * margin)
-        if (width <= 0f) return listOf(full(s.big, big))   // no room for an inset
-        val height = width / ASPECT
+        val width = minOf(big.width * s.size.fraction, (big.height - 2f * margin) * aspect, big.width - 2f * margin)
+        if (width <= 0f) return null
+        val height = width / aspect
         val left = s.corner == PipCorner.TOP_LEFT || s.corner == PipCorner.BOTTOM_LEFT
         val top = s.corner == PipCorner.TOP_LEFT || s.corner == PipCorner.TOP_RIGHT
         val x = if (left) big.x + margin else big.x + big.width - margin - width
         val y = if (top) big.y + margin else big.y + big.height - margin - height
+        return PxRect(x, y, width, height)
+    }
+
+    /** The big screen at [big] and the other as an [inset] in its corner. */
+    private fun pip(big: PxRect, s: NdsSettings, margin: Float): List<NdsRegion> {
+        val at = inset(big, s, margin, ASPECT) ?: return listOf(full(s.big, big))
         val small = s.big.other
         return listOf(
             full(s.big, big),
-            NdsRegion(small, src(small), PxRect(x, y, width, height), shaded = false, touch = false, inset = true, alpha = s.opacity.alpha),
+            NdsRegion(small, src(small), at, shaded = false, touch = false, inset = true, alpha = s.opacity.alpha),
         )
     }
 
