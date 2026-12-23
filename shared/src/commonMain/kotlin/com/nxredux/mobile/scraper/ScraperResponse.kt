@@ -78,14 +78,18 @@ object ScraperResponse {
         SsMedia(type, o["region"].str(), url)
     }
 
-    /** `jeuRecherche`'s ranked games; a game without a name (ScreenScraper's empty `{}` for no result) is left out. */
+    /**
+     * `jeuRecherche`'s ranked games, each one's names by [ScraperMedia.REGIONS]; a game without a name (ScreenScraper's
+     * empty `{}` for no result) is left out.
+     */
     fun parseSearch(status: Int, body: String?): List<SsGame> {
         if (status != 200) return emptyList()
         val jeux = parse(body)?.obj("response")?.get("jeux") as? JsonArray ?: return emptyList()
         return jeux.mapNotNull { e ->
             val jeu = e as? JsonObject ?: return@mapNotNull null
-            val names = (jeu["noms"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("text").str() } +
-                listOfNotNull(jeu["nom"].str())
+            val names = (jeu["noms"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                .sortedBy { n -> ScraperMedia.REGIONS.indexOf(n["region"].str()).let { if (it < 0) ScraperMedia.REGIONS.size else it } }
+                .mapNotNull { it["text"].str() } + listOfNotNull(jeu["nom"].str())
             if (names.isEmpty()) null else SsGame(names, medias(jeu), id(jeu), year(jeu))
         }
     }

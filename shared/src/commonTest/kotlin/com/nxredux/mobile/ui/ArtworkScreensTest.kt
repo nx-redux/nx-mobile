@@ -911,6 +911,8 @@ class ArtworkScreensTest {
         r.state.onButton(NxButton.A)
         assertTrue(assertIs<Screen.ArtworkSettings>(r.state.screen.value).editingKey)
         assertFalse(r.settings.sgdbTipHidden)
+        r.state.onButton(NxButton.B)                                                     // Cancel: back to the page with the card
+        assertTrue(assertIs<Screen.Artwork>(r.state.screen.value).tip)
     }
 
     @Test fun down_or_b_leave_the_card_for_the_first_row() = runTest {

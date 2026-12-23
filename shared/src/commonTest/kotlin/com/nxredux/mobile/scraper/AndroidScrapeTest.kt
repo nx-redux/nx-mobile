@@ -17,7 +17,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tools -> Artwork for the Android games console: lookup by label, then search; only `ss`, written to the art store. */
+/** Apps -> Artwork for the Android games console: lookup by label, then search; only `ss`, written to the art store. */
 class AndroidScrapeTest {
     private class Rig(
         scope: TestScope, val store: AndroidArtStore? = FakeArtStore(), sgdbKey: String? = null, var mix: Boolean = false,
@@ -779,7 +779,7 @@ class AndroidScrapeTest {
 
     @Test fun searchResponsesParse() {
         val games = ScraperResponse.parseSearch(200, """{"response":{"jeux":[{},{"noms":[{"region":"ss","text":"A"},{"region":"us","text":"B"}],"medias":[{"type":"ss","region":"wor","url":"u"}]}]}}""")
-        assertEquals(listOf(listOf("A", "B")), games.map { it.names })
+        assertEquals(listOf(listOf("B", "A")), games.map { it.names })   // us before ScreenScraper's own
         assertEquals(listOf(SsMedia("ss", "wor", "u")), games.single().medias)
         assertTrue(ScraperResponse.parseSearch(404, "Erreur").isEmpty())
         assertTrue(ScraperResponse.parseSearch(200, ScraperFixtures.TRUNCATED).isEmpty())
