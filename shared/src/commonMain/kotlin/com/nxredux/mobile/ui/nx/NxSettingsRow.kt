@@ -582,7 +582,7 @@ private fun SettingControlView(
 }
 
 /** A button row's button ([NxSettingRow.pillButton]): the room round its word. */
-private val PillRowButtonPad = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+private val PillRowButtonPad = PaddingValues(horizontal = 18.dp)
 
 /** A row's own button ([NxSettingRow.button]): lower than a button that stands alone, so its row grows no taller for it. */
 private val RowButtonHeight = 38.dp

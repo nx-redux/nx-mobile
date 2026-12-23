@@ -45,7 +45,8 @@ internal fun nxPadRings(): Boolean = LocalFooterMode.current == FooterMode.HINTS
 
 /**
  * A modal's actions side by side on its panel, under the card: the first is the main one, the rest beside it. [focus]:
- * the one the pad is on (none: -1). They are one width, or as wide as their words ask when one of them would be cut.
+ * the one the pad is on (none: -1). They are one width; when that would cut a word, each is as wide as
+ * its word asks and the longest takes the rest.
  */
 @Composable
 internal fun NxModalActionRow(labels: List<String>, focus: Int, onPress: (Int) -> Unit) {
@@ -54,16 +55,18 @@ internal fun NxModalActionRow(labels: List<String>, focus: Int, onPress: (Int) -
     val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.button)
     val density = LocalDensity.current
     val needs = remember(labels, style, density) {
-        val around = NxPadRingRoom * 2 + NxPillButtonPad.calculateLeftPadding(LayoutDirection.Ltr) * 2
+        // 1 dp over: each of these is rounded to a pixel on its own as it is drawn.
+        val around = NxPadRingRoom * 2 + NxPillButtonPad.calculateLeftPadding(LayoutDirection.Ltr) * 2 + 1.dp
         labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp() } + around }
     }
     BoxWithConstraints(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)) {
         val even = (maxWidth - ActionGap * (labels.size - 1)) / labels.size
         val fits = needs.all { it <= even }
+        val longest = needs.indexOf(needs.maxOrNull())
         Row(horizontalArrangement = Arrangement.spacedBy(ActionGap)) {
             labels.forEachIndexed { i, label ->
                 NxPillButton(
-                    label, if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, Modifier.weight(if (fits) 1f else needs[i].value),
+                    label, if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, if (fits || i == longest) Modifier.weight(1f) else Modifier,
                     padRing = rings && i == focus,
                 ) { onPress(i) }
             }

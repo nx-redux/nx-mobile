@@ -8,7 +8,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
@@ -61,6 +62,7 @@ fun cornerShortcuts(shortcuts: Map<TouchSlot, TouchShortcut>, padDrawn: Boolean)
  * buttons take touches.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun CornerButtons(
     mic: PadMic?, shortcuts: List<Pair<TouchSlot, TouchShortcut>>, onShortcut: (TouchSlot, Boolean) -> Unit,
     modifier: Modifier = Modifier, panel: (() -> Unit)? = null,
@@ -72,7 +74,11 @@ fun CornerButtons(
             }
         }
         if (shortcuts.isNotEmpty() || panel != null) {
-            Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(CORNER_GAP)) {
+            // Pills that do not fit beside each other (an upright phone) take another line, rather than a word being cut.
+            FlowRow(
+                Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(CORNER_GAP, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(CORNER_GAP),
+            ) {
                 shortcuts.forEach { (slot, s) ->
                     CornerPill(touchShortcutLabel(s.action), s.on) { down, _ -> onShortcut(slot, down) }
                 }
