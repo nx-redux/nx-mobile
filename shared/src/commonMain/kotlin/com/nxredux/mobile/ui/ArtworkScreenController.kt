@@ -57,6 +57,7 @@ internal class ArtworkScreenController(
         // files: read before the counts need them (Fetch missing details' notice, Fetch by console).
         if (controller.available) scope.launch {
             tryQuietly { controller.loadDetailsMemory(host.games()) }
+            _countsMoved.value++
             (screen.value as? Screen.ArtworkConsoles)?.let { consolesInputs = emptyList(); refreshConsoles(it) }
         }
         if (!restored && controller.available) {
@@ -106,7 +107,10 @@ internal class ArtworkScreenController(
     }
 
     /** The library's art changed outside a fetch ([AppState]'s art check): Fetch by console's counts follow. */
-    fun libraryChanged() = onState(controller.state.value)
+    fun libraryChanged() {
+        _countsMoved.value++
+        onState(controller.state.value)
+    }
 
     /**
      * The job moved on: the page, Fetch by console's counts, Progress or Settings follows. A starting Progress waits for
@@ -268,7 +272,14 @@ internal class ArtworkScreenController(
      * rows would be the same, so the root's preview counts them again only when this moves, not on every step of a
      * running fetch.
      */
-    fun consolesKey(): List<Any?> = host.gamesInputs() + controller.detailsChanges
+    fun consolesKey(): List<Any?> = host.gamesInputs() + controller.detailsChanges + _countsMoved.value
+
+    /**
+     * Moves when the counts may have changed with neither the page nor the job changing: the info files read after the
+     * page opened, or the library's art checked. The root's preview is drawn again on it.
+     */
+    val countsMoved: StateFlow<Int> get() = _countsMoved
+    private val _countsMoved = MutableStateFlow(0)
 
     private fun openConsoles() {
         val rows = consoleRows()

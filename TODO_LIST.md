@@ -1,5 +1,16 @@
 # TODO list
 
+## Artwork memory and Fetch by console's counts (fix/artwork-memory): checks owed
+
+Change art's links are kept in one file per console folder and only the last used are in memory (3,000 games with 25
+links each: 36 MB for the whole library, 2 MB for a console), the picks in a small file of their own; the older single
+file is moved once. libretro-thumbnails' name lists are kept for the current console only. Fetch by console's preview
+beside the Artwork page counts again once the info files are read or the library's art was checked. Host tests only.
+
+- [ ] A device with fetched art and picks from an older version, updated: Change art shows the same lists and picks, a
+      deleted picture stays deleted after Fetch missing details.
+- [ ] Artwork on a wide screen, Fetch by console highlighted right after opening: the counts settle without a key press.
+
 ## DS Download Play: a game downloaded before (fix/ds-download-play-stall): checks owed
 
 A guest with a copy kept from an earlier download told the host it had everything before the host sent any data, and

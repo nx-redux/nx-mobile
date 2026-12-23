@@ -2016,6 +2016,19 @@ class ArtworkScreensTest {
         assertNotEquals(before, r.state.artworkConsolesKey())
     }
 
+    // The info files are read after the page opens, which does not change the page itself: the stage draws the preview
+    // again on this count.
+    @Test fun the_consoles_preview_is_drawn_again_once_the_info_files_are_read() = runTest {
+        val r = rig()
+        val moved = assertNotNull(r.state.artworkCountsMoved)
+        val before = moved.value
+        val key = r.state.artworkConsolesKey()
+        r.state.openArtwork()
+        advanceUntilIdle()
+        assertTrue(moved.value > before)
+        assertNotEquals(key, r.state.artworkConsolesKey())
+    }
+
     // --- Optimize images ---
 
     /** Tetris's logged square and portrait (PNG and JPEG, as fetched before WebP), with a fitter that shrinks them. */

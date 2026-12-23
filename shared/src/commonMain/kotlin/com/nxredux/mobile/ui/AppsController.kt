@@ -10,6 +10,7 @@ import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.components.ListSelection
 import com.nxredux.mobile.ui.layouts.gridStep
 import com.nxredux.mobile.ui.pad.NxButton
@@ -264,9 +265,6 @@ internal fun androidGamesAskFor(installed: List<InstalledApp>): AndroidGamesAsk?
     return AndroidGamesAsk(games.map { it.id }, games.map { it.label })
 }
 
-/** The Android games console's game entries' source id: no ROM tree has it (their paths are never written anywhere). */
-internal const val ANDROID_SOURCE = "android"
-
 /**
  * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder]
  * with no core, each app a [GameEntry] whose file name is the app id and whose shown name is its rename in [names] (by
@@ -282,7 +280,7 @@ internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?,
             wheelRef = store?.art(a.id, ArtSlot.WHEEL), mixRef = store?.art(a.id, ArtSlot.MIX), heroShot = store?.heroShot(a.id) == true,
             squareRef = store?.art(a.id, ArtSlot.SQUARE), landscapeRef = store?.art(a.id, ArtSlot.LANDSCAPE),
             portraitRef = store?.art(a.id, ArtSlot.PORTRAIT), heroRef = store?.art(a.id, ArtSlot.HERO),
-            folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "",
+            folder = ContentRef("app:"), sourceId = GamePath.ANDROID, relativeDir = "",
         )
     }.sortedBy { it.shownName.lowercase() }
     return SystemFolder("Android", ANDROID_TAG, null, games, android = true)

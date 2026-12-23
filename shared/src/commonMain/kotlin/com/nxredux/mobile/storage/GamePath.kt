@@ -10,12 +10,20 @@ data class GameRef(val sourceId: String, val relativeDir: String, val fileName: 
  */
 object GamePath {
     const val HOME = "home"
+    /** The Android games console's source id: no ROM tree has it. An app's file name is `<package>/<activity>`. */
+    const val ANDROID = "android"
     private const val ROMS = "/Roms/"
     private const val EXTRA = "/Extra/"
 
     fun of(ref: GameRef): String = when (ref.sourceId) {
         HOME -> "/${ref.relativeDir}/${ref.fileName}"
         else -> EXTRA + ref.sourceId + "/" + (if (ref.relativeDir.isEmpty()) "" else ref.relativeDir + "/") + ref.fileName
+    }
+
+    /** The console folder [path]'s game is in: `/Roms/<console>`, `/Extra/<id>/<dir>`; every Android app's is one. */
+    fun consoleFolder(path: String): String {
+        val depth = if (path.startsWith(EXTRA) && !path.startsWith("$EXTRA$ANDROID/")) 4 else 3
+        return path.substringBeforeLast('/').split('/').take(depth).joinToString("/")
     }
 
     /** Inverse of [of]; null for other roots and malformed paths (no system folder, no file name). */

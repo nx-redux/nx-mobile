@@ -264,10 +264,14 @@ class FakeHost(var games: List<LibraryGameRef>, var hidden: List<LibraryGameRef>
     var appendable = false
     /** When true, [readPrivate] throws (an unreadable file). */
     var failRead = false
-    override suspend fun readPrivate(name: String): String? { if (failRead) error("unreadable"); return files[name] }
+    /** Every [readPrivate] name, in order. */
+    val reads = mutableListOf<String>()
+    override suspend fun readPrivate(name: String): String? { reads += name; if (failRead) error("unreadable"); return files[name] }
+    /** When true for a name, [writePrivate] throws (a full storage). */
+    var failWrite: (String) -> Boolean = { false }
     /** When true, [writePrivate] suspends first, as a real file write may: other coroutines run meanwhile. */
     var yieldOnWrite = false
-    override suspend fun writePrivate(name: String, text: String) { if (yieldOnWrite) yield(); files[name] = text; writes += name to text }
+    override suspend fun writePrivate(name: String, text: String) { if (yieldOnWrite) yield(); if (failWrite(name)) error("not written"); files[name] = text; writes += name to text }
     override suspend fun appendPrivate(name: String, text: String): Boolean {
         if (!appendable) return false
         files[name] = files[name].orEmpty() + text; appends += name to text

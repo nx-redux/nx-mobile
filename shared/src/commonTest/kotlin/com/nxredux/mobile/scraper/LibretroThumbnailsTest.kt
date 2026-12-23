@@ -333,6 +333,20 @@ class LibretroThumbnailsTest {
         assertEquals(emptyList<String>(), http.calls)
     }
 
+    @Test fun onlyTheConsoleAskedForKeepsItsLists() = runTest {
+        val http = FakeHttp().apply { on("?F=0", HttpResult(200, gbaIndex.encodeToByteArray())) }
+        val src = LibretroThumbnails(http, { 0L }) {}
+        val both = setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT)
+        src.find(game("Zzz.gba", "GBA"), both)
+        src.find(game("Yyy.gba", "GBA"), both)
+        assertEquals(2, http.count("?F=0"))   // each folder's, once
+        src.find(game("Zzz.gb"), both)
+        src.find(game("Yyy.gb"), both)
+        assertEquals(4, http.count("?F=0"))
+        src.find(game("Zzz.gba", "GBA"), both)   // let go when the other console was asked for
+        assertEquals(6, http.count("?F=0"))
+    }
+
     @Test fun anEmptyListStillProbes() = runTest {
         val http = FakeHttp().apply { on("?F=0", HttpResult(HttpResult.TOO_LARGE, null)); on("Named_Boxarts/Golden%20Sun.png", png) }
         val src = LibretroThumbnails(http, { 0L }) {}
