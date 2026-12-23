@@ -146,6 +146,7 @@ internal class FrontendRenderer(
 ) {
 
     companion object {
+        private const val HUD_MARGIN_DP = 8f
         private const val NDS_INSET_MARGIN_DP = 8f   // the PiP inset's margin inside the big screen
         private const val WIIU_SCREEN_H = CemuResolution.NATIVE_H / 2f   // one Wii U screen's rows at 1x
         // The frames a DS / 3DS core starts with: width, height, aspect, rotation as the view's geometry gives them.
@@ -759,6 +760,7 @@ internal class FrontendRenderer(
             val shown = nds.shownRect()
             // Under a skin the speed indicator goes on the top glass's screen.
             pictureBox.value = windowRect(origin, skinDs?.top ?: shown)
+            placeHud(skinDs?.top, w)
             shownPicture = null
             // the in-game menu over the skin's top glass: the screen in the lower one goes from under it
             val placement = padLayout.skinPlacement().takeIf { skinDs != null && padLayout.skinUnderMenu }
@@ -784,6 +786,7 @@ internal class FrontendRenderer(
             val auto = s.scaling == ScreenScaling.AUTO && frame != null
             n3dsPictureSpace = space.takeIf { auto && (host.dualMode == DualMode.OFF || host.pictureOn == PictureOn.MAIN) }
         }
+        placeHud(skinGlass, w)
         val placed = placePicture(w, h, g, frame, s, space, room, overlayH, overlayAspect, overlayCutout, skinGlass)
         val viewport = RectF(
             placed.viewportBox.x / w,
@@ -1293,6 +1296,18 @@ internal class FrontendRenderer(
                 windowStart = now
             }
         }
+    }
+
+    /** The Debug HUD in the top left of a skin's [glass] (its frame covers the window's corner), or of the game's area [w] wide. */
+    private fun placeHud(glass: PxRect?, w: Float) {
+        val label = findViewById<TextView>(R.id.fps)
+        val edge = (HUD_MARGIN_DP * resources.displayMetrics.density).roundToInt()
+        val left = edge + (glass?.x ?: 0f).roundToInt()
+        val top = edge + (glass?.y ?: 0f).roundToInt()
+        val right = edge + (glass?.let { w - it.x - it.width } ?: 0f).roundToInt()
+        val at = label.layoutParams as FrameLayout.LayoutParams
+        if (at.leftMargin == left && at.topMargin == top && at.rightMargin == right) return
+        label.layoutParams = at.apply { setMargins(left, top, right, edge) }
     }
 
     /** [fps] null = paused (the menu is open). */
