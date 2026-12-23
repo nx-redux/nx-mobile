@@ -57,13 +57,13 @@ import com.nxredux.mobile.ui.consolesLabel
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.homeStrip
 import com.nxredux.mobile.ui.homeStripTitle
-import com.nxredux.mobile.ui.layouts.HOME_NAME_PAD
 import com.nxredux.mobile.ui.layouts.HomeShelf
 import com.nxredux.mobile.ui.layouts.HomeUnits
 import com.nxredux.mobile.ui.layouts.InfoShown
 import com.nxredux.mobile.ui.layouts.TitleShown
 import com.nxredux.mobile.ui.layouts.homeDetailsHeight
 import com.nxredux.mobile.ui.layouts.homeDetailsTop
+import com.nxredux.mobile.ui.layouts.homeNamePad
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
@@ -212,7 +212,7 @@ internal fun HomeKindBadge(kind: HomeKind, size: Dp = 26.dp, toolKind: ToolKind?
 }
 
 internal fun Modifier.homeNameLine(u: HomeUnits, start: Dp, end: Dp): Modifier =
-    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).padding(bottom = HOME_NAME_PAD.dp, start = start, end = end)
+    fillMaxWidth().offset(y = homeDetailsTop(u).dp).height(homeDetailsHeight(u).dp).padding(bottom = homeNamePad(u).dp, start = start, end = end)
 
 /** The selection's name on a name line, in the accent, with its [badge] after it: one row ([homeNameRowPx]) at any size. */
 @Composable

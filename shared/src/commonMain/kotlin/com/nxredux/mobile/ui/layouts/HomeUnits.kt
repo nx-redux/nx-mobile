@@ -25,6 +25,7 @@ data class HomeUnits(
     val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
     val topRow: Boolean = true,   // the top row at all: dropped, the content starts near the screen's top ([homeUntitledTop])
     val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
+    val fontScale: Float = 1f,   // the text's font scale: a larger one makes the two-line name line taller ([homeDetailsHeight])
 )
 
 internal const val HOME_GAP = 12f
@@ -52,10 +53,10 @@ internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) u.row else 0f
 /** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row. */
 internal fun homeDetailsTop(u: HomeUnits): Float = homeUntitledTop(u) - homeTopRowRoom(u)
 
-/** The name line's height; with [HomeUnits.twoLineName] the facts line under the name too. */
+/** The name line's height; with [HomeUnits.twoLineName] the facts line under the name too, as tall as a larger font draws both. */
 internal fun homeDetailsHeight(u: HomeUnits): Float = when {
     !u.nameLine -> 0f   // two screens: no name line, the grid right under the top row
-    u.twoLineName -> HOME_NAME_H + if (u.smallFacts) HOME_FACTS_H_SMALL else HOME_FACTS_H
+    u.twoLineName -> homeNamePad(u).let { pad -> (HOME_NAME_H + (if (u.smallFacts) HOME_FACTS_H_SMALL else HOME_FACTS_H) - pad) * max(1f, u.fontScale) + pad }
     else -> HOME_NAME_H
 }
 private const val HOME_NAME_H = 24f
@@ -68,7 +69,12 @@ private const val HOME_FACTS_H = 20f
 /** The same on a small screen, whose facts line is the role's small step (12 sp on 16). */
 private const val HOME_FACTS_H_SMALL = 16f
 /** Under the name, inside its line: the name sits nearer the tabs than the grid. */
-internal const val HOME_NAME_PAD = 4f
+private const val HOME_NAME_PAD = 4f
+/** The same under a small screen's two lines, which need 37.6 of their 40. */
+private const val HOME_NAME_PAD_SMALL = 2f
+
+/** The room under the text in [u]'s name line. */
+internal fun homeNamePad(u: HomeUnits): Float = if (u.twoLineName && u.smallFacts) HOME_NAME_PAD_SMALL else HOME_NAME_PAD
 
 /** The foot of the name's line in [u]'s body. */
 private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsHeight(u)
@@ -126,7 +132,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, smallFacts = f.smallFacts, nameLine = f.nameLine, topRow = f.topRow, row = f.row)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, smallFacts = f.smallFacts, nameLine = f.nameLine, topRow = f.topRow, row = f.row, fontScale = f.fontScale)
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
     // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
     return when {
