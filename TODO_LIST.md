@@ -1,5 +1,12 @@
 # TODO list
 
+## Link core fixes (fix/core-link-fixes): checks owed
+
+nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests only.
+
+- [ ] Two devices, GBA Wireless Adapter on gpSP and on mGBA: a link, a leave and a second link in the same session.
+- [ ] Two devices, a Game Boy link that drops and reconnects.
+
 ## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
 
 The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
