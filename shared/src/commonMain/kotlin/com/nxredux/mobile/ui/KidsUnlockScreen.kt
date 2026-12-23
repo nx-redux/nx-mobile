@@ -25,12 +25,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.kids.UnlockChip
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxSectionTitle
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -130,19 +130,19 @@ private fun SheetItem(
     Row(
         modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).nxPress(onTap)
             .background(if (lit) nxHighlight() else colors.inkEdge)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (centred) 6.dp else 14.dp, vertical = 10.dp)   // a chip's word is centred: the room is for large text,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (centred) Arrangement.Center else Arrangement.Start,
     ) {
         Column(if (centred) Modifier else Modifier.weight(1f)) {
             Text(
-                label, color = content, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                label, color = content, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.settingName,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 // A chip's label never wraps mid-word: one line, never broken (the grid gives it the room).
                 maxLines = if (oneLine) 1 else Int.MAX_VALUE, softWrap = !oneLine,
             )
-            if (secondary != null) Text(secondary, color = if (lit) colors.onAccentMuted else colors.hint, fontFamily = font, fontSize = 13.sp)
+            if (secondary != null) Text(secondary, color = if (lit) colors.onAccentMuted else colors.hint, fontFamily = font, fontSize = NxTextSizes.settingDescription)
         }
-        if (trailing != null) Box { Text(trailing, color = content, fontFamily = font, fontSize = 20.sp) }
+        if (trailing != null) Box { Text(trailing, color = content, fontFamily = font, fontSize = NxTextSizes.settingName) }
     }
 }

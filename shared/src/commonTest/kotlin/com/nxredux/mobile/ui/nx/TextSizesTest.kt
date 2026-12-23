@@ -91,6 +91,13 @@ class TextSizesTest {
         assertEquals(30f, NxTextSizes.displayTitle.value)
     }
 
+    @Test fun pageTextAndWordListsAreFixed() {
+        assertEquals(16f, NxTextSizes.pageText.value)
+        assertEquals(22f, NxTextSizes.wordList.value)
+        assertEquals(26f, NxTextSizes.wordListLarge.value)
+        assertEquals(12f, NxTextSizes.readout.value)
+    }
+
     @Test fun emptyAndWaitingTextIsTheSizeOfTheRoleBesideIt() {
         assertEquals(NxTextSizes.headline(label).value, NxTextSizes.emptyTitle(label).value, 1e-4f)
         assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyBody(label).value, 1e-4f)

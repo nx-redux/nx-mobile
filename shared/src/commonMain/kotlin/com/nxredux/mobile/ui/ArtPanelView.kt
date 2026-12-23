@@ -477,6 +477,8 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     }
 }
 
+private val IN_USE_WORD = 8.sp
+
 /**
  * The choice in use: "In use" on an accent tag. Not an [com.nxredux.mobile.ui.nx.NxTagPill]: it lies on a picture, where
  * an outlined word in the tag's grey would be lost, so it is a small solid mark. Its word is pinned, as a tag's: the mark
@@ -487,7 +489,7 @@ private fun InUseBadge(modifier: Modifier) {
     val colors = LocalNxColors.current
     Text(
         "In use", modifier.background(colors.accent, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
-        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 8.sp.pinned(), maxLines = 1, softWrap = false,
+        color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = IN_USE_WORD.pinned(), maxLines = 1, softWrap = false,
     )
 }
 

@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillLook
@@ -54,7 +53,7 @@ internal fun KidsParentBar(onClose: () -> Unit, modifier: Modifier = Modifier) {
             Text(KIDS_BAR_BUTTON, color = ink, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.button, maxLines = 1)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            Text(KIDS_BAR_NOTE, color = ink, fontFamily = font, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(KIDS_BAR_NOTE, color = ink, fontFamily = font, fontSize = NxTextSizes.notice, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

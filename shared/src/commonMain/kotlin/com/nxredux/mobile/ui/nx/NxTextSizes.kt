@@ -70,7 +70,7 @@ object NxTextSizes {
     val pageTitle: TextUnit = 14.sp
     /** The hint bar's words. */
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
-    /** A pad label drawn as a badge on a disc [disc] across. */
+    /** A letter or a mark on a disc [disc] across: a pad label's badge, a warning's !, a widget's ✕ and +. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
     /** A modal's body text: a text field, a popup list's rows, a help note. */
     val modalText: TextUnit = 16.sp
@@ -99,8 +99,17 @@ object NxTextSizes {
     val panelLine: TextUnit = 13.sp
     /** The title over a group inside a page or a panel, in small capitals ([NxSectionTitle]). */
     val sectionTitle: TextUnit = 11.sp
+    /** The lines on a page under its big title, or alone on it: what a tool does, a setup step's lines, when Kids Mode's games open. */
+    val pageText: TextUnit = 16.sp
+    /** A row of a list of bare words, the selected one in the accent: the in-game menu, a drawer's list. */
+    val wordList: TextUnit = 22.sp
+    /** The same where the words are the page: Settings' sections. */
+    val wordListLarge: TextUnit = 26.sp
     /** The big title of a page that is one step or one tool: a setup page's question, a tool's name, the welcome. */
     val displayTitle: TextUnit = 30.sp
+
+    /** A small technical readout over the game (a Cable Link session's input delay). */
+    val readout: TextUnit = 12.sp
 
     // --- A setting's row ---
     //

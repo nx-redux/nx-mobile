@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
@@ -627,12 +626,10 @@ private const val MENU_WORD_PITCH = 1.4f
 
 /**
  * The in-game menu's words, the root list's and the Options page's alike: a step
- * under Settings' section words ([SETTINGS_SECTION_SIZE]); the root read too big over the game at their size.
+ * under Settings' section words ([NxTextSizes.wordListLarge]), which read too big over the game.
  */
 @Composable
-internal fun menuWordSize(): TextUnit = MENU_WORD_SIZE.pinned()
-
-private val MENU_WORD_SIZE = 22.sp
+internal fun menuWordSize(): TextUnit = NxTextSizes.wordList.pinned()
 
 /**
  * The two panes between the title and the hint bar ([SplitPanes], the Settings frame): the root list on the left,

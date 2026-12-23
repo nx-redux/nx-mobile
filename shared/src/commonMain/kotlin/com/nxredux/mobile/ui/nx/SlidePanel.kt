@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -159,16 +158,15 @@ internal fun SlidePanelWordList(rows: List<NxRow>, selected: Int, onSelect: (Int
         rowHeightOverride = SLIDE_PANEL_WORD_ROW,
         pillPaddingOverride = 0.dp,
         endPadOverride = 0.dp,
-        textSizeOverride = SLIDE_PANEL_WORD_SIZE.pinned(),
+        textSizeOverride = NxTextSizes.wordList.pinned(),
         restInk = colors.inkDim,
         wordInk = colors.accent,
         scrollFade = true,
     )
 }
 
-/** A drawer word list's row pitch and word size. */
+/** A drawer word list's row pitch. */
 private val SLIDE_PANEL_WORD_ROW = 34.dp
-private val SLIDE_PANEL_WORD_SIZE = 20.sp
 
 /**
  * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and [badge] as a tag pill),

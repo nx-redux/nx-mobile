@@ -38,7 +38,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -47,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxHintBar
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxHighlight
 import androidx.compose.ui.text.style.TextOverflow
 import com.nxredux.mobile.ui.nx.touchOnly
@@ -134,7 +134,7 @@ fun NxKeyboard(entry: TextEntry, onKey: (KeyPos) -> Unit, onHint: (NxButton) -> 
                             Text(
                                 label(key, entry, confirmLabel), color = if (on) colors.listTextSelected else if (action) colors.onAccent else colors.listText,
                                 fontFamily = LocalNxFontWeights.current, fontWeight = if (on || action) FontWeight.SemiBold else FontWeight.Normal,
-                                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontSize = NxTextSizes.button, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

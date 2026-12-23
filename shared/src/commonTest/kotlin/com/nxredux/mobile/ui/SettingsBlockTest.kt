@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.FooterMode
 import com.nxredux.mobile.ui.nx.NxSettingRow
 import com.nxredux.mobile.ui.nx.hintBarDrawn
@@ -30,11 +29,6 @@ class SettingsBlockTest {
         assertEquals(40, settingsRootBlockY(total = 720, block = 600, topGap = 40))    // nx_333: the gap from the top
         assertEquals(10, settingsRootBlockY(total = 720, block = 710, topGap = 40))    // less room than the gap: all of it
         assertEquals(0, settingsRootBlockY(total = 500, block = 900, topGap = 40))     // taller than the page: from the top, scrolling
-    }
-
-    // One size on every screen, a phone held upright too.
-    @Test fun sectionSize() {
-        assertEquals(26.sp, SETTINGS_SECTION_SIZE)
     }
 
     @Test fun blockPages() {

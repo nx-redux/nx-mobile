@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * A page's note in an alert box under its title, above its rows (Settings → Library → Saves): a "!" badge and [text]
@@ -33,8 +32,8 @@ fun NxBanner(text: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp).background(colors.warning, CircleShape), contentAlignment = Alignment.Center) {
-            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.badge(22.dp))
         }
-        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = nxModalText())
+        Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.notice)
     }
 }

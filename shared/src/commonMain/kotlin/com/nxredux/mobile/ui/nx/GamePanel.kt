@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.ui.raBadgeModel
@@ -538,12 +537,12 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
             Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(1) } else Modifier))
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
             Text(
                 c.labels.getOrNull(c.index) ?: GamePanelModel.quickFileLabel(c.current), Modifier.weight(1f), color = colors.listText,
                 fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
-            Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
+            Text("\u203A", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
         }
     }
 }
@@ -568,7 +567,7 @@ private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
         "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD,
         ring = nxButtonRingStroke(colors),
         leading = {
-            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
             Spacer(Modifier.width(8.dp))
         },
         onClick = onBack,
@@ -588,7 +587,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
             value, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
+        Text("\u203A", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
     }
 }
 
@@ -636,7 +635,7 @@ private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected:
 @Composable
 private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, dimmed: Boolean, modifier: Modifier, muted: Boolean = false) {
     val colors = LocalNxColors.current
-    val tagRow = nxTagRowHeight(GP_LABEL_SIZE, LocalDensity.current)
+    val tagRow = nxTagRowHeight(NxTextSizes.settingName, LocalDensity.current)
     PanelListRow(modifier) {
         Box(
             Modifier.size(GP_BADGE)
@@ -723,7 +722,7 @@ private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, n
         if (note.isNotEmpty()) item {
             Text(
                 note, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), color = LocalNxColors.current.hint,   // on the rows' words
-                fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
+                fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingDescription,
             )
         }
     }
@@ -749,7 +748,7 @@ private fun PanelLazyList(
 private fun PlayerRow(label: String, value: String, selected: Boolean, editing: Boolean, dimmed: Boolean, modifier: Modifier) {
     PanelListRow(modifier) {
         RowText(label, selected, dimmed, Modifier.weight(1f))
-        NxEditArrows(editing, GP_SMALL_SIZE) { RowSubText(value, dimmed = dimmed) }
+        NxEditArrows(editing, NxTextSizes.settingValue) { RowSubText(value, dimmed = dimmed) }
     }
 }
 
@@ -768,7 +767,7 @@ private fun PanelListRow(modifier: Modifier, content: @Composable RowScope.() ->
 private fun RowText(text: String, selected: Boolean, dimmed: Boolean = false, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Text(
-        text, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalNxFont.current, fontSize = GP_LABEL_SIZE,
+        text, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingName,
         color = when {
             selected -> colors.accent
             dimmed -> colors.inkDim
@@ -782,7 +781,7 @@ private fun RowText(text: String, selected: Boolean, dimmed: Boolean = false, mo
 private fun RowSubText(text: String, dimmed: Boolean = false, maxLines: Int = 1) {
     val colors = LocalNxColors.current
     Text(
-        text, color = if (dimmed) colors.inkDim else colors.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE,
+        text, color = if (dimmed) colors.inkDim else colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingDescription,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -849,7 +848,4 @@ private val GP_TILE_RADIUS = 18.dp
 private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)
 private val GP_CELL_GAP = 10.dp      // between shortcut tiles
 private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
-private val GP_ARROW_SIZE = 17.sp
-private val GP_LABEL_SIZE = 15.sp
-private val GP_SMALL_SIZE = 13.sp
 private const val MUTED_PILL = "Muted"

@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.BackdropArt
@@ -200,7 +199,7 @@ fun TopStatsPage(stats: TopStats, onLaunch: (Listed) -> Unit, prefer: BackdropAr
                     // Not an [NxTagPill]: a warning, so it wears the alert colours a tag's grey would hide.
                     biosPill(stats.bios)?.let { pill ->
                         Text(
-                            pill, color = colors.alertText, fontFamily = font, fontSize = 13.sp, maxLines = 1,
+                            pill, color = colors.alertText, fontFamily = font, fontSize = NxTextSizes.selectionFacts(), maxLines = 1,
                             modifier = Modifier.padding(top = 12.dp).border(1.dp, colors.alertLine, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
                         )
                     }
