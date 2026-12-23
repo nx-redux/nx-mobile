@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.sp
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
  * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, a
- *   panel's, a group's and a setup page's titles, the modal and dialog texts, the in-game menu's message and info
- *   texts, a setting's name, value and description, the notices.
+ *   panel's, a group's and a setup page's titles, a page's lines, a list of bare words, the modal and dialog
+ *   texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
@@ -29,8 +29,10 @@ import androidx.compose.ui.unit.sp
  * A size owned by a component is defined with that component:
  * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
  *
- * The pill button and the hint bar own none: they draw [button] and [hint]. Not every size is here yet: the ones
- * still written at a site are to move here, a role at a time.
+ * - the art panel's "In use" mark (ArtPanelView.kt), the names and counts in a Backdrop slot, which scale with the slot
+ *   (NxBackdrop.kt), and the PIN pad's digits, a share of the key (KidsPinScreen.kt).
+ *
+ * The pill button and the hint bar own none: they draw [button] and [hint].
  */
 object NxTextSizes {
     /** The list label as a share of its row pitch. */
@@ -127,7 +129,7 @@ object NxTextSizes {
     val settingDescription: TextUnit = 13.sp
     val settingDescriptionLine: TextUnit = 17.sp
 
-    /** The in-game notices (toasts, the progress pill). */
+    /** A short message that appears, and a standing warning: a toast, the progress pill, the menu's message, a warning box, a wrong PIN. */
     val notice: TextUnit = 15.sp
 
     // --- Buttons ---

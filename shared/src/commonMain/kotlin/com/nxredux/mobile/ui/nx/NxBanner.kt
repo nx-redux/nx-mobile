@@ -32,7 +32,7 @@ fun NxBanner(text: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp).background(colors.warning, CircleShape), contentAlignment = Alignment.Center) {
-            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.badge(22.dp))
+            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.badge(22.dp).pinned())
         }
         Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.notice)
     }

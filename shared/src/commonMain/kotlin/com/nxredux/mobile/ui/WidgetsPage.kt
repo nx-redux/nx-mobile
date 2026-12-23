@@ -85,6 +85,7 @@ import com.nxredux.mobile.ui.nx.overlayShown
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.tabSwipe
 import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetCell
@@ -385,7 +386,7 @@ private fun BoxScope.RemoveButton(modifier: Modifier, onTap: (() -> Unit)?) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(REMOVE_DOT).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-            Text("✕", color = colors.onAccent, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.badge(REMOVE_DOT), maxLines = 1)
+            Text("✕", color = colors.onAccent, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.badge(REMOVE_DOT).pinned(), maxLines = 1)
         }
     }
 }
@@ -405,7 +406,7 @@ private fun AddWidgetButton(onTap: (() -> Unit)?, fade: () -> Float, modifier: M
             .clip(CircleShape).then(if (onTap != null) Modifier.nxPress(onTap) else Modifier).background(colors.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+", color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.badge(ADD_BUTTON), maxLines = 1)
+        Text("+", color = colors.onAccent, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.badge(ADD_BUTTON).pinned(), maxLines = 1)
     }
 }
 
