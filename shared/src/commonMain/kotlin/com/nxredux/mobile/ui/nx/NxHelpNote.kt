@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 /** A row's help text as the note shows it; [scrollSeq] counts UP/DOWN steps ([scrollDir], -1 up, +1 down). */
 data class NxHelpText(val title: String, val text: String, val scrollSeq: Int = 0, val scrollDir: Int = 0)
 
-/** The selected touch row's plate, in window pixels, with its [label] and its description's size (the note's title size). */
+/** The selected touch row's plate, in window pixels, with its [label]. */
 internal data class NxHelpRow(val label: String, val bounds: Rect)
 
 /** Where the selected touch row sits ([NxTouchRow] reports it): the note leaves it lit and sits beside it. */
