@@ -3563,6 +3563,9 @@ class AppState(
     /** What the Fetch by console preview is counted from ([ArtworkScreenController.consolesKey]). */
     fun artworkConsolesKey(): List<Any?> = artworkScreens?.consolesKey().orEmpty()
 
+    /** Fetch by console's counts may have moved with the page and the job unchanged ([ArtworkScreenController.countsMoved]). */
+    val artworkCountsMoved: StateFlow<Int>? get() = artworkScreens?.countsMoved
+
     /** A tap on [row] of the root's preview: opens that page on the row, a second tap acts ([ArtworkScreenController.previewTap]). */
     fun artworkPreviewTap(row: Int) { artworkScreens?.previewTap(row) }
 

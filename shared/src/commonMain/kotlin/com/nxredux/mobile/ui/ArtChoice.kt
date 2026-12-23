@@ -12,6 +12,7 @@ import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.SwitcherLayout
+import com.nxredux.mobile.storage.GamePath
 
 /**
  * What a game's box slot draws: the 3D box art (or portrait art, drawn the same way: fitted whole over its shadow, as a
@@ -113,7 +114,7 @@ internal fun panelArt(
  * An Android game's screenshot (its single stored picture), its box and header's last fallback ([panelArt]'s
  * androidShot); null for a ROM, whose screenshot is never a box or the header.
  */
-internal val GameEntry.androidShot: String? get() = screenshotRef?.value?.takeIf { sourceId == ANDROID_SOURCE }
+internal val GameEntry.androidShot: String? get() = screenshotRef?.value?.takeIf { sourceId == GamePath.ANDROID }
 
 /** [panelArt] for [game]: its boxes, portrait art and wheel by [prefer], else its [androidShot]. */
 internal fun panelArt(prefer: BackdropArt, game: GameEntry): String? =

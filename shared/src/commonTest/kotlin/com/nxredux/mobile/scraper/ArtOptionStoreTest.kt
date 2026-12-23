@@ -13,6 +13,10 @@ class ArtOptionStoreTest {
     private val b = ArtOption(ArtSlot.SCREENSHOT, "http://x/b", SourceId.SS, gameId = "1", assetId = "eu")
     private val c = ArtOption(ArtSlot.GRID, "http://x/c", SourceId.SGDB, assetId = "7")
 
+    private val gb = "/Roms/Game Boy (GB)/Tetris.gb"
+    private val gba = "/Roms/Game Boy Advance (GBA)/Metroid.gba"
+    private val extra = "/Extra/abc/SNES/Zelda.sfc"
+
     private fun host() = FakeHost(emptyList())
 
     private companion object {
@@ -34,7 +38,7 @@ class ArtOptionStoreTest {
 
     @Test fun an_older_file_marked_wide_reads_as_every_list_complete_but_the_heroes() = runTest {
         val h = host().apply {
-            files["art_options2.json"] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false},""" +
+            files[ArtOptionStore.OLD_FILE] = """{"g":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper"}],"wide":true},"h":{"options":[],"wide":false},""" +
                 """"k":{"options":[{"slot":"GRID","url":"http://x/c","source":"steamgriddb"}],"wide":true}}"""
         }
         val s = ArtOptionStore(h)
@@ -121,14 +125,14 @@ class ArtOptionStoreTest {
     @Test fun picksPerSlot() = runTest {
         val h = host()
         val s = ArtOptionStore(h)
-        s.setPick("g", ArtSlot.BOX_2D, "k1")
-        s.setPick("g", ArtSlot.SCREENSHOT, "k2")
+        s.setPick("g", ArtSlot.BOX_2D, c.key)
+        s.setPick("g", ArtSlot.SCREENSHOT, ArtOptionStore.CLEARED)
         assertEquals(setOf(ArtSlot.BOX_2D, ArtSlot.SCREENSHOT), s.pickedSlots("g"))
         s.setPick("g", ArtSlot.BOX_2D, null)
         assertEquals(setOf(ArtSlot.SCREENSHOT), s.pickedSlots("g"))
         assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(h).pickedSlots("g"))
         assertEquals(emptySet<ArtSlot>(), s.pickedSlots("other"))
-        s.setPick("g", ArtSlot.HERO, "k3")   // the hero is its own file slot, not the screenshot's
+        s.setPick("g", ArtSlot.HERO, c.key)   // the hero is its own file slot, not the screenshot's
         assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.HERO), s.pickedSlots("g"))
         assertTrue(ArtSlot.HERO in s.pickedSlots("g"))
     }
@@ -165,39 +169,117 @@ class ArtOptionStoreTest {
 
     @Test fun deferred_records_are_saved_once_the_interval_passed_or_on_flush() = runTest {
         val h = host()
+        val (g, h2, k) = listOf("g", "h", "k").map { "/Roms/Game Boy (GB)/$it.gb" }
         var now = 0L
         val s = ArtOptionStore(h, clock = { now })
-        s.record("g", listOf(a), ALL, defer = true)
-        s.record("h", listOf(b), NONE, defer = true)
+        s.record(g, listOf(a), ALL, defer = true)
+        s.record(h2, listOf(b), NONE, defer = true)
         assertTrue(h.writes.isEmpty())
-        assertEquals(listOf(a), s.get("g")!!.options)   // in memory at once
+        assertEquals(listOf(a), s.get(g)!!.options)   // in memory at once
         now += ArtOptionStore.SAVE_EVERY_MS
-        s.record("k", listOf(c), NONE, defer = true)
+        s.record(k, listOf(c), NONE, defer = true)
         assertEquals(1, h.writes.size)
-        assertEquals(setOf("g", "h", "k"), listOf("g", "h", "k").filter { ArtOptionStore(h).get(it) != null }.toSet())
-        s.record("g", listOf(b), NONE, defer = true)
+        assertEquals(setOf(g, h2, k), listOf(g, h2, k).filter { ArtOptionStore(h).get(it) != null }.toSet())
+        s.record(g, listOf(b), NONE, defer = true)
         assertEquals(1, h.writes.size)
         s.flush()
         assertEquals(2, h.writes.size)
-        assertEquals(listOf(a, b), ArtOptionStore(h).get("g")!!.options)
+        assertEquals(listOf(a, b), ArtOptionStore(h).get(g)!!.options)
         s.flush()   // nothing new
         assertEquals(2, h.writes.size)
     }
 
-    @Test fun any_saving_change_takes_the_deferred_records_with_it() = runTest {
+    @Test fun a_console_whose_folders_come_mixed_is_not_saved_per_game() = runTest {
         val h = host()
         val s = ArtOptionStore(h, clock = { 0L })
-        s.record("g", listOf(a), NONE, defer = true)
-        s.setPick("h", ArtSlot.BOX_2D, "k")
-        assertEquals(listOf(a), ArtOptionStore(h).get("g")!!.options)
+        for (n in 1..5) {
+            s.record("/Roms/Game Boy Advance (GBA)/$n.gba", listOf(a), NONE, defer = true)
+            s.record("/Extra/abc/GBA/$n.gba", listOf(a), NONE, defer = true)
+        }
+        assertTrue(h.writes.isEmpty())
         s.flush()
-        assertEquals(1, h.writes.size)
+        assertEquals(2, h.writes.size)
+    }
+
+    @Test fun a_deferred_record_is_saved_when_its_file_leaves_memory() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h, clock = { 0L })
+        s.record(gba, listOf(a), NONE, defer = true)
+        assertTrue(h.writes.isEmpty())
+        for (console in listOf("A", "B", "C", "D", "E")) assertNull(s.get("/Roms/$console/x"))
+        assertEquals(listOf(a), ArtOptionStore(h).get(gba)!!.options)
+        assertEquals(listOf(a), s.get(gba)!!.options)
+    }
+
+    @Test fun a_console_has_its_own_file_and_picks_read_no_options() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        s.record(gb, listOf(a), NONE)
+        s.record("/Roms/Game Boy (GB)/Disc set/x.gb", listOf(b), NONE)
+        s.record(gba, listOf(c), NONE)
+        s.record(extra, listOf(a, c), NONE)
+        assertEquals(3, h.files.size)
+        s.setPick(gb, ArtSlot.SCREENSHOT, a.key)
+        h.reads.clear()
+        val fresh = ArtOptionStore(h)
+        assertEquals(mapOf(gb to setOf(ArtSlot.SCREENSHOT)), fresh.picks())
+        assertEquals(setOf(ArtSlot.SCREENSHOT), fresh.pickedSlots(gb))
+        assertEquals(listOf(ArtOptionStore.PICKS_FILE), h.reads)
+        fresh.get(gba)
+        assertEquals(2, h.reads.size)
+    }
+
+    @Test fun the_android_apps_share_one_file() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        for (app in listOf("com.a/.Main", "com.b/.Main", "com.c")) s.record("/Extra/android/$app", listOf(a), NONE)
+        assertEquals(1, h.files.size)
+    }
+
+    @Test fun forgetting_reaches_every_console() = runTest {
+        val h = host()
+        val s = ArtOptionStore(h)
+        for (g in listOf(gb, gba, extra)) { s.record(g, listOf(a), NONE); s.setPick(g, ArtSlot.SCREENSHOT, a.key) }
+        assertEquals(setOf(gb, extra), s.forget(setOf(gb, extra)).keys)
+        assertEquals(setOf(gba), ArtOptionStore(h).picks().keys)
+        s.forget(null)
+        val fresh = ArtOptionStore(h)
+        for (g in listOf(gb, gba, extra)) assertNull(fresh.get(g), g)
+    }
+
+    private val oldFile = """{"$gb":{"options":[{"slot":"SCREENSHOT","url":"http://x/a","source":"screenscraper","gameId":"1","assetId":"us"},""" +
+        """{"slot":"BOX_2D","url":"https://t/a.png","source":"thegamesdb"}],"picks":{"SCREENSHOT":"screenscraper/SCREENSHOT/us","BOX_2D":"thegamesdb/BOX_2D/https://t/a.png","WHEEL":""}},""" +
+        """"$gba":{"options":[{"slot":"GRID","url":"http://x/c","source":"steamgriddb","assetId":"7"}],"complete":{"steamgriddb":["GRID"]}}}"""
+
+    @Test fun the_older_single_file_moves_into_the_consoles_files_once() = runTest {
+        val h = host().apply { files[ArtOptionStore.OLD_FILE] = oldFile }
+        assertEquals(mapOf(gb to setOf(ArtSlot.SCREENSHOT, ArtSlot.WHEEL)), ArtOptionStore(h).picks())
+        assertEquals("", h.files[ArtOptionStore.OLD_FILE])   // its space is given back
+        val fresh = ArtOptionStore(h)
+        assertEquals(GameOptions(listOf(a), picks = mapOf(ArtSlot.SCREENSHOT to a.key, ArtSlot.WHEEL to ArtOptionStore.CLEARED)), fresh.get(gb))
+        assertEquals(GameOptions(listOf(c), complete = mapOf(SourceId.SGDB to setOf(ArtSlot.GRID))), fresh.get(gba))
+        fresh.setPick(gb, ArtSlot.WHEEL, null)
+        assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(h).pickedSlots(gb))
+    }
+
+    @Test fun a_move_cut_short_starts_again_from_the_older_file() = runTest {
+        val h = host().apply { files[ArtOptionStore.OLD_FILE] = oldFile; failWrite = { it == ArtOptionStore.PICKS_FILE } }
+        assertFailsWith<IllegalStateException> { ArtOptionStore(h).get(gb) }
+        assertEquals(oldFile, h.files[ArtOptionStore.OLD_FILE])
+        h.failWrite = { false }
+        val again = ArtOptionStore(h)
+        assertEquals(listOf(a), again.get(gb)!!.options)
+        assertEquals(setOf(ArtSlot.SCREENSHOT, ArtSlot.WHEEL), again.pickedSlots(gb))
     }
 
     @Test fun corrupt_file_is_kept_aside_then_store_starts_empty() = runTest {
-        val h = host().apply { files["art_options2.json"] = "not json" }
+        val h = host().apply { files[ArtOptionStore.OLD_FILE] = "not json" }
         ArtOptionStore(h).record("g", listOf(a), NONE)
         assertEquals("not json", h.files["art_options2.bad.json"])
         assertEquals(listOf(a), ArtOptionStore(h).get("g")!!.options)
+        val file = h.files.keys.single { it.startsWith("${ArtOptionStore.DIR}/") }
+        h.files[file] = "cut {"
+        assertNull(ArtOptionStore(h).get("g"))
+        assertEquals("cut {", h.files[file.removeSuffix(".json") + ".bad.json"])
     }
 }

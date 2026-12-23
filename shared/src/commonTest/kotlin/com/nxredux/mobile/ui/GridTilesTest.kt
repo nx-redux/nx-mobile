@@ -8,6 +8,7 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.pad.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -381,7 +382,7 @@ class GridTilesTest {
     @Test fun android_apps_follow_the_same_card_chains() {
         val app = Listed(gba.copy(displayName = "Android", tag = ANDROID_TAG, android = true), GameEntry(
             ContentRef("app:com.game"), "com.game", "Game", squareRef = ContentRef("sq"), landscapeRef = ContentRef("l"),
-            folder = ContentRef("app:"), sourceId = ANDROID_SOURCE, relativeDir = "",
+            folder = ContentRef("app:"), sourceId = GamePath.ANDROID, relativeDir = "",
         ))
         assertEquals(TileArt("sq", TileFit.CROP), art(app, CarouselArt.SQUARE))
         assertEquals(TileArt("l", TileFit.HERO), art(app, CarouselArt.LANDSCAPE))

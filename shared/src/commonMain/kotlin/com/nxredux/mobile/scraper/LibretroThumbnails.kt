@@ -191,9 +191,9 @@ object Libretro {
  * libretro-thumbnails as an [ArtSource]: no account; probes `Named_Boxarts` (2D box) and `Named_Snaps` (screenshot)
  * per system and name candidate with a paced GET; the first image answer is the hit and its bytes are handed to the
  * engine (no second download). When every candidate misses (an untagged "Advance Wars.gba" against libretro's
- * "Advance Wars (USA)"), the system's name list for that folder (its directory index, read once per job and kept for
- * the job) is matched by [Libretro.matchKey], then [TitleMatch]'s looser tier, and the [Libretro.bestListed] name
- * fetched. Once a system's list is loaded, a candidate it lacks is never probed (it could only be a 404). 404 = the
+ * "Advance Wars (USA)"), the system's name list for that folder (its directory index, read once per job and kept while
+ * its console's games are asked for) is matched by [Libretro.matchKey], then [TitleMatch]'s looser tier, and the
+ * [Libretro.bestListed] name fetched. Once a system's list is loaded, a candidate it lacks is never probed (it could only be a 404). 404 = the
  * next candidate; 429 / 5xx = asked again once after [BUSY_WAIT_MS], then the source stops for the job; no connection
  * after [TRIES] tries pauses the job.
  */
@@ -218,7 +218,10 @@ class LibretroThumbnails(
 
     private val calls = PacedGet(Pacer(RATE_MS, now, sleep), http, sleep, TRIES, BACKOFF, BUSY_WAIT_MS)
     private val listLock = Mutex()
-    /** "system/folder" -> its name list by match key, for this job (an unreadable list is kept as empty). */
+    /**
+     * "system/folder" -> its name list by match key (an unreadable list is kept as empty). Only the last asked game's
+     * systems': an arcade list alone holds tens of thousands of names, and a job or a browse stays on one console.
+     */
     private val lists = HashMap<String, Libretro.NameIndex>()
 
     override suspend fun startJob() { listLock.withLock { lists.clear() } }
@@ -226,6 +229,7 @@ class LibretroThumbnails(
     override suspend fun find(ref: LibraryGameRef, wanted: Set<ArtSlot>): List<ArtHit> {
         if (ref.android) return emptyList()
         val systems = Libretro.systems(ref.tag, ref.fileName)
+        listLock.withLock { lists.keys.retainAll { it.substringBeforeLast('/') in systems } }
         val names = Libretro.candidates(ref)
         val hits = ArrayList<ArtHit>()
         for ((slot, folder) in listOf(ArtSlot.BOX_2D to Libretro.Folder.BOX, ArtSlot.SCREENSHOT to Libretro.Folder.SNAP)) {
@@ -283,7 +287,7 @@ class LibretroThumbnails(
         return ArtHit(slot, url, ArtOrigin(SourceId.LIBRETRO, gameId = system, assetId = "$folder/$name"), body, note = Libretro.regionOf(name))
     }
 
-    /** [system]'s [folder] name list, read once per job (paced, as any GET). */
+    /** [system]'s [folder] name list, read once while [lists] keeps it (paced, as any GET). */
     private suspend fun list(system: String, folder: String): Libretro.NameIndex = listLock.withLock {
         lists.getOrPut("$system/$folder") {
             Libretro.index(get(Libretro.listingUrl(system, folder))?.let { Libretro.listingNames(it.decodeToString()) }.orEmpty())

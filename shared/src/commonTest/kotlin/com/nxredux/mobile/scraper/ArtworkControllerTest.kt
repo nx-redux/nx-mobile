@@ -105,7 +105,7 @@ class ArtworkControllerTest {
         assertEquals(listOf(0, ArtworkController.SAVE_EVERY_ITEMS, 12), jobSaves(rig).map { it.done })
     }
 
-    private fun optionSaves(rig: Rig) = rig.host.writes.count { it.first == ArtOptionStore.FILE }
+    private fun optionSaves(rig: Rig) = rig.host.writes.count { it.first.startsWith("${ArtOptionStore.DIR}/") }
 
     @Test fun a_jobs_change_art_lists_are_saved_at_its_end_not_per_game() = runTest {
         val games = (1..12).map { Scrape.homeGame("G$it.gb") }
@@ -323,7 +323,7 @@ class ArtworkControllerTest {
         assertTrue(info.put(tetris, StoredGameInfo(synopsis = "Blocks fall.", ssId = "42", fetchedAt = 1L)))
         val store = ArtOptionStore(rig.host)
         store.setPick(tetris.gamePath, ArtSlot.WHEEL, ArtOptionStore.CLEARED)
-        store.setPick(tetris.gamePath, ArtSlot.SCREENSHOT, "ss-key")
+        store.setPick(tetris.gamePath, ArtSlot.SCREENSHOT, "${SourceId.SS}/SCREENSHOT/us")
         rig.controller.resetArt(null, setOf(ArtSlot.WHEEL))
         assertEquals("Blocks fall.", info.read(tetris)?.synopsis)
         assertEquals(setOf(ArtSlot.SCREENSHOT), ArtOptionStore(rig.host).pickedSlots(tetris.gamePath))
@@ -1510,7 +1510,7 @@ class ArtworkControllerTest {
     @Test fun an_older_list_marked_wide_never_asks_screenscraper_again() = runTest {
         val sg = sgdb("Tetris.gb")
         val rig = Rig(this, listOf(tetris), more = listOf(shots("Tetris.gb"), sg))
-        rig.host.files[ArtOptionStore.FILE] =
+        rig.host.files[ArtOptionStore.OLD_FILE] =
             """{"${tetris.gamePath}":{"options":[{"slot":"SCREENSHOT","url":"https://m/s.png","source":"screenscraper"}],"wide":true}}"""
         val r = rig.controller.artOptions(tetris.gamePath, replaceExisting = false)
         assertEquals("https://m/s.png", r.options.first().url)

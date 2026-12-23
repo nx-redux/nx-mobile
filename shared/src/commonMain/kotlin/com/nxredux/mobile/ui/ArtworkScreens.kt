@@ -298,6 +298,7 @@ internal fun ArtworkStageScreen(state: AppState, s: Screen, selection: State<Lis
         onWordTap = state::artworkWordTap, blockPage = true, onHint = state::onButton,
         preview = {
             val action = words.rows.getOrNull(current())?.action
+            state.artworkCountsMoved?.collectAsState()?.value   // read to draw again; the key below holds it
             // Fetch by console's rows count the whole library: again when it changed, not on each step of a running fetch.
             val moved = if (action == ArtworkAction.FETCH_BY_CONSOLE) state.artworkConsolesKey() else job
             val preview = remember(s, action, moved) { action?.let(state::artworkPreview) }

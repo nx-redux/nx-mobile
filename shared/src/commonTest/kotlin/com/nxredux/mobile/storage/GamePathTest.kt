@@ -33,4 +33,12 @@ class GamePathTest {
         assertNull(GamePath.split("/Extra/id/dir/"))
         assertNull(GamePath.split(""))
     }
+
+    @Test fun a_games_console_folder() {
+        assertEquals("/Roms/Game Boy (GB)", GamePath.consoleFolder("/Roms/Game Boy (GB)/Tetris.gb"))
+        assertEquals("/Roms/PlayStation (PS)", GamePath.consoleFolder("/Roms/PlayStation (PS)/Set/Set.m3u"))
+        assertEquals("/Extra/abc/GBA", GamePath.consoleFolder("/Extra/abc/GBA/sub/Metroid.gba"))
+        assertEquals("/Extra/abc", GamePath.consoleFolder("/Extra/abc/Metroid.gba"))
+        assertEquals("/Extra/android", GamePath.consoleFolder("/Extra/android/com.a/.Main"))
+    }
 }
