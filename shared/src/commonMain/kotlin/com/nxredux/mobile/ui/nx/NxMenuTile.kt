@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import androidx.compose.ui.geometry.Rect
@@ -79,9 +78,7 @@ internal fun NxMenuTile(tile: GridTile, lit: Boolean, modifier: Modifier = Modif
             is GridTile.Collection -> {
                 // Unlit: the black tile with a 1 dp inset edge. Lit: its own accent fill.
                 val plate = if (lit) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge)
-                Box(Modifier.fillMaxSize().then(plate), contentAlignment = Alignment.Center) {
-                    TileTitle(tile.name, if (lit) colors.onAccent else colors.listText, 17.sp)
-                }
+                Box(Modifier.fillMaxSize().then(plate))
             }
             is GridTile.Logo, is GridTile.Tool -> Unit   // the main menu's own tiles, never a card row's
         }

@@ -130,7 +130,8 @@ private fun SheetItem(
     Row(
         modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).nxPress(onTap)
             .background(if (lit) nxHighlight() else colors.inkEdge)
-            .padding(horizontal = if (centred) 6.dp else 14.dp, vertical = 10.dp)   // a chip's word is centred: the room is for large text,
+            // A chip's word is centred, so its side padding only keeps large text off the edge.
+            .padding(horizontal = if (centred) 6.dp else 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (centred) Arrangement.Center else Arrangement.Start,
     ) {
