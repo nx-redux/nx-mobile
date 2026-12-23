@@ -66,6 +66,7 @@ import com.nxredux.mobile.ui.nx.ModalKind
 import com.nxredux.mobile.ui.nx.NxButton
 import com.nxredux.mobile.ui.nx.NxModal
 import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.SkinArt
 import com.nxredux.mobile.ui.nx.SKIN_LABEL_CAP
 import com.nxredux.mobile.ui.nx.nxPress
@@ -263,7 +264,7 @@ private fun ToolbarButton(label: String, enabled: Boolean = true, primary: Boole
         (if (enabled) Modifier.nxPress(onClick) else Modifier.swallowTaps())
             .background(bg.copy(alpha = if (enabled) 1f else 0.4f), RoundedCornerShape(50))   // role: a disabled toolbar button
             .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) { Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.button) }
+    ) { Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.button.pinned()) }   // four in one row, as wide as a phone at this size
 }
 
 /**
