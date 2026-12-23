@@ -1059,7 +1059,7 @@ index 0000000..cfaa783
 +
 +#endif //MELONDS_DS_LIBRETRO_VIEWS_H
 diff --git a/src/libretro/net/mp.cpp b/src/libretro/net/mp.cpp
-index caa185d..1fe08c6 100644
+index caa185d..c9b6ad1 100644
 --- a/src/libretro/net/mp.cpp
 +++ b/src/libretro/net/mp.cpp
 @@ -15,7 +15,8 @@
@@ -1105,7 +1105,7 @@ index caa185d..1fe08c6 100644
      }
      _sendFn = sendFn;
  }
-@@ -106,9 +124,52 @@ void MpState::SetPollFn(retro_netpacket_poll_receive_t pollFn) noexcept {
+@@ -106,9 +124,55 @@ void MpState::SetPollFn(retro_netpacket_poll_receive_t pollFn) noexcept {
  void MpState::PacketReceived(const void *buf, size_t len, uint16_t client_id) noexcept {
      retro_assert(IsReady());
      Packet p = Packet::parsePk(buf, len);
@@ -1124,8 +1124,11 @@ index caa185d..1fe08c6 100644
 +        std::copy_n(head + RX_HEADER_LENGTH + 4, to.size(), to.begin());
 +        std::copy_n(head + RX_HEADER_LENGTH + 10, from.size(), from.begin());
 +        constexpr GroupId everyone {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-+        const bool deauth = (head[RX_HEADER_LENGTH] | head[RX_HEADER_LENGTH + 1] << 8) == 0x00C0;
-+        if (deauth && from == _dlpHost && (to == _dlpOwn || to == everyone)) ReportHostLeft();
++        const uint16_t frameControl = head[RX_HEADER_LENGTH] | head[RX_HEADER_LENGTH + 1] << 8;
++        // The download ends with a goodbye of its own, which can arrive once the game runs: only one heard after the
++        // game joined its host (an association response) counts.
++        if (frameControl == 0x0010 && from == _dlpHost && to == _dlpOwn) _dlpJoined = true;
++        if (frameControl == 0x00C0 && _dlpJoined && from == _dlpHost && (to == _dlpOwn || to == everyone)) ReportHostLeft();
 +    }
 +    // Only the consoles of this host's group reply to it; another group in the room must not be waited for.
 +    if(p.PacketType() == Packet::Type::Reply) {
@@ -1158,7 +1161,7 @@ index caa185d..1fe08c6 100644
      }
      receivedPackets.push(std::move(p));
  }
-@@ -132,9 +193,15 @@ std::optional<Packet> MpState::NextPacket() noexcept {
+@@ -132,9 +196,15 @@ std::optional<Packet> MpState::NextPacket() noexcept {
  std::optional<Packet> MpState::NextPacketBlock() noexcept {
      retro_assert(IsReady());
      if (receivedPackets.empty()) {
@@ -1175,7 +1178,7 @@ index caa185d..1fe08c6 100644
              if(!receivedPackets.empty()) {
                  return NextPacket();
              }
-@@ -151,16 +218,112 @@ std::optional<Packet> MpState::NextPacketBlock() noexcept {
+@@ -151,16 +221,112 @@ std::optional<Packet> MpState::NextPacketBlock() noexcept {
      return std::nullopt;
  }
  
@@ -1292,7 +1295,7 @@ index caa185d..1fe08c6 100644
 +    NdsDownloadPlayHostLeft();
 +}
 diff --git a/src/libretro/net/mp.hpp b/src/libretro/net/mp.hpp
-index f6b5dfc..d3c0d5b 100644
+index f6b5dfc..47768d4 100644
 --- a/src/libretro/net/mp.hpp
 +++ b/src/libretro/net/mp.hpp
 @@ -14,13 +14,26 @@
@@ -1336,7 +1339,7 @@ index f6b5dfc..d3c0d5b 100644
  
      std::vector<uint8_t> ToBuf() const;
  private:
-@@ -55,23 +75,76 @@ private:
+@@ -55,23 +75,78 @@ private:
      uint8_t _aid;
      Packet::Type _type;
      std::vector<uint8_t> _data;
@@ -1364,6 +1367,7 @@ index f6b5dfc..d3c0d5b 100644
 +    void DownloadPlayStarted(const GroupId& host, const GroupId& own) noexcept {
 +        _dlpChild = true;
 +        _dlpHostLeftReported = false;
++        _dlpJoined = false;
 +        _dlpHost = host;
 +        _dlpOwn = own;
 +        // The download's frames, still queued, are not the received game's to read.
@@ -1391,6 +1395,7 @@ index f6b5dfc..d3c0d5b 100644
 +    WmbSession _wmb;
 +    bool _dlpChild = false;
 +    bool _dlpHostLeftReported = false;
++    bool _dlpJoined = false;
 +    GroupId _dlpHost {};
 +    GroupId _dlpOwn {};
      bool _warnedHighLatency = false;
@@ -1416,10 +1421,10 @@ index f6b5dfc..d3c0d5b 100644
  }
 diff --git a/src/libretro/net/wmb.cpp b/src/libretro/net/wmb.cpp
 new file mode 100644
-index 0000000..dc0cabf
+index 0000000..e0b2dad
 --- /dev/null
 +++ b/src/libretro/net/wmb.cpp
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,466 @@
 +#include "wmb.hpp"
 +
 +#include <algorithm>
@@ -1767,6 +1772,7 @@ index 0000000..dc0cabf
 +        break;
 +    case 0x04: { // Data
 +        if (!_haveRsa || bodyLen < 11) break;
++        _dataStarted = true;
 +        const uint16_t number = Le16(body + 9);
 +        const size_t dataLen = std::min<size_t>({size_t(std::max(0, body[4] * 2 - 6)), bodyLen - 11, _payload});
 +        if (!_kept && number < PacketsTotal() && !_packets.count(number)) _packets[number].assign(body + 11, body + 11 + dataLen);
@@ -1785,7 +1791,8 @@ index 0000000..dc0cabf
 +        }
 +        return;
 +    default: // nothing asked (00 after each phase): where this client stands, as a real client answers
-+        if (_haveRsa && (_kept || !_packets.empty())) reply = DataReply();
++        // A kept copy waits for the data as well: Mario Kart DS never starts it for a guest that already has everything.
++        if (_haveRsa && _dataStarted) reply = DataReply();
 +        else if (_haveRsa) reply[0] = 0x08;
 +        break;
 +    }
@@ -1886,10 +1893,10 @@ index 0000000..dc0cabf
 +}
 diff --git a/src/libretro/net/wmb.hpp b/src/libretro/net/wmb.hpp
 new file mode 100644
-index 0000000..199278e
+index 0000000..9fd3d28
 --- /dev/null
 +++ b/src/libretro/net/wmb.hpp
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,133 @@
 +#pragma once
 +// DS Download Play (Wireless Multiboot) from the guest's side, per GBATEK "DS Wifi Nintendo Beacons" and "DS Wifi
 +// Nintendo DS Download Play". Frames are melonDS's: a 12-byte radio header, then the 802.11 frame. Pure: no logging,
@@ -1998,6 +2005,7 @@ index 0000000..199278e
 +    uint8_t _nameSnippet = 0;
 +    uint32_t _payload = 0;
 +    bool _haveRsa = false;
++    bool _dataStarted = false; // the host has sent its first data packet
 +    std::array<uint8_t, 0xE4> _rsa {};
 +    std::map<uint16_t, std::vector<uint8_t>> _packets;
 +    std::optional<std::array<std::vector<uint8_t>, 3>> _kept;

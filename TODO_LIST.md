@@ -1,5 +1,17 @@
 # TODO list
 
+## DS Download Play: a game downloaded before (fix/ds-download-play-stall): checks owed
+
+A guest with a copy kept from an earlier download told the host it had everything before the host sent any data, and
+Mario Kart DS then never started: the guest stayed at 100%, the host on "Please wait". The host's goodbye at the end of
+the download, when it came after the received game had booted, could close that game as if the host had left. Host test
+for the first; the second by its log on two Novas.
+
+- [x] Two Novas, 2026-12-23: Mario Kart DS from a kept copy and from a fresh download reaches the match menu, a race runs
+      in step on both, and the received game closes when the host quits. The game's own loading after the download took
+      about 90 s, and a course about 75 s, over Wi-Fi with 9 ms between the two.
+- [ ] Release note: joining a game downloaded before.
+
 ## Download Play finds games by itself (fix/download-play-wireless): checks owed
 
 The DS and 3DS Download Play rows run with local wireless on whatever the console's Local Wireless says: the DS row listed
@@ -9,9 +21,6 @@ Restore keeps the link, and the rows' Game Settings have no Local Wireless row. 
 - [x] Two Novas, Local Wireless off on the guest, 2026-12-23: the DS row lists and receives Mario Kart DS; the 3DS row
       lists and receives Mario Kart 7 and reaches its race menu with the host.
 - [x] In the received game, Save Changes for the console writes no Local Wireless line (DS and 3DS).
-- [ ] Mario Kart DS between two Novas stalls after the guest joins, on main's build too (seen with a kept copy): a fresh
-      download stops at the received game's own "Downloading... Please wait" with either Nova as host, and a guest with a
-      kept copy stays at 100% with the host on "Please wait". Nova host and Fold guest raced fine the same day.
 - [ ] Release note.
 
 ## Small core faults (fix/small-core-faults): checks owed

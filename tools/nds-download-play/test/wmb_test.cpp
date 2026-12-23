@@ -514,9 +514,16 @@ static void client_takes_a_kept_copy_for_the_same_rsa_frame() {
     CHECK(c.UseKept({header, Bytes(10, 0x99), Bytes(10, 0x77)}));
     CHECK(c.PacketsDone() == c.PacketsTotal());
     out.clear();
+    const Bytes idle = Command(HOST, 0x00, Bytes(5, 0), 3);
+    c.FrameReceived(idle.data(), idle.size(), 0, true, 0, out);
+    CHECK(out.size() == 1 && out[0].frame[38] == 0x08); // still at the RSA frame: a host told "got all" here never starts
+    out.clear();
     const Bytes d = DataCommand(HOST, 0, Bytes(250, 0));
     c.FrameReceived(d.data(), d.size(), 0, true, 0, out);
     CHECK(out.size() == 1 && out[0].frame[38] == 0x0A); // got all: the host goes on to Final
+    out.clear();
+    c.FrameReceived(idle.data(), idle.size(), 0, true, 0, out);
+    CHECK(out.size() == 1 && out[0].frame[38] == 0x0A);
     out.clear();
     const Bytes final = Command(HOST, 0x05, Bytes(5, 0), 3);
     c.FrameReceived(final.data(), final.size(), 0, true, 0, out);
