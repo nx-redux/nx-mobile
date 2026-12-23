@@ -123,8 +123,7 @@ private fun SignInField(
     BasicTextField(
         value = field,
         onValueChange = { new ->
-            val cleaned = new.text.replace("\n", "").replace("\r", "").replace("\t", "")
-            field = if (cleaned == new.text) new else new.copy(text = cleaned)
+            field = nxPromptEdit(field, new)
             onValueChange(field.text)
         },
         singleLine = true,

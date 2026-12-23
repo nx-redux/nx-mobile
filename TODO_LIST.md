@@ -1,5 +1,17 @@
 # TODO list
 
+## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
+
+Could not start, the Wii U memory warning and the box for a game's own keyboard are the menu's modal in place of
+Android's dialogs, over the whole screen. Sideways, a box typed with Android's keyboard is its field alone (Search,
+Rename and sign-in too), which was squeezed out before. Seen on a phone emulator.
+
+- [ ] The Keyboard box with a real Wii U game: "Wind Waker HD name screen" under Wii U on Cemu.
+- [ ] A real controller: A, B and the ring on the button; a long failure text scrolls with the d-pad.
+- [x] Phone emulator, 2026-12-24, Android's keyboard, sideways: in Rename a controller's DOWN brings the buttons back and lights OK.
+- [ ] Android 8 to 10: the box stays above Android's keyboard.
+- [ ] Release note: in-game pop-ups match the menu.
+
 ## Artwork memory and Fetch by console's counts (fix/artwork-memory): checks owed
 
 Change art's links are kept in one file per console folder and only the last used are in memory (3,000 games with 25

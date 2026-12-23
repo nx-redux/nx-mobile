@@ -101,7 +101,9 @@ fun NxModal(
     val covered = if (keyboardTop != null) with(density) { (bottom - keyboardTop).coerceAtLeast(0f).toDp() } else 0.dp
     // A short screen under a keyboard: less than a prompt's own height is left, so the box is its fields alone, each
     // named inside itself. The keyboard's Done confirms; B, START or a tap outside answer it too.
-    val tight = keyboardTop != null && with(density) { keyboardTop.toDp() } < TIGHT_ROOM
+    // Android's keyboard with no pad (landscape) counts for a prompt only: its Done answers in the buttons' place.
+    val roomTop = keyboardTop ?: (rootHeight - imeBottom).takeIf { kind == ModalKind.PROMPT && imeBottom > 0 && rootHeight > 0f }
+    val tight = roomTop != null && with(density) { roomTop.toDp() } < TIGHT_ROOM
     // The room over the NX keyboard is known once this box and the keys have been placed, a frame after they compose:
     // the panel is not drawn in that frame, so it is first seen where it stays. Read in the layer only.
     var placed by remember { mutableStateOf(modalDrawnAtOnce(typed = !actions, keyboardUp = nxKeyboardTop.value != null)) }
@@ -120,7 +122,8 @@ fun NxModal(
         cardPad = PaddingValues(if (tight) 10.dp else MODAL_CARD_PAD),
         below = {
             // The actions, on the panel under the card: what the card says or sets up, these do.
-            if (!tight && actions) NxModalFooter(footer, onFooter, buttonFocus)
+            // Short of room, a prompt's buttons show only while the pad is on one.
+            if (actions && (!tight || kind == ModalKind.PROMPT && buttonFocus >= 0)) NxModalFooter(footer, onFooter, buttonFocus)
             if (below != null) below()
         },
     ) {
