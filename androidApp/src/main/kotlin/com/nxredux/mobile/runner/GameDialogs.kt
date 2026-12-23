@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nxredux.mobile.KeyboardWithoutPage
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.ui.components.DialogFocus
 import com.nxredux.mobile.ui.components.LocalDialogFocus
@@ -114,10 +115,12 @@ internal class GameDialogs(private val host: GameDialogsHost, private val input:
         }
         window = GameDialogWindow(activity, onBack = { answer(false) }, keys = DialogKeys { answer(it == NxButton.A) }) {
             Themed {
-                NxTextPrompt(
-                    "Keyboard", typed, { typed = it }, onConfirm = { answer(true) }, onCancel = { answer(false) },
-                    placeholder = t.name, maxLength = t.maxLength, scrimDismisses = false,
-                )
+                KeyboardWithoutPage {
+                    NxTextPrompt(
+                        "Keyboard", typed, { typed = it }, onConfirm = { answer(true) }, onCancel = { answer(false) },
+                        placeholder = t.name, maxLength = t.maxLength, scrimDismisses = false,
+                    )
+                }
             }
         }
         coreTextBox = window

@@ -661,7 +661,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             // This window's root gets the insets unconsumed: the pages may pad for the bars at rest ([LocalRestingBars]).
             CompositionLocalProvider(LocalPosture provides posture.value, LocalFoldInWindow provides foldInWindow.value, LocalRestingBars provides true, LocalSkinPacks provides ::menuSkinPack) {
                 Box {
-                    if (menuOnSecond.value) MenuTopScreen(state) else App(state, ::pad, keyboard = true)
+                    if (menuOnSecond.value) MenuTopScreen(state) else KeyboardWithoutPage { App(state, ::pad, keyboard = true) }
                     // A phone shortcut's game on its way: the menu stays hidden behind it ([AppState.launchCover]).
                     state.launchCover.collectAsState().value?.let { NxTheme { LaunchCoverLayer(it) } }
                 }

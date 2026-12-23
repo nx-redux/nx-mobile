@@ -115,7 +115,7 @@ fun NxModal(
         inner = Modifier.padding(bottom = covered),
         // 24dp from every screen edge: a tall card (long notes in landscape) stops short of the top and bottom too.
         // Above a keyboard the space is short: 8dp there, so a prompt's field and buttons fit without scrolling.
-        margin = PaddingValues(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp) 8.dp else MODAL_MARGIN),
+        margin = PaddingValues(horizontal = MODAL_MARGIN, vertical = if (tight) 4.dp else if (covered > 0.dp || roomTop != null) 8.dp else MODAL_MARGIN),
         maxWidth = maxWidth,
         panel = Modifier.graphicsLayer { alpha = if (placed) 1f else 0f },
         panelPad = if (tight) 6.dp else MODAL_PANEL_PAD,
