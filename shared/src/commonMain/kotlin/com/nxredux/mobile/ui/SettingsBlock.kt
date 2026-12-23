@@ -160,7 +160,7 @@ internal fun pageContentBottom(): Dp =
     settingsContentBottom(settingsBarRow(hintBar = true, LocalFooterMode.current, LocalNxHintBarHidden.current))
 
 
-/** The label line ("Settings") above the first section: [NxTextSizes.menuInfo], this far above it. */
+/** The label line ("Settings") above the first section: [NxTextSizes.panelLine], this far above it. */
 private val SETTINGS_LABEL_GAP = 6.dp
 
 /** A section's line box as a share of its size. */
@@ -228,7 +228,7 @@ fun SettingsWordBlock(
 
 /**
  * A tool's head in its word block (RetroAchievements, Cheats & Patches): [headline] bold in ink at a setup page's title
- * size ([SETUP_TITLE_SIZE], up to two lines), then [description] one line each in the hint grey at the
+ * size ([NxTextSizes.displayTitle], up to two lines), then [description] one line each in the hint grey at the
  * secondary size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
  */
 @Composable
@@ -237,7 +237,7 @@ internal fun SettingsWordHead(headline: String?, description: List<String>, gap:
     Column(Modifier.padding(bottom = if (gap) SETTINGS_HEAD_GAP else 0.dp)) {
         if (!headline.isNullOrEmpty()) Text(
             headline, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
-            fontSize = SETUP_TITLE_SIZE.pinned(), lineHeight = SETUP_TITLE_SIZE.pinned() * 1.15f, maxLines = 2,
+            fontSize = NxTextSizes.displayTitle.pinned(), lineHeight = NxTextSizes.displayTitle.pinned() * 1.15f, maxLines = 2,
         )
         if (description.isNotEmpty()) {
             val body = NxTextSizes.secondary(nxListLabel())
@@ -252,9 +252,9 @@ internal fun SettingsWordHead(headline: String?, description: List<String>, gap:
 /** From a tool's head ([SettingsWordHead]) down to its words. */
 private val SETTINGS_HEAD_GAP = 16.dp
 
-/** The block's small text (its title, a root page's status lines): menuInfo. */
+/** The block's small text (its title, a root page's status lines). */
 @Composable
-private fun settingsSmallSize(): TextUnit = NxTextSizes.menuInfo.pinned()
+private fun settingsSmallSize(): TextUnit = NxTextSizes.panelLine.pinned()
 
 /**
  * A root page's status lines ([SettingsRootScreen]): small lines in hint at the block title's size, 6 dp apart,
@@ -316,8 +316,6 @@ internal fun SettingsBackground() {
  */
 data class SettingsBlockMode(val crumb: String?, val pictureWidth: Dp? = null)
 
-/** A setup page's title (its step's question), bold in ink, up to two lines. */
-internal val SETUP_TITLE_SIZE = 30.sp
 /** From a setup page's step counter down to its title: none, as the title's own line box leaves ~8 dp between the glyphs. */
 private val SETUP_TITLE_GAP = 0.dp
 
@@ -326,12 +324,12 @@ private val SETUP_TITLE_GAP = 0.dp
 internal fun SetupHeader(counter: String, title: String) {
     val colors = LocalNxColors.current
     Text(
-        counter, color = colors.inkDim, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned(),
+        counter, color = colors.inkDim, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine.pinned(),
         maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().padding(horizontal = nxListInset()),
     )
     if (title.isNotEmpty()) Text(
         title, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Bold,
-        fontSize = SETUP_TITLE_SIZE.pinned(), lineHeight = SETUP_TITLE_SIZE.pinned() * 1.15f, maxLines = 2,
+        fontSize = NxTextSizes.displayTitle.pinned(), lineHeight = NxTextSizes.displayTitle.pinned() * 1.15f, maxLines = 2,
         modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), top = SETUP_TITLE_GAP),
     )
 }
@@ -442,7 +440,7 @@ fun SettingsRowsBlock(
             append(text.drop(crumbEnd))   // the title in the hint grey
         }
         if (line.isNotEmpty()) Text(
-            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.menuInfo.pinned(),
+            line, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine.pinned(),
             maxLines = 1, softWrap = false,
             modifier = Modifier.fillMaxWidth().padding(start = nxListInset(), end = nxListInset(), bottom = SETTINGS_LABEL_GAP),
         )

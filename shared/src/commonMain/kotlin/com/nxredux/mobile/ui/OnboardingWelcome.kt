@@ -50,7 +50,7 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
             Image(painterResource(Res.drawable.nx_logo), contentDescription = null, modifier = Modifier.size(width = 80.dp, height = 77.dp), colorFilter = ColorFilter.tint(colors.listText))
             Spacer(Modifier.height(24.dp))
             screen.details.getOrNull(0)?.let {
-                Text(it, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, textAlign = TextAlign.Center)
+                Text(it, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.displayTitle, textAlign = TextAlign.Center)
             }
             screen.details.getOrNull(1)?.let {
                 Spacer(Modifier.height(8.dp))

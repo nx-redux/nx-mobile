@@ -122,7 +122,7 @@ fun NxModal(
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().nxStepScroll(steps)) {
             if (caption != null && !tight) {
                 // The title, brighter than anything the card labels under it.
-                Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(caption, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(MODAL_CAPTION_GAP))
             }
             CompositionLocalProvider(LocalModalTight provides tight) { content() }

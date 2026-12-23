@@ -184,7 +184,7 @@ fun SkinLayoutEditor(
         }
         if (state.confirmDiscard) {
             NxModal(caption = null, kind = ModalKind.CONFIRM, onButton = { b -> if (b == NxButton.A) onClose() else state.keepEditing() }, confirmLabel = "Discard", cancelLabel = "Keep editing") {
-                Text("Discard changes?", color = colors.listText, fontFamily = LocalNxFont.current, fontSize = 18.sp)
+                Text("Discard changes?", color = colors.listText, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.dialogBody)
             }
         }
     }

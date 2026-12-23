@@ -107,6 +107,7 @@ import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
 import com.nxredux.mobile.ui.nx.DrawerShoulderHints
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.PanelShoulderGlyphs
 
 /** The room above the panel's tab row and under its hints. */
@@ -179,13 +180,13 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     Row(Modifier.fillMaxWidth().padding(horizontal = ART_PANEL_GUTTER, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             gameLine(p), Modifier.weight(1f),
-            color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         // Outside the scroll: a line that comes and goes here moves nothing under it.
         artPanelNote(p)?.let {
             Text(
                 it, Modifier.padding(start = ART_NOTE_GAP).widthIn(max = ART_NOTE_MAX),
-                color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -534,12 +535,12 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
             },
         ) {
             Column(Modifier.onSizeChanged { header = it.height }) {
-                Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(gameLine(p), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(if (consoles != null) 6.dp else 8.dp))
                 if (consoles == null) {
                     SourceRow(g, onHint)
                     val on = ScraperSystems.searchConsoles.firstOrNull { it.id == g.system }?.takeIf { g.source == SourceId.SS }
-                    on?.let { Text("On ${it.name}", Modifier.padding(top = 6.dp), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    on?.let { Text("On ${it.name}", Modifier.padding(top = 6.dp), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     val status = when {
                         g.loading -> "Looking…"
                         g.offline -> "No connection"

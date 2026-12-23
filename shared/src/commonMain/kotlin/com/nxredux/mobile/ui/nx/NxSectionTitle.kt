@@ -15,7 +15,7 @@ internal val NX_SECTION_GAP = 8.dp
 @Composable
 internal fun NxSectionTitle(text: String, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
-    val size = 11.sp.pinned()
+    val size = NxTextSizes.sectionTitle.pinned()
     Text(
         text.uppercase(), modifier, color = if (LocalOnPanel.current) colors.sectionHeaderOnPanel else colors.sectionHeader,
         fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size,

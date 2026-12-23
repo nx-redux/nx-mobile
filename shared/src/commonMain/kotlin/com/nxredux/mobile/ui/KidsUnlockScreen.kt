@@ -30,6 +30,7 @@ import com.nxredux.mobile.kids.UnlockChip
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.nx.NxSectionTitle
 import com.nxredux.mobile.ui.nx.nxHighlight
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -115,12 +116,7 @@ internal fun KidsUnlockScreen(
 }
 
 @Composable
-private fun SheetHeading(text: String) {
-    Text(
-        text, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-        modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
-    )
-}
+private fun SheetHeading(text: String) = NxSectionTitle(text, Modifier.padding(start = 4.dp, bottom = 10.dp))
 
 /** A chip or a row: lit in the accent when selected, else a faint plate. */
 @Composable

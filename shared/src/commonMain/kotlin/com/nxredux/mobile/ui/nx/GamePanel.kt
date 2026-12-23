@@ -170,15 +170,15 @@ fun GamePanelHeaderBar(h: GamePanelHeader) {
         // Centred on the art (the clock stays top-right); the achievement line only for a game with a set, before the
         // play time as everywhere a game's stats show.
         Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(h.title, color = colors.listText, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(h.title, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             GamePanelModel.raLine(h)?.let {
-                Text(it, color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+                Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1)
             }
-            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(h.clockText, color = colors.listText, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
-            h.batteryPercent?.let { Text("$it%", color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1) }
+            Text(h.clockText, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1)
+            h.batteryPercent?.let { Text("$it%", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1) }
         }
     }
 }
@@ -195,7 +195,7 @@ internal fun GamePanelCompactHeader(h: GamePanelHeader) {
         Modifier.fillMaxWidth().padding(start = GP_GUTTER, end = GP_GUTTER, top = 10.dp, bottom = GP_COMPACT_BOTTOM),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(h.title, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(h.title, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         GamePanelStatus(h)
     }
 }
@@ -204,7 +204,7 @@ internal fun GamePanelCompactHeader(h: GamePanelHeader) {
 @Composable
 private fun GamePanelStatus(h: GamePanelHeader) {
     val status = listOfNotNull(h.clockText.takeIf { it.isNotEmpty() }, h.batteryPercent?.let { "$it%" }).joinToString("  ·  ")
-    if (status.isNotEmpty()) Text(status, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = GP_SMALL_SIZE, maxLines = 1)
+    if (status.isNotEmpty()) Text(status, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine, maxLines = 1)
 }
 
 /** How much header a panel [height] tall shows: the full one, one line, or none ([GP_ONE_LINE_BELOW], [GP_NO_HEADER_BELOW]). */
@@ -268,12 +268,12 @@ private fun SessionCard(session: GamePanelSession) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(Modifier.fillMaxWidth().padding(horizontal = GP_GUTTER), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(session.title, color = colors.listText, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(session.title, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         session.detail.forEach {
-            Text(it, color = colors.listText, fontFamily = font, fontSize = GP_LABEL_SIZE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(it, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(session.note, color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, modifier = Modifier.padding(top = 4.dp))
-        Text(session.hint, color = colors.listText, fontFamily = font, fontSize = GP_SMALL_SIZE, modifier = Modifier.padding(top = 6.dp))
+        Text(session.note, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, modifier = Modifier.padding(top = 4.dp))
+        Text(session.hint, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -287,7 +287,7 @@ private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text("Save states", Modifier.padding(horizontal = GP_GUTTER), color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+        NxSectionTitle("Save states", Modifier.padding(horizontal = GP_GUTTER))
         // Opens on the picked slot, one card before it in view.
         val list = rememberLazyListState(initialFirstVisibleItemIndex = ((slot ?: 1) - 2).coerceIn(0, (slots.size - 1).coerceAtLeast(0)))
         LazyRow(
@@ -538,12 +538,12 @@ private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (G
             Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(1) } else Modifier))
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
             Text(
                 c.labels.getOrNull(c.index) ?: GamePanelModel.quickFileLabel(c.current), Modifier.weight(1f), color = colors.listText,
                 fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
-            Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
+            Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
         }
     }
 }
@@ -568,7 +568,7 @@ private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
         "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD,
         ring = nxButtonRingStroke(colors),
         leading = {
-            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
             Spacer(Modifier.width(8.dp))
         },
         onClick = onBack,
@@ -588,7 +588,7 @@ private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
             value, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
+        Text("\u203A", color = colors.hint, fontFamily = font, fontSize = GP_ARROW_SIZE, maxLines = 1)
     }
 }
 
@@ -849,7 +849,7 @@ private val GP_TILE_RADIUS = 18.dp
 private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)
 private val GP_CELL_GAP = 10.dp      // between shortcut tiles
 private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
-private val GP_TITLE_SIZE = 17.sp
+private val GP_ARROW_SIZE = 17.sp
 private val GP_LABEL_SIZE = 15.sp
 private val GP_SMALL_SIZE = 13.sp
 private const val MUTED_PILL = "Muted"

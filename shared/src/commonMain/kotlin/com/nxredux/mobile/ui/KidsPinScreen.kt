@@ -40,6 +40,7 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxHighlight
+import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxPress
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
@@ -122,7 +123,7 @@ internal fun KidsPinScreen(
         val key = (if (beside) keyFor(maxHeight - 32.dp, maxWidth / 2) else stacked).coerceIn(40f, 76f).dp
         val head: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(kidsPinTitle(s.purpose), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+                Text(kidsPinTitle(s.purpose), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.headline(nxListLabelSize()))
                 Spacer(Modifier.height(20.dp))
                 Row(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     repeat(KIDS_PIN_LENGTH) { i ->

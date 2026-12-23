@@ -244,7 +244,7 @@ internal fun NxTouchRow(
     Column(
         Modifier.fillMaxWidth().padding(vertical = TOUCH_ROW_GAP)
             // The selected row's bounds, where the help note leaves it lit ([NxSettingInfoPopup]).
-            .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow(), NxTextSizes.settingDescription) } else Modifier)
+            .then(if (selected) Modifier.onGloballyPositioned { NxHelpAnchor.row = NxHelpRow(label, it.boundsInWindow()) } else Modifier)
             .clip(shape)
             .nxEditingPlate(colors, editing)
             .nxTapOrHold(onTap, onLongPress).padding(horizontal = NxOptionsInnerPad, vertical = TOUCH_ROW_AIR - TOUCH_ROW_GAP)
@@ -536,8 +536,8 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     NxKeepSelectedInView(list, cursor, choices.size, margin = 1)
     NxModalFrame(onScrimTap = onDismiss, cardPad = PaddingValues(vertical = 12.dp)) {
         Text(
-            title, color = colors.hint, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            title, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+            fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
         )
         val shown = minOf(choices.size, PICKER_ROWS)

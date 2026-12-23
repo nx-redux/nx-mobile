@@ -48,7 +48,6 @@ import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.StepScroll
 import com.nxredux.mobile.ui.nx.nxDialogBody
 import com.nxredux.mobile.ui.nx.nxModalSmall
-import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -56,6 +55,7 @@ import com.nxredux.mobile.ui.nx.nxStepScroll
 import com.nxredux.mobile.ui.nx.rememberStepScroll
 import kotlinx.coroutines.flow.Flow
 import com.nxredux.mobile.ui.nx.SlidePanelWordList
+import com.nxredux.mobile.ui.nx.nxListLabelSize
 
 private fun connectionLabel(link: NetplayLink?): String = when (link) {
     NetplayLink.USB -> NetplayText.USB_CABLE
@@ -163,7 +163,7 @@ private fun ColumnScope.NetplayDrawerBody(
                 ) {
                     Text(
                         page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                        fontSize = nxModalText() * 1.25f, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
