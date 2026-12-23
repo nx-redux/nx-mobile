@@ -1,5 +1,13 @@
 # TODO list
 
+## 3DS core: damaged save states, leaving and coming back (fix/3ds-ds-core-faults)
+
+A cut or damaged 3DS save state is refused ("Load failed") before it touches the running game; it used to crash it. Home
+and back in a 3DS session no longer holds the app up while the host does not answer (up to 1.5 s). Both run on the Nova,
+with the Fold as host, 2026-12-23.
+
+- [ ] Release notes: both fixes.
+
 ## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
 
 The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
