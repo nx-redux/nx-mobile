@@ -230,8 +230,8 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
 - mGBA: nx-redux `patches/mgba/003` (the `mgba_link_mode` option: gpSP's Wireless Adapter and Pokemon / Advance Wars
   cable protocols), built on `001` alone. It compiles `gba_wifi_link/` in through `-DNX_GWL_DIR`, the shared protocol
   library copied from nx-redux `workspace/all/cores/gba_wifi_link` with its host tests (`gmake test-gwl`, which check
-  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001`, `002` and `009`). Its `NOTICE.txt` is appended to the mGBA
-  licence file. The app asks `gwl_mode.c` (compiled into libretrodroid) which mode a ROM uses.
+  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001`, `002`, `007` and `009`). Its `NOTICE.txt` is appended
+  to the mGBA licence file. The app asks `gwl_mode.c` (compiled into libretrodroid) which mode a ROM uses.
 - mGBA: `patches/mgba/004-pair-cable.patch`, phone only (nx-redux never carries it), for Cable Link over Wi-Fi: pair
   mode runs two GBAs in one core, joined by mGBA's own in-process link cable (`src/gba/sio/lockstep.c`, which the
   patch adds to the libretro build), so two phones compute the same pair from the same two input streams. Off unless
