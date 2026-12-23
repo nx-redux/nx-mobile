@@ -2,12 +2,19 @@ package com.nxredux.mobile.ui.nx
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /** A modal button's and a segmented control's tap target. */
@@ -29,23 +36,40 @@ internal fun Modifier.nxPadRing(shown: Boolean, corner: Dp? = null): Modifier {
     return (if (shown) border(RingStroke, LocalNxColors.current.main, shape) else this).padding(NxPadRingRoom)
 }
 
+/** Between two of a modal's buttons: the rings' own room makes most of the gap. */
+private val ActionGap = 2.dp
+
 /** The pad's ring is drawn only where there is a pad to move it with. */
 @Composable
 internal fun nxPadRings(): Boolean = LocalFooterMode.current == FooterMode.HINTS
 
 /**
  * A modal's actions side by side on its panel, under the card: the first is the main one, the rest beside it. [focus]:
- * the one the pad is on (none: -1).
+ * the one the pad is on (none: -1). They are one width; when that would cut a word, each is as wide as
+ * its word asks and the longest takes the rest.
  */
 @Composable
 internal fun NxModalActionRow(labels: List<String>, focus: Int, onPress: (Int) -> Unit) {
     val rings = nxPadRings()
-    // The rings' own room makes most of the gap between two buttons.
-    Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        labels.forEachIndexed { i, label ->
-            NxPillButton(
-                label, if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, Modifier.weight(1f), padRing = rings && i == focus,
-            ) { onPress(i) }
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.button)
+    val density = LocalDensity.current
+    val needs = remember(labels, style, density) {
+        // 1 dp over: each of these is rounded to a pixel on its own as it is drawn.
+        val around = NxPadRingRoom * 2 + NxPillButtonPad.calculateLeftPadding(LayoutDirection.Ltr) * 2 + 1.dp
+        labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp() } + around }
+    }
+    BoxWithConstraints(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)) {
+        val even = (maxWidth - ActionGap * (labels.size - 1)) / labels.size
+        val fits = needs.all { it <= even }
+        val longest = needs.indexOf(needs.maxOrNull())
+        Row(horizontalArrangement = Arrangement.spacedBy(ActionGap)) {
+            labels.forEachIndexed { i, label ->
+                NxPillButton(
+                    label, if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, if (fits || i == longest) Modifier.weight(1f) else Modifier,
+                    padRing = rings && i == focus,
+                ) { onPress(i) }
+            }
         }
     }
 }

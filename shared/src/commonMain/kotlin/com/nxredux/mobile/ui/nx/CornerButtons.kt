@@ -8,7 +8,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
@@ -34,7 +35,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.pad_mic
 import com.nxredux.mobile.shortcuts.TouchSlot
@@ -62,6 +62,7 @@ fun cornerShortcuts(shortcuts: Map<TouchSlot, TouchShortcut>, padDrawn: Boolean)
  * buttons take touches.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun CornerButtons(
     mic: PadMic?, shortcuts: List<Pair<TouchSlot, TouchShortcut>>, onShortcut: (TouchSlot, Boolean) -> Unit,
     modifier: Modifier = Modifier, panel: (() -> Unit)? = null,
@@ -73,7 +74,11 @@ fun CornerButtons(
             }
         }
         if (shortcuts.isNotEmpty() || panel != null) {
-            Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(CORNER_GAP)) {
+            // Pills that do not fit beside each other (an upright phone) take another line, rather than a word being cut.
+            FlowRow(
+                Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(CORNER_GAP, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(CORNER_GAP),
+            ) {
                 shortcuts.forEach { (slot, s) ->
                     CornerPill(touchShortcutLabel(s.action), s.on) { down, _ -> onShortcut(slot, down) }
                 }
@@ -89,7 +94,7 @@ private fun CornerPill(label: String, on: Boolean, modifier: Modifier = Modifier
     CornerButton(on, RoundedCornerShape(50), modifier.height(CORNER_BUTTON_HEIGHT).widthIn(min = CORNER_BUTTON_HEIGHT), onPress) {
         Text(
             label, color = cornerInk(on), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = SHORTCUT_TEXT_SIZE.pinned(), maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp),
+            fontSize = NxTextSizes.button.pinned(), maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }
@@ -138,7 +143,6 @@ private val CORNER_MARGIN = 16.dp
 private val CORNER_GAP = 10.dp
 private val CORNER_BUTTON_HEIGHT = 52.dp
 private val MIC_ICON_SIZE = 26.dp
-private val SHORTCUT_TEXT_SIZE = 15.sp
 private val CORNER_OFF_FILL = Color.Black.copy(alpha = 0.45f)   // role: see-through over the game, as the skin buttons
 private val CORNER_ON_FILL = Color.White.copy(alpha = 0.9f)     // role: lit while on (the mic listens, a toggle runs)
 private val CORNER_RING = Color.White.copy(alpha = 0.5f)        // role: the button's edge over any picture

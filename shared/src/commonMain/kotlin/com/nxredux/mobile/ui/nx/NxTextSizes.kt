@@ -11,8 +11,8 @@ import androidx.compose.ui.unit.sp
  * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
- * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, the modal and
- *   dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
+ * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, the
+ *   modal and dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
  * A size owned by a component is defined with that component:
  * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
  *
- * The pill button and the hint bar own none: they draw [modalButton] and [hint]. Not every size is here yet: the ones
+ * The pill button and the hint bar own none: they draw [button] and [hint]. Not every size is here yet: the ones
  * still written at a site are to move here, a role at a time.
  */
 object NxTextSizes {
@@ -75,8 +75,6 @@ object NxTextSizes {
     val modalText: TextUnit = 16.sp
     /** A modal's small text: its caption, a field's label, its key hints. */
     val modalSmall: TextUnit = 12.sp
-    /** A modal's pill button. */
-    val modalButton: TextUnit = 14.sp
     /** A dialog's message. */
     val dialogBody: TextUnit = 15.sp
     /** The in-game menu's message page and its line height. */
@@ -104,6 +102,18 @@ object NxTextSizes {
 
     /** The in-game notices (toasts, the progress pill). */
     val notice: TextUnit = 15.sp
+
+    // --- Buttons ---
+
+    /** The word on a button: every pill button wherever it stands, a touch shortcut's. */
+    val button: TextUnit = 16.sp
+    /**
+     * The word on a button of fixed, narrow room: the PIN pad's keys, the button layout editor's four in a row, a
+     * choice's in a modal's segmented control.
+     */
+    val buttonCompact: TextUnit = 14.sp
+    /** The word on a button that is its screen's one thing to press: the welcome page's, the Bottom screen step's. */
+    val buttonLarge: TextUnit = 20.sp
 
     // --- The selection's name ---
     //
@@ -214,9 +224,6 @@ internal fun nxModalText(): TextUnit = NxTextSizes.modalText
 
 @androidx.compose.runtime.Composable
 internal fun nxModalSmall(): TextUnit = NxTextSizes.modalSmall
-
-@androidx.compose.runtime.Composable
-internal fun nxModalButton(): TextUnit = NxTextSizes.modalButton
 
 @androidx.compose.runtime.Composable
 internal fun nxDialogBody(): TextUnit = NxTextSizes.dialogBody

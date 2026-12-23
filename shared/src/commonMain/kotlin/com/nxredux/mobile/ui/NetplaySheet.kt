@@ -40,13 +40,13 @@ import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxRow
 import com.nxredux.mobile.ui.nx.NxSegments
 import com.nxredux.mobile.ui.nx.NxSegmentsLook
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
 import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
 import com.nxredux.mobile.ui.nx.SlidePanel
 import com.nxredux.mobile.ui.nx.SlidePanelHeader
 import com.nxredux.mobile.ui.nx.StepScroll
 import com.nxredux.mobile.ui.nx.nxDialogBody
-import com.nxredux.mobile.ui.nx.nxModalButton
 import com.nxredux.mobile.ui.nx.nxModalSmall
 import com.nxredux.mobile.ui.nx.nxModalText
 import com.nxredux.mobile.ui.nx.nxPadRing
@@ -243,7 +243,7 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
     val colors = LocalNxColors.current
     Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall())
     Spacer(Modifier.height(4.dp))
-    NxSegments(labels, picked, nxModalButton(), id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
+    NxSegments(labels, picked, NxTextSizes.buttonCompact, id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
 }
 
 /** A line about the pick above it, in its own faint box. */
