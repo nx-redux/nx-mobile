@@ -9,9 +9,12 @@ object PlayerName {
     const val MAX = 10
     const val FALLBACK = "Player"
 
-    /** [text] as a console takes it: one line, no control characters, trimmed, at most [MAX] characters. */
+    /**
+     * [text] as a console takes it: one line, no control characters, trimmed, at most [MAX] characters. No emoji either:
+     * the consoles' names hold 16-bit characters, and a cut could leave half of one.
+     */
     fun clean(text: String?): String =
-        text.orEmpty().filterNot { it.isISOControl() }.trim().take(MAX).trim()
+        text.orEmpty().filterNot { it.isISOControl() || it.isSurrogate() }.trim().take(MAX).trim()
 
     /** The name in use: the [saved] one, else the [device]'s, else [FALLBACK]. */
     fun resolve(saved: String?, device: String?): String =

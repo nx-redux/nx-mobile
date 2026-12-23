@@ -23,4 +23,10 @@ class PlayerNameTest {
         assertEquals("AB", PlayerName.clean(" A\nB\t "))
         assertEquals("1234567890", PlayerName.clean("12345678901234"))
     }
+
+    @Test fun an_emoji_is_dropped_whole() {
+        assertEquals("Syu", PlayerName.clean("Syu \uD83C\uDFAE"))
+        assertEquals("123456789A", PlayerName.clean("123456789\uD83C\uDFAEA"))   // the pair sits across the tenth character
+        assertEquals("Player", PlayerName.resolve("\uD83C\uDFAE", null))
+    }
 }

@@ -1,5 +1,16 @@
 # TODO list
 
+## Small core faults (fix/small-core-faults): checks owed
+
+Rare faults in our core patches: a DS Download Play host with tiny packets no longer hangs the console, a received DS
+game's radio off reaches the room, a Pokémon Mini game left right after a resume keeps its state, a GameCube / Wii match
+that fails to start or closes ends cleanly, a cheat typed with extra spaces can be switched off again, no half emoji in a
+player name. Host tests for the DS download, the Pokémon Mini state, the cheat text and the name; the rest by reading.
+
+- [ ] Two devices, DS Download Play: receive a game, play a round, leave it.
+- [ ] Two devices, a GameCube or Wii match: starts, runs as fast as before, and leaving it does not hang.
+- [ ] Release note: the Pokémon Mini state.
+
 ## 3DS core: damaged save states, leaving and coming back (fix/3ds-ds-core-faults)
 
 A cut or damaged 3DS save state is refused ("Load failed") before it touches the running game; it used to crash it. Home

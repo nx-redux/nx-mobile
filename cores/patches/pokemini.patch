@@ -5,10 +5,10 @@
 # source/PokeMini.c part (the state loader matched the audio chunk under "LCD-" instead of "AUD-") is upstream since
 # 2025-03-28 and was dropped with the 132111b7 bump. git apply ignores this preamble.
 diff --git a/libretro/libretro.c b/libretro/libretro.c
-index 1f8b3c2..aec607d 100644
+index 1f8b3c2..747da8b 100644
 --- a/libretro/libretro.c
 +++ b/libretro/libretro.c
-@@ -1007,6 +1007,45 @@ void retro_init (void)
+@@ -1007,6 +1007,46 @@ void retro_init (void)
  
  ///////////////////////////////////////////////////////////
  
@@ -34,6 +34,7 @@ index 1f8b3c2..aec607d 100644
 +	if (log_cb) log_cb(RETRO_LOG_INFO, "Deferred save state load.\n");
 +
 +	deferred_data = malloc(size);
++	if (!deferred_data) return;
 +	memcpy(deferred_data, data, size);
 +	deferred_size = size;
 +}
@@ -54,16 +55,17 @@ index 1f8b3c2..aec607d 100644
  void retro_deinit(void)
  {
  	DeactivateControllerRumble();
-@@ -1029,6 +1068,8 @@ void retro_deinit(void)
+@@ -1029,6 +1069,9 @@ void retro_deinit(void)
  	turbo_counter     = 0;
  
  	update_av_info = false;
-+	
++
 +	free_deferred_data();
++	frames = 0;
  }
  
  ///////////////////////////////////////////////////////////
-@@ -1045,6 +1086,8 @@ void retro_reset (void)
+@@ -1045,6 +1088,8 @@ void retro_reset (void)
  
  void retro_run (void)
  {
@@ -72,13 +74,26 @@ index 1f8b3c2..aec607d 100644
  	size_t audio_samples_per_frame;
  	
  	// Check for core options updates
-@@ -1223,6 +1266,11 @@ bool retro_serialize(void *data, size_t size)
+@@ -1210,6 +1255,12 @@ size_t retro_serialize_size(void)
+ 
+ bool retro_serialize(void *data, size_t size)
+ {
++	// A save before the deferred load lands (the game left right after a resume) is that state, not the fresh boot.
++	if (deferred_size && size >= deferred_size) {
++		memcpy(data, deferred_data, deferred_size);
++		return true;
++	}
++
+ 	if (PokeMini_SaveSSStream((uint8_t*)data, size)) {
+ 		if (log_cb) log_cb(RETRO_LOG_INFO, "State saved successfully.\n");
+ 	} else {
+@@ -1223,6 +1274,11 @@ bool retro_serialize(void *data, size_t size)
  
  bool retro_unserialize(const void *data, size_t size)
  {
 +	if (frames<defer_frames) {
 +		defer_unserialize(data,size);
-+		return true;
++		return deferred_size != 0;
 +	}
 +
  	if (PokeMini_LoadSSStream((uint8_t*)data, size)) {

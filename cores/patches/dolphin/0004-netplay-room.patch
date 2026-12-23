@@ -314,7 +314,7 @@ new file mode 100644
 index 0000000..b28323f
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/NetPlayRoom.cpp
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,457 @@
 +#include "DolphinLibretro/NetPlayRoom.h"
 +
 +#include <algorithm>
@@ -715,8 +715,8 @@ index 0000000..b28323f
 +
 +  if (s_boot_session)
 +  {
-+    s_booted = true;
-+    if (!Libretro::BootNetPlayGame(s_paths, std::move(s_boot_session)))
++    s_booted = Libretro::BootNetPlayGame(s_paths, std::move(s_boot_session));
++    if (!s_booted)
 +      End();
 +    return;
 +  }
@@ -745,10 +745,13 @@ index 0000000..b28323f
 +  s_leaving = true;
 +  if (s_joiner.joinable())
 +    s_joiner.join();
++  // Destroyed outside the lock: the client waits for its thread, which may be waiting for the lock (SetHostWiiSyncData).
++  std::unique_ptr<NetPlay::NetPlayClient> client;
 +  {
 +    std::lock_guard lk(s_client_lock);
-+    s_client.reset();
++    client = std::move(s_client);
 +  }
++  client.reset();
 +  s_server.reset();
 +  s_ui.reset();
 +  s_game.reset();

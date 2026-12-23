@@ -31,6 +31,12 @@ class DolphinCheatsTest {
         assertEquals(listOf("ar:0011 2233", "4455 6677"), set.entries.map { it.code })
     }
 
+    @Test fun a_players_code_has_one_space_between_its_words() {
+        val set = DolphinCheats.combine(builtIn, player(entry("[AR] Lives", " 00112233   44556677+8899AABB  CCDDEEFF"), entry("Same", "AAAA0000  BBBB1111")))
+        assertEquals("ar:00112233 44556677+8899AABB CCDDEEFF", set.entries.last().code)
+        assertEquals(3, set.entries.size)   // "Same" is a built-in code
+    }
+
     @Test fun ram_patches_with_no_code_are_all_kept() {
         val a = CheatEntry("A", "", "A", false, mem = MemoryPatch(address = 0x10, value = 1))
         val b = CheatEntry("B", "", "B", false, mem = MemoryPatch(address = 0x20, value = 2))

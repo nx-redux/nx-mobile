@@ -13,6 +13,7 @@ object DolphinCheats {
 
     private const val AR_DESC = "[AR]"
     private const val AR_PREFIX = "ar:"
+    private val SPACES = Regex(" +")
 
     /** Dolphin names the file after the game file it loaded: the ROM-cache copy, so [romFileName] without its extension. */
     fun builtInFile(filesDir: String, romFileName: String): String =
@@ -24,7 +25,9 @@ object DolphinCheats {
             CheatEntry(it.desc, it.code, "$BUILT_IN ${it.desc}", enabled = false)
         }
         val own = player.entries.map {
-            if (it.desc.startsWith(AR_DESC) && !it.code.startsWith(AR_PREFIX)) it.copy(code = AR_PREFIX + it.code) else it
+            // One space between the words, as Dolphin lists its codes: it finds a code again, to switch it off, by its text.
+            val code = it.code.trim().replace(SPACES, " ")
+            it.copy(code = if (it.desc.startsWith(AR_DESC) && !code.startsWith(AR_PREFIX)) AR_PREFIX + code else code)
         }
         val seen = HashSet<Pair<String, MemoryPatch?>>()   // RAM patches all have code "": their fields tell them apart
         return player.copy(entries = (builtIn + own).filter { seen.add(it.code to it.mem) })
