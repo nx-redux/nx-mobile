@@ -123,7 +123,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.SECONDARY_ACCENT -> quiet(
         "Switches that are on, and the bar behind a selected value",
         "The second colour: a switch that is on, and the bar behind a selected setting's value. Auto uses a darker " +
-            "shade of the Accent (with the White accent, Teal).",
+            "shade of the Accent (with the White accent, Graphite).",
     )
     SettingsKind.UNSELECTED_ART -> quiet(
         "How the games you are not on look",
