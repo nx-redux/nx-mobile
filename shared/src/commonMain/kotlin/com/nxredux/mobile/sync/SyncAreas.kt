@@ -2,16 +2,19 @@ package com.nxredux.mobile.sync
 
 /**
  * What Device Sync carries in `.userdata/shared`: save states (`<TAG>-<core>/`) and slot pictures/markers
- * (`.minui/<TAG>/`), by the handheld's own rule list, copied verbatim and in order, since rsync takes the first rule
- * that matches. `Saves/` travels whole, minus macOS metadata and interrupted writes' temp files ([SAVES_EXCLUDES]) and
- * the emulators' files that belong to one device ([SAVES_PER_DEVICE]). Export/Import use the same rule
- * ([com.nxredux.mobile.storage.SaveArchive.areaOf]) but keep the per-device files: an export backs up the whole device.
+ * (`.minui/<TAG>/`), by the handheld's own rule list in its order, since rsync takes the first rule that matches, plus
+ * this app's temp files (`*.tmp`, `*.part`). `Saves/` travels whole, minus macOS metadata and interrupted writes' temp
+ * files ([SAVES_EXCLUDES]) and the emulators' files that belong to one device ([SAVES_PER_DEVICE]). Export/Import use the
+ * same rule ([com.nxredux.mobile.storage.SaveArchive.areaOf]) but keep the per-device files: an export backs up the
+ * whole device.
  */
 object SyncAreas {
     /** The `.userdata/shared` filter rules, `+ `/`- ` prefixed, first match wins (see the object's KDoc). */
     val SHARED_RULES: List<String> = listOf(
         "- ._*",
         "- .DS_Store",
+        "- *.tmp",
+        "- *.part",
         "- /music-player/",
         "- /media-player/",
         "- /PORTS-portmaster/",
