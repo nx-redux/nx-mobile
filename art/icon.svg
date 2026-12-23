@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="120" fill="#1F1F1F"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="13.6" stroke-linejoin="round" stroke-linecap="round">
-    <!-- left outline: outer bar, top-left diagonal to the right inner bar, back down to the bottom-left -->
-    <path d="M110.3 115.7 H147.7 L356.8 328.2 V183.8 L147.7 396.3 H110.3 Z"/>
-    <!-- right outline (mirror) -->
-    <path d="M401.7 115.7 H364.3 L155.2 328.2 V183.8 L364.3 396.3 H401.7 Z"/>
-  </g>
+  <!-- Teras handheld mark (Console 2): screen above, D-pad & buttons below, negative-space T -->
+  <path d="M150,118 H362 A28,28 0 0,1 390,146 V196 A28,28 0 0,1 362,224 H150 A28,28 0 0,1 122,196 V146 A28,28 0 0,1 150,118 Z" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linejoin="round"/>
+  <path d="M132,270 H214 A20,20 0 0,1 234,290 V384 A20,20 0 0,1 214,404 H168 A56,56 0 0,1 112,348 V290 A20,20 0 0,1 132,270 Z M167,301 V326 H142 V344 H167 V369 H185 V344 H210 V326 H185 V301 Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M298,270 H380 A20,20 0 0,1 400,290 V348 A56,56 0 0,1 344,404 H298 A20,20 0 0,1 278,384 V290 A20,20 0 0,1 298,270 Z M368,319 A14,14 0 1,0 340,319 A14,14 0 1,0 368,319 Z M336,351 A14,14 0 1,0 308,351 A14,14 0 1,0 336,351 Z" fill="#FFFFFF" fill-rule="evenodd"/>
 </svg>

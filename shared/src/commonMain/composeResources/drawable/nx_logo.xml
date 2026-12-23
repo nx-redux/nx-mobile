@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The NX mark from the launcher icon (androidApp drawable/ic_launcher_monochrome), cropped to the mark: x - 30, y - 31. -->
+<!-- Teras mark from art/icon.svg, cropped to the 48x46 mark viewport (scale 0.15, centered at 24, 23). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="46dp"
     android:viewportWidth="48"
     android:viewportHeight="46">
     <path
-        android:pathData="M2.145,1.955 H7.755 L39.12,33.83 V12.17 L7.755,44.045 H2.145 Z"
+        android:pathData="M8.1,2.3 H39.9 A4.2,4.2 0 0,1 44.1,6.5 V14 A4.2,4.2 0 0,1 39.9,18.2 H8.1 A4.2,4.2 0 0,1 3.9,14 V6.5 A4.2,4.2 0 0,1 8.1,2.3 Z"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.04"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round" />
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
     <path
-        android:pathData="M45.855,1.955 H40.245 L8.88,33.83 V12.17 L40.245,44.045 H45.855 Z"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.04"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round" />
+        android:pathData="M5.4,25.1 H17.7 A3,3 0 0,1 20.7,28.1 V42.2 A3,3 0 0,1 17.7,45.2 H10.8 A8.4,8.4 0 0,1 2.4,36.8 V28.1 A3,3 0 0,1 5.4,25.1 Z M10.65,29.75 V33.5 H6.9 V36.2 H10.65 V39.95 H13.35 V36.2 H17.1 V33.5 H13.35 V29.75 Z"
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M30.3,25.1 H42.6 A3,3 0 0,1 45.6,28.1 V36.8 A8.4,8.4 0 0,1 37.2,45.2 H30.3 A3,3 0 0,1 27.3,42.2 V28.1 A3,3 0 0,1 30.3,25.1 Z M40.8,32.45 A2.1,2.1 0 1,0 36.6,32.45 A2.1,2.1 0 1,0 40.8,32.45 Z M36,37.25 A2.1,2.1 0 1,0 31.8,37.25 A2.1,2.1 0 1,0 36,37.25 Z"
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd" />
 </vector>
