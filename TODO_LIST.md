@@ -1,5 +1,13 @@
 # TODO list
 
+## 3DS core: damaged save states, leaving and coming back (fix/3ds-ds-core-faults)
+
+A cut or damaged 3DS save state is refused ("Load failed") before it touches the running game; it used to crash it. Home
+and back in a 3DS session no longer holds the app up while the host does not answer (up to 1.5 s). Both run on the Nova,
+with the Fold as host, 2026-12-23.
+
+- [ ] Release notes: both fixes.
+
 ## Link core fixes (fix/core-link-fixes): checks owed
 
 nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests only.

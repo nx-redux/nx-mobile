@@ -2,13 +2,14 @@
 # LICENSES/azahar.txt); this patch is distributed under the same licence.
 Save states compressed as they are serialized and decompressed as they are read: the whole state never sits in memory
 uncompressed (nor copied), which a 2 GB device cannot spare beside the running game. The save serializes twice, first
-to count the bytes, so the ZSTD frame records its size and the file is the same as before.
+to count the bytes, so the ZSTD frame records its size and the file is the same as before. The load decompresses twice,
+first keeping nothing: a cut or damaged state is refused before any of it replaces the running game.
 
 diff --git a/src/common/zstd_compression.cpp b/src/common/zstd_compression.cpp
 index 24ff0aedf..42254939c 100644
 --- a/src/common/zstd_compression.cpp
 +++ b/src/common/zstd_compression.cpp
-@@ -24,6 +24,154 @@
+@@ -24,6 +24,179 @@
  #include "common/zstd_compression.h"
  
  namespace Common::Compression {
@@ -125,6 +126,28 @@ index 24ff0aedf..42254939c 100644
 +    bool done = false;
 +};
 +
++/** Whether [compressed] is a whole ZSTD frame: it decompresses, without an error, to its end. */
++bool IsWholeFrame(std::span<const u8> compressed) {
++    const std::unique_ptr<ZSTD_DCtx, decltype(&ZSTD_freeDCtx)> ctx{ZSTD_createDCtx(), ZSTD_freeDCtx};
++    std::vector<char> scratch(ZSTD_DStreamOutSize());
++    ZSTD_inBuffer in{compressed.data(), compressed.size(), 0};
++    while (true) {
++        ZSTD_outBuffer o{scratch.data(), scratch.size(), 0};
++        const std::size_t left = ZSTD_decompressStream(ctx.get(), &o, &in);
++        if (ZSTD_isError(left)) {
++            LOG_ERROR(Common, "Damaged ZSTD stream: {}", ZSTD_getErrorName(left));
++            return false;
++        }
++        if (left == 0)
++            return true;
++        // A full scratch buffer may hold more back; room left in it means the input ran out.
++        if (in.pos == in.size && o.pos < o.size) {
++            LOG_ERROR(Common, "ZSTD stream cut short");
++            return false;
++        }
++    }
++}
++
 +} // namespace
 +
 +std::vector<u8> CompressStreamZSTD(const std::function<void(std::ostream&)>& write,
@@ -154,6 +177,9 @@ index 24ff0aedf..42254939c 100644
 +
 +bool DecompressStreamZSTD(std::span<const u8> compressed,
 +                          const std::function<void(std::istream&)>& read) {
++    // [read] may act on what it is given as it goes, so nothing of a broken frame reaches it.
++    if (!IsWholeFrame(compressed))
++        return false;
 +    DecompressBuf buf{compressed};
 +    std::istream stream{&buf};
 +    read(stream);
@@ -176,7 +202,7 @@ index 606bb5ff2..e5274a63e 100644
  #include <span>
  #include <unordered_map>
  #include <vector>
-@@ -57,6 +59,21 @@ namespace Common::Compression {
+@@ -57,6 +59,24 @@ namespace Common::Compression {
   */
  [[nodiscard]] std::vector<u8> DecompressDataZSTD(std::span<const u8> compressed);
  
@@ -191,7 +217,10 @@ index 606bb5ff2..e5274a63e 100644
 +/** CompressStreamZSTD at ZSTD's default level, as CompressDataZSTDDefault. */
 +[[nodiscard]] std::vector<u8> CompressStreamZSTDDefault(const std::function<void(std::ostream&)>& write);
 +
-+/** Hands [read] a stream of [compressed]'s data, decompressed as it is read; false when the frame is broken. */
++/**
++ * Hands [read] a stream of [compressed]'s data, decompressed as it is read. False when the frame is cut short or
++ * damaged, before [read] runs.
++ */
 +bool DecompressStreamZSTD(std::span<const u8> compressed,
 +                          const std::function<void(std::istream&)>& read);
 +

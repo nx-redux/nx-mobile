@@ -1384,7 +1384,7 @@ new file mode 100644
 index 000000000..4a9e972c0
 --- /dev/null
 +++ b/src/citra_libretro/room_link.cpp
-@@ -0,0 +1,883 @@
+@@ -0,0 +1,890 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -1394,6 +1394,7 @@ index 000000000..4a9e972c0
 +#include <chrono>
 +#include <cstring>
 +#include <deque>
++#include <functional>
 +#include <memory>
 +#include <mutex>
 +#include <optional>
@@ -1491,7 +1492,7 @@ index 000000000..4a9e972c0
 +// it on a network: one at a time, so the later of the two decides.
 +std::atomic<int> room_socket{-1};
 +std::mutex room_socket_mutex;
-+// A session's leave, which waits on the network: off the caller's thread.
++// A session's leave and rejoin, one after the other (AfterLeaver).
 +std::thread leaver;
 +
 +/// The cable's network is a /30: its two phones and its broadcast address.
@@ -1998,6 +1999,16 @@ index 000000000..4a9e972c0
 +    return NX_3DS_LINK_SEEKING;
 +}
 +
++/// Runs [step] after the ones before it, on its own thread: stopping the worker and leaving a room
++/// both wait on the network, and the caller is the frontend's main thread. Under control_mutex.
++void AfterLeaver(std::function<void()> step) {
++    leaver = std::thread([before = std::move(leaver), step = std::move(step)]() mutable {
++        if (before.joinable())
++            before.join();
++        step();
++    });
++}
++
 +void LeaveNow() {
 +    std::scoped_lock control(control_mutex);
 +    const Mode now = mode;
@@ -2007,12 +2018,8 @@ index 000000000..4a9e972c0
 +    // Automatic: the worker holds the member and the room, and leaves on its next turn.
 +    if (now != Mode::Session)
 +        return;
-+    // Ending a knock and leaving both wait on the network, and the caller is the frontend's main
-+    // thread. The session's room stays open: its host comes back to it, and the others keep each
-+    // other.
-+    if (leaver.joinable())
-+        leaver.join();
-+    leaver = std::thread([] {
++    // The session's room stays open: its host comes back to it, and the others keep each other.
++    AfterLeaver([] {
 +        StopWorker();
 +        if (auto member = Network::GetRoomMember().lock(); member && InRoom(*member))
 +            member->Leave();
@@ -2034,11 +2041,11 @@ index 000000000..4a9e972c0
 +    if (mode != Mode::Session || !parked.exchange(false))
 +        return;
 +    LOG_INFO(Frontend, "3DS link: back to the session's room");
-+    refused = false;
-+    if (leaver.joinable())
-+        leaver.join();
-+    StopWorker();
-+    worker = std::thread(JoinLoop, session_ip, room_port);
++    AfterLeaver([ip = session_ip, port = room_port] {
++        StopWorker();
++        refused = false;
++        worker = std::thread(JoinLoop, ip, port);
++    });
 +}
 +
 +void SetCable(int state, const char* broadcast) {
