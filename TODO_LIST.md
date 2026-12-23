@@ -1,5 +1,21 @@
 # TODO list
 
+## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
+
+The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
+notices and the warning box 15, a page's lines 16. Seen on a phone and a 3.3" emulator, on a test page only.
+
+- [ ] A game's menu (hold or X) on a narrow upright phone and on the 3.3" screen: the drawer (up to 90% of the
+      page) leaves enough of the list to tap; its rows whole ("Remove from Android games" ends in "…" at 360 dp until
+      selected), the last row reachable.
+- [ ] Two screens: the game panel's Players, Cheats, Patches and Achievements tabs on the bottom screen.
+- [ ] Kids Mode, unlocking on a phone held sideways, at the default and the largest font size: one row of four chips,
+      then two rows of two.
+- [ ] Menu: a short message at the top (pin a game, for example) reads well at 15 sp and fits a narrow phone.
+- [ ] Widgets, Edit: the ✕ and + sit centred on their discs.
+- [ ] Button layout editor, a phone upright: "Size N% · drag the corner" whole at 13 sp.
+- [ ] Kids Mode: the clock and the tiles; a wrong PIN's line.
+
 ## Titles: text roles, a brighter section title (chore/ui-text-titles): checks owed
 
 A panel's or pop-up's title is 16 sp, the grey line under it 13, a group's title the small capitals of Settings, now in

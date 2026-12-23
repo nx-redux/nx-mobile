@@ -20,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.nx.LocalNxColors
@@ -54,7 +53,7 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
             }
             screen.details.getOrNull(1)?.let {
                 Spacer(Modifier.height(2.dp))
-                Text(it, color = colors.hint, fontFamily = font, fontSize = 16.sp, textAlign = TextAlign.Center)
+                Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.pageText, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(12.dp))
             screen.rows.firstOrNull()?.let { row ->

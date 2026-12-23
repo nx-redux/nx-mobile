@@ -39,7 +39,6 @@ import com.nxredux.mobile.ui.nx.NxSettingsPage
 import com.nxredux.mobile.ui.nx.hasMoreInfo
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.nxListLabel
 
 /**
  * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from
@@ -155,7 +154,7 @@ private const val MORE_ICON = "more"
  */
 @Composable
 internal fun SettingsDetailLines(lines: List<String>, separator: String = " ", onMore: (() -> Unit)? = null) {
-    val body = NxTextSizes.secondary(nxListLabel())
+    val body = NxTextSizes.pageText
     val text = buildAnnotatedString {
         lines.forEachIndexed { i, line ->
             if (i > 0) append(separator)

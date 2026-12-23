@@ -132,7 +132,7 @@ internal fun KidsPinScreen(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(status ?: " ", color = if (status != null) colors.warning else colors.hint, fontFamily = font, fontSize = 15.sp)
+                Text(status ?: " ", color = if (status != null) colors.warning else colors.hint, fontFamily = font, fontSize = NxTextSizes.notice)
             }
         }
         val pad: @Composable () -> Unit = { PinPad(selectedIndex, key, gap, onKey) }

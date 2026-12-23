@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.kids.LocalNow
 import com.nxredux.mobile.kids.nextOpenLabel
@@ -60,6 +59,7 @@ import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.gridStep
+import com.nxredux.mobile.ui.nx.nxListLabelSize
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
 import com.nxredux.mobile.ui.nx.rememberAppIcon
@@ -120,7 +120,7 @@ internal fun KidsHomeScreen(
         // The same room above and below (the clock and the lock sit in the top one), so the tiles centre on the screen.
         KidsTileGrid(tiles, selectedIndex, { onOpen(tiles[it].id) }, onColumns, Modifier.fillMaxSize().padding(vertical = 64.dp), below = next)
         Text(
-            clock, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
+            clock, color = colors.main, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.headline(nxListLabelSize()),
             modifier = Modifier.align(Alignment.TopStart).padding(start = inset.start, top = 16.dp),
         )
         KidsLockButton(lit = selectedIndex >= tiles.size, onLock, Modifier.align(Alignment.TopEnd).padding(end = inset.end, top = 12.dp))
@@ -152,7 +152,7 @@ internal fun KidsTileGrid(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             val line: @Composable (Modifier) -> Unit = { m ->
-                Text(below.orEmpty(), color = colors.hint, fontFamily = font, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = m)
+                Text(below.orEmpty(), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.pageText, textAlign = TextAlign.Center, modifier = m)
             }
             if (below != null) {
                 line(Modifier.alpha(0f))   // role: an unseen spacer the size of the line below

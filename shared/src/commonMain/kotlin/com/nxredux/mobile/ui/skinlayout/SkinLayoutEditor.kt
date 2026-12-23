@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.skin.SkinTweak
 import com.nxredux.mobile.skin.bare
@@ -243,7 +242,7 @@ private fun EditorToolbar(title: String, state: SkinEditorState, editor: Rect, o
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 28.dp, height = 4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)))
         Text(
             if (sel == null) title else "Size ${(state.scaleOf(sel) * 100).roundToInt()}% · drag the corner",
-            color = colors.hint, fontFamily = font, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolbarButton("Reset group", enabled = sel != null, onClick = state::resetGroup)

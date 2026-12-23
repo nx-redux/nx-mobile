@@ -355,7 +355,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   page and adjust strip, the game panel's Settings tab, the Layout panel): its name 16 sp ([NxTextSizes.settingName]);
   its value 13 ([NxTextSizes.settingValue]), whatever draws it (the text, a picker's, a stepper's, a choice's word in a
   segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]);
-  the lines under a page's title are the page's, at the secondary size ([NxTextSizes.secondary]). In the
+  the lines under a page's title are the page's, 16 sp ([NxTextSizes.pageText]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - A card's and a tile's words are text roles by what they are ([NxTextSizes], "Cards and tiles"), the same on every
   layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game, a collection, the tablet
@@ -385,6 +385,15 @@ Every Home layout and the Games tab share one frame, top to bottom:
   group: the section title.
 - Over a picker's choices and a help note's text, the row's name is a label, not a title: 12 sp in the ink, so what it
   names is read first ([NxTextSizes.modalSmall]).
+- The lines on a page under its big title, or alone on it, are 16 sp ([NxTextSizes.pageText]: a tool's description, a setup
+  step's lines, the welcome's line, when Kids Mode's games open).
+- A list of bare words, the selected one in the accent, is 22 sp ([NxTextSizes.wordList]: the in-game menu, a drawer's
+  list), 26 where the words are the page ([NxTextSizes.wordListLarge]: Settings' sections).
+- A row of the game panel (a player, a cheat, a patch, an achievement) has a setting's sizes: its name 16, the line under
+  it and its value 13.
+- A short message that appears, and a standing warning, are 15 sp ([NxTextSizes.notice]: the in-game notices, the menu's
+  message, the warning box, the Kids Mode bar, a wrong PIN). A mark on a disc is a share of the disc
+  ([NxTextSizes.badge]).
 - The welcome page's parts sit close, as one group: the mark, 12, the name, 2, the line, 12, the button.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".

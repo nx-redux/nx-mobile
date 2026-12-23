@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,15 +47,15 @@ import com.nxredux.mobile.ui.panelShoulders
 /** The panel's base share of the page's width: 60% of a portrait screen (the list shows beside it), under half a landscape one. */
 private const val PANEL_SHARE_PORTRAIT = 0.6f
 private const val PANEL_SHARE_LANDSCAPE = 0.45f
-/** Room for a tab row's two words, a count and the shoulder glyphs after them. */
+/** Room for a tab row's two words, a count and the shoulder glyphs after them, and for a word list's longest rows. */
 private const val PANEL_MIN_DP = 360f
-private const val PANEL_MAX_SHARE = 0.8f
+private const val PANEL_MAX_SHARE = 0.9f
 
 /** Shared inset and typography tokens for right-edge [SlidePanel] drawers (Context Menu, Details, Game Settings, Netplay). */
 internal val SLIDE_PANEL_GUTTER = 24.dp
 internal val SLIDE_PANEL_EDGE = 20.dp
 
-/** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 80% of the page (the cap wins). */
+/** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 90% of the page (the cap wins). */
 internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
     minOf(maxOf(pageDp * share, PANEL_MIN_DP), pageDp * PANEL_MAX_SHARE)
 
@@ -159,16 +158,15 @@ internal fun SlidePanelWordList(rows: List<NxRow>, selected: Int, onSelect: (Int
         rowHeightOverride = SLIDE_PANEL_WORD_ROW,
         pillPaddingOverride = 0.dp,
         endPadOverride = 0.dp,
-        textSizeOverride = SLIDE_PANEL_WORD_SIZE.pinned(),
+        textSizeOverride = NxTextSizes.wordList.pinned(),
         restInk = colors.inkDim,
         wordInk = colors.accent,
         scrollFade = true,
     )
 }
 
-/** A drawer word list's row pitch and word size. */
+/** A drawer word list's row pitch. */
 private val SLIDE_PANEL_WORD_ROW = 34.dp
-private val SLIDE_PANEL_WORD_SIZE = 20.sp
 
 /**
  * Shared header for right-edge [SlidePanel] drawers: [title] (with optional muted [titleNote] and [badge] as a tag pill),

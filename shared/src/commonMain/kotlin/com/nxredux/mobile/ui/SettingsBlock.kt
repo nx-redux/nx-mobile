@@ -9,7 +9,6 @@ import com.nxredux.mobile.ui.nx.hintBarDrawn
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.rememberNxRowSnapFling
 import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.nxListLabel
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,9 +91,6 @@ internal fun settingsPlateStart(): Dp = nxPageInset().pillStart
 
 @Composable
 internal fun settingsPlateEnd(): Dp = nxPageInset().pillEnd
-
-/** A section word's size on every screen, upright or not. */
-val SETTINGS_SECTION_SIZE: TextUnit = 26.sp
 
 /** The small NX mark's size (the top screen's, [com.nxredux.mobile.ui.nx.TopMark]), and the Settings root's status lines' inset from the top. */
 val SETTINGS_MARK = 48.dp
@@ -179,7 +175,7 @@ internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settin
 
 /**
  * A block of large words, as the Settings root's: [title] in hint at 13 sp, 6 dp above the [words]; the words at
- * [SETTINGS_SECTION_SIZE], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
+ * [NxTextSizes.wordListLarge], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
  * [inkOpen][com.nxredux.mobile.ui.nx.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back
  * word: B (or the back gesture) goes back. No pill, no underline, no plate; it does not scroll itself. A tap on a word calls
  * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockWidth], so the
@@ -229,7 +225,7 @@ fun SettingsWordBlock(
 /**
  * A tool's head in its word block (RetroAchievements, Cheats & Patches): [headline] bold in ink at a setup page's title
  * size ([NxTextSizes.displayTitle], up to two lines), then [description] one line each in the hint grey at the
- * secondary size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
+ * page text's size, as a setup page's lines; [SETTINGS_HEAD_GAP] above the words ([gap]).
  */
 @Composable
 internal fun SettingsWordHead(headline: String?, description: List<String>, gap: Boolean = true) {
@@ -240,7 +236,7 @@ internal fun SettingsWordHead(headline: String?, description: List<String>, gap:
             fontSize = NxTextSizes.displayTitle.pinned(), lineHeight = NxTextSizes.displayTitle.pinned() * 1.15f, maxLines = 2,
         )
         if (description.isNotEmpty()) {
-            val body = NxTextSizes.secondary(nxListLabel())
+            val body = NxTextSizes.pageText
             Text(
                 description.joinToString("\n"), color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
                 fontSize = body, lineHeight = body * 1.45f, modifier = Modifier.padding(top = 4.dp),
@@ -271,10 +267,10 @@ fun SettingsStatusLines(lines: List<String>, modifier: Modifier = Modifier) {
 }
 
 /**
- * A block word's style: [base] (a section's [SETTINGS_SECTION_SIZE]), letter spacing −0.01 em, on a 1.2 line box with the word centred in it, so each word is one pitch.
+ * A block word's style: [base] (a section's [NxTextSizes.wordListLarge]), letter spacing −0.01 em, on a 1.2 line box with the word centred in it, so each word is one pitch.
  */
 @Composable
-private fun settingsWordStyle(base: TextUnit = SETTINGS_SECTION_SIZE): TextStyle {
+private fun settingsWordStyle(base: TextUnit = NxTextSizes.wordListLarge): TextStyle {
     val size = base.pinned()
     val pitch = size * SETTINGS_SECTION_LINE
     return TextStyle(

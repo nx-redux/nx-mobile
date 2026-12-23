@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.shortcuts.SpeedIndicator
 
 /**
@@ -47,7 +46,7 @@ fun NxSpeedIndicator(kind: SpeedIndicator?, modifier: Modifier = Modifier) {
 @Composable
 fun NxDelayIndicator(text: String, modifier: Modifier = Modifier) {
     Text(
-        text, color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+        text, color = Color.White, fontSize = NxTextSizes.readout, fontFamily = FontFamily.Monospace,
         modifier = modifier.background(LocalNxColors.current.indicatorBacking, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
     )
 }

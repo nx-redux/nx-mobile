@@ -105,6 +105,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -125,7 +126,6 @@ import com.nxredux.mobile.ui.nx.LIST_PAD_ALPHA
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.UnselectedArt
@@ -179,6 +179,7 @@ import com.nxredux.mobile.ui.nx.PadEvent
 import com.nxredux.mobile.ui.nx.PadVibrationProvider
 import com.nxredux.mobile.ui.nx.footerModeFor
 import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.rememberHasTouchscreen
 import com.nxredux.mobile.ui.nx.rememberControllerConnected
 import com.nxredux.mobile.shared.res.Res
@@ -737,8 +738,8 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
         exit = fadeOut(NxMotion.quick()),
     ) {
         Text(
-            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-            modifier = Modifier.background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.notice, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp).background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }

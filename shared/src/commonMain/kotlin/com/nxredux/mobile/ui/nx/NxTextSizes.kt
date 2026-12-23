@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.sp
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
  * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, a
- *   panel's, a group's and a setup page's titles, the modal and dialog texts, the in-game menu's message and info
- *   texts, a setting's name, value and description, the notices.
+ *   panel's, a group's and a setup page's titles, a page's lines, a list of bare words, the modal and dialog
+ *   texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
@@ -27,10 +27,12 @@ import androidx.compose.ui.unit.sp
  * ([pinned]: text on a fixed shape).
  *
  * A size owned by a component is defined with that component:
- * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
+ * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt);
+ * - the art panel's "In use" mark (ArtPanelView.kt) and the welcome card's steps (HomeCards.kt);
+ * - text sized to fit its shape: a Backdrop slot's name and count, the PIN pad's digits, a swatch's letter and the
+ *   words printed on a pad.
  *
- * The pill button and the hint bar own none: they draw [button] and [hint]. Not every size is here yet: the ones
- * still written at a site are to move here, a role at a time.
+ * The pill button and the hint bar own none: they draw [button] and [hint].
  */
 object NxTextSizes {
     /** The list label as a share of its row pitch. */
@@ -45,7 +47,7 @@ object NxTextSizes {
     const val LINE = 1.2f
     /** A rich row's two line boxes together (title and its secondary), as a share of the title. */
     const val RICH_BLOCK_OF_TITLE = (1f + STEP) * LINE
-    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, the address a netplay guest joins. */
+    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, Kids Mode's clock, the address a netplay guest joins. */
     const val HEADLINE = 1.15f
     /** The hint bar's words as a share of the glyph height. */
     const val HINT_OF_GLYPH = 0.6f
@@ -70,7 +72,7 @@ object NxTextSizes {
     val pageTitle: TextUnit = 14.sp
     /** The hint bar's words. */
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
-    /** A pad label drawn as a badge on a disc [disc] across. */
+    /** A letter or a mark on a disc [disc] across: a pad label's badge, a warning's !, a widget's ✕ and +. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
     /** A modal's body text: a text field, a popup list's rows, a help note. */
     val modalText: TextUnit = 16.sp
@@ -99,8 +101,17 @@ object NxTextSizes {
     val panelLine: TextUnit = 13.sp
     /** The title over a group inside a page or a panel, in small capitals ([NxSectionTitle]). */
     val sectionTitle: TextUnit = 11.sp
+    /** The lines on a page under its big title, or alone on it: what a tool does, a setup step's lines, when Kids Mode's games open. */
+    val pageText: TextUnit = 16.sp
+    /** A row of a list of bare words, the selected one in the accent: the in-game menu, a drawer's list. */
+    val wordList: TextUnit = 22.sp
+    /** The same where the words are the page: Settings' sections. */
+    val wordListLarge: TextUnit = 26.sp
     /** The big title of a page that is one step or one tool: a setup page's question, a tool's name, the welcome. */
     val displayTitle: TextUnit = 30.sp
+
+    /** A small technical readout over the game (a Cable Link session's input delay). */
+    val readout: TextUnit = 12.sp
 
     // --- A setting's row ---
     //
@@ -114,11 +125,11 @@ object NxTextSizes {
     val settingNameCompact: TextUnit = 13.sp
     /** A setting's value on its row, whatever draws it: the text, a picker's, a stepper's, a choice's word in a segmented control. */
     val settingValue: TextUnit = 13.sp
-    /** The text that explains a setting: under its name, across the list, or a note beside the rows; not the lines under a page's title ([secondary]). */
+    /** The text that explains a setting: under its name, across the list, or a note beside the rows; not the lines under a page's title ([pageText]). */
     val settingDescription: TextUnit = 13.sp
     val settingDescriptionLine: TextUnit = 17.sp
 
-    /** The in-game notices (toasts, the progress pill). */
+    /** A short message that appears, and a standing warning: a toast, the progress pill, the menu's message, a warning box, a wrong PIN. */
     val notice: TextUnit = 15.sp
 
     // --- Buttons ---
