@@ -1,5 +1,19 @@
 # TODO list
 
+## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
+
+Could not start, the Wii U memory warning and the box for a game's own keyboard are the menu's modal in place of
+Android's dialogs, over the whole screen. Sideways, a box typed with Android's keyboard is its field alone (Search,
+Rename and sign-in too), which was squeezed out before. Seen on a phone emulator.
+
+- [x] Nova, 2026-12-24, its own controller: Wind Waker HD's name screen by touch and OK, by A, by B then "Type", by B then START;
+      a zip that does not open shows the failure box with the ring on Back, A and B leave.
+- [x] Nova, 2026-12-24: Google's keyboard no longer covers a box with its own text page (the game's box and the menu's Search).
+- [ ] A long failure text scrolls with a controller's d-pad.
+- [x] Phone emulator, 2026-12-24, Android's keyboard, sideways: in Rename a controller's DOWN brings the buttons back and lights OK.
+- [ ] Android 8 to 10: the box stays above Android's keyboard.
+- [ ] Release note: in-game pop-ups match the menu.
+
 ## Artwork memory and Fetch by console's counts (fix/artwork-memory): checks owed
 
 Change art's links are kept in one file per console folder and only the last used are in memory (3,000 games with 25
@@ -1805,7 +1819,7 @@ Automated: `tools/device-tests/netplay_pads.py` (Fold host, Nova client, then AY
 ## Wii U on Cemu
 
 Device checks owed:
-- [ ] Wind Waker HD name screen: the Keyboard box opens; touch typing + OK names the file; A sends the account's name; B then "Type" brings the box back; START still answers.
+- [x] Nova, 2026-12-24. Wind Waker HD name screen: the Keyboard box opens; touch typing + OK names the file; A sends the account's name; B then "Type" brings the box back; START still answers.
 - [ ] Fold: Performance 2x on Mario Kart 8 draws right; fold/unfold and a second display mid-game keep the launch scale.
 - [ ] Fold inner portrait and half-folded skin (round 13 layout); phone landscape with a skin starts Single screen (the TV alone).
 - [ ] In-game menu after SWAP hides the lower-glass screen (DS, 3DS, Wii U).

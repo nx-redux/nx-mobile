@@ -10,6 +10,16 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- A modal's window over the game (GameDialogWindow): the modal draws its own scrim and arrival, the window only fades it out. -->
+    <style name="Theme.NxMobile.Modal">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.NxMobile.Modal</item>
+    </style>
+    <style name="Animation.NxMobile.Modal" parent="">
+        <item name="android:windowExitAnimation">@anim/modal_out</item>
+    </style>
+
     <!-- MainActivity's launch theme; installSplashScreen() swaps to postSplashScreenTheme. -->
     <style name="Theme.NxMobile.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@android:color/black</item>

@@ -114,7 +114,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameDialogsHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -1060,7 +1060,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         dialogs.showFailure(title, message)
     }
 
-    private val dialogs = GameDialogs(this, input)
+    private val dialogs = GameDialogs(this, input, padLayout)
 
     /** Opens the game's content and companions, SAF documents or file refs. */
     private val refs by lazy { AndroidRefs(contentResolver) }

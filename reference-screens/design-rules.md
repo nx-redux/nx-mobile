@@ -385,6 +385,10 @@ Every Home layout and the Games tab share one frame, top to bottom:
   group: the section title.
 - Over a picker's choices and a help note's text, the row's name is a label, not a title: 12 sp in the ink, so what it
   names is read first ([NxTextSizes.modalSmall]).
+- A game's own boxes (could not start, a notice before it starts, a core's text entry) are the same modal in a window over
+  the whole screen, pad and all. Under a keyboard that leaves less than 200 of height, whichever keyboard it is, a
+  prompt is its field alone, named inside it: the keyboard's Done answers, and its
+  buttons come back while the pad is on one.
 - The lines on a page under its big title, or alone on it, are 16 sp ([NxTextSizes.pageText]: a tool's description, a setup
   step's lines, the welcome's line, when Kids Mode's games open).
 - A list of bare words, the selected one in the accent, is 22 sp ([NxTextSizes.wordList]: the in-game menu, a drawer's

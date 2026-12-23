@@ -39,7 +39,7 @@ import com.nxredux.mobile.ui.theme.nxDialogBody
  */
 @Composable
 fun NxDialog(
-    title: String, text: String, onConfirm: () -> Unit, confirmLabel: String = "OK", onCancel: (() -> Unit)? = null, cancelLabel: String = "Cancel",
+    title: String?, text: String, onConfirm: () -> Unit, confirmLabel: String = "OK", onCancel: (() -> Unit)? = null, cancelLabel: String = "Cancel",
     scrimDismisses: Boolean = true, buttonFocus: Int? = null, check: DialogCheck? = null,
 ) {
     val colors = LocalNxColors.current
