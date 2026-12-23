@@ -73,7 +73,7 @@ object NxTextSizes {
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
     /** A modal's body text: a text field, a popup list's rows, a help note. */
     val modalText: TextUnit = 16.sp
-    /** A modal's small text: a field's label, its notes. */
+    /** A modal's small text: a field's label, its notes, and the row's name over a picker's choices or a help note's text (the label of what is read there). */
     val modalSmall: TextUnit = 12.sp
     /** A dialog's message. */
     val dialogBody: TextUnit = 15.sp
@@ -86,7 +86,7 @@ object NxTextSizes {
 
     // --- Titles ---
 
-    /** The title of a panel or a pop-up: a slide panel's, the game panel's (the game's name), a modal's, a picker's, a help note's. */
+    /** The title of a panel or a pop-up: a slide panel's, the game panel's (the game's name), a modal's. */
     val panelTitle: TextUnit = 16.sp
     /**
      * The small grey line of a panel's or a page's head: under a panel's title (the console, the progress, the play

@@ -148,7 +148,7 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                     ) {
                         Text(
                             n.title, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                            fontSize = NxTextSizes.panelTitle, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            fontSize = nxModalSmall(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(8.dp))
                         val body = NxTextSizes.modalText

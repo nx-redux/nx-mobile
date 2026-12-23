@@ -537,7 +537,7 @@ fun NxSettingPicker(title: String, choices: List<String>, current: Int, cursor: 
     NxModalFrame(onScrimTap = onDismiss, cardPad = PaddingValues(vertical = 12.dp)) {
         Text(
             title, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = nxModalSmall(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
         )
         val shown = minOf(choices.size, PICKER_ROWS)
