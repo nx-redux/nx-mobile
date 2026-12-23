@@ -67,7 +67,7 @@ internal fun nxPillInk(colors: NxColors, look: NxPillLook, rest: Color = colors.
 internal fun NxPillButton(
     label: String, weight: NxPillWeight, modifier: Modifier = Modifier,
     lit: Boolean = false, padRing: Boolean? = null,
-    minHeight: Dp = NxModalControlHeight, padding: PaddingValues = NxPillButtonPad, textSize: TextUnit = nxModalButton(),
+    minHeight: Dp = NxModalControlHeight, padding: PaddingValues = NxPillButtonPad, textSize: TextUnit = NxTextSizes.button,
     ring: BorderStroke? = null, under: Color? = null, restInk: Color? = null,
     leading: (@Composable (ink: Color) -> Unit)? = null,
     onLongPress: (() -> Unit)? = null, onClick: (() -> Unit)?,

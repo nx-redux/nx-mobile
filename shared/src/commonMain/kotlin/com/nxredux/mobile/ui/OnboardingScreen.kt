@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
+import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.nx.LocalNxHintBarAlignEnd
@@ -15,17 +16,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import com.nxredux.mobile.ui.nx.LocalPortrait
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.TextUnit
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxListPitch
-import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxListInset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -44,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import com.nxredux.mobile.ui.nx.NxSettingRow
 import org.jetbrains.compose.resources.DrawableResource
 import com.nxredux.mobile.ui.nx.Hint
@@ -56,9 +50,6 @@ import com.nxredux.mobile.ui.nx.nxPadRings
 import com.nxredux.mobile.ui.nx.nxPadRing
 import com.nxredux.mobile.ui.nx.NxPadRingRoom
 import com.nxredux.mobile.ui.nx.NxPillWeight
-import com.nxredux.mobile.ui.nx.nxPillGround
-import com.nxredux.mobile.ui.nx.nxPillInk
-import com.nxredux.mobile.ui.nx.nxPillLook
 import com.nxredux.mobile.ui.nx.NxSettingEvent
 import com.nxredux.mobile.ui.nx.NxSettingsList
 import com.nxredux.mobile.ui.nx.NxSignInPrompt
@@ -131,7 +122,6 @@ internal fun SetupBlockPage(
 ) {
     val shown = buttons.coerceIn(0, rows.size)
     val list = rows.dropLast(shown)
-    val word = NxTextSizes.listLabel(NxListPitch)
     val listSelected = selected.takeIf { it < list.size } ?: -1
     val plateStart = settingsPlateStart()
     // On a narrow page edge (a pad skin's glass) the pill and its pad ring would reach past the page and be cut: the
@@ -195,7 +185,7 @@ internal fun SetupBlockPage(
                     contentAlignment = Alignment.BottomCenter,   // down to the bottom row, level with the buttons
                 ) { FramedPictureFit(picture, pictureAspect, maxWidth, maxHeight) }
             }
-            SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, word, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
+            SetupBottomRow(rows.takeLast(shown).map { it.label }, list.size, selected, onSelect, onRow, hints, onHint, start = plateStart + ringStep)
         } }
     }
 }
@@ -211,7 +201,7 @@ data class PictureView(val more: Boolean = false, val past: Boolean = false)
  */
 @Composable
 internal fun SetupBottomRow(
-    labels: List<String>, first: Int, selected: Int, size: TextUnit, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
+    labels: List<String>, first: Int, selected: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
     hints: List<Hint>, onHint: (NxButton) -> Unit, start: Dp,
 ) {
     val end = LocalNxHintBarEnd.current ?: LocalNxHintBarStart.current ?: nxPageInset().end
@@ -219,7 +209,7 @@ internal fun SetupBottomRow(
         Modifier.fillMaxWidth().heightIn(min = SETUP_BUTTON_TAP).padding(bottom = setupBottom()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (labels.isNotEmpty()) Box(Modifier.padding(start = start)) { SetupButtons(labels, first, selected, size, onSelect, onOpen) }
+        if (labels.isNotEmpty()) Box(Modifier.padding(start = start)) { SetupButtons(labels, first, selected, onSelect, onOpen) }
         // The buttons hold the row's start, so beside them the hints keep its end.
         CompositionLocalProvider(
             LocalNxHintBarStart provides if (labels.isNotEmpty()) SETUP_BAR_GAP else LocalNxHintBarStart.current, LocalNxHintBarEnd provides end,
@@ -229,7 +219,7 @@ internal fun SetupBottomRow(
 }
 
 /**
- * A setup page's buttons, in the app's button's language ([nxPillGround], [nxPillInk]): the first is the page's main
+ * A setup page's buttons ([NxPillButton]): the first is the page's main
  * action on the accent pill (its on-pill text) whether or not the pad is on it (a lone Skip too: the page's only
  * action), the others outlined. The pad's place ([first] + its place is
  * [selected]) is the modal's white ring round the button ([nxPadRing], shown only where there is a pad). Each word
@@ -239,9 +229,8 @@ internal fun SetupBottomRow(
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun SetupButtons(
-    labels: List<String>, first: Int, selected: Int, size: TextUnit, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
+    labels: List<String>, first: Int, selected: Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit,
 ) {
-    val colors = LocalNxColors.current
     val inset = nxListInset()
     val rings = nxPadRings()
     // A button that does not fit beside the one before it goes to the next line, rather than its word being cut.
@@ -259,19 +248,12 @@ internal fun SetupButtons(
                     .heightIn(min = SETUP_BUTTON_TAP).nxPress { onSelect(index); onOpen(index) },
                 contentAlignment = Alignment.CenterStart,
             ) {
-                val look = nxPillLook(if (main) NxPillWeight.MAIN else NxPillWeight.SECOND)
-                // The ring's room outside the pill, so the pill (and the word) keep the place they have without it.
-                Row(
-                    Modifier.offset(x = -NxPadRingRoom).nxPadRing(rings && index == selected).nxPillGround(colors, look)
-                        .padding(horizontal = inset, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text, color = nxPillInk(colors, look),
-                        fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size * SETUP_WORD_LINE, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                // The ring's room outside the pill, so the pill (and the word) keep the place they have without it. The
+                // box round it takes the tap, taller than the pill.
+                NxPillButton(
+                    text, if (main) NxPillWeight.MAIN else NxPillWeight.SECOND, Modifier.offset(x = -NxPadRingRoom),
+                    padRing = rings && index == selected, minHeight = SETUP_BUTTON_HEIGHT, padding = PaddingValues(horizontal = inset), onClick = null,
+                )
             }
         }
     }
@@ -281,8 +263,8 @@ internal fun SetupButtons(
 private val SETUP_BUTTON_TAP = 48.dp
 /** Between two setup buttons' words. */
 private val SETUP_BUTTON_SPACE = 32.dp
-/** A setup button word's line box as a share of its size. */
-private const val SETUP_WORD_LINE = 1.25f
+/** A setup button's pill: with the pad ring's room round it, as tall as its tap target. */
+private val SETUP_BUTTON_HEIGHT = SETUP_BUTTON_TAP - NxPadRingRoom * 2
 
 /**
  * The step group's room above the bottom row: the group (its one child) placed with its top on [line] (from the room's

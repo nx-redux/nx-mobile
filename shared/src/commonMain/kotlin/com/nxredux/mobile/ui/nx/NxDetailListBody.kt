@@ -166,7 +166,7 @@ fun NxDetailListBody(
             // The body starts on the page's pill edge: on a framed screen the pad ring would reach under the frame, so
             // the words step in by what is missing (as setup's buttons).
             if (barTail.isNotEmpty()) SetupBottomRow(
-                barTail.map { it.label }, rows.size - barTail.size, listSelected, label, onSelect, onOpen, hints, onHint ?: {},
+                barTail.map { it.label }, rows.size - barTail.size, listSelected, onSelect, onOpen, hints, onHint ?: {},
                 start = (NxPadRingRoom * 2 - nxPageInset().pillStart).coerceAtLeast(0.dp),
             ) else NxHintBar(hints, onHint = onHint)
         }

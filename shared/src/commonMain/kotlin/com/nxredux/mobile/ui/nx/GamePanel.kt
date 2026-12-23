@@ -341,8 +341,8 @@ private fun rememberWidestShortcut(shortcuts: List<ShortcutState>): Dp {
     val font = LocalNxFont.current
     val density = LocalDensity.current
     return remember(shortcuts.map { it.label to it.value }, font, density) {
-        val label = TextStyle(fontFamily = font, fontSize = GP_LABEL_SIZE)
-        val value = TextStyle(fontFamily = font, fontSize = GP_SMALL_SIZE)
+        val label = TextStyle(fontFamily = font, fontSize = NxTextSizes.button)
+        val value = TextStyle(fontFamily = font, fontSize = NxTextSizes.cardSmall)
         val px = shortcuts.maxOfOrNull { s ->
             maxOf(s.label.split(' ').maxOf { measurer.measure(it, label, maxLines = 1).size.width }, s.value?.let { measurer.measure(it, value, maxLines = 1).size.width } ?: 0)
         } ?: 0
@@ -389,11 +389,11 @@ private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePan
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            s.label, color = if (filled) colors.background else colors.listText, fontFamily = font, fontSize = GP_LABEL_SIZE,
+            s.label, color = if (filled) colors.background else colors.listText, fontFamily = font, fontSize = NxTextSizes.button,
             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         s.value?.let {
-            Text(it, color = if (filled) colors.background else colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+            Text(it, color = if (filled) colors.background else colors.hint, fontFamily = font, fontSize = NxTextSizes.cardSmall, maxLines = 1)
         }
     }
 }
@@ -565,7 +565,7 @@ private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     NxPillButton(
-        "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD, textSize = GP_LABEL_SIZE,
+        "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD,
         ring = nxButtonRingStroke(colors),
         leading = {
             Text("\u2039", color = colors.hint, fontFamily = font, fontSize = GP_TITLE_SIZE, maxLines = 1)
@@ -795,7 +795,7 @@ private fun RowSubText(text: String, dimmed: Boolean = false, maxLines: Int = 1)
 fun PanelPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalNxColors.current
     NxPillButton(
-        label, NxPillWeight.SECOND, modifier, minHeight = 0.dp, padding = GP_PANEL_PILL_PAD, textSize = GP_SMALL_SIZE,
+        label, NxPillWeight.SECOND, modifier, minHeight = 0.dp, padding = GP_PANEL_PILL_PAD,
         ring = nxButtonRingStroke(colors), under = colors.background, onClick = onClick,
     )
 }
@@ -806,7 +806,7 @@ fun BottomScreenButton(onClick: () -> Unit) {
     val colors = LocalNxColors.current
     Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
         NxPillButton(
-            "This is the bottom screen", NxPillWeight.SECOND, padding = GP_BOTTOM_SCREEN_PAD, textSize = 22.sp,
+            "This is the bottom screen", NxPillWeight.SECOND, padding = GP_BOTTOM_SCREEN_PAD, textSize = NxTextSizes.buttonLarge,
             ring = nxButtonRingStroke(colors), onClick = onClick,
         )
     }

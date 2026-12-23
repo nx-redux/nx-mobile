@@ -28,6 +28,7 @@ import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillButton
 import com.nxredux.mobile.ui.nx.NxPillWeight
 import org.jetbrains.compose.resources.painterResource
+import com.nxredux.mobile.ui.nx.NxTextSizes
 
 /** The welcome's button: its share of the page's width, up to a cap. */
 private const val WELCOME_BUTTON_SHARE = 0.6f
@@ -59,7 +60,7 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
             screen.rows.firstOrNull()?.let { row ->
                 NxPillButton(
                     row.label, NxPillWeight.MAIN, Modifier.width(buttonW), minHeight = WELCOME_BUTTON_HEIGHT, padding = PaddingValues(0.dp),
-                    textSize = 17.sp,
+                    textSize = NxTextSizes.buttonLarge,
                 ) { onPick(0) }
             }
         }

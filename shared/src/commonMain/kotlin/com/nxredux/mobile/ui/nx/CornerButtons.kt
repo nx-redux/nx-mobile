@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.pad_mic
 import com.nxredux.mobile.shortcuts.TouchSlot
@@ -89,7 +88,7 @@ private fun CornerPill(label: String, on: Boolean, modifier: Modifier = Modifier
     CornerButton(on, RoundedCornerShape(50), modifier.height(CORNER_BUTTON_HEIGHT).widthIn(min = CORNER_BUTTON_HEIGHT), onPress) {
         Text(
             label, color = cornerInk(on), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = SHORTCUT_TEXT_SIZE.pinned(), maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp),
+            fontSize = NxTextSizes.button.pinned(), maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }
@@ -138,7 +137,6 @@ private val CORNER_MARGIN = 16.dp
 private val CORNER_GAP = 10.dp
 private val CORNER_BUTTON_HEIGHT = 52.dp
 private val MIC_ICON_SIZE = 26.dp
-private val SHORTCUT_TEXT_SIZE = 15.sp
 private val CORNER_OFF_FILL = Color.Black.copy(alpha = 0.45f)   // role: see-through over the game, as the skin buttons
 private val CORNER_ON_FILL = Color.White.copy(alpha = 0.9f)     // role: lit while on (the mic listens, a toggle runs)
 private val CORNER_RING = Color.White.copy(alpha = 0.5f)        // role: the button's edge over any picture

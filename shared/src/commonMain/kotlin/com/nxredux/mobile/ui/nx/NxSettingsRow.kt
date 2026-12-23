@@ -490,7 +490,7 @@ private fun NxSettingTouchRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NxPillButton(
-                row.label, NxPillWeight.SECOND, lit = selected, padding = PillRowButtonPad, textSize = NxTextSizes.settingName,
+                row.label, NxPillWeight.SECOND, lit = selected, padding = PillRowButtonPad,
                 onLongPress = hold, onClick = onButton.takeIf { onEvent != null && row.enabled } ?: onTap,
             )
         }
@@ -568,7 +568,7 @@ private fun SettingControlView(
         row.enabled && (row.control == NxSettingControl.SWITCH || row.control == NxSettingControl.SEGMENTED || row.control == NxSettingControl.PICKER) ->
             NxOptionControl(row.control, row.label, row.choices, row.index, current.orEmpty(), NxTextSizes.settingValue, enabled = true, choose, openPicker, onLongPress)
         row.button != null -> NxPillButton(
-            row.button, NxPillWeight.SECOND, lit = selected, minHeight = RowButtonHeight, padding = RowButtonPad, textSize = NxTextSizes.settingValue,
+            row.button, NxPillWeight.SECOND, lit = selected, minHeight = RowButtonHeight, padding = RowButtonPad,
             onLongPress = onLongPress, onClick = onButton,
         )
         else -> Row(verticalAlignment = Alignment.CenterVertically) {

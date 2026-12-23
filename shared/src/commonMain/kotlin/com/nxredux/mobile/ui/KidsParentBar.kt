@@ -22,6 +22,7 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxPillLook
 import com.nxredux.mobile.ui.nx.NxPillShape
+import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.nxPillGround
 import com.nxredux.mobile.ui.nx.nxPress
 
@@ -50,7 +51,7 @@ internal fun KidsParentBar(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(KIDS_BAR_BUTTON, color = ink, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+            Text(KIDS_BAR_BUTTON, color = ink, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.button, maxLines = 1)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             Text(KIDS_BAR_NOTE, color = ink, fontFamily = font, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

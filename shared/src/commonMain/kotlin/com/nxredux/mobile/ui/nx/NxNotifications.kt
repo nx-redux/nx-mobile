@@ -156,8 +156,8 @@ fun NxNotifications(
                             Text(toast.text, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = text)
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NoticeButton(NOTICE_CLOSE, text, primary = true) { onDismiss(toast.id) }
-                                NoticeButton(toast.action, text) { onAction(toast.id) }
+                                NoticeButton(NOTICE_CLOSE, primary = true) { onDismiss(toast.id) }
+                                NoticeButton(toast.action) { onAction(toast.id) }
                             }
                         }
                     } else Row(
@@ -194,15 +194,15 @@ fun NxNotifications(
 }
 
 /**
- * A toast's button ([NxNotifications]): a pill ([NxPillButton]) no taller than its [word] at the notices' [size], so a
+ * A toast's button ([NxNotifications]): a pill ([NxPillButton]) no taller than its [word] needs, so a
  * toast covers no more of the game for it; the [primary] one (the left, Close) filled with the accent, the other
  * outlined. A tap calls [onTap].
  */
 @Composable
-private fun NoticeButton(word: String, size: androidx.compose.ui.unit.TextUnit, primary: Boolean = false, onTap: () -> Unit) {
+private fun NoticeButton(word: String, primary: Boolean = false, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     NxPillButton(
-        word, if (primary) NxPillWeight.MAIN else NxPillWeight.SECOND, minHeight = 0.dp, padding = NoticeButtonPad, textSize = size,
+        word, if (primary) NxPillWeight.MAIN else NxPillWeight.SECOND, minHeight = 0.dp, padding = NoticeButtonPad,
         ring = BorderStroke(1.dp, colors.listText.copy(alpha = 0.5f)),   // role: the button's edge
         onClick = onTap,
     )
