@@ -231,10 +231,7 @@ private fun Shelf(stats: TopStats, captions: Boolean, gap: Dp, prefer: BackdropA
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            shelfLabel(stats.shelf), color = colors.hint, fontFamily = font, fontSize = 12.sp,
-            letterSpacing = 1.5.sp, maxLines = 1, modifier = Modifier.height(TS_LABEL),
-        )
+        NxSectionTitle(shelfLabel(stats.shelf), Modifier.height(TS_LABEL))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             repeat(SHELF_MAX) { i ->
                 val g = stats.shelf.getOrNull(i)

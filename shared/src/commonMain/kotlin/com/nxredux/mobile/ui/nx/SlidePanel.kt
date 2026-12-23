@@ -23,10 +23,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -57,10 +55,6 @@ private const val PANEL_MAX_SHARE = 0.8f
 /** Shared inset and typography tokens for right-edge [SlidePanel] drawers (Context Menu, Details, Game Settings, Netplay). */
 internal val SLIDE_PANEL_GUTTER = 24.dp
 internal val SLIDE_PANEL_EDGE = 20.dp
-private val SLIDE_PANEL_TITLE_SIZE = 16.sp
-
-/** True inside a [SlidePanel] (drawn on the lighter [NxColors.modalPanel] surface rather than pure black). */
-internal val LocalOnPanel = staticCompositionLocalOf { false }
 
 /** The panel's width on a page [pageDp] wide: its [share] of it, at least 360 dp, but never over 80% of the page (the cap wins). */
 internal fun slidePanelWidthDp(pageDp: Float, share: Float): Float =
@@ -106,7 +100,7 @@ fun SlidePanel(
                     .background(LocalNxColors.current.modalPanel, RoundedCornerShape(topStart = corner, bottomStart = corner))
                     .swallowTaps(),   // taps inside stay inside
             ) {
-                CompositionLocalProvider(LocalOnPanel provides true) { content() }
+                content()
             }
         }
     }
@@ -199,10 +193,10 @@ internal fun SlidePanelHeader(
             }
             Text(
                 heading, Modifier.weight(1f, fill = false), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                fontSize = SLIDE_PANEL_TITLE_SIZE.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontSize = NxTextSizes.panelTitle.pinned(), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (!badge.isNullOrEmpty()) {
-                val tagRow = nxTagRowHeight(SLIDE_PANEL_TITLE_SIZE.pinned(), LocalDensity.current)
+                val tagRow = nxTagRowHeight(NxTextSizes.panelTitle.pinned(), LocalDensity.current)
                 Spacer(Modifier.width(nxTagSize(tagRow).gap))
                 NxTagPill(badge, rowHeight = tagRow)
             }
@@ -211,7 +205,7 @@ internal fun SlidePanelHeader(
             Spacer(Modifier.height(2.dp))
             Text(
                 subtitle, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                fontSize = NxTextSizes.menuInfo.pinned(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = NxTextSizes.panelLine.pinned(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

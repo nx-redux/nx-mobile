@@ -161,8 +161,8 @@ internal fun ArtworkKeyCard(focus: Int, onButton: (Int) -> Unit, onLink: () -> U
                     Icon(painterResource(toolIcon(ToolKind.ARTWORK)), null, tint = colors.accent, modifier = Modifier.size(18.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.menuInfo)
-                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.modalSmall, modifier = Modifier.padding(top = 2.dp))
+                    Text(SGDB_TIP_TITLE, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(small = true))
+                    Text(description, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.cardSmall, modifier = Modifier.padding(top = 2.dp))
                 }
                 if (!stacked) buttons()
             }

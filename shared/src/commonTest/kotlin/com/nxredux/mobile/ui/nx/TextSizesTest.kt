@@ -84,6 +84,13 @@ class TextSizesTest {
         assertEquals(14f, NxTextSizes.artPlaceholder.value)
     }
 
+    @Test fun titlesAreSizedByWhatTheyHead() {
+        assertEquals(16f, NxTextSizes.panelTitle.value)
+        assertEquals(13f, NxTextSizes.panelLine.value)
+        assertEquals(11f, NxTextSizes.sectionTitle.value)
+        assertEquals(30f, NxTextSizes.displayTitle.value)
+    }
+
     @Test fun emptyAndWaitingTextIsTheSizeOfTheRoleBesideIt() {
         assertEquals(NxTextSizes.headline(label).value, NxTextSizes.emptyTitle(label).value, 1e-4f)
         assertEquals(NxTextSizes.secondary(label).value, NxTextSizes.emptyBody(label).value, 1e-4f)

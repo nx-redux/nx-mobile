@@ -39,7 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaProgress
@@ -204,10 +203,7 @@ private fun DetailsText(details: TopDetails, now: Long, fit: DetailsFit, onAchie
         val achievements = detailsAchievements(details.achievements, details.info?.ra)
         achievements?.let { a ->
             Column(Modifier.padding(top = 16.dp).fillMaxWidth().cleanTap(onAchievements)) {
-                Text(
-                    "ACHIEVEMENTS$INFO_SEPARATOR${a.unlocked} OF ${a.total}", color = colors.hint, fontFamily = font, fontSize = 12.sp,
-                    letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                NxSectionTitle("Achievements$INFO_SEPARATOR${a.unlocked} of ${a.total}")
                 NxBar({ a.unlocked.toFloat() / a.total }, Modifier.padding(top = 6.dp))
                 if (fit.next && a.next != null) {
                     Text(

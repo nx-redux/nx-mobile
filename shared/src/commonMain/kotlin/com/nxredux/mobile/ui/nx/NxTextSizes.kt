@@ -11,8 +11,9 @@ import androidx.compose.ui.unit.sp
  * - **Roles that follow the list label** ([listLabel]: 62% of the target row pitch, [NxListPitch], never of the rows a
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
- * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, the
- *   modal and dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
+ * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, a
+ *   panel's, a group's and a setup page's titles, the modal and dialog texts, the in-game menu's message and info
+ *   texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
@@ -44,7 +45,7 @@ object NxTextSizes {
     const val LINE = 1.2f
     /** A rich row's two line boxes together (title and its secondary), as a share of the title. */
     const val RICH_BLOCK_OF_TITLE = (1f + STEP) * LINE
-    /** The bold headline of a detail, progress, achievement or empty page. */
+    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, the address a netplay guest joins. */
     const val HEADLINE = 1.15f
     /** The hint bar's words as a share of the glyph height. */
     const val HINT_OF_GLYPH = 0.6f
@@ -65,15 +66,18 @@ object NxTextSizes {
 
     // --- Fixed: not the screen ---
 
-    /** The page title and the main menu's tab words, either orientation. */
+    /** The page title, and a panel's tab words, either orientation. The main menu's own tab words are at [hint]. */
     val pageTitle: TextUnit = 14.sp
     /** The hint bar's words. */
     val hint: TextUnit = (HINT_GLYPH_SIZE.value * HINT_OF_GLYPH).sp
     /** A pad label drawn as a badge on a disc [disc] across. */
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
-    /** A modal's body text: a text field, a popup list's rows. */
+    /** A modal's body text: a text field, a popup list's rows, a help note. */
     val modalText: TextUnit = 16.sp
-    /** A modal's small text: its caption, a field's label, its key hints. */
+    /**
+     * A modal's small text: a field's label, its notes, and the row's name over a picker's choices or a help note's text
+     * (the label of what is read there).
+     */
     val modalSmall: TextUnit = 12.sp
     /** A dialog's message. */
     val dialogBody: TextUnit = 15.sp
@@ -83,6 +87,20 @@ object NxTextSizes {
     /** The in-game options page's info area and its line height. */
     val menuInfo: TextUnit = 13.sp
     val menuInfoLine: TextUnit = 17.sp
+
+    // --- Titles ---
+
+    /** The title of a panel or a pop-up: a slide panel's, the game panel's (the game's name), a modal's. */
+    val panelTitle: TextUnit = 16.sp
+    /**
+     * The small grey line of a panel's or a page's head: under a panel's title (the console, the progress, the play
+     * time, the clock beside it), the Settings pages' title and status lines, a setup page's step counter.
+     */
+    val panelLine: TextUnit = 13.sp
+    /** The title over a group inside a page or a panel, in small capitals ([NxSectionTitle]). */
+    val sectionTitle: TextUnit = 11.sp
+    /** The big title of a page that is one step or one tool: a setup page's question, a tool's name, the welcome. */
+    val displayTitle: TextUnit = 30.sp
 
     // --- A setting's row ---
     //

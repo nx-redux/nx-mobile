@@ -42,16 +42,14 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /** A row's help text as the note shows it; [scrollSeq] counts UP/DOWN steps ([scrollDir], -1 up, +1 down). */
 data class NxHelpText(val title: String, val text: String, val scrollSeq: Int = 0, val scrollDir: Int = 0)
 
-/** The selected touch row's plate, in window pixels, with its [label] and its description's size (the note's title size). */
-internal data class NxHelpRow(val label: String, val bounds: Rect, val titleSize: TextUnit)
+/** The selected touch row's plate, in window pixels, with its [label]. */
+internal data class NxHelpRow(val label: String, val bounds: Rect)
 
 /** Where the selected touch row sits ([NxTouchRow] reports it): the note leaves it lit and sits beside it. */
 internal object NxHelpAnchor {
@@ -118,7 +116,7 @@ private val HelpCardPadding = 20.dp
 
 /**
  * A row's help note ([note] null: none; it fades out): two layers (the accent-faint sheet, a black card with the row's
- * name in [NxColors.inkDim] and the text in full ink) beside the focused row, which stays lit through the scrim around
+ * name as a small label and the text, both in full ink) beside the focused row, which stays lit through the scrim around
  * it. No OK row: A, B, X (the host) or a tap anywhere close it ([onClose]); UP / DOWN scroll it ([NxHelpText.scrollSeq]),
  * a Scroll hint under the card while it can (a pad in use).
  */
@@ -149,11 +147,11 @@ fun NxSettingInfoPopup(note: NxHelpText?, onClose: () -> Unit) {
                             .nxStepScroll(steps).padding(HelpCardPadding),
                     ) {
                         Text(
-                            n.title, color = colors.inkDim, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-                            fontSize = anchor?.titleSize ?: nxModalSmall(), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            n.title, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
+                            fontSize = nxModalSmall(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(8.dp))
-                        val body = 16.sp
+                        val body = NxTextSizes.modalText
                         Text(helpFlow(n.text), color = colors.main, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = body, lineHeight = body * 1.45f)
                     }
                     // No OK row and no Close (B closes, as anywhere): with a pad, only Scroll under the card while the d-pad scrolls it.

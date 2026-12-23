@@ -11,13 +11,12 @@ import androidx.compose.ui.unit.sp
 /** The room between a section's title and its first row. */
 internal val NX_SECTION_GAP = 8.dp
 
-/** The title over a group of rows on a page or a panel: small spaced capitals in the quiet section grey. */
+/** The title over a group of rows on a page or a panel: small spaced capitals in the hint grey. */
 @Composable
 internal fun NxSectionTitle(text: String, modifier: Modifier = Modifier) {
-    val colors = LocalNxColors.current
-    val size = 11.sp.pinned()
+    val size = NxTextSizes.sectionTitle.pinned()
     Text(
-        text.uppercase(), modifier, color = if (LocalOnPanel.current) colors.sectionHeaderOnPanel else colors.sectionHeader,
+        text.uppercase(), modifier, color = LocalNxColors.current.hint,
         fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size,
         letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
