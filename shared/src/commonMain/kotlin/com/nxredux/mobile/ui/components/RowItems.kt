@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.Stable
@@ -78,12 +79,15 @@ internal fun rememberItemTaps(
 
 /**
  * A row caption's drawn height as it glides (the selected item's top follows it): the caption composable owns the
- * animation ([anim], set when it first composes) and the items read [value] while placing, never in composition.
+ * animation (from [enter], when it first composes, to [leave]) and the items read [value] while placing, never in
+ * composition. 0 with no caption, so the row centres on its items alone.
  */
 @Stable
 internal class CaptionGlide {
-    var anim: Animatable<Float, AnimationVector1D>? by mutableStateOf(null)
+    private var anim: Animatable<Float, AnimationVector1D>? by mutableStateOf(null)
     fun value(): Float = anim?.value ?: 0f
+    fun enter(caption: Animatable<Float, AnimationVector1D>) { anim = caption }
+    fun leave(caption: Animatable<Float, AnimationVector1D>) { if (anim === caption) anim = null }
 }
 
 /**
@@ -92,7 +96,9 @@ internal class CaptionGlide {
  */
 @Composable
 internal fun GlideCaptionHeight(glide: CaptionGlide, drawn: Float) {
-    val capH = remember(glide) { Animatable(drawn).also { glide.anim = it } }
+    val capH = remember(glide) { Animatable(drawn).also(glide::enter) }
+    // The row outlives its caption: a second display that joins takes the caption away and leaves the row.
+    DisposableEffect(glide, capH) { onDispose { glide.leave(capH) } }
     LaunchedEffect(capH, drawn) { capH.animateTo(drawn, NxMotion.follow()) }
 }
 
