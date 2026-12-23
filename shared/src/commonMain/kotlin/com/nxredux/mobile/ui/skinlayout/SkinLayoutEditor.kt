@@ -266,7 +266,7 @@ private fun ToolbarButton(label: String, enabled: Boolean = true, primary: Boole
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         // Pinned: the four share one row, which a larger font would push past a phone's width.
-        Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.button.pinned(), maxLines = 1)
+        Text(label, color = fg, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.buttonCompact.pinned(), maxLines = 1)
     }
 }
 

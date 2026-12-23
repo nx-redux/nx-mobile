@@ -2,12 +2,13 @@
 
 ## Buttons: one text role (chore/ui-text-buttons): checks owed
 
-A button's word is 14 sp everywhere (`NxTextSizes.button`), 17 on the welcome page and the Bottom screen step; setup's
-buttons are the app's pill button. Seen on a test page only, on a phone and a 3.3" emulator.
+A button's word is 16 sp everywhere (`NxTextSizes.button`), 14 in three narrow places, 20 on the welcome page and the
+Bottom screen step; setup's buttons are the app's pill button. Seen on a test page only, on a phone and a 3.3" emulator.
 
 - [ ] First setup with a controller and with touch only: Continue / Skip, and the folder picker's Use … / New folder
       with a long folder name (it ends in "…", New folder whole).
 - [ ] In a game: a notice with buttons (the DS / 3DS / Wii U layout tip, the PSP multiplayer tip), the touch shortcut pills with a controller attached.
+- [ ] Touch shortcut pills, a phone upright with a controller attached and all four set: none runs off the screen.
 - [ ] Two screens: the panel's shortcut tiles, its Game pill and the Back pill of an achievement's details.
 - [ ] Button layout editor, a phone upright: its four buttons (Reset group, Reset all, Cancel, Save) whole, at Android's
       largest font size and on a 360 dp wide screen.

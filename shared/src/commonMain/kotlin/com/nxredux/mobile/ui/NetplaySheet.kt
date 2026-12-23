@@ -243,7 +243,7 @@ private fun SheetTabs(caption: String, labels: List<String>, picked: Int, ring: 
     val colors = LocalNxColors.current
     Text(caption, Modifier.padding(horizontal = NxPadRingRoom), color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall())
     Spacer(Modifier.height(4.dp))
-    NxSegments(labels, picked, NxTextSizes.button, id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
+    NxSegments(labels, picked, NxTextSizes.buttonCompact, id = caption, modifier = Modifier.fillMaxWidth().nxPadRing(ring), look = NxSegmentsLook.MODAL, onPick = onPick)
 }
 
 /** A line about the pick above it, in its own faint box. */

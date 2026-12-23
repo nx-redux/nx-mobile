@@ -174,7 +174,7 @@ private fun PinKeyButton(k: PinKey, lit: Boolean, size: Dp, onTap: () -> Unit) {
         val digit = k is PinKey.Digit
         Text(
             label, color = content, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = if (digit) (size.value * 0.4f).roundToInt().sp else NxTextSizes.button,
+            fontSize = if (digit) (size.value * 0.4f).roundToInt().sp else NxTextSizes.buttonCompact,
         )
     }
 }

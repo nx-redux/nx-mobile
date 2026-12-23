@@ -367,13 +367,15 @@ Every Home layout and the Games tab share one frame, top to bottom:
   ([NxTextSizes.artPlaceholder]: the game's name, "Empty", "No preview"). The welcome card has its own steps, the
   largest its whole text fits at, and a console without a logo or a collection without pictures writes its name as the
   tile's own mark, at the list label's size.
-- A button's word is one text role, 14 sp ([NxTextSizes.button]), whichever button it is: a modal's, a setup page's, a
+- A button's word is one text role, 16 sp ([NxTextSizes.button]), whichever button it is: a modal's, a setup page's, a
   Settings row's, a notice's, the game panel's (its shortcut tiles too, their value under it the small grey line, 12),
-  the Game and Panel pills, a touch shortcut's, the Kids Mode bar's, the button layout editor's. 17 only where the
-  button is its screen's one thing to press ([NxTextSizes.buttonLarge]: the welcome page's, the Bottom screen step's).
-  A modal's segmented choices, among its buttons, take it too. A pill button is [NxPillButton]: 40 tall, 38 in a
-  settings row, on a setup page and for the panel's Back, no taller than its word over a game (a notice's, the Game and
-  Panel pills), 52 on the welcome page; its word never grows with its place.
+  the Game and Panel pills, a touch shortcut's, the Kids Mode bar's. 14 only in a fixed, narrow room
+  ([NxTextSizes.buttonCompact]: the PIN pad's keys, the button layout editor's four in a row, a modal's segmented
+  choices); 20 only where the button is its screen's one thing to press ([NxTextSizes.buttonLarge]: the welcome page's,
+  the Bottom screen step's). A pill button is [NxPillButton]: 40 tall, 38 in a settings row, on a setup page and for the
+  panel's Back, no taller than its word over a game (a notice's, the Game and Panel pills), 52 on the welcome page; its
+  word never grows with its place. A modal's buttons side by side are one width, or as wide as their words ask when one
+  of them would be cut.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
