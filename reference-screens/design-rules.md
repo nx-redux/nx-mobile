@@ -367,6 +367,12 @@ Every Home layout and the Games tab share one frame, top to bottom:
   ([NxTextSizes.artPlaceholder]: the game's name, "Empty", "No preview"). The welcome card has its own steps, the
   largest its whole text fits at, and a console without a logo or a collection without pictures writes its name as the
   tile's own mark, at the list label's size.
+- A button's word is one text role, 14 sp ([NxTextSizes.button]), whichever button it is: a modal's, a setup page's, a
+  Settings row's, a notice's, the game panel's (its shortcut tiles too, their value under it the small grey line, 12),
+  the Game and Panel pills, a touch shortcut's, the Kids Mode bar's, the button layout editor's. 17 only where the
+  button is its screen's one thing to press ([NxTextSizes.buttonLarge]: the welcome page's, the Bottom screen step's).
+  A button is [NxPillButton], as tall as its place allows (40, 38 in a settings row, on a setup page and in the game
+  panel); its word never grows with its place.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the

@@ -1,5 +1,17 @@
 # TODO list
 
+## Buttons: one text role (chore/ui-text-buttons): checks owed
+
+A button's word is 14 sp everywhere (`NxTextSizes.button`), 17 on the welcome page and the Bottom screen step; setup's
+buttons are the app's pill button. Seen on a test page only, on a phone and a 3.3" emulator.
+
+- [ ] First setup with a controller and with touch only: Continue / Skip, and the folder picker's Use … / New folder
+      with a long folder name (it ends in "…", New folder whole).
+- [ ] In a game: a notice with buttons (a netplay join request), the touch shortcut pills with a controller attached.
+- [ ] Two screens: the panel's shortcut tiles, its Game pill and the Back pill of an achievement's details.
+- [ ] Button layout editor, a phone upright at Android's largest font size: Reset group, Reset all, Cancel, Save all
+      whole.
+
 ## Cards and tiles: text roles (chore/ui-text-cards): checks owed
 
 The words on cards and tiles are roles (`NxTextSizes`, "Cards and tiles"): figures 24 (18 on a narrow or landscape
