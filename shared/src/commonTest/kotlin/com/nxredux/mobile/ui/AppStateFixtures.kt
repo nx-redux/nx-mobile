@@ -122,7 +122,7 @@ internal class HomeGameTime(var window: WindowTotals = WindowTotals(0L, null), v
 /** The consoles on the main menu (every tab). */
 internal val Screen.Systems.systems: List<SystemFolder> get() = tabs.flatMap { it.rows }.flatMap { (it as? MainRow.System)?.systems.orEmpty() }   // a merged row: each of its systems
 
-/** The main menu on the Tools tab: its tools. */
+/** The main menu on the Apps tab: its tools. */
 internal fun Screen.toolRows(): List<ToolRow> =
     assertIs<Screen.Systems>(this).also { assertEquals(MenuCategory.TOOLS, it.category) }.rows.map { (it as MainRow.Tool).row }
 

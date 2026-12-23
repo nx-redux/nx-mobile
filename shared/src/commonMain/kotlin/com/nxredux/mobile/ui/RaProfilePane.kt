@@ -113,7 +113,7 @@ internal fun raProfileNote(signedOut: Boolean, failed: Boolean): RaProfileNote =
 }
 
 /**
- * Tools -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint (and
+ * Apps -> RetroAchievements -> Profile ([Screen.RaProfile]): the summary under its page title, over a Back hint (and
  * Scroll while it is taller than the page: UP and DOWN step it, [AppState.raReadScroll]); a line instead while signed
  * out, before its first read or after that read failed ([raProfileNote]). [split]: the column browser's focused right pane.
  */

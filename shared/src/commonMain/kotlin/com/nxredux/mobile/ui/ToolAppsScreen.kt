@@ -74,7 +74,7 @@ internal fun toolAppsTitle(): String = checkNotNull(ToolKind.APPS.toolName)
 /** The gap between the picker's tiles, dp (its sides are the page inset, [nxPageInset]). */
 internal const val TOOL_APPS_GAP = 8f
 internal const val TOOL_APPS_MIN_TILE = 80f      // a tile's narrowest width, dp
-internal const val TOOLS_TAB_TILE = 68f           // the Tools tab grid's tile on every screen ([com.nxredux.mobile.ui.layouts.toolsGridUnits]): the drawer's looks oversized there
+internal const val TOOLS_TAB_TILE = 68f           // the Apps tab grid's tile on every screen ([com.nxredux.mobile.ui.layouts.toolsGridUnits]): the drawer's looks oversized there
 internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its tile's width
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
 internal const val TOOL_APPS_HIDDEN_ALPHA = 0.25f // a hidden app in the drawer: fainter, so it reads as gone

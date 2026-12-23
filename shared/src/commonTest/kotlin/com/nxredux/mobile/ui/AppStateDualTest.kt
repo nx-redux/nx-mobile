@@ -179,7 +179,7 @@ class AppStateDualTest : AppStateRig() {
         state.onButton(NxButton.B)
         assertIs<Screen.Systems>(state.screen.value)
         assertEquals(settingsAt, state.selection.value.index)                 // B lands on the Settings row
-        state.select(1); state.onButton(NxButton.A)                           // Alpha (after All Apps), an app: launched
+        state.select(1); state.onButton(NxButton.A)                           // Alpha (after App Drawer), an app: launched
         assertEquals(listOf("a/A"), launcher.launched)
     }
 

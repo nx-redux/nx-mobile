@@ -48,7 +48,7 @@ internal interface AppsHost {
 }
 
 /**
- * Android apps in the launcher: the apps grid (Tools -> Apps, the drawer: open an app, its menu puts it in Tools; the
+ * Android apps in the launcher: the apps grid (Apps -> App Drawer: open an app, its menu puts it in Apps; the
  * drawer's and the games' menus put an app in the Android games console or take it out) and starting an app (an Android game, a Tools
  * app row).
  */
@@ -185,7 +185,7 @@ internal class AppsController(
 
     /**
      * The app [id] into Tools (added last) or out of it ([on] false), from the drawer's menu or an app tile's: its mark
-     * in an open drawer and the Tools tab follow. A Home pin is its own: it stays either way.
+     * in an open drawer and the Apps tab follow. A Home pin is its own: it stays either way.
      */
     suspend fun setInTools(id: String, on: Boolean) {
         val ids = settings.toolApps

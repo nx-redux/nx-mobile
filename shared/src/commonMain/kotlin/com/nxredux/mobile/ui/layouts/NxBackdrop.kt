@@ -172,7 +172,7 @@ internal fun backdropContentScale(g: RowGeometry, slot: BackdropSlot, portrait: 
 internal fun backdropToolNameLines(slot: BackdropSlot): Int = if (slot == BackdropSlot.LOGO) 1 else 2
 
 /**
- * Which slot a Backdrop row draws in: a games row (any game) the box art slot; a row of tools (the Tools tab) the tool
+ * Which slot a Backdrop row draws in: a games row (any game) the box art slot; a row of tools (the Apps tab) the tool
  * slot; a row of collections (the Collections tab) the collection slot; Consoles the logo slot.
  */
 internal fun backdropSlot(games: Boolean, tiles: List<GridTile>): BackdropSlot = when {

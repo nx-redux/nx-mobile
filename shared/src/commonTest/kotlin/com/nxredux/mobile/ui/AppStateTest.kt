@@ -190,7 +190,7 @@ class AppStateTest : AppStateRig() {
         assertTrue("Home/Saves" !in src.written)   // saves live inside the app: the home folder gets no Saves/
         val systems = assertIs<Screen.Systems>(state.screen.value)
         assertTrue(systems.systems.isEmpty())                // every skeleton console is empty, so all are hidden
-        assertEquals(listOf(MenuCategory.HOME, MenuCategory.TOOLS), systems.tabs.map { it.category })   // Home and the Tools tab
+        assertEquals(listOf(MenuCategory.HOME, MenuCategory.TOOLS), systems.tabs.map { it.category })   // Home and the Apps tab
         state.onButton(NxButton.A)                           // Pick a game: no Consoles tab, stays
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.onButton(NxButton.R1)

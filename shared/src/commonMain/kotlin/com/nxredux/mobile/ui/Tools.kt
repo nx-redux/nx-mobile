@@ -17,7 +17,7 @@ data class ToolRow(val kind: ToolKind, val label: String, val secondary: String?
 /** What tool-pins.txt keeps for [this]: the kind's name, or "APP:" and the app's id ([com.nxredux.mobile.storage.ToolPins]). */
 val ToolRow.pinKey: String get() = if (kind == ToolKind.APP) "APP:$appId" else kind.name
 
-/** A tool's name as the Tools tab shows it; null for an Android app (it has its own label). */
+/** A tool's name as the Apps tab shows it; null for an Android app (it has its own label). */
 val ToolKind.toolName: String?
     get() = when (this) {
         ToolKind.RETRO_ACHIEVEMENTS -> "RetroAchievements"
@@ -75,7 +75,7 @@ fun toolPageTitleHead(screen: Screen, split: Boolean = false): String? = when (s
     else -> null
 }
 
-/** A tile of the app drawer: [shown] = in the Tools tab. */
+/** A tile of the app drawer: [shown] = in the Apps tab. */
 data class ToolAppRow(val id: String, val label: String, val shown: Boolean, val hidden: Boolean = false)
 
 /** The rows of the Cheats & Patches page; which ones show depends on the state. */

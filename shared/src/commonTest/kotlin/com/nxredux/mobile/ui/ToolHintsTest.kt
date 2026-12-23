@@ -17,7 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Layouts → Button hints on Settings and every page reached from the Tools tab, in one pane or two. */
+/** Layouts → Button hints on Settings and every page reached from the Apps tab, in one pane or two. */
 class ToolHintsTest {
     private val raGame = RaGameView("h", 1, "G", null, 0, 1, 0)
     private val achievement = RaAchievement(1, "A", "", 5, "", RaAchievementState.LOCKED, null, null, 0f, 0f, null)

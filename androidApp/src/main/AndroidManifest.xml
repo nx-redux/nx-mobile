@@ -190,7 +190,7 @@
             android:name=".achievements.RaDownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
-        <!-- Tools → Device Sync: keeps a running sync alive off screen. -->
+        <!-- Apps → Device Sync: keeps a running sync alive off screen. -->
         <service
             android:name=".sync.DeviceSyncService"
             android:foregroundServiceType="dataSync"

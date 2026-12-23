@@ -241,7 +241,7 @@ internal class SettingsController(
         }
     }
 
-    /** Tools -> Settings: the section menu, on the section last opened. */
+    /** Apps -> Settings: the section menu, on the section last opened. */
     fun openSettingsMenu() {
         if (!host.kidsToolsAllowed()) return   // Kids Mode: Settings only for a parent
         showSettingsMenu()

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * Tools -> Game Tracker: play time per game group. A (or one tap) opens a row's plays ([GameTimeSessionsScreen]);
+ * Apps -> Game Tracker: play time per game group. A (or one tap) opens a row's plays ([GameTimeSessionsScreen]);
  * MENU or a long press its Merge / Unmerge / Delete options. [focused] = false: the dimmed left pane of the column
  * browser beside a game's sessions ([GameTimeSplitScreen]): no hints, no modal, no long press.
  */

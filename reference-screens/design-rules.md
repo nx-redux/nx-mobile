@@ -284,7 +284,7 @@ the console (the Games tab's) and the stats. Every tab's grid wraps UP from its 
 black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
 
 The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
-turns). Its Art type rows (and Settings → Layouts') offer only the art types whose art is fetched (Tools →
+turns). Its Art type rows (and Settings → Layouts') offer only the art types whose art is fetched (Apps →
 Artwork → Art to fetch, every switch on by default), plus the one in use; 3D box art, the screenshot and None always,
 the Grid's two (with the screenshot behind them) always.
 

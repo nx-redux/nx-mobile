@@ -41,7 +41,7 @@ enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, U
     KIDS_MODE, KIDS_ENABLE, KIDS_PIN, KIDS_DAY, KIDS_APPS, KIDS_GUARD, KIDS_ALARMS, KIDS_HOME, KIDS_FORGOT, UNSELECTED_ART, APP_ICONS }
 
 /**
- * A Settings page. [parent] null: a section of the Tools -> Settings menu, in this order; else a sub-page of that
+ * A Settings page. [parent] null: a section of the Apps -> Settings menu, in this order; else a sub-page of that
  * section, opened from its [opener] row, B going back there. Layouts ([MAIN_MENU]) is a section of its own right after
  * Appearance, as NX Redux's main page category.
  */

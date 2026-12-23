@@ -85,4 +85,4 @@ Nine collections (Castlevania to The Legend of Zelda), Castlevania selected; Opt
 
 ## Tools (`tools-<layout>.webp`, nx_nova)
 
-All Apps selected; Options and Open in the bottom row. `list`, `grid`, `carousel` (no turn), `minimal`.
+App Drawer selected; Options and Open in the bottom row. `list`, `grid`, `carousel` (no turn), `minimal`.

@@ -71,7 +71,7 @@ fun gameSettingsModal(screen: Screen): Boolean = screen is Screen.EmulatorOption
 
 /**
  * Whether [screen]'s hint bars follow Layouts → Button hints as Settings' do: Settings and every page reached from the
- * Tools tab, in one pane or two. Every button there does what a console menu's does, so hidden, the hints go. The
+ * Apps tab, in one pane or two. Every button there does what a console menu's does, so hidden, the hints go. The
  * launcher screens have their own rule ([LauncherChrome]); a game's own Game Settings is a modal with its own footer.
  */
 fun followsButtonHints(screen: Screen): Boolean = when (screen) {

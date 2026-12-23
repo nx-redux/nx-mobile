@@ -150,7 +150,7 @@ abstract class AppStateRig {
         pickOpenMenu(state, kind)
     }
 
-    /** Tools -> Settings -> Library -> Unassigned games: a list the main menu does not carry. */
+    /** Apps -> Settings -> Library -> Unassigned games: a list the main menu does not carry. */
     internal fun openUnassigned(state: AppState) {
         state.openSettings(SettingsSection.LIBRARY)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
@@ -304,7 +304,7 @@ abstract class AppStateRig {
     /** The Tools setup plus an achievements controller on fakes (no cheat DB controller). */
     internal fun TestScope.raFixture(
         home: RaHomeTree? = null, index: LibraryIndex? = null, hasher: FakeRaHasher = FakeRaHasher(), roms: FakeRomsSource = source, ownKeyboard: Boolean = false,
-        store: FakeRaStore = FakeRaStore(), settings: MemorySettings = MemorySettings(ContentRef("Home")),   // a home, so the main menu (and its Tools tab) is built
+        store: FakeRaStore = FakeRaStore(), settings: MemorySettings = MemorySettings(ContentRef("Home")),   // a home, so the main menu (and its Apps tab) is built
         files: PrivateFiles = MemoryPrivateFiles(), log: (String) -> Unit = {}, launcher: AppLauncher? = null,
         userData: UserDataStore = NoUserData,
     ): RaFixture {
@@ -586,7 +586,7 @@ abstract class AppStateRig {
     internal val alpha = InstalledApp("a/A", "Alpha")
     internal val beta = InstalledApp("b/B", "Beta")
 
-    /** Tools -> Apps: the app drawer. */
+    /** Apps -> App Drawer: the app drawer. */
     internal fun TestScope.openToolApps(state: AppState) {
         state.openTools()
         state.select(state.screen.value.toolRows().indexOfFirst { it.kind == ToolKind.APPS }); state.onButton(NxButton.A)

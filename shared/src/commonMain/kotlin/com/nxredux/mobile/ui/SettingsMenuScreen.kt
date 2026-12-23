@@ -25,7 +25,7 @@ import com.nxredux.mobile.ui.pad.NxButton
 internal val SETTINGS_ROOT_HINTS = listOf(Hint(NxButton.A, "Open"), Hint(NxButton.B, "Back"))
 
 /**
- * Tools -> Settings: the section block alone, as [SettingsRootScreen] draws it. A tap on a
+ * Apps -> Settings: the section block alone, as [SettingsRootScreen] draws it. A tap on a
  * section opens it ([onTap]); A opens, B goes back to Tools. [rowsFocused], [hintBar] and [onHint]: as [SettingsRootScreen].
  */
 @Composable
