@@ -75,10 +75,7 @@ data class NxColors(
     val inkFaint: Color = main.copy(alpha = 0.14f)
     /** A bar's track, the part not filled ([NxBar]): the [main] ink at 22%. */
     val barTrack: Color = main.copy(alpha = 0.22f)
-    /**
-     * The ring of every outlined button and segment: NxModal's secondary button, NxDialog, NxSettingsRow's outlined
-     * button and NxTouchRows' segmented control. The [main] ink at 30%.
-     */
+    /** The ring of an outlined button ([nxPillGround]; the game panel's is [nxButtonRing]) and a colour swatch's edge: the [main] ink at 30%. */
     val inkRing: Color = main.copy(alpha = 0.30f)
     /** A Layout panel glyph not in use and the edge of the art pill in use: the [main] ink at 42%. */
     val inkIdle: Color = main.copy(alpha = 0.42f)

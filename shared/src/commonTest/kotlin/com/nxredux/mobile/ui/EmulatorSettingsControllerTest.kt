@@ -419,6 +419,27 @@ class EmulatorSettingsControllerTest {
         return games
     }
 
+    @Test fun left_and_right_change_no_row_of_game_settings_before_a() = runTest {
+        val configs = MemoryConfigs()
+        val state = TestState(configs)
+        openGame(state)
+        val before = options(state).rows
+        before.indices.filter { before[it].selectable }.forEach { i ->
+            state.select(i)
+            state.onButton(NxButton.RIGHT)
+            state.onButton(NxButton.LEFT)
+            state.onButton(NxButton.LEFT)
+            advanceUntilIdle()
+            assertEquals(before, options(state).rows, "${before[i]}")
+        }
+        assertEquals(emptyMap(), configs.files)
+        fun badge() = options(state).rows.filterIsInstance<EmulatorRow.App>().single { it.row.kind == SettingsKind.GAME_BADGE }
+        state.select(options(state).rows.indexOf(badge()))
+        assertEquals("Auto", badge().row.secondary)
+        state.padStep(NxButton.RIGHT)
+        await { badge().row.secondary == "None" }
+    }
+
     // An open Game Settings page (the console rows are shared with Emulator Settings) follows a second screen coming and going.
     @Test fun an_open_page_gains_and_loses_the_bottom_screen_row_with_the_second_screen() = runTest {
         val state = TestState(MemoryConfigs())
