@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,8 +45,18 @@ internal const val KIDS_UNLOCK_ROWS = 6
 /** The unlock PIN and sheet close after this long without input (the sheet opens Parent mode and Kids Mode's settings). */
 internal const val KIDS_UNLOCK_IDLE_MS = 60_000L
 
-/** The chips per row on a sheet [widthDp] wide: a 2 x 2 grid below 480 dp, so no label wraps mid-word; else one row of four. */
-internal fun kidsUnlockChipColumns(widthDp: Float): Int = if (widthDp < 480f) 2 else UnlockChip.entries.size
+/** The sheet's widest, and the longest chip's word ("Rest of today") at the default font size. */
+private const val KIDS_SHEET_MAX = 560f
+private const val KIDS_CHIP_WORD = 102f
+private const val KIDS_CHIP_PAD = 6f
+private const val KIDS_CHIP_GAP = 10f
+
+/** The chips per row with [roomDp] across at Android's font size [fontScale]: one row of four where the longest word fits its chip, else a 2 x 2 grid. */
+internal fun kidsUnlockChipColumns(roomDp: Float, fontScale: Float): Int {
+    val four = UnlockChip.entries.size
+    val chip = (minOf(roomDp, KIDS_SHEET_MAX) - KIDS_CHIP_GAP * (four - 1)) / four
+    return if (chip >= KIDS_CHIP_WORD * fontScale + KIDS_CHIP_PAD * 2) four else 2
+}
 
 /**
  * The d-pad on the unlock sheet from [index], the chips laid out [columns] per row: LEFT / RIGHT along a row of chips,
@@ -86,18 +97,18 @@ internal fun KidsUnlockScreen(
     val inset = nxPageInset()
     BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
         val scroll = rememberScrollState()
-        val columns = kidsUnlockChipColumns(maxWidth.value)
+        val columns = kidsUnlockChipColumns((maxWidth - inset.start - inset.end).value, LocalDensity.current.fontScale)
         LaunchedEffect(columns) { onColumns(columns) }
         Column(
             Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll).heightIn(min = maxHeight)
                 .padding(start = inset.start, end = inset.end, top = 16.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+            Column(Modifier.widthIn(max = KIDS_SHEET_MAX.dp).fillMaxWidth()) {
                 SheetHeading("Let them play")
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(KIDS_CHIP_GAP.dp)) {
                     UnlockChip.entries.chunked(columns).forEachIndexed { r, line ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KIDS_CHIP_GAP.dp)) {
                             line.forEachIndexed { c, chip ->
                                 val i = r * columns + c
                                 SheetItem(chip.label, null, lit = i == selectedIndex, Modifier.weight(1f), centred = true, oneLine = true) { onChip(chip) }
@@ -131,7 +142,7 @@ private fun SheetItem(
         modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).nxPress(onTap)
             .background(if (lit) nxHighlight() else colors.inkEdge)
             // A chip's word is centred, so its side padding only keeps large text off the edge.
-            .padding(horizontal = if (centred) 6.dp else 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (centred) KIDS_CHIP_PAD.dp else 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (centred) Arrangement.Center else Arrangement.Start,
     ) {

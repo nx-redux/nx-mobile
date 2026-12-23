@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.sp
  * ([pinned]: text on a fixed shape).
  *
  * A size owned by a component is defined with that component:
- * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt).
- *
- * - the art panel's "In use" mark (ArtPanelView.kt), the names and counts in a Backdrop slot, which scale with the slot
- *   (NxBackdrop.kt), and the PIN pad's digits, a share of the key (KidsPinScreen.kt).
+ * - the tag pill's word and its line: [NX_TAG_TEXT_SP], [NX_TAG_LINE_SP] (NxTagPill.kt);
+ * - the art panel's "In use" mark (ArtPanelView.kt) and the welcome card's steps (HomeCards.kt);
+ * - text sized to fit its shape: a Backdrop slot's name and count, the PIN pad's digits, a swatch's letter and the
+ *   words printed on a pad.
  *
  * The pill button and the hint bar own none: they draw [button] and [hint].
  */
@@ -47,7 +47,7 @@ object NxTextSizes {
     const val LINE = 1.2f
     /** A rich row's two line boxes together (title and its secondary), as a share of the title. */
     const val RICH_BLOCK_OF_TITLE = (1f + STEP) * LINE
-    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, the address a netplay guest joins. */
+    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, Kids Mode's clock, the address a netplay guest joins. */
     const val HEADLINE = 1.15f
     /** The hint bar's words as a share of the glyph height. */
     const val HINT_OF_GLYPH = 0.6f
@@ -125,7 +125,7 @@ object NxTextSizes {
     val settingNameCompact: TextUnit = 13.sp
     /** A setting's value on its row, whatever draws it: the text, a picker's, a stepper's, a choice's word in a segmented control. */
     val settingValue: TextUnit = 13.sp
-    /** The text that explains a setting: under its name, across the list, or a note beside the rows; not the lines under a page's title ([secondary]). */
+    /** The text that explains a setting: under its name, across the list, or a note beside the rows; not the lines under a page's title ([pageText]). */
     val settingDescription: TextUnit = 13.sp
     val settingDescriptionLine: TextUnit = 17.sp
 

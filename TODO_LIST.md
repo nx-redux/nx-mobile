@@ -3,7 +3,7 @@
 ## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
 
 The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
-every notice and warning 15, a page's lines 16. Seen on a phone and a 3.3" emulator, on a test page only.
+notices and the warning box 15, a page's lines 16. Seen on a phone and a 3.3" emulator, on a test page only.
 
 - [ ] A game's menu (hold or X) on a narrow upright phone and on the 3.3" screen: the longest row whole, the last row
       reachable.

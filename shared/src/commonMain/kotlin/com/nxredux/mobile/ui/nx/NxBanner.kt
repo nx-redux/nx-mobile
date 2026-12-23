@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+private val MARK_DISC = 22.dp
+
 /**
  * A page's note in an alert box under its title, above its rows (Settings → Library → Saves): a "!" badge and [text]
  * in the warning colour's tint, at the list's inset.
@@ -31,8 +33,8 @@ fun NxBanner(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(22.dp).background(colors.warning, CircleShape), contentAlignment = Alignment.Center) {
-            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.badge(22.dp).pinned())
+        Box(Modifier.size(MARK_DISC).background(colors.warning, CircleShape), contentAlignment = Alignment.Center) {
+            Text("!", color = colors.background, fontFamily = LocalNxFont.current, fontWeight = FontWeight.Bold, fontSize = NxTextSizes.badge(MARK_DISC).pinned())
         }
         Text(text, color = colors.listText, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.notice)
     }

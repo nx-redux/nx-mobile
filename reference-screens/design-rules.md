@@ -355,7 +355,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   page and adjust strip, the game panel's Settings tab, the Layout panel): its name 16 sp ([NxTextSizes.settingName]);
   its value 13 ([NxTextSizes.settingValue]), whatever draws it (the text, a picker's, a stepper's, a choice's word in a
   segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]);
-  the lines under a page's title are the page's, at the secondary size ([NxTextSizes.secondary]). In the
+  the lines under a page's title are the page's, 16 sp ([NxTextSizes.pageText]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - A card's and a tile's words are text roles by what they are ([NxTextSizes], "Cards and tiles"), the same on every
   layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game, a collection, the tablet

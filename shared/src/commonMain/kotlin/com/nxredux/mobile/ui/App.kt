@@ -105,6 +105,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -737,8 +738,8 @@ internal fun BoxScope.PageOverlays(state: AppState, chooser: ValueChooser?, erro
         exit = fadeOut(NxMotion.quick()),
     ) {
         Text(
-            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.notice,
-            modifier = Modifier.background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            noticeKept[0].orEmpty(), color = LocalNxColors.current.main, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.notice, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp).background(LocalNxColors.current.modalPanel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }

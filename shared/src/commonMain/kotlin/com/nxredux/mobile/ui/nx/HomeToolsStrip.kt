@@ -84,7 +84,7 @@ internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, modifier
         }
         is MainRow.MoreTools -> Box(modifier.size(size).nxTileFrame(selected, radius, ringGround, bare), contentAlignment = Alignment.Center) {
             // role: the strip's "+N" count
-            Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle())
+            Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle().pinned(), maxLines = 1, softWrap = false)
         }
         else -> Unit
     }

@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -123,7 +122,7 @@ private fun GameTile(tile: GridTile.Game, lit: Boolean) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 tile.badge?.let { NxTagPill(it) }
-                TileTitle(tile.title, colors.listText, NxTextSizes.artPlaceholder)
+                TileTitle(tile.title)
             }
         }
     }
@@ -138,11 +137,12 @@ internal fun Modifier.tilePlate(ground: Color, edge: Color): Modifier =
 internal fun logoAspect(res: DrawableResource): Float? =
     painterResource(res).intrinsicSize.let { if (it.isSpecified && it.width > 0f) it.height / it.width else null }
 
-/** A title filling a tile (Home's placeholder, a game without a picture): centred, on up to three balanced lines. */
+/** A game's title filling its card in place of a picture: centred, on up to three balanced lines. */
 @Composable
-private fun TileTitle(text: String, color: Color, size: TextUnit) {
+private fun TileTitle(text: String) {
+    val size = NxTextSizes.artPlaceholder
     Text(
-        text, Modifier.padding(horizontal = 12.dp), color = color, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        text, Modifier.padding(horizontal = 12.dp), color = LocalNxColors.current.listText, maxLines = 3, overflow = TextOverflow.Ellipsis,
         style = TextStyle(
             fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * LINE_HEIGHT,
             textAlign = TextAlign.Center, lineBreak = LineBreak.Heading,

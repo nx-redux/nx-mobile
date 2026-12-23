@@ -437,11 +437,12 @@ class AppStateKidsTest {
         assertEquals(null, kids.parentIdleAtMs)
     }
 
-    /** The unlock chips: a 2 x 2 grid on a narrow screen (no word wraps mid-way at 360 dp), one row of four from 480 dp. */
+    /** The unlock chips: one row of four where the longest word fits, at Android's font size too; else a 2 x 2 grid. */
     @Test fun unlockChipsGridOnNarrowScreens() {
-        assertEquals(2, kidsUnlockChipColumns(360f))
-        assertEquals(2, kidsUnlockChipColumns(479f))
-        assertEquals(4, kidsUnlockChipColumns(480f))
+        assertEquals(2, kidsUnlockChipColumns(306f, fontScale = 1f))
+        assertEquals(2, kidsUnlockChipColumns(485f, fontScale = 1f))
+        assertEquals(4, kidsUnlockChipColumns(486f, fontScale = 1f))
+        assertEquals(2, kidsUnlockChipColumns(900f, fontScale = 1.3f))   // the sheet stops growing at 560
         // 2 x 2: the d-pad moves in the grid, DOWN from the bottom row to Open full menu, UP from it to the first chip.
         assertEquals(1, kidsUnlockStep(0, NxButton.RIGHT, columns = 2))
         assertEquals(1, kidsUnlockStep(1, NxButton.RIGHT, columns = 2))
