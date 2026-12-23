@@ -1109,7 +1109,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // the tip's buttons are on no pad
         if (padLayout.hiddenAlone()) return
         if (!LayoutTip.due((isN3ds || isNds || wiiu) && !netplayLocks, padLayout.skinShown, input.skinLayouts, LayoutTip.hidden(tipConsole, settings.layoutTipHidden, settings.layoutTipHidden3ds, settings.layoutTipHiddenWiiu))) return
-        input.showNotice(LayoutTip.text(wiiu), NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) {
+        input.showNotice(LayoutTip.text(wiiu, wireless.downloadPlayRow), NotificationQueue.UNTIL_CLOSED, LayoutTip.ACTION) {
             when (tipConsole) {
                 DsKind.WIIU -> settings.layoutTipHiddenWiiu = true
                 DsKind.N3DS -> settings.layoutTipHidden3ds = true

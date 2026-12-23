@@ -5,6 +5,7 @@ import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.runner.ButtonMap
 import com.nxredux.mobile.runner.ButtonMapRows
 import com.nxredux.mobile.runner.CoreDescriptor
+import com.nxredux.mobile.runner.DownloadPlayWireless
 import com.nxredux.mobile.runner.MapRow
 import com.nxredux.mobile.runner.N3dsNewControls
 import com.nxredux.mobile.runner.NdsRenderer
@@ -48,7 +49,8 @@ object EmulatorSettings {
      * [gpuDriverResolved]: a custom driver will load for this page, so the Vulkan-failed note (about the system driver)
      * is left off the Graphics API row. [autoVulkan]: Graphics API's Auto is Vulkan for this core on this phone;
      * [mali]: its GPU is a Mali; [adreno]: an Adreno. [gpuDriverCrashNote]: put on the GPU driver row (its line and
-     * before its info, still editable), for a game whose driver crashed.
+     * before its info, still editable), for a game whose driver crashed. [downloadPlayRow]: a Download Play row's page,
+     * which has no Local Wireless row: it is always on there ([DownloadPlayWireless]).
      */
     fun page(
         tag: String, descriptor: CoreDescriptor, table: CoreOptionTable?, defaults: Map<String, String>,
@@ -56,6 +58,7 @@ object EmulatorSettings {
         secondScreen: Boolean = true, screen: ScreenClass? = null, displayMax: Int? = null, wiiuWide: Boolean = true,
         biosFiles: List<String> = emptyList(), gpuDrivers: List<GpuDriver>? = null, gpuDriverResolved: Boolean = false,
         gpuDriverCrashNote: String? = null, autoVulkan: Boolean = false, mali: Boolean = false, adreno: Boolean = false,
+        downloadPlayRow: Boolean = false,
     ): EmulatorPage {
         val tableDefaults = table?.options.orEmpty().associate { it.key to it.defaultValue }
         val frontendDefaults = FrontendOptions.defaults(tag)
@@ -64,7 +67,7 @@ object EmulatorSettings {
             forced = descriptor.lockedOptions, hidden = descriptor.hiddenValues,
         )
         val software = resolved.values[NdsRenderer.RENDER_MODE] == NdsRenderer.SOFTWARE
-        val consoleRows = ConsoleSettings.tableFor(tag, screen, displayMax, biosFiles, gpuDrivers, autoVulkan, mali, wiiuWide = wiiuWide, adreno = adreno).filter { it.key !in resolved.locked && (descriptor.rewind || it.key !in SpeedOptions.REWIND_KEYS) && (secondScreen || it.key != BottomScreenOptions.KEY) && (forGame || it.key != AudioOptions.MIC_BUTTON) }
+        val consoleRows = ConsoleSettings.tableFor(tag, screen, displayMax, biosFiles, gpuDrivers, autoVulkan, mali, wiiuWide = wiiuWide, adreno = adreno).filter { it.key !in resolved.locked && (descriptor.rewind || it.key !in SpeedOptions.REWIND_KEYS) && (secondScreen || it.key != BottomScreenOptions.KEY) && (forGame || it.key != AudioOptions.MIC_BUTTON) && !(downloadPlayRow && it.key in DownloadPlayWireless.KEYS) }
             .shownFor(resolved.values)
             .map {
                 // The DS and 3DS layout rows read their old keys too, as the game does (no pick: the row default).

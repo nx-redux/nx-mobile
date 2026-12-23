@@ -33,7 +33,3 @@ fun n3dsDownloadPlayConfigs(defaults: Map<String, String>, console: ConfigFile?,
     val chosen = game.values.filter { (k, v) -> consoleValues[k] != v }.keys
     return console to ConfigFile(entries(defaults.filterKeys { it !in chosen }) + game.lines)
 }
-
-/** Why the row can't start: its room is the automatic local wireless one, so Local Wireless has to be on. */
-fun n3dsDownloadPlayRefusal(localWireless: Boolean): String? =
-    if (localWireless) null else "3DS Download Play needs Local Wireless on (Game Settings → Multiplayer)"

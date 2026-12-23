@@ -660,7 +660,7 @@ internal class InGameMenuController(
                 host.lockedOptions = next.locked
                 host.storedValues = next.values
                 input.n3dsCoreValues(mapOf(N3dsOptions.DEADZONE to (next.values[N3dsOptions.DEADZONE] ?: "")))
-                host.applyFrontend(FrontendOptions.fromConfig(next.values, host.gameTag))
+                host.applyFrontend(host.wireless.frontendValuesRestored(FrontendOptions.fromConfig(next.values, host.gameTag)))
                 renderer.applyShader(ShaderOptions.fromConfig(next.values))
                 host.shortcuts.applyShortcuts(Shortcuts.fromConfig(next.values))   // the layer fallen back to's, none for defaults
                 host.shortcuts.applyTurbo(TurboValues.fromConfig(next.values))

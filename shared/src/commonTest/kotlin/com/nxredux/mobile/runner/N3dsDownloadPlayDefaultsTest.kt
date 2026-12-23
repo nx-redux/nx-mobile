@@ -31,11 +31,6 @@ class N3dsDownloadPlayDefaultsTest {
         assertEquals(emptyMap(), n3dsDownloadPlayDefaults(null, emptyList()))
     }
 
-    @Test fun local_wireless_off_refuses_with_the_setting_name() {
-        assertEquals("3DS Download Play needs Local Wireless on (Game Settings → Multiplayer)", n3dsDownloadPlayRefusal(false))
-        assertNull(n3dsDownloadPlayRefusal(true))
-    }
-
     private fun cfg(vararg kv: Pair<String, String>) = ConfigFile(kv.map { (k, v) -> ConfigLine.Entry(k, v, false) })
 
     @Test
