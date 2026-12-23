@@ -116,7 +116,7 @@ private val HelpCardPadding = 20.dp
 
 /**
  * A row's help note ([note] null: none; it fades out): two layers (the accent-faint sheet, a black card with the row's
- * name as its title and the text in full ink) beside the focused row, which stays lit through the scrim around
+ * name as a small label and the text, both in full ink) beside the focused row, which stays lit through the scrim around
  * it. No OK row: A, B, X (the host) or a tap anywhere close it ([onClose]); UP / DOWN scroll it ([NxHelpText.scrollSeq]),
  * a Scroll hint under the card while it can (a pad in use).
  */

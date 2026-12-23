@@ -203,7 +203,7 @@ internal fun nxMenuModalOverhead(captionLine: Dp): Dp =
 @Composable
 internal fun nxModalCaptionLine(): Dp {
     val measurer = rememberTextMeasurer()
-    val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxModalText())
+    val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.panelTitle)
     val px = remember(measurer, style) { measurer.measure("Ag", style, maxLines = 1).size.height }
     return with(LocalDensity.current) { px.toDp() }
 }

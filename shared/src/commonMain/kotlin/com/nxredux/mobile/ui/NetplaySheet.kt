@@ -161,9 +161,10 @@ private fun ColumnScope.NetplayDrawerBody(
                     Modifier.weight(1f).fillMaxWidth().then(contentInset),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // Room for a long device name over two lines: the address ends the text, so a cut would take it.
                     Text(
                         page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                        fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)

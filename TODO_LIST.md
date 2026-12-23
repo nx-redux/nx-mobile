@@ -10,7 +10,8 @@ the hint grey everywhere, a step's or a tool's big title 30. Seen on a phone and
 - [ ] Change art: the game's line (13 sp) and the note at its right ("Saved to …") on a narrow panel, a long title.
 - [ ] Artwork & Metadata without a SteamGridDB key: the key card's title (14) and text (12).
 - [ ] Button layout editor: Cancel after a change asks "Discard changes?" (15 sp).
-- [ ] Netplay, Host Game: the address (23 sp) in one line, over Wi-Fi and over a cable.
+- [ ] Netplay, Host Game over Wi-Fi, a narrow upright phone at Android's largest font size: the device's name and address
+      (23 sp) with the address whole; over a cable, USB.
 - [ ] First setup on a tablet: the welcome page's parts, close together, on a large screen.
 
 ## Buttons: one text role (chore/ui-text-buttons): checks owed

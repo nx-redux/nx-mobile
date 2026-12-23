@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.sp
  *   list's height fits, so it is the same in either orientation): the headline above it ([headline]), the secondary
  *   text one [STEP] below it ([secondary]), a caption two steps below ([caption]), and their line boxes ([line]).
  * - **Fixed roles**, the same on every screen: the page title, the hint bar, the pad's badge labels, a button's word, a
- *   panel's, a group's and a setup page's titles, the modal and dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
+ *   panel's, a group's and a setup page's titles, the modal and dialog texts, the in-game menu's message and info
+ *   texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
  * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
@@ -44,7 +45,7 @@ object NxTextSizes {
     const val LINE = 1.2f
     /** A rich row's two line boxes together (title and its secondary), as a share of the title. */
     const val RICH_BLOCK_OF_TITLE = (1f + STEP) * LINE
-    /** The bold headline of a detail, progress, achievement or empty page. */
+    /** The bold headline of a detail, progress, achievement or empty page, the PIN prompt's title, the address a netplay guest joins. */
     const val HEADLINE = 1.15f
     /** The hint bar's words as a share of the glyph height. */
     const val HINT_OF_GLYPH = 0.6f
@@ -73,7 +74,10 @@ object NxTextSizes {
     fun badge(disc: Dp): TextUnit = (disc.value * BADGE_OF_DISC).sp
     /** A modal's body text: a text field, a popup list's rows, a help note. */
     val modalText: TextUnit = 16.sp
-    /** A modal's small text: a field's label, its notes, and the row's name over a picker's choices or a help note's text (the label of what is read there). */
+    /**
+     * A modal's small text: a field's label, its notes, and the row's name over a picker's choices or a help note's text
+     * (the label of what is read there).
+     */
     val modalSmall: TextUnit = 12.sp
     /** A dialog's message. */
     val dialogBody: TextUnit = 15.sp
