@@ -48,15 +48,15 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
         val buttonW = min(maxWidth * WELCOME_BUTTON_SHARE, WELCOME_BUTTON_MAX)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Image(painterResource(Res.drawable.nx_logo), contentDescription = null, modifier = Modifier.size(width = 80.dp, height = 77.dp), colorFilter = ColorFilter.tint(colors.listText))
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
             screen.details.getOrNull(0)?.let {
                 Text(it, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.displayTitle, textAlign = TextAlign.Center)
             }
             screen.details.getOrNull(1)?.let {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(it, color = colors.hint, fontFamily = font, fontSize = 16.sp, textAlign = TextAlign.Center)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             screen.rows.firstOrNull()?.let { row ->
                 NxPillButton(
                     row.label, NxPillWeight.MAIN, Modifier.width(buttonW), minHeight = WELCOME_BUTTON_HEIGHT, padding = PaddingValues(0.dp),
