@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.LayoutToggles
-import com.nxredux.mobile.ui.nx.launcherTopActions
+import com.nxredux.mobile.ui.components.launcherTopActions
+import com.nxredux.mobile.ui.layouts.LayoutToggles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

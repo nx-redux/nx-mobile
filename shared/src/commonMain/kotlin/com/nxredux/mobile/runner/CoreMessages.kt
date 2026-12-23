@@ -1,6 +1,6 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NotificationQueue
+import com.nxredux.mobile.ui.components.NotificationQueue
 
 /**
  * The text a core's on-screen message (libretro SET_MESSAGE / _EXT) shows as an in-game toast: every core's as it sends

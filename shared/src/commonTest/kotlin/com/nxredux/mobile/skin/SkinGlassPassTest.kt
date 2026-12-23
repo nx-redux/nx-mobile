@@ -1,6 +1,6 @@
 package com.nxredux.mobile.skin
 
-import com.nxredux.mobile.ui.nx.SkinGlassPass
+import com.nxredux.mobile.ui.pad.SkinGlassPass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

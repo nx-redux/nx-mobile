@@ -2,14 +2,14 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.widgets.PlacedWidget
+import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetCell
 import com.nxredux.mobile.widgets.WidgetHost
 import com.nxredux.mobile.widgets.WidgetList
-import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.WidgetProvider
 import com.nxredux.mobile.widgets.firstSize
 import com.nxredux.mobile.widgets.flowWidgets
@@ -24,7 +24,7 @@ internal const val NO_WIDGET = -1
 
 /**
  * Whether widget [index] takes touches: outside Edit only the selected one ([ring]), so a first tap on any other
- * selects it before it acts, as a game tile's first tap does ([com.nxredux.mobile.ui.nx.nxTap]); in Edit none (the
+ * selects it before it acts, as a game tile's first tap does ([com.nxredux.mobile.ui.components.nxTap]); in Edit none (the
  * veil takes them).
  */
 internal fun widgetTakesTouches(edit: WidgetEdit?, ring: Int, index: Int): Boolean = edit == null && ring == index

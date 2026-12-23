@@ -3,10 +3,10 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS

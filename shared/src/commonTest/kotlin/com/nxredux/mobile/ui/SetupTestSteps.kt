@@ -13,7 +13,7 @@ internal fun AppState.setHomePast(ref: ContentRef) {
     val s = screen.value as? Screen.FolderSummary ?: return
     if (s.extraId != Recents.HOME) return
     select(folderSummaryRows(s).lastIndex)
-    onButton(com.nxredux.mobile.ui.nx.NxButton.A)
+    onButton(com.nxredux.mobile.ui.pad.NxButton.A)
 }
 
 /** Opens the main menu's console tagged [tag] (a merged row's too). */

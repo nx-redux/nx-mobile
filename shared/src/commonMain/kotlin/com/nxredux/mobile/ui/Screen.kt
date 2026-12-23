@@ -1,23 +1,23 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.kids.KidsSchedule
-import com.nxredux.mobile.kids.PlayWindow
-import com.nxredux.mobile.kids.PinPurpose
-import com.nxredux.mobile.library.MoveResult
 import com.nxredux.mobile.achievements.RaGameView
 import com.nxredux.mobile.gametime.GameTotal
+import com.nxredux.mobile.gpudriver.GpuDriver
+import com.nxredux.mobile.kids.KidsSchedule
+import com.nxredux.mobile.kids.PinPurpose
+import com.nxredux.mobile.kids.PlayWindow
 import com.nxredux.mobile.launcher.InstalledApp
+import com.nxredux.mobile.library.MoveResult
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.AccentPreset
-import com.nxredux.mobile.gpudriver.GpuDriver
+import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.PadTheme
-import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.storage.LocalVolume
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxSettingRow
 import com.nxredux.mobile.widgets.PlacedWidget
 
 sealed interface Screen {

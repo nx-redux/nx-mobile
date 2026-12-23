@@ -1,6 +1,6 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NotificationQueue
+import com.nxredux.mobile.ui.components.NotificationQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

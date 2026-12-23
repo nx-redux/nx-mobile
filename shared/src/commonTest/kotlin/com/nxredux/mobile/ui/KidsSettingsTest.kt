@@ -13,7 +13,7 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.KidsMemorySettings
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -573,7 +573,7 @@ class KidsSettingsTest {
     @Test fun appRowTapToggles() = runTest {
         val row = kidsSetupTouchRow(KidsSetupRow.App(InstalledApp("a/A", "Alpha"), allowed = false), setup = true)
         var opened = -1
-        com.nxredux.mobile.ui.nx.nxSettingRowTap(row, 3, onSelect = {}, onOpen = { opened = it })
+        com.nxredux.mobile.ui.components.nxSettingRowTap(row, 3, onSelect = {}, onOpen = { opened = it })
         assertEquals(3, opened)
         val t = setup()
         val st = t.st

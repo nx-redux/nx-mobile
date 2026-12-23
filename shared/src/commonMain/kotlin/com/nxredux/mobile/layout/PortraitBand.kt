@@ -1,7 +1,7 @@
 package com.nxredux.mobile.layout
 
-import com.nxredux.mobile.ui.nx.PAD_PORTRAIT_CM
-import com.nxredux.mobile.ui.nx.padBandPx
+import com.nxredux.mobile.ui.pad.PAD_PORTRAIT_CM
+import com.nxredux.mobile.ui.pad.padBandPx
 import kotlin.math.floor
 import kotlin.math.roundToInt
 

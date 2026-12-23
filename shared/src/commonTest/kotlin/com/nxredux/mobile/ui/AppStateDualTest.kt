@@ -11,8 +11,8 @@ import com.nxredux.mobile.storage.NoUserData
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.UserDataStore
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.nxTap
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

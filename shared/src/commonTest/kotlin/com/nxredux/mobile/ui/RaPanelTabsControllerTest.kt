@@ -16,8 +16,8 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.FakeAppSettings
 import com.nxredux.mobile.storage.MemoryPrivateFiles
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

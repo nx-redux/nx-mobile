@@ -22,7 +22,7 @@ import com.nxredux.mobile.runner.SecondScreenScale
 import com.nxredux.mobile.runner.goImmersive
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.ui.IdleTopScreen
-import com.nxredux.mobile.ui.nx.nxColorsFor
+import com.nxredux.mobile.ui.theme.nxColorsFor
 import com.swordfish.libretrodroid.NxLog
 import java.lang.ref.WeakReference
 

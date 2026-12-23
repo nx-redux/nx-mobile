@@ -3,8 +3,8 @@ package com.nxredux.mobile.runner
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
 import com.nxredux.mobile.shortcuts.KeyLabels
 import com.nxredux.mobile.shortcuts.ShortcutBinding
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadProfile
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadProfile
 
 /**
  * One Button Mapping row: the job of [job]'s key, named as the console names it. [locked]: a key the console keeps

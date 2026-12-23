@@ -1,17 +1,17 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.ui.nx.control
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.nxTap
-import com.nxredux.mobile.ui.nx.nxSettingRowTap
+import com.nxredux.mobile.ui.components.NxPadA
+import com.nxredux.mobile.ui.components.control
+import com.nxredux.mobile.ui.components.nxSettingRowTap
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.components.padA
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
-import com.nxredux.mobile.ui.nx.NxPadA
-import com.nxredux.mobile.ui.nx.padA
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi

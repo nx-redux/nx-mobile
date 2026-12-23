@@ -8,7 +8,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.DsMenu
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.GamePath
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

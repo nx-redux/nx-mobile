@@ -1,38 +1,38 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.library.IndexedSystem
-import com.nxredux.mobile.achievements.RaDownloadPhase
-import com.nxredux.mobile.achievements.RaState
-import com.nxredux.mobile.achievements.RaResponse
 import com.nxredux.mobile.achievements.FakeRaHasher
 import com.nxredux.mobile.achievements.FakeRaHttp
 import com.nxredux.mobile.achievements.FakeRaStore
-import com.nxredux.mobile.achievements.RaHomeTree
-import com.nxredux.mobile.achievements.RaPaths
 import com.nxredux.mobile.achievements.RaConsoles
-import com.nxredux.mobile.achievements.RaGamesCache
-import com.nxredux.mobile.achievements.RaGamesSnapshotCodec
+import com.nxredux.mobile.achievements.RaDownloadPhase
 import com.nxredux.mobile.achievements.RaGamePointer
 import com.nxredux.mobile.achievements.RaGamePointers
+import com.nxredux.mobile.achievements.RaGamesCache
+import com.nxredux.mobile.achievements.RaGamesSnapshotCodec
+import com.nxredux.mobile.achievements.RaHomeTree
+import com.nxredux.mobile.achievements.RaPaths
 import com.nxredux.mobile.achievements.RaProgress
+import com.nxredux.mobile.achievements.RaResponse
+import com.nxredux.mobile.achievements.RaState
 import com.nxredux.mobile.achievements.setsJson
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.IndexedGame
+import com.nxredux.mobile.library.IndexedSystem
 import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.storage.GamePath
+import com.nxredux.mobile.storage.GameRef
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
-import com.nxredux.mobile.storage.GamePath
-import com.nxredux.mobile.storage.GameRef
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.nxTap
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -75,7 +75,7 @@ class AppStateRaTest : AppStateRig() {
         assertIs<Screen.RaSettings>(state.screen.value)
         val hidden = pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints)
         assertTrue(hidden)
-        assertFalse(com.nxredux.mobile.ui.nx.hintBarDrawn(FooterMode.HINTS, hidden, always = false))
+        assertFalse(com.nxredux.mobile.ui.components.hintBarDrawn(FooterMode.HINTS, hidden, always = false))
         state.settings.menuButtonHints = true
         assertFalse(pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints))
     }
@@ -673,17 +673,17 @@ class AppStateRaTest : AppStateRig() {
 
     // --- The top screen's details: achievements ---
 
-    private fun topBlock(state: AppState) = state.topDetails.value?.let { com.nxredux.mobile.ui.nx.detailsAchievements(it.achievements, it.info?.ra) }
+    private fun topBlock(state: AppState) = state.topDetails.value?.let { com.nxredux.mobile.ui.topscreen.detailsAchievements(it.achievements, it.info?.ra) }
 
     private fun topTitles(state: AppState): List<String>? =
-        (state.topDetails.value?.achievements as? com.nxredux.mobile.ui.nx.DetailsBody.Rows)?.achievements?.map { it.title }
+        (state.topDetails.value?.achievements as? com.nxredux.mobile.ui.topscreen.DetailsBody.Rows)?.achievements?.map { it.title }
 
     @Test fun the_details_show_the_highlighted_games_cached_achievements() = runTest {
         val f = panelFixture()
         f.state.onDualMenu(true)
         f.state.openConsole("GB"); runCurrent()   // no time advanced: cached data is read at once
         assertEquals(listOf("First", "Second"), topTitles(f.state))
-        assertEquals(com.nxredux.mobile.ui.nx.DetailsAchievements(0, 2, "First"), topBlock(f.state))
+        assertEquals(com.nxredux.mobile.ui.topscreen.DetailsAchievements(0, 2, "First"), topBlock(f.state))
     }
 
     // A played game with no achievement set (homebrew, a hack) still gets a pointer folder: not a set.
@@ -762,7 +762,7 @@ class AppStateRaTest : AppStateRig() {
         f.state.onDualMenu(true)
         f.state.openConsole("GB"); advanceUntilIdle()
         assertNotNull(f.state.topDetails.value)
-        assertEquals(com.nxredux.mobile.ui.nx.DetailsBody.None, f.state.topDetails.value?.achievements)
+        assertEquals(com.nxredux.mobile.ui.topscreen.DetailsBody.None, f.state.topDetails.value?.achievements)
     }
 
     @Test fun the_details_clear_off_the_game_list() = runTest {

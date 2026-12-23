@@ -30,39 +30,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.TOOL_TILE_LINE
-import com.nxredux.mobile.ui.nx.TOOL_TILE_NAME_GAP
-import com.nxredux.mobile.ui.nx.TOOL_TILE_PAD_V
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.LocalNxTapOpens
-import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.nx.NxKeepInView
-import com.nxredux.mobile.ui.nx.NxKeepInViewEffect
-import com.nxredux.mobile.ui.nx.NX_TILE_SHAPE
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxEmptyState
-import com.nxredux.mobile.ui.nx.NxPageTitle
-import com.nxredux.mobile.ui.nx.NxScreenScaffold
-import com.nxredux.mobile.ui.nx.ToolIcon
-import com.nxredux.mobile.ui.nx.ToolIconOriginal
-import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
-import com.nxredux.mobile.ui.nx.NxTopIcons
-import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
-import com.nxredux.mobile.ui.nx.TopIconAction
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_app_style
 import com.nxredux.mobile.shared.res.nav_icon_hidden
-import com.nxredux.mobile.ui.nx.nxTileFrame
-import com.nxredux.mobile.settings.AppIconStyle
-import com.nxredux.mobile.ui.nx.nxRowCountFor
-import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxTap
-import com.nxredux.mobile.ui.nx.toolIcon
-import com.nxredux.mobile.ui.nx.nxPlainTap
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.LocalHasTouchscreen
+import com.nxredux.mobile.ui.components.LocalNxTapOpens
+import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.components.NX_TILE_SHAPE
+import com.nxredux.mobile.ui.components.NxEmptyState
+import com.nxredux.mobile.ui.components.NxKeepInView
+import com.nxredux.mobile.ui.components.NxKeepInViewEffect
+import com.nxredux.mobile.ui.components.NxPageTitle
+import com.nxredux.mobile.ui.components.NxScreenScaffold
+import com.nxredux.mobile.ui.components.NxTopIcons
+import com.nxredux.mobile.ui.components.TOP_ICON_INSET
+import com.nxredux.mobile.ui.components.ToolIcon
+import com.nxredux.mobile.ui.components.ToolIconOriginal
+import com.nxredux.mobile.ui.components.TopIconAction
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxPlainTap
+import com.nxredux.mobile.ui.components.nxRowCountFor
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.components.nxTileFrame
+import com.nxredux.mobile.ui.games.toolIcon
+import com.nxredux.mobile.ui.layouts.TOOL_TILE_LINE
+import com.nxredux.mobile.ui.layouts.TOOL_TILE_NAME_GAP
+import com.nxredux.mobile.ui.layouts.TOOL_TILE_PAD_V
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -74,7 +74,7 @@ internal fun toolAppsTitle(): String = checkNotNull(ToolKind.APPS.toolName)
 /** The gap between the picker's tiles, dp (its sides are the page inset, [nxPageInset]). */
 internal const val TOOL_APPS_GAP = 8f
 internal const val TOOL_APPS_MIN_TILE = 80f      // a tile's narrowest width, dp
-internal const val TOOLS_TAB_TILE = 68f           // the Tools tab grid's tile on every screen ([com.nxredux.mobile.ui.nx.toolsGridUnits]): the drawer's looks oversized there
+internal const val TOOLS_TAB_TILE = 68f           // the Tools tab grid's tile on every screen ([com.nxredux.mobile.ui.layouts.toolsGridUnits]): the drawer's looks oversized there
 internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its tile's width
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
 internal const val TOOL_APPS_HIDDEN_ALPHA = 0.25f // a hidden app in the drawer: fainter, so it reads as gone

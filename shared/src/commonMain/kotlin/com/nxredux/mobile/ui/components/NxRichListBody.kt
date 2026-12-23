@@ -1,0 +1,107 @@
+package com.nxredux.mobile.ui.components
+
+import com.nxredux.mobile.ui.LocalSettingsBlock
+import com.nxredux.mobile.ui.SettingsRowsBlock
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pageContentBottom
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+
+/**
+ * A tool page around an [NxRichList]: the grey title, the list centred below it, fading at an edge more rows scroll in
+ * from, and the hint bar. [emptyText] replaces an empty list.
+ */
+@Composable
+fun NxRichListBody(
+    title: String, rows: List<NxRichRow>, selectedIndex: Int, hints: List<Hint>,
+    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier = Modifier, onHint: ((NxButton) -> Unit)? = null,
+    emptyText: String? = null,
+    onLongPress: ((Int) -> Unit)? = null,
+    titleSuffix: String? = null,   // a part of the title a cut never reaches (a count), drawn after it
+) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val listState = rememberLazyListState()
+    // Touch only, the hints' icon stand-ins ([HintTouch.Icon]) sit at the title's right.
+    val touch = touchOnly()
+    val icons: (@Composable () -> Unit)? = if (touch && onHint != null) ({ NxTopIcons(hints.touchIcons(onHint)) }) else null
+    // The Settings rows block ([LocalSettingsBlock]): the title its first line (the touch icons at its right), the rich
+    // rows from the bottom at their own pitch, as many as there are, scrolling past the room under the block's fade.
+    LocalSettingsBlock.current?.let { block ->
+        Column(modifier.fillMaxSize()) {
+            val header: (@Composable () -> Unit)? = when {
+                rows.isEmpty() && emptyText != null -> ({
+                    // The block's first line, on its words' left edge: a line of the block, not a note in a page's middle.
+                    Text(emptyText, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.emptyNote(nxListLabelSize()), modifier = Modifier.padding(horizontal = nxListInset()))
+                })
+                icons != null -> ({ Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { icons() } })
+                else -> null
+            }
+            SettingsRowsBlock(block, listOfNotNull(title.takeIf { it.isNotEmpty() }, titleSuffix).joinToString(" "), Modifier.weight(1f), header) {
+                if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val pitch = NxListPitch
+                    // Rich rows at their own pitch (1.5 plain rows), as many as there are up to the room; past it the list
+                    // scrolls, the next row peeking under the fade.
+                    val rowPitch = pitch * RICH_ROW_OF_PITCH
+                    val height = minOf(maxHeight, rowPitch * rows.size)
+                    NxRichList(
+                        rows, selectedIndex, onSelect, onOpen,
+                        Modifier.fillMaxWidth().height(height).nxScrollFade(listState),
+                        listState = listState, onLongPress = onLongPress, labelSize = nxListLabelSize(pitch), edgeMargin = 1, rowPitch = rowPitch,
+                    )
+                }
+            }
+            NxHintBar(hints, onHint = onHint)
+        }
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val pitch = NxListPitch
+        val label = nxListLabelSize(pitch)
+        val inset = nxListInset()
+        Column(Modifier.fillMaxSize()) {
+            // The body ends at the hint bar's top edge, the list's end right on it ([pageContentBottom]), the title's
+            // balance given to it ([NxTitledBody]'s toFoot); under the title row the list fades where more scrolls in.
+            // The rich rows tile the slot whole (NxRichList sizes them to it).
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val bottomGap = pageContentBottom()
+                NxTitledBody(title, Modifier.fillMaxSize(), titleSuffix, trailing = icons, toFoot = true) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (rows.isEmpty() && emptyText != null) {
+                                CentredNote(emptyText, Modifier.padding(horizontal = inset))
+                            } else {
+                                // The list starts so the thumbnail's left edge sits on the title's first letter (the inset); the
+                                // capsule keeps its padding around it, so its edge lies that padding left of the image.
+                                NxRichList(
+                                    rows, selectedIndex, onSelect, onOpen,
+                                    Modifier.fillMaxSize().nxScrollFade(listState).padding(horizontal = inset - NxRichThumbGap),
+                                    listState = listState, onLongPress = onLongPress, labelSize = label, edgeMargin = 1,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(bottomGap))
+                    }
+                }
+            }
+            NxHintBar(hints, onHint = onHint)
+        }
+    }
+}
+
+/** A rich row's height in plain rows. */
+internal const val RICH_ROW_OF_PITCH = 1.5f

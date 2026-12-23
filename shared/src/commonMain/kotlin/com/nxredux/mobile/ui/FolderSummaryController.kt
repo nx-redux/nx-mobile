@@ -16,8 +16,9 @@ import com.nxredux.mobile.library.unassignedHint
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import com.nxredux.mobile.ui.nx.NxRow
 
 /** What first setup's folder summaries need from [AppState]: the home, a scan, the ROMs folder offer and the steps' end. */
 internal interface FolderSummaryHost {

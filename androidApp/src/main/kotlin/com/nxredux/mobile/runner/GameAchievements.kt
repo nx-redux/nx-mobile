@@ -17,8 +17,8 @@ import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.storage.AndroidLibraryIndexStore
 import com.nxredux.mobile.storage.AndroidRomsSources
 import com.nxredux.mobile.storage.GamePath
-import com.nxredux.mobile.ui.nx.InGameMenuModel
-import com.nxredux.mobile.ui.nx.NotificationQueue
+import com.nxredux.mobile.ui.components.NotificationQueue
+import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.swordfish.libretrodroid.NxLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

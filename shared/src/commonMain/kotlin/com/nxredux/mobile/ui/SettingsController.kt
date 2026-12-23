@@ -1,33 +1,33 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.AccentPreset
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.settings.ConsoleArt
-import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.settings.AppIconStyle
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GameRumble
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.InfoToggles
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.PadVibration
+import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.SecondaryAccent
 import com.nxredux.mobile.settings.SwitcherLayout
+import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxPadA
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.fullInfo
-import com.nxredux.mobile.ui.nx.padA
+import com.nxredux.mobile.shortcuts.ShortcutAction
+import com.nxredux.mobile.shortcuts.ShortcutBinding
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxPadA
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.fullInfo
+import com.nxredux.mobile.ui.components.padA
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.nxredux.mobile.settings.PlayerName
-import com.nxredux.mobile.shortcuts.ShortcutAction
-import com.nxredux.mobile.shortcuts.ShortcutBinding
 
 /**
  * What Settings' pages need from [AppState]: the menu row to come back to, leaving a page, and what a reset touches
@@ -97,7 +97,7 @@ internal class SettingsController(
     private val _chooser = MutableStateFlow<ValueChooser?>(null)
 
     /**
-     * A value row's picker ([com.nxredux.mobile.ui.nx.NxSettingPicker]): every value, the current one marked; a pick
+     * A value row's picker ([com.nxredux.mobile.ui.components.NxSettingPicker]): every value, the current one marked; a pick
      * applies it ([chooseValue]), B or a tap outside closes it ([closeChooser]).
      */
     val chooser: StateFlow<ValueChooser?> = _chooser.asStateFlow()
@@ -314,7 +314,7 @@ internal class SettingsController(
 
     /**
      * A tap on [row] of the unfocused right pane: opens the highlighted category, focused on that row. A one-tap list
-     * ([com.nxredux.mobile.ui.nx.nxTap]) calls this twice: the second call, on the page it opened, acts on that row (A).
+     * ([com.nxredux.mobile.ui.components.nxTap]) calls this twice: the second call, on the page it opened, acts on that row (A).
      */
     fun settingsPreviewTap(row: Int) {
         if (host.loaderActive()) return

@@ -3,10 +3,10 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.gametime.GameSession
 import com.nxredux.mobile.gametime.GameSessions
 import com.nxredux.mobile.gametime.GameTimeData
-import com.nxredux.mobile.gametime.WindowTotals
 import com.nxredux.mobile.gametime.GameTotal
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.gametime.WindowTotals
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi

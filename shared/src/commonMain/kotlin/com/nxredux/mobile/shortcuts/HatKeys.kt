@@ -1,6 +1,6 @@
 package com.nxredux.mobile.shortcuts
 
-import com.nxredux.mobile.ui.nx.AxisDirections
+import com.nxredux.mobile.ui.pad.AxisDirections
 
 /**
  * A controller's hat (AXIS_HAT_X / AXIS_HAT_Y) as d-pad key presses and releases, for the shortcuts, which match key

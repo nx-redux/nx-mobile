@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.runtime.mutableStateOf
-import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.ui.components.ListSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

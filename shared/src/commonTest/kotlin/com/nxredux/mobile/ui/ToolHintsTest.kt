@@ -10,9 +10,9 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.ScrapeState
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.hintBarDrawn
-import com.nxredux.mobile.ui.nx.hintBarShowsHints
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.hintBarDrawn
+import com.nxredux.mobile.ui.components.hintBarShowsHints
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

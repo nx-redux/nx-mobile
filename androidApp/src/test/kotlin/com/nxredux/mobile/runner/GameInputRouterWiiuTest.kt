@@ -3,7 +3,7 @@ package com.nxredux.mobile.runner
 import android.view.KeyEvent
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.WiiOptions
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

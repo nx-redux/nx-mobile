@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxButton.*
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.NxButton.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,7 +23,7 @@ class PadMapTest {
     /** Drift guard: every registered tag is covered, so a new tag must be either Genesis-routed or identity. */
     @Test fun every_registered_tag_routes_like_nx_redux() {
         val genesis = setOf("MD", "GPGX", "SEGACD", "32X")
-        val ownRouting = setOf("DC", "NDS", "N64")   // their own input paths ([com.nxredux.mobile.ui.nx.PadProfile]), not PadMap
+        val ownRouting = setOf("DC", "NDS", "N64")   // their own input paths ([com.nxredux.mobile.ui.pad.PadProfile]), not PadMap
         val saturn = setOf("SATURN")   // its own table (saturn_buttons_reach_the_cores_descriptors)
         assertTrue(CoreRegistry.tags.containsAll(genesis + ownRouting + saturn))
         for (tag in CoreRegistry.tags - ownRouting - saturn) for (sega in listOf(null, SegaPad.THREE, SegaPad.SIX)) {

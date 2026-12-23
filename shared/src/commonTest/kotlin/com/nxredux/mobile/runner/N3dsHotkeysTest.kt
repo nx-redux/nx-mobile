@@ -1,6 +1,6 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

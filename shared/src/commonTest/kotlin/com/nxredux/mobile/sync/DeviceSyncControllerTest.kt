@@ -1,9 +1,9 @@
 package com.nxredux.mobile.sync
 
+import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.UsbFail
 import com.nxredux.mobile.netplay.usb.UsbLinkState
-import com.nxredux.mobile.netplay.NetplayText
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList

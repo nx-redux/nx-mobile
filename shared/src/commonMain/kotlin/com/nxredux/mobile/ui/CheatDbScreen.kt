@@ -10,11 +10,11 @@ import androidx.compose.ui.Modifier
 import com.nxredux.mobile.cheats.db.CheatDatabase
 import com.nxredux.mobile.cheats.db.CheatDbController
 import com.nxredux.mobile.cheats.db.CheatDbState
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxProgressBody
-import com.nxredux.mobile.ui.nx.jobProgressShown
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxProgressBody
+import com.nxredux.mobile.ui.components.jobProgressShown
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The Cheats & Patches tool (the cheat database), in the Settings root's look ([SettingsRootScreen]): while idle,

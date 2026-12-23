@@ -10,8 +10,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
-import com.nxredux.mobile.ui.nx.NotificationQueue
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.NotificationQueue
+import com.nxredux.mobile.ui.pad.NxButton
 import com.swordfish.libretrodroid.GLRetroView
 import kotlinx.coroutines.CompletableDeferred
 

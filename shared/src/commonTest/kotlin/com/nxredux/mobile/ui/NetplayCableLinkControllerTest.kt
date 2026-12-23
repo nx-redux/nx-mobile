@@ -15,7 +15,7 @@ import com.nxredux.mobile.netplay.usb.FakeUsbCable
 import com.nxredux.mobile.netplay.usb.NetplayLink
 import com.nxredux.mobile.netplay.wizard.CableLinkFiles
 import com.nxredux.mobile.netplay.wizard.CableLinkOffer
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent

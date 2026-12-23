@@ -12,13 +12,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.LocalFooterMode
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
-import com.nxredux.mobile.ui.nx.NX_HINT_BAR_PAD
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.LocalFooterMode
+import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.components.NX_HINT_BAR_PAD
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** The Settings root's pad hints: A opens the section, B goes back to Tools. */
 internal val SETTINGS_ROOT_HINTS = listOf(Hint(NxButton.A, "Open"), Hint(NxButton.B, "Back"))

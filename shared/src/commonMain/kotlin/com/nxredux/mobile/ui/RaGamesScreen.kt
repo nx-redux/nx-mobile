@@ -3,14 +3,14 @@ package com.nxredux.mobile.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxEmptyState
-import com.nxredux.mobile.ui.nx.NxRichListBody
-import com.nxredux.mobile.ui.nx.NxRichRow
-import com.nxredux.mobile.ui.nx.consoleLogo
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_gamepad
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxEmptyState
+import com.nxredux.mobile.ui.components.NxRichListBody
+import com.nxredux.mobile.ui.components.NxRichRow
+import com.nxredux.mobile.ui.games.consoleLogo
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The achievement browser's first level: the consoles with cached achievement data, each with its logo, its game count

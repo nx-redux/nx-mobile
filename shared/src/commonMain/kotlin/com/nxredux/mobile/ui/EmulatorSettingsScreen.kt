@@ -10,15 +10,15 @@ import com.nxredux.mobile.options.TurboOptions
 import com.nxredux.mobile.runner.ButtonMapCapture
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.shortcuts.ShortcutCapture
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxScreenScaffold
-import com.nxredux.mobile.ui.nx.NX_EDIT_HINTS
-import com.nxredux.mobile.ui.nx.valueHints
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.NxSettingsPage
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NX_EDIT_HINTS
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxScreenScaffold
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.NxSettingsPage
+import com.nxredux.mobile.ui.components.valueHints
+import com.nxredux.mobile.ui.pad.NxButton
 
 private val LIST_HINTS = listOf(Hint(NxButton.B, "Back"), Hint(NxButton.A, "Select"))
 

@@ -9,10 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaDownloadPhase
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDetailListBody
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxRow
+import com.nxredux.mobile.ui.components.NxDetailListBody
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The game data download's progress ([RaController.download]), as Artwork's fetch progress: its count and time left (or

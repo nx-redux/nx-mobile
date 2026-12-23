@@ -9,9 +9,9 @@ import androidx.compose.ui.Modifier
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaDownload
 import com.nxredux.mobile.achievements.RaState
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxProgressBody
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxProgressBody
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The RetroAchievements tool, in the Settings root's look ([SettingsRootScreen]): while idle, bottom-left, the small

@@ -3,11 +3,11 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridStep
-import com.nxredux.mobile.ui.nx.rowStep
-import com.nxredux.mobile.ui.nx.stackStep
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.layouts.gridStep
+import com.nxredux.mobile.ui.layouts.rowStep
+import com.nxredux.mobile.ui.layouts.stackStep
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the lists' pad moves need of the state that hosts them ([AppState]). */

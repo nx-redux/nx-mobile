@@ -1,34 +1,66 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.tvCarouselBox
-import com.nxredux.mobile.ui.nx.HomeFace
-import com.nxredux.mobile.ui.nx.TabletGameDetails
-import com.nxredux.mobile.ui.nx.TabletGameFacts
-import com.nxredux.mobile.ui.nx.CarouselGrounds
-import com.nxredux.mobile.ui.nx.GameCarouselRow
-import com.nxredux.mobile.ui.nx.carouselBox
-import androidx.compose.foundation.layout.ColumnScope
-import com.nxredux.mobile.ui.nx.LocalGameCaption
-import com.nxredux.mobile.ui.nx.GameCaption
-import com.nxredux.mobile.ui.nx.LocalBottomHints
-import com.nxredux.mobile.ui.nx.LocalCarouselBoxSlack
-import com.nxredux.mobile.ui.nx.homeCarouselBoxSlack
-import androidx.compose.ui.graphics.Color
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.FramedListScreen
-import com.nxredux.mobile.ui.nx.FramedMinimalScreen
-import com.nxredux.mobile.ui.nx.homeUnits
-import com.nxredux.mobile.ui.nx.homeFrameHere
-import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.GamesGridScreen
-import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.touchOnly
-import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.library.GameEntry
-import com.nxredux.mobile.ui.nx.touchIcons
+import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.settings.MenuOrientation
+import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.TitlePage
+import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.components.CentredNote
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintTouch
+import com.nxredux.mobile.ui.components.LocalHasTouchscreen
+import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
+import com.nxredux.mobile.ui.components.LocalNxHintBarHeight
+import com.nxredux.mobile.ui.components.LocalNxHintBarStart
+import com.nxredux.mobile.ui.components.LocalNxTapOpens
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxTapNeverOpens
+import com.nxredux.mobile.ui.components.TopIconAction
+import com.nxredux.mobile.ui.components.launcherTopActions
+import com.nxredux.mobile.ui.components.menuTitleStyle
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.touchIcons
+import com.nxredux.mobile.ui.components.touchOnly
+import com.nxredux.mobile.ui.games.LocalCaptionTap
+import com.nxredux.mobile.ui.layouts.CarouselGrounds
+import com.nxredux.mobile.ui.layouts.FramedListScreen
+import com.nxredux.mobile.ui.layouts.FramedMinimalScreen
+import com.nxredux.mobile.ui.layouts.GameCaption
+import com.nxredux.mobile.ui.layouts.GameCarouselRow
+import com.nxredux.mobile.ui.layouts.GamesGridScreen
+import com.nxredux.mobile.ui.layouts.HomeFace
+import com.nxredux.mobile.ui.layouts.HomeFrame
+import com.nxredux.mobile.ui.layouts.LauncherChrome
+import com.nxredux.mobile.ui.layouts.LayoutGlyphSpec
+import com.nxredux.mobile.ui.layouts.LayoutToggles
+import com.nxredux.mobile.ui.layouts.LocalBottomHints
+import com.nxredux.mobile.ui.layouts.LocalCarouselBoxSlack
+import com.nxredux.mobile.ui.layouts.LocalGameCaption
+import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
+import com.nxredux.mobile.ui.layouts.LocalMinimalPage
+import com.nxredux.mobile.ui.layouts.LocalTopRow
+import com.nxredux.mobile.ui.layouts.MINIMAL_MORPH_MS
+import com.nxredux.mobile.ui.layouts.MinimalFlight
+import com.nxredux.mobile.ui.layouts.MinimalMorphEasing
+import com.nxredux.mobile.ui.layouts.MinimalSelected
+import com.nxredux.mobile.ui.layouts.MorphText
+import com.nxredux.mobile.ui.layouts.TabletGameDetails
+import com.nxredux.mobile.ui.layouts.TabletGameFacts
+import com.nxredux.mobile.ui.layouts.carouselBox
+import com.nxredux.mobile.ui.layouts.carouselCardAspect
+import com.nxredux.mobile.ui.layouts.homeCarouselBoxSlack
+import com.nxredux.mobile.ui.layouts.homeFrameHere
+import com.nxredux.mobile.ui.layouts.homeUnits
+import com.nxredux.mobile.ui.layouts.morphPlace
+import com.nxredux.mobile.ui.layouts.tvCarouselBox
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -55,38 +87,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.unit.Dp
-import com.nxredux.mobile.ui.nx.HintTouch
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.ui.nx.LauncherChrome
-import com.nxredux.mobile.ui.nx.LayoutToggles
-import com.nxredux.mobile.ui.nx.TopIconAction
-import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
-import com.nxredux.mobile.ui.nx.LocalCaptionTap
-import com.nxredux.mobile.ui.nx.LocalHasTouchscreen
-import com.nxredux.mobile.ui.nx.launcherTopActions
-import com.nxredux.mobile.ui.nx.LocalLauncherChrome
-import com.nxredux.mobile.ui.nx.LocalTopRow
-import com.nxredux.mobile.settings.TitlePage
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.CentredNote
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxTapOpens
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.carouselCardAspect
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxTapNeverOpens
-import com.nxredux.mobile.ui.nx.LocalMinimalPage
-import com.nxredux.mobile.ui.nx.MINIMAL_MORPH_MS
-import com.nxredux.mobile.ui.nx.MinimalFlight
-import com.nxredux.mobile.ui.nx.MinimalMorphEasing
-import com.nxredux.mobile.ui.nx.MorphText
-import com.nxredux.mobile.ui.nx.menuTitleStyle
-import com.nxredux.mobile.ui.nx.morphPlace
-import com.nxredux.mobile.ui.nx.MinimalSelected
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHeight
-import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -466,17 +466,17 @@ internal fun gameListHeaderLine(facts: List<InfoLine>): List<InfoLine> {
     return time.ifEmpty { details }.ifEmpty { ra }
 }
 
-internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> =
+internal fun gameListHeaderFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, meta: GameMeta, shown: com.nxredux.mobile.ui.layouts.InfoShown): List<InfoLine> =
     game?.let { gameListHeaderLine(shownInfo(gameInfoFor(gameInfo, now, it, full = true, meta), shown)) }.orEmpty()
 
-internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+internal fun gamesHeaderShown(tab: Boolean, title: com.nxredux.mobile.ui.layouts.TitleShown, info: com.nxredux.mobile.ui.layouts.InfoShown): Boolean =
     title.name || tab && (title.count || title.console) || info.details || info.achievements || info.playTime
 
-internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.nx.TitleShown, info: com.nxredux.mobile.ui.nx.InfoShown): Boolean =
+internal fun gameCaptionEmpty(tab: Boolean, title: com.nxredux.mobile.ui.layouts.TitleShown, info: com.nxredux.mobile.ui.layouts.InfoShown): Boolean =
     !title.name && !(tab && title.console) && !info.details && !info.achievements && !info.playTime && !info.description
 
 internal fun gameListChrome(chrome: LauncherChrome, dual: Boolean): LauncherChrome =
-    if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)) else chrome
+    if (dual) chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.layouts.InfoShown.NONE)) else chrome
 
 internal fun gameListPanelIcon(available: Boolean, dual: Boolean, info: GameInfo?): Boolean = available && (!dual || hasRaSet(info))
 

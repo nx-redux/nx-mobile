@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * A first-setup folder step in the onboarding steps' shape ([SetupBlockPage]): the page title ("Setup · Step n of m") its

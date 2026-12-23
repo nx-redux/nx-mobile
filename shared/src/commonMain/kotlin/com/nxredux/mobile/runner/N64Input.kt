@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.shortcuts.KeyCodes
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The Nintendo 64 by name, as NX Redux binds it (N64.pak `default.cfg`) and Nintendo Classics does: the button printed A

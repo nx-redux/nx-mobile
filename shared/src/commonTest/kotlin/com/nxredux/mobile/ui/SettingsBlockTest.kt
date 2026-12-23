@@ -1,12 +1,12 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.hintBarDrawn
-import com.nxredux.mobile.ui.nx.NxFooterKeep
-import com.nxredux.mobile.ui.nx.nxFooterKeep
-import com.nxredux.mobile.ui.nx.nxKeepRowPx
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.NxFooterKeep
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.hintBarDrawn
+import com.nxredux.mobile.ui.components.nxFooterKeep
+import com.nxredux.mobile.ui.components.nxKeepRowPx
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -157,16 +157,16 @@ class SettingsBlockTest {
     // bottom inset a gap under the viewport (no end padding to scroll in, so the end fade is off over it).
     @Test fun selectedLastRowEndsOnTheViewport() {
         val viewportEnd = 400
-        val (_, after) = com.nxredux.mobile.ui.nx.nxKeepRoom(itemSize = 50, before = 50, after = null, fade = 24, viewport = viewportEnd)
+        val (_, after) = com.nxredux.mobile.ui.components.nxKeepRoom(itemSize = 50, before = 50, after = null, fade = 24, viewport = viewportEnd)
         assertEquals(0, after)
         // The last row half under the viewport's end: scrolled by exactly what is under it.
-        assertEquals(com.nxredux.mobile.ui.nx.NxKeepInView.By(25), com.nxredux.mobile.ui.nx.nxKeepInViewScroll(9, itemOffset = 375, itemSize = 50, viewportStart = 0, viewportEnd = viewportEnd, lastVisible = 9, rowHeight = 50))
+        assertEquals(com.nxredux.mobile.ui.components.NxKeepInView.By(25), com.nxredux.mobile.ui.components.nxKeepInViewScroll(9, itemOffset = 375, itemSize = 50, viewportStart = 0, viewportEnd = viewportEnd, lastVisible = 9, rowHeight = 50))
     }
 
     // A titled list that runs to the foot takes the title's balance too; others keep it under them.
     @Test fun titledBodyToTheFoot() {
-        assertEquals(60 to 340, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = true))
-        assertEquals(60 to 332, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = false))
-        assertEquals(68 to 332, com.nxredux.mobile.ui.nx.nxTitledBodySlot(height = 400, headHeight = 60, shift = -8, toFoot = false))
+        assertEquals(60 to 340, com.nxredux.mobile.ui.components.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = true))
+        assertEquals(60 to 332, com.nxredux.mobile.ui.components.nxTitledBodySlot(height = 400, headHeight = 60, shift = 8, toFoot = false))
+        assertEquals(68 to 332, com.nxredux.mobile.ui.components.nxTitledBodySlot(height = 400, headHeight = 60, shift = -8, toFoot = false))
     }
 }

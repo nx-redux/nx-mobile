@@ -1,11 +1,9 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.achievements.RaResponse
 import com.nxredux.mobile.achievements.FakeRaHttp
 import com.nxredux.mobile.achievements.FakeRaStore
 import com.nxredux.mobile.achievements.RaController
+import com.nxredux.mobile.achievements.RaResponse
 import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.library.Entry
@@ -13,24 +11,26 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.FakeAllFilesAccess
-import com.nxredux.mobile.storage.FakeNotificationAccess
-import com.nxredux.mobile.storage.SaveFormat
-import com.nxredux.mobile.storage.StateFormat
+import com.nxredux.mobile.settings.AccentPreset
+import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.settings.ExtraFolder
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.PadTheme
-import com.nxredux.mobile.settings.ExtraFolder
+import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.storage.FakeAllFilesAccess
+import com.nxredux.mobile.storage.FakeNotificationAccess
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
+import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.Shortcut
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
+import com.nxredux.mobile.storage.StateFormat
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -484,7 +484,7 @@ class AppStateOnboardingTest : AppStateRig() {
         val styles = com.nxredux.mobile.settings.MenuStyles.MAIN_MENU_STYLES
         assertEquals(styles.map(::menuStyleLabel), rows[0].choices)
         val other = styles.indices.first { it != rows[0].index }
-        state.onboardingSettingEvent(com.nxredux.mobile.ui.nx.NxSettingEvent.Choose(0, other))
+        state.onboardingSettingEvent(com.nxredux.mobile.ui.components.NxSettingEvent.Choose(0, other))
         assertEquals(styles[other], com.nxredux.mobile.settings.MenuStyles.styleOf(settings.menuStyles, MenuCategory.CONSOLES))
         assertEquals(other, assertNotNull(assertIs<Screen.Onboarding>(state.screen.value).touchRows)[0].index)
         val (customise, _) = atOnboardingStep(OnboardingStep.CUSTOMISE)

@@ -46,11 +46,11 @@ class CoreRegistrySwanStationTest {
         // PadMap has no equals: compare what it draws and where the menus act.
         val ps = PadMap.forTag("PS")
         val psx = PadMap.forTag("PSX")
-        for (b in com.nxredux.mobile.ui.nx.NxButton.entries) {
+        for (b in com.nxredux.mobile.ui.pad.NxButton.entries) {
             assertEquals(ps.label(b), psx.label(b), "$b")
             assertEquals(ps.menuButton(b), psx.menuButton(b), "$b")
         }
-        assertEquals("×", psx.label(com.nxredux.mobile.ui.nx.NxButton.B))
+        assertEquals("×", psx.label(com.nxredux.mobile.ui.pad.NxButton.B))
     }
 
     @Test fun memory_card_1_is_locked_to_libretro_so_saves_stay_per_game_srm() {

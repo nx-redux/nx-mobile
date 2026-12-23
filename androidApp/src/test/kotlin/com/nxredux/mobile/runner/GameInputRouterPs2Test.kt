@@ -1,10 +1,10 @@
 package com.nxredux.mobile.runner
 
 import android.view.KeyEvent
-import com.nxredux.mobile.ui.nx.DpadHat
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadEvent
-import com.nxredux.mobile.ui.nx.VirtualStickRouter
+import com.nxredux.mobile.ui.pad.DpadHat
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadEvent
+import com.nxredux.mobile.ui.pad.VirtualStickRouter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -1,6 +1,14 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.NxPageTitle
+import com.nxredux.mobile.ui.components.rememberStepScroll
+import com.nxredux.mobile.ui.components.withScrollHint
+import com.nxredux.mobile.ui.ingame.AchievementDetail
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +19,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.achievements.RaController
-import com.nxredux.mobile.ui.nx.AchievementDetail
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxPageTitle
-import com.nxredux.mobile.ui.nx.rememberStepScroll
-import com.nxredux.mobile.ui.nx.withScrollHint
 import kotlinx.coroutines.flow.Flow
 
 /**

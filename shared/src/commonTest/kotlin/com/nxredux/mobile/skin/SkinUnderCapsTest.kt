@@ -1,8 +1,8 @@
 package com.nxredux.mobile.skin
 
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadEvent
-import com.nxredux.mobile.ui.nx.SkinPadTouch
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadEvent
+import com.nxredux.mobile.ui.pad.SkinPadTouch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

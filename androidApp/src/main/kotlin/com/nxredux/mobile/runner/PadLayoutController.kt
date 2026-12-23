@@ -1,7 +1,47 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.options.AudioOptions
+import com.nxredux.mobile.R
+import com.nxredux.mobile.layout.CoreFrame
 import com.nxredux.mobile.layout.DeviceTraits
+import com.nxredux.mobile.layout.PadRoom
+import com.nxredux.mobile.options.AudioOptions
+import com.nxredux.mobile.options.FrontendSettings
+import com.nxredux.mobile.options.N3dsOptions
+import com.nxredux.mobile.options.NdsLayoutChoice
+import com.nxredux.mobile.options.NdsOptions
+import com.nxredux.mobile.options.NdsScreen
+import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.options.WiiuOptions
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CONTENT_URI
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FILE_NAME
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_GAME_PATH
+import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TAG
+import com.nxredux.mobile.settings.AndroidAppSettings
+import com.nxredux.mobile.shortcuts.TouchSlot
+import com.nxredux.mobile.skin.GlassScreen
+import com.nxredux.mobile.skin.OverlayMode
+import com.nxredux.mobile.skin.SkinChoice
+import com.nxredux.mobile.skin.SkinDual
+import com.nxredux.mobile.skin.SkinPlacement
+import com.nxredux.mobile.skin.SkinTweak
+import com.nxredux.mobile.skin.SkinTweaks
+import com.nxredux.mobile.skin.TweakRules
+import com.nxredux.mobile.skin.bare
+import com.nxredux.mobile.skin.menuRect
+import com.nxredux.mobile.skin.menuRoom
+import com.nxredux.mobile.skin.overlayMode
+import com.nxredux.mobile.skin.withStripSwap
+import com.nxredux.mobile.skin.withoutEmptyStrip
+import com.nxredux.mobile.ui.ingame.CornerButtons
+import com.nxredux.mobile.ui.ingame.TouchShortcut
+import com.nxredux.mobile.ui.ingame.cornerShortcuts
+import com.nxredux.mobile.ui.ingame.micCornerShown
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadMic
+import com.nxredux.mobile.ui.pad.PadMotion
+import com.nxredux.mobile.ui.pad.PadStickModes
+import com.nxredux.mobile.ui.pad.isController
+import com.nxredux.mobile.ui.theme.NxTheme
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -17,46 +57,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.window.layout.WindowMetricsCalculator
-import com.nxredux.mobile.R
-import com.nxredux.mobile.layout.CoreFrame
-import com.nxredux.mobile.options.PxRect
-import com.nxredux.mobile.skin.SkinDual
-import com.nxredux.mobile.skin.menuRoom
-import com.nxredux.mobile.skin.menuRect
-import com.nxredux.mobile.skin.GlassScreen
-import com.nxredux.mobile.skin.SkinChoice
-import com.nxredux.mobile.skin.OverlayMode
-import com.nxredux.mobile.skin.SkinPlacement
-import com.nxredux.mobile.skin.SkinTweak
-import com.nxredux.mobile.skin.SkinTweaks
-import com.nxredux.mobile.skin.TweakRules
-import com.nxredux.mobile.skin.bare
-import com.nxredux.mobile.skin.overlayMode
-import com.nxredux.mobile.layout.PadRoom
-import com.nxredux.mobile.options.FrontendSettings
-import com.nxredux.mobile.options.N3dsOptions
-import com.nxredux.mobile.options.WiiuOptions
-import com.nxredux.mobile.options.NdsScreen
-import com.nxredux.mobile.options.NdsOptions
-import com.nxredux.mobile.options.NdsLayoutChoice
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_CONTENT_URI
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_FILE_NAME
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_GAME_PATH
-import com.nxredux.mobile.runner.GameActivity.Companion.EXTRA_TAG
-import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.shortcuts.TouchSlot
-import com.nxredux.mobile.ui.nx.PadMic
-import com.nxredux.mobile.skin.withStripSwap
-import com.nxredux.mobile.skin.withoutEmptyStrip
-import com.nxredux.mobile.ui.nx.CornerButtons
-import com.nxredux.mobile.ui.nx.cornerShortcuts
-import com.nxredux.mobile.ui.nx.isController
-import com.nxredux.mobile.ui.nx.micCornerShown
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxTheme
-import com.nxredux.mobile.ui.nx.PadMotion
-import com.nxredux.mobile.ui.nx.PadStickModes
-import com.nxredux.mobile.ui.nx.TouchShortcut
 import com.swordfish.libretrodroid.NxLog
 import kotlin.math.roundToInt
 
@@ -79,11 +79,11 @@ internal interface PadLayoutHost {
     val notificationsView: ComposeView?
     /** The tag the layout goes by: the intent's until the launch sets the game's. */
     fun layoutTag(): String
-    fun padProfile(): com.nxredux.mobile.ui.nx.PadProfile
+    fun padProfile(): com.nxredux.mobile.ui.pad.PadProfile
     fun padMotion(): PadMotion?
     /** The DS / 3DS pad's fixed mic button ([PadMic]): null where the pad has none. */
     fun padMic(): PadMic?
-    /** The touch shortcut buttons to draw now ([com.nxredux.mobile.ui.nx.visibleTouchShortcuts]); snapshot state, so the pads follow a change. */
+    /** The touch shortcut buttons to draw now ([com.nxredux.mobile.ui.ingame.visibleTouchShortcuts]); snapshot state, so the pads follow a change. */
     val padShortcuts: Map<TouchSlot, TouchShortcut>
     /** A touch shortcut is set for this game's strip ([ShortcutsMicController.stripUsed]); false: the skin drops the strip's band. */
     val padStripUsed: Boolean
@@ -159,7 +159,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     /** The stick (true) or the d-pad until the player chooses: the profile's, and a Dreamcast disc on its stick. */
     private fun stickDefault(): Boolean =
         host.padProfile().stickByDefault || com.nxredux.mobile.skin.DcGames.stickFirst(CoreRegistry.baseTag(host.layoutTag()), host.dcArcadeSet) ||
-            host.padProfile().kind == com.nxredux.mobile.ui.nx.PadProfile.Kind.GC   // a GameCube disc under the Wii tag too
+            host.padProfile().kind == com.nxredux.mobile.ui.pad.PadProfile.Kind.GC   // a GameCube disc under the Wii tag too
 
     /** The skin's bare buttons are laid out over the game ([addBareSkin]): the notifications move top-centre, clear of them. */
     val overlayPadShown = mutableStateOf(false)
@@ -480,7 +480,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         val tablet = activity.windowShape().screenClass.isTablet
         val hinge = (posture as? Posture.Tabletop)?.let { (it.hingeTop + it.hingeBottom) / 2f }
         val aspect = if (ds) null else frame?.aspect?.takeIf { it > 0f } ?: (4f / 3f)
-        val variant = SkinChoice.variantFor(CoreRegistry.baseTag(tag), NdsOptions.appliesTo(tag), host.dcArcadeSet, host.padProfile().kind == com.nxredux.mobile.ui.nx.PadProfile.Kind.GC, host.wiiPad, host.padProfile().cStick, host.padProfile().segaThree)
+        val variant = SkinChoice.variantFor(CoreRegistry.baseTag(tag), NdsOptions.appliesTo(tag), host.dcArcadeSet, host.padProfile().kind == com.nxredux.mobile.ui.pad.PadProfile.Kind.GC, host.wiiPad, host.padProfile().cStick, host.padProfile().segaThree)
         val settings = host.settings
         // the Wii U's frame cut to what it shows: the player's layout on a regular phone sideways, else the TV over the GamePad
         val stackAspect = WiiuOptions.skinLayout(host.frontendValues, host.isLandscape(resources.configuration.orientation), activity.windowShape().screenClass)
@@ -583,9 +583,9 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         view.useStick = PadStickModes[padStickKey, stickDefault()]   // the player's choice, shared by the skin and its bare buttons
         view.dimmed = motionDim()
         when (CoreRegistry.baseTag(host.layoutTag())) {
-            "COLECO" -> view.keypad = { com.nxredux.mobile.ui.nx.colecoKeypad(it) }
-            "VB" -> view.secondDpad = com.nxredux.mobile.ui.nx.VB_SECOND_DPAD
-            "WS", "WSC" -> view.secondDpad = com.nxredux.mobile.ui.nx.WS_SECOND_DPAD
+            "COLECO" -> view.keypad = { com.nxredux.mobile.ui.pad.colecoKeypad(it) }
+            "VB" -> view.secondDpad = com.nxredux.mobile.ui.pad.VB_SECOND_DPAD
+            "WS", "WSC" -> view.secondDpad = com.nxredux.mobile.ui.pad.WS_SECOND_DPAD
         }
         // under the menu and the notifications, over the game
         val below = listOfNotNull(host.menuView, host.notificationsView).map { root.indexOfChild(it) }.filter { it >= 0 }.minOrNull() ?: -1

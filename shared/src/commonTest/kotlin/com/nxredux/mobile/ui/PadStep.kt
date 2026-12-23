@@ -1,9 +1,9 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxPadA
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.padA
+import com.nxredux.mobile.ui.components.NxPadA
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.padA
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** The selected row's touch row as the page draws it, as the controller's own lookup does. */
 internal fun AppState.selectedTouchRow(): NxSettingRow? {

@@ -1,12 +1,9 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryOrNull
-import com.nxredux.mobile.tryQuietly
 import com.nxredux.mobile.netplay.Advert
 import com.nxredux.mobile.netplay.CableLinkRefused
-import com.nxredux.mobile.netplay.FoundHost
 import com.nxredux.mobile.netplay.DcNetplaySaves
+import com.nxredux.mobile.netplay.FoundHost
 import com.nxredux.mobile.netplay.GbaWifiLink
 import com.nxredux.mobile.netplay.LocalWirelessHint
 import com.nxredux.mobile.netplay.NetplayChannel
@@ -29,8 +26,11 @@ import com.nxredux.mobile.netplay.wizard.Wizard
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.PadMap
 import com.nxredux.mobile.runner.SegaPadType
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.ScrollPresses
+import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.tryOrNull
+import com.nxredux.mobile.tryQuietly
+import com.nxredux.mobile.ui.components.ScrollPresses
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -11,7 +11,6 @@ import com.nxredux.mobile.scraper.ArtOptionStore
 import com.nxredux.mobile.scraper.ArtOptionsPort
 import com.nxredux.mobile.scraper.ArtOptionsResult
 import com.nxredux.mobile.scraper.ArtSlot
-import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.scraper.FetchResult
 import com.nxredux.mobile.scraper.GameChoice
 import com.nxredux.mobile.scraper.GameChoicesResult
@@ -21,11 +20,12 @@ import com.nxredux.mobile.scraper.OptionImage
 import com.nxredux.mobile.scraper.QuietMatch
 import com.nxredux.mobile.scraper.ScraperSystems
 import com.nxredux.mobile.scraper.SourceId
-import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.scraper.fileSlot
 import com.nxredux.mobile.settings.ArtMemorySettings
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.storage.GamePath
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

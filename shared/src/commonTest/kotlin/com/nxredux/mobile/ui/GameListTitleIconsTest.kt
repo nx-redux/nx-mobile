@@ -3,7 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.menu_icon_achievements
 import com.nxredux.mobile.shared.res.nav_icon_info
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

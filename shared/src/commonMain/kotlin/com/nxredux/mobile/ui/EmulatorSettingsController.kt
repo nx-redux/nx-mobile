@@ -1,13 +1,14 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.options.AudioOptions
+import com.nxredux.mobile.gpudriver.GpuDriver
+import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.layout.DeviceTraits
-import com.nxredux.mobile.tryOrAny
-import com.nxredux.mobile.tryOrNull
 import com.nxredux.mobile.layout.ScreenClass
 import com.nxredux.mobile.layout.isWideWindow
-import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.library.path
+import com.nxredux.mobile.netplay.NetplayCores
+import com.nxredux.mobile.options.AudioOptions
 import com.nxredux.mobile.options.ConfigFile
 import com.nxredux.mobile.options.ConsoleRow
 import com.nxredux.mobile.options.CoreConfig
@@ -15,9 +16,6 @@ import com.nxredux.mobile.options.CoreOption
 import com.nxredux.mobile.options.CoreOptionFilter
 import com.nxredux.mobile.options.CoreOptionSource
 import com.nxredux.mobile.options.EmulatorPage
-import com.nxredux.mobile.gpudriver.GpuDriver
-import com.nxredux.mobile.gpudriver.GpuDriverChoice
-import com.nxredux.mobile.library.path
 import com.nxredux.mobile.options.EmulatorSettings
 import com.nxredux.mobile.options.FrontendOption
 import com.nxredux.mobile.options.GpuDriverOptions
@@ -43,8 +41,10 @@ import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
 import com.nxredux.mobile.storage.EmulatorConfigStore
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.tryOrNull
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

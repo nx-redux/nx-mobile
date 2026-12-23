@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.*
-import com.nxredux.mobile.ui.nx.NxColors
-import com.nxredux.mobile.ui.nx.NxRichRow
-import com.nxredux.mobile.ui.nx.NxTone
-import com.nxredux.mobile.ui.nx.raRarityPercent
-import com.nxredux.mobile.ui.nx.toneColor
+import com.nxredux.mobile.ui.components.NxRichRow
+import com.nxredux.mobile.ui.components.NxTone
+import com.nxredux.mobile.ui.components.toneColor
+import com.nxredux.mobile.ui.ingame.raRarityPercent
+import com.nxredux.mobile.ui.theme.NxColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -91,7 +91,7 @@ class RaUiTest {
     }
     @Test fun the_download_page_offers_done_once_it_has_ended() {
         for (p in listOf(RaDownloadPhase.DONE, RaDownloadPhase.CANCELLED, RaDownloadPhase.STOPPED))
-            assertEquals(com.nxredux.mobile.ui.nx.Hint(com.nxredux.mobile.ui.nx.NxButton.A, "Done", com.nxredux.mobile.ui.nx.HintTouch.Button(primary = true)), raDownloadHints(p).first())
+            assertEquals(com.nxredux.mobile.ui.components.Hint(com.nxredux.mobile.ui.pad.NxButton.A, "Done", com.nxredux.mobile.ui.components.HintTouch.Button(primary = true)), raDownloadHints(p).first())
         assertTrue(raDownloadHints(RaDownloadPhase.RUNNING).none { it.label == "Done" })
     }
     @Test fun a_download_rows_status_names_the_step_or_why() {

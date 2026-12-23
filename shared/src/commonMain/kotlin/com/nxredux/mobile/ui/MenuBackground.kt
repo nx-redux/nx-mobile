@@ -4,9 +4,9 @@ import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.ui.nx.ConsolePad
-import com.nxredux.mobile.ui.nx.consoleLogo
-import com.nxredux.mobile.ui.nx.consolePad
+import com.nxredux.mobile.ui.games.consoleLogo
+import com.nxredux.mobile.ui.pad.ConsolePad
+import com.nxredux.mobile.ui.pad.consolePad
 import org.jetbrains.compose.resources.DrawableResource
 
 /** What the main menu draws behind a tab (List, and a Carousel Consoles tab; Grid and the other Carousels are plain). */

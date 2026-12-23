@@ -20,8 +20,8 @@ import com.nxredux.mobile.netplay.wizard.CableLinkSetup
 import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.PrefsProvider
 import com.nxredux.mobile.storage.NxPaths
-import com.nxredux.mobile.ui.nx.InGameMenuModel
-import com.nxredux.mobile.ui.nx.NotificationQueue
+import com.nxredux.mobile.ui.components.NotificationQueue
+import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroNetplay
 import com.swordfish.libretrodroid.NxLog

@@ -1,7 +1,7 @@
 package com.nxredux.mobile.shortcuts
 
 import com.nxredux.mobile.options.TurboOptions
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * What a bound button (or touch button) does in game. [key] is the stable config name; [rewind] actions vanish where a
@@ -59,7 +59,7 @@ enum class ShortcutAction(
 
 /**
  * The on-screen touch buttons a console or game can give an action: all four on a pad skin's strip under its screen,
- * and in the screen's bottom-right corner where no pad is drawn ([com.nxredux.mobile.ui.nx.cornerShortcuts]).
+ * and in the screen's bottom-right corner where no pad is drawn ([com.nxredux.mobile.ui.ingame.cornerShortcuts]).
  */
 enum class TouchSlot(val key: String) {
     ONE("touch_1"),

@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.nxredux.mobile.kids.PlayWindow
 import com.nxredux.mobile.kids.timeLabel
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.padAHint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.padAHint
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** A day page's rows: Locked, then From and To while it has a window, then Done. */
 internal enum class KidsDayRow { LOCKED, FROM, TO, DONE }

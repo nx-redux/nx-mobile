@@ -6,11 +6,11 @@ import com.nxredux.mobile.library.CountStamps
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.GameRef
+import com.nxredux.mobile.ui.topscreen.statsKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.nxredux.mobile.ui.nx.statsKey
 
 /** What the collection counts need from [AppState]: the library as loaded and the main menu's rows to rebuild. */
 internal interface CollectionCountsHost {

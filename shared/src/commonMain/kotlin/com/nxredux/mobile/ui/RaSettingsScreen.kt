@@ -1,20 +1,20 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RA_SCREENSHOT_FOLDER
+import com.nxredux.mobile.ui.components.NX_EDIT_HINTS
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.NxSettingsPage
+import com.nxredux.mobile.ui.components.NxSignInPrompt
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.nxredux.mobile.ui.nx.NX_EDIT_HINTS
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.NxSettingsPage
-import com.nxredux.mobile.ui.nx.NxSignInPrompt
 
 /**
  * Tools -> RetroAchievements -> Settings: the account (Sign in or Sign out with the status under it), game data

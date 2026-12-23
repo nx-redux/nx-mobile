@@ -1,7 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
@@ -22,7 +20,9 @@ import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async

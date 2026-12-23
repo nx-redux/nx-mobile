@@ -17,11 +17,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
-import com.nxredux.mobile.ui.nx.CentredNote
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxPageTitle
+import com.nxredux.mobile.achievements.RaGameView
+import com.nxredux.mobile.achievements.RaProfile
+import com.nxredux.mobile.achievements.RaProfileUnlock
+import com.nxredux.mobile.ui.components.CentredNote
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NX_SECTION_GAP
+import com.nxredux.mobile.ui.components.NxBadge
+import com.nxredux.mobile.ui.components.NxBar
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.NxPageTitle
+import com.nxredux.mobile.ui.components.NxSectionTitle
+import com.nxredux.mobile.ui.components.NxTagPill
+import com.nxredux.mobile.ui.components.StepScroll
+import com.nxredux.mobile.ui.components.nxListLabelSize
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxStepScroll
+import com.nxredux.mobile.ui.components.rememberStepScroll
+import com.nxredux.mobile.ui.components.withScrollHint
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,23 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.achievements.RaGameView
-import com.nxredux.mobile.achievements.RaProfile
-import com.nxredux.mobile.achievements.RaProfileUnlock
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NX_SECTION_GAP
-import com.nxredux.mobile.ui.nx.NxBadge
-import com.nxredux.mobile.ui.nx.NxBar
-import com.nxredux.mobile.ui.nx.NxSectionTitle
-import com.nxredux.mobile.ui.nx.NxTagPill
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxListLabelSize
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.StepScroll
-import com.nxredux.mobile.ui.nx.nxStepScroll
-import com.nxredux.mobile.ui.nx.rememberStepScroll
-import com.nxredux.mobile.ui.nx.withScrollHint
 
 /** A game's progress in the profile: "18 of 42 achievements". */
 internal fun raProfileProgress(g: RaGameView): String = "${g.unlocked} of ${g.total} achievements"

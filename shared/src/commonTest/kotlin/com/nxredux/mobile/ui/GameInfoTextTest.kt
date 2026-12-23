@@ -125,15 +125,15 @@ class GameInfoTextTest {
             InfoLine(InfoKind.GENRE, "Action"), InfoLine(InfoKind.RELEASE, "1989"), InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"),
             InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"),
         )
-        val on = com.nxredux.mobile.ui.nx.InfoShown.ALL
-        fun kinds(shown: com.nxredux.mobile.ui.nx.InfoShown) = shownInfo(all, shown).map { it.kind }
+        val on = com.nxredux.mobile.ui.layouts.InfoShown.ALL
+        fun kinds(shown: com.nxredux.mobile.ui.layouts.InfoShown) = shownInfo(all, shown).map { it.kind }
         assertEquals(all.map { it.kind }, kinds(on))
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT, InfoKind.TIME), kinds(on.copy(details = false)))
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE, InfoKind.TIME), kinds(on.copy(achievements = false)))
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE, InfoKind.ACHIEVEMENTS, InfoKind.NEXT), kinds(on.copy(playTime = false)))
         assertEquals(all.map { it.kind }, kinds(on.copy(description = false)))   // the synopsis is no info line
-        assertEquals(emptyList(), kinds(com.nxredux.mobile.ui.nx.InfoShown.NONE))
+        assertEquals(emptyList(), kinds(com.nxredux.mobile.ui.layouts.InfoShown.NONE))
         val count = listOf(InfoLine(InfoKind.COUNT, "2 games"))
-        assertEquals(count, shownInfo(count, com.nxredux.mobile.ui.nx.InfoShown.NONE))
+        assertEquals(count, shownInfo(count, com.nxredux.mobile.ui.layouts.InfoShown.NONE))
     }
 }

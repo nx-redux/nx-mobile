@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.gpudriver.GpuDriver
 import com.nxredux.mobile.gpudriver.GpuDriverChoice
 import com.nxredux.mobile.gpudriver.GpuDriverCrash
 import com.nxredux.mobile.gpudriver.PackageCheck
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

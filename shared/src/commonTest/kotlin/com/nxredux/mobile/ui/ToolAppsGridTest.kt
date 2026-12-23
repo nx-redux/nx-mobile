@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 import kotlin.test.Test
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

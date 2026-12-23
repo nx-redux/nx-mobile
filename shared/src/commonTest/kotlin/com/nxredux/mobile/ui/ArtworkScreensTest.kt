@@ -1,16 +1,10 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.scraper.ArtSlot
-import com.nxredux.mobile.settings.BackdropArt
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.GridArt
-import com.nxredux.mobile.settings.ArtMemorySettings
-import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.scraper.ArtworkController
-import com.nxredux.mobile.scraper.SgdbFixtures
 import com.nxredux.mobile.scraper.FakeArtStore
 import com.nxredux.mobile.scraper.FakeFitter
 import com.nxredux.mobile.scraper.FakeHasher
@@ -20,24 +14,30 @@ import com.nxredux.mobile.scraper.FakeRunner
 import com.nxredux.mobile.scraper.HttpResult
 import com.nxredux.mobile.scraper.ItemStatus
 import com.nxredux.mobile.scraper.JobPhase
-import com.nxredux.mobile.scraper.ResetResult
 import com.nxredux.mobile.scraper.OptimizePlan
 import com.nxredux.mobile.scraper.OptimizeResult
-import com.nxredux.mobile.scraper.WebpFitter
+import com.nxredux.mobile.scraper.ResetResult
+import com.nxredux.mobile.scraper.Scrape
 import com.nxredux.mobile.scraper.ScrapeItem
 import com.nxredux.mobile.scraper.ScrapeState
-import com.nxredux.mobile.scraper.Scrape
-import com.nxredux.mobile.scraper.ssEngine
 import com.nxredux.mobile.scraper.ScraperCredentials
+import com.nxredux.mobile.scraper.SgdbFixtures
+import com.nxredux.mobile.scraper.WebpFitter
+import com.nxredux.mobile.scraper.ssEngine
+import com.nxredux.mobile.settings.ArtMemorySettings
+import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ExtraFolder
+import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.PrivateFiles
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.HintTouch
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintTouch
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -1931,7 +1931,7 @@ class ArtworkScreensTest {
             Credentials(settings, "DEV"), FakeRunner(), scope,
         )
         val screen = kotlinx.coroutines.flow.MutableStateFlow<Screen>(Screen.Loading)
-        val selection = kotlinx.coroutines.flow.MutableStateFlow(com.nxredux.mobile.ui.nx.ListSelection(0, 0))
+        val selection = kotlinx.coroutines.flow.MutableStateFlow(com.nxredux.mobile.ui.components.ListSelection(0, 0))
         val screens = ArtworkScreenController(
             scope, screen, selection, kotlinx.coroutines.flow.MutableStateFlow(null), settings, ScreenLoader(scope), controller, host, {},
         )
@@ -1939,7 +1939,7 @@ class ArtworkScreensTest {
         screens.open(); advanceUntilIdle()
         fun fetchMissing() {
             val page = assertIs<Screen.Artwork>(screen.value)
-            selection.value = com.nxredux.mobile.ui.nx.ListSelection(page.rows.indexOfFirst { it.action == ArtworkAction.FETCH_MISSING }, page.rows.size)
+            selection.value = com.nxredux.mobile.ui.components.ListSelection(page.rows.indexOfFirst { it.action == ArtworkAction.FETCH_MISSING }, page.rows.size)
             screens.onButton(page, NxButton.A)
         }
         /** The stage's lit word beside the open page, checked to be among its words. */

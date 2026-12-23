@@ -5,8 +5,8 @@ import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.LocalEntry
 import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.LocalVolume
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

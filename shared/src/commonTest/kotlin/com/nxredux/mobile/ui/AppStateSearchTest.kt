@@ -2,7 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

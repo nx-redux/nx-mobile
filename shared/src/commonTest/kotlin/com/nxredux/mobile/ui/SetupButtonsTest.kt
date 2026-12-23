@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.ui.components.NxSettingRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

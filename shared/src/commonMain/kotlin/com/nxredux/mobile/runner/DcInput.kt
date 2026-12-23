@@ -2,7 +2,7 @@ package com.nxredux.mobile.runner
 
 /**
  * The Dreamcast's input tag test (DC, NAOMI/Atomiswave sets included: they run under DC), for its analog-trigger routing
- * and its on-screen face letters ([com.nxredux.mobile.ui.nx.PadProfile]). Its physical face buttons go by letter
+ * and its on-screen face letters ([com.nxredux.mobile.ui.pad.PadProfile]). Its physical face buttons go by letter
  * ([PhysicalKeys], [FaceMode.LETTERS_SWAPPED]): the pad's A is the Dreamcast's A.
  */
 object DcInput {

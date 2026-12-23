@@ -2,13 +2,13 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.library.GameEntry
-import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.nx.consolePad
+import com.nxredux.mobile.ui.pad.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -307,19 +307,19 @@ class GridTilesTest {
             unplayedBoth.game.path to StoredGameInfo(null, "Shooter", "1987", "Konami", null, null, 0L),
         )
         val meta = GameMeta(stored, shown = true)
-        fun header(i: Int, shown: com.nxredux.mobile.ui.nx.InfoShown = com.nxredux.mobile.ui.nx.InfoShown.ALL) =
+        fun header(i: Int, shown: com.nxredux.mobile.ui.layouts.InfoShown = com.nxredux.mobile.ui.layouts.InfoShown.ALL) =
             gameListHeaderFor(info, now, games[i].game, meta, shown).map { it.kind }
         assertEquals(listOf(InfoKind.TIME), header(0))
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), header(1))   // never played: its details
         assertEquals(listOf(InfoKind.TIME), header(2))
         assertEquals(listOf(InfoKind.GENRE), header(3))   // nothing known: the stand-in tag
         assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), header(4))   // details before achievements
-        val noDetails = com.nxredux.mobile.ui.nx.InfoShown.ALL.copy(details = false)
+        val noDetails = com.nxredux.mobile.ui.layouts.InfoShown.ALL.copy(details = false)
         assertEquals(listOf(InfoKind.ACHIEVEMENTS, InfoKind.NEXT), header(4, noDetails))
         assertEquals(emptyList(), header(3, noDetails))   // no stand-in without Details
-        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), header(2, com.nxredux.mobile.ui.nx.InfoShown.ALL.copy(playTime = false)))
-        assertEquals(emptyList(), header(2, com.nxredux.mobile.ui.nx.InfoShown.NONE))
-        assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, com.nxredux.mobile.ui.nx.InfoShown.ALL))
+        assertEquals(listOf(InfoKind.GENRE, InfoKind.RELEASE), header(2, com.nxredux.mobile.ui.layouts.InfoShown.ALL.copy(playTime = false)))
+        assertEquals(emptyList(), header(2, com.nxredux.mobile.ui.layouts.InfoShown.NONE))
+        assertEquals(emptyList(), gameListHeaderFor(info, now, null, meta, com.nxredux.mobile.ui.layouts.InfoShown.ALL))
     }
 
     // A game list row's selected card is placed by its caption with every element on ([captionLayoutInfo]), signed in

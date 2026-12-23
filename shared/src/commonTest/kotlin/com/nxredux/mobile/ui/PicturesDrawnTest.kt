@@ -14,9 +14,9 @@ import com.nxredux.mobile.ui.PictureKind.BACKGROUND
 import com.nxredux.mobile.ui.PictureKind.BOX_ART
 import com.nxredux.mobile.ui.PictureKind.CONTROLLER
 import com.nxredux.mobile.ui.PictureKind.TILE_ART
-import com.nxredux.mobile.ui.nx.homePictures
-import com.nxredux.mobile.ui.nx.tilePictures
-import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.ui.games.homePictures
+import com.nxredux.mobile.ui.games.tilePictures
+import com.nxredux.mobile.ui.layouts.HomeShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

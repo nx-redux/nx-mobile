@@ -5,14 +5,14 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.FolderPicker
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.FakeAllFilesAccess
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.HomeLocator
 import com.nxredux.mobile.storage.Recents
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

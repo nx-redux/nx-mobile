@@ -143,7 +143,7 @@ internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameE
     game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], NO_GENRE.takeIf { meta.shown }) }.orEmpty()
 
 /** [lines] as a page's Info group shows them ([shown]): each element off drops its own segments; a count stays. */
-internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.nx.InfoShown): List<InfoLine> = lines.filter {
+internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.layouts.InfoShown): List<InfoLine> = lines.filter {
     when (it.kind) {
         InfoKind.GENRE, InfoKind.RELEASE -> shown.details
         InfoKind.ACHIEVEMENTS, InfoKind.NEXT -> shown.achievements
@@ -153,7 +153,7 @@ internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.nx.In
 }
 
 /**
- * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.nx.RowCaption]'s layoutInfo): [game]'s
+ * The lines a game list row places its selected card by ([com.nxredux.mobile.ui.layouts.RowCaption]'s layoutInfo): [game]'s
  * caption with every element on and one screen, from the unfiltered [gameInfo] (achievements as signed in or out
  * now) and the [stored] facts, for the caller to keep to the Info toggles ([shownInfo]); none for no game. Two
  * screens change what the caption draws, never where the card sits.

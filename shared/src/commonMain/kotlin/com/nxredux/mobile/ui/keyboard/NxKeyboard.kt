@@ -1,8 +1,21 @@
 package com.nxredux.mobile.ui.keyboard
 
 import androidx.compose.runtime.CompositionLocalProvider
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
+import com.nxredux.mobile.ui.AppState
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.LocalNxHintBarReach
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.inert
+import com.nxredux.mobile.ui.components.nxKeyboardTop
+import com.nxredux.mobile.ui.components.overlayShown
+import com.nxredux.mobile.ui.components.swallowTaps
+import com.nxredux.mobile.ui.components.touchOnly
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxMotion
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import com.nxredux.mobile.ui.theme.nxHighlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,29 +42,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
-import com.nxredux.mobile.ui.nx.overlayShown
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import com.nxredux.mobile.ui.nx.nxKeyboardTop
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.AppState
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFontWeights
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxHighlight
 import androidx.compose.ui.text.style.TextOverflow
-import com.nxredux.mobile.ui.nx.touchOnly
-import com.nxredux.mobile.ui.nx.swallowTaps
-import com.nxredux.mobile.ui.nx.inert
 
 /**
  * What the buttons do on the keyboard right now, for its hint row: on a key, typing and the shortcuts; in the field,

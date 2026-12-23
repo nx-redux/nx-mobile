@@ -1,7 +1,6 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.of
-import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.JobPhase
@@ -9,9 +8,10 @@ import com.nxredux.mobile.scraper.KeyResult
 import com.nxredux.mobile.scraper.OptimizePlan
 import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -339,7 +339,7 @@ internal class ArtworkAccountSettings(
     }
 
     /**
-     * A touch on a Settings row's switch ([com.nxredux.mobile.ui.nx.NxSettingsList]), selecting it: an On/Off row set to
+     * A touch on a Settings row's switch ([com.nxredux.mobile.ui.components.NxSettingsList]), selecting it: an On/Off row set to
      * choice [NxSettingEvent.Choose.index] (Off, On), flipped only when that is not its value already. Nothing under an
      * open prompt or dialog; the info icon is [AppState]'s.
      */

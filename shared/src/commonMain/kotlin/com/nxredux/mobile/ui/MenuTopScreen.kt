@@ -22,19 +22,19 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.background
 import com.nxredux.mobile.shared.res.nx_logo
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.NxColors
-import com.nxredux.mobile.ui.nx.nxScreenInsets
-import com.nxredux.mobile.ui.nx.LocalPortrait
-import com.nxredux.mobile.ui.nx.LocalWindowSize
-import com.nxredux.mobile.ui.nx.NxScreenBackground
-import com.nxredux.mobile.ui.nx.NxTheme
-import com.nxredux.mobile.ui.nx.TopDetailsPage
-import com.nxredux.mobile.ui.nx.TopStatsPage
-import com.nxredux.mobile.ui.nx.statsKey
-import com.nxredux.mobile.ui.nx.footerModeFor
-import com.nxredux.mobile.ui.nx.rememberControllerConnected
-import com.nxredux.mobile.ui.nx.rememberHasTouchscreen
+import com.nxredux.mobile.ui.components.NxScreenBackground
+import com.nxredux.mobile.ui.components.footerModeFor
+import com.nxredux.mobile.ui.components.nxScreenInsets
+import com.nxredux.mobile.ui.pad.LocalPortrait
+import com.nxredux.mobile.ui.pad.LocalWindowSize
+import com.nxredux.mobile.ui.pad.rememberControllerConnected
+import com.nxredux.mobile.ui.pad.rememberHasTouchscreen
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.NxColors
+import com.nxredux.mobile.ui.theme.NxTheme
+import com.nxredux.mobile.ui.topscreen.TopDetailsPage
+import com.nxredux.mobile.ui.topscreen.TopStatsPage
+import com.nxredux.mobile.ui.topscreen.statsKey
 import org.jetbrains.compose.resources.painterResource
 
 /**

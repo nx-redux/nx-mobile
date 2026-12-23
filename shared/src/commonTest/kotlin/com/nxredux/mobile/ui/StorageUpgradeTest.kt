@@ -13,7 +13,7 @@ import com.nxredux.mobile.storage.HomeChoice
 import com.nxredux.mobile.storage.HomeLocator
 import com.nxredux.mobile.storage.StorageUpgradePlatform
 import com.nxredux.mobile.ui.Screen.StorageUpgrade.Stage
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

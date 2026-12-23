@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.kids.FlagSeen
 import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.kids.KidsFlag
@@ -8,9 +7,10 @@ import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.kids.KidsPlatform
 import com.nxredux.mobile.kids.LocalNow
 import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.widgets.FakeWidgetHost
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WidgetList

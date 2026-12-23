@@ -30,15 +30,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NX_FONT_LINE
-import com.nxredux.mobile.ui.nx.NxSpinner
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxListLabelSize
-import com.nxredux.mobile.ui.nx.nxSpinnerDiameter
-import com.nxredux.mobile.ui.nx.swallowTaps
+import com.nxredux.mobile.ui.components.NX_FONT_LINE
+import com.nxredux.mobile.ui.components.NxSpinner
+import com.nxredux.mobile.ui.components.nxListLabelSize
+import com.nxredux.mobile.ui.components.nxSpinnerDiameter
+import com.nxredux.mobile.ui.components.swallowTaps
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxMotion
+import com.nxredux.mobile.ui.theme.NxTextSizes
 
 /**
  * The cover over the menu while a phone shortcut's game starts ([AppState.launchCover]): the shortcut's [name], or its

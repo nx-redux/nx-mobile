@@ -3,13 +3,13 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.consolePad
+import com.nxredux.mobile.storage.ResumeInfo
+import com.nxredux.mobile.ui.layouts.HomeShelf
+import com.nxredux.mobile.ui.pad.consolePad
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

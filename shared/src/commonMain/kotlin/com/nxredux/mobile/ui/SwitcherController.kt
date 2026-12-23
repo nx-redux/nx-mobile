@@ -1,13 +1,16 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.SwitcherReturnMark
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.storage.Recents
+import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.UserDataStore
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import com.nxredux.mobile.library.GameEntry
-import com.nxredux.mobile.library.SystemFolder
-import com.nxredux.mobile.storage.ResumeInfo
 
 /** What the Game Switcher needs from [AppState]: launches, the main menu to fall back on, its rows, and the recents' lock. */
 internal interface SwitcherHost {
