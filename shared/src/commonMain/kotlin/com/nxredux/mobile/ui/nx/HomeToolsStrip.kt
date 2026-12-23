@@ -224,8 +224,8 @@ internal fun BoxScope.HomeDock(
         ) {
             HomeMonthGrid(cells, lit, 4.5.dp, 1.5.dp, Modifier.size(41.dp, 35.dp))
             Column {
-                Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull("This month", homeMonthAchievements(strip)).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull("This month", homeMonthAchievements(strip)).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -239,8 +239,8 @@ internal fun BoxScope.HomeDock(
                 InView { AsyncImage(mostArt, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.padding(end = 12.dp)) {
-                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -169,8 +169,8 @@ internal fun TvDetailsBlock(
             if (stats != null) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
                 stats.forEach { (label, value) ->
                     Column {
-                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, maxLines = 1)
-                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
+                        Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(), maxLines = 1)
+                        Text(label, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, letterSpacing = 1.sp, maxLines = 1)
                     }
                 }
             }

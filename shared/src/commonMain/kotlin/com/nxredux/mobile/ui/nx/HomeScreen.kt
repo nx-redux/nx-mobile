@@ -33,8 +33,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStats
@@ -139,7 +139,7 @@ private fun Modifier.homeCardFrame(colors: NxColors): Modifier {
 }
 
 @Composable
-internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: Modifier) {
+internal fun PickCard(lit: Boolean, cardH: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
     val url = remember(colors.accent) { abstractAccentArtUrl(colors.accent.toArgb() and 0xFFFFFF) }
     val litness = nxLitness(lit)
@@ -152,26 +152,26 @@ internal fun PickCard(lit: Boolean, portrait: Boolean, cardH: Float, modifier: M
                 // Mark occupies 41% of the box, so exceeding a narrow card width is clipped cleanly.
                 modifier = Modifier.requiredSize(homeMarkBox(cardH).dp),
             )
-            PickText(portrait)
+            PickText()
         }
     }
 }
 
 @Composable
-private fun PickText(portrait: Boolean) {
+private fun PickText() {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val shadow = Shadow(Color.Black.copy(alpha = PICK_TEXT_SHADOW_ALPHA), Offset(0f, 1f), 8f)   // role: Pick card text shadow
-    @Composable fun line(text: String, color: Color, sizeSp: Float, lineSp: Float) = Text(
+    @Composable fun line(text: String, color: Color, size: TextUnit) = Text(
         text, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = sizeSp.sp, lineHeight = lineSp.sp, textAlign = TextAlign.Center, shadow = shadow),
+        style = TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = NxTextSizes.line(size), textAlign = TextAlign.Center, shadow = shadow),
     )
     Column(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        line(PICK_A_GAME, colors.listText, if (portrait) 20f else 24f, if (portrait) 24f else 29f)
-        line(NOTHING_PLAYED, colors.hint, if (portrait) 12f else 14f, if (portrait) 16f else 18f)
+        line(PICK_A_GAME, colors.listText, NxTextSizes.cardTitleLarge)
+        line(NOTHING_PLAYED, colors.hint, NxTextSizes.cardSmall)
     }
 }
 

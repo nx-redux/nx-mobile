@@ -53,6 +53,7 @@ import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
 import com.nxredux.mobile.ui.nx.NxColors
 import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.nx.pinned
 import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
 import com.nxredux.mobile.ui.nx.nxPageInset
 import com.nxredux.mobile.ui.nx.nxScrollFade
@@ -99,7 +100,7 @@ private fun LayoutPanelCell(choice: GameListLayout, lit: Boolean, inUse: Boolean
         LayoutGlyph(choice.glyph, layoutGlyphInk(colors, lit, inUse), Modifier.size(LAYOUT_GLYPH_WIDTH * GLYPH_SCALE, LAYOUT_GLYPH_HEIGHT * GLYPH_SCALE))
         Text(
             choice.label, color = layoutWordInk(colors, lit, inUse), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            fontSize = NxTextSizes.tileName.pinned(), lineHeight = 14.sp.pinned(), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }

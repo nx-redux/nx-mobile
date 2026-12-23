@@ -356,6 +356,17 @@ Every Home layout and the Games tab share one frame, top to bottom:
   segmented control); the text that explains it 13 on a 17 line, Regular ([NxTextSizes.settingDescription]);
   the lines under a page's title are the page's, at the secondary size ([NxTextSizes.secondary]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
+- A card's and a tile's words are text roles by what they are ([NxTextSizes], "Cards and tiles"), the same on every
+  layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game, a collection, the tablet
+  dock's chips), a figure that is the point 24 ([NxTextSizes.cardFigure]: the month's time, the library's count, a
+  tablet's stats); 14 and 18 on a narrow card (under 150 dp) or a landscape one, whose lines share a low box with the
+  label and the day grid (the RetroAchievements profile's sums, side by side, are 18 too). One line across a whole
+  picture card is 20 ([NxTextSizes.cardTitleLarge]: Pick a game). The small grey line, a card's label at its top
+  included, is 12 ([NxTextSizes.cardSmall]). A tile's name is 12 ([NxTextSizes.tileName]), 14 where tiles are large and
+  few ([NxTextSizes.tileNameLarge]: Kids Mode, the top screen's shelf). The words in place of a missing picture are 14
+  ([NxTextSizes.artPlaceholder]: the game's name, "Empty", "No preview"). The welcome card has its own steps, the
+  largest its whole text fits at, and a console without a logo or a collection without pictures writes its name as the
+  tile's own mark, at the list label's size.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the

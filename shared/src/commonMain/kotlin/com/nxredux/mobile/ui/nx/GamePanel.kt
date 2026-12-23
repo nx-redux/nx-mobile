@@ -301,15 +301,15 @@ private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
                         Box(Modifier.fillMaxWidth().height(GP_SLOT_H).nxTileGround(), contentAlignment = Alignment.Center) {
                             val thumb = s.thumbPath
                             if (thumb != null) SlotThumbImage(thumb, i, Modifier.fillMaxSize())
-                            else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1)
+                            else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.artPlaceholder, maxLines = 1)
                         }
                         Text(
                             s.label, Modifier.padding(top = 6.dp, start = 2.dp), color = if (picked) colors.accent else colors.listText,
-                            fontFamily = font, fontSize = GP_SMALL_SIZE, maxLines = 1,
+                            fontFamily = font, fontSize = NxTextSizes.tileName, maxLines = 1,
                         )
                         Text(
                             if (s.occupied) s.subtitle else " ", Modifier.padding(start = 2.dp, bottom = 2.dp), color = colors.hint,
-                            fontFamily = font, fontSize = GP_SLOT_DATE, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontFamily = font, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     // The screenshot's frame, over the card and outside its clip (the tap's ripple shape), so the ring is whole.
@@ -840,7 +840,6 @@ private val GP_ROW_HEIGHT = 44.dp
 private val GP_TILE_HEIGHT = 72.dp
 private val GP_SLOT_W = 124.dp       // a save-state slot's card on the strip
 private val GP_SLOT_H = 93.dp        // its screenshot box: 4:3
-private val GP_SLOT_DATE = 12.sp
 private val GP_QUICK_ROW = 50.dp      // a Settings tab row
 private val GP_QUICK_RADIUS = 10.dp   // its pressed shade's corner
 private val GP_QUICK_LABEL = 124.dp   // its name's column

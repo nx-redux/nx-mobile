@@ -242,8 +242,8 @@ private fun Shelf(stats: TopStats, captions: Boolean, gap: Dp, prefer: BackdropA
                 else Column(Modifier.weight(1f)) {
                     ShelfPicture(g, prefer, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).cleanTap { onLaunch(g.entry) })
                     if (captions) Column(Modifier.height(TS_CAPTIONS).padding(top = 8.dp)) {
-                        Text(g.entry.shown, color = colors.listText, fontFamily = font, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(shelfCaption(g), color = colors.hint, fontFamily = font, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(g.entry.shown, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.tileNameLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(shelfCaption(g), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

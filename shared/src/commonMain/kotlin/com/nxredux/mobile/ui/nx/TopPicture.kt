@@ -152,7 +152,7 @@ internal fun TopPicture(entry: Listed, image: ShelfImage, modifier: Modifier, on
                         icon != null -> Image(icon, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(0.6f))
                         logo != null -> Image(painterResource(logo), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(0.6f), colorFilter = ColorFilter.tint(colors.hint))
                         else -> Text(
-                            entry.shown, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = 14.sp, maxLines = 3,
+                            entry.shown, color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.artPlaceholder, maxLines = 3,
                             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }

@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.sp
  *   dialog texts, the in-game menu's message and info texts, a setting's name, value and description, the notices.
  * - **Roles with steps by layout**: the selection's name ([selectionName], [selectionNameLarge],
  *   [selectionNameDisplay]), the facts that go with it ([selectionFacts]) and its description ([selectionSynopsis]).
+ * - **Roles of cards and tiles**: a card's main line, in words ([cardTitle], [cardTitleLarge]) or a figure
+ *   ([cardFigure]), its small grey line ([cardSmall]), a tile's name ([tileName], [tileNameLarge]) and the words in
+ *   place of a missing picture ([artPlaceholder]).
  * - **Roles of an empty or waiting state**, each the size of the role it stands beside: an empty page's title and
  *   description ([emptyTitle], [emptyBody]), an empty box's ([emptyBoxTitle], [emptyBoxBody]) and the one line in
  *   place of content ([emptyNote], [emptyNotePanel]).
@@ -34,7 +37,7 @@ object NxTextSizes {
     /**
      * One step smaller than the text it goes with: the secondary text. Of the list label it is a row's muted secondary
      * span, a detail line under a headline, an achievement's info lines and a rich row's title; of a rich title, its
-     * second line; of the save-slot label, its date.
+     * second line.
      */
     const val STEP = 0.8f
     /** A line box as a share of its text size (rich rows, the achievement page). */
@@ -146,6 +149,29 @@ object NxTextSizes {
     val selectionSynopsis: TextUnit = selectionFacts()
     /** The description's line height at its [size], a little open for a paragraph. */
     fun selectionSynopsisLine(size: TextUnit = selectionSynopsis): TextUnit = size * 1.35f
+
+    // --- Cards and tiles ---
+    //
+    // What is written on a card or a tile: its main line (words, or a figure that is the point of the card), its small
+    // grey line, a tile's name, and the words that stand where its picture would be.
+
+    /** A card's main line in words: the most played game's name, a collection's. [small]: a narrow card, or one lying on its side. */
+    fun cardTitle(small: Boolean = false): TextUnit = if (small) 14.sp else 16.sp
+    /** The one line written across a whole picture card (Pick a game). */
+    val cardTitleLarge: TextUnit = 20.sp
+    /**
+     * A figure shown big because it is the point: the month's play time, the library's count, a tablet's stats.
+     * [small]: a narrow card, one lying on its side, or figures side by side (the RetroAchievements profile's sums).
+     */
+    fun cardFigure(small: Boolean = false): TextUnit = if (small) 18.sp else 24.sp
+    /** The small grey line of a card or a tile: a card's label at its top, what stands under its main line, a tile's second line. */
+    val cardSmall: TextUnit = 12.sp
+    /** A tile's name under its icon or picture. */
+    val tileName: TextUnit = 12.sp
+    /** A tile's name where tiles are large and few: Kids Mode's, the top screen's shelf. */
+    val tileNameLarge: TextUnit = 14.sp
+    /** The words in place of a missing picture: the game's name, "Empty", "No preview". */
+    val artPlaceholder: TextUnit = 14.sp
 
     // --- Empty and waiting states ---
     //

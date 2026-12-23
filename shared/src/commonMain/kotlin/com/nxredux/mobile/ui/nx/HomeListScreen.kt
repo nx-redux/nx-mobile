@@ -64,7 +64,7 @@ internal fun HomeListScreen(
         if (games == listOf(MainRow.PickAGame)) {
             val inset = nxPageInset()
             HomePickCard(
-                selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu }, ctx.frame.portrait,
+                selection, onSelect, onOpen, onLongPress?.takeIf { tabMenu },
                 Modifier.padding(start = inset.start, end = inset.end, top = iconsRoom + 12.dp, bottom = bottom.dp + 12.dp).fillMaxSize(),
             )
         } else {
@@ -118,7 +118,7 @@ internal fun FramedListScreen(
  */
 @Composable
 internal fun HomePickCard(
-    selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, portrait: Boolean, modifier: Modifier,
+    selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier,
 ) {
     val longPress by rememberUpdatedState(onLongPress)
     val select by rememberUpdatedState(onSelect)
@@ -127,7 +127,7 @@ internal fun HomePickCard(
     val sel by rememberUpdatedState(selection)
     BoxWithConstraints(modifier) {
         PickCard(
-            lit = selection() == 0, portrait = portrait, cardH = maxHeight.value,
+            lit = selection() == 0, cardH = maxHeight.value,
             modifier = Modifier.fillMaxSize().pointerInput(onLongPress != null) {
                 detectTapGestures(
                     onTap = { nxTap(0, sel() == 0, tapOpens(0), select, open) },

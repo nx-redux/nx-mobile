@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.nx.Hint
 import com.nxredux.mobile.ui.nx.LocalNxColors
 import com.nxredux.mobile.ui.nx.LocalNxFont
@@ -59,7 +58,6 @@ import com.nxredux.mobile.ui.nx.NxPageTitle
 import com.nxredux.mobile.ui.nx.NxScreenScaffold
 import com.nxredux.mobile.ui.nx.NxTextSizes
 import com.nxredux.mobile.ui.nx.TOOL_TILE_LINE
-import com.nxredux.mobile.ui.nx.TOOL_TILE_NAME_SP
 import com.nxredux.mobile.ui.nx.ToolIconOriginal
 import com.nxredux.mobile.ui.nx.nxTileFrame
 import com.nxredux.mobile.ui.nx.nxTileGround
@@ -282,11 +280,11 @@ private fun WidgetTile(
                 ?: ToolIconOriginal(toolIcon(ToolKind.APP), appIcon, colors.listText, Modifier.size(40.dp))
         }
         val (columns, rows) = sizeOf(w)
-        val style = TextStyle(fontFamily = LocalNxFont.current, fontSize = TOOL_TILE_NAME_SP.sp, lineHeight = (TOOL_TILE_NAME_SP * TOOL_TILE_LINE).sp, textAlign = TextAlign.Center)
+        val style = TextStyle(fontFamily = LocalNxFont.current, fontSize = NxTextSizes.tileName, lineHeight = NxTextSizes.tileName * TOOL_TILE_LINE, textAlign = TextAlign.Center)
         Text(
             w.label, color = if (lit) colors.accent else colors.listText, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = style.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
         )
-        Text(widgetSizeText(columns, rows), color = colors.hint, maxLines = 1, style = style, modifier = Modifier.padding(bottom = 4.dp))
+        Text(widgetSizeText(columns, rows), color = colors.hint, maxLines = 1, style = style.copy(fontSize = NxTextSizes.cardSmall), modifier = Modifier.padding(bottom = 4.dp))
     }
 }

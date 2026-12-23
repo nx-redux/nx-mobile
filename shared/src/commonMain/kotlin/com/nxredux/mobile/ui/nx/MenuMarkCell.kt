@@ -39,7 +39,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.TOOL_APPS_ICON_MAX
 import com.nxredux.mobile.ui.TOOL_APPS_ICON_SHARE
@@ -208,8 +207,8 @@ private fun CollectionPicturesTile(tile: GridTile.Collection, lit: Boolean, focu
         val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).drawWithCache { onDrawBehind(ditheredVerticalGradient(stops, 0f, size.height)) })
         Text(
-            tile.name, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-            lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            tile.name, color = colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(),
+            lineHeight = NxTextSizes.line(NxTextSizes.cardTitle()), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 8.dp),
         )
     }

@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -246,7 +245,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
                     }
                     box is BoxShown.Wheel -> FitPicture(box.url, Modifier.fillMaxSize(0.6f).align(Alignment.Center)) { failed = failed + it }
                     androidShot != null -> FitPicture(androidShot, Modifier.fillMaxSize()) { failed = failed + it }
-                    else -> Text("No preview", color = colors.hint, fontFamily = font, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+                    else -> Text("No preview", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.artPlaceholder, modifier = Modifier.align(Alignment.Center))
                 }
             }
             // The title, and under it the game's system and its place among the recents, on a full-width fade mirroring the
