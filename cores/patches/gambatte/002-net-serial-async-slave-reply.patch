@@ -409,15 +409,16 @@ diff --git a/libgambatte/libretro/net_serial.h b/libgambatte/libretro/net_serial
 index fb0edeb..4015f67 100644
 --- a/libgambatte/libretro/net_serial.h
 +++ b/libgambatte/libretro/net_serial.h
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,8 @@
  
  #include <gambatte.h>
  #include <time.h>
++#include <atomic>
 +#include <pthread.h>
  
  class NetSerial : public gambatte::SerialIO
  {
-@@ -27,6 +28,15 @@ class NetSerial : public gambatte::SerialIO
+@@ -27,6 +29,15 @@ class NetSerial : public gambatte::SerialIO
  		bool acceptClient();
  		bool checkAndRestoreConnection(bool throttle);
  
@@ -433,14 +434,14 @@ index fb0edeb..4015f67 100644
  		bool is_stopped_;
  		bool is_server_;
  		int  port_;
-@@ -36,6 +46,20 @@ class NetSerial : public gambatte::SerialIO
+@@ -36,6 +47,20 @@ class NetSerial : public gambatte::SerialIO
  		int sockfd_;
  
  		clock_t lastConnectAttempt_;
 +
 +		pthread_t service_thread_;
 +		pthread_mutex_t sock_mutex_; // guards sockfd_ IO, rx queue, cached_out_
-+		volatile bool service_stop_;
++		std::atomic<bool> service_stop_;
 +		bool service_running_;
 +
 +		unsigned char cached_out_; // latest SB byte seen by check(); 0xFF = "no partner yet"

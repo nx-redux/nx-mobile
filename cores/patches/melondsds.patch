@@ -517,7 +517,7 @@ index df32f07..4392400 100644
      Console->Start();
  
      retro::info("Started emulated console");
-@@ -608,6 +692,40 @@ void MelonDsDs::CoreState::InitFlushFirmwareTask() noexcept
+@@ -608,6 +692,39 @@ void MelonDsDs::CoreState::InitFlushFirmwareTask() noexcept
      }
  }
  
@@ -536,7 +536,6 @@ index df32f07..4392400 100644
 +        _mpState.WmbBootFailed();
 +        return;
 +    }
-+    // First: the reset below powers the radio off, and the room must outlast it.
 +    NdsDownloadPlayStarted();
 +    MpState::GroupId own;
 +    std::copy_n(Console->SPI.GetFirmware().GetHeader().MacAddr.begin(), own.size(), own.begin());
@@ -558,7 +557,7 @@ index df32f07..4392400 100644
  void MelonDsDs::CoreState::ResetRenderState() {
      _renderState.ContextReset(*Console, Config);
  }
-@@ -619,6 +737,14 @@ void MelonDsDs::CoreState::DestroyRenderState() {
+@@ -619,6 +736,14 @@ void MelonDsDs::CoreState::DestroyRenderState() {
  bool MelonDsDs::CoreState::LoadGame(unsigned type, std::span<const retro_game_info> game) noexcept try {
      ZoneScopedN(TracyFunction);
  
@@ -894,16 +893,15 @@ index b56f23a..9e7ec86 100644
  
  #include <compat/strl.h>
  #include <file/file_path.h>
-@@ -131,6 +133,8 @@ PUBLIC_SYMBOL void retro_unload_game(void) {
+@@ -131,6 +133,7 @@ PUBLIC_SYMBOL void retro_unload_game(void) {
      retro::task::wait();
      retro::task::deinit();
  
-+    MelonDsDs::NdsDownloadPlayEnded();
 +    MelonDsDs::NdsRadioOff();
      Core.UnloadGame();
  }
  
-@@ -180,6 +184,7 @@ PUBLIC_SYMBOL void retro_reset(void) {
+@@ -180,6 +183,7 @@ PUBLIC_SYMBOL void retro_reset(void) {
      ZoneScopedN(TracyFunction);
      retro::debug("retro_reset()\n");
  
@@ -911,7 +909,7 @@ index b56f23a..9e7ec86 100644
      try {
          MelonDsDs::Core.Reset();
      }
-@@ -345,7 +350,9 @@ extern "C" void MelonDsDs::MpStopped() noexcept {
+@@ -345,7 +349,9 @@ extern "C" void MelonDsDs::MpStopped() noexcept {
  }
  
  int DeconstructPacket(u8 *data, u64 *timestamp, const std::optional<MelonDsDs::Packet> &o_p) {
@@ -922,7 +920,7 @@ index b56f23a..9e7ec86 100644
          return 0;
      }
      memcpy(data, o_p->Data(), o_p->Length());
-@@ -354,6 +361,7 @@ int DeconstructPacket(u8 *data, u64 *timestamp, const std::optional<MelonDsDs::P
+@@ -354,6 +360,7 @@ int DeconstructPacket(u8 *data, u64 *timestamp, const std::optional<MelonDsDs::P
  }
  
  int Platform::MP_SendPacket(u8* data, int len, u64 timestamp, void*) {
@@ -930,7 +928,7 @@ index b56f23a..9e7ec86 100644
      return MelonDsDs::Core.MpSendPacket(MelonDsDs::Packet(data, len, timestamp, 0, MelonDsDs::Packet::Type::Other)) ? len : 0;
  }
  
-@@ -384,6 +392,17 @@ int Platform::MP_SendAck(u8* data, int len, u64 timestamp, void*) {
+@@ -384,6 +391,17 @@ int Platform::MP_SendAck(u8* data, int len, u64 timestamp, void*) {
  
  int Platform::MP_RecvHostPacket(u8* data, u64 * timestamp, void*) {
      std::optional<MelonDsDs::Packet> o_p = MelonDsDs::Core.MpNextPacketBlock();
@@ -948,7 +946,7 @@ index b56f23a..9e7ec86 100644
      return DeconstructPacket(data, timestamp, o_p);
  }
  
-@@ -392,8 +411,14 @@ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
+@@ -392,8 +410,14 @@ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
          return 0;
      }
      u16 ret = 0;
@@ -964,7 +962,7 @@ index b56f23a..9e7ec86 100644
          std::optional<MelonDsDs::Packet> o_p = MelonDsDs::Core.MpNextPacketBlock();
          if(!o_p.has_value()) {
              return ret;
-@@ -405,9 +430,17 @@ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
+@@ -405,9 +429,17 @@ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
          if(p.PacketType() != MelonDsDs::Packet::Type::Reply) {
              continue;
          }
@@ -1165,7 +1163,7 @@ index caa185d..1fe08c6 100644
      retro_assert(IsReady());
      if (receivedPackets.empty()) {
 -        for(std::clock_t start = std::clock(); std::clock() < (start + (RECV_TIMEOUT_MS * CLOCKS_PER_SEC / 1000));) {
-+        // Wall clock: std::clock counts CPU time, which stretches the wait many times over while this thread sleeps in poll.
++        // Wall clock, not std::clock's CPU time. No sleep between the polls: one of 100 us cost a game a third of its speed.
 +        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(RECV_TIMEOUT_MS);
 +        while (std::chrono::steady_clock::now() < deadline) {
              _sendFn(RETRO_NETPACKET_FLUSH_HINT, NULL, 0, RETRO_NETPACKET_BROADCAST);
@@ -1297,7 +1295,7 @@ diff --git a/src/libretro/net/mp.hpp b/src/libretro/net/mp.hpp
 index f6b5dfc..d3c0d5b 100644
 --- a/src/libretro/net/mp.hpp
 +++ b/src/libretro/net/mp.hpp
-@@ -14,13 +14,28 @@
+@@ -14,13 +14,26 @@
      with melonDS DS. If not, see http://www.gnu.org/licenses/.
  */
  #pragma once
@@ -1317,16 +1315,14 @@ index f6b5dfc..d3c0d5b 100644
 +void NdsRadioOn() noexcept;
 +void NdsRadioOff() noexcept;
 +void NdsRadioSawFrame(const uint8_t* txFrame, int len) noexcept;
-+/// A game received over DS Download Play booted: the room is kept through the reset that boots it, and the frontend is
-+/// told, as it is when that game's host is gone.
++/// A game received over DS Download Play booted: its radio counts as on, for the room it rejoins its host through (the
++/// frontend's room outlives a short radio off). The frontend is told, as it is when that game's host is gone.
 +void NdsDownloadPlayStarted() noexcept;
-+/// The game ends: the radio's boot hold ([NdsDownloadPlayStarted]) must not swallow the unload's radio off.
-+void NdsDownloadPlayEnded() noexcept;
 +void NdsDownloadPlayHostLeft() noexcept;
  // timestamp, aid, and isReply, respectively.
  constexpr size_t HeaderSize = sizeof(uint64_t) + sizeof(uint8_t) + sizeof(uint8_t);
  
-@@ -48,6 +63,13 @@ public:
+@@ -48,6 +61,13 @@ public:
      [[nodiscard]] uint64_t Length() const noexcept {
          return _data.size();
      };
@@ -1340,7 +1336,7 @@ index f6b5dfc..d3c0d5b 100644
  
      std::vector<uint8_t> ToBuf() const;
  private:
-@@ -55,23 +77,76 @@ private:
+@@ -55,23 +75,76 @@ private:
      uint8_t _aid;
      Packet::Type _type;
      std::vector<uint8_t> _data;
@@ -1423,7 +1419,7 @@ new file mode 100644
 index 0000000..dc0cabf
 --- /dev/null
 +++ b/src/libretro/net/wmb.cpp
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,464 @@
 +#include "wmb.hpp"
 +
 +#include <algorithm>
@@ -1759,7 +1755,8 @@ index 0000000..dc0cabf
 +            std::copy_n(body + 7, _rsa.size(), _rsa.begin());
 +            _haveRsa = true;
 +            // The binaries load into the DS's 4 MB of main RAM: larger sizes are forged, and would be allocated.
-+            if (RegionSize(1) > BINARY_MAX || RegionSize(2) > BINARY_MAX) {
++            // Packet numbers are 16-bit: a payload too small for that never completes.
++            if (RegionSize(1) > BINARY_MAX || RegionSize(2) > BINARY_MAX || PacketsTotal() > 0x10000) {
 +                _haveRsa = false;
 +                _state = State::Failed;
 +                _failure = Failure::BadDownload;
@@ -2364,16 +2361,15 @@ diff --git a/src/libretro/platform/mp.cpp b/src/libretro/platform/mp.cpp
 index 30ee4c2..e9bd7b9 100644
 --- a/src/libretro/platform/mp.cpp
 +++ b/src/libretro/platform/mp.cpp
-@@ -18,6 +18,8 @@
+@@ -18,6 +18,7 @@
  #include "tracy.hpp"
  #include "core/core.hpp"
  #include "environment.hpp"
-+#include <chrono>
 +#include "nx_nds_radio.h"
  #include <fmt/base.h>
  #include <retro_assert.h>
  
-@@ -50,18 +52,36 @@ void MelonDsDs::CoreState::MpPacketReceived(const void *buf, size_t len, uint16_
+@@ -50,18 +51,36 @@ void MelonDsDs::CoreState::MpPacketReceived(const void *buf, size_t len, uint16_
  
  void MelonDsDs::CoreState::MpStopped() noexcept {
      ZoneScopedN(TracyFunction);
@@ -2411,7 +2407,7 @@ index 30ee4c2..e9bd7b9 100644
      return true;
  }
  
-@@ -81,15 +101,87 @@ std::optional<MelonDsDs::Packet> MelonDsDs::CoreState::MpNextPacketBlock() noexc
+@@ -81,15 +100,78 @@ std::optional<MelonDsDs::Packet> MelonDsDs::CoreState::MpNextPacketBlock() noexc
      return _mpState.NextPacketBlock();
  }
  
@@ -2439,9 +2435,6 @@ index 30ee4c2..e9bd7b9 100644
 +namespace {
 +    bool radioOn = false;
 +    bool hostingReported = false;
-+    // Until then a radio turned off is not reported: the reset that boots a received game would drop the room it
-+    // rejoins its host through.
-+    std::chrono::steady_clock::time_point holdRadioUntil {};
 +
 +    void ReportRadio(unsigned state) noexcept {
 +        retro::environment(NX_ENVIRONMENT_SET_NDS_RADIO, &state);
@@ -2455,7 +2448,7 @@ index 30ee4c2..e9bd7b9 100644
 +}
 +
 +void MelonDsDs::NdsRadioOff() noexcept {
-+    if (!radioOn || std::chrono::steady_clock::now() < holdRadioUntil) {
++    if (!radioOn) {
 +        return;
 +    }
 +    radioOn = false;
@@ -2463,13 +2456,7 @@ index 30ee4c2..e9bd7b9 100644
 +    ReportRadio(NX_NDS_RADIO_OFF);
 +}
 +
-+void MelonDsDs::NdsDownloadPlayEnded() noexcept {
-+    holdRadioUntil = {};
-+}
-+
 +void MelonDsDs::NdsDownloadPlayStarted() noexcept {
-+    constexpr auto BOOT_HOLD = std::chrono::seconds(10);
-+    holdRadioUntil = std::chrono::steady_clock::now() + BOOT_HOLD;
 +    radioOn = true;
 +    ReportRadio(NX_NDS_RADIO_DLP_STARTED);
 +}

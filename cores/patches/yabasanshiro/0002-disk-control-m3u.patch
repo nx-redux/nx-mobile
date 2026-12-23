@@ -27,7 +27,7 @@ index 99be353c..dc815c63 100644
  }
  
  void check_variables(void)
-@@ -960,6 +963,214 @@ static void extract_basename(char *buf, const char *path, size_t size)
+@@ -960,6 +963,216 @@ static void extract_basename(char *buf, const char *path, size_t size)
        *ext = '\0';
  }
  
@@ -114,8 +114,10 @@ index 99be353c..dc815c63 100644
 +{
 +   if (index >= disk_count)
 +      return false;
-+   if (info && info->path)
++   if (info)
 +   {
++      if (!info->path)
++         return false;
 +      snprintf(disk_paths[index], PATH_MAX, "%s", info->path);
 +      return true;
 +   }
@@ -242,7 +244,7 @@ index 99be353c..dc815c63 100644
  void retro_init(void)
  {
     struct retro_log_callback log;
-@@ -997,6 +1208,13 @@ void retro_init(void)
+@@ -997,6 +1210,13 @@ void retro_init(void)
     environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
  
     environ_cb(RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS, &serialization_quirks);
@@ -256,7 +258,7 @@ index 99be353c..dc815c63 100644
  }
  
  bool retro_load_game_common()
-@@ -1071,7 +1289,12 @@ bool retro_load_game(const struct retro_game_info *info)
+@@ -1071,7 +1291,12 @@ bool retro_load_game(const struct retro_game_info *info)
           break;
     }
  
@@ -270,7 +272,7 @@ index 99be353c..dc815c63 100644
     join_path(bios_path, sizeof(bios_path), g_system_dir, "saturn_bios.bin");
     if (does_file_exist(bios_path) != 1)
     {
-@@ -1353,6 +1576,9 @@ void retro_unload_game(void)
+@@ -1353,6 +1578,9 @@ void retro_unload_game(void)
     if (!renderer_running)
        VIDCore->Init();
     YabauseDeInit();
