@@ -56,7 +56,7 @@ internal fun OnboardingWelcomePage(screen: Screen.Onboarding, onPick: (Int) -> U
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = colors.hint, fontFamily = font, fontSize = 16.sp, textAlign = TextAlign.Center)
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(24.dp))
             screen.rows.firstOrNull()?.let { row ->
                 NxPillButton(
                     row.label, NxPillWeight.MAIN, Modifier.width(buttonW), minHeight = WELCOME_BUTTON_HEIGHT, padding = PaddingValues(0.dp),
