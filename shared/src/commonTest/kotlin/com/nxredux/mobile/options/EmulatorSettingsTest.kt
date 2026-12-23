@@ -31,6 +31,15 @@ class EmulatorSettingsTest {
         }
     }
 
+    @Test fun a_download_play_rows_page_has_no_local_wireless_row() {
+        for ((tag, key) in listOf("NDS" to NdsOptions.LOCAL_WIRELESS, "3DS" to N3dsOptions.LOCAL_WIRELESS)) {
+            val core = com.nxredux.mobile.runner.CoreRegistry.forTag(tag)!!
+            fun keys(row: Boolean) = EmulatorSettings.page(tag, core, null, core.defaultOptions, null, null, forGame = true, downloadPlayRow = row).console.map { it.option.key }
+            assertTrue(key in keys(row = false), tag)
+            assertTrue(key !in keys(row = true), tag)
+        }
+    }
+
     // The rows read only at launch, left out of the in-game menu, are set here.
     @Test fun the_rows_read_at_launch_are_listed() {
         val wii = com.nxredux.mobile.runner.CoreRegistry.forTag("WII")!!

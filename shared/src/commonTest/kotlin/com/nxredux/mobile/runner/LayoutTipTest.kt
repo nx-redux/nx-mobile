@@ -34,8 +34,14 @@ class LayoutTipTest {
         assertTrue(LayoutTip.WIIU_TEXT.startsWith("SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n"))
         assertTrue("Multiplayer → Local Online" in LayoutTip.WIIU_TEXT)
         assertFalse("L3" in LayoutTip.WIIU_TEXT)
-        assertEquals(LayoutTip.WIIU_TEXT, LayoutTip.text(wiiu = true))
-        assertEquals(LayoutTip.TEXT, LayoutTip.text(wiiu = false))
+        assertEquals(LayoutTip.WIIU_TEXT, LayoutTip.text(wiiu = true, downloadPlayRow = false))
+        assertEquals(LayoutTip.TEXT, LayoutTip.text(wiiu = false, downloadPlayRow = false))
+    }
+
+    @Test fun aDownloadPlayRowsTipLeavesLocalWirelessOut() {
+        val tip = LayoutTip.text(wiiu = false, downloadPlayRow = true)
+        assertTrue("SELECT + Left / Right" in tip && "swaps the screens" in tip)
+        assertFalse("Local Wireless" in tip)
     }
 
     @Test fun eachConsoleHidesOnlyItsOwnTip() {

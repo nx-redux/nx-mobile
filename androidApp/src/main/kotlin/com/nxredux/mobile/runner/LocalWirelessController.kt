@@ -235,7 +235,14 @@ internal class LocalWirelessController(
     val downloadPlayClientShowing: Boolean get() = downloadPlayLayout != null
     val downloadPlayRow: Boolean get() = launchPipeline.ndsDownloadPlay || launchPipeline.n3dsDownloadPlayDirs != null
 
-    fun frontendValuesToSave(): Map<String, String> = DownloadPlayScreen.toSave(host.frontendValues, downloadPlayLayout, n3ds = host.isN3ds)
+    fun frontendValuesToSave(): Map<String, String> =
+        DownloadPlayScreen.toSave(host.frontendValues, downloadPlayLayout, n3ds = host.isN3ds).let {
+            if (downloadPlayRow) DownloadPlayWireless.toSave(it, n3ds = host.isN3ds) else it
+        }
+
+    /** The frontend values to apply when the menu restores the [stored] ones. */
+    fun frontendValuesRestored(stored: Map<String, String>): Map<String, String> =
+        if (downloadPlayRow) DownloadPlayWireless.restored(stored, now = host.frontendValues, n3ds = host.isN3ds) else stored
 
     /** The client again (a game that did not start): its one screen and its menu, the player's layout kept aside. */
     private fun showDownloadPlayClient() {

@@ -8,9 +8,10 @@ import com.nxredux.mobile.layout.DsKind
  * it for good from its button ([ACTION]).
  */
 object LayoutTip {
+    /** A Download Play row's: the layout chord and the swap of the screens; its Local Wireless is always on. */
+    const val DOWNLOAD_PLAY_TEXT = "SELECT + Left / Right changes the screen layout\nL3 or SELECT + L swaps the screens"
     /** The layout chord, the swap of the screens and Local Wireless, the same on the DS and the 3DS. */
-    const val TEXT = "SELECT + Left / Right changes the screen layout\nL3 or SELECT + L swaps the screens\n" +
-        "Play with nearby devices: Options → Multiplayer → Local Wireless"
+    const val TEXT = "$DOWNLOAD_PLAY_TEXT\nPlay with nearby devices: Options → Multiplayer → Local Wireless"
     /** The Wii U's: L3 is a GamePad button there, so only the SELECT chord swaps; its multiplayer row is Local Online. */
     const val WIIU_TEXT = "SELECT + Left / Right changes the screen layout\nSELECT + L swaps the screens\n" +
         "Play online with nearby devices: Game Settings → Multiplayer → Local Online"
@@ -21,7 +22,8 @@ object LayoutTip {
     const val PSP_TEXT = "Play with nearby devices: Game Settings → Multiplayer → Local Wireless"
     const val ACTION = "Don't show again"
 
-    fun text(wiiu: Boolean): String = if (wiiu) WIIU_TEXT else TEXT
+    fun text(wiiu: Boolean, downloadPlayRow: Boolean): String =
+        if (wiiu) WIIU_TEXT else if (downloadPlayRow) DOWNLOAD_PLAY_TEXT else TEXT
 
     /** Each console dismisses its own tip: a tip hidden on one says nothing about the others. */
     fun hidden(console: DsKind, ds: Boolean, n3ds: Boolean, wiiu: Boolean): Boolean = when (console) {

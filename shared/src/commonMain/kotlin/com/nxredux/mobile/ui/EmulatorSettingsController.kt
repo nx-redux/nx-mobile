@@ -32,6 +32,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.MapCaptureResult
 import com.nxredux.mobile.runner.MapKey
 import com.nxredux.mobile.runner.Res3dConsole
+import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.shortcuts.CaptureResult
 import com.nxredux.mobile.shortcuts.ConsoleHotkeys
 import com.nxredux.mobile.shortcuts.KeyLabels
@@ -496,6 +497,7 @@ internal class EmulatorSettingsController(
             gpuDrivers = drivers, gpuDriverResolved = resolved, gpuDriverCrashNote = crashNote,
             autoVulkan = GraphicsApiOptions.autoIsVulkan(d.vulkan, gpu, customDriver(d, game, files, drivers)),
             mali = DeviceTraits.isMali(gpu), adreno = DeviceTraits.isAdreno(gpu),
+            downloadPlayRow = SystemRows.isRow(game?.game?.ref?.value),
         )
         val first = page()
         // The GPU driver row shows only on Vulkan, so its presence says the page's Graphics API is Vulkan and what it shows is what the launch reads.

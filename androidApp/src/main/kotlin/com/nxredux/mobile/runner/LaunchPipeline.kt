@@ -764,7 +764,9 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             renderer.overlayBitmap = preloaded
             renderer.ndsSplit = ndsAtStart
             // nx_* (and legacy minarch_*) keys are frontend settings: never passed to the core.
-            frontendValues = FrontendOptions.fromConfig(resolved.values, tag)
+            frontendValues = FrontendOptions.fromConfig(resolved.values, tag).let {
+                if (SystemRows.isRow(content.value)) DownloadPlayWireless.on(it, n3ds = N3dsDownloadPlay.isRow(content.value)) else it
+            }
             // netplay: both devices run the host's Controller Type when both sides sent theirs (NetplaySession.segaPad), the
             // single-player path then picks the pad; else Auto here and the handheld pak's fixed pad (NetplayPads).
             val sessionPad = np?.segaPad?.takeIf { PadMap.isSegaPadTag(tag) }
@@ -1068,7 +1070,6 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (biosPlan is BiosPlan.Refuse) return refuse(biosPlan.message)
             if (biosPlan is BiosPlan.Hle) NxLog.i(TAG_LOG, "BIOS missing: HLE")
             if (cfg.n3dsDownloadPlay) {
-                n3dsDownloadPlayRefusal(N3dsOptions.localWireless(frontendValues))?.let { return refuse(it) }
                 // The menu process copies the client out of the APK (once per install or update); this, the game
                 // process, only finds the copy.
                 if (N3dsDownloadPlay.dir == null) N3dsDownloadPlay.dir = withContext(Dispatchers.IO) { N3dsDownloadPlayFiles.current(activity) }
