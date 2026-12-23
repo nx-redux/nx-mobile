@@ -1,5 +1,18 @@
 # TODO list
 
+## Titles: text roles, a brighter section title (chore/ui-text-titles): checks owed
+
+A panel's or pop-up's title is 16 sp, the grey line under it 13, a group's title the small capitals of Settings, now in
+the hint grey everywhere, a step's or a tool's big title 30. Seen on a phone and a 3.3" emulator, mostly on a test page.
+
+- [ ] Two screens: the top screen's "ACHIEVEMENTS · 12 OF 96" over a bright screenshot, and the game panel's title, clock
+      and Save states on the bottom screen.
+- [ ] Change art: the game's line (13 sp) and the note at its right ("Saved to …") on a narrow panel, a long title.
+- [ ] Artwork & Metadata without a SteamGridDB key: the key card's title (14) and text (12).
+- [ ] Button layout editor: Cancel after a change asks "Discard changes?" (15 sp).
+- [ ] Netplay, Host Game: the address (23 sp) in one line, over Wi-Fi and over a cable.
+- [ ] First setup on a tablet: the welcome page's parts, close together, on a large screen.
+
 ## Buttons: one text role (chore/ui-text-buttons): checks owed
 
 A button's word is 16 sp everywhere (`NxTextSizes.button`), 14 in three narrow places, 20 on the welcome page and the

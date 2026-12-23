@@ -155,9 +155,10 @@ The rules are in three layers, each adding to the one above:
   width), the top screen's achievements, the RetroAchievements profile's games in progress. 14 for the game panel's
   volume, which a finger sets. A little shows as a dot, never a sliver; nothing done draws the track alone.
 - A progress page's bar glides to each report (220 ms, linear); the volume follows the finger; the others do not move.
-- One section title over a group of rows ([NxSectionTitle]): 11 sp capitals, 1 sp apart, semibold, the ink at 30% (36%
-  on a slide panel), 8 over its first row ([NX_SECTION_GAP]). Settings' groups and the RetroAchievements profile's
-  Recent unlocks and In progress. Never in the accent.
+- One section title over a group inside a page or a panel ([NxSectionTitle]): 11 sp capitals, 1 sp apart, semibold, the
+  hint grey everywhere, 8 over its first row in a list ([NX_SECTION_GAP]). Settings' groups, the RetroAchievements
+  profile's Recent unlocks and In progress, the game panel's Save states, Kids Mode's Let them play and For you, the top
+  screen's shelf and its Achievements 12 of 96. Never in the accent.
 
 **Motion.**
 - One easing ([NxMenuEasing], cubic-bezier 0.2, 0.8, 0.2, 1) and one set of timings ([NxMotion]), each named by what
@@ -376,6 +377,15 @@ Every Home layout and the Games tab share one frame, top to bottom:
   panel's Back, no taller than its word over a game (a notice's, the Game and Panel pills), 52 on the welcome page; its
   word never grows with its place. A modal's buttons side by side are one width, or as wide as their words ask when that
   would cut one. Touch shortcut pills that do not fit in one line over the game take a second.
+- A title is one text role by what it heads. A panel or a pop-up: 16 sp ([NxTextSizes.panelTitle]: a slide panel's, the
+  game panel's game, a modal's, Pinned apps), its small grey line 13 ([NxTextSizes.panelLine]: the console, the
+  progress, the play time, the clock beside it, a netplay session's lines, Settings' own title and status lines, a setup
+  page's step). A page that is one step or one tool: 30 ([NxTextSizes.displayTitle]: a setup question, RetroAchievements,
+  the welcome's NX Redux). A page's one bold line: the headline (an achievement, Parent PIN, the address to join). A
+  group: the section title.
+- Over a picker's choices and a help note's text, the row's name is a label, not a title: 12 sp in the ink, so what it
+  names is read first ([NxTextSizes.modalSmall]).
+- The welcome page's parts sit close, as one group: the mark, 12, the name, 2, the line, 12, the button.
 - On one line, whatever follows the name is the facts, grey, after the separator dot: "Name · Game Boy
   Advance · Continue playing", "Game Boy Advance · 34 games", "Name · 4 / 298".
 - The name is centred in the top 20 of its line, with 4 of padding under it ([HOME_NAME_PAD]), so it sits nearer the
