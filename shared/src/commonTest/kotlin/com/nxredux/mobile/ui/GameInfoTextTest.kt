@@ -136,4 +136,14 @@ class GameInfoTextTest {
         val count = listOf(InfoLine(InfoKind.COUNT, "2 games"))
         assertEquals(count, shownInfo(count, com.nxredux.mobile.ui.layouts.InfoShown.NONE))
     }
+
+    // A game with a set and no genre shows its achievements in the pill's place: with them off, the pill is back.
+    @Test fun a_game_without_a_genre_keeps_a_pill_with_achievements_off() {
+        val on = com.nxredux.mobile.ui.layouts.InfoShown.ALL
+        val lines = listOf(InfoLine(InfoKind.COUNT, "Recently played")) +
+            gameInfoLines(GameInfo(now, 91_000, RaProgress(0, 35, "That Was Easy")), now, full = true, null, noGenre = NO_GENRE)
+        assertEquals(listOf("Recently played", "Game", "1m 31s · Today"), shownInfo(lines, on.copy(achievements = false)).map { it.text })
+        assertEquals(listOf("Recently played", "0 of 35", "Next: That Was Easy", "1m 31s · Today"), shownInfo(lines, on).map { it.text })
+        assertEquals(listOf("Recently played", "1m 31s · Today"), shownInfo(lines, on.copy(achievements = false, details = false)).map { it.text })
+    }
 }

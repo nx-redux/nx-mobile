@@ -174,6 +174,20 @@ class HomeControllerTest {
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
     }
 
+    // The stat cards arriving while the strip holds the selection: UP still goes back to the card it left.
+    @Test fun carouselStripGoesBackToItsCardAfterARebuild() {
+        val strip = listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2))
+        for (card in listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))) {
+            val from = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2)) + strip
+            val to = listOf(MainRow.AllGames, MainRow.MonthCard) + from
+            val (c, sel) = controller(Host(MenuStyle.CAROUSEL), from, sel = from.indexOf(card))
+            c.homeMove(NxButton.UP, repeat = false); assertEquals(true, sel.value.index >= 2)
+            sel.value = ListSelection(sel.value.index + 2, to.size)
+            lastScreen.value = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))
+            c.homeMove(NxButton.UP, repeat = false); assertEquals(to.indexOf(card), sel.value.index)
+        }
+    }
+
     // Carousel after the first play: the stat cards come in before Continue, and the selection goes to Continue.
     @Test fun firstPlayMovesPickAGameToContinue() {
         val from = listOf(MainRow.PickAGame, MainRow.Pin(g2))

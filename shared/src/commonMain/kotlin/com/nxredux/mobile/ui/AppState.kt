@@ -2840,7 +2840,7 @@ class AppState(
     /** A tap on the switcher List's row [index]. */
     fun selectSwitcherRow(index: Int) = switcher.selectSwitcherRow(index)
 
-    /** The Tools tab, on the tool last opened there. */
+    /** The Apps tab, on the tool last opened there. */
     fun openTools() {
         if (!kidsUi.kidsToolsAllowed) return   // Kids Mode: Tools only for a parent
         rememberMenuSelection()
@@ -2880,7 +2880,7 @@ class AppState(
     }
 
     /**
-     * Where B from a tool lands: Home when Home opened it (a pinned tool), else the Tools tab; each on the row it was
+     * Where B from a tool lands: Home when Home opened it (a pinned tool), else the Apps tab; each on the row it was
      * left on.
      */
     private fun showTools() {
@@ -3219,7 +3219,7 @@ class AppState(
         }
     }
 
-    // --- Tools -> Game Tracker ---
+    // --- Apps -> Game Tracker ---
 
     private val gameTimeScreen = deps.gameTime?.let { data ->
         GameTimeScreenController(scope, _screen, _selection, _error, data, loader) {
@@ -3306,7 +3306,7 @@ class AppState(
         controllerConnected = { settingsContent.controllerConnected },
     )
 
-    // --- Tools -> Artwork: AppState hosts the controller (index writes stay here); the pages live in ArtworkScreenController ---
+    // --- Apps -> Artwork: AppState hosts the controller (index writes stay here); the pages live in ArtworkScreenController ---
 
     /** Where the UI state lives; the controller's host calls hop here (Android: the main thread). */
     private val uiContext = scope.coroutineContext[ContinuationInterceptor] ?: Dispatchers.Unconfined
@@ -3870,7 +3870,7 @@ class AppState(
     /** Whether the page in view is laid out as a tablet ([HomeFace.TV]): the frame Home or a game list last reported. */
     internal fun homeTablet(): Boolean = _pageTablet.value
 
-    /** A page's body as laid out (Home's, a game list's Grid or Carousel): whether it is a tablet's ([homeTablet]). */
+    /** A page's body as laid out (Home's, a game list's): whether it is a tablet's ([homeTablet]). */
     fun onPageFrame(frame: HomeFrame) {
         _pageTablet.value = homeUnits(frame).face == HomeFace.TV
     }
@@ -4081,7 +4081,7 @@ class AppState(
                 is Screen.Games -> if (!s.isTab) listNav.letterJump(s, if (button == NxButton.R1) 1 else -1) else switchTab(if (button == NxButton.R1) 1 else -1)
                 else -> switchTab(if (button == NxButton.R1) 1 else -1)
             }
-            // L2 / R2: a game list, and the Consoles, Collections and Tools tabs, jump by letter (L1 / R1 are the tabs', a
+            // L2 / R2: a game list, and the Consoles, Collections and Apps tabs, jump by letter (L1 / R1 are the tabs', a
             // console list's jump too); nothing on Home.
             NxButton.L2, NxButton.R2 -> when (val s = _screen.value) {
                 is Screen.Games -> listNav.letterJump(s, if (button == NxButton.R2) 1 else -1)

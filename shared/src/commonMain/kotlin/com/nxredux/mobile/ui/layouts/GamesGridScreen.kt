@@ -235,11 +235,12 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
 }
 
 /**
- * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs).
+ * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs). [selected], the
+ * selection's index: a step within [focusRow] brings the row back after a drag took it out of view.
  */
 @Composable
 internal fun UnitGridViewport(
-    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, layoutKey: Any?,
+    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, selected: () -> Int, layoutKey: Any?,
     clipTop: Float = homeGridClipTop(u),
     clipHeight: Float = g.viewBottom,
     topFadeTop: Float = homeTopFadeTop(u),
@@ -248,7 +249,8 @@ internal fun UnitGridViewport(
 ) {
     val scroll = remember(layoutKey) { Animatable(0f) }
     val maxScroll = homeGridScrollEnd(gridRows, u, g)
-    LaunchedEffect(focusRow, u, gridRows, scroll) {
+    val at by remember(selected) { derivedStateOf { selected() } }
+    LaunchedEffect(focusRow, at, u, gridRows, scroll) {
         val row = focusRow ?: return@LaunchedEffect
         val to = homeGridScroll(row, gridRows, u, g)
         if (to != scroll.value) scroll.animateTo(to, NxMotion.follow())
@@ -297,7 +299,7 @@ internal fun UnitTileGrid(
     val pitch = tileH + u.gap
     val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
 
-    UnitGridViewport(gridRows, u, g, focusRow, layoutKey) { scrollDp ->
+    UnitGridViewport(gridRows, u, g, focusRow, selected, layoutKey) { scrollDp ->
         val shown by remember(gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scrollDp(), gridRows, g, tileH, pitch) } }
         for (r in shown) for (k in 0 until across) {
             val i = r * across + k

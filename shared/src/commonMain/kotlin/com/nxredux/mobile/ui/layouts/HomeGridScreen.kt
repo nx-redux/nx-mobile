@@ -92,7 +92,7 @@ internal fun HomeGridScreen(
         val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
         UnitGridViewport(
-            gridRows = gridRows, u = u, g = g, focusRow = focusRow, layoutKey = layoutKey,
+            gridRows = gridRows, u = u, g = g, focusRow = focusRow, selected = selection, layoutKey = layoutKey,
             clipTop = if (tv) 0f else homeGridClipTop(u),
             clipHeight = if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h,
             topFadeTop = if (tv) 0f else homeTopFadeTop(u),

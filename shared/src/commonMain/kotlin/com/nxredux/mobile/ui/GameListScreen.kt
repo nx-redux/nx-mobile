@@ -348,14 +348,14 @@ internal fun GameListFrame(
                         FramedMinimalScreen(
                             names, selectedIndex, onSelect, onOpen, onLongPress, onHint, minimalSelected,
                             Modifier.weight(1f), layoutKey = layoutKey, leaving = minimalOpening != null,
-                            tapOpens = LocalNxTapOpens.current, onPageRows = onPageRows,
+                            tapOpens = LocalNxTapOpens.current, onPageRows = onPageRows, onFrame = onFrame,
                         )
                     }
                     MenuStyle.LIST -> {
                         val rows = remember(dataKey) { listRows() }
                         FramedListScreen(
                             rows, selectedIndex, onSelect, onOpen, onLongPress,
-                            Modifier.weight(1f), artBox = artBox, onPageRows = onPageRows,
+                            Modifier.weight(1f), artBox = artBox, onPageRows = onPageRows, onFrame = onFrame,
                         )
                     }
                 }

@@ -73,7 +73,6 @@ import com.nxredux.mobile.ui.pad.LocalInSkin
 import com.nxredux.mobile.ui.pad.LocalPortrait
 import com.nxredux.mobile.ui.pad.LocalWindowSize
 import com.nxredux.mobile.ui.pad.NxButton
-import com.nxredux.mobile.ui.pad.splitWindow
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
@@ -121,7 +120,7 @@ fun MainMenuScreen(
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
     onGridLayout: (Int) -> Unit = {},
     layoutKey: Any? = null,
-    onHomeLayout: (HomeFrame) -> Unit = {},
+    onHomeLayout: (HomeFrame) -> Unit = {}, homeTablet: () -> Boolean = { false },
     homeView: HomeView = HomeView(null, 0, 0),
     raSignedIn: Boolean = false,
     controllerArt: Boolean = false,
@@ -165,11 +164,10 @@ fun MainMenuScreen(
     )
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
-        val tablet = settingsTablet(splitWindow())
         val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
             enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
             style = style, orientation = orientation, selection = selection,
-            itemCount = { if (home) homeGridEnd(rows, tablet) else rows.size },
+            itemCount = { if (home) homeGridEnd(rows, homeTablet()) else rows.size },
             onTabSwipe = onTabSwipe, allowVerticalSwipe = !home,
         )
         Box(swipeModifier) {

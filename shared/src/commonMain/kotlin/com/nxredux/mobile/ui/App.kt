@@ -843,7 +843,7 @@ internal fun PageContent(
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
                         layoutKey = s.category,
-                        onHomeLayout = onHomeLayout, homeView = homeView.value,
+                        onHomeLayout = onHomeLayout, homeTablet = state::homeTablet, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
