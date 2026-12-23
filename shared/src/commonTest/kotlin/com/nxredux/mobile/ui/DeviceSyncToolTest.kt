@@ -4,10 +4,9 @@ import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.ensurePath
+import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.ArtMemorySettings
-import kotlinx.serialization.json.Json
-import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.storage.Recent
@@ -21,7 +20,8 @@ import com.nxredux.mobile.sync.FakeSyncPlatform
 import com.nxredux.mobile.sync.SyncLink
 import com.nxredux.mobile.sync.SyncStep
 import com.nxredux.mobile.sync.SyncWire
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

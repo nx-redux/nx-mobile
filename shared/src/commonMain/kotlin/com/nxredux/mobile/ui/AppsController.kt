@@ -3,19 +3,19 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import com.nxredux.mobile.settings.AppIconStyle
-import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.gridStep
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.AndroidArtStore
 import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.settings.AppIconStyle
+import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.layouts.gridStep
+import com.nxredux.mobile.ui.pad.NxButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * What the Android apps picker and app launches need from [AppState]: the installed list and the Android games console

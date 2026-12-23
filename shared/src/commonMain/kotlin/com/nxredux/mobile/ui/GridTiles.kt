@@ -1,10 +1,10 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.nx.ConsolePad
-import com.nxredux.mobile.ui.nx.consoleLogo
-import com.nxredux.mobile.ui.nx.consolePad
-import com.nxredux.mobile.ui.nx.toolIcon
+import com.nxredux.mobile.ui.games.consoleLogo
+import com.nxredux.mobile.ui.games.toolIcon
+import com.nxredux.mobile.ui.pad.ConsolePad
+import com.nxredux.mobile.ui.pad.consolePad
 import org.jetbrains.compose.resources.DrawableResource
 
 /** What a Grid tile shows: a console's logo, a game's screenshot (or its abstract picture), a tool's icon and name, a collection's name. */

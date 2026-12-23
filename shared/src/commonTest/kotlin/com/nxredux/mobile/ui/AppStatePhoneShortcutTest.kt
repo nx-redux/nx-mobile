@@ -181,7 +181,7 @@ class AppStatePhoneShortcutTest {
         r.state.launchFromShortcut("/Roms/Game Boy (GB)/Nope.gb"); advanceUntilIdle()
         r.state.dismissError()   // the player reads the problem and goes on
         r.state.openTetrisList(); advanceUntilIdle()
-        r.state.onButton(com.nxredux.mobile.ui.nx.NxButton.A); advanceUntilIdle()
+        r.state.onButton(com.nxredux.mobile.ui.pad.NxButton.A); advanceUntilIdle()
         assertFalse(r.runner.launched.single().fromShortcut)
     }
 
@@ -349,7 +349,7 @@ class AppStatePhoneShortcutTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { r.runner.gate = it }
         r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
         val before = r.state.selection.value
-        r.state.onButton(com.nxredux.mobile.ui.nx.NxButton.DOWN); advanceUntilIdle()
+        r.state.onButton(com.nxredux.mobile.ui.pad.NxButton.DOWN); advanceUntilIdle()
         assertEquals(before, r.state.selection.value)
         gate.complete(Unit)
     }

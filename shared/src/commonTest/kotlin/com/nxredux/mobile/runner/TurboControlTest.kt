@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.shortcuts.ShortcutAction
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

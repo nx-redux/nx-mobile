@@ -1,6 +1,6 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The session's turbo fire: the pad buttons whose presses pulse in the core while held, each flipped by its Toggle Turbo

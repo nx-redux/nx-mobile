@@ -11,9 +11,9 @@ import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.offeredCarouselArts
 import com.nxredux.mobile.settings.offeredListArts
-import com.nxredux.mobile.ui.nx.LayoutGlyphSide
-import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.layouts.LayoutGlyphSide
+import com.nxredux.mobile.ui.layouts.LayoutGlyphSpec
+import com.nxredux.mobile.ui.pad.NxButton
 
 data class GameListLayout(val style: MenuStyle, val orientation: MenuOrientation, val label: String, val alignment: VerticalListAlignment? = null)
 

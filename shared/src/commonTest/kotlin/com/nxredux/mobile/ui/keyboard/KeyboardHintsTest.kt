@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.keyboard
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

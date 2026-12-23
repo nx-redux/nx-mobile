@@ -1,16 +1,16 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.gametime.FixedOffsetCalendar
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.gametime.FixedOffsetCalendar
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.storage.ResumeInfo
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.layouts.HomeFrame
+import com.nxredux.mobile.ui.layouts.HomeShelf
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

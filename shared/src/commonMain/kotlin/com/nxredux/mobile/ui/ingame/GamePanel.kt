@@ -1,0 +1,882 @@
+package com.nxredux.mobile.ui.ingame
+
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.abs
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlin.math.roundToInt
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.nxredux.mobile.achievements.RaAchievement
+import com.nxredux.mobile.ui.components.MenuTabRow
+import com.nxredux.mobile.ui.components.NX_DISABLED_ALPHA
+import com.nxredux.mobile.ui.components.NX_RICH_DIM_ALPHA
+import com.nxredux.mobile.ui.components.NX_TILE_SHAPE
+import com.nxredux.mobile.ui.components.NxBar
+import com.nxredux.mobile.ui.components.NxEditArrows
+import com.nxredux.mobile.ui.components.NxEmptyBoxMessage
+import com.nxredux.mobile.ui.components.NxKeepSelectedInView
+import com.nxredux.mobile.ui.components.NxPillButton
+import com.nxredux.mobile.ui.components.NxPillWeight
+import com.nxredux.mobile.ui.components.NxSectionTitle
+import com.nxredux.mobile.ui.components.NxSwitch
+import com.nxredux.mobile.ui.components.NxTagPill
+import com.nxredux.mobile.ui.components.StepScroll
+import com.nxredux.mobile.ui.components.nxButtonRing
+import com.nxredux.mobile.ui.components.nxButtonRingStroke
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxPress
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.nxTagRowHeight
+import com.nxredux.mobile.ui.components.nxTagSize
+import com.nxredux.mobile.ui.components.nxTileFrame
+import com.nxredux.mobile.ui.components.nxTileGround
+import com.nxredux.mobile.ui.components.rememberStepScroll
+import com.nxredux.mobile.ui.games.consoleLogo
+import com.nxredux.mobile.ui.raBadgeModel
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxColors
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import org.jetbrains.compose.resources.painterResource
+
+/**
+ * The game panel, in the in-game menu's look: the header (art or console logo, title, play time, achievement count,
+ * clock and battery; on a short panel one line, [GamePanelCompactHeader]), the tab words, the current one in the accent
+ * ([MenuTabRow]), then the current tab: Shortcuts as outlined tiles in a grid (4 columns, 2 or 1 where a label would
+ * not fit, [gamePanelColumns]), Settings, Achievements as badge rows (or one in full,
+ * [GamePanelState.achievementDetail]), Cheats and Patches as rows with a switch, Players one row a slot. The
+ * controller's [GamePanelState.focus] shows as its row's accent text (the tab row's capsule on Tabs). The Game pill
+ * (DS/3DS panel-up) sits bottom-right. The dual-screen panel and the in-game menu share it; the menu draws the header
+ * itself across its top ([GamePanelHeaderBar]) and its own tab row across the menu ([showTabs] off: the current tab's
+ * body alone), on its own surface ([opaque] off: no black box of the panel's own). [menuInset]: the dual-screen panel
+ * the menu takes the place of, padded as the menu's page.
+ */
+@Composable
+fun GamePanel(
+    state: GamePanelState, onEvent: (GamePanelEvent) -> Unit, modifier: Modifier = Modifier, showHeader: Boolean = true, opaque: Boolean = true,
+    showTabs: Boolean = true, menuInset: Boolean = false,
+) {
+    val colors = LocalNxColors.current
+    val tab = GamePanelModel.resolveTab(state.tab, state.tabs)
+    val focused = (state.focus as? PanelFocus.Item)?.index
+    val editing = (state.focus as? PanelFocus.Item)?.editing == true
+    val dimUnselected = state.focus != null
+    // The lists' bottom room: clear of the Game pill when it is drawn.
+    val bottom = if (state.showGamePill) GP_LIST_BOTTOM else GP_LIST_END
+    // [menuInset]: on the in-game menu's page inset, so the header and what follows sit where the menu puts them when it
+    // takes the panel's place.
+    val inset = nxPageInset()
+    val page = if (menuInset) Modifier.padding(start = inset.pillStart, end = inset.pillEnd) else Modifier
+    BoxWithConstraints(modifier.fillMaxSize().then(if (opaque) Modifier.background(colors.background) else Modifier)) {
+        // A short panel (a pad skin's small touch screen) keeps its room for the rows: the header one line, or none (the
+        // clock and battery at the tab row's end).
+        val header = if (showHeader) gamePanelHeaderFor(maxHeight) else null
+        Column(Modifier.fillMaxSize().then(page)) {
+            when (header) {
+                GamePanelHeaderStyle.FULL -> GamePanelHeaderBar(state.header)
+                GamePanelHeaderStyle.ONE_LINE -> GamePanelCompactHeader(state.header)
+                else -> {}
+            }
+            if (showTabs) PanelTabRow(
+                tabs = state.tabs, active = state.tab, labelOf = { it.label },
+                focused = state.focus == PanelFocus.Tabs, menuInset = menuInset,
+                hints = if (header == GamePanelHeaderStyle.NONE) { _ -> GamePanelStatus(state.header) } else null,
+                onSelect = { onEvent(GamePanelEvent.SelectTab(it)) },
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    GamePanelTab.SHORTCUTS -> ShortcutsTab(state.shortcuts, state.slots, state.slot, state.session, bottom, onEvent)
+                    GamePanelTab.SETTINGS -> SettingsTab(state.quick, bottom, onEvent)
+                    GamePanelTab.ACHIEVEMENTS -> AchievementsTab(state, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.CHEATS -> CheatsTab(state.cheats, state.noCheatsText, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.PATCHES -> PatchesTab(state.patches, state.patchesText, state.patchesReset, focused, dimUnselected, bottom, onEvent)
+                    GamePanelTab.PLAYERS -> PlayersTab(state.players, state.playerPads, state.playersNote, focused, editing, dimUnselected, bottom, onEvent)
+                }
+            }
+        }
+        if (state.showGamePill) GamePillCorner(corner = state.gamePillCorner) { onEvent(GamePanelEvent.ShowGame) }
+    }
+}
+
+/** Shared tab row for [GamePanel] and the in-game menu's tab row. */
+@Composable
+internal fun PanelTabRow(
+    tabs: List<GamePanelTab>,
+    active: GamePanelTab,
+    labelOf: (GamePanelTab) -> String,
+    focused: Boolean,
+    menuInset: Boolean,
+    hints: (@Composable (Dp) -> Unit)? = null,
+    onSelect: (GamePanelTab) -> Unit,
+) {
+    val shown = tabs.ifEmpty { listOf(GamePanelTab.SHORTCUTS) }
+    val current = GamePanelModel.resolveTab(active, shown)
+    MenuTabRow(
+        shown.map(labelOf), shown.indexOf(current).coerceAtLeast(0),
+        onTab = { onSelect(shown[it]) },
+        modifier = if (menuInset) Modifier.offset(x = nxListInset() - nxPageInset().start) else Modifier,
+        focused = focused, gutter = if (menuInset) null else GP_GUTTER, hints = hints,
+    )
+}
+
+/**
+ * The panel's header: art (or the console logo) on the left, title and the time / achievement lines beside it, clock and
+ * battery top-right. Full width at the top of the dual-screen panel and of the in-game menu, at the same place in both.
+ */
+@Composable
+fun GamePanelHeaderBar(h: GamePanelHeader) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Row(
+        // The room under it is the header's own, so the menu and the dual-screen panel put what follows at one place.
+        Modifier.fillMaxWidth().padding(start = GP_GUTTER, end = GP_GUTTER, top = 12.dp, bottom = GP_HEADER_BOTTOM),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(GP_ART).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+            val logo = consoleLogo(h.consoleTag)
+            when {
+                h.artPath != null -> AsyncImage(model = h.artPath, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                logo != null -> Image(painterResource(logo), contentDescription = null, modifier = Modifier.fillMaxSize().padding(4.dp), colorFilter = ColorFilter.tint(colors.listText))
+            }
+        }
+        // Centred on the art (the clock stays top-right); the achievement line only for a game with a set, before the
+        // play time as everywhere a game's stats show.
+        Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(h.title, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            GamePanelModel.raLine(h)?.let {
+                Text(it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1)
+            }
+            Text(GamePanelModel.timeLine(h), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(h.clockText, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1)
+            h.batteryPercent?.let { Text("$it%", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1) }
+        }
+    }
+}
+
+/**
+ * The panel's header on a short panel ([GP_COMPACT_BELOW]): one line, the title on the left (ellipsized), the clock and
+ * battery on the right; no art, play time or achievement line.
+ */
+@Composable
+internal fun GamePanelCompactHeader(h: GamePanelHeader) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Row(
+        Modifier.fillMaxWidth().padding(start = GP_GUTTER, end = GP_GUTTER, top = 10.dp, bottom = GP_COMPACT_BOTTOM),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(h.title, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        GamePanelStatus(h)
+    }
+}
+
+/** The clock and battery on one line (the one-line header's end, the tab row's on a panel with no header). */
+@Composable
+private fun GamePanelStatus(h: GamePanelHeader) {
+    val status = listOfNotNull(h.clockText.takeIf { it.isNotEmpty() }, h.batteryPercent?.let { "$it%" }).joinToString("  ·  ")
+    if (status.isNotEmpty()) Text(status, color = LocalNxColors.current.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.panelLine, maxLines = 1)
+}
+
+/** How much header a panel [height] tall shows: the full one, one line, or none ([GP_ONE_LINE_BELOW], [GP_NO_HEADER_BELOW]). */
+internal enum class GamePanelHeaderStyle { FULL, ONE_LINE, NONE }
+
+internal fun gamePanelHeaderFor(height: Dp): GamePanelHeaderStyle = when {
+    height < GP_NO_HEADER_BELOW -> GamePanelHeaderStyle.NONE
+    height < GP_ONE_LINE_BELOW -> GamePanelHeaderStyle.ONE_LINE
+    else -> GamePanelHeaderStyle.FULL
+}
+
+/** A setting's name column: narrower on a narrow panel, where a long name takes two lines rather than crowd its control. */
+internal fun quickLabelFor(width: Dp): Dp = if (width < GP_ONE_LINE_BELOW) GP_QUICK_LABEL_NARROW else GP_QUICK_LABEL
+
+/**
+ * Whether a Settings row's [count] values fit side by side in a panel [width] wide: each value's share of the control
+ * (the row less the gutters, the name's column and the gap) holds the widest value ([widest]) and [GP_SEG_PAD] each side.
+ * Else the row shows one value between arrows, so no value's word is cut.
+ */
+internal fun quickSegmentsFit(width: Dp, widest: Dp, count: Int, label: Dp = quickLabelFor(width)): Boolean {
+    if (count <= 0) return false
+    val control = width - GP_GUTTER * 2 - label - GP_QUICK_GAP
+    return control / count >= widest + GP_SEG_PAD * 2
+}
+
+/**
+ * The shortcut tiles, 4 to a row, or 2 or 1 where a label's longest word would not fit ([rememberGamePanelColumns]); a
+ * short last row keeps the cell width. Under them the save-state [slots]' strip ([SlotStrip]) where the game has any.
+ * In a session its card ([SessionCard]) comes first, over the few tiles it leaves.
+ */
+@Composable
+private fun ShortcutsTab(
+    shortcuts: List<ShortcutState>, slots: List<SlotUi>, slot: Int?, session: GamePanelSession?, bottom: Dp,
+    onEvent: (GamePanelEvent) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = rememberGamePanelColumns(maxWidth, shortcuts)
+        val scroll = rememberScrollState()
+        Column(
+            Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
+                .padding(top = 10.dp, bottom = bottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (session != null) SessionCard(session)
+            shortcuts.chunked(columns).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = GP_GUTTER), horizontalArrangement = Arrangement.spacedBy(GP_CELL_GAP)) {
+                    row.forEachIndexed { c, s ->
+                        ShortcutTile(s, Modifier.weight(1f), onEvent)
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (slots.isNotEmpty()) SlotStrip(slots, slot) { onEvent(GamePanelEvent.SelectSlot(it)) }
+        }
+    }
+}
+
+/** A session's card on the Shortcuts tab: its title, how this device plays in it, why the tiles are gone, and where its way out is. */
+@Composable
+private fun SessionCard(session: GamePanelSession) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = GP_GUTTER), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(session.title, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        session.detail.forEach {
+            Text(it, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(session.note, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.panelLine, modifier = Modifier.padding(top = 4.dp))
+        Text(session.hint, color = colors.listText, fontFamily = font, fontSize = NxTextSizes.panelLine, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * The save-state slots, a strip that scrolls sideways to the panel's edges: each slot's screenshot (or "Empty"), its
+ * name and when it was saved. A tap picks the slot Save and Load use ([onPick], 1-based); the picked one ([slot]) is
+ * ringed as a selected tile ([nxTileFrame]), its name in the accent.
+ */
+@Composable
+private fun SlotStrip(slots: List<SlotUi>, slot: Int?, onPick: (Int) -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        NxSectionTitle("Save states", Modifier.padding(horizontal = GP_GUTTER))
+        // Opens on the picked slot, one card before it in view.
+        val list = rememberLazyListState(initialFirstVisibleItemIndex = ((slot ?: 1) - 2).coerceIn(0, (slots.size - 1).coerceAtLeast(0)))
+        LazyRow(
+            Modifier.fillMaxWidth().padding(top = 8.dp), state = list,
+            contentPadding = PaddingValues(horizontal = GP_GUTTER), horizontalArrangement = Arrangement.spacedBy(GP_CELL_GAP),
+        ) {
+            itemsIndexed(slots) { i, s ->
+                val picked = slot == i + 1
+                Box(Modifier.width(GP_SLOT_W)) {
+                    Column(Modifier.clip(NX_TILE_SHAPE).clickable { onPick(i + 1) }) {
+                        Box(Modifier.fillMaxWidth().height(GP_SLOT_H).nxTileGround(), contentAlignment = Alignment.Center) {
+                            val thumb = s.thumbPath
+                            if (thumb != null) SlotThumbImage(thumb, i, Modifier.fillMaxSize())
+                            else Text(if (s.occupied) s.label else "Empty", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.artPlaceholder, maxLines = 1)
+                        }
+                        Text(
+                            s.label, Modifier.padding(top = 6.dp, start = 2.dp), color = if (picked) colors.accent else colors.listText,
+                            fontFamily = font, fontSize = NxTextSizes.tileName, maxLines = 1,
+                        )
+                        Text(
+                            if (s.occupied) s.subtitle else " ", Modifier.padding(start = 2.dp, bottom = 2.dp), color = colors.hint,
+                            fontFamily = font, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // The screenshot's frame, over the card and outside its clip (the tap's ripple shape), so the ring is whole.
+                    Box(Modifier.fillMaxWidth().height(GP_SLOT_H).nxTileFrame(picked, ringGround = colors.background))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The shortcut grid's columns in a panel [width] wide (the second-screen panel's): the most of 4, 2 and 1 whose
+ * cell holds a tile as wide as the widest label word or value ([widest]), so none is cut; 2 under [GP_NARROW] at most.
+ */
+internal fun gamePanelColumns(width: Dp, widest: Dp): Int {
+    val most = if (width < GP_NARROW) 2 else 4
+    val inner = width - GP_GUTTER * 2
+    return listOf(4, 2).filter { it <= most }.firstOrNull { n -> (inner - GP_CELL_GAP * (n - 1)) / n >= widest + GP_PILL_PAD * 2 } ?: 1
+}
+
+/** [gamePanelColumns] for [shortcuts] in [width]: their labels' words and values measured as the tiles draw them. */
+@Composable
+private fun rememberGamePanelColumns(width: Dp, shortcuts: List<ShortcutState>): Int = gamePanelColumns(width, rememberWidestShortcut(shortcuts))
+
+/** The widest of [shortcuts]' label words (a label wraps to two lines) and values, measured as the tiles draw them. */
+@Composable
+private fun rememberWidestShortcut(shortcuts: List<ShortcutState>): Dp {
+    val measurer = rememberTextMeasurer()
+    val font = LocalNxFont.current
+    val density = LocalDensity.current
+    return remember(shortcuts.map { it.label to it.value }, font, density) {
+        val label = TextStyle(fontFamily = font, fontSize = NxTextSizes.button)
+        val value = TextStyle(fontFamily = font, fontSize = NxTextSizes.cardSmall)
+        val px = shortcuts.maxOfOrNull { s ->
+            maxOf(s.label.split(' ').maxOf { measurer.measure(it, label, maxLines = 1).size.width }, s.value?.let { measurer.measure(it, value, maxLines = 1).size.width } ?: 0)
+        } ?: 0
+        with(density) { px.toDp() }
+    }
+}
+
+/**
+ * A shortcut's tile: a rounded outline, the label (up to two lines) centred in it, its value under it. A toggle ([ShortcutState.on]) that is on is filled (the list text colour, dark words),
+ * as a quick-settings tile. A touch button's tile ([Shortcut.TOUCH]) sends its press and its release
+ * ([GamePanelEvent.Touch]), so a hold runs while the finger is down, and shades while pressed; any other sends
+ * [GamePanelModel.eventFor] on a tap. A button, in a button's outline ([nxButtonRing]) and filled while its toggle is on:
+ * touch only, so never a selected tile ([nxTileFrame]).
+ */
+@Composable
+private fun ShortcutTile(s: ShortcutState, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val filled = s.on == true
+    val shape = RoundedCornerShape(GP_TILE_RADIUS)
+    var pressed by remember { mutableStateOf(false) }
+    val send by rememberUpdatedState(onEvent)
+    val touch = s.action?.takeIf { s.shortcut == Shortcut.TOUCH }
+    val press = when {
+        touch != null -> Modifier.pointerInput(touch) {
+            detectTapGestures(onPress = {
+                pressed = true; send(GamePanelEvent.Touch(touch, down = true))
+                try { tryAwaitRelease() } finally { pressed = false; send(GamePanelEvent.Touch(touch, down = false)) }
+            })
+        }
+        else -> Modifier.nxPress { GamePanelModel.eventFor(s)?.let(send) }
+    }
+    Column(
+        modifier.heightIn(min = GP_TILE_HEIGHT)
+            .clip(shape)
+            .then(press)
+            .then(
+                if (filled) Modifier.background(colors.listText, shape)
+                else Modifier.background(if (pressed) colors.listText.copy(alpha = 0.16f) else Color.Transparent, shape)   // role: a pressed tile's shade
+                    .nxButtonRing(colors, shape),
+            )
+            .padding(horizontal = GP_PILL_PAD, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            s.label, color = if (filled) colors.background else colors.listText, fontFamily = font, fontSize = NxTextSizes.button,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+        s.value?.let {
+            Text(it, color = if (filled) colors.background else colors.hint, fontFamily = font, fontSize = NxTextSizes.cardSmall, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * The Settings tab: a row a setting ([QuickSetting]), its name then its control, changed as it is touched (the volume as
+ * the thumb moves, an option on a tap), then "All options" (the in-game menu's Options page). A row the game's layout
+ * holds is dimmed and takes no touch.
+ */
+@Composable
+private fun SettingsTab(rows: List<QuickSetting>, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val scroll = rememberScrollState()
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widestByKey = remember(rows, font, density) {
+        val style = TextStyle(fontFamily = font, fontSize = NxTextSizes.settingValue)
+        rows.filterIsInstance<QuickSetting.Choice>().associate { c ->
+            val px = c.labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
+            c.key to with(density) { px.toDp() }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val width = maxWidth
+    val labelWidth = quickLabelFor(width)
+    Column(
+        Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll)
+            .padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom),
+    ) {
+        rows.forEach { row ->
+            val enabled = (row as? QuickSetting.Choice)?.enabled != false
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = GP_QUICK_ROW).padding(vertical = 4.dp).alpha(if (enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled control
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP),
+            ) {
+                Text(row.label, Modifier.width(labelWidth), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                when (row) {
+                    is QuickSetting.Volume -> {
+                        // The thumb follows the finger; the device's volume has whole steps, so the row's own value lands on release.
+                        var drag by remember { mutableStateOf<Float?>(null) }
+                        QuickVolumeBar(
+                            value = drag ?: row.value, onChange = { drag = it; onEvent(GamePanelEvent.SetVolume(it)) },
+                            onDone = { drag = null }, modifier = Modifier.weight(1f),
+                        )
+                        Text("${((drag ?: row.value) * 100).roundToInt()}%", Modifier.width(44.dp), color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, textAlign = TextAlign.End)
+                    }
+                    is QuickSetting.Choice -> if (row.segments && quickSegmentsFit(width, widestByKey[row.key] ?: 0.dp, row.values.size)) QuickSegments(row, Modifier.weight(1f), onEvent)
+                        else QuickStepper(row, Modifier.weight(1f), onEvent)
+                    is QuickSetting.Shader -> QuickOpen(row.value, Modifier.weight(1f)) { onEvent(GamePanelEvent.OpenShaders) }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = GP_QUICK_ROW).clip(RoundedCornerShape(GP_QUICK_RADIUS))
+                .nxPress { onEvent(GamePanelEvent.OpenOptions) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GP_QUICK_GAP * 2),
+        ) {
+            Text("Changes apply now. Save them from All options.", Modifier.weight(1f), color = colors.hint, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal,
+                fontSize = NxTextSizes.settingDescription, lineHeight = NxTextSizes.settingDescriptionLine, maxLines = 2)
+            Text("All options  \u203A", color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
+        }
+    }
+    }
+}
+
+/**
+ * The volume as a filled bar: the share of the track in use lit from the left, no thumb. A touch sets it where it lands
+ * and a drag follows the finger ([onChange], 0 to 1); [onDone] on the finger's lift.
+ */
+@Composable
+private fun QuickVolumeBar(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+    val latest by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    Box(
+        modifier.height(GP_QUICK_CONTROL)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f); setProgress { latest(it.coerceIn(0f, 1f)); done(); true } }
+            .pointerInput(Unit) {
+                // A tap sets it; a drag follows once it is more sideways than up or down, so a scroll begun on the bar
+                // still scrolls the tab and leaves the volume alone.
+                val slop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun at(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                    var dragging = false
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (c.isConsumed && !dragging) return@awaitEachGesture   // the scroll took it
+                        if (!c.pressed) {
+                            if (!dragging) latest(at(down.position.x))
+                            done()
+                            return@awaitEachGesture
+                        }
+                        val moved = c.position - down.position
+                        if (!dragging && abs(moved.x) > slop && abs(moved.x) > abs(moved.y)) dragging = true
+                        if (!dragging && abs(moved.y) > slop) return@awaitEachGesture   // a scroll: not the bar's
+                        if (dragging) { latest(at(c.position.x)); c.consume() }
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        NxBar({ value }, height = GP_VOLUME_BAR)
+    }
+}
+
+private fun Modifier.quickPillFrame(colors: NxColors): Modifier =
+    height(GP_QUICK_CONTROL).clip(RoundedCornerShape(50)).nxButtonRing(colors)
+
+/** A [QuickSetting.Choice]'s values side by side in one ring, the one in use filled; a tap on another sets it. */
+@Composable
+private fun QuickSegments(c: QuickSetting.Choice, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
+    val colors = LocalNxColors.current
+    val shape = RoundedCornerShape(50)
+    Row(modifier.quickPillFrame(colors)) {
+        c.values.forEachIndexed { i, v ->
+            val on = i == c.index
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) colors.listText else Color.Transparent)
+                    .then(if (c.enabled && !on) Modifier.clickable { onEvent(GamePanelEvent.SetQuick(c.key, v)) } else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    c.labels.getOrElse(i) { v }, color = if (on) colors.background else colors.hint, fontFamily = LocalNxFont.current,
+                    fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** A [QuickSetting.Choice]'s value between two arrows in one ring: a tap on its left half steps back, on its right half on. */
+@Composable
+private fun QuickStepper(c: QuickSetting.Choice, modifier: Modifier, onEvent: (GamePanelEvent) -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    val step = { delta: Int -> GamePanelModel.quickStep(c, delta)?.let { onEvent(GamePanelEvent.SetQuick(c.key, it)) } }
+    Box(modifier.quickPillFrame(colors)) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(-1) } else Modifier))
+            Box(Modifier.weight(1f).fillMaxHeight().then(if (c.enabled) Modifier.clickable { step(1) } else Modifier))
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
+            Text(
+                c.labels.getOrNull(c.index) ?: GamePanelModel.quickFileLabel(c.current), Modifier.weight(1f), color = colors.listText,
+                fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+            Text("\u203A", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A tab with no rows: its [text] in the empty box ([NxEmptyBoxMessage]) filling the tab, the first line its title and
+ * the rest under it (how to get some); [loading]: the rows are still coming, the box a waiting one.
+ */
+@Composable
+private fun PanelEmptyBox(text: String, bottom: Dp, loading: Boolean = false) {
+    NxEmptyBoxMessage(
+        text.substringBefore('\n'), text.substringAfter('\n', ""),
+        Modifier.padding(start = GP_GUTTER, end = GP_GUTTER, top = 6.dp, bottom = bottom).fillMaxHeight(), wait = loading,
+    )
+}
+
+@Composable
+private fun BackPill(modifier: Modifier, onBack: () -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    NxPillButton(
+        "Back", NxPillWeight.SECOND, modifier, minHeight = GP_QUICK_CONTROL, padding = GP_BACK_PAD,
+        ring = nxButtonRingStroke(colors),
+        leading = {
+            Text("\u2039", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+        },
+        onClick = onBack,
+    )
+}
+
+/** A setting chosen on a page of its own: its [value] in the ring with the mark of a row that opens; a tap anywhere opens it. */
+@Composable
+private fun QuickOpen(value: String, modifier: Modifier, onOpen: () -> Unit) {
+    val colors = LocalNxColors.current
+    val font = LocalNxFont.current
+    Row(
+        modifier.height(GP_QUICK_CONTROL).clip(RoundedCornerShape(50)).nxPress(onOpen).nxButtonRing(colors).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            value, Modifier.weight(1f), color = colors.listText, fontFamily = font, fontSize = NxTextSizes.settingValue, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+        Text("\u203A", color = colors.hint, fontFamily = font, fontSize = NxTextSizes.settingName, maxLines = 1)
+    }
+}
+
+/** The scroll of an achievement's details where the panel's host steps it with a pad (the in-game menu); null: touch alone moves it. */
+internal val LocalAchievementDetailScroll = compositionLocalOf<StepScroll?> { null }
+
+/**
+ * The achievements as [AchievementRow]s, a tap asking for one's details ([GamePanelEvent.OpenAchievement]); while
+ * [GamePanelState.achievementDetail] is set, that one in full ([AchievementDetail]) in place of the list. No rows:
+ * [GamePanelState.achievementsEmptyText], centred.
+ */
+@Composable
+private fun AchievementsTab(state: GamePanelState, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    val detail = state.achievementDetail
+    if (detail != null) {
+        Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
+            if (state.achievementBack) BackPill(Modifier.padding(start = GP_GUTTER, top = 6.dp)) { onEvent(GamePanelEvent.CloseAchievement) }
+            AchievementDetail(
+                detail, raBadgeModel(state.badges, detail), detail.id in state.mutedAchievements, Modifier.weight(1f).fillMaxWidth(),
+                scroll = LocalAchievementDetailScroll.current ?: rememberStepScroll(),
+            )
+        }
+        return
+    }
+    if (state.achievements.isEmpty()) {
+        PanelEmptyBox(state.achievementsEmptyText, bottom)
+        return
+    }
+    PanelLazyList(focused, state.achievements.size, bottom) {
+        itemsIndexed(state.achievements, key = { _, a -> a.id }) { i, a ->
+            AchievementRow(
+                a, raBadgeModel(state.badges, a), selected = focused == i, dimmed = dimUnselected && focused != i,
+                Modifier.clickable { onEvent(GamePanelEvent.OpenAchievement(a.id)) },
+                muted = a.id in state.mutedAchievements,
+            )
+        }
+    }
+}
+
+/**
+ * One achievement row: the [badge] (its locked variant while locked, [raBadgeModel]: the badge alone says unlocked or
+ * not), then its title with the points in a small pill ([GamePanelModel.pointsBadge]) and, while its notifications are
+ * [muted], a Muted pill, over the description (2 lines at most); accent while [selected], dimmed when another row has focus.
+ */
+@Composable
+private fun AchievementRow(a: RaAchievement, badge: String?, selected: Boolean, dimmed: Boolean, modifier: Modifier, muted: Boolean = false) {
+    val colors = LocalNxColors.current
+    val tagRow = nxTagRowHeight(NxTextSizes.settingName, LocalDensity.current)
+    PanelListRow(modifier) {
+        Box(
+            Modifier.size(GP_BADGE)
+                .alpha(if (dimmed) NX_RICH_DIM_ALPHA else 1f)   // role: unselected achievement badge
+                .clip(RoundedCornerShape(3.dp)).background(colors.inkFaint),
+        ) {
+            badge?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(nxTagSize(tagRow).gap)) {
+                RowText(a.title, selected, dimmed, Modifier.weight(1f, fill = false))
+                GamePanelModel.pointsBadge(a)?.let { NxTagPill(it, rowHeight = tagRow) }
+                if (muted) NxTagPill(MUTED_PILL, rowHeight = tagRow)
+            }
+            if (a.description.isNotEmpty()) RowSubText(a.description, dimmed = dimmed, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun PanelSwitchRow(title: String, subtitle: String, checked: Boolean, selected: Boolean, dimmed: Boolean, onToggle: () -> Unit) {
+    PanelListRow(Modifier.clickable(onClick = onToggle)) {
+        Column(Modifier.weight(1f)) {
+            RowText(title, selected, dimmed)
+            if (subtitle.isNotEmpty()) RowSubText(subtitle, dimmed = dimmed)
+        }
+        NxSwitch(checked, onClick = onToggle, lit = false, id = title)
+    }
+}
+
+/**
+ * The game's cheats, each with its switch ([NxSwitch]); a tap anywhere on a row flips it ([GamePanelModel.cheatEvent]),
+ * live, as A on the controller's row does. None: [empty] (how to add some), centred.
+ */
+@Composable
+private fun CheatsTab(cheats: List<CheatRow>, empty: String, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    if (cheats.isEmpty()) {
+        PanelEmptyBox(empty, bottom)
+        return
+    }
+    PanelLazyList(focused, cheats.size, bottom) {
+        itemsIndexed(cheats) { i, c ->
+            PanelSwitchRow(c.name, c.source, c.on, selected = focused == i, dimmed = dimUnselected && focused != i) { GamePanelModel.cheatEvent(i, cheats)?.let(onEvent) }
+        }
+    }
+}
+
+/**
+ * The PS2 game's patch groups, each with its switch and, under the name, what a change still needs; a tap anywhere on
+ * a row flips it ([GamePanelModel.patchEvent]). While a row waits for a reset, a last row resets the game (the menu's
+ * Reset dialog asks first). None yet or none at all: [empty], centred.
+ */
+@Composable
+private fun PatchesTab(
+    patches: List<PatchRow>, empty: String, reset: Boolean, focused: Int?, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit,
+) {
+    if (patches.isEmpty()) {
+        PanelEmptyBox(empty, bottom, loading = empty == GamePanelModel.LOADING_PATCHES)
+        return
+    }
+    PanelLazyList(focused, patches.size + if (reset) 1 else 0, bottom) {
+        itemsIndexed(patches) { i, p ->
+            PanelSwitchRow(p.name, p.note, p.on, selected = focused == i, dimmed = dimUnselected && focused != i) { GamePanelModel.patchEvent(i, patches)?.let(onEvent) }
+        }
+        if (reset) item {
+            val selected = focused == patches.size
+            PanelListRow(Modifier.clickable { onEvent(GamePanelEvent.Reset) }) {
+                RowText(GamePanelModel.RESET_GAME, selected, dimmed = dimUnselected && !selected)
+            }
+        }
+    }
+}
+
+/**
+ * "Player N" with its pad; a tap steps it to the next of Empty and every connected pad ([GamePanelModel.nextPlayer]):
+ * Empty benches the pad that was there, a benched pad chosen plays again. Under the rows, [note] when there is one.
+ */
+@Composable
+private fun PlayersTab(players: List<PlayerSlotRow>, pads: List<PlayerPadRow>, note: String, focused: Int?, editing: Boolean, dimUnselected: Boolean, bottom: Dp, onEvent: (GamePanelEvent) -> Unit) {
+    PanelLazyList(focused, players.size + if (note.isNotEmpty()) 1 else 0, bottom) {
+        itemsIndexed(players) { i, s ->
+            PlayerRow("Player ${i + 1}", GamePanelModel.playerValue(s), selected = focused == i, editing = editing && focused == i, dimmed = dimUnselected && focused != i, modifier = Modifier.clickable { onEvent(GamePanelModel.nextPlayer(i, players, pads)) })
+        }
+        if (note.isNotEmpty()) item {
+            Text(
+                note, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), color = LocalNxColors.current.hint,   // on the rows' words
+                fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingDescription,
+            )
+        }
+    }
+}
+
+/** A panel list following the controller's [focused] item, fading at the scroll edges. */
+@Composable
+private fun PanelLazyList(
+    focused: Int?,
+    count: Int,
+    bottom: Dp = GP_LIST_END,
+    content: LazyListScope.() -> Unit,
+) {
+    val state = rememberLazyListState()
+    NxKeepSelectedInView(state, focused ?: -1, count, margin = 1)
+    LazyColumn(
+        Modifier.fillMaxSize().nxScrollFade(state), state = state,
+        contentPadding = PaddingValues(start = GP_LIST_GUTTER, end = GP_LIST_GUTTER, top = 6.dp, bottom = bottom), content = content,
+    )
+}
+
+@Composable
+private fun PlayerRow(label: String, value: String, selected: Boolean, editing: Boolean, dimmed: Boolean, modifier: Modifier) {
+    PanelListRow(modifier) {
+        RowText(label, selected, dimmed, Modifier.weight(1f))
+        NxEditArrows(editing, NxTextSizes.settingValue) { RowSubText(value, dimmed = dimmed) }
+    }
+}
+
+/** A list row's frame: at least [GP_ROW_HEIGHT] high; selection is shown by accent/dimmed text rather than a plate. */
+@Composable
+private fun PanelListRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = GP_ROW_HEIGHT)
+            .then(modifier).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
+}
+
+@Composable
+private fun RowText(text: String, selected: Boolean, dimmed: Boolean = false, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    Text(
+        text, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingName,
+        color = when {
+            selected -> colors.accent
+            dimmed -> colors.inkDim
+            else -> colors.listText
+        },
+    )
+}
+
+/** A row's second line or value, small and muted (further dimmed when another row holds focus). */
+@Composable
+private fun RowSubText(text: String, dimmed: Boolean = false, maxLines: Int = 1) {
+    val colors = LocalNxColors.current
+    Text(
+        text, color = if (dimmed) colors.inkDim else colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.settingDescription,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * A small hollow pill ([nxButtonRing]) on black: the panel's Game pill, and the Panel pill over the DS/3DS screen. No
+ * taller than its word: it sits on the game's picture.
+ */
+@Composable
+fun PanelPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LocalNxColors.current
+    NxPillButton(
+        label, NxPillWeight.SECOND, modifier, minHeight = 0.dp, padding = GP_PANEL_PILL_PAD,
+        ring = nxButtonRingStroke(colors), under = colors.background, onClick = onClick,
+    )
+}
+
+/** Onboarding's Bottom screen step on the second display: one big "This is the bottom screen" button in the middle. */
+@Composable
+fun BottomScreenButton(onClick: () -> Unit) {
+    val colors = LocalNxColors.current
+    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
+        NxPillButton(
+            "This is the bottom screen", NxPillWeight.SECOND, padding = GP_BOTTOM_SCREEN_PAD, textSize = NxTextSizes.buttonLarge,
+            ring = nxButtonRingStroke(colors), onClick = onClick,
+        )
+    }
+}
+
+private val GP_BACK_PAD = PaddingValues(horizontal = 16.dp)
+private val GP_PANEL_PILL_PAD = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+private val GP_BOTTOM_SCREEN_PAD = PaddingValues(horizontal = 32.dp, vertical = 18.dp)
+private val GP_GUTTER = 16.dp
+private val GP_LIST_GUTTER = 8.dp
+private val GP_LIST_BOTTOM = 76.dp   // the last row clears the Game pill (52 dp, 16 from the corner)
+private val GP_LIST_END = 8.dp       // without the pill
+private val GP_ART = 64.dp
+private val GP_HEADER_BOTTOM = 16.dp   // between the header and the tabs (and the menu's list beside them)
+/** A window shorter than this shows the in-game menu's one-line header ([GamePanelCompactHeader]). */
+internal val GP_COMPACT_BELOW = 320.dp
+/** A panel shorter than this shows the one-line header: a pad skin's screen under the game (the Fold's, 350 dp). */
+private val GP_ONE_LINE_BELOW = 400.dp
+/** A panel shorter than this shows no header, the clock in the tab row: a touch screen cut to its picture (the 3DS's, 270 dp). */
+private val GP_NO_HEADER_BELOW = 290.dp
+/** Between a Settings row's name and its control. */
+private val GP_QUICK_GAP = 14.dp
+/** Each side of a value in a Settings row's segment. */
+private val GP_SEG_PAD = 8.dp
+/** The volume bar's height: over a bar only read ([NX_BAR]), as a finger sets it. */
+private val GP_VOLUME_BAR = 14.dp
+/** Between the one-line header and the tabs. */
+private val GP_COMPACT_BOTTOM = 6.dp
+private val GP_BADGE = 32.dp
+private val GP_ROW_HEIGHT = 44.dp
+private val GP_TILE_HEIGHT = 72.dp
+private val GP_SLOT_W = 124.dp       // a save-state slot's card on the strip
+private val GP_SLOT_H = 93.dp        // its screenshot box: 4:3
+private val GP_QUICK_ROW = 50.dp      // a Settings tab row
+private val GP_QUICK_RADIUS = 10.dp   // its pressed shade's corner
+private val GP_QUICK_LABEL = 124.dp   // its name's column
+private val GP_QUICK_LABEL_NARROW = 104.dp   // a two-word name breaks onto two lines, its control keeps the room
+private val GP_QUICK_CONTROL = 38.dp  // its segments or stepper
+private val GP_TILE_RADIUS = 18.dp
+private val GP_NARROW = 360.dp       // narrower: the shortcut grid goes to 2 columns (or 1)
+private val GP_CELL_GAP = 10.dp      // between shortcut tiles
+private val GP_PILL_PAD = 10.dp      // a shortcut tile's label from its sides
+private const val MUTED_PILL = "Muted"

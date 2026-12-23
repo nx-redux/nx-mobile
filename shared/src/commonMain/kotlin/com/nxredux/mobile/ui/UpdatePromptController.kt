@@ -1,9 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateState
-import com.nxredux.mobile.ui.nx.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

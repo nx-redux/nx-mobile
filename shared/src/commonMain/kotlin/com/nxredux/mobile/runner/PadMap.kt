@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxButton.*
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.NxButton.*
 
 /** The Sega pad a game gets ([SegaPadType]): 3-button, or 6-button (X, Y, Z and Mode). */
 enum class SegaPad { THREE, SIX }
@@ -12,7 +12,7 @@ enum class SegaPad { THREE, SIX }
  * ([label], null = the button's own glyph), which buttons are left off the pad ([isHidden]) or only off its face
  * cluster ([isHiddenInCluster]), and which button the app's menus act on for an on-screen press ([menuButton]).
  * The Genesis family and the Saturn draw the real Sega 6-button pad ([segaCluster]). DC, N64, 3DS, Wii and GameCube are not here
- * ([com.nxredux.mobile.ui.nx.PadProfile]).
+ * ([com.nxredux.mobile.ui.pad.PadProfile]).
  */
 class PadMap private constructor(
     private val routes: Map<NxButton, NxButton> = emptyMap(),

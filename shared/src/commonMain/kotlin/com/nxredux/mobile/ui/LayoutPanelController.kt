@@ -1,13 +1,13 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.MenuOrientation
-import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.settings.MenuOrientation
+import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,7 +64,7 @@ internal class LayoutPanelController(
     }
 
     /**
-     * SELECT + Left / Right ([com.nxredux.mobile.ui.nx.InputRouter]'s layout step): the layout [delta] steps from the one
+     * SELECT + Left / Right ([com.nxredux.mobile.ui.pad.InputRouter]'s layout step): the layout [delta] steps from the one
      * in use, wrapping ([pickLayout]): a main menu tab's own, a game list's for every game list, a Carousel once per
      * orientation and side (none stood on end where only a row is drawn, [stepChoices]); its name in a notice. Works with the Layout icon hidden too; nothing while anything over the page takes
      * the pad ([LayoutPanelHost.layoutStepBlocked]).

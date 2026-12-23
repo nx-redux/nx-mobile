@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.nxredux.mobile.ui.nx.PanelPill
+import com.nxredux.mobile.ui.ingame.PanelPill
 
 /**
  * The game's window on the second display: a black [FrameLayout] with a [SurfaceView] the GL thread draws part of the

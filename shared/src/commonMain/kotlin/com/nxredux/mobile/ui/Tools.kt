@@ -3,7 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.cheats.db.CheatDatabase
 import com.nxredux.mobile.cheats.db.CheatDbSource
 import com.nxredux.mobile.cheats.db.CheatDbState
-import com.nxredux.mobile.ui.nx.NxJobProgress
+import com.nxredux.mobile.ui.components.NxJobProgress
 
 /**
  * [APPS]: the app drawer (every launchable app); [APP]: one Android app added to Tools or pinned on Home.

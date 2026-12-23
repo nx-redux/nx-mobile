@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import com.nxredux.mobile.achievements.RaController
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxHintBar
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxHintBar
 
 /**
  * The RetroAchievements column browser on a split window ([raSplitView]): the level the user is on ([page], drawn with

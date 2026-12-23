@@ -5,7 +5,7 @@ import com.nxredux.mobile.cheats.db.CheatDbManifest
 import com.nxredux.mobile.cheats.db.CheatDbSource
 import com.nxredux.mobile.cheats.db.CheatDbState
 import com.nxredux.mobile.scraper.ScrapeState
-import com.nxredux.mobile.ui.nx.NxJobProgress
+import com.nxredux.mobile.ui.components.NxJobProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

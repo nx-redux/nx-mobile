@@ -1,7 +1,7 @@
 package com.nxredux.mobile
 
 import android.view.KeyEvent
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** What a physical keyboard's key does while the NX keyboard types a prompt. */
 sealed interface KeyboardKeyAction {

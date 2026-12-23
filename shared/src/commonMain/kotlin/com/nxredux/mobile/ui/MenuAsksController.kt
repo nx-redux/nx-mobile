@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.SystemFolder
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -1,17 +1,14 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryOrNull
+import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaConsoleGroups
 import com.nxredux.mobile.achievements.RaConsoleView
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaDownloadPhase
 import com.nxredux.mobile.achievements.RaGameFetch
-import com.nxredux.mobile.achievements.RaGamesCache
 import com.nxredux.mobile.achievements.RaGameView
-import com.nxredux.mobile.achievements.RaAchievement
+import com.nxredux.mobile.achievements.RaGamesCache
 import com.nxredux.mobile.achievements.RaPrefetch
 import com.nxredux.mobile.achievements.RaProfile
 import com.nxredux.mobile.achievements.RaProfileUnlock
@@ -24,12 +21,15 @@ import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingControl
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.ScrollPresses
-import com.nxredux.mobile.ui.nx.control
+import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.tryOrNull
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxSettingControl
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.ScrollPresses
+import com.nxredux.mobile.ui.components.control
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -606,7 +606,7 @@ internal class RaScreenController(
      * A tap on row [index] of the dimmed left pane showing [parent] ([raParent]): that level's row opens in place of the
      * current one, as B then A there would (another game's achievements, RetroAchievements Settings beside its page, Sync
      * on the page). The row already open, an open sign-in or confirm, a loading screen, or a pane no longer beside the
-     * current level do nothing: a one-tap list ([com.nxredux.mobile.ui.nx.nxTap]) calls this twice, and the second call
+     * current level do nothing: a one-tap list ([com.nxredux.mobile.ui.components.nxTap]) calls this twice, and the second call
      * finds the row open (or the screen moved on).
      */
     fun raParentTap(parent: Screen, index: Int) {
@@ -697,7 +697,7 @@ internal class RaScreenController(
     }
 
     /**
-     * A touch on a settings row's control ([com.nxredux.mobile.ui.nx.NxSettingsList]), selecting it: a segment or the
+     * A touch on a settings row's control ([com.nxredux.mobile.ui.components.NxSettingsList]), selecting it: a segment or the
      * switch sets that value ([SettingValue.changeTo]), a picker row opens its picker. Nothing on a dimmed row or under
      * an open sign-in or confirm. The info icon is [AppState]'s ([AppState.showSettingInfo]).
      */

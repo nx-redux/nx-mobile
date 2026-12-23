@@ -1,15 +1,15 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.cheats.db.*
+import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.storage.MemoryPrivateFiles
-import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.ToolPins
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

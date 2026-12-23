@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.options.TurboOptions
+import com.nxredux.mobile.settings.InfoElement
 import com.nxredux.mobile.settings.TitleElement
 import com.nxredux.mobile.settings.TitlePage
-import com.nxredux.mobile.settings.InfoElement
-import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.layouts.HomeShelf
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** A Settings row's description: its [line] under the name (at most two lines), and a fuller [detail] for the info popup (empty: the line is all). */
 internal data class SettingText(val line: String, val detail: String = "")

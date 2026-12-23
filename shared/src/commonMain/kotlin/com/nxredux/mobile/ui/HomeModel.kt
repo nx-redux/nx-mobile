@@ -3,8 +3,8 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
-import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.ui.layouts.HomeFrame
+import com.nxredux.mobile.ui.layouts.HomeShelf
 import kotlin.random.Random
 
 /**

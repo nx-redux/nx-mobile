@@ -8,9 +8,9 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.ui.nx.LayoutGlyphSide
-import com.nxredux.mobile.ui.nx.LayoutGlyphSpec
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.layouts.LayoutGlyphSide
+import com.nxredux.mobile.ui.layouts.LayoutGlyphSpec
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

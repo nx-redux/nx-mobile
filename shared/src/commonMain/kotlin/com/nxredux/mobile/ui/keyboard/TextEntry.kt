@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.keyboard
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** One field of a prompt: its [label], its text and whether it is a [password] (drawn as dots, never printed). */
 data class EntryField(val label: String, val value: String, val password: Boolean = false) {

@@ -1,18 +1,18 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.shortcuts.ShortcutAction
-import com.nxredux.mobile.shortcuts.SystemRole
-import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.settings.ExtraFolder
+import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.ExtraFolder
-import com.nxredux.mobile.settings.InfoKey
 import com.nxredux.mobile.settings.TitleKey
-import com.nxredux.mobile.ui.nx.HomeShelf
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.shortcuts.ShortcutAction
+import com.nxredux.mobile.shortcuts.SystemRole
+import com.nxredux.mobile.shortcuts.TouchSlot
+import com.nxredux.mobile.ui.layouts.HomeShelf
+import com.nxredux.mobile.ui.pad.NxButton
 
 enum class SettingsKind { PLAYER_NAME, HOME, ADD_EXTRA, EXTRA, RESCAN, HIDDEN, UNASSIGNED, EMULATORS, DEFAULTS, DEFAULT_TAG, PAD_SKIN, PAD_THEME, MENU_STYLE, GAME_LIST_STYLE, MENU_ORIENTATION, GAME_LIST_ORIENTATION, CONTROLLER_ART, TAB_SHOWN, SHELF_SHOWN, HINT_SHOWN, LIST_ART, HOME_LIST_ART, HOME_GRID_ART, HOME_CAROUSEL_ART, HOME_CAROUSEL_BACKDROP, CAROUSEL_ART, GRID_ART, GAME_LIST_BACKDROP, LAYOUT_OPTIONS, ACHIEVEMENTS_PANEL, BUTTON_HINTS, HOME_STATS, SWITCHER_LAYOUT, PAD_VIBRATION, GAME_RUMBLE, ACCENT, SECONDARY_ACCENT, INFO, HOME_SCREEN, COPY_INFO, BUTTON_LAYOUT, BUTTON_LAYOUT_CONSOLE, BUTTON_LAYOUT_ORIENTATION, BUTTON_LAYOUT_WII_PAD, BUTTON_LAYOUT_N3DS_PAD, BUTTON_LAYOUT_SEGA_PAD, BUTTON_LAYOUT_RESET, DEBUG_LOG, CLEAR_LINK_ROMS, CLEAR_DOWNLOAD_PLAY, CABLE_LINK_DELAY, CABLE_LINK_DELAY_OVERLAY, SECOND_SCREEN_ENABLE, BOTTOM_SCREEN, PAUSE_UNFOCUSED, SCREEN_CARE, SAVE_ON_QUIT, A_RESUMES, DOWNLOAD_PLAY, GPU_DRIVER, SAVES, SAVE_FORMAT, STATE_FORMAT, EXTRACTED_NAME, EXPORT_SAVES, IMPORT_SAVES, IMPORT_FOLDER, IMPORT_ZIP, IMPORT_RETROARCH, IMPORT_DONE, IMPORT_BIOS, IMPORT_BIOS_FOLDER, IMPORT_BIOS_FILES, IMPORT_BIOS_ZIP, IMPORT_BIOS_RETROARCH, RESET_DEFAULTS, ALL_FILES, MIC_ACCESS, APP_UPDATE, KEYBOARD,
     // Layouts → Widgets: the group's row, its Visible (Show / Hide) and its Lock (On / Off).

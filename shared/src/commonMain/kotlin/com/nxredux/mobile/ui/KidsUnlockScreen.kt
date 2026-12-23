@@ -27,15 +27,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.kids.UnlockChip
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSectionTitle
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxHighlight
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.components.NxSectionTitle
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxPress
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import com.nxredux.mobile.ui.theme.nxHighlight
 
 /** The unlock sheet's selection: the four chips ([UnlockChip.entries]), then these two rows. */
 internal const val KIDS_UNLOCK_FULL_MENU = 4

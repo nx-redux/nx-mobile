@@ -3,8 +3,8 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.synopsisOf
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.topscreen.synopsisOf
 
 /** What the Details panel's Achievements tab shows for its game ([RaPanel]). */
 sealed interface RaPanelContent {

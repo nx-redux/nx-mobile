@@ -7,7 +7,7 @@ import com.nxredux.mobile.netplay.NetplayLinkKind
 import com.nxredux.mobile.options.CoreConfig
 import com.nxredux.mobile.options.N3dsOptions
 import com.nxredux.mobile.options.NdsOptions
-import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.swordfish.libretrodroid.LibretroNetplay
 import com.swordfish.libretrodroid.NxLog
 import com.swordfish.libretrodroid.Variable

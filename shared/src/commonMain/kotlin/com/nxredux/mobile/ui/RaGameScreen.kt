@@ -1,15 +1,15 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.shared.res.nav_icon_filter
+import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.shared.res.Res
-import com.nxredux.mobile.ui.nx.HintTouch
+import com.nxredux.mobile.shared.res.nav_icon_filter
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintTouch
+import com.nxredux.mobile.ui.components.NxRichListBody
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.achievements.RaController
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxRichListBody
 
 /**
  * One game's achievements with their badges and state; Y shows only the locked ones. The list alone (no description

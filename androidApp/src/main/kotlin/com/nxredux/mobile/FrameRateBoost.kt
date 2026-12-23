@@ -8,8 +8,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.RequiresApi
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadEvent
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadEvent
 import com.swordfish.libretrodroid.NxLog
 
 /**

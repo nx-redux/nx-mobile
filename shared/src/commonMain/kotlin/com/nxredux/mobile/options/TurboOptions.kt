@@ -1,6 +1,6 @@
 package com.nxredux.mobile.options
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * Turbo fire's values, for every console, as RetroArch's Turbo Button (here Hold Turbo Button), Turbo Period and

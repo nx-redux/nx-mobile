@@ -1,19 +1,19 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.cheats.db.*
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.LauncherChrome
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.layouts.LauncherChrome
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

@@ -15,10 +15,50 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.pinned
-import com.nxredux.mobile.ui.nx.nxModalCaptionLine
-import com.nxredux.mobile.ui.nx.nxMenuModalOverhead
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.scraper.ArtSlot
+import com.nxredux.mobile.scraper.ScraperSystems
+import com.nxredux.mobile.scraper.SourceId
+import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.ui.components.CentredNote
+import com.nxredux.mobile.ui.components.DrawerShoulderHints
+import com.nxredux.mobile.ui.components.HINT_GLYPH_SIZE
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.KeepUntilLoaded
+import com.nxredux.mobile.ui.components.LocalControllerConnected
+import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
+import com.nxredux.mobile.ui.components.LocalNxHintBarStart
+import com.nxredux.mobile.ui.components.MenuTabRow
+import com.nxredux.mobile.ui.components.ModalKind
+import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.components.NX_TILE_RADIUS
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxEmptyBoxMessage
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.NxList
+import com.nxredux.mobile.ui.components.NxModal
+import com.nxredux.mobile.ui.components.NxNotePlace
+import com.nxredux.mobile.ui.components.NxOverlayExit
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxSpinner
+import com.nxredux.mobile.ui.components.PanelShoulderGlyphs
+import com.nxredux.mobile.ui.components.SlidePanel
+import com.nxredux.mobile.ui.components.nxKeepRoom
+import com.nxredux.mobile.ui.components.nxMenuModalOverhead
+import com.nxredux.mobile.ui.components.nxModalCaptionLine
+import com.nxredux.mobile.ui.components.nxPlainTap
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.nxTileFrame
+import com.nxredux.mobile.ui.components.nxTileGround
+import com.nxredux.mobile.ui.pad.LocalPadBelow
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxMotion
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import com.nxredux.mobile.ui.theme.nxModalSmall
+import com.nxredux.mobile.ui.theme.nxModalText
+import com.nxredux.mobile.ui.theme.pinned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Column
@@ -68,47 +108,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.scraper.ArtSlot
-import com.nxredux.mobile.ui.nx.CentredNote
-import com.nxredux.mobile.ui.nx.NxEmptyBoxMessage
-import com.nxredux.mobile.ui.nx.NxNotePlace
-import com.nxredux.mobile.ui.nx.NxSpinner
-import com.nxredux.mobile.scraper.ScraperSystems
-import com.nxredux.mobile.scraper.SourceId
-import com.nxredux.mobile.settings.BackdropArt
-import com.nxredux.mobile.ui.nx.HINT_GLYPH_SIZE
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.KeepUntilLoaded
-import com.nxredux.mobile.ui.nx.LocalControllerConnected
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
-import com.nxredux.mobile.ui.nx.LocalPadBelow
-import com.nxredux.mobile.ui.nx.MenuTabRow
-import com.nxredux.mobile.ui.nx.ModalKind
-import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.nx.NX_TILE_RADIUS
-import com.nxredux.mobile.ui.nx.nxTileFrame
-import com.nxredux.mobile.ui.nx.nxTileGround
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.NxList
-import com.nxredux.mobile.ui.nx.NxModal
-import com.nxredux.mobile.ui.nx.NxOverlayExit
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.SlidePanel
-import com.nxredux.mobile.ui.nx.nxKeepRoom
-import com.nxredux.mobile.ui.nx.nxModalSmall
-import com.nxredux.mobile.ui.nx.nxModalText
-import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.nxPlainTap
 import kotlin.math.abs
-import com.nxredux.mobile.ui.nx.DrawerShoulderHints
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.PanelShoulderGlyphs
 
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp
@@ -480,7 +480,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
 private val IN_USE_WORD = 8.sp
 
 /**
- * The choice in use: "In use" on an accent tag. Not an [com.nxredux.mobile.ui.nx.NxTagPill]: it lies on a picture, where
+ * The choice in use: "In use" on an accent tag. Not an [com.nxredux.mobile.ui.components.NxTagPill]: it lies on a picture, where
  * an outlined word in the tag's grey would be lost, so it is a small solid mark. Its word is pinned, as a tag's: the mark
  * is sized for the picture's corner, not for reading at length.
  */

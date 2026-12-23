@@ -1,16 +1,14 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.library.CollectionRename
 import com.nxredux.mobile.library.CollectionWrite
 import com.nxredux.mobile.library.Collections
 import com.nxredux.mobile.library.GameEntry
-import com.nxredux.mobile.library.lines
 import com.nxredux.mobile.library.Names
-import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.library.lines
+import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.settings.AndroidNames
 import com.nxredux.mobile.settings.AppSettings
@@ -20,8 +18,10 @@ import com.nxredux.mobile.storage.Shortcut
 import com.nxredux.mobile.storage.Shortcuts
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

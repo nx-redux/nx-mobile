@@ -1,27 +1,24 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.MemoryAppSettings
-import com.nxredux.mobile.settings.InfoElement
-import com.nxredux.mobile.settings.InfoKey
-import com.nxredux.mobile.settings.InfoPage
 import com.nxredux.mobile.achievements.FakeRaHasher
 import com.nxredux.mobile.achievements.FakeRaHttp
 import com.nxredux.mobile.achievements.FakeRaStore
 import com.nxredux.mobile.achievements.RaController
-import com.nxredux.mobile.achievements.RaHomeTree
-import com.nxredux.mobile.achievements.RaPaths
 import com.nxredux.mobile.achievements.RaGamePointer
 import com.nxredux.mobile.achievements.RaGamePointers
+import com.nxredux.mobile.achievements.RaHomeTree
+import com.nxredux.mobile.achievements.RaPaths
 import com.nxredux.mobile.achievements.fakePlatform
 import com.nxredux.mobile.achievements.setsJson
+import com.nxredux.mobile.cheats.db.*
 import com.nxredux.mobile.gametime.FixedOffsetCalendar
 import com.nxredux.mobile.gametime.GameTimeData
-import com.nxredux.mobile.gametime.LocalCalendar
 import com.nxredux.mobile.gametime.GameTotal
+import com.nxredux.mobile.gametime.LocalCalendar
+import com.nxredux.mobile.gpudriver.GpuDriverChoice
+import com.nxredux.mobile.gpudriver.GpuDriverStore
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
-import com.nxredux.mobile.cheats.db.*
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.library.LibraryScanner
@@ -29,45 +26,48 @@ import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.settings.SaveTransfer
-import com.nxredux.mobile.storage.AutoSlotGate
-import com.nxredux.mobile.storage.AllFilesAccess
-import com.nxredux.mobile.storage.NotificationAccess
-import com.nxredux.mobile.storage.FakeLocalFiles
-import com.nxredux.mobile.storage.FileRefs
-import com.nxredux.mobile.storage.LocalFiles
+import com.nxredux.mobile.settings.AccentPreset
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
+import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GameRumble
+import com.nxredux.mobile.settings.InfoElement
+import com.nxredux.mobile.settings.InfoKey
+import com.nxredux.mobile.settings.InfoPage
+import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.VerticalListAlignment
-import com.nxredux.mobile.settings.AccentPreset
-import com.nxredux.mobile.settings.SecondaryAccent
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.PadTheme
-import com.nxredux.mobile.settings.GameRumble
-import com.nxredux.mobile.settings.ExtraFolder
-import com.nxredux.mobile.gpudriver.GpuDriverChoice
-import com.nxredux.mobile.gpudriver.GpuDriverStore
+import com.nxredux.mobile.settings.SaveTransfer
+import com.nxredux.mobile.settings.SecondaryAccent
 import com.nxredux.mobile.settings.Sources
+import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.storage.AllFilesAccess
+import com.nxredux.mobile.storage.AutoSlotGate
+import com.nxredux.mobile.storage.FakeLocalFiles
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.LibraryIndexStore
+import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
 import com.nxredux.mobile.storage.MemoryPrivateFiles
-import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.MemorySidecarStore
 import com.nxredux.mobile.storage.NoUserData
+import com.nxredux.mobile.storage.NotificationAccess
+import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.RecentsRecorder
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.Shortcut
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
-import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.nxTap
-import com.nxredux.mobile.ui.nx.nxSettingRowTap
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.nxSettingRowTap
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.layouts.HomeFrame
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -546,7 +546,7 @@ abstract class AppStateRig {
         return settingsTouchRow(s.rows[i], s.choices.getOrNull(i), s.section)
     }
 
-    /** A tap on row [i]'s own area (its name and description), as [com.nxredux.mobile.ui.nx.NxSettingsList] wires it. */
+    /** A tap on row [i]'s own area (its name and description), as [com.nxredux.mobile.ui.components.NxSettingsList] wires it. */
     internal fun labelTap(state: AppState, i: Int) = nxSettingRowTap(touchRowAt(state, i), i, state::select) { state.openSelected() }
 
 

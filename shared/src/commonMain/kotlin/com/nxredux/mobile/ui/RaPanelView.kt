@@ -1,6 +1,27 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxScrollFade
+import com.nxredux.mobile.ui.components.CentredNote
+import com.nxredux.mobile.ui.components.DrawerShoulderHints
+import com.nxredux.mobile.ui.components.MenuTabRow
+import com.nxredux.mobile.ui.components.NxNotePlace
+import com.nxredux.mobile.ui.components.NxRichList
+import com.nxredux.mobile.ui.components.NxRichThumbGap
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_GUTTER
+import com.nxredux.mobile.ui.components.SlidePanel
+import com.nxredux.mobile.ui.components.SlidePanelHeader
+import com.nxredux.mobile.ui.components.StepScroll
+import com.nxredux.mobile.ui.components.nxListLabelSize
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.nxStepScroll
+import com.nxredux.mobile.ui.components.rememberStepScroll
+import com.nxredux.mobile.ui.ingame.AchievementDetail
+import com.nxredux.mobile.ui.layouts.boxDropShadow
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,23 +47,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
-import com.nxredux.mobile.ui.nx.AchievementDetail
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.MenuTabRow
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxRichList
-import com.nxredux.mobile.ui.nx.NxRichThumbGap
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
-import com.nxredux.mobile.ui.nx.SlidePanel
-import com.nxredux.mobile.ui.nx.SlidePanelHeader
-import com.nxredux.mobile.ui.nx.nxListLabelSize
-import com.nxredux.mobile.ui.nx.StepScroll
-import com.nxredux.mobile.ui.nx.nxStepScroll
-import com.nxredux.mobile.ui.nx.rememberStepScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -60,11 +64,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import com.nxredux.mobile.ui.nx.boxDropShadow
 import coil3.size.Size as CoilSize
-import com.nxredux.mobile.ui.nx.DrawerShoulderHints
-import com.nxredux.mobile.ui.nx.CentredNote
-import com.nxredux.mobile.ui.nx.NxNotePlace
 
 /** The room above the panel's header and under its list. */
 private val PANEL_EDGE = SLIDE_PANEL_EDGE

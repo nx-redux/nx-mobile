@@ -1,7 +1,7 @@
 package com.nxredux.mobile.skin
 
 import com.nxredux.mobile.options.PxRect
-import com.nxredux.mobile.ui.nx.SkinPadTouch
+import com.nxredux.mobile.ui.pad.SkinPadTouch
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -374,11 +374,11 @@ class SkinApplyTest {
         val out = SkinTweaks.apply(p, mapOf(face.id to SkinTweak(dx = -10000f)), 2420f, 1080f)
         val onGlass = controls(out, face).filter { it.x > r.x && it.x < r.x + r.width && it.y > r.y && it.y < r.y + r.height }
         assertTrue(onGlass.isNotEmpty(), "a face button over the screen")
-        val pressed = mutableListOf<com.nxredux.mobile.ui.nx.PadEvent>()
+        val pressed = mutableListOf<com.nxredux.mobile.ui.pad.PadEvent>()
         val touch = SkinPadTouch({ pressed += it }, { _, _ -> }, {})
         touch.placement = out
         val sent = mutableListOf<String>()
-        val pass = com.nxredux.mobile.ui.nx.SkinGlassPass { x, y, down -> sent += "$x,$y,$down" }
+        val pass = com.nxredux.mobile.ui.pad.SkinGlassPass { x, y, down -> sent += "$x,$y,$down" }
         for ((n, c) in onGlass.withIndex()) {
             pass.down(n.toLong(), c.x, c.y, onCap = touch.press(n.toLong(), c.x, c.y))
             pass.up(n.toLong()); touch.release(n.toLong())

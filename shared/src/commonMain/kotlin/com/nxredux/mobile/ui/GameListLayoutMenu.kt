@@ -45,23 +45,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_HEIGHT
-import com.nxredux.mobile.ui.nx.LAYOUT_GLYPH_WIDTH
-import com.nxredux.mobile.ui.nx.LayoutGlyph
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxColors
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.pinned
-import com.nxredux.mobile.ui.nx.TOP_ICON_INSET
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.overlayPanel
-import com.nxredux.mobile.ui.nx.overlayScrim
-import com.nxredux.mobile.ui.nx.rememberOverlayEnter
-import com.nxredux.mobile.ui.nx.swallowTaps
-import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.components.TOP_ICON_INSET
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxPress
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.overlayPanel
+import com.nxredux.mobile.ui.components.overlayScrim
+import com.nxredux.mobile.ui.components.rememberOverlayEnter
+import com.nxredux.mobile.ui.components.swallowTaps
+import com.nxredux.mobile.ui.layouts.LAYOUT_GLYPH_HEIGHT
+import com.nxredux.mobile.ui.layouts.LAYOUT_GLYPH_WIDTH
+import com.nxredux.mobile.ui.layouts.LayoutGlyph
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxColors
+import com.nxredux.mobile.ui.theme.NxMotion
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import com.nxredux.mobile.ui.theme.pinned
 
 private val CELL = 44.dp
 private val CELL_SHAPE = RoundedCornerShape(12.dp)

@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
 import android.os.SystemClock
-import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.swordfish.libretrodroid.NxLog
 import com.swordfish.libretrodroid.Variable
 

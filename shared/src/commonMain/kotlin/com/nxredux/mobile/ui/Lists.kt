@@ -1,14 +1,14 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.matches
 import com.nxredux.mobile.library.path
-import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.ui.layouts.HomeShelf
 
 /** What a game list shows: one console, the recents file, one collection, the hidden games, or a search's matches. */
 sealed interface ListSource {
@@ -157,7 +157,7 @@ internal fun resolvedPreviews(lines: List<String>, lookup: Map<GameRef, Listed>,
 
 /** The pictures of a collection's first games ([resolvedPreviews]) as the library has them now: each its square art, else its screenshot, else its abstract picture. */
 internal fun previewPictures(lines: List<String>, lookup: Map<GameRef, Listed>): List<String> =
-    lines.mapNotNull { l -> resolveIn(lookup, l) }.mapNotNull { e -> com.nxredux.mobile.ui.nx.gameTilePictures(e, null, portrait = false).urls.firstOrNull() }
+    lines.mapNotNull { l -> resolveIn(lookup, l) }.mapNotNull { e -> com.nxredux.mobile.ui.games.gameTilePictures(e, null, portrait = false).urls.firstOrNull() }
 
 /** How many of a collection's first games its Grid tile shows. */
 internal const val COLLECTION_PREVIEWS = 2

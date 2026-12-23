@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.keyboard
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.abs
 
 /** A key on the NX keyboard. */

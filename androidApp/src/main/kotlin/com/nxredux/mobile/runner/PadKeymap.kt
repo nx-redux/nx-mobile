@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
 import android.view.KeyEvent
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * Single source of truth mapping between [NxButton] and Android key codes. Directions are intentionally

@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.hintsThatFit
-import com.nxredux.mobile.ui.nx.launcherTopActions
-import com.nxredux.mobile.ui.nx.prioritisedHints
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.hintsThatFit
+import com.nxredux.mobile.ui.components.launcherTopActions
+import com.nxredux.mobile.ui.components.prioritisedHints
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -81,10 +81,10 @@ class GameListHintsTest {
         val home = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, emptyList()), MenuTab(MenuCategory.TOOLS, emptyList())))
         assertTrue(menuRowHintsShown(buttonHints = true, noBar = false, page = games))
         assertFalse(menuRowHintsShown(buttonHints = true, noBar = false, page = games.copy(search = "")))
-        for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in com.nxredux.mobile.ui.nx.FooterMode.entries) {
-            val toggles = com.nxredux.mobile.ui.nx.LayoutToggles(titles = if (title) emptyMap() else com.nxredux.mobile.settings.TitlePage.entries.associateWith { com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false) })
-            val c = com.nxredux.mobile.ui.nx.launcherChromeFor(hints, mode, toggles = toggles)
-            val buttons = mode == com.nxredux.mobile.ui.nx.FooterMode.HINTS
+        for (title in listOf(false, true)) for (hints in listOf(false, true)) for (mode in com.nxredux.mobile.ui.components.FooterMode.entries) {
+            val toggles = com.nxredux.mobile.ui.layouts.LayoutToggles(titles = if (title) emptyMap() else com.nxredux.mobile.settings.TitlePage.entries.associateWith { com.nxredux.mobile.ui.layouts.TitleShown(name = false, count = false) })
+            val c = com.nxredux.mobile.ui.layouts.launcherChromeFor(hints, mode, toggles = toggles)
+            val buttons = mode == com.nxredux.mobile.ui.components.FooterMode.HINTS
             assertEquals(hints && buttons, menuRowHintsShown(c.buttonHints, c.noBar, home), "title=$title hints=$hints $mode")
             assertFalse(menuRowHintsShown(c.buttonHints, c.noBar, home.copy(search = "")), "title=$title hints=$hints $mode typing")
         }

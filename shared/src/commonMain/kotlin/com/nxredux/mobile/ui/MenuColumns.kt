@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** The index after [button] in a menu of [count] items: UP/DOWN loop past either end, anything else stays. */
 internal fun menuStep(index: Int, count: Int, button: NxButton): Int = when {

@@ -65,7 +65,7 @@ class GpgxTagsTest {
         assertEquals(2, CoreRegistry.playersFor("GPGX_SMS", CoreRegistry.forTag("GPGX_SMS")))
         assertTrue(PadMap.isSegaPadTag("GPGX_SEGACD"))   // Controller Type, as Sega CD
         assertTrue(!PadMap.isSegaPadTag("GPGX_SMS"))
-        assertEquals("1", PadMap.forTag("GPGX_SMS").label(com.nxredux.mobile.ui.nx.NxButton.B))   // the Master System pad
+        assertEquals("1", PadMap.forTag("GPGX_SMS").label(com.nxredux.mobile.ui.pad.NxButton.B))   // the Master System pad
         assertEquals(listOf("SMS"), CheatFolders.tagsFor("GPGX_SMS", "Alex Kidd.sms"))
         assertEquals("Cheats/GG", CheatFolders.primary("GPGX_GG", "Shinobi.gg"))
         assertEquals("Overlays/GG", OverlayResolver.folder("GPGX_GG"))

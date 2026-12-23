@@ -3,24 +3,24 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
 import com.nxredux.mobile.achievements.RaBadgeFolders
+import com.nxredux.mobile.achievements.RaConsoleView
 import com.nxredux.mobile.achievements.RaDownload
 import com.nxredux.mobile.achievements.RaDownloadItem
 import com.nxredux.mobile.achievements.RaDownloadPhase
-import com.nxredux.mobile.achievements.RaConsoleView
 import com.nxredux.mobile.achievements.RaGameView
 import com.nxredux.mobile.achievements.RaItemStatus
 import com.nxredux.mobile.achievements.RaState
 import com.nxredux.mobile.achievements.RaStatus
 import com.nxredux.mobile.achievements.RaSyncStep
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.HintTouch
-import com.nxredux.mobile.ui.nx.GamePanelModel
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxRichRow
-import com.nxredux.mobile.ui.nx.valueHints
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.control
-import com.nxredux.mobile.ui.nx.NxTone
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintTouch
+import com.nxredux.mobile.ui.components.NxRichRow
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.NxTone
+import com.nxredux.mobile.ui.components.control
+import com.nxredux.mobile.ui.components.valueHints
+import com.nxredux.mobile.ui.ingame.GamePanelModel
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * The rows of the RetroAchievements page (idle or beside a running download; a sync, sign-in or reset shows progress

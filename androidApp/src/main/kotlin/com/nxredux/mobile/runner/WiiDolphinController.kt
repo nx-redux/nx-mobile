@@ -8,8 +8,8 @@ import com.nxredux.mobile.options.WiiOptions
 import com.nxredux.mobile.options.WiiScreen
 import com.nxredux.mobile.options.WiiuOptions
 import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.ui.nx.PadMotion
-import com.nxredux.mobile.ui.nx.PadProfile
+import com.nxredux.mobile.ui.pad.PadMotion
+import com.nxredux.mobile.ui.pad.PadProfile
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.NxLog

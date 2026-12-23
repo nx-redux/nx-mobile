@@ -13,17 +13,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingsList
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
-import com.nxredux.mobile.ui.nx.SlidePanel
-import com.nxredux.mobile.ui.nx.SlidePanelHeader
-import com.nxredux.mobile.ui.nx.nxListInset
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingsList
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_GUTTER
+import com.nxredux.mobile.ui.components.SlidePanel
+import com.nxredux.mobile.ui.components.SlidePanelHeader
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import kotlinx.coroutines.flow.StateFlow
 
 /**

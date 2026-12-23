@@ -8,11 +8,11 @@ import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.settings.TransferReport
 import com.nxredux.mobile.storage.ImportSummary
 import com.nxredux.mobile.storage.RetroArchFolders
+import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.SkipReason
 import com.nxredux.mobile.storage.SkippedFile
-import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.storage.StateFormat
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

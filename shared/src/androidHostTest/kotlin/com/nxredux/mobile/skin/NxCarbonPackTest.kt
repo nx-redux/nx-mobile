@@ -1905,11 +1905,11 @@ class NxCarbonPackTest {
     @Test
     fun aHeldCapIsShadedToItsOwnSize() {
         val p = assertNotNull(SkinChoice.placeMenu(pack, 1080, 2400, 420))
-        val events = ArrayList<com.nxredux.mobile.ui.nx.PadEvent>()
-        val touch = com.nxredux.mobile.ui.nx.SkinPadTouch({ events += it }, { _, _ -> }, {}).apply { placement = p }
+        val events = ArrayList<com.nxredux.mobile.ui.pad.PadEvent>()
+        val touch = com.nxredux.mobile.ui.pad.SkinPadTouch({ events += it }, { _, _ -> }, {}).apply { placement = p }
         val a = p.controls.first { it.spec.id == "A" }
         assertTrue(touch.press(1, a.x, a.y))
-        assertEquals(listOf(com.nxredux.mobile.ui.nx.SkinPressShape.Circle(a.x, a.y, 54f)), touch.pressedShapes())
+        assertEquals(listOf(com.nxredux.mobile.ui.pad.SkinPressShape.Circle(a.x, a.y, 54f)), touch.pressedShapes())
         val d = p.controls.first { it.spec.id == "DPAD" }
         assertTrue(touch.press(2, d.x + 100f, d.y - 100f))   // up-right: two arms
         assertEquals(3, touch.pressedShapes().size)

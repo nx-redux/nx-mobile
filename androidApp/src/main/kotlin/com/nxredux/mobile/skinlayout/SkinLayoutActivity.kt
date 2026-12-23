@@ -1,8 +1,31 @@
 package com.nxredux.mobile.skinlayout
 
+import com.nxredux.mobile.layout.DeviceTraits
+import com.nxredux.mobile.options.NdsOptions
+import com.nxredux.mobile.runner.Console
+import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.runner.MIN_TOUCH_DP
+import com.nxredux.mobile.runner.PadSkinPack
+import com.nxredux.mobile.runner.SystemButtonKeys
+import com.nxredux.mobile.runner.WiiPad
+import com.nxredux.mobile.runner.goImmersive
+import com.nxredux.mobile.runner.windowShape
+import com.nxredux.mobile.settings.AndroidAppSettings
+import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.settings.PadTheme
+import com.nxredux.mobile.shortcuts.Shortcuts
+import com.nxredux.mobile.skin.DcGames
+import com.nxredux.mobile.skin.SkinChoice
+import com.nxredux.mobile.skin.SkinPlacement
 import com.nxredux.mobile.skin.withStripSwap
 import com.nxredux.mobile.skin.withoutEmptyStrip
-import com.nxredux.mobile.shortcuts.Shortcuts
+import com.nxredux.mobile.ui.SkinEditRequest
+import com.nxredux.mobile.ui.pad.PadProfile
+import com.nxredux.mobile.ui.skinlayout.SkinEditorState
+import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
+import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
+import com.nxredux.mobile.ui.theme.NxTheme
+import com.nxredux.mobile.ui.theme.nxColorsFor
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -24,29 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.window.layout.WindowMetricsCalculator
-import com.nxredux.mobile.layout.DeviceTraits
-import com.nxredux.mobile.options.NdsOptions
-import com.nxredux.mobile.runner.Console
-import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.runner.MIN_TOUCH_DP
-import com.nxredux.mobile.runner.PadSkinPack
-import com.nxredux.mobile.runner.SystemButtonKeys
-import com.nxredux.mobile.runner.WiiPad
-import com.nxredux.mobile.runner.goImmersive
-import com.nxredux.mobile.runner.windowShape
-import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.settings.PadTheme
-import com.nxredux.mobile.skin.DcGames
-import com.nxredux.mobile.skin.SkinChoice
-import com.nxredux.mobile.skin.SkinPlacement
-import com.nxredux.mobile.ui.SkinEditRequest
-import com.nxredux.mobile.ui.nx.NxTheme
-import com.nxredux.mobile.ui.nx.PadProfile
-import com.nxredux.mobile.ui.nx.nxColorsFor
-import com.nxredux.mobile.ui.skinlayout.SkinEditorState
-import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
-import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
 
 /**
  * Appearance → Button layout's editor: one console's pad skin buttons, held in the requested orientation, laid out as a

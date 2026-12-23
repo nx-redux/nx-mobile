@@ -17,7 +17,7 @@ import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

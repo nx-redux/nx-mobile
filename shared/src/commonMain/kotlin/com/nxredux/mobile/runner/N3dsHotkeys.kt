@@ -1,7 +1,7 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.options.N3dsOptions
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.min
 
 /** A core key the 3DS hotkeys send themselves ([N3dsHotkeys.takeKeys]), not as the pad button that caused it. */

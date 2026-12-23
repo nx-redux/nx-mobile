@@ -1,18 +1,18 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.settings.BackdropArt
-import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.cheats.db.*
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.BackdropArt
+import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.GameListArt
+import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.MenuStyles
+import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.storage.Recent
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

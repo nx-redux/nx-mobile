@@ -1,14 +1,32 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.PageInset
-import com.nxredux.mobile.ui.nx.NX_OPTIONS_GAP
-import com.nxredux.mobile.ui.nx.FooterMode
-import com.nxredux.mobile.ui.nx.LocalFooterMode
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
-import com.nxredux.mobile.ui.nx.hintBarDrawn
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.rememberNxRowSnapFling
-import com.nxredux.mobile.ui.nx.LocalNxFontWeights
+import com.nxredux.mobile.shared.res.Res
+import com.nxredux.mobile.shared.res.nx_logo
+import com.nxredux.mobile.ui.components.FooterMode
+import com.nxredux.mobile.ui.components.LocalFooterMode
+import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.components.LocalNxTapOpens
+import com.nxredux.mobile.ui.components.NX_DISABLED_ALPHA
+import com.nxredux.mobile.ui.components.NX_OPTIONS_GAP
+import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.components.NxKeepSelectedInView
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.PageInset
+import com.nxredux.mobile.ui.components.hintBarDrawn
+import com.nxredux.mobile.ui.components.nxKeepRoom
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.components.nxPlainTap
+import com.nxredux.mobile.ui.components.nxScrollFade
+import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.components.rememberNxRowSnapFling
+import com.nxredux.mobile.ui.ingame.openedLabel
+import com.nxredux.mobile.ui.pad.splitWindow
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxTextSizes
+import com.nxredux.mobile.ui.theme.pinned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,15 +42,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.alpha
-import com.nxredux.mobile.ui.nx.LocalNxTapOpens
-import com.nxredux.mobile.ui.nx.NX_DISABLED_ALPHA
-import com.nxredux.mobile.ui.nx.NxKeepSelectedInView
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.openedLabel
-import com.nxredux.mobile.ui.nx.nxScrollFade
-import com.nxredux.mobile.ui.nx.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.nx.nxKeepRoom
-import com.nxredux.mobile.ui.nx.nxTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -61,16 +70,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.nxredux.mobile.shared.res.Res
-import com.nxredux.mobile.shared.res.nx_logo
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.pinned
 import org.jetbrains.compose.resources.painterResource
-import com.nxredux.mobile.ui.nx.splitWindow
-import com.nxredux.mobile.ui.nx.nxPlainTap
 
 /** The window classes the Settings block's geometry follows. */
 enum class SettingsSizeClass { PHONE_UPRIGHT, PHONE_LANDSCAPE, TABLET }
@@ -92,7 +92,7 @@ internal fun settingsPlateStart(): Dp = nxPageInset().pillStart
 @Composable
 internal fun settingsPlateEnd(): Dp = nxPageInset().pillEnd
 
-/** The small NX mark's size (the top screen's, [com.nxredux.mobile.ui.nx.TopMark]), and the Settings root's status lines' inset from the top. */
+/** The small NX mark's size (the top screen's, [com.nxredux.mobile.ui.topscreen.TopMark]), and the Settings root's status lines' inset from the top. */
 val SETTINGS_MARK = 48.dp
 val SETTINGS_MARK_TOP = 16.dp
 
@@ -133,7 +133,7 @@ fun settingsFrameLeft(stageWidth: Dp, sectionRight: Dp, gutter: Dp): Dp =
 /**
  * A page's content's bottom inset with no hint bar row under it: its end (a word block's last word, a list's last row)
  * rests on the line the main menu's tab words and a hint bar's words sit on (the middle of a
- * [com.nxredux.mobile.ui.nx.MENU_TAB_ROW_HEIGHT] row), so no band of nothing is left under it.
+ * [com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT] row), so no band of nothing is left under it.
  */
 internal val SETTINGS_CONTENT_BOTTOM = 16.dp
 
@@ -176,7 +176,7 @@ internal fun settingsSizeClass(): SettingsSizeClass = splitWindow().let { settin
 /**
  * A block of large words, as the Settings root's: [title] in hint at 13 sp, 6 dp above the [words]; the words at
  * [NxTextSizes.wordListLarge], one per 1.2 line, the [current] one in the accent (while [rowsFocused], the
- * [inkOpen][com.nxredux.mobile.ui.nx.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back
+ * [inkOpen][com.nxredux.mobile.ui.theme.NxColors.inkOpen] ink and a "›" after it, [openedLabel]) and the rest inkDim. No Back
  * word: B (or the back gesture) goes back. No pill, no underline, no plate; it does not scroll itself. A tap on a word calls
  * [onTap] with its index. [markAll]: every word with its open mark (the size probe, [WithSettingsWordBlockWidth], so the
  * block is as wide open). Where a page scrolls it ([SettingsRootScreen] on a short screen), the [current] word is kept in view. [headline] and [description]: a tool's head between the title and the words, as a setup
@@ -288,7 +288,7 @@ private fun SettingsWord(text: String, color: Color, style: TextStyle, modifier:
     )
 }
 
-/** The small NX mark, [SETTINGS_MARK] square, in the [inkMark][com.nxredux.mobile.ui.nx.NxColors.inkMark] ink. */
+/** The small NX mark, [SETTINGS_MARK] square, in the [inkMark][com.nxredux.mobile.ui.theme.NxColors.inkMark] ink. */
 @Composable
 fun SettingsMark(modifier: Modifier = Modifier) {
     Image(

@@ -1,7 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RaProgress
-import com.nxredux.mobile.ui.nx.LauncherChrome
+import com.nxredux.mobile.ui.layouts.LauncherChrome
 import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -11,7 +11,7 @@ class GameListTopStatsTest {
     // Two screens: the top screen shows the game's stats, so the list's title keeps its name alone, as Extra info off.
     @Test fun the_dual_game_list_drops_the_games_stats_only() {
         val chrome = LauncherChrome(buttonHints = false)
-        assertEquals(chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.nx.InfoShown.NONE)), gameListChrome(chrome, dual = true))
+        assertEquals(chrome.copy(toggles = chrome.toggles.copy(games = com.nxredux.mobile.ui.layouts.InfoShown.NONE)), gameListChrome(chrome, dual = true))
         assertEquals(chrome, gameListChrome(chrome, dual = false))
     }
 
@@ -47,8 +47,8 @@ class GameListTopStatsTest {
     // The Grid's header goes with everything in it hidden (the settings decide, never the game, so the grid never
     // jumps): the game's name, on the Games tab its place and console, and the facts line's Info elements.
     @Test fun the_grid_header_goes_with_everything_in_it_hidden() {
-        val none = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = false, console = false)
-        val off = com.nxredux.mobile.ui.nx.InfoShown.NONE
+        val none = com.nxredux.mobile.ui.layouts.TitleShown(name = false, count = false, console = false)
+        val off = com.nxredux.mobile.ui.layouts.InfoShown.NONE
         assertFalse(gamesHeaderShown(tab = true, title = none, info = off))
         assertTrue(gamesHeaderShown(tab = true, title = none.copy(name = true), info = off))
         assertTrue(gamesHeaderShown(tab = true, title = none.copy(count = true), info = off))
@@ -61,8 +61,8 @@ class GameListTopStatsTest {
     // A Carousel's caption is empty when the settings leave nothing in it (never the game, so the card never jumps):
     // the game's name, on the Games tab its console, and the Info elements a caption draws, the description included.
     @Test fun the_caption_is_empty_with_everything_in_it_hidden() {
-        val none = com.nxredux.mobile.ui.nx.TitleShown(name = false, count = true, console = false)
-        val off = com.nxredux.mobile.ui.nx.InfoShown.NONE
+        val none = com.nxredux.mobile.ui.layouts.TitleShown(name = false, count = true, console = false)
+        val off = com.nxredux.mobile.ui.layouts.InfoShown.NONE
         assertTrue(gameCaptionEmpty(tab = true, title = none, info = off))   // Count is not in the caption
         assertFalse(gameCaptionEmpty(tab = true, title = none.copy(name = true), info = off))
         assertFalse(gameCaptionEmpty(tab = true, title = none.copy(console = true), info = off))

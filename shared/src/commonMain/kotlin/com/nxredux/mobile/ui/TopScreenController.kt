@@ -2,30 +2,30 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.scraper.ArtChain
+import com.nxredux.mobile.scraper.GameInfoStore
 import com.nxredux.mobile.scraper.LibraryGameRef
-import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.TopDetails
 import com.nxredux.mobile.scraper.StoredGameInfo
-import com.nxredux.mobile.ui.nx.TopStats
-import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.storage.ResumeInfo
+import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.tryOrNull
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.topscreen.TopDetails
+import com.nxredux.mobile.ui.topscreen.TopStats
+import com.nxredux.mobile.ui.topscreen.collectionStats
+import com.nxredux.mobile.ui.topscreen.consoleStats
+import com.nxredux.mobile.ui.topscreen.detailsBody
+import com.nxredux.mobile.ui.topscreen.detailsRaFor
+import com.nxredux.mobile.ui.topscreen.statsKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryOrNull
-import com.nxredux.mobile.ui.nx.collectionStats
-import com.nxredux.mobile.ui.nx.consoleStats
-import com.nxredux.mobile.ui.nx.statsKey
-import com.nxredux.mobile.ui.nx.detailsRaFor
-import com.nxredux.mobile.ui.nx.detailsBody
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.nxredux.mobile.scraper.GameInfoStore
-import com.nxredux.mobile.library.path
 
 /** What the top screen's pages read from [AppState]: the library as loaded, a list's games and the stored game info. */
 internal interface TopScreenHost {

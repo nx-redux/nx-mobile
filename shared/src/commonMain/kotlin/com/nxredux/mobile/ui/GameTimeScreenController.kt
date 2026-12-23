@@ -1,11 +1,11 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.gametime.GameTimeData
 import com.nxredux.mobile.gametime.GameTotal
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.tryOr
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -79,7 +79,7 @@ internal class GameTimeScreenController(
 
     /**
      * A tap on row [index] of the dimmed list beside a game's sessions: that game's sessions replace them, as B then A
-     * would. The game already open, or a load in flight, does nothing: a one-tap list ([com.nxredux.mobile.ui.nx.nxTap])
+     * would. The game already open, or a load in flight, does nothing: a one-tap list ([com.nxredux.mobile.ui.components.nxTap])
      * calls this twice, and the second call finds the game open (or loading).
      */
     fun parentTap(index: Int) {

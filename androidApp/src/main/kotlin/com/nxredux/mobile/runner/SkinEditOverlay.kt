@@ -11,11 +11,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import com.nxredux.mobile.R
 import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.ui.nx.NxTheme
-import com.nxredux.mobile.ui.nx.nxColorsFor
 import com.nxredux.mobile.ui.skinlayout.SkinEditorState
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEdit
 import com.nxredux.mobile.ui.skinlayout.SkinLayoutEditor
+import com.nxredux.mobile.ui.theme.NxTheme
+import com.nxredux.mobile.ui.theme.nxColorsFor
 
 /** What [SkinEditOverlay] needs from [GameActivity]: the open menu it sits over, the settings it saves to, the pad's relayout. */
 internal interface SkinEditHost : GameScreenHost {

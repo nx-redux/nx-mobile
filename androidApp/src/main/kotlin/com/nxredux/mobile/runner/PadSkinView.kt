@@ -23,37 +23,37 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.shortcuts.TouchSlot
 import com.nxredux.mobile.skin.PlacedControl
 import com.nxredux.mobile.skin.STRIP_SWAP
-import com.nxredux.mobile.skin.arrangeStrip
-import com.nxredux.mobile.skin.swapInStrip
-import com.nxredux.mobile.skin.stripPill
-import com.nxredux.mobile.skin.stackedMenuRoom
-import com.nxredux.mobile.skin.underMenu
 import com.nxredux.mobile.skin.SkinPackManifest
 import com.nxredux.mobile.skin.SkinPlacement
-import com.nxredux.mobile.ui.nx.KeypadKey
-import com.nxredux.mobile.ui.nx.KeypadPress
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadEvent
-import com.nxredux.mobile.ui.nx.keypadKeyAt
-import com.nxredux.mobile.ui.nx.keypadKeys
-import com.nxredux.mobile.ui.nx.SkinPackSource
-import com.nxredux.mobile.ui.nx.skinPictureFits
-import com.nxredux.mobile.ui.nx.PrefetchedPictures
-import com.nxredux.mobile.ui.nx.DecodeUrgency
-import com.nxredux.mobile.ui.nx.SkinGlassPass
-import com.nxredux.mobile.ui.nx.SkinDraw
-import com.nxredux.mobile.ui.nx.SkinDrawPlan
-import com.nxredux.mobile.ui.nx.SkinPadTouch
-import com.nxredux.mobile.ui.nx.SkinPressShape
-import com.nxredux.mobile.ui.nx.SkinPx
-import com.nxredux.mobile.ui.nx.SkinSheet
-import com.nxredux.mobile.ui.nx.SkinWordAlign
-import com.nxredux.mobile.ui.nx.skinDrawPlan
-import com.nxredux.mobile.ui.nx.TouchShortcut
-import com.nxredux.mobile.ui.nx.touchShortcutLabel
-import com.nxredux.mobile.ui.nx.SKIN_PRESS_SHADE
-import com.nxredux.mobile.ui.nx.SKIN_LABEL_CAP
-import com.nxredux.mobile.ui.nx.SKIN_LABEL_GREY
+import com.nxredux.mobile.skin.arrangeStrip
+import com.nxredux.mobile.skin.stackedMenuRoom
+import com.nxredux.mobile.skin.stripPill
+import com.nxredux.mobile.skin.swapInStrip
+import com.nxredux.mobile.skin.underMenu
+import com.nxredux.mobile.ui.games.DecodeUrgency
+import com.nxredux.mobile.ui.games.PrefetchedPictures
+import com.nxredux.mobile.ui.ingame.TouchShortcut
+import com.nxredux.mobile.ui.ingame.touchShortcutLabel
+import com.nxredux.mobile.ui.pad.KeypadKey
+import com.nxredux.mobile.ui.pad.KeypadPress
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadEvent
+import com.nxredux.mobile.ui.pad.SKIN_LABEL_CAP
+import com.nxredux.mobile.ui.pad.SKIN_LABEL_GREY
+import com.nxredux.mobile.ui.pad.SKIN_PRESS_SHADE
+import com.nxredux.mobile.ui.pad.SkinDraw
+import com.nxredux.mobile.ui.pad.SkinDrawPlan
+import com.nxredux.mobile.ui.pad.SkinGlassPass
+import com.nxredux.mobile.ui.pad.SkinPackSource
+import com.nxredux.mobile.ui.pad.SkinPadTouch
+import com.nxredux.mobile.ui.pad.SkinPressShape
+import com.nxredux.mobile.ui.pad.SkinPx
+import com.nxredux.mobile.ui.pad.SkinSheet
+import com.nxredux.mobile.ui.pad.SkinWordAlign
+import com.nxredux.mobile.ui.pad.keypadKeyAt
+import com.nxredux.mobile.ui.pad.keypadKeys
+import com.nxredux.mobile.ui.pad.skinDrawPlan
+import com.nxredux.mobile.ui.pad.skinPictureFits
 import androidx.compose.ui.graphics.asImageBitmap
 import com.swordfish.libretrodroid.NxLog
 import java.io.InputStream
@@ -233,7 +233,7 @@ internal class PadSkinView(
             field = value
             if (bare) alpha = value
         }
-    /** What a key on the console's keypad sends ([com.nxredux.mobile.ui.nx.colecoKeypad]); null: the skin has no keypad. */
+    /** What a key on the console's keypad sends ([com.nxredux.mobile.ui.pad.colecoKeypad]); null: the skin has no keypad. */
     var keypad: ((KeypadKey) -> KeypadPress)? = null
     /**
      * The keypad shows over the picture and takes its touches: a key is held as long as the thumb, and its release

@@ -17,13 +17,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxPillLook
-import com.nxredux.mobile.ui.nx.NxPillShape
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.nxPillGround
-import com.nxredux.mobile.ui.nx.nxPress
+import com.nxredux.mobile.ui.components.NxPillLook
+import com.nxredux.mobile.ui.components.NxPillShape
+import com.nxredux.mobile.ui.components.nxPillGround
+import com.nxredux.mobile.ui.components.nxPress
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
 
 /** The bar's button: ends the parent's access, back to what the schedule gives the kid. */
 internal const val KIDS_BAR_BUTTON = "Back to Kids Mode"

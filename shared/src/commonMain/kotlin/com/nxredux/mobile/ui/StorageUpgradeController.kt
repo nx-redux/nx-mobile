@@ -1,13 +1,13 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.ExtraFolder
-import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.settings.Sources
+import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.StorageUpgradeGate
 import com.nxredux.mobile.storage.UpgradeCase
-import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.tryOr
-import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.ui.components.ListSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch

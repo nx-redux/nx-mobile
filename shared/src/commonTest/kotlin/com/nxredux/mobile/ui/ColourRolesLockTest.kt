@@ -8,10 +8,10 @@ import kotlin.test.assertTrue
 class ColourRolesLockTest {
 
     private val literalHomes = setOf(
-        "com/nxredux/mobile/ui/nx/NxTheme.kt",
+        "com/nxredux/mobile/ui/theme/NxTheme.kt",
         "com/nxredux/mobile/settings/Accent.kt",
     )
-    private val themeFile = "com/nxredux/mobile/ui/nx/NxTheme.kt"
+    private val themeFile = "com/nxredux/mobile/ui/theme/NxTheme.kt"
 
     private val literal = Regex("""Color\(\s*(\w+\s*=\s*)?0x""")
     // An alpha: `.copy(... alpha = ...)` (any layout), `.alpha(`, or a named `alpha = <number>` argument (Image, Icon).

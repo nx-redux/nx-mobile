@@ -1,15 +1,33 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.NxInfoIcon
+import com.nxredux.mobile.settings.AccentPreset
+import com.nxredux.mobile.settings.SecondaryAccent
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
+import com.nxredux.mobile.ui.components.NX_EDIT_HINTS
+import com.nxredux.mobile.ui.components.NX_SWATCH_AUTO
+import com.nxredux.mobile.ui.components.NxBanner
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxInfoIcon
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxRowKind
+import com.nxredux.mobile.ui.components.NxScreenScaffold
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.NxSettingsList
+import com.nxredux.mobile.ui.components.NxSettingsPage
+import com.nxredux.mobile.ui.components.hasMoreInfo
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.components.valueHints
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFontWeights
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.InlineTextContent
-import com.nxredux.mobile.ui.nx.NX_SWATCH_AUTO
-import com.nxredux.mobile.settings.SecondaryAccent
-import com.nxredux.mobile.settings.AccentPreset
-import com.nxredux.mobile.ui.nx.LocalNxHintBarHidden
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,24 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxRowKind
-import com.nxredux.mobile.ui.nx.NxBanner
-import com.nxredux.mobile.ui.nx.NxScreenScaffold
-import com.nxredux.mobile.ui.nx.NX_EDIT_HINTS
-import com.nxredux.mobile.ui.nx.NxTextSizes
-import com.nxredux.mobile.ui.nx.valueHints
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.NxSettingsList
-import com.nxredux.mobile.ui.nx.NxSettingsPage
-import com.nxredux.mobile.ui.nx.hasMoreInfo
-import com.nxredux.mobile.ui.nx.LocalNxFontWeights
-import com.nxredux.mobile.ui.nx.nxListInset
 
 /**
  * One Settings page. Rows come from AppState; A acts on the highlighted row, B goes back to the section menu (from

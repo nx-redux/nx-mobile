@@ -2,8 +2,8 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch

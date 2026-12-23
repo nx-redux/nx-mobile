@@ -1,13 +1,12 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.NxButton
-
 import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** How an options-menu row is grouped: a row added later takes its place by its group. */
 enum class ContextGroup { PLAY, ORGANISE, SET_UP, SOURCE }

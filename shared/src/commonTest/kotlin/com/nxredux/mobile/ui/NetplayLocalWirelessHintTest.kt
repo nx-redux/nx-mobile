@@ -4,7 +4,7 @@ import com.nxredux.mobile.netplay.FakeNetplayPlatform
 import com.nxredux.mobile.netplay.NetplayText
 import com.nxredux.mobile.netplay.usb.FakeUsbCable
 import com.nxredux.mobile.netplay.usb.NetplayLink
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

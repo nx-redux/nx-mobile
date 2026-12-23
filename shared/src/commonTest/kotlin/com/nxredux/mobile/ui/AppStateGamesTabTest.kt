@@ -2,14 +2,14 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.FakeAllFilesAccess
-import com.nxredux.mobile.storage.FakeLocalFiles
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.storage.FakeAllFilesAccess
+import com.nxredux.mobile.storage.FakeLocalFiles
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

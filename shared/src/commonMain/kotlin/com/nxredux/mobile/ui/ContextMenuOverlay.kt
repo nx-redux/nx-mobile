@@ -10,18 +10,18 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.DialogCheck
-import com.nxredux.mobile.ui.nx.MenuTabRow
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxTextPrompt
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_EDGE
-import com.nxredux.mobile.ui.nx.SLIDE_PANEL_GUTTER
-import com.nxredux.mobile.ui.nx.SlidePanel
-import com.nxredux.mobile.ui.nx.SlidePanelHeader
-import com.nxredux.mobile.ui.nx.DrawerShoulderHints
-import com.nxredux.mobile.ui.nx.SlidePanelWordList
+import com.nxredux.mobile.ui.components.DialogCheck
+import com.nxredux.mobile.ui.components.DrawerShoulderHints
+import com.nxredux.mobile.ui.components.MenuTabRow
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxTextPrompt
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_EDGE
+import com.nxredux.mobile.ui.components.SLIDE_PANEL_GUTTER
+import com.nxredux.mobile.ui.components.SlidePanel
+import com.nxredux.mobile.ui.components.SlidePanelHeader
+import com.nxredux.mobile.ui.components.SlidePanelWordList
+import com.nxredux.mobile.ui.pad.NxButton
 
 /**
  * Context menu sliding in from the right edge ([SlidePanel]), matching the Details, Game Settings, and Netplay panels:

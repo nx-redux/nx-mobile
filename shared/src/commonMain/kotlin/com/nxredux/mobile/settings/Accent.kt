@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 /**
  * The selection colour (Appearance -> Accent): every selection mark (list pills, lit tiles, lit tool squares,
  * game rings, the tab-focus plate) draws in it. Every preset is light, so the text on it is always black
- * ([com.nxredux.mobile.ui.nx.NxColors.onAccent]). Tailwind CSS palette colours (zinc-200; Orange, Violet, Pink -300,
+ * ([com.nxredux.mobile.ui.theme.NxColors.onAccent]). Tailwind CSS palette colours (zinc-200; Orange, Violet, Pink -300,
  * the rest -400), in the picker's order; [WHITE] is the default. Every preset but Red has a relative luminance of 0.43
  * or more, so a selected name stays clearly brighter than an unselected one (ink 60%) and the hint grey. Red stays
  * red-400, since a brighter red reads as pink; each layout still marks the selection by more than the name's

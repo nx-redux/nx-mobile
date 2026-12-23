@@ -1,10 +1,22 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.foundation.layout.Box
-import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.NxSettingsSingleRow
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
+import com.nxredux.mobile.sync.DeviceSyncController
+import com.nxredux.mobile.sync.DeviceSyncPage
+import com.nxredux.mobile.sync.DeviceSyncText
+import com.nxredux.mobile.sync.SyncLink
+import com.nxredux.mobile.sync.SyncRole
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.NxDetailListBody
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxProgressBody
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxRowKind
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.NxSettingsSingleRow
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,18 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.sync.DeviceSyncController
-import com.nxredux.mobile.sync.DeviceSyncPage
-import com.nxredux.mobile.sync.DeviceSyncText
-import com.nxredux.mobile.sync.SyncRole
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDetailListBody
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxProgressBody
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxRowKind
-import com.nxredux.mobile.sync.SyncLink
 
 /**
  * Apps → Device Sync, in the Settings root's look ([SettingsRootScreen]), in the tool and setup's sync step alike:

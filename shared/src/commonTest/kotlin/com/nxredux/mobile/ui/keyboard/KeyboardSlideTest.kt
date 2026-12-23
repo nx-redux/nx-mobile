@@ -1,6 +1,6 @@
 package com.nxredux.mobile.ui.keyboard
 
-import com.nxredux.mobile.ui.nx.modalDrawnAtOnce
+import com.nxredux.mobile.ui.components.modalDrawnAtOnce
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

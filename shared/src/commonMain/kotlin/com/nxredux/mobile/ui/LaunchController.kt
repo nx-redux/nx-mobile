@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.tryOrAny
 import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.CompanionLookup
 import com.nxredux.mobile.library.DiscSets
@@ -15,15 +14,16 @@ import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.runner.ClassicNes
 import com.nxredux.mobile.runner.CoreDescriptor
 import com.nxredux.mobile.runner.CoreRegistry
-import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.runner.GameSession
+import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.SaveTransferRules
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.ListSelection
+import com.nxredux.mobile.tryOrAny
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.theme.NxMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

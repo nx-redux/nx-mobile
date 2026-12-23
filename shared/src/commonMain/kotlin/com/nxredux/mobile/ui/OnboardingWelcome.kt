@@ -22,11 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_logo
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxPillButton
-import com.nxredux.mobile.ui.nx.NxPillWeight
-import com.nxredux.mobile.ui.nx.NxTextSizes
+import com.nxredux.mobile.ui.components.NxPillButton
+import com.nxredux.mobile.ui.components.NxPillWeight
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.NxTextSizes
 import org.jetbrains.compose.resources.painterResource
 
 /** The welcome's button: its share of the page's width, up to a cap. */

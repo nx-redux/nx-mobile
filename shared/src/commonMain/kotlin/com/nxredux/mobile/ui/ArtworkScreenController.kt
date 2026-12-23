@@ -3,14 +3,14 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.scraper.ArtworkController
 import com.nxredux.mobile.scraper.JobPhase
 import com.nxredux.mobile.scraper.KeyResult
-import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.scraper.LibraryGameRef
 import com.nxredux.mobile.scraper.ScrapeState
+import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.tryQuietly
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxSettingEvent
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -408,7 +408,7 @@ internal class ArtworkScreenController(
 
     /**
      * A tap on [row] of the root's preview: opens the highlighted word's page on that row, without acting on it. A
-     * one-tap list ([com.nxredux.mobile.ui.nx.nxTap]) calls this twice: the second call, on the page it opened with
+     * one-tap list ([com.nxredux.mobile.ui.components.nxTap]) calls this twice: the second call, on the page it opened with
      * [row] selected, acts on it (A), as Settings' preview ([AppState.settingsPreviewTap]).
      */
     fun previewTap(row: Int) {

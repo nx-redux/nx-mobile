@@ -1,11 +1,11 @@
 package com.nxredux.mobile.skin
 
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.PadEvent
-import com.nxredux.mobile.ui.nx.SkinPadTouch
-import com.nxredux.mobile.ui.nx.SkinPressShape
-import com.nxredux.mobile.ui.nx.VB_SECOND_DPAD
-import com.nxredux.mobile.ui.nx.WS_SECOND_DPAD
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadEvent
+import com.nxredux.mobile.ui.pad.SkinPadTouch
+import com.nxredux.mobile.ui.pad.SkinPressShape
+import com.nxredux.mobile.ui.pad.VB_SECOND_DPAD
+import com.nxredux.mobile.ui.pad.WS_SECOND_DPAD
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

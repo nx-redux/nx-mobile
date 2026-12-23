@@ -1,24 +1,24 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_file
 import com.nxredux.mobile.shared.res.nav_icon_folder
 import com.nxredux.mobile.shared.res.nav_icon_up
-import com.nxredux.mobile.shared.res.Res
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.LocalNxHintBarStart
+import com.nxredux.mobile.ui.components.NxDetailListBody
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxTextPrompt
+import com.nxredux.mobile.ui.components.nxListInset
+import com.nxredux.mobile.ui.components.nxPageInset
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.nx.nxPageInset
-import com.nxredux.mobile.ui.nx.nxListInset
-import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxDetailListBody
-import com.nxredux.mobile.ui.nx.NxDialog
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxTextPrompt
 
 /** The list-style picker's hints for the [selected] row: New folder only inside a folder and never when picking a zip. */
 internal fun filePickerHints(s: Screen.FilePicker, selected: Int = -1): List<Hint> = buildList {

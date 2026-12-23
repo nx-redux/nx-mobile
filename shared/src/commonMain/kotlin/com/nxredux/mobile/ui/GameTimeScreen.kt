@@ -1,13 +1,23 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.ui.nx.nxModalText
+import com.nxredux.mobile.gametime.GameTimeFormat
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.ModalKind
+import com.nxredux.mobile.ui.components.NxDialog
+import com.nxredux.mobile.ui.components.NxEmptyState
+import com.nxredux.mobile.ui.components.NxList
+import com.nxredux.mobile.ui.components.NxModal
+import com.nxredux.mobile.ui.components.NxRichListBody
+import com.nxredux.mobile.ui.components.NxRichRow
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxSubtitleSpan
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.nxModalText
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.gametime.GameTimeFormat
-import com.nxredux.mobile.ui.nx.*
 
 /**
  * Tools -> Game Tracker: play time per game group. A (or one tap) opens a row's plays ([GameTimeSessionsScreen]);

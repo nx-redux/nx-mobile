@@ -5,7 +5,7 @@ import com.nxredux.mobile.cheats.DolphinCheats
 import com.nxredux.mobile.cheats.DolphinPatches
 import com.nxredux.mobile.cheats.Ps2PatchSet
 import com.nxredux.mobile.cheats.Ps2Patches
-import com.nxredux.mobile.ui.nx.InGameMenuModel
+import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.NxLog

@@ -33,11 +33,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.LocalNxColors
-import com.nxredux.mobile.ui.nx.LocalNxFont
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.nxModalSmall
-import com.nxredux.mobile.ui.nx.nxModalText
+import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.theme.LocalNxFont
+import com.nxredux.mobile.ui.theme.nxModalSmall
+import com.nxredux.mobile.ui.theme.nxModalText
 
 /**
  * What the prompts need of the NX keyboard: the open prompt's [entry] (null: the platform's keyboard types, the prompts

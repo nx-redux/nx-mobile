@@ -6,7 +6,7 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.HomeShelf
+import com.nxredux.mobile.ui.layouts.HomeShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

@@ -7,8 +7,8 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.netplay.FakeNetplayPlatform
 import com.nxredux.mobile.settings.ArtMemorySettings
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.update.AppRelease
 import com.nxredux.mobile.update.UpdateController
 import com.nxredux.mobile.update.UpdateFile

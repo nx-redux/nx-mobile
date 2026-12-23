@@ -3,10 +3,10 @@ package com.nxredux.mobile.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.nxredux.mobile.ui.nx.HomeFace
-import com.nxredux.mobile.ui.nx.HomeFrame
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.homeUnits
+import com.nxredux.mobile.ui.layouts.HomeFace
+import com.nxredux.mobile.ui.layouts.HomeFrame
+import com.nxredux.mobile.ui.layouts.homeUnits
+import com.nxredux.mobile.ui.pad.NxButton
 
 /** Which pane of the two-pane Settings a screen is: the categories (left) or a category's pages (right). */
 enum class SettingsPane { LEFT, RIGHT }
@@ -86,7 +86,7 @@ fun followsButtonHints(screen: Screen): Boolean = when (screen) {
 }
 
 /**
- * No hint bar on [screen], in any pane, and no room kept for one ([com.nxredux.mobile.ui.nx.LocalNxHintBarHidden]):
+ * No hint bar on [screen], in any pane, and no room kept for one ([com.nxredux.mobile.ui.components.LocalNxHintBarHidden]):
  * [buttonHints] (Layouts → Button hints) hidden on a page that follows it ([followsButtonHints]).
  */
 fun pageHintBarHidden(screen: Screen, buttonHints: Boolean): Boolean = !buttonHints && followsButtonHints(screen)

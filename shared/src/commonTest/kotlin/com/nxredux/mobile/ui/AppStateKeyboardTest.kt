@@ -1,13 +1,13 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.ui.keyboard.EntryFocus
 import com.nxredux.mobile.ui.keyboard.Key
 import com.nxredux.mobile.ui.keyboard.KeyPage
 import com.nxredux.mobile.ui.keyboard.KeyPos
 import com.nxredux.mobile.ui.keyboard.NxKeys
-import com.nxredux.mobile.library.FakeRomsSource
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

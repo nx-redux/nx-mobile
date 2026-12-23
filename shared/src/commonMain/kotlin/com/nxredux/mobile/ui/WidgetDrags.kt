@@ -29,9 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import com.nxredux.mobile.ui.nx.NxMotion
-import com.nxredux.mobile.ui.nx.HOME_RING_OUT
-import com.nxredux.mobile.ui.nx.swipeSettleVelocity
+import com.nxredux.mobile.ui.components.HOME_RING_OUT
+import com.nxredux.mobile.ui.components.swipeSettleVelocity
+import com.nxredux.mobile.ui.theme.NxMotion
 import com.nxredux.mobile.widgets.PlacedWidget
 import com.nxredux.mobile.widgets.WIDGET_MAX_ROWS
 import com.nxredux.mobile.widgets.cellAt

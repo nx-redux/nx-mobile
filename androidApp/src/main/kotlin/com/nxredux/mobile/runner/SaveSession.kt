@@ -17,7 +17,7 @@ import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.test.NxTestResults
-import com.nxredux.mobile.ui.nx.SlotUi
+import com.nxredux.mobile.ui.ingame.SlotUi
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.NxLog
 import com.swordfish.libretrodroid.ScreenRect

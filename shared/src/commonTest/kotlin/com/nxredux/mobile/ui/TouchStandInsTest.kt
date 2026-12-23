@@ -8,11 +8,11 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_delete
 import com.nxredux.mobile.shared.res.nav_icon_filter
 import com.nxredux.mobile.storage.ResumeInfo
-import com.nxredux.mobile.ui.nx.FooterAction
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.HintTouch
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.touchButtons
+import com.nxredux.mobile.ui.components.FooterAction
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintTouch
+import com.nxredux.mobile.ui.components.touchButtons
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

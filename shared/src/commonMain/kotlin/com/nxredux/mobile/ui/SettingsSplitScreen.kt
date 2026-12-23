@@ -1,7 +1,14 @@
 package com.nxredux.mobile.ui
 
 import androidx.compose.ui.unit.Dp
-import com.nxredux.mobile.ui.nx.LocalNxHintBarReach
+import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
+import com.nxredux.mobile.ui.components.LocalNxHintBarKeepHeight
+import com.nxredux.mobile.ui.components.LocalNxHintBarReach
+import com.nxredux.mobile.ui.components.LocalNxHintBarStart
+import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,13 +26,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.nxredux.mobile.ui.nx.Hint
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.LocalNxHintBarKeepHeight
-import com.nxredux.mobile.ui.nx.NxButton
-import com.nxredux.mobile.ui.nx.NxHintBar
-import com.nxredux.mobile.ui.nx.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.nx.LocalNxHintBarStart
 
 /** An unfocused pane's opacity. */
 internal const val UNFOCUSED_ALPHA = 0.6f

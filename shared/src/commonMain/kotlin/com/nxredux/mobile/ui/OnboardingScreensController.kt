@@ -3,15 +3,13 @@ package com.nxredux.mobile.ui
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import com.nxredux.mobile.kids.KidsController
-import com.nxredux.mobile.scraper.SignInResult
-import com.nxredux.mobile.scraper.KeyResult
 import com.nxredux.mobile.achievements.RaStatus
-import com.nxredux.mobile.sync.DeviceSyncController
-import com.nxredux.mobile.sync.DeviceSyncPage
-import com.nxredux.mobile.sync.DeviceSyncText
+import com.nxredux.mobile.kids.KidsController
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.BottomScreen
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.scraper.KeyResult
+import com.nxredux.mobile.scraper.SignInResult
 import com.nxredux.mobile.settings.ImportResult
 import com.nxredux.mobile.settings.ImportSource
 import com.nxredux.mobile.settings.MenuCategory
@@ -19,21 +17,23 @@ import com.nxredux.mobile.settings.MenuOrientation
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.settings.stepFrom
+import com.nxredux.mobile.storage.FileRefs
+import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.storage.Recents
-import com.nxredux.mobile.ui.nx.ListSelection
-import com.nxredux.mobile.ui.nx.NxRow
-import com.nxredux.mobile.ui.nx.NxPadA
-import com.nxredux.mobile.ui.nx.NxSettingEvent
-import com.nxredux.mobile.ui.nx.NxSettingRow
-import com.nxredux.mobile.ui.nx.NxButton
+import com.nxredux.mobile.sync.DeviceSyncController
+import com.nxredux.mobile.sync.DeviceSyncPage
+import com.nxredux.mobile.sync.DeviceSyncText
+import com.nxredux.mobile.ui.components.ListSelection
+import com.nxredux.mobile.ui.components.NxPadA
+import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.NxSettingEvent
+import com.nxredux.mobile.ui.components.NxSettingRow
+import com.nxredux.mobile.ui.components.padA
+import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import com.nxredux.mobile.settings.stepFrom
-import com.nxredux.mobile.ui.nx.padA
-import com.nxredux.mobile.runner.ContentRef
-import com.nxredux.mobile.storage.FileRefs
-import com.nxredux.mobile.storage.LocalVolume
 import kotlinx.coroutines.Job
 
 /** Onboarding's layout pages: a layout row above one picture of it. */
@@ -337,7 +337,7 @@ internal class OnboardingScreensController(
 
     /**
      * Which customise pages apply here: the pad is a choice on a phone without a controller (built in, connected or
-     * clip-on: the menu shows no skin with any, [com.nxredux.mobile.ui.nx.menuSkinShown]), in either orientation, as it
+     * clip-on: the menu shows no skin with any, [com.nxredux.mobile.ui.pad.menuSkinShown]), in either orientation, as it
      * shows when the phone is held upright.
      */
     fun refreshPadContext() {

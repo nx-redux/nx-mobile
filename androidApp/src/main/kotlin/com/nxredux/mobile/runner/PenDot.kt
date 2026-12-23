@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.ui.graphics.toArgb
-import com.nxredux.mobile.ui.nx.NxDefaults
+import com.nxredux.mobile.ui.theme.NxDefaults
 import kotlin.math.roundToInt
 
 /**
