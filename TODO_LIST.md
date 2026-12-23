@@ -1,13 +1,5 @@
 # TODO list
 
-## Two screens: Home's Carousel sits high after a game: bug, not fixed
-
-Nova with its second display, debug build, 2026-12-23, twice: start a game from Games, quit it, go to Home. The row sits
-where it does over a caption, with empty room under it, though the top screen has the details; other games and tabs
-leave it there, a restart of the app centres it. It did not happen the one time it was tried on a perf build of main.
-
-- [ ] Find why the row keeps the captioned place ([captionHidden], [GameCarouselRow]) and fix it.
-
 ## Small leftovers: text roles (chore/ui-text-leftovers): checks owed
 
 The last hand-written text sizes are roles: a drawer's words 22 sp as the in-game menu's, the game panel's row names 16,
