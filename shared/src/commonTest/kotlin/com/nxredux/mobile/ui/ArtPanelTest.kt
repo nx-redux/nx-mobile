@@ -164,8 +164,18 @@ class ArtPanelTest {
         assertEquals(listOf(listOf("s1"), emptyList(), listOf("q1"), listOf("l1"), listOf("p1")), p.tabs.map { t -> t.tiles.map { it.option.assetId } })
         assertEquals(listOf(920f / 430f, 2f / 3f), p.tabs.drop(3).map { it.aspect })
         assertEquals(listOf(ContentRef("l"), ContentRef("p")), p.tabs.drop(3).map { it.inUse })
-        assertEquals(listOf("SteamGridDB · Landscape", "SteamGridDB · Portrait"), p.tabs.drop(3).map { it.tiles.single().label })
+        assertEquals(listOf("Landscape · SteamGridDB", "Portrait · SteamGridDB"), p.tabs.drop(3).map { it.tiles.single().label })
         assertTrue(hasAnyArt(game.game.copy(portraitRef = ContentRef("p"))))
+    }
+
+    /** ScreenScraper's region in words where it is a known one, in capitals where not; another source's note as it is. */
+    @Test fun a_tiles_label_starts_with_what_tells_it_apart() {
+        fun label(source: String, note: String?) = artTileLabel(ArtOption(ArtSlot.SCREENSHOT, "u", source, note = note))
+        assertEquals("World · ScreenScraper", label(SourceId.SS, "wor"))
+        assertEquals("Japan · ScreenScraper", label(SourceId.SS, "jp"))
+        assertEquals("KR · ScreenScraper", label(SourceId.SS, "kr"))
+        assertEquals("ScreenScraper", label(SourceId.SS, null))
+        assertEquals("Hero · SteamGridDB", artTileLabel(ArtOption(ArtSlot.HERO, "u", SourceId.SGDB, note = "alternate")))
     }
 
     @Test fun fetch_first_runs_wide_fetch_then_lists_screenshot_options() = runTest {
@@ -183,10 +193,10 @@ class ArtPanelTest {
         assertEquals(listOf("fetch wide=true", "options searchAgain=false autoSearch=false"), port.calls)   // no second search
         assertEquals(0, p.tab)
         assertEquals(listOf("s1", "s2", "s3"), p.tiles.map { it.option.assetId })   // the Screenshot tab: a hero is not one
-        assertEquals(listOf("ScreenScraper · us", "libretro", "libretro"), p.tiles.map { it.label })
-        assertEquals(listOf("SteamGridDB · Hero"), p.tabOf(ArtSlot.HERO).tiles.map { it.label })   // its own tab
+        assertEquals(listOf("USA · ScreenScraper", "libretro", "libretro"), p.tiles.map { it.label })
+        assertEquals(listOf("Hero · SteamGridDB"), p.tabOf(ArtSlot.HERO).tiles.map { it.label })   // its own tab
         assertEquals("Hero", p.tabOf(ArtSlot.HERO).title)
-        assertEquals(listOf("SteamGridDB · Grid"), p.tabOf(ArtSlot.BOX_2D).tiles.map { it.label })   // a grid is a 2D box
+        assertEquals(listOf("Grid · SteamGridDB"), p.tabOf(ArtSlot.BOX_2D).tiles.map { it.label })   // a grid is a 2D box
         assertEquals(ContentRef("file:///cache/s1"), p.tiles[0].image)   // the previews loaded
         assertNull(p.message)
     }
@@ -275,7 +285,7 @@ class ArtPanelTest {
         val port = FakePort(listOf(opt(ArtSlot.GRID, SourceId.SGDB, "77"), opt(ArtSlot.HERO, SourceId.SGDB, "77")))
         val c = opened(port)
         val p = assertNotNull(c.panel.value)
-        assertEquals(listOf("SteamGridDB · Grid", "SteamGridDB · Hero"), p.tabs.flatMap { it.tiles }.map { it.label })
+        assertEquals(listOf("Grid · SteamGridDB", "Hero · SteamGridDB"), p.tabs.flatMap { it.tiles }.map { it.label })
         assertEquals(2, p.tabs.flatMap { it.tiles }.map { it.option.key }.toSet().size)
     }
 

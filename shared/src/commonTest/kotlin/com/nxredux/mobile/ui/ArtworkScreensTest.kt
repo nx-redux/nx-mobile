@@ -1568,7 +1568,7 @@ class ArtworkScreensTest {
         advanceUntilIdle()
         val p = assertNotNull(r.state.artPanel.value)
         assertEquals(ArtPanelPhase.READY, p.phase)
-        assertEquals(listOf("ScreenScraper · us"), p.tiles.map { it.label })   // the Screenshot tab's
+        assertEquals(listOf("USA · ScreenScraper"), p.tiles.map { it.label })   // the Screenshot tab's
         assertEquals(listOf(ArtSlot.SCREENSHOT, ArtSlot.BOX_2D), p.tabs.filter { it.tiles.isNotEmpty() }.map { it.slot })
         assertEquals(p.tiles[0].option.key, p.currentKeys[ArtSlot.SCREENSHOT])                                   // the fetched screenshot is the one in use
         val games = assertIs<Screen.Games>(r.state.screen.value)
