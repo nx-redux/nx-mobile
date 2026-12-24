@@ -528,7 +528,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // one-screen game (watch while playing); a DS/3DS/Wii U game needs both screens, so the menu takes it back for good.
         runner.beforeLaunch = { session ->
             launching = true
-            leaveAfterGame = session.fromShortcut && !asHome
+            leaveAfterGame = session.fromShortcut && !(asHome && launcher.isHome())   // asHome outlives the home role
             TopScreenTaken.consume(this)
             val tag = session.systemTag
             val leave = TopScreenHost.heldDisplay.takeIf { TopScreenHost.active && !DualScreenConsole.appliesTo(tag) }
