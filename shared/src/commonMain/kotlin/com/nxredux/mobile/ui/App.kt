@@ -127,7 +127,9 @@ import androidx.compose.runtime.key
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -249,10 +251,21 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     val controllerConnected = rememberControllerConnected()   // once, above the shell: survives rotation and pad/no-pad flips
     val skinDualMenu by state.skinDualMenu.collectAsState()
     val padWanted = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
-    // The pad joins as setup's last page is gone ([NavMotion.SETUP_DONE]): that page would jump into its smaller screen.
+    // Setup's end ([NavMotion.SETUP_DONE]) one step after the other: its last page fades out, the pad joins, Home fades in.
+    // Either page would jump into the pad's smaller screen. By frames: a clock would run out before the fade on a busy phone.
     val firstNav = remember { nav.seq }
     var setupLeaving by remember(nav.seq) { mutableStateOf(nav.motion == NavMotion.SETUP_DONE && nav.seq != firstNav) }
-    LaunchedEffect(nav.seq) { if (setupLeaving) { delay(NxMotion.FADE.toLong()); setupLeaving = false } }
+    val homeIn = remember(nav.seq) { Animatable(if (setupLeaving) 0f else 1f) }
+    var setupEnding by remember(nav.seq) { mutableStateOf(setupLeaving) }   // until Home is in: a pop-up over the menu waits for it
+    LaunchedEffect(nav.seq) {
+        if (!setupLeaving) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(NxMotion.FADE)) { _, _ -> }
+        withFrameNanos { }
+        setupLeaving = false
+        repeat(3) { withFrameNanos { } }   // Home is laid out for the pad's screen a frame after it is there
+        homeIn.animateTo(1f, tween(NxMotion.FOLLOW, easing = NxMenuEasing))
+        setupEnding = false
+    }
     val padBefore = remember { booleanArrayOf(padWanted) }
     val menuPad = if (setupLeaving) padBefore[0] else padWanted
     SideEffect { padBefore[0] = menuPad }
@@ -300,9 +313,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
                             val minimalMorph = remember { MinimalMorph() }   // where a Minimal morph to the next page starts
                             val tabSwipe = remember { TabSwipe() }   // a main menu page dragged between tabs ([tabSwipe])
-                            val setupRise = with(LocalDensity.current) { SETUP_DONE_RISE.roundToPx() }
                             AnimatedContent(
-                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion, setupRise) },
+                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion) },
                                 modifier = Modifier.fillMaxSize().clipToBounds(), label = "page",
                             ) { seq ->
                                 val live = seq == nav.seq
@@ -313,11 +325,15 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 val pageResume = remember { liveOrLast(isLive, resumeInfo) }
                                 // How this page came in, for a Minimal morph ([NavMotion.MINIMAL_FORWARD], [NavMotion.MINIMAL_BACK]).
                                 val minimalPage = remember { MinimalPage(minimalMorph, isLive, nav.motion) }
-                                CompositionLocalProvider(LocalMinimalPage provides minimalPage, LocalTabSwipe provides tabSwipe) {
+                                val setupIn = if (live && nav.motion == NavMotion.SETUP_DONE) Modifier.graphicsLayer {
+                                    alpha = homeIn.value
+                                    translationY = (1f - homeIn.value) * SETUP_DONE_RISE.toPx()
+                                } else Modifier
+                                Box(setupIn.fillMaxSize()) { CompositionLocalProvider(LocalMinimalPage provides minimalPage, LocalTabSwipe provides tabSwipe) {
                                     // The main menu's tabs side by side for a sideways swipe ([TabPager]); the info is the current map for both pages.
                                     if (live && page != null && pagedTabs(page) != null) TabPager(state, page, pageSelection, pageResume, gameInfo, isLive, tabSwipe)
                                     else page?.let { PageContent(state, it, pageSelection, pageResume, gameInfo, isLive) }
-                                }
+                                } }
                                 // The page sliding out takes no taps: they would act on the page sliding in.
                                 if (!live) Box(Modifier.fillMaxSize().inert())
                             }
@@ -330,23 +346,23 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             if (!loading && launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
                             // An installed library's Android games question over the menu (first setup asks it as a step). A one-time
                             // answer: a scrim tap does not give it, and AppState ignores answers in its first moments.
-                            androidGamesAsk?.let { ask ->
+                            androidGamesAsk?.takeUnless { setupEnding }?.let { ask ->
                                 NxDialog(ask.title, ask.text, onConfirm = { state.answerAndroidGames(true) }, confirmLabel = "Yes",
                                     onCancel = { state.answerAndroidGames(false) }, cancelLabel = "Not now", scrimDismisses = false)
                             }
                             // "Keep Download Play?" over an empty DS or 3DS console. It lights its own button: B closes it
                             // unanswered (asked again next visit), so neither B nor a scrim tap may mean Hide.
-                            downloadPlayAsk?.let { ask ->
+                            downloadPlayAsk?.takeUnless { setupEnding }?.let { ask ->
                                 NxDialog(ask.title, ask.text, onConfirm = { state.answerDownloadPlay(keep = true) }, confirmLabel = DownloadPlayAsk.KEEP,
                                     onCancel = { state.answerDownloadPlay(keep = false) }, cancelLabel = DownloadPlayAsk.HIDE, scrimDismisses = false, buttonFocus = ask.focus)
                             }
                             // A first-launch tip ([FirstTip]): Got it until the next launch, or Don't show again.
-                            firstTip?.let { tip ->
+                            firstTip?.takeUnless { setupEnding }?.let { tip ->
                                 NxDialog(tip.title, tip.text, onConfirm = { state.answerTip(hide = false) }, confirmLabel = FIRST_TIP_CLOSE,
                                     onCancel = { state.answerTip(hide = true) }, cancelLabel = FIRST_TIP_HIDE, scrimDismisses = false)
                             }
                             // A newer release, asked once a day at most over the menu; Not now silences that version.
-                            updatePopup?.let { r ->
+                            updatePopup?.takeUnless { setupEnding }?.let { r ->
                                 NxDialog("Update available", updateText(r), onConfirm = { state.answerUpdate(true) }, confirmLabel = "Update",
                                     onCancel = { state.answerUpdate(false) }, cancelLabel = "Not now", scrimDismisses = false)
                             }
@@ -516,18 +532,15 @@ private val NOTICE_RISE = 8.dp
 /** How far Home rises into place as it fades in, once setup's last page has faded away. */
 private val SETUP_DONE_RISE = 8.dp
 
-private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform {
+private fun pageTransition(motion: NavMotion): ContentTransform {
     val spec = tween<IntOffset>(NX_PAGE_SLIDE_MS, easing = EaseOutCubic)
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
         NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
-        // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
-        NavMotion.SETUP_DONE ->
-            (fadeIn(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) +
-                slideInVertically(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) { setupRise }) togetherWith
-                fadeOut(NxMotion.fade())
+        // Home's own fade in comes after it, once the pad is there ([App]).
+        NavMotion.SETUP_DONE -> EnterTransition.None togetherWith fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
