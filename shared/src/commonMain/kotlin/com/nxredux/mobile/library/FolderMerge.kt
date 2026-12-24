@@ -97,8 +97,7 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
                 val from = source.child(roms, other)?.ref ?: continue
                 val names = movedNames[from.value].orEmpty().map { it.lowercase() }.toSet()
                 if (names.isEmpty()) continue
-                moveMedia(from, main, names.map { Names.stripExtension(it) }.toSet() + names)
-                for (file in listOf(Sidecars.MAP_TXT, SidecarTxt.FILE)) carryLines(from, main, file, names)
+                source.carryBelongings(from, main, names)
                 if (from.value !in stayedIn) source.deleteIfSurelyEmpty(roms, other)
             }
         }
@@ -107,51 +106,60 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
 
     private fun line(folder: String, discDir: String?, file: String): String =
         GamePath.of(GameRef(Recents.HOME, "Roms/$folder" + (discDir?.let { "/$it" } ?: ""), file))
+}
 
-    /**
-     * [from]'s `.media` files of the moved games (by base name, any case: [bases]) into [to]'s, sub-paths kept, none over
-     * a taken name; emptied folders removed.
-     */
-    private suspend fun moveMedia(from: ContentRef, to: ContentRef, bases: Set<String>) {
-        val media = source.child(from, ".media")?.ref ?: return
-        // Whether anything moved out of [dir] (or below it): only such a folder is tried for removal.
-        suspend fun walk(dir: ContentRef, into: suspend () -> ContentRef?): Boolean {
-            var any = false
-            for (c in source.listChildren(dir)) {
-                if (c.isDirectory) {
-                    var sub: ContentRef? = null
-                    if (walk(c.ref) { sub ?: into()?.let { p -> source.createDirectory(p, c.name)?.ref }.also { sub = it } }) {
-                        any = true
-                        source.deleteIfSurelyEmpty(dir, c.name)
-                    }
-                } else if (Names.stripExtension(c.name).lowercase() in bases) {
-                    val target = into() ?: continue
-                    if (source.child(target, c.name) != null) continue
-                    // A copy whose original will not go is kept, unlike a game's: the art stays with its moved game, and
-                    // the leftover only keeps the old folder from being removed.
-                    if (source.moveFile(dir, c.name, target) || (source.copyFile(dir, c.name, target) && source.delete(dir, c.name))) any = true
+/**
+ * What belongs to the moved games [names] (lowercase files and disc folders) follows them from [from] into [to]: their
+ * `.media` files, and their lines in `map.txt` and `systems.txt`.
+ */
+internal suspend fun RomsSource.carryBelongings(from: ContentRef, to: ContentRef, names: Set<String>) {
+    moveMedia(from, to, names.map { Names.stripExtension(it) }.toSet() + names)
+    for (file in listOf(Sidecars.MAP_TXT, SidecarTxt.FILE)) carryLines(from, to, file, names)
+}
+
+/**
+ * [from]'s `.media` files of the moved games (by base name, any case: [bases]) into [to]'s, sub-paths kept, none over
+ * a taken name; emptied folders removed.
+ */
+private suspend fun RomsSource.moveMedia(from: ContentRef, to: ContentRef, bases: Set<String>) {
+    val media = child(from, ".media")?.ref ?: return
+    // Whether anything moved out of [dir] (or below it): only such a folder is tried for removal.
+    suspend fun walk(dir: ContentRef, into: suspend () -> ContentRef?): Boolean {
+        var any = false
+        for (c in listChildren(dir)) {
+            if (c.isDirectory) {
+                var sub: ContentRef? = null
+                if (walk(c.ref) { sub ?: into()?.let { p -> createDirectory(p, c.name)?.ref }.also { sub = it } }) {
+                    any = true
+                    deleteIfSurelyEmpty(dir, c.name)
                 }
+            } else if (Names.stripExtension(c.name).lowercase() in bases) {
+                val target = into() ?: continue
+                if (child(target, c.name) != null) continue
+                // A copy whose original will not go is kept, unlike a game's: the art stays with its moved game, and
+                // the leftover only keeps the old folder from being removed.
+                if (moveFile(dir, c.name, target) || (copyFile(dir, c.name, target) && delete(dir, c.name))) any = true
             }
-            return any
         }
-        var top: ContentRef? = null
-        if (walk(media) { top ?: source.createDirectory(to, ".media")?.ref.also { top = it } }) source.deleteIfSurelyEmpty(from, ".media")
+        return any
     }
+    var top: ContentRef? = null
+    if (walk(media) { top ?: createDirectory(to, ".media")?.ref.also { top = it } }) deleteIfSurelyEmpty(from, ".media")
+}
 
-    /** [from]'s `file` lines (`name\tvalue`) for the moved [names] added to [to]'s, unless it has the name; [from]'s goes when nothing else is in it. */
-    private suspend fun carryLines(from: ContentRef, to: ContentRef, file: String, names: Set<String>) {
-        val text = source.child(from, file)?.let { source.readText(it.ref) } ?: return
-        val lines = TextLines.split(text).filter { it.isNotBlank() }
-        val (going, staying) = lines.partition { TabLines.key(it).lowercase() in names }
-        if (going.isEmpty()) return
-        // Main's file there but unreadable is not an empty one: writing would replace it with only the carried lines, so
-        // they stay in [from] (whose folder then keeps the file, and so is not removed).
-        val mine = source.child(to, file)?.let { source.readText(it.ref) ?: return } ?: ""
-        val have = TextLines.split(mine).map { TabLines.key(it).lowercase() }.toSet()
-        val add = going.filter { TabLines.key(it).lowercase() !in have }
-        if (add.isNotEmpty() && !source.writeText(to, file, mine.trimEnd('\n').let { if (it.isEmpty()) "" else "$it\n" } + add.joinToString("\n") + "\n")) return
-        if (staying.isEmpty()) source.delete(from, file) else source.writeText(from, file, staying.joinToString("\n") + "\n")
-    }
+/** [from]'s `file` lines (`name\tvalue`) for the moved [names] added to [to]'s, unless it has the name; [from]'s goes when nothing else is in it. */
+private suspend fun RomsSource.carryLines(from: ContentRef, to: ContentRef, file: String, names: Set<String>) {
+    val text = child(from, file)?.let { readText(it.ref) } ?: return
+    val lines = TextLines.split(text).filter { it.isNotBlank() }
+    val (going, staying) = lines.partition { TabLines.key(it).lowercase() in names }
+    if (going.isEmpty()) return
+    // Main's file there but unreadable is not an empty one: writing would replace it with only the carried lines, so
+    // they stay in [from] (whose folder then keeps the file, and so is not removed).
+    val mine = child(to, file)?.let { readText(it.ref) ?: return } ?: ""
+    val have = TextLines.split(mine).map { TabLines.key(it).lowercase() }.toSet()
+    val add = going.filter { TabLines.key(it).lowercase() !in have }
+    if (add.isNotEmpty() && !writeText(to, file, mine.trimEnd('\n').let { if (it.isEmpty()) "" else "$it\n" } + add.joinToString("\n") + "\n")) return
+    if (staying.isEmpty()) delete(from, file) else writeText(from, file, staying.joinToString("\n") + "\n")
 }
 
 /** [lines] with each naming a moved game (`path` or `path\t…`) moved too ([moved]: old path → new path). */

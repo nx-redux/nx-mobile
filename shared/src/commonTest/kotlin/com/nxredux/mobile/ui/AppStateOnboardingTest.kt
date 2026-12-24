@@ -294,7 +294,7 @@ class AppStateOnboardingTest : AppStateRig() {
         state.setHome(ContentRef("M")); advanceUntilIdle()
         val s = assertIs<Screen.FolderSummary>(state.screen.value)
         assertEquals(Recents.HOME, s.extraId)
-        assertEquals(listOf("Found 2 games in M", "Game Boy (1)", "Game Boy Advance (1)", "", "1 of them is outside Roms."), folderSummaryDetails(s))
+        assertEquals(listOf("Found 2 games in M", "Game Boy (1)", "Game Boy Advance (1)", "", "1 of them is not in a console folder."), folderSummaryDetails(s))
         assertEquals(SummaryRowKind.MOVE to "On", folderSummaryRows(s).first().let { it.kind to it.row.secondary })
         assertEquals("Setup · Step 2/10", state.setupChrome().first)
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue: the move

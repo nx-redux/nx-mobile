@@ -3,17 +3,24 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.Collections
 import com.nxredux.mobile.library.FolderMerge
 import com.nxredux.mobile.library.FolderSummary
+import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.LooseFile
 import com.nxredux.mobile.library.MoveItem
 import com.nxredux.mobile.library.MoveResult
 import com.nxredux.mobile.library.RomMover
+import com.nxredux.mobile.library.SidecarTxt
+import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.library.carryBelongings
 import com.nxredux.mobile.library.folderSummary
 import com.nxredux.mobile.library.homeSummary
 import com.nxredux.mobile.library.splitFolders
 import com.nxredux.mobile.library.unassignedHint
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.Sources
+import com.nxredux.mobile.storage.GamePath
+import com.nxredux.mobile.storage.GameRef
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.ui.components.ListSelection
@@ -44,9 +51,10 @@ internal interface FolderSummaryHost {
 }
 
 /**
- * First setup's folder summaries: the home page after the home pick (what the home holds in `Roms/` and outside it, and
- * the move that tidies it), and an added ROMs folder's summary (only read: no move). A move's progress shows on the
- * page; B stops it after the current game ([moveCancelled]).
+ * First setup's folder summaries: the home page after the home pick (what the home holds in its console folders and
+ * outside them, and the move that tidies it), and an added ROMs folder's summary (only read: no move). A move's progress
+ * shows on the page; B stops it after the current game ([moveCancelled]). A Rescan's own tidying of `Roms/` too
+ * ([tidyRoms]).
  */
 internal class FolderSummaryController(
     private val scope: CoroutineScope,
@@ -59,7 +67,7 @@ internal class FolderSummaryController(
     private val host: FolderSummaryHost,
 ) {
     var homePage: Screen.FolderSummary? = null   // first setup's home page, when the home held games: B on the next step returns to it
-    var homeOutside: List<LooseFile> = emptyList()   // that home's games outside Roms
+    var homeOutside: List<LooseFile> = emptyList()   // that home's games outside its console folders
     @Volatile var moveCancelled = false   // B while a summary's move runs: it stops after the current game
         private set
 
@@ -73,13 +81,13 @@ internal class FolderSummaryController(
         moveCancelled = true
     }
     /**
-     * First setup's home page after the pick's scan: what [home] holds, in `Roms/` and outside it (its outside games
-     * found as an extra folder's are). A home with no game skips it, to the ROMs folder offer.
+     * First setup's home page after the pick's scan: what [home] holds, in its console folders and outside them
+     * (its outside games found as an extra folder's are). A home with no game skips it, to the ROMs folder offer.
      */
     fun showHomePage(home: ContentRef) {
         screen.value = Screen.Loading
         scope.launch {
-            val outside = tryOr({ emptyList() }) { scanner.scanOutsideRoms(home, deps.settings.defaultTags) }
+            val outside = tryOr({ emptyList() }) { scanner.scanOutsideConsoles(home, deps.settings.defaultTags) }
             val index = library.snapshot ?: return@launch host.showAddFirstExtra()
             homeOutside = outside
             val summary = homeSummary(index, outside).copy(split = splitFolders(index).size)
@@ -97,7 +105,7 @@ internal class FolderSummaryController(
         selection.value = ListSelection(0, folderSummaryRows(s).size)
     }
 
-    /** Whether the home page has anything to move: games outside `Roms/`, or a console split over several folders. */
+    /** Whether the home page has anything to move: games outside the console folders, or a console split over several folders. */
     private fun homeTidy(summary: FolderSummary) = summary.outside > 0 || summary.split > 0
 
     /**
@@ -126,20 +134,16 @@ internal class FolderSummaryController(
             }
             val flusher = launch { while (true) { delay(LINES_FLUSH_MS); withContext(NonCancellable) { flushLines() } } }
             var outside = MoveResult()
+            val outsideMoved = LinkedHashSet<MoveItem>()
             val result = try {
-                val items = mover.planLoose(homeOutside, index)
-                val movedItems = HashSet<MoveItem>()
-                outside = mover.run(items, ::moveProgress, onMoved = { movedItems += it }) { moveCancelled }
-                // Folders where a game (or a file nothing placed) stayed are never tried: a wrong empty listing must not delete them.
-                val keep = homeOutside.filter { f -> movedItems.none { it.relativeDir == f.relativeDir && (it.subdir != null || f.entry.name in it.files) } }
-                mover.pruneEmpty(home, homeOutside.map { it.relativeDir }, keep = keep.map { it.relativeDir })
+                outside = moveLoose(mover, home, homeOutside, index, outsideMoved, ::moveProgress) { moveCancelled }
                 val merged = if (outside.cancelled) MoveResult() else FolderMerge(deps.source, home).merge(index, splitFolders(index), moved, ::moveProgress) { moveCancelled }.first
                 MoveResult(outside.moved + merged.moved, outside.clashed + merged.clashed, outside.failed + merged.failed, outside.cancelled || merged.cancelled)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // What moved is counted; the rest (outside and merge) stays where it was.
-                outside.copy(moved = outside.moved + moved.size, failed = outside.failed + 1)
+                outside.copy(moved = outsideMoved.size + moved.size, failed = outside.failed + 1)
             } finally {
                 flusher.cancel()
                 withContext(NonCancellable) { flushLines() }
@@ -147,6 +151,70 @@ internal class FolderSummaryController(
             homeOutside = emptyList()
             host.scanNow(home, then = { showHomeSummary(s.summary, result) })
         }
+    }
+
+    /**
+     * Moves [loose]'s placed games into their console folders with what belongs to them (art, names, every saved line),
+     * and removes the folders that empties. A game that moved is in [moved] whatever ends the move.
+     */
+    private suspend fun moveLoose(
+        mover: RomMover, home: ContentRef, loose: List<LooseFile>, index: LibraryIndex, moved: MutableSet<MoveItem>,
+        onProgress: (Int, Int) -> Unit, cancelled: () -> Boolean,
+    ): MoveResult {
+        // A folder where a game or any other file stays is never tried for removal: a wrong empty listing must not delete it.
+        val held = HashMap<String, List<String>>()
+        for (f in loose) if (f.relativeDir !in held) {
+            held[f.relativeDir] = deps.source.listChildren(f.folder).filter { !it.isDirectory && it.name !in CARRIED_FILES }.map { it.name }
+        }
+        val result = try {
+            mover.run(mover.planLoose(loose, index), onProgress, onMoved = { moved += it }, cancelled = cancelled)
+        } finally {
+            withContext(NonCancellable) { tryOr({ }) { followMoved(home, loose, moved) } }
+        }
+        val gone = moved.groupBy { it.relativeDir }.mapValues { (_, items) -> items.flatMap { it.files }.toSet() }
+        mover.pruneEmpty(home, loose.map { it.relativeDir }, keep = held.filter { (dir, files) -> gone[dir].orEmpty().let { g -> files.any { it !in g } } }.keys)
+        return result
+    }
+
+    /** The art, names and saved lines of the [moved] games of [loose] follow them ([carryBelongings], [rewriteGameLines]). */
+    private suspend fun followMoved(home: ContentRef, loose: List<LooseFile>, moved: Set<MoveItem>) {
+        if (moved.isEmpty()) return
+        val lines = LinkedHashMap<String, String>()
+        for (f in loose) {
+            val item = moved.firstOrNull { it.relativeDir == f.relativeDir && (it.subdir != null || f.entry.name in it.files) } ?: continue
+            val to = "${LibraryScanner.ROMS}/${item.targetFolder}" + (item.subdir?.let { "/$it" } ?: "")
+            lines[GamePath.of(GameRef(Recents.HOME, f.relativeDir, f.entry.name))] = GamePath.of(GameRef(Recents.HOME, to, f.entry.name))
+        }
+        rewriteHomeLines(lines)
+        val roms = deps.source.child(home, LibraryScanner.ROMS)?.ref ?: return
+        for ((folders, items) in moved.groupBy { (it.fromParent ?: it.fromDir) to it.targetFolder }) {
+            val (from, target) = folders
+            if (from == roms || from == home) continue   // their own .media is the consoles' art
+            val into = deps.source.child(roms, target)?.ref ?: continue
+            deps.source.carryBelongings(from, into, items.flatMap { i -> i.subdir?.let { listOf(it) } ?: i.files }.map { it.lowercase() }.toSet())
+        }
+    }
+
+    /**
+     * Before a scan: the games in [home]'s `Roms/` outside a console folder ("Roms/GBA"), which no scan lists there. On a
+     * [byUser] one they move into their console's folder, so this scan finds them; any other scan moves nothing and only
+     * says they are there. The notice to show, or null.
+     */
+    suspend fun tidyRoms(home: ContentRef, byUser: Boolean): String? {
+        // An extra folder is only read: none can be added over the home, and one that is all the same keeps its games.
+        if (deps.settings.extraFolders.any { Sources.overlaps(it.ref, home) || Sources.overlaps(home, it.ref) }) return null
+        val loose = tryOr({ emptyList() }) { scanner.scanOutsideConsoles(home, deps.settings.defaultTags, romsOnly = true) }
+        val placed = loose.count { it.tag != null }
+        if (placed == 0) return null
+        val mover = RomMover(deps.source, home)
+        val index = library.snapshot ?: LibraryIndex(LibraryIndex.VERSION, home.value, emptyList(), emptyMap(), emptyList())
+        val movable = tryOr({ 0 }) { mover.planLoose(loose, index).size }
+        // Without a library no folder names are known, so a move could make a console's second folder.
+        if (!byUser || library.snapshot == null) return if (movable == 0) null else
+            "${gamesLabel(movable)} in Roms ${if (movable == 1) "is" else "are"} not in a console folder. Rescan in Settings → Library moves ${if (movable == 1) "it" else "them"}."
+        val moved = LinkedHashSet<MoveItem>()
+        val result = tryOr({ MoveResult(moved.size, failed = 1) }) { moveLoose(mover, home, loose, index, moved, { _, _ -> }) { false } }
+        return tidiedText(result.copy(failed = result.failed + placed - movable), moved)
     }
 
     /** A move's progress, on the summary page while it shows. */
@@ -204,6 +272,28 @@ internal class FolderSummaryController(
     }
 }
 
+/** The notice for games moved out of `Roms/`'s plain folders: from and to while one folder each, and what had to stay. */
+internal fun tidiedText(result: MoveResult, moved: Set<MoveItem>): String {
+    val from = moved.mapNotNullTo(HashSet()) { it.relativeDir }.singleOrNull()
+    val to = moved.mapTo(HashSet()) { it.targetFolder }.singleOrNull()
+    val stayed = result.clashed + result.failed
+    return listOfNotNull(
+        when {
+            moved.isEmpty() -> null
+            from != null && to != null -> "Moved ${gamesLabel(result.moved)} from $from to Roms/$to."
+            else -> "Moved ${gamesLabel(result.moved)} in Roms into their console folders."
+        },
+        when {
+            stayed == 0 -> null
+            result.failed == 0 -> "${gamesLabel(stayed)} in Roms could not be moved: the console folder has a file of the same name."
+            else -> "${gamesLabel(stayed)} in Roms could not be moved into a console folder."
+        },
+    ).joinToString(" ")
+}
+
+/** A folder's files that go with its games ([carryBelongings]). */
+private val CARRIED_FILES = setOf(Sidecars.MAP_TXT, SidecarTxt.FILE)
+
 /** How often a home move rewrites the lines of the games it moved so far. */
 private const val LINES_FLUSH_MS = 3_000L
 
@@ -227,15 +317,15 @@ internal fun folderSummaryRows(s: Screen.FolderSummary): List<SummaryRow> = buil
 
 /**
  * The move's confirmation for [s] (title, text), or null when Continue moves nothing: Move off, already run, nothing to
- * move, or an extra folder (only read, never moved from). The home's games outside Roms move in and a console's extra
- * folders merge into one.
+ * move, or an extra folder (only read, never moved from). The home's games outside its console folders move in and a
+ * console's extra folders merge into one.
  */
 internal fun folderMoveAsk(s: Screen.FolderSummary): Pair<String, String>? {
     if (!s.move || s.result != null || s.progress != null || s.extraId != Recents.HOME) return null
     val sum = s.summary
     if (sum.outside == 0 && sum.split == 0) return null
     val parts = listOfNotNull(
-        if (sum.outside > 0) "${gamesLabel(sum.outside)} outside Roms will be moved into ${s.home}/Roms" else null,
+        if (sum.outside > 0) "${gamesLabel(sum.outside)} will be moved into the console folders in ${s.home}/Roms" else null,
         if (sum.split > 0) (if (sum.split == 1) "1 console's folders will be merged into one" else "${sum.split} consoles' folders will be merged into one") else null,
     )
     return "Move games?" to (parts.joinToString(", and ") + ". Folders left empty are removed.")
@@ -258,8 +348,8 @@ internal fun folderSummaryDetails(s: Screen.FolderSummary): List<String> = build
         ).joinToString(" · "))
     }
     if (progress == null) unassignedHint(sum.unassigned)?.let { after += it }
-    // The home: how many lie outside its Roms (moved in by the Move row).
-    if (progress == null && s.result == null && sum.outside > 0) after += if (sum.outside == 1) "1 of them is outside Roms." else "${sum.outside} of them are outside Roms."
+    // The home: how many lie outside its console folders (moved in by the Move row).
+    if (progress == null && s.result == null && sum.outside > 0) after += if (sum.outside == 1) "1 of them is not in a console folder." else "${sum.outside} of them are not in a console folder."
     if (progress == null && s.result == null && sum.split > 0) {
         after += if (sum.split == 1) "1 console has more than one folder; they are merged into one."
         else "${sum.split} consoles have more than one folder; they are merged into one."

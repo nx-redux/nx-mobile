@@ -19,7 +19,7 @@ class FolderMoveAskTest {
     @Test fun the_homes_outside_games_move_in_and_split_consoles_merge() {
         val s = summary(Recents.HOME, FolderSummary(games = 4, byConsole = emptyList(), unassigned = 0, outside = 1, split = 2))
         assertEquals(
-            "Move games?" to "1 game outside Roms will be moved into NXRedux/Roms, and 2 consoles' folders will be merged into one. Folders left empty are removed.",
+            "Move games?" to "1 game will be moved into the console folders in NXRedux/Roms, and 2 consoles' folders will be merged into one. Folders left empty are removed.",
             folderMoveAsk(s),
         )
     }

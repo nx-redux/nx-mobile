@@ -476,6 +476,7 @@ class AppState(
             override val installedApps: List<InstalledApp>? get() = installedCache
             override fun menuWaits(): Boolean = allMenuTabs.isEmpty() || onboardingUi.firstSetup
         },
+        notifications = deps.notificationAccess,
     )
 
     /** The Layout dropdown and SELECT + Left / Right's layout step. */
@@ -1853,11 +1854,12 @@ class AppState(
     }
 
     /**
-     * The scan behind [load] and [rescan] ([moveArt]: the user started it, so the extras' art moves home after it). A home that fails as gone while its card reports mounted is scanned once more
+     * The scan behind [load] and [rescan] ([byUser]: the user started it, so games outside a console folder move before it
+     * and the extras' art moves home after it). A home that fails as gone while its card reports mounted is scanned once more
      * after [LibraryScanner.REMOUNT_RETRY_MILLIS] ([retried] false): inside the provider's lag after a mount, even at a
      * cold start with no fitting index, where no offline record gives the home its grace pass. [kept]: see [rescan].
      */
-    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false, moveArt: Boolean = false) {
+    private suspend fun scanNow(root: ContentRef, then: ((List<SystemFolder>) -> Unit)?, kept: (() -> Unit)? = null, retried: Boolean = false, byUser: Boolean = false) {
         runCatching {
             // Revoked access can list a file home as empty rather than fail: never scan (and so never store) that as an emptied library.
             if (FileRefs.isFile(root) && deps.source.isOffline(root)) throw IllegalStateException(ACCESS_OFF)
@@ -1867,6 +1869,11 @@ class AppState(
             }
             ensureSkeleton(root)
             val dropped = LinkedHashSet<ExtraFolder>()   // a set: a scan run again reports the same extra again
+            // First setup's home page counts them and asks ([FolderSummaryController.showHomePage]), after a restart too.
+            val settingUp = onboardingUi.firstSetup || (deps.settings.onboardingDone == false && deps.settings.onboardingStep == FOLDER_STEPS)
+            val tidied = if (settingUp) null else folders.tidyRoms(root, byUser)
+            fun say(text: String) = showNotice(listOfNotNull(tidied, text).joinToString(" "))
+            tidied?.let { showNotice(it) }
             // Systems is shown from it below, which sets the playable cache: no refresh here.
             val fresh = scanIndex(root, refresh = null) { extra, e -> if (isGone(e)) dropped += extra }
             // An offline extra is kept (settings and grant) with no games; the next start or return to the library finds it back.
@@ -1878,19 +1885,19 @@ class AppState(
             if (dropped.isNotEmpty()) {
                 deps.settings.extraFolders = deps.settings.extraFolders - dropped.toSet()
                 dropped.forEach { deps.folderPicker.forget(it.ref) }
-                val lost = "Lost access to ${deps.source.displayName(dropped.first().ref)}; add it again in Apps → Settings → Library"
-                showNotice(if (away == null) lost else "$lost. $away is not ${if (late) "ready yet" else "available"}.")
+                val lost = "Lost access to ${deps.source.displayName(dropped.first().ref)}; add it again in Apps → NX Settings → Library"
+                say(if (away == null) lost else "$lost. $away is not ${if (late) "ready yet" else "available"}.")
             } else if (away != null && accessOff) {
                 // No notice: Library's All files access row says it, in the warning colour ([allFilesRow]).
             } else if (away != null) {
-                showNotice(if (late) "$away is not ready yet; use Rescan in Settings → Library in a moment." else "$away is not available. Insert its storage, then use Rescan in Settings → Library.")
+                say(if (late) "$away is not ready yet; use Rescan in Settings → Library in a moment." else "$away is not available. Insert its storage, then use Rescan in Settings → Library.")
             }
             fresh
         }
             .onSuccess {
                 libraryDirty = false   // the index is this scan's
                 homeReadable()
-                if (moveArt) moveExtraArtInBackground(it)
+                if (byUser) moveExtraArtInBackground(it)
                 collectionCounter.refreshCollectionsFlag()   // the scan just walked the tree, so the first show can carry the row
                 showSystems(it.playableSystems(readHidden()))
                 then?.invoke(systemsCache)
@@ -1903,7 +1910,7 @@ class AppState(
                 }
                 if (!retried && e !is OldPick && isGone(e) && !deps.source.isOffline(root)) {
                     delay(LibraryScanner.REMOUNT_RETRY_MILLIS)
-                    scanNow(root, then, kept, retried = true, moveArt = moveArt)
+                    scanNow(root, then, kept, retried = true, byUser = byUser)
                     return
                 }
                 if (e is OldPick) {
@@ -2187,6 +2194,7 @@ class AppState(
      * ([convertToFiles]).
      */
     fun onAllFilesAccessChanged() {
+        kidsUi.kidsReturned()   // the notification prompt closed: it never took the app out of the foreground ([onForeground])
         deps.allFilesAccess ?: run {
             // No All files access here, but the Microphone access row follows the same resume.
             if (deps.micAccess != null && (_screen.value as? Screen.Settings)?.section == SettingsSection.LIBRARY) settingsUi.refreshSettings()
@@ -2443,8 +2451,8 @@ class AppState(
     /**
      * Rescan (Library's counts row): a full scan under the loading overlay (Settings stays underneath), then [section] again on the
      * [row] (Library on Rescan, or Emulators on Default emulators after a changed default) with a one-line result. A
-     * failed scan that keeps the index returns there too, its notice or error the result. No confirm: a scan is
-     * harmless. B cannot stop it: the scan commits in steps (the in-memory index, the stored copy, then dropped extras
+     * failed scan that keeps the index returns there too, its notice or error the result. No confirm: a scan loses
+     * nothing. B cannot stop it: the scan commits in steps (the in-memory index, the stored copy, then dropped extras
      * and the main rows), so a cancel between them would leave them disagreeing.
      */
     private fun rescanFromSettings(section: SettingsSection = SettingsSection.LIBRARY, row: SettingsKind = SettingsKind.RESCAN, byUser: Boolean = false) {
@@ -2459,7 +2467,7 @@ class AppState(
                     if (_notice.value == null) showNotice("Library rescanned: ${gamesLabel(systems.sumOf { it.gameCount })}")   // a Lost access or not-available notice from this scan wins
                 },
                 kept = backToRow,
-                moveArt = byUser,
+                byUser = byUser,
             )
         }
     }
@@ -3933,14 +3941,17 @@ class AppState(
     /** The asks are not drawn yet (setup's end, [App]): a press or Back meanwhile answers none. */
     var asksHeld = false
 
-    /** [ask] has the pad: A and B answer it (the Download Play question lights Keep or Hide with LEFT / RIGHT first). */
-    private fun onAskButton(ask: MenuAsk, button: NxButton) {
+    /**
+     * [ask] has the pad: A and B answer it (the Download Play question lights Keep or Hide with LEFT / RIGHT first).
+     * [lit]: this B is an A on the dialog's lit second button ([DialogFocus]).
+     */
+    private fun onAskButton(ask: MenuAsk, button: NxButton, lit: Boolean) {
         if (asksHeld) return
         when (ask) {
             // A Yes, B Not now.
             MenuAsk.ANDROID_GAMES -> if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
-            // A Got it, B (or its lit Don't show again) never again.
-            MenuAsk.TIP -> if (button == NxButton.A) answerTip(hide = false) else if (button == NxButton.B) answerTip(hide = true)
+            // A or B closes it until the next launch; only A on the lit Don't show again hides it for good.
+            MenuAsk.TIP -> if (button == NxButton.A || button == NxButton.B) answerTip(hide = lit)
             MenuAsk.UPDATE_CONFIRM -> updates.onUpdateDialogButton(button, ::answerUpdateConfirm)   // About's confirm: A Update, B Cancel
             MenuAsk.DOWNLOAD_PLAY -> asks.downloadPlayAsk.value?.let { asks.onDownloadPlayAskButton(it, button) }
             MenuAsk.UPDATE_POPUP -> updates.onUpdateDialogButton(button, ::answerUpdate)   // the update dialog: A Update, B Not now
@@ -3952,7 +3963,7 @@ class AppState(
         if (asksHeld) return
         when (ask) {
             MenuAsk.ANDROID_GAMES -> answerAndroidGames(false)   // Not now
-            MenuAsk.TIP -> answerTip(hide = true)   // Don't show again
+            MenuAsk.TIP -> answerTip(hide = false)
             MenuAsk.UPDATE_CONFIRM -> answerUpdateConfirm(false)   // Cancel
             MenuAsk.DOWNLOAD_PLAY -> dismissDownloadPlayAsk()   // asked again next visit
             MenuAsk.UPDATE_POPUP -> answerUpdate(false)   // Not now
@@ -3977,7 +3988,7 @@ class AppState(
         if (controlBindings.capturingShortcut.value != null) { if (button == NxButton.B) controlBindings.cancelCapture(); return }
         if (_error.value != null) { if (button == NxButton.A || button == NxButton.B) dismissError(); return }
         if (_message.value != null) { if (button == NxButton.A || button == NxButton.B) dismissMessage(); return }
-        openAsk()?.let { onAskButton(it, button); return }
+        openAsk()?.let { onAskButton(it, button, lit = button != pressed); return }
         // An open prompt with the NX keyboard: the keyboard has every press first; the prompt hears only its confirm (A) or
         // cancel (B), so its own handling below runs as it always has.
         if (!answering && keyboard.entry.value != null) button = keyboard.press(button, repeat) ?: return

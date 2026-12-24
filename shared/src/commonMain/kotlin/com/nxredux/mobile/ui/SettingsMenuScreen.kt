@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.LocalFooterMode
-import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.NX_HINT_BAR_PAD
 import com.nxredux.mobile.ui.components.NxHintBar
 import com.nxredux.mobile.ui.components.nxPageInset
@@ -58,7 +57,7 @@ fun SettingsRootScreen(
     hints: List<Hint> = SETTINGS_ROOT_HINTS, extra: (@Composable () -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
 ) {
-    val barRow = settingsBarRow(hintBar, LocalFooterMode.current, LocalNxHintBarHidden.current)
+    val barRow = settingsBarRow(hintBar, LocalFooterMode.current)
     Column(modifier.fillMaxSize()) {
         // The block bottom-anchored (the lines at the top) while it leaves room to spare, else from the top
         // ([settingsRootBlockY]); where it can't fit (a skin's small touch screen), the page scrolls under the fade

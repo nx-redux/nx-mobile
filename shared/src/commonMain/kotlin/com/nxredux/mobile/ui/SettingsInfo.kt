@@ -261,7 +261,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.BUTTON_HINTS -> quiet(
         "Hints beside the main menu's tabs and along game lists",
         "Hide removes the hints along the bottom of the main menu and the game lists; their room stays empty, so " +
-            "nothing moves, and the main menu's tabs stay. Settings and the in-game menu keep theirs. With touch alone " +
+            "nothing moves, and the main menu's tabs stay. The apps, Settings and the in-game menu keep theirs. With touch alone " +
             "there is no hint bar at all.",
     )
     SettingsKind.HINT_SHOWN -> when (row.hint) {

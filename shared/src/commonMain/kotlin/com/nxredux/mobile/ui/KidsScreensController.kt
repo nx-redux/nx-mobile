@@ -17,6 +17,7 @@ import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.ui.components.ListSelection
 import com.nxredux.mobile.ui.components.NxSettingEvent
 import com.nxredux.mobile.ui.layouts.gridStep
+import com.nxredux.mobile.storage.NotificationAccess
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -70,6 +71,8 @@ internal class KidsScreensController(
     private val kids: KidsController?,
     private val onboarding: OnboardingController,
     private val host: KidsHost,
+    /** The notification permission (Android 13+), asked for the warning before the games close; null: none is needed. */
+    private val notifications: NotificationAccess?,
 ) {
 
     val kidsMode: KidsMode get() = kids?.mode?.value ?: KidsMode.Off
@@ -91,11 +94,11 @@ internal class KidsScreensController(
     fun kidsHomeInputs(inputs: HomeInputs): HomeInputs = if (kidsMode == KidsMode.Off) inputs else inputs.copy(tools = emptyList())
 
     /**
-     * Kids Mode's Apps tab, just before Tools: the allowed apps installed now ([kidsTilesOf]), while Kids Mode is on and not
-     * locked (a play window, a timed unlock, a parent's full menu). None allowed or installed: no tab.
+     * Kids Mode's Apps tab, in the hidden Tools tab's place: the allowed apps installed now ([kidsTilesOf]), while the kid
+     * plays (a play window, a timed unlock). None allowed or installed: no tab. A parent's full menu has the Tools tab.
      */
     fun withKidsApps(tabs: List<MenuTab>): List<MenuTab> {
-        if (kidsMode == KidsMode.Off || kidsLocked) return tabs
+        if (kidsMode !is KidsMode.Open) return tabs
         val rows = kidsAppRows()
         if (rows.isEmpty()) return tabs
         val at = tabs.indexOfFirst { it.category == MenuCategory.TOOLS }.takeIf { it >= 0 } ?: tabs.size
@@ -600,13 +603,15 @@ internal class KidsScreensController(
     }
 
     /**
-     * Setup's [step], or the first one after it that applies: Usage access and Alarms & reminders only while missing
-     * (Alarms is always granted before Android 14), home only while NX Redux is not home; past the last, setup ends.
+     * Setup's [step], or the first one after it that applies: Notifications (only when a day has play times, whose end
+     * they warn of), Usage access and Alarms & reminders only while missing (Notifications is always granted before
+     * Android 13, Alarms before 14), home only while NX Redux is not home; past the last, setup ends.
      */
     private fun kidsSetupGo(step: KidsSetupStep) {
         if (!kidsParentOnly()) return
         val k = kids ?: return
         val skip = when (step) {
+            KidsSetupStep.NOTIFICATIONS -> notifications?.granted() != false || !KidsSchedule.decode(settings.kidsSchedule).everOpens
             KidsSetupStep.USAGE -> k.hasUsageAccess()
             KidsSetupStep.ALARMS -> k.canExactAlarms()
             KidsSetupStep.HOME -> !kidsNeedsHome()
@@ -674,7 +679,11 @@ internal class KidsScreensController(
                 s.step == KidsSetupStep.APPS && s.allowed.isEmpty() -> host.showMessage("Allowed apps", KIDS_PICK_ONE_APP_MESSAGE)   // the tiles would be empty
                 else -> kidsSetupAfter(s.step)
             }
-            KidsSetupRow.Grant -> if (s.step == KidsSetupStep.USAGE) k.openUsageAccess() else k.openExactAlarms()   // on with the step on resume
+            KidsSetupRow.Grant -> when (s.step) {   // on with the step on resume
+                KidsSetupStep.NOTIFICATIONS -> { k.granting = true; notifications?.request() }
+                KidsSetupStep.USAGE -> k.openUsageAccess()
+                else -> k.openExactAlarms()
+            }
             KidsSetupRow.Skip -> kidsSetupAfter(s.step)
             KidsSetupRow.UseHome -> kidsUseHome()   // on once home ([kidsHomeCheck])
             KidsSetupRow.Cancel -> kidsSetupLeave(s)
@@ -808,6 +817,7 @@ internal class KidsScreensController(
         when (val s = screen.value) {
             is Screen.KidsSetup -> if (granting) {
                 val granted = when (s.step) {
+                    KidsSetupStep.NOTIFICATIONS -> notifications?.granted() == true
                     KidsSetupStep.USAGE -> k.hasUsageAccess()
                     KidsSetupStep.ALARMS -> k.canExactAlarms()
                     else -> false

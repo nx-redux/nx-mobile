@@ -887,7 +887,7 @@ class LibraryScannerTest {
         val index = scanner.scan(ContentRef("H"), listOf(ExtraFolder("x1", ContentRef("sd/x"))), emptyMap())
         assertEquals(setOf("Tetris DX", "Crash", "w"), index.systems.flatMap { s -> s.games.map { it.name } }.toSet())
         scanner.readArt(index)
-        scanner.scanOutsideRoms(ContentRef("H"), emptyMap())
+        scanner.scanOutsideConsoles(ContentRef("H"), emptyMap())
         assertEquals(emptyList(), elsewhere)
     }
 }

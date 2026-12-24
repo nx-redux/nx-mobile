@@ -22,6 +22,11 @@ Changed:
 - Smoother menus: fades, a faster game open, swipes that follow the finger; tidier text sizes, buttons and tags.
 - In-game pop-ups match the menu.
 - Achievements and Game Tracker lists show square art first.
+- Games copied into a plain folder in the home's Roms (Roms/GBA) are moved into the console's folder by a Rescan,
+  with a notice; any other scan only says they are there.
+- Layouts → Button hints Hide is for the main pages only: the apps and NX Settings always show theirs with a controller.
+- Kids Mode: setup asks for notifications when a day has play times; a parent's full menu has one Apps tab.
+- First-launch tips: B closes one for now; only Don't show again, selected, hides it for good.
 - PPSSPP 2.0.1: phone slowdowns of 2.0 fixed, older cheats and RetroAchievements work again, shader caches kept, game fixes.
 
 Fixed:
@@ -41,6 +46,9 @@ Fixed:
 - Game panel: the volume bar follows the volume keys.
 - A game opened from its home screen icon returns to the phone's home, also after NX Redux stops being the home app.
 - Widgets fill their box with no cut edges.
+- A setting's value stays in place when the arrows show; Minimal keeps a long name's tag in view; Apps as a Grid names
+  the selected app on two screens.
+- A game whose 2D box was deleted can get a 3D one.
 - Small screens: long lists and the Kids Mode PIN and Apps pages fit whole.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
@@ -53,23 +61,10 @@ Fixed:
 - [ ] Docs: the first-setup shots (`first-run-artwork` without an account name, `first-run-permissions`,
       `first-run-found-games`, `first-run-android-games`; a fresh install), and the in-game toast shots such as
       `multiplayer-join.webp`.
+- [ ] Docs: Kids Mode's full menu (`kids-parent-bar`) with one Apps tab, and a shot of its Notifications step.
 - [ ] Docs: every page on Home's frame, two screens and a tablet; the Carousel pictures.
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
-
-## To decide
-
-- [ ] The < > arrows push a value about 14 dp sideways when they appear (Players tab and the other option rows).
-- [ ] Apps as a Grid with two screens shows no app name anywhere.
-- [ ] Minimal: a long name's tag is hidden at rest and only comes in at the end of the slide; a List keeps it in view.
-- [ ] A parent's full menu in Kids Mode has two tabs called Apps.
-- [ ] The tile is called NX Settings, the texts say "Apps → Settings".
-- [ ] Deleting a game's 2D box counts as having a box, so its 3D box is never fetched.
-- [ ] Device Sync and the RetroAchievements download page with Button hints hidden: keep their key cues or not.
-- [ ] Kids Mode's setup does not ask for the notification permission its 10-minute warning needs.
-- [ ] A `Roms/GBA` folder without the console's full name is ignored with no word about it.
-- [ ] A first-launch tip closed with B never comes back.
-- [ ] Home as a Grid on a small screen: the next row's tiles show dimly behind the hint bar's words.
 
 ## Seen on the emulators (2026-12-24), left open
 

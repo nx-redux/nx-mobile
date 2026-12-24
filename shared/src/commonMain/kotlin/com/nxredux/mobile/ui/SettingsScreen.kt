@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.SecondaryAccent
 import com.nxredux.mobile.ui.components.Hint
-import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.NX_EDIT_HINTS
 import com.nxredux.mobile.ui.components.NX_SWATCH_AUTO
 import com.nxredux.mobile.ui.components.NxBanner
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -116,21 +114,18 @@ private fun SettingsTouchPage(
                 touchRows = { m, footer -> NxSettingsList(rows, selectedIndex, onSelect, onOpen, events, m, onTruncated, preview, footer) },
             )
         } else {
-            // Shortcuts' and Turbo's binding keeps its bar: A Bind, X Clear and B Cancel are no console menu's, and a wrong press rebinds.
-            CompositionLocalProvider(LocalNxHintBarHidden provides (LocalNxHintBarHidden.current && screen.section !in BIND_PAGES)) {
-                NxSettingsPage(
-                    screen.section.label, rows, selectedIndex, shownHints, onSelect, onOpen, events,
-                    onTruncated = onTruncated, onHint = onHint, preview = preview,
-                    header = when {
-                        screen.banner != null -> ({ NxBanner(screen.banner) })
-                        screen.details.isNotEmpty() -> ({ SettingsDetailLines(screen.details) })
-                        screen.section in BIND_PAGES && screen.rows.any { it.kind == SettingsKind.SHORTCUT_BIND } -> ({
-                            SettingsDetailLines(listOf("Press A to bind, X to clear"))
-                        })
-                        else -> null
-                    },
-                )
-            }
+            NxSettingsPage(
+                screen.section.label, rows, selectedIndex, shownHints, onSelect, onOpen, events,
+                onTruncated = onTruncated, onHint = onHint, preview = preview,
+                header = when {
+                    screen.banner != null -> ({ NxBanner(screen.banner) })
+                    screen.details.isNotEmpty() -> ({ SettingsDetailLines(screen.details) })
+                    screen.section in BIND_PAGES && screen.rows.any { it.kind == SettingsKind.SHORTCUT_BIND } -> ({
+                        SettingsDetailLines(listOf("Press A to bind, X to clear"))
+                    })
+                    else -> null
+                },
+            )
         }
         if (dialog && screen.confirmRemove != null) SettingsRemoveDialog(onHint)
         if (dialog && screen.confirmReset) settingsResetAsk(screen, selectedIndex)?.let { SettingsResetDialog(it, onHint) }

@@ -24,7 +24,6 @@ import com.nxredux.mobile.ui.components.LocalDialogFocus
 import com.nxredux.mobile.ui.components.LocalFooterMode
 import com.nxredux.mobile.ui.components.LocalHasTouchscreen
 import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.LocalNxHintBarStart
 import com.nxredux.mobile.ui.components.LocalNxPageTyping
 import com.nxredux.mobile.ui.components.LocalPageSlide
@@ -803,12 +802,11 @@ internal fun PageContent(
     val meta = { GameMeta(storedMeta.value, shown = true) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
-    // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
     // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]),
     // and from a game list's art panel name prompt, which the screen does not hold.
     val artNaming = state.artNameDraft.collectAsState().value != null && state.artPanel.collectAsState().value != null &&
         (page is Screen.Games || page is Screen.Systems && page.category == MenuCategory.HOME)
-    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
+    CompositionLocalProvider(LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
             state.layoutPicks.collectAsState().value   // and in a layout just picked
@@ -966,7 +964,6 @@ internal fun PageContent(
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
                 is Screen.Settings, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.EmulatorOptions, is Screen.SettingsMenu, is Screen.ToolApps ->
                     // A game's own Game Settings: a modal over the game list it came from, the list dimmed and inert behind it.
-                    // No hint bar in Settings unless Layouts → Button hints shows it: every button there is a console menu's.
                     if (gameSettingsModal(s)) Unit   // no list to draw under it: the modal alone (below)
                     // Its bars' hints start on the section words' edge, in line with the text above them.
                     else SettingsHintBar {
@@ -1013,7 +1010,7 @@ internal fun PageContent(
                     else SettingsHintBar { NarrowRaPage(state, s, selection) }
                 // Artwork and its pages: on a split window Settings' wide stage (its words on the left, the page or the
                 // highlighted word's preview on the right); on a narrow or portrait window one page. Either way the Settings
-                // look: the hint bar follows Layouts → Button hints and starts at the words' edge, as Settings'.
+                // look: the hint bar starts at the words' edge, as Settings'.
                 is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
                 is Screen.ArtworkReset ->
                     if (artworkSplitView(splitWindow(), s)) SettingsHintBar {
@@ -1438,7 +1435,7 @@ private fun MenuOverlay(state: AppState, menu: ContextMenu?) = ContextMenuOverla
 
 /**
  * [content] under the Settings hint bar's rules: starting at the section words' edge (Settings, the tools drawn as its
- * root). Whether it shows is the page's ([pageHintBarHidden]).
+ * root).
  */
 @Composable
 private fun SettingsHintBar(content: @Composable () -> Unit) =

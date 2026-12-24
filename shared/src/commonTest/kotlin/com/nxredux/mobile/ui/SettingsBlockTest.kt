@@ -133,24 +133,16 @@ class SettingsBlockTest {
     // Content (a word block, a list's end) sits on a drawn bar row with no inset and rests 16 dp up without one; a skin
     // takes the same rule, there being no skin input.
     @Test fun contentOnTheBarRow() {
-        assertTrue(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = false))
+        assertTrue(settingsBarRow(hintBar = true, footer = FooterMode.HINTS))
         assertEquals(0.dp, settingsContentBottom(barRow = true))
         assertEquals(16.dp, settingsContentBottom(barRow = false))
     }
 
-    // Button hints hidden, or a touch-only screen: no row, the content's end 16 dp above the foot.
+    // A touch-only screen, or a page that asks for none: no row, the content's end 16 dp above the foot.
     @Test fun contentWithoutABarRow() {
-        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true))
-        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.BUTTONS, hidden = false))
-        assertFalse(settingsBarRow(hintBar = false, footer = FooterMode.HINTS, hidden = false))
-        assertEquals(16.dp, settingsContentBottom(settingsBarRow(hintBar = true, footer = FooterMode.HINTS, hidden = true)))
-    }
-
-    // Through the page's own inputs: Button hints shown keep a row on a Tools page (0 dp), hidden take it away (16 dp).
-    @Test fun contentFollowsButtonHints() {
-        fun bottom(buttonHints: Boolean) = settingsContentBottom(settingsBarRow(true, FooterMode.HINTS, pageHintBarHidden(Screen.RaProfile, buttonHints)))
-        assertEquals(0.dp, bottom(buttonHints = true))
-        assertEquals(16.dp, bottom(buttonHints = false))
+        assertFalse(settingsBarRow(hintBar = true, footer = FooterMode.BUTTONS))
+        assertFalse(settingsBarRow(hintBar = false, footer = FooterMode.HINTS))
+        assertEquals(16.dp, settingsContentBottom(settingsBarRow(hintBar = true, footer = FooterMode.BUTTONS)))
     }
 
     // A list that ends on the row: its last row, selected, is brought to the viewport's end and no further, with the

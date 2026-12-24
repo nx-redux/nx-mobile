@@ -316,8 +316,8 @@ internal val Screen.menuPushed: Boolean
         else -> false
     }
 
-/** Kids Mode's first switch-on, in order: PIN, allowed apps, play times, then the two permissions and home. */
-enum class KidsSetupStep { PIN, APPS, TIMES, USAGE, ALARMS, HOME }
+/** Kids Mode's first switch-on, in order: PIN, allowed apps, play times, then the three permissions and home. */
+enum class KidsSetupStep { PIN, APPS, TIMES, NOTIFICATIONS, USAGE, ALARMS, HOME }
 
 /** The screens Kids Mode itself shows: its tiles screen, PIN prompt and unlock sheet. */
 internal fun isKidsScreen(s: Screen): Boolean = s == Screen.KidsHome || s == Screen.KidsUnlock || s is Screen.KidsPin

@@ -7,8 +7,7 @@ import com.nxredux.mobile.ui.components.FooterMode
  * What the launcher screens (the main menu, Home included, and the game lists) draw of their chrome, after the Layouts
  * settings: [buttonHints] their hints, [homeStats] (Home stats) Home's stats strip, and [toggles] the rest (the Info
  * and Page title groups, the tab words, the Recent and Search icons). A part turned off leaves its room empty. Every
- * other screen (Settings, the tool pages, the in-game menu) keeps all of it whatever the settings, but Settings and the
- * tool pages drop their hint bars with [buttonHints] ([com.nxredux.mobile.ui.pageHintBarHidden]).
+ * other screen (Settings, the tool pages, the in-game menu) keeps all of it whatever the settings.
  */
 data class LauncherChrome(
     val buttonHints: Boolean = true,

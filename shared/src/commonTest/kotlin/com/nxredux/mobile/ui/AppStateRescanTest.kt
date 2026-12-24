@@ -186,6 +186,80 @@ class AppStateRescanTest : AppStateRig() {
         return st to row
     }
 
+    /** A home with Tetris in its console folder and [files] in the plain folder Roms/GBA. */
+    private fun plainFolder(vararg files: String, dirs: Map<String, List<String>> = emptyMap()) = FakeRomsSource(mapOf(
+        "Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)", "GBA"),
+        "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"), "Home/Roms/GBA" to files.toList(),
+    ) + dirs)
+
+    private suspend fun FakeRomsSource.names(dir: String) = listChildren(ContentRef("Home/Roms/$dir")).map { it.name }.toSet()
+
+    // Games put in a Roms folder not named for a console: a scan of the app's own says so, a Rescan moves them.
+    @Test fun a_rescan_moves_a_plain_roms_folders_games_into_the_consoles_folder() = runTest {
+        val roms = plainFolder("Kirby.gba", "Metroid.gba")
+        val st = state(MemorySettings(ContentRef("Home")), roms)
+        st.load()
+        assertEquals("2 games in Roms are not in a console folder. Rescan in Settings → Library moves them.", st.notice.value)
+        assertEquals(setOf("Kirby.gba", "Metroid.gba"), roms.names("GBA"))
+        openLibraryOn(st, SettingsKind.RESCAN)
+        assertEquals("1 game", gamesLine(st))
+        st.onButton(NxButton.A)
+        assertEquals("Moved 2 games from Roms/GBA to Roms/Game Boy Advance (GBA).", st.notice.value)
+        assertEquals("3 games", gamesLine(st))
+        assertEquals(setOf("Kirby.gba", "Metroid.gba"), roms.names("Game Boy Advance (GBA)"))
+        assertFalse(roms.listChildren(ContentRef("Home/Roms")).any { it.name == "GBA" })          // emptied: removed
+        openLibraryOn(st, SettingsKind.RESCAN)
+        st.onButton(NxButton.A)                                                                  // nothing left to move
+        assertEquals("Library rescanned: 3 games", st.notice.value)
+    }
+
+    @Test fun a_moved_game_takes_its_art_and_its_name_along() = runTest {
+        val roms = plainFolder("Kirby.gba", "notes.txt", ".media", dirs = mapOf(
+            "Home/Roms/GBA/.media" to listOf("boxart"), "Home/Roms/GBA/.media/boxart" to listOf("Kirby.png", "Other.png"),
+        ))
+        roms.writeText(ContentRef("Home/Roms/GBA"), "map.txt", "Kirby.gba\tKirby and Friends\nOther.gba\tOther\n")
+        val st = state(MemorySettings(ContentRef("Home")), roms)
+        st.load()
+        openLibraryOn(st, SettingsKind.RESCAN)
+        st.onButton(NxButton.A)
+        assertEquals(setOf("Kirby.png"), roms.names("Game Boy Advance (GBA)/.media/boxart"))
+        assertEquals("Kirby.gba\tKirby and Friends\n", roms.readText(ContentRef("Home/Roms/Game Boy Advance (GBA)/map.txt")))
+        assertEquals(setOf("notes.txt", ".media", "map.txt"), roms.names("GBA"))                  // the user's own file: the folder stays
+    }
+
+    @Test fun a_game_whose_name_is_taken_stays_and_the_rescan_says_so() = runTest {
+        val roms = FakeRomsSource(mapOf(
+            "Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)", "GB"),
+            "Home/Roms/Game Boy (GB)" to listOf("Tetris.gb"), "Home/Roms/GB" to listOf("Tetris.gb"),
+        ))
+        val st = state(MemorySettings(ContentRef("Home")), roms)
+        st.load()
+        openLibraryOn(st, SettingsKind.RESCAN)
+        st.onButton(NxButton.A)
+        assertEquals("1 game in Roms could not be moved: the console folder has a file of the same name.", st.notice.value)
+        assertEquals(setOf("Tetris.gb"), roms.names("GB"))
+    }
+
+    // An extra folder is only read, one that reaches into the home too.
+    @Test fun a_rescan_moves_nothing_while_an_extra_folder_covers_the_home() = runTest {
+        val roms = plainFolder("Kirby.gba")
+        val st = state(MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("x1", ContentRef("Home/Roms/GBA"))) }, roms)
+        st.load()
+        openLibraryOn(st, SettingsKind.RESCAN)
+        st.onButton(NxButton.A)
+        assertEquals(setOf("Kirby.gba"), roms.names("GBA"))
+    }
+
+    // First setup closed on its folder steps: its home page asks about them, so the scan before it neither moves nor says anything.
+    @Test fun a_restarted_first_setup_leaves_the_games_to_its_own_page() = runTest {
+        val roms = plainFolder("Kirby.gba")
+        val st = state(MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = FOLDER_STEPS }, roms)
+        st.load(); advanceUntilIdle()
+        assertNull(st.notice.value)
+        assertEquals(1, assertIs<Screen.FolderSummary>(st.screen.value).summary.outside)
+        assertEquals(setOf("Kirby.gba"), roms.names("GBA"))
+    }
+
     @Test fun the_notice_clears_itself_after_three_seconds() = runTest {
         val (st, _) = rescanTapped()
         assertEquals("Library rescanned: 3 games", st.notice.value)
