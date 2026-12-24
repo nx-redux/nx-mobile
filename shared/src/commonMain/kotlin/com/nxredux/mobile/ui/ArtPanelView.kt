@@ -112,6 +112,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlin.math.abs
+import kotlin.math.floor
 
 /** The room above the panel's tab row and under its hints. */
 private val ART_PANEL_EDGE = 10.dp
@@ -137,6 +138,10 @@ private val SOURCE_GAP = 14.dp
 /** The game list's row height, and its tallest before it scrolls. */
 private val PICK_ROW = 40.dp
 private val PICK_LIST_MAX = 280.dp
+
+/** A scrolling list's height within [cap]: whole [row]s and half of the next, whose cut shows the list goes on. */
+internal fun peekingHeight(cap: Dp, row: Dp): Dp = row * (floor(cap / row - 0.5f) + 0.5f)
+
 /** The widest the panel's message gets at the end of the game's line. */
 private val ART_NOTE_MAX = 220.dp
 /** The gap between the game's name and the message after it. */
@@ -531,6 +536,7 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = if (constraints.hasBoundedHeight) with(density) { maxHeight - overhead - (header + below).toDp() } else PICK_LIST_MAX
         val cap = minOf(PICK_LIST_MAX, room).coerceAtLeast(rowHeight * 2)
+        val height = if (content > cap) peekingHeight(cap, rowHeight) else content
         val hints = buildList {
             if (content > cap) add(Hint(NxButton.DOWN, "Scroll"))
             if (consoles != null) add(Hint(NxButton.A, "Search"))
@@ -569,7 +575,7 @@ private fun GamePickSheet(p: ArtPanel, g: GamePick, onTap: (Int) -> Unit, onHint
             key(consoles != null) {
                 NxList(
                     rows, focus.coerceIn(0, rows.size - 1), onSelect = onTap, onOpen = onTap, listState = rememberLazyListState(),
-                    modifier = Modifier.fillMaxWidth().height(minOf(content, cap)),
+                    modifier = Modifier.fillMaxWidth().height(height),
                     rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
                     scrollFade = content > cap,
                 )

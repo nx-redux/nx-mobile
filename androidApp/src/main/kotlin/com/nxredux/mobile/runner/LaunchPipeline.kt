@@ -1677,8 +1677,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         host.lifecycleScope.launch {
             val bmp = withContext(Dispatchers.IO) { ResumeCover.decode(file) } ?: return@launch
             if (!saves.resumePending || host.activity.isFinishing) return@launch
-            // Where the picture is drawn: as last laid out, else (before the game view, or a DS / 3DS before its first
-            // frame) the pad skin's glass for the picture the screenshot holds.
+            host.renderer.resumeShot = bmp.width to bmp.height
+            // Where the picture is drawn, or will be; else (before the game view, or a DS / 3DS before its first frame) the pad skin's glass for the picture the screenshot holds.
             val picture = { host.renderer.thumbnailPicture() ?: host.padLayout.takeIf { it.skinShown }?.skinPlacement()?.let(::coverGlass) }
             val twoScreens = DualScreenConsole.appliesTo(tag)
             val dual = host.dual

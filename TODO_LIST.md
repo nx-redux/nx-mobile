@@ -45,7 +45,8 @@ Fixed:
   changes a little; pick YM3438 for the old one.
 - Game panel: the volume bar follows the volume keys.
 - A game opened from its home screen icon returns to the phone's home, also after NX Redux stops being the home app.
-- Widgets fill their box with no cut edges.
+- Widgets fill their box with no cut edges, and their resize handles are drawn whole.
+- A resumed game's picture no longer jumps into place as it starts, held upright with the pad skin off.
 - A setting's value stays in place when the arrows show; Minimal keeps a long name's tag in view; Apps as a Grid names
   the selected app on two screens.
 - A game whose 2D box was deleted can get a 3D one.
@@ -142,7 +143,6 @@ confirm, REQUEST_DELETE_PACKAGES); an Android game's menu adds Remove from Andro
 app's. Settings → Library → Android games (the picker) is removed. Nova checked by adb (2026-12-22): system app without Uninstall, App info, Pin then Add to Android games (pin
 moved), Remove from Android games on Home (pin back to the app), Uninstall Cancel and OK (drawer drops the app).
 
-- [ ] Fold (touch): the same menu by long-press; App info opens as its own card in Recents.
 - [ ] Play build: Uninstall shows Android's confirm (the permission is in the shared manifest).
 
 ## RetroAchievements: an online unlock is kept on disk (fix/ra-online-unlock): check owed
@@ -287,7 +287,7 @@ steady when turned off and quits cleanly.
 
 - [ ] A phone with the on-screen pad, perf build: time to the first frame of a game, before and after (the parse
       starts off the main thread). Unplug a controller mid-game: the pad appears (the pack is read then, once).
-- [ ] Fold: rotate, unfold and fold a game under a skin a few times: no flash or missing board on any turn, each turn
+- [ ] Fold (36 turns closed passed 2026-12-24): unfold and fold a game under a skin a few times: no flash or missing board on any turn, each turn
       no slower than it was the first time; the `:game` process's memory stays at one board plus the parts.
 - [ ] Fast forward on the other Vulkan cores (a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
       flicker, no black frame); on any of them the speed reached is higher than before, a screenshot and a save state's thumbnail
@@ -317,10 +317,8 @@ corners to full pills. Buttons and button-like controls that showed Compose's gr
 to 97%; `NxList` and `NxRichList` rows lose the grey overlay. Nothing a tap does changed. Not run on a device.
 On the Nova (2026-12-21, debug build): a dialog's buttons (Reset on the accent with the pad ring, Cancel outlined),
 Settings' Rescan button and the folder picker's New folder button look right; the press dip and the touch-only
-40 dp buttons were not seen (a still picture, and the Nova is always framed).
+40 dp buttons were seen on the Fold (2026-12-24).
 
-- [ ] Touch only (no pad, no skin): the Widgets page with none ("Add widget") and a detail list's buttons: 40 dp
-      pills, the main one on the accent with black text, the other ringed.
 - [ ] Settings rows Sign in and Retry: the word centred, lit on the accent when selected; a tap dips it, and the info
       circle dips.
 - [ ] The Panel pill over a DS game and the panel's Game pill: same size and ring, dip on press, still act on the tap.
@@ -408,7 +406,7 @@ Save state / Load state are no longer on the touch slots out of the box (a playe
 them on update; one who did keeps theirs). A one-screen skin with no touch shortcut set drops the strip's band: the
 screen runs down to the frame's opening, the picture centred in it; the frame and the pad stay put. Unit-tested only.
 
-- [ ] Nova + Fold, portrait and landscape skin, shortcuts never set: no strip, the picture centred in the black opening,
+- [ ] Nova, portrait and landscape skin, shortcuts never set (the Fold passed 2026-12-24): no strip, the picture centred in the black opening,
       no jump from the menu's layout.
 - [ ] Netplay with a shortcut set: buttons hidden, the band kept (the screen does not move as the session starts).
 - [ ] DS / 3DS / Wii U: the strip still there with SWAP alone.
@@ -441,7 +439,6 @@ Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's 
 icons and button hints shrink under the finger. Each part tried by hand on the Nova (2026-12-18), before two review
 fixes: the Layout panel's ground now takes the travelling height, and the press reads its taps without redrawing the row.
 
-- [ ] Fold (touch): the press on dialog buttons, top icons and bottom-row hints; a hint does not nudge its neighbours.
 - [ ] A short window where the Layout panel scrolls (nx_333): the highlighted row still comes into view after a pick.
 - [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
       fade there is fine).
@@ -528,13 +525,6 @@ resumes.
       picker alone and B on its top level closes the menu, its Reset tile asks and Cancel resumes the game; in the
       panel a visual row changes in place with no strip.
 
-## Tools tab renamed Apps, All Apps renamed App Drawer (chore/tools-tab-apps): checks and docs owed
-
-Words only (the tab, the Layouts row, the paths in messages, Home's pinned words); checked on the Nova (2026-12-18),
-Kids Mode included (the tab is hidden there, so only one APPS shows).
-
-- [ ] Fold cover held upright: the tab words still fit with APPS.
-
 ## One settings list, modal frame, edge fade and segmented control (chore/ui-settings-list): checks owed
 
 The in-game options draw through Settings' list, the value picker stands in NxModal's frame, the stack, Carousel and
@@ -606,7 +596,7 @@ and sideways at rest (identical), the main menu's pad at rest (only the MENU cap
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
 
 - [ ] Fold: both screens; a crash or hang notice after a shortcut's game keeps the menu up.
-- [ ] Launch cover (Fold, Nova): black with the game's wheel (its name without one) from the tap until the game, cold
+- [ ] Launch cover (Nova; the closed Fold passed 2026-12-24, but for Kids Mode locked): black with the game's wheel (its name without one) from the tap until the game, cold
       and with the menu open in the background; no menu frame on the way in or on quitting home; a refused launch
       (ROM gone, Kids Mode locked) lifts it to show the message. Nova with the menu on the second display: only this
       window is covered, the menu there may show a moment (decide whether it needs its own cover).
@@ -628,10 +618,8 @@ played in full.
 
 Emulator Settings / Game Settings / in-game Options → Controls → Touch Controls (Show / Hide, per console, per game).
 Hide lays the game out as with a controller connected; Back opens the menu. Tried by hand on the Fold (2026-12-18):
-works; the boxes below are not ticked one by one.
+works; 3DS with the skin on and off again on 2026-12-24.
 
-- [ ] 3DS, portrait and landscape, Pad skin On and Off: Hide leaves no buttons, the screens get bigger, a touch on the
-      bottom screen reaches the game, Back opens the menu, Show brings the pad back at once.
 - [ ] Controller connected: no change either way; a clip-on controller in portrait keeps its room below the game.
 - [ ] Hide set, a controller attached, then the controller goes: no pad comes back, the toast shows once.
 - [ ] 3DS stylus mode on, then Hide: a tap is still a direct touch.
@@ -642,7 +630,7 @@ works; the boxes below are not ticked one by one.
 Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
 cancel, sizes, the loop, rotation. Not yet checked:
 
-- [ ] Fold (cover, inner, both ways round) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
+- [ ] Fold (inner screen, both ways round; the cover passed 2026-12-24) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
       grid centred; a widget wider than the grid is drawn at the grid's width and is its stored width again on the wider
       screen; a rotation keeps the widgets and Edit's step.
 - [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to the last tab); back on
@@ -667,8 +655,7 @@ Unit-tested only (a 70 MB file is deleted unread). No emulator could run in the 
 
 ## Listed in Android's Default home app (fix/home-app-listed): checks owed
 
-- [ ] Fold (One UI): after a plain install NX Redux is in Settings -> Apps -> Default apps -> Home app, no "which home?"
-      prompt; picked there, Home opens it; Use as home screen Off hands home back and the app is still listed after
+- [ ] Fold (One UI; it is listed there, seen 2026-12-24): no "which home?" prompt after a plain install; picked there, Home opens it; Use as home screen Off hands home back and the app is still listed after
       it is opened again.
 
 ## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
@@ -811,7 +798,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] Device look on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333: Info toggles in captions and name lines, Home's reasons without time, title parts hidden in place, the lone tab word, hidden Recent / Search icons, the Carousel end swipe (Home, a tab, the Games tab).
 - [ ] Carousel end swipe "settled" is the selection resting 350 ms (CAROUSEL_SETTLE_MS): tune on the device if a long glide lets a swipe through.
 - [ ] Setup on a tablet: the bottom row's buttons and hints, a layout page's side picture (600 dp or wider) or the picture under the rows, the d-pad stepping through it.
-- [ ] A DS game on a phone without the mic button: MENU alone, no well (the skin row fix); check a 3DS and a Dreamcast pad (pairs losing a button) on the Fold.
 
 ## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
 
@@ -843,8 +829,8 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 
 ## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
 
-- [ ] Fold check: Rename an Android game, Change art's searching and nothing-found boxes, the Looking… tile, Which
-      game is this? → ScreenScraper → Search another name → Which console? (cover and unfolded).
+- [ ] Fold unfolded (the cover passed 2026-12-24, but for the Looking… tile): Rename an Android game, Change art's
+      searching and nothing-found boxes, Which game is this? → Search another name → Which console?
 - [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
       NX keyboard opens there and the hint bars step aside.
 
@@ -912,7 +898,7 @@ shrunk build:
 - [ ] An update does not install over a running game.
 - [ ] Perf build: a BIOS import, a custom GPU driver install, a save transfer.
 - [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
-- [ ] The Fold: start, both menus, one game each.
+- [ ] The Fold on the perf build: start, both menus, one game each (12 consoles passed on debug, 2026-12-24).
 
 ## Menu memory and layout rule: device checks owed
 
@@ -955,8 +941,8 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 - [ ] In-game menu on a 3DS top screen under a skin: the selected word clear of the fade; a long option description
       fading where it scrolls.
 - [ ] Details panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
-- [ ] Details panel's tab row: L / R badges under a pad skin with no controller; nothing on touch alone; a phone
-  upright and the Fold's cover screen, where the panel stays under 360 dp.
+- [ ] Details panel's tab row: L / R badges under a pad skin with no controller; nothing on touch alone (both passed on the
+  Fold's cover 2026-12-24); a phone upright, where the panel stays under 360 dp.
 - [ ] Hints with a pad: longer tab words, and Jump taking a free slot.
 - [ ] Word blocks beside a level (a wide screen) and under a pad skin sit right on the hint bar's row.
 - [ ] RetroAchievements lists, the file picker, first-run pages and Artwork's own list pages on a wide window: DOWN to
