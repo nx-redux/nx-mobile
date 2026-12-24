@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -159,7 +160,7 @@ fun NxNotifications(
                         Column(itemGap.background(colors.modalPanel, NotificationShape).then(padding)) {
                             Text(toast.text, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = text)
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 NoticeButton(NOTICE_CLOSE, primary = true) { onDismiss(toast.id) }
                                 NoticeButton(toast.action) { onAction(toast.id) }
                             }
@@ -186,7 +187,9 @@ fun NxNotifications(
         if (placement.pill == placement.toasts) {
             // One anchor: a single column, the pill on top and the toasts under it.
             // At most [topCentreMaxWidth] wide ([nxTopCentreMaxWidth]): a long toast wraps between the pad's system rows.
-            Column(Modifier.align(placement.pill).widthIn(max = topCentreMaxWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Between those rows a 3.3" screen leaves less than a tip's longer button needs.
+            val widest = if (shown.any { it.toast.action != null }) maxOf(topCentreMaxWidth, ButtonToastWidth) else topCentreMaxWidth
+            Column(Modifier.align(placement.pill).widthIn(max = widest), horizontalAlignment = Alignment.CenterHorizontally) {
                 pillContent(Modifier.padding(bottom = gap))
                 toastsContent()
             }
@@ -211,6 +214,9 @@ private fun NoticeButton(word: String, primary: Boolean = false, onTap: () -> Un
         onClick = onTap,
     )
 }
+
+/** The width that holds a tip's longer button, "Don't show again", on a row of its own. */
+private val ButtonToastWidth = 192.dp
 
 private val NoticeButtonPad = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
 
