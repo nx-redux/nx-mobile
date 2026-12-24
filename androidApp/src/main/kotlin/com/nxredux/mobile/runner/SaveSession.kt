@@ -592,11 +592,12 @@ internal class SaveSession(
             val ok = read.getOrNull()?.let { bytes -> runCatching { host.speed.aroundState { view.unserializeState(bytes) } }.getOrDefault(false) } ?: false
             if (ok) runCatching { saveStates?.rememberSlot(slot) }
                 .onFailure { NxLog.e(TAG_LOG, "could not record last slot", it) }
-            // The loaded state's rumble may stay latched unreported: start from still rather than re-apply the old one.
             withContext(Dispatchers.Main) {
+                // Either way a state replaced the game's memory: a refused one's undo loads the game's own again. The
+                // loaded state's rumble may stay latched unreported: start from still rather than re-apply the old one.
+                host.rumbles.forEach { it.forget() }
+                host.onStateLoaded()
                 if (ok) {
-                    host.rumbles.forEach { it.forget() }
-                    host.onStateLoaded()
                     lastSlotCache = slot   // the pointer moved: a save or load right after follows it before the refresh lands
                     refreshSlots()
                     menu.closeMenu()

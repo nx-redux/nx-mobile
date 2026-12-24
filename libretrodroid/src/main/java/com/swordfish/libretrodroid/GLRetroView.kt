@@ -827,9 +827,10 @@ class GLRetroView(
         }
     }
 
+    /** Loads a state into the running game, which goes on as it was when the core refuses it. */
     fun unserializeState(data: ByteArray, useEmulationThread: Boolean = true): Boolean {
         return runOnEmulationThread(useEmulationThread) {
-            LibretroDroid.unserializeState(data)
+            LibretroDroid.unserializeState(data, true)
         }
     }
 
@@ -840,7 +841,7 @@ class GLRetroView(
     fun unserializeStateOrRestart(data: ByteArray): Boolean = runOnEmulationThread(true) {
         val sram = LibretroDroid.serializeSRAM()
         val rtc = LibretroDroid.serializeRTC()
-        val ok = LibretroDroid.unserializeState(data)
+        val ok = LibretroDroid.unserializeState(data, false)
         if (!ok) {
             if (sram.isNotEmpty()) LibretroDroid.unserializeSRAM(sram)
             if (rtc.isNotEmpty()) LibretroDroid.unserializeRTC(rtc)

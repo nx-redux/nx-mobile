@@ -89,7 +89,8 @@ public:
     // destroy), a core reporting no size or refusing retro_serialize (mupen64plus/ppsspp while booting), or no buffer
     // from sink. A buffer the core did not fill must never be written as a save state.
     bool serializeState(const StateSink& sink);
-    bool unserializeState(int8_t *data, size_t size);
+    // [undo]: a refused state leaves the running game as it was (loadStateOrUndo).
+    bool unserializeState(int8_t *data, size_t size, bool undo);
 
     // Netplay pair mode for the next session (netplay::setPairMode). False when on and the core cannot hash its pair.
     bool setNetplayPairMode(bool on);
