@@ -766,8 +766,10 @@ class AndroidScrapeTest {
     @Test fun androidPickOrReplaceOfTheBoxes() = runTest {
         val rig = Rig(this, kinds = boxKinds.copy(wheel = false))
         rig.files[pgo.fileName] = byteArrayOf(7)
-        rig.picks[pgo.gamePath] = setOf(ArtSlot.BOX_2D)                                      // deleted by the user: its box is had
-        assertEquals(emptySet(), rig.engine.androidWants(pgo, picks = setOf(ArtSlot.BOX_2D)))
+        // Its 2D box deleted by the user: a 3D one is still wanted, until ScreenScraper had none.
+        assertEquals(setOf(ArtSlot.BOX_3D), rig.engine.androidWants(pgo, picks = setOf(ArtSlot.BOX_2D)))
+        assertEquals(emptySet(), rig.engine.androidWants(pgo, none = setOf(ArtSlot.BOX_3D), picks = setOf(ArtSlot.BOX_2D)))
+        rig.picks[pgo.gamePath] = setOf(ArtSlot.BOX_2D, ArtSlot.BOX_3D)                      // both deleted: none wanted
         assertEquals(ItemStatus.SKIPPED, rig.run(listOf(pgo.copy(have = ArtHave(box = true, screenshot = true)))).items.single().status)
         assertTrue(rig.api.isEmpty())
         // A 3D box can be picked and deleted as a ROM's.

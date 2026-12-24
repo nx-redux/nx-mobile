@@ -889,6 +889,18 @@ class ArtworkControllerTest {
         assertEquals(0, rig.controller.missingCount(rig.host.games))
     }
 
+    // A 3D box can still be fetched for a game whose 2D one was deleted; a deleted 3D box is wanted by no fetch.
+    @Test fun a_deleted_2d_box_leaves_the_game_missing_a_box_a_deleted_3d_one_does_not() = runTest {
+        for ((slot, missing) in listOf(ArtSlot.BOX_2D to 1, ArtSlot.BOX_3D to 0)) {
+            val game = tetris.copy(have = Scrape.HAS_ART.copy(box = false))
+            val rig = Rig(this, listOf(game))
+            rig.infoKnown(game)
+            ArtOptionStore(rig.host).setPick(game.gamePath, slot, ArtOptionStore.CLEARED)
+            rig.controller.loadDetailsMemory(rig.host.games)
+            assertEquals(missing, rig.controller.missingCount(rig.host.games), "$slot")
+        }
+    }
+
     @Test fun fetch_by_console_reads_only_that_consoles_info_files() = runTest {
         val lacking = sonic.copy(have = Scrape.HAS_ART)
         val other = zelda.copy(have = Scrape.HAS_ART)

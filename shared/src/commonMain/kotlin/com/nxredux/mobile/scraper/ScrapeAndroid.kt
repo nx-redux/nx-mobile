@@ -28,9 +28,10 @@ internal fun ScrapeEngine.androidWants(
     val ex = extras()
     val ssOn = ss?.enabled == true
     val logos = sgdbSource?.let { it.enabled && ArtSlot.WHEEL in it.slots } == true
-    val boxPicked = ArtSlot.BOX_3D in picks || ArtSlot.BOX_2D in picks
+    // A 2D box the user deleted is a pick with no file: only a 3D one can be the box then.
+    val noneHad = ArtSlot.BOX_3D in none && (ArtSlot.BOX_2D in none || ArtSlot.BOX_2D in picks)
     return buildSet {
-        if (ssOn && !boxPicked && art.boxart == null && art.box2d == null && !(ArtSlot.BOX_3D in none && ArtSlot.BOX_2D in none)) add(ArtSlot.BOX_3D)
+        if (ssOn && ArtSlot.BOX_3D !in picks && art.boxart == null && art.box2d == null && !noneHad) add(ArtSlot.BOX_3D)
         if (ssOn && ex.box2d && ArtSlot.BOX_2D !in picks && art.box2d == null && ArtSlot.BOX_2D !in none) add(ArtSlot.BOX_2D)
         if ((ssOn || logos) && ex.wheel && ArtSlot.WHEEL !in picks && art.wheel == null && ArtSlot.WHEEL !in none) add(ArtSlot.WHEEL)
     }
@@ -188,11 +189,11 @@ internal suspend fun ScrapeEngine.scrapeAndroid(
     }
     // Under Replace every kind switched on, as for a ROM game (a picked one excepted).
     val lacks = if (replace) androidWants(ref, ArtRefs(), picks = picks) else androidLacksFrom(ref, none, picks, ::stored)
-    var needBox = ArtSlot.BOX_3D in lacks
-    var want2d = ArtSlot.BOX_2D in lacks
-    var wantWheel = ArtSlot.WHEEL in lacks
     // The 2D box picked: the 3D box beside it under Replace, as for a ROM game.
     var want3d = replace && ss != null && ArtSlot.BOX_2D in picks && ArtSlot.BOX_3D !in picks
+    var needBox = ArtSlot.BOX_3D in lacks && !want3d
+    var want2d = ArtSlot.BOX_2D in lacks
+    var wantWheel = ArtSlot.WHEEL in lacks
     val needShot = ArtSlot.SCREENSHOT !in picks && (replace || androidHave(ref)?.screenshot != true)
     val askSs = ss != null && (if (wide) unlisted(ss, ss.slots, listed).isNotEmpty() else needShot || needBox || want2d || want3d || wantWheel)
     if (!wide && !askSs && wantRide.isEmpty() && !(wantWheel && sg != null)) {
@@ -260,7 +261,7 @@ internal suspend fun ScrapeEngine.scrapeAndroid(
                 // As a ROM's box chain: the 3D box, else the 2D one (when the 2D box is not its own download).
                 // Under Replace a 2D box written as its box takes the place of the older 3D one, which is drawn first.
                 if (needBox && write(ArtSlot.BOX_3D, of(ArtSlot.BOX_3D), ss)) needBox = false
-                if (needBox && !want2d && write(ArtSlot.BOX_2D, of(ArtSlot.BOX_2D), ss)) { needBox = false; if (replace) removeStaleAndroid3d(store, ref) }
+                if (needBox && !want2d && ArtSlot.BOX_2D !in picks && write(ArtSlot.BOX_2D, of(ArtSlot.BOX_2D), ss)) { needBox = false; if (replace) removeStaleAndroid3d(store, ref) }
                 if (want3d && write(ArtSlot.BOX_3D, of(ArtSlot.BOX_3D), ss)) want3d = false
                 if (want2d && write(ArtSlot.BOX_2D, of(ArtSlot.BOX_2D), ss)) {
                     want2d = false
