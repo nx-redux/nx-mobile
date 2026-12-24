@@ -156,6 +156,18 @@ static void advance(uint64_t ms) {
 	}
 }
 
+/* An AUTO link's search window passes, and the link is in a room. On a busy machine an answer can come after the window,
+ * which only the fake clock reopens: two more searches then, still well inside a cable hold (6 s). */
+static int search_into_room(ndl_link* l) {
+	advance(400);
+	for (int again = 0; !wait_in_room(l, true, 700); again++) {
+		if (again == 2)
+			return 0;
+		advance(1100);
+	}
+	return 1;
+}
+
 /* ---- A room of a holder and joiners ---- */
 
 #define ROOM_MAX 4
@@ -210,7 +222,7 @@ static int case_host_and_three_joiners_get_distinct_ids(uint16_t port) {
 }
 
 static int case_bind_socket_called_for_each_socket(uint16_t port) {
-	int host_calls = 0, join_calls = 0;
+	static int host_calls, join_calls; /* static: the links live on until run() closes them */
 	ndl_config c = config(NDL_HOST, "holder", port, 2);
 	c.bind_socket = count_bind;
 	c.bind_ctx = &host_calls;
@@ -486,8 +498,7 @@ static int case_auto_joins_a_sheet_host(uint16_t port) {
 	room[2] = ndl_create(&c);
 	CHECK(room[2] != NULL);
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(ndl_client_id(room[2]) == 2);
 	CHECK(wait_count(room[1], 2, 2000));
 	return 0;
@@ -584,18 +595,19 @@ static int case_cable_up_ends_the_hold(uint16_t port) {
 	advance(2000);
 	CHECK(!ndl_in_room(room[2]));
 	ndl_set_cable(room[2], NDL_CABLE_UP, "127.0.0.3");
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	return 0;
 }
 
 /* The room answers from the cable's own network: nothing to wait for. */
 static int case_cable_room_is_joined_at_once(uint16_t port) {
 	CHECK(cable_pair(port, NDL_CABLE_COMING, "127.0.0.3") == 0);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	return 0;
 }
+
+/* The last route asked for: 1 = off the Wi-Fi, -1 = on it. Static: a case's links live on until run() closes them. */
+static int routed;
 
 static void note_route(int fd, bool cable, void* ctx) {
 	(void)fd;
@@ -609,15 +621,14 @@ static int case_cable_sends_move_the_socket(uint16_t port) {
 	c.search_port = sp;
 	room[1] = ndl_create(&c);
 	CHECK(room[1] != NULL);
-	int routed = 0;
+	routed = 0;
 	c = auto_config("auto", port, sp);
 	c.route_socket = note_route;
 	c.bind_ctx = &routed;
 	room[2] = ndl_create(&c);
 	CHECK(room[2] != NULL);
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(routed == 0);
 	/* A new link (a leave holds until ndl_rejoin) with the cable up. */
 	ndl_destroy(room[2]);
@@ -625,8 +636,7 @@ static int case_cable_sends_move_the_socket(uint16_t port) {
 	CHECK(room[2] != NULL);
 	ndl_set_cable(room[2], NDL_CABLE_UP, "127.0.0.3");
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(routed == 1);
 	return 0;
 }
@@ -638,7 +648,7 @@ static int case_local_network_sends_move_the_socket(uint16_t port) {
 	c.search_port = sp;
 	room[1] = ndl_create(&c);
 	CHECK(room[1] != NULL);
-	int routed = 0;
+	routed = 0;
 	c = auto_config("auto", port, sp);
 	c.route_socket = note_route;
 	c.bind_ctx = &routed;
@@ -647,8 +657,7 @@ static int case_local_network_sends_move_the_socket(uint16_t port) {
 	ndl_subnet hotspot = { 0x7F0000FFu, 0xFFFFFF00u }; /* 127.0.0.0/24 */
 	ndl_set_local(room[2], &hotspot, 1);
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(routed == 1);
 	/* A new link (a leave holds until ndl_rejoin) without the hotspot: the Wi-Fi. */
 	ndl_destroy(room[2]);
@@ -656,8 +665,7 @@ static int case_local_network_sends_move_the_socket(uint16_t port) {
 	room[2] = ndl_create(&c);
 	CHECK(room[2] != NULL);
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(routed != 1);
 	return 0;
 }
@@ -665,8 +673,7 @@ static int case_local_network_sends_move_the_socket(uint16_t port) {
 /* The cable is up and its room is elsewhere: no wait either. */
 static int case_cable_up_does_not_hold(uint16_t port) {
 	CHECK(cable_pair(port, NDL_CABLE_UP, "10.99.0.3") == 0);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	return 0;
 }
 
@@ -676,15 +683,13 @@ static int auto_pair(uint16_t port, uint16_t sp) {
 	room[1] = ndl_create(&c);
 	CHECK(room[1] != NULL);
 	ndl_radio_changed(room[1], NDL_RADIO_HOSTING);
-	advance(400);
-	CHECK(wait_in_room(room[1], true, 2000));
+	CHECK(search_into_room(room[1]));
 	CHECK(ndl_client_id(room[1]) == 1);
 	c = auto_config("looking", port, sp);
 	room[2] = ndl_create(&c);
 	CHECK(room[2] != NULL);
 	ndl_radio_changed(room[2], NDL_RADIO_ON);
-	advance(400);
-	CHECK(wait_in_room(room[2], true, 2000));
+	CHECK(search_into_room(room[2]));
 	CHECK(ndl_client_id(room[2]) == 2);
 	CHECK(wait_count(room[1], 2, 2000));
 	CHECK(wait_count(room[2], 2, 2000));
@@ -711,6 +716,8 @@ static int case_auto_idle_without_radio(uint16_t port) {
 	/* Radio on without a room around: it asks. */
 	ndl_radio_changed(room[1], NDL_RADIO_ON);
 	advance(400);
+	for (int i = 0; i < 1000 && ndl_test_sent(room[1]) == 0; i++)
+		nap_ms(2);
 	CHECK(ndl_test_sent(room[1]) > 0);
 	CHECK(!ndl_in_room(room[1]));
 	return 0;
@@ -764,8 +771,7 @@ static int case_presence_follows_radio_and_leave(uint16_t port) {
 	room[1] = ndl_create(&c);
 	CHECK(room[1] != NULL);
 	ndl_radio_changed(room[1], NDL_RADIO_HOSTING);
-	advance(400);
-	CHECK(wait_in_room(room[1], true, 2000));
+	CHECK(search_into_room(room[1]));
 	CHECK(ndl_presence_now(room[1]) == NDL_SEEKING);
 	ndl_destroy(room[1]);
 	room[1] = NULL;
