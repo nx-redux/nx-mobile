@@ -65,8 +65,8 @@ private fun connectionLabel(link: NetplayLink?): String = when (link) {
 
 /**
  * The Netplay side panel sliding in from the right edge ([SlidePanel]). Kept mounted while closed so [SlidePanel]
- * animates both in and out. [scrollSteps]: the host's UP and DOWN for a page that is a text (the Join anyway question,
- * an error), which then says Scroll beside its buttons while the text is longer than the panel, as a dialog does.
+ * animates both in and out. [scrollSteps]: the host's UP and DOWN for a page of text (the host's wait, the Join anyway
+ * question, an error), which then says Scroll beside its buttons while the text is longer than the panel, as a dialog does.
  */
 @Composable
 fun NetplaySheet(
@@ -157,24 +157,26 @@ private fun ColumnScope.NetplayDrawerBody(
                 }
             }
             is NetplayPage.Hosting -> {
+                val scroll = rememberStepScroll(steps = scrollSteps)
                 Column(
                     Modifier.weight(1f).fillMaxWidth().then(contentInset),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Room for a long device name over two lines: the address ends the text, so a cut would take it.
-                    Text(
-                        page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                        fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
+                    // A short panel or a large font: these scroll, the wait under them always whole.
+                    Column(Modifier.weight(1f, fill = false).nxStepScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Room for a long device name over two lines: the address ends the text, so a cut would take it.
+                        Text(
+                            page.address, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold,
+                            fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(page.medium, color = colors.listText, fontFamily = font, fontSize = nxDialogBody(), textAlign = TextAlign.Center)
+                    }
                     Spacer(Modifier.height(12.dp))
                     // The page is a wait from end to end (for a player, then for the saves), whatever the status says.
                     CentredNote(page.status, place = NxNotePlace.PANEL, wait = true)
                 }
-                NxPillButton("Cancel", NxPillWeight.SECOND, Modifier.padding(horizontal = 4.dp).fillMaxWidth(), padRing = false) {
-                    onButton(NxButton.B)
-                }
+                TextPageButtons("Cancel", NxPillWeight.SECOND, scroll, scrollSteps) { onButton(NxButton.B) }
             }
             is NetplayPage.Hosts -> {
                 if (page.hosts.isEmpty()) {
@@ -215,14 +217,19 @@ private fun ColumnScope.NetplayDrawerBody(
                 Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxStepScroll(scroll).padding(top = 14.dp)) {
                     Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
                 }
-                // OK alone as it always is; the Scroll word beside it only while the text scrolls.
-                Row(Modifier.padding(horizontal = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    NxPillButton("OK", NxPillWeight.MAIN, Modifier.weight(1f), padRing = false) { onButton(NxButton.A) }
-                    sheetScrollWord(scroll, scrollSteps).forEach {
-                        NxPillButton(it, NxPillWeight.SECOND, Modifier.weight(1f), padRing = false) { scroll.onScrollHint() }
-                    }
-                }
+                TextPageButtons("OK", NxPillWeight.MAIN, scroll, scrollSteps) { onButton(NxButton.A) }
             }
+        }
+    }
+}
+
+/** A text page's one button; the Scroll word beside it only while the text scrolls ([sheetScrollWord]). */
+@Composable
+private fun TextPageButtons(label: String, weight: NxPillWeight, scroll: StepScroll, steps: Flow<Int>?, onTap: () -> Unit) {
+    Row(Modifier.padding(horizontal = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        NxPillButton(label, weight, Modifier.weight(1f), padRing = false, onClick = onTap)
+        sheetScrollWord(scroll, steps).forEach {
+            NxPillButton(it, NxPillWeight.SECOND, Modifier.weight(1f), padRing = false) { scroll.onScrollHint() }
         }
     }
 }
