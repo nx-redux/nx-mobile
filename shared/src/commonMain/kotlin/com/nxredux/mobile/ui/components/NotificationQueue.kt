@@ -1,7 +1,12 @@
 package com.nxredux.mobile.ui.components
 
-/** [action]: a button's word on it (the layout tip's "Don't show again"), its tap reported by id; null for none. */
-data class NxToast(val id: Long, val text: String, val badgePath: String?, val until: Long, val action: String? = null)
+/**
+ * [action]: a button's word on it (the layout tip's "Don't show again"), its tap reported by id; null for none.
+ * [overMenu]: it answers what the player just did, so an open menu shows it too ("Saved to slot 1").
+ */
+data class NxToast(
+    val id: Long, val text: String, val badgePath: String?, val until: Long, val action: String? = null, val overMenu: Boolean = false,
+)
 data class NxProgressPill(val title: String, val value: String, val badgePath: String?, val until: Long)
 
 /** The in-game notification model (nx-redux `notification.c`): up to [max] stacked toasts and one progress pill. Pure; the host ticks it. */
@@ -11,10 +16,10 @@ class NotificationQueue(val max: Int = 4) {
     private var nextId = 1L
 
     /** Adds a toast shown until `now + durationMs`; the oldest drop past [max]. A non-positive duration shows nothing and returns -1. */
-    fun push(text: String, badgePath: String?, durationMs: Long, now: Long, action: String? = null): Long {
+    fun push(text: String, badgePath: String?, durationMs: Long, now: Long, action: String? = null, overMenu: Boolean = false): Long {
         if (durationMs <= 0) return -1
         val id = nextId++
-        toasts = (toasts + NxToast(id, text, badgePath, now + durationMs, action)).takeLast(max)
+        toasts = (toasts + NxToast(id, text, badgePath, now + durationMs, action, overMenu)).takeLast(max)
         return id
     }
 

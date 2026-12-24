@@ -199,7 +199,7 @@ private fun ColumnScope.NetplayDrawerBody(
                 Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxStepScroll(scroll).padding(top = 14.dp)) {
                     Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
                 }
-                NxModalActionRow(listOf("Join", "Back") + sheetScrollWord(scroll, scrollSteps), focus = -1) {
+                NxModalActionRow(listOf("Join", "Back") + sheetScrollWord(scroll, scrollSteps), focus = -1, spare = 2) {
                     when (it) { 0 -> onButton(NxButton.A); 1 -> onButton(NxButton.B); else -> scroll.onScrollHint() }
                 }
             }

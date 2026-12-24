@@ -78,7 +78,8 @@ private val HandleHit = 28.dp   // a touch this near the handle resizes rather t
 
 /**
  * The skin layout editor over the whole window [state] was made for: the [backdrop] (the paused game's frame) fitted
- * into the main screen, or into the window when [bare] (the game runs full-screen there), else black; the skin from
+ * into the main screen, or into the window when [bare] (the game runs full-screen there), or at [backdropAt] (window px)
+ * where the game's own place is known; else black; the skin from
  * [picture] / [parts] as [state] places it (only its buttons when [bare], at full opacity so each is easy to make out); the
  * no-go zone tinted; the selected group outlined with its resize handle. A tap selects a group, a drag moves it, a drag
  * from the handle resizes it. The toolbar saves ([onSave] gets the state), resets the group or all, or cancels
@@ -87,7 +88,7 @@ private val HandleHit = 28.dp   // a touch this near the handle resizes rather t
 @Composable
 fun SkinLayoutEditor(
     state: SkinEditorState, picture: ImageBitmap, parts: ImageBitmap?, bare: Boolean, backdrop: ImageBitmap?, title: String,
-    onSave: (SkinEditorState) -> Unit, onClose: () -> Unit,
+    onSave: (SkinEditorState) -> Unit, onClose: () -> Unit, backdropAt: PxRect? = null,
 ) {
     val colors = LocalNxColors.current
     val placed = state.placed()
@@ -100,7 +101,7 @@ fun SkinLayoutEditor(
         if (backdrop != null) {
             val into = if (bare || main == null) window else main
             Canvas(Modifier.fillMaxSize()) {
-                val r = fitted(backdrop.width.toFloat(), backdrop.height.toFloat(), into)
+                val r = backdropAt ?: fitted(backdrop.width.toFloat(), backdrop.height.toFloat(), into)
                 drawImage(
                     backdrop, srcSize = IntSize(backdrop.width, backdrop.height),
                     dstOffset = IntOffset(r.x.roundToInt(), r.y.roundToInt()), dstSize = IntSize(r.width.roundToInt(), r.height.roundToInt()),

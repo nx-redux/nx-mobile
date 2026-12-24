@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -158,7 +159,8 @@ private fun LayoutPanel(
     // detectTapGestures avoids a full-screen ripple; the inner gesture absorbs panel taps.
     BoxWithConstraints(Modifier.fillMaxSize().overlayScrim(LocalNxColors.current.scrimModal, enter).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
         val endPad = nxPageInset().end - TOP_ICON_INSET
-        val panelWidth = PANEL_WIDTH.coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL))
+        // Wider with a larger system font, or "Orientation" is cut beside its value.
+        val panelWidth = (PANEL_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)).coerceAtMost((maxWidth - MENU_SIDE_MARGIN * 2).coerceAtLeast(CELL))
         val underIcons = panelWidth + endPad + MENU_SIDE_MARGIN <= maxWidth
         Column(
             Modifier.align(if (underIcons) Alignment.TopEnd else Alignment.TopCenter)

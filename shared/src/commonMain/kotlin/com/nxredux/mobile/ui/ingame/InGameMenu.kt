@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -141,6 +142,10 @@ fun InGameMenu(
     opaque: Boolean = false,
     onOption: (OptionEvent) -> Unit = {},
 ) {
+    // Each open page's list position, kept while the page is on the stack: a page left for a value's strip or a page of
+    // its own comes back drawn at its row, not at its top for a frame.
+    val lists = remember { mutableMapOf<PageKind, LazyListState>() }
+    SideEffect { lists.keys.retainAll(state.stack.mapTo(HashSet()) { it.kind }) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val window = LocalWindowSize.current.takeIf { it != DpSize.Zero } ?: DpSize(maxWidth, maxHeight)
         // The lists' row rule: the root rows' text is the Tools lists' label size; in portrait no bigger than the same
@@ -159,9 +164,10 @@ fun InGameMenu(
             // Portrait: the Options page beside the root only while its words fit there ([rememberOptionsBeside]).
             val optionsBeside = split || rememberOptionsBeside(under, maxWidth)
             val panes = menuPanes(under, split, optionsBeside)
-            val splitUi = panes?.let { SplitUi(it, wide = split, onParentTap, onPreviewTap) }
+            val listOf = { kind: PageKind -> lists.getOrPut(kind) { LazyListState() } }
+            val splitUi = panes?.let { SplitUi(it, wide = split, onParentTap, onPreviewTap, listOf) }
             val panelUi = panel?.let { PanelUi(it, onPanelEvent) }
-            InGameMenuContent(under, slots, rowHeight, onSelect, onActivate, onDismiss, onChange, onPress, onInfoTruncated, splitUi, panelUi, panelBeside, opaque, onOption)
+            InGameMenuContent(under, slots, rowHeight, onSelect, onActivate, onDismiss, onChange, onPress, onInfoTruncated, splitUi, panelUi, panelBeside, opaque, onOption, listOf)
         }
         if (dialog != null) {
             // No key hints: Quit's opens on a tap only (a pad's A / X quit on the row itself); Reset's, from a binding too,
@@ -186,9 +192,12 @@ internal fun menuDialog(state: MenuState): MenuDialog =
 
 /**
  * The two panes to draw ([menuPanes]): [wide] as Settings' two panes ([SplitBody]), else in the root's columns
- * ([RootBody]); the taps on a row of the dimmed parent and of the root's preview.
+ * ([RootBody]); the taps on a row of the dimmed parent and of the root's preview; an open page's list position ([listOf]).
  */
-private class SplitUi(val panes: MenuPanes, val wide: Boolean, val onParentTap: (PageKind, Int) -> Unit, val onPreviewTap: (Int) -> Unit)
+private class SplitUi(
+    val panes: MenuPanes, val wide: Boolean, val onParentTap: (PageKind, Int) -> Unit, val onPreviewTap: (Int) -> Unit,
+    val listOf: (PageKind) -> LazyListState,
+)
 
 /** The root's game panel ([GamePanel]): what it draws and its taps. */
 private class PanelUi(val state: GamePanelState, val onEvent: (GamePanelEvent) -> Unit)
@@ -307,6 +316,7 @@ private fun InGameMenuContent(
     panelBeside: Boolean,
     opaque: Boolean,
     onOption: (OptionEvent) -> Unit,
+    listOf: (PageKind) -> LazyListState,
 ) {
     val page = state.page
     // Without the panel beside the root (netplay) the header stays; the root's right side is left empty.
@@ -356,7 +366,7 @@ private fun InGameMenuContent(
                 PageKind.Message -> messageScroll?.let { MessageBody(page, it, onDismiss, Modifier.weight(1f)) }
                 // Keyed by page so each page gets its own scroll position; whole width, so its name shows in the title row.
                 else -> key(page.kind) {
-                    OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, Modifier.weight(1f))
+                    OptionsBody(page, rowHeight, onSelect, onActivate, onOption, onInfoTruncated, Modifier.weight(1f), listOf(page.kind))
                 }
             }
         }
@@ -425,7 +435,7 @@ private fun RootBody(
         val list: @Composable (Modifier) -> Unit = { m ->
             Box(m, contentAlignment = Alignment.TopStart) {
                 val l = leftPane(state, split, onSelect, onActivate, onChange)
-                RootList(panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, l.focused, l.opened)
+                RootList(panes.left, rowHeight, split.listOf(panes.left.kind), l.onSelect, l.onActivate, l.onChange, l.focused, l.opened)
             }
         }
         if (below) {
@@ -540,7 +550,7 @@ private fun MenuRightPane(
         // The Menu tab's panel body would be its shortcut grid, which the menu's own panel never has (its words stand in for it).
         MenuPaneContent.Panel -> Spacer(modifier)
         is MenuPaneContent.Page -> key(content.page.kind) {
-            if (!panes.focusLeft) RowsBody(content.page, rowHeight, onSelect, onActivate, modifier, focused = true)
+            if (!panes.focusLeft) RowsBody(content.page, rowHeight, onSelect, onActivate, modifier, focused = true, listState = split.listOf(content.page.kind))
             else RowsBody(content.page.copy(selected = -1), rowHeight, split.onPreviewTap, split.onPreviewTap, modifier)
         }
     }
@@ -576,7 +586,10 @@ internal fun rootListTopPad(rowHeight: Dp): Dp = (menuTabWordCentre() - rowHeigh
  * sideways swipe on the list steps the slot and moves the slot card, as one on the card does ([slotSwipe]).
  */
 @Composable
-private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit, focused: Boolean = true, opened: Boolean = false) {
+private fun RootList(
+    page: MenuPage, pageRowHeight: Dp, listState: LazyListState, onSelect: (Int) -> Unit, onActivate: (Int) -> Unit, onChange: (Int) -> Unit,
+    focused: Boolean = true, opened: Boolean = false,
+) {
     val onSlot = page.rows.getOrNull(page.selected) is MenuRow.Slot
     val rowHeight = menuWordPitch(pageRowHeight)
     // A static local: a new lambda every composition would recompose everything under it.
@@ -594,6 +607,7 @@ private fun RootList(page: MenuPage, pageRowHeight: Dp, onSelect: (Int) -> Unit,
             // Level with the panel's tab row: its first pill centred on the tab words.
             modifier = Modifier.padding(top = wordListTopPad(rowHeight)),
             gestures = if (onSlot) Modifier.slotSwipe(onChange) else Modifier,
+            listState = listState,
         )
     }
 }
@@ -614,8 +628,8 @@ private fun MenuWordList(
     focused: Boolean,
     modifier: Modifier = Modifier,
     gestures: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    val listState = rememberLazyListState()
     NxList(
         rows = rows, selectedIndex = selected, onSelect = onSelect, onOpen = onActivate,
         modifier = modifier.fillMaxWidth().height(wordListHeight(rowHeight, shown, LocalDensity.current)).then(gestures),
@@ -689,7 +703,7 @@ private fun SplitBody(
                 Box(
                     Modifier.fillMaxSize().padding(start = nxListInset() - MenuPillPadding, end = 12.dp, bottom = 8.dp),
                     contentAlignment = Alignment.TopStart,
-                ) { RootList(split.panes.left, rowHeight, l.onSelect, l.onActivate, l.onChange, l.focused, l.opened) }
+                ) { RootList(split.panes.left, rowHeight, split.listOf(split.panes.left.kind), l.onSelect, l.onActivate, l.onChange, l.focused, l.opened) }
             },
             right = {
                 MenuRightPane(
@@ -719,6 +733,7 @@ private fun RowsBody(
     onActivate: (Int) -> Unit,
     modifier: Modifier,
     focused: Boolean = false,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val itemHeight = menuWordPitch(rowHeight)
     Box(
@@ -731,7 +746,7 @@ private fun RowsBody(
             // All its rows, as the root list beside it: the pane clips the box, so a row past its foot peeks under the
             // fade (a box of whole rows only would end on a row's edge, the rest hidden with nothing to show it).
             shown = page.rows.size,
-            onSelect = onSelect, onActivate = onActivate, focused = focused,
+            onSelect = onSelect, onActivate = onActivate, focused = focused, listState = listState,
         )
     }
 }
@@ -1022,6 +1037,12 @@ private val SlotCardPadSide = 8.dp
 private val SlotCardPadTop = 3.dp
 private val SlotCardPadBottom = 5.dp
 private val SlotDotsStrip = 18.dp   // the dot pager's row: 6 above the 9 dp selected dot, 3 below
+private val SlotDot = 7.dp
+private val SlotDotLit = 9.dp
+private val SlotDotGap = 6.dp
+
+/** The dot pager's width at full size for [count] slots. */
+private fun slotDotsWidth(count: Int): Dp = SlotDotLit + (SlotDot + SlotDotGap) * (count - 1).coerceAtLeast(0)
 
 /**
  * Screenshot preview of the chosen slot + a dot pager + the slot's label/timestamp. A sideways swipe steps the slot
@@ -1057,6 +1078,8 @@ private fun SlotPreview(
             photoH = (maxHeight - chromeHeight).coerceAtLeast(0.dp)
             photoW = photoH * aspect
         }
+        // In a small window the card is narrower than its dots and its empty word: both shrink with it.
+        val shrink = (photoW / slotDotsWidth(slotCount)).coerceIn(0f, 1f)
         Column(
             // The gestures before the layer: the finger is read where the card rests, not on the card it is moving.
             Modifier.width(photoW + SlotCardPadSide * 2).slotSwipe(onChange).pointerInput(Unit) { detectTapGestures { tap() } }
@@ -1092,7 +1115,9 @@ private fun SlotPreview(
                         color = LocalNxColors.current.main,
                         fontFamily = LocalNxFont.current,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = NxTextSizes.artPlaceholder,
+                        fontSize = NxTextSizes.artPlaceholder * shrink,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -1102,9 +1127,9 @@ private fun SlotPreview(
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     repeat(slotCount) { i ->
-                        if (i > 0) Spacer(Modifier.width(6.dp))
+                        if (i > 0) Spacer(Modifier.width(SlotDotGap * shrink))
                         Box(
-                            Modifier.size(if (i == slotIndex) 9.dp else 7.dp)
+                            Modifier.size((if (i == slotIndex) SlotDotLit else SlotDot) * shrink)
                                 .clip(CircleShape)
                                 .background(if (i == slotIndex) LocalNxColors.current.slotDotLit else LocalNxColors.current.slotDot),
                         )

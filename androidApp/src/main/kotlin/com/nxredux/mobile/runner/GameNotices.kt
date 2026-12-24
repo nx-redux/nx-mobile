@@ -50,6 +50,8 @@ import kotlinx.coroutines.launch
 internal interface GameNoticesHost : GameScreenHost {
     val gameCoreId: String
     val menuOpen: Boolean
+    /** Adjust buttons covers the game and its menu. */
+    val adjustingButtons: Boolean
     val settings: AndroidAppSettings
     val speed: SpeedController
 }
@@ -70,6 +72,8 @@ internal class GameNotices(
     private val activity get() = host.activity
     val notifications = NotificationQueue()
     private val notificationState = mutableStateOf(Pair<List<NxToast>, NxProgressPill?>(emptyList(), null))
+    /** The notices the open menu draws itself: this overlay is under it. Compose state. */
+    val overMenu: List<NxToast> get() = notificationState.value.first.filter { it.overMenu }
     var notificationsView: ComposeView? = null
         private set
     private var tickJob: Job? = null
@@ -109,7 +113,8 @@ internal class GameNotices(
                 val config = LocalConfiguration.current
                 // the Accent setting, as the in-game menu has it: a toast's primary button is drawn in it
                 NxTheme(remember { nxColorsFor(host.settings.accent, host.settings.secondaryAccent) }) {
-                    val (toasts, pill) = notificationState.value
+                    val (queued, pill) = notificationState.value
+                    val toasts = if (host.menuOpen) queued.filterNot { it.overMenu } else queued   // the menu is see-through: not twice
                     // The overlay starts at the screen top (under a portrait cutout). In portrait with the pad band shown
                     // it ends above the band, not at the bottom edge, so the bottom is not inset; otherwise (landscape, or
                     // the band dropped for a controller) it reaches the bottom edge and every side is inset.
@@ -168,12 +173,12 @@ internal class GameNotices(
     }
 
     /**
-     * Shows [msg] briefly: the in-game notice over the game, or Android's toast where that would not be seen
+     * Shows [msg] briefly: the in-game notice over the game or its open menu, or Android's toast where that would not be seen
      * ([noticeInGame]). Returns Android's toast, for a caller to take down early; null for the in-game notice.
      */
     fun toast(msg: String): android.widget.Toast? {
-        if (noticeInGame(overlayUp = notificationsView != null, shown = host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), menuOpen = host.menuOpen, leaving = host.quitting || activity.isFinishing)) {
-            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime())
+        if (noticeInGame(overlayUp = notificationsView != null, shown = host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !host.adjustingButtons, leaving = host.quitting || activity.isFinishing)) {
+            notifications.push(msg, null, GAME_NOTICE_MS, SystemClock.elapsedRealtime(), overMenu = true)
             publishNotifications()
             return null
         }

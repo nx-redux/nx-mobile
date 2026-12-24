@@ -30,12 +30,12 @@ class ToolAppsGridTest {
         assertEquals(122f, toolAppsScrollDelta(6, 2, -30f, 100f, 10f, 400f, below = 12f))          // below: its bottom to 388
     }
 
-    // The drawer: Y Icons and X Show hidden (Hide hidden while on) lead its hints.
+    // The drawer: Y Icons and X Show hidden (Hide hidden while on) after Options, which a narrow bar keeps longest.
     @Test fun drawerHintsOfferIconsAndHidden() {
         val off = toolAppsHints(showHidden = false)
-        assertEquals(listOf("Icons", "Show hidden", "Options", "Back", "Open"), off.map { it.label })
-        assertEquals(listOf(NxButton.Y, NxButton.X, NxButton.MENU, NxButton.B, NxButton.A), off.map { it.button })
-        assertEquals("Hide hidden", toolAppsHints(showHidden = true)[1].label)
+        assertEquals(listOf("Options", "Icons", "Show hidden", "Back", "Open"), off.map { it.label })
+        assertEquals(listOf(NxButton.MENU, NxButton.Y, NxButton.X, NxButton.B, NxButton.A), off.map { it.button })
+        assertEquals("Hide hidden", toolAppsHints(showHidden = true)[2].label)
     }
 
     // Only a hidden app fades; one in Tools draws whole.

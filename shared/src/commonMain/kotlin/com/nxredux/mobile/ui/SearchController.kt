@@ -45,10 +45,14 @@ internal class SearchController(
     fun showSearch(query: String) {
         val q = query.trim()
         if (q.isEmpty() || !_screen.value.isMainMenu) return
-        lastSearch = q
         host.rememberMenuSelection()
         host.intendNav(NavMotion.FORWARD)
-        host.showList(ListSource.Search(q), GameSearch.search(searchCorpus(), q))
+        showResults(q)
+    }
+
+    private fun showResults(query: String) {
+        lastSearch = query
+        host.showList(ListSource.Search(query), GameSearch.search(searchCorpus(), query))
     }
 
     /**
@@ -98,13 +102,15 @@ internal class SearchController(
     fun openListSearch() {
         val s = _screen.value as? Screen.Games ?: return
         if (s.menu != null || s.search != null || s.layoutMenu != null || !s.source.searchable) return
-        _screen.value = s.copy(search = (s.source as? ListSource.Filtered)?.query.orEmpty())
+        _screen.value = s.copy(search = (s.source as? ListSource.Filtered)?.query ?: (s.source as? ListSource.Search)?.query.orEmpty())
     }
 
     /** The list's search prompt has the buttons: A searches (blank: stays open), B and START close it; the rest are the field's. */
     fun onListSearchButton(s: Screen.Games, draft: String, button: NxButton) {
         when (button) {
-            NxButton.A -> if (draft.isNotBlank()) showListSearch(s, draft.trim())
+            NxButton.A -> if (draft.isNotBlank()) {
+                if (s.source is ListSource.Search) showResults(draft.trim()) else showListSearch(s, draft.trim())
+            }
             NxButton.B, NxButton.START -> _screen.value = s.copy(search = null)
             else -> Unit
         }

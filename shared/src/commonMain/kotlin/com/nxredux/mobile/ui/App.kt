@@ -1159,8 +1159,8 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),
         )
     }
-    // The Games tab's is START's global search (the main menu's prompt); any other list's is its own search.
-    s.search?.let { NxTextPrompt(if (s.isTab) "Search" else "Search ${s.source.base.title}", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
+    // The Games tab's is START's global search (the main menu's prompt), and so is its results'; any other list's is its own search.
+    s.search?.let { NxTextPrompt(if (s.isTab || s.source is ListSource.Search) "Search" else "Search ${s.source.base.title}", it, state::searchDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) }) }
     MenuOverlay(state, s.menu.takeIf { state.screen.value === s })
 }
 

@@ -245,6 +245,7 @@ internal fun UnitGridViewport(
     clipTop: Float = homeGridClipTop(u),
     clipHeight: Float = g.viewBottom,
     topFadeTop: Float = homeTopFadeTop(u),
+    solidTop: Boolean = false,
     bottomFade: @Composable (more: Boolean) -> Unit = { HomeBottomFade(g.viewBottom, fade = it) },
     content: @Composable (scrollDp: () -> Float) -> Unit,
 ) {
@@ -283,7 +284,7 @@ internal fun UnitGridViewport(
     }
     val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
     val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop, top = topFadeTop)
+    if (scrolled) HomeTopFade(g.viewTop, top = topFadeTop, solid = solidTop)
     bottomFade(more)
 }
 

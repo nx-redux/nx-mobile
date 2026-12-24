@@ -160,11 +160,11 @@ internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = tru
  * The top block's band once the grid scrolls: from [top] (the top row's foot, where its own ground ends; above the
  * body's top where the row is shorter than the body's room) the rows' ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, to [viewTop], then
  * the 20 dp fade from it to clear. Under a top row it starts on the pixel the row's ground reports as its foot, so the
- * two neither leave a seam nor overlap.
+ * two neither leave a seam nor overlap. [solid]: a tablet's details stand on it, so no picture shows through.
  */
 @Composable
-internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f) {
-    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
+internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f, solid: Boolean = false) {
+    val row = LocalNxColors.current.background.copy(alpha = if (solid) 1f else rowGroundAlpha())   // role: the top and bottom rows' ground
     val edges = LocalRowEdges.current
     var bodyTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier.fillMaxWidth().onGloballyPositioned { bodyTop = it.positionInWindow().y }) {

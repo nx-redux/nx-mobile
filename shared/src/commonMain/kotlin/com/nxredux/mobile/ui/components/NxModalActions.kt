@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,10 +51,11 @@ internal fun nxPadRings(): Boolean = LocalFooterMode.current == FooterMode.HINTS
 /**
  * A modal's actions side by side on its panel, under the card: the first is the main one, the rest beside it. [focus]:
  * the one the pad is on (none: -1). They are one width; when that would cut a word, each is as wide as
- * its word asks and the longest takes the rest.
+ * its word asks and the longest takes the rest. When even that would, [spare] (none: -1) is left out, its work shown
+ * another way; a narrow screen still too small for the rest has them under each other.
  */
 @Composable
-internal fun NxModalActionRow(labels: List<String>, focus: Int, onPress: (Int) -> Unit) {
+internal fun NxModalActionRow(labels: List<String>, focus: Int, spare: Int = -1, onPress: (Int) -> Unit) {
     val rings = nxPadRings()
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.button)
@@ -63,16 +66,18 @@ internal fun NxModalActionRow(labels: List<String>, focus: Int, onPress: (Int) -
         labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp() } + around }
     }
     BoxWithConstraints(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)) {
-        val even = (maxWidth - ActionGap * (labels.size - 1)) / labels.size
-        val fits = needs.all { it <= even }
-        val longest = needs.indexOf(needs.maxOrNull())
-        Row(horizontalArrangement = Arrangement.spacedBy(ActionGap)) {
-            labels.forEachIndexed { i, label ->
-                NxPillButton(
-                    label, if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, if (fits || i == longest) Modifier.weight(1f) else Modifier,
-                    padRing = rings && i == focus,
-                ) { onPress(i) }
-            }
+        fun oneRow(of: List<Int>) = of.fold(ActionGap * (of.size - 1)) { sum, i -> sum + needs[i] } <= maxWidth
+        val shown = labels.indices.toList().let { all -> if (oneRow(all)) all else all - spare }
+        val even = (maxWidth - ActionGap * (shown.size - 1)) / shown.size
+        val fits = shown.all { needs[it] <= even }
+        val longest = shown.maxByOrNull { needs[it] }
+        val button: @Composable (Int, Modifier) -> Unit = { i, width ->
+            NxPillButton(labels[i], if (i == 0) NxPillWeight.MAIN else NxPillWeight.SECOND, width, padRing = rings && i == focus) { onPress(i) }
+        }
+        if (oneRow(shown)) Row(horizontalArrangement = Arrangement.spacedBy(ActionGap)) {
+            shown.forEach { button(it, if (fits || it == longest) Modifier.weight(1f) else Modifier) }
+        } else Column(verticalArrangement = Arrangement.spacedBy(ActionGap)) {
+            shown.forEach { button(it, Modifier.fillMaxWidth()) }
         }
     }
 }

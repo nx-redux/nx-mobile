@@ -96,6 +96,7 @@ internal fun HomeGridScreen(
             clipTop = if (tv) 0f else homeGridClipTop(u),
             clipHeight = if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h,
             topFadeTop = if (tv) 0f else homeTopFadeTop(u),
+            solidTop = tv,
             bottomFade = { more ->
                 if (tv) HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
                 else HomeBottomBand(u, hasTools = ctx.hasTools, fade = more)

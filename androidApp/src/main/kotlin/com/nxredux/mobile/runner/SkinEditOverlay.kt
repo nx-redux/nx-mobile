@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.options.PxRect
 import android.graphics.Bitmap
 import android.view.View
 import android.widget.FrameLayout
@@ -46,11 +47,13 @@ internal class SkinEditOverlay(
     fun adjustButtons() {
         if (!host.menuOpen || host.quitting || skinEditView != null) return
         val edit = padLayout.skinEdit() ?: run { host.toast("No button layout fits this screen"); return }
-        saves.captureThumbnail(fullSize = true) { frame -> showSkinEdit(edit, frame) }
+        val picture = { saves.captureThumbnail(fullSize = true) { frame -> showSkinEdit(edit, frame) } }
+        // Bare buttons lie over the game as it stands, both screens of a DS / 3DS game: the display's own picture, in its place.
+        if (edit.bare) saves.captureDisplay { frame, at -> if (frame != null) showSkinEdit(edit, frame, at) else picture() } else picture()
     }
 
-    /** The editor for [edit], [frame] behind it (black without one); only over the open menu (it closes with it). */
-    private fun showSkinEdit(edit: PadLayoutController.SkinEdit, frame: Bitmap?) {
+    /** The editor for [edit], [frame] behind it (black without one), at [frameAt] when it is a whole display's; only over the open menu (it closes with it). */
+    private fun showSkinEdit(edit: PadLayoutController.SkinEdit, frame: Bitmap?, frameAt: PxRect? = null) {
         if (!host.menuOpen || host.quitting || skinEditView != null) { frame?.recycle(); return }
         val root = activity.findViewById<FrameLayout>(R.id.root)
         // the layout drawn now: the bare buttons are the overlay's, edited apart from the skin's
@@ -78,6 +81,7 @@ internal class SkinEditOverlay(
                                 host.relayoutPad()
                             },
                             onClose = ::closeSkinEdit,
+                            backdropAt = frameAt,
                         )
                     }
                 }

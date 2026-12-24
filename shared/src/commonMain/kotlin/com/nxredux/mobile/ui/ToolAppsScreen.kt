@@ -79,10 +79,10 @@ internal const val TOOL_APPS_ICON_SHARE = 0.6f   // an app icon's side, of its t
 internal const val TOOL_APPS_ICON_MAX = 64f      // dp
 internal const val TOOL_APPS_HIDDEN_ALPHA = 0.25f // a hidden app in the drawer: fainter, so it reads as gone
 
-/** The grid's hints: the drawer leads with Y (icon style) and X (hidden apps, [showHidden] in view). */
+/** The grid's hints: MENU Options, the drawer's Y (icon style) and X (hidden apps, [showHidden] in view), the first kept longest. */
 internal fun toolAppsHints(showHidden: Boolean): List<Hint> = listOf(
-    Hint(NxButton.Y, "Icons"), Hint(NxButton.X, if (showHidden) "Hide hidden" else "Show hidden"),
-    Hint(NxButton.MENU, "Options"), Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"),
+    Hint(NxButton.MENU, "Options"), Hint(NxButton.Y, "Icons"), Hint(NxButton.X, if (showHidden) "Hide hidden" else "Show hidden"),
+    Hint(NxButton.B, "Back"), Hint(NxButton.A, "Open"),
 )
 
 /** An empty grid's note: a drawer whose apps are all hidden ([hasHidden]) offers X to show them. */

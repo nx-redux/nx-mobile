@@ -230,5 +230,6 @@ private val TIGHT_ROOM = 200.dp
 private fun NxModalFooter(footer: ModalFooter, onButton: (NxButton) -> Unit, focus: Int) {
     val words = footerWords(footer)
     if (words.isEmpty()) return
-    NxModalActionRow(words.map { it.label }, focus) { onButton(words[it].button) }
+    // Scroll is the spare one: the card's fade shows there is more, and the pad and a drag reach it.
+    NxModalActionRow(words.map { it.label }, focus, spare = words.indexOfFirst { it.button == NxButton.DOWN }) { onButton(words[it].button) }
 }
