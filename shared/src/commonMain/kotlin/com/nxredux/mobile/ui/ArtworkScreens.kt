@@ -330,7 +330,7 @@ private fun ArtworkProgressBody(
         title = toolPageTitle(screen, split).orEmpty(),
         details = listOfNotNull(progressHeader(screen.job, screen.starting), artworkSummary(screen.job).takeIf { it.isNotEmpty() && !screen.starting }),
         // An ended job's list only keeps the games to look at; the summary says the rest.
-        rows = remember(screen.job) { artworkProgressRows(screen.job).map { NxRow(it.name, secondary = itemStatusText(it.status, it.reason)) } },   // not per d-pad move
+        rows = remember(screen.job) { artworkProgressRows(screen.job).map { NxRow(it.name, secondary = itemStatusText(it.status, it.reason), state = true) } },   // not per d-pad move
         selectedIndex = selectedIndex, hints = hints, onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint,
     )
 }

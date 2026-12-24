@@ -47,6 +47,10 @@ import kotlin.math.roundToInt
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import com.nxredux.mobile.ui.components.HINT_GLYPH_SIZE
+import com.nxredux.mobile.ui.components.NX_HINT_BAR_PAD
+import com.nxredux.mobile.ui.components.NxNotifications
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -289,6 +293,8 @@ internal class InGameMenuController(
                         onOption = { ev -> act { it.optionEvent(ev) } },
                     )
                 }
+                // Clear of the hint bar.
+                NxNotifications(host.noticesOverMenu, pill = null, Modifier.matchParentSize().padding(bottom = HINT_GLYPH_SIZE + NX_HINT_BAR_PAD * 2))
                 // Over the whole menu, its Quit dialog too; in a skin's glass it is clipped as the menu is.
                 if (quitSaving.value) NxLoadingOverlay("Saving…", Modifier.matchParentSize())
                 }

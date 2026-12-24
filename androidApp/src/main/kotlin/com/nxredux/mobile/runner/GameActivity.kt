@@ -80,6 +80,7 @@ import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.test.NxTestResults
 import com.nxredux.mobile.ui.components.NotificationQueue
+import com.nxredux.mobile.ui.components.NxToast
 import com.nxredux.mobile.ui.ingame.InGameMenuModel
 import com.nxredux.mobile.ui.ingame.MenuEffect
 import com.nxredux.mobile.ui.ingame.SlotUi
@@ -426,6 +427,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override val notifications: NotificationQueue get() = notices.notifications
     override val notificationsView: ComposeView? get() = notices.notificationsView
     override fun publishNotifications() = notices.publishNotifications()
+    /** The notices the open menu shows over itself ([GameNotices.overMenu]). */
+    val noticesOverMenu: List<NxToast> get() = notices.overMenu
     override fun toast(msg: String): android.widget.Toast? = notices.toast(msg)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1485,6 +1488,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         cheats.applyPatches(view)
     }
 
+    override val adjustingButtons: Boolean get() = skinEdit.shown
     internal val skinEdit = SkinEditOverlay(this, padLayout, menu, saves)
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
@@ -1719,6 +1723,6 @@ internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: 
 
 /**
  * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the screen is
- * in view ([shown]), the menu is not over it ([menuOpen]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
+ * in view with nothing over its notices ([shown]), and the screen is not about to go ([leaving]). Else Android's toast, which outlives the screen.
  */
-internal fun noticeInGame(overlayUp: Boolean, shown: Boolean, menuOpen: Boolean, leaving: Boolean): Boolean = overlayUp && shown && !menuOpen && !leaving
+internal fun noticeInGame(overlayUp: Boolean, shown: Boolean, leaving: Boolean): Boolean = overlayUp && shown && !leaving

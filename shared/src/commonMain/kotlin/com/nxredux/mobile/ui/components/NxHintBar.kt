@@ -290,9 +290,8 @@ fun NxHintBar(
     val glyphs = LocalHintGlyphs.current
     val labelSize = nxHintLabelSize()
     val glyphSize = HINT_GLYPH_SIZE
-    // The hints in pad order, each whole or not at all. Too many for the bar (a phone's portrait width with five hints):
-    // A Select and B Back go first ([plainHint]), then those that would still run past the end edge, last first.
-    // The bar's height is a glyph's whatever is left out.
+    // The hints in pad order, each whole or not at all; too many for the bar (a phone's portrait width with five hints),
+    // some are left out ([hintsKept]). The bar's height is a glyph's whatever is left out.
     val ordered = hints.inPadOrder()
     val alignEnd = LocalNxHintBarAlignEnd.current
     Layout(
@@ -313,14 +312,13 @@ fun NxHintBar(
     ) { measurables, c ->
         val gap = HINT_GAP.roundToPx()
         val all = measurables.map { it.measure(Constraints(maxHeight = c.maxHeight)) }
-        val whole = all.sumOf { it.width } + gap * (all.size - 1).coerceAtLeast(0)
-        val kept = if (whole <= c.maxWidth) all.indices.toList() else all.indices.filterNot { plainHint(ordered[it]) }
+        val kept = hintsKept(hints, ordered.zip(all).associate { (hint, p) -> hint to p.width }, gap, c.maxWidth)
         val shown = ArrayList<Pair<Placeable, Int>>()
         var end = 0
-        for (k in kept) {
+        ordered.forEachIndexed { k, hint ->
+            if (hint !in kept) return@forEachIndexed
             val p = all[k]
             val x = if (shown.isEmpty()) 0 else end + gap
-            if (x + p.width > c.maxWidth) break   // this one and every one after it left out
             shown += p to x
             end = x + p.width
         }
@@ -439,6 +437,21 @@ internal fun NxPriorityHints(hints: List<Hint>, room: Dp, onHint: ((NxButton) ->
 /** A hint's label size: [NxTextSizes.hint]; the main menu's tab words share it. */
 @Composable
 internal fun nxHintLabelSize(): TextUnit = NxTextSizes.hint.pinned()
+
+/**
+ * The hints of [hints] a bar [room] wide shows, each [widths] wide and [gap] apart. When not all fit, every list's own go
+ * first ([plainHint]), then Scroll, whose cue is the fade at the cut edge too, then the rest from the end, those that act
+ * or answer (A, B, START) last of all.
+ */
+internal fun hintsKept(hints: List<Hint>, widths: Map<Hint, Int>, gap: Int, room: Int): List<Hint> {
+    fun fits(l: List<Hint>) = l.sumOf { widths.getValue(it) } + gap * (l.size - 1).coerceAtLeast(0) <= room
+    if (fits(hints)) return hints
+    val own = hints.filterNot(::plainHint)
+    if (fits(own)) return own
+    return generateSequence(own - NX_SCROLL_HINT) { l -> l - (l.lastOrNull { it.button !in ANSWERS } ?: l.last()) }.first(::fits)
+}
+
+private val ANSWERS = setOf(NxButton.A, NxButton.B, NxButton.START)
 
 /** A hint every list has, the first to go when a bar's hints don't fit ([NxHintBar]): A "Select" and B "Back". */
 internal fun plainHint(h: Hint): Boolean =

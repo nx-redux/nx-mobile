@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.components.NxLabelAndState
+import androidx.compose.ui.text.AnnotatedString
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.components.FooterMode
@@ -479,22 +481,21 @@ internal fun SettingsWordList(
                 // A gap between groups is half a line, as an options list's ([NX_OPTIONS_GAP]): a whole empty line reads as a missing row.
                 if (row.spacer) { Spacer(Modifier.fillMaxWidth().height(gap)); return@itemsIndexed }
                 val selected = i == selection()
-                val text = buildAnnotatedString {
-                    append(row.label)
-                    row.secondary?.let {
-                        append("  ")
-                        // The selected row's tag in inkDim (not the accent); the others their row's inkDim at [SETTINGS_TAG_OF_ROW].
-                        val tag = if (selected) colors.inkDim else colors.inkDim.let { it.copy(alpha = it.alpha * SETTINGS_TAG_OF_ROW) }   // role: a word list's tag
-                        withStyle(SpanStyle(color = tag, fontSize = tagSize, fontFamily = tagFont, fontWeight = FontWeight.Medium)) { append(it) }
-                    }
+                // The selected row's tag in inkDim (not the accent); the others their row's inkDim at [SETTINGS_TAG_OF_ROW].
+                val tagInk = if (selected) colors.inkDim else colors.inkDim.let { it.copy(alpha = it.alpha * SETTINGS_TAG_OF_ROW) }   // role: a word list's tag
+                val tagStyle = SpanStyle(color = tagInk, fontSize = tagSize, fontFamily = tagFont, fontWeight = FontWeight.Medium)
+                val word: @Composable (AnnotatedString, Modifier) -> Unit = { text, m ->
+                    Text(
+                        text, color = if (selected) colors.accent else colors.inkDim, style = style, maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m,
+                    )
                 }
-                Text(
-                    text, color = if (selected) colors.accent else colors.inkDim, style = style, maxLines = 1, softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(start = nxListInset())
-                        .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA)   // role: a disabled row
-                        .nxPlainTap { nxTap(i, selected, tapOpens(i), onSelect, onOpen) },
-                )
+                val line = Modifier.fillMaxWidth().padding(start = nxListInset())
+                    .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA)   // role: a disabled row
+                    .nxPlainTap { nxTap(i, selected, tapOpens(i), onSelect, onOpen) }
+                val tag = row.secondary?.let { buildAnnotatedString { withStyle(tagStyle) { append(it) } } }
+                if (row.state && tag != null) NxLabelAndState(line, label = { word(AnnotatedString(row.label), it) }, state = { word(tag, it) })
+                else word(buildAnnotatedString { append(row.label); if (tag != null) { append("  "); append(tag) } }, line)
             }
         }
     }

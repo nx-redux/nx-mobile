@@ -46,8 +46,8 @@ val ListSource.title: String
 /** The list a [ListSource.Filtered] search was made in; any other source itself. */
 val ListSource.base: ListSource get() = (this as? ListSource.Filtered)?.parent ?: this
 
-/** A list START (or the Search icon) searches inside: not Hidden, nor a search's own results (START's or this one's parent). */
-val ListSource.searchable: Boolean get() = base != ListSource.Hidden && base !is ListSource.Search && base != ListSource.AllGames
+/** A list START (or the Search icon) searches: inside it, or START's own results every game again; not Hidden. */
+val ListSource.searchable: Boolean get() = base != ListSource.Hidden && base != ListSource.AllGames
 
 /**
  * A game with the system it launches under: mixed lists (recents, collections, hidden, a merged console) need it per row.

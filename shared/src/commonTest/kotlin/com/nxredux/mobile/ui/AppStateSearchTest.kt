@@ -130,13 +130,18 @@ class AppStateSearchTest : AppStateRig() {
         assertEquals(row, state.selection.value.index)   // no game in the results: the row it was opened on
     }
 
-    @Test fun a_search_result_list_cannot_be_searched_again_from_inside() = runTest {
+    @Test fun start_on_the_search_results_searches_every_game_again() = runTest {
         val state = searchState()
-        state.showSearch("mario")
-        val list = state.screen.value
+        state.showSearch("kart")
         state.onButton(NxButton.START)
-        state.openListSearch()
-        assertSame(list, state.screen.value)
+        assertEquals("kart", assertIs<Screen.Games>(state.screen.value).search)
+        state.searchDraft(" mario "); state.onButton(NxButton.A)
+        val again = assertIs<Screen.Games>(state.screen.value)
+        assertEquals(ListSource.Search("mario"), again.source)
+        assertEquals(setOf("SFC", "GB"), again.entries.map { it.system.tag }.toSet())
+        assertEquals("mario", state.lastSearch)
+        assertTrue(state.back())   // one step: the results replaced the first ones
+        assertIs<Screen.Systems>(state.screen.value)
     }
 
     @Test fun search_lists_matches_across_consoles_and_a_launches() = runTest {

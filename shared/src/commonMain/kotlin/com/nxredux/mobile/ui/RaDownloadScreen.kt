@@ -28,7 +28,7 @@ fun RaDownloadScreen(
     val download by controller.download.collectAsState()
     Box(modifier.fillMaxSize()) {
         val d = download
-        val rows = remember(d?.items) { d?.items.orEmpty().map { NxRow(it.name, secondary = raDownloadStatus(it)) } }   // not per d-pad move
+        val rows = remember(d?.items) { d?.items.orEmpty().map { NxRow(it.name, secondary = raDownloadStatus(it), state = true) } }   // not per d-pad move
         NxDetailListBody(
             toRow = true,
             title = subPageTitle(ToolKind.RETRO_ACHIEVEMENTS, "Progress"),

@@ -279,7 +279,7 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             val hints = switcherHints(entry)
             // Consume taps on the bar itself so a miss between hints never falls through to the preview's resume.
             val swallow = Modifier.swallowTaps()
-            // Hidden: the bar is laid out unseen, so its row keeps its room and its scrim, the info line in it.
+            // Hidden: the bar is laid out unseen, so an info line that fits keeps its room and its scrim.
             SwitcherInfoRow(info, swallow, hintsSeen = hintsShown) {
                 val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
                 // The row lays the scrim, under the info too.

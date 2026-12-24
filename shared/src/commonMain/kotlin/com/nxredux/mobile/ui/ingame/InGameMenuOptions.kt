@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.ingame
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ internal fun OptionsBody(
     onOption: (OptionEvent) -> Unit,
     onInfoTruncated: (String, Boolean) -> Unit,
     modifier: Modifier,
+    listState: LazyListState,
 ) {
     if (page.rows.isEmpty()) {
         CentredNote(page.footer, modifier.fillMaxWidth().padding(horizontal = 28.dp), NxNotePlace.IN_GAME_MENU)
@@ -69,6 +71,7 @@ internal fun OptionsBody(
             onEvent = { onOption(it.asOptionEvent()) },
             modifier = Modifier.weight(1f, fill = false),
             onTruncated = onInfoTruncated,
+            listState = listState,
             rowHeight = rowHeight, topPad = 0.dp,
             rowTap = { i, selected ->
                 val row = page.rows.getOrNull(i)

@@ -1,5 +1,8 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.R
+import com.nxredux.mobile.options.PxRect
+import android.view.ViewGroup
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.Rect
@@ -655,6 +658,17 @@ internal class SaveSession(
         return turned
     }
 
+    /** What this display's game surface shows, whole, and where that is in the game screen (px); nulls when it shows no picture. Main thread. */
+    fun captureDisplay(cb: (Bitmap?, PxRect?) -> Unit) {
+        val view = host.retroView
+        val at = Rect()
+        if (view == null || view.width <= 0 || view.height <= 0 || dual.mainShowsNoPicture()) return cb(null, null)
+        view.getDrawingRect(at)
+        host.activity.findViewById<ViewGroup>(R.id.root).offsetDescendantRectToMyCoords(view, at)
+        val place = PxRect(at.left.toFloat(), at.top.toFloat(), at.width().toFloat(), at.height().toFloat())
+        pixelCopy(view.width, view.height, { cb(it, place) }) { bmp, done, main -> PixelCopy.request(view, bmp, done, main) }
+    }
+
     /**
      * PixelCopy of what the display with the picture shows ([source]), cut to the game's own picture ([thumbnailCrop]: no
      * bars or anything drawn around it). Only that rect is copied, straight into a bitmap of the thumbnail's size, or with
@@ -671,7 +685,14 @@ internal class SaveSession(
         val crop = thumbnailCrop(source.picture, w, h)
         val src = crop?.let { Rect(it.x, it.y, it.x + it.width, it.y + it.height) } ?: Rect(0, 0, w, h)
         val (bw, bh) = if (fullSize) src.width() to src.height() else SaveStates.thumbSize(src.width(), src.height())
-        val bmp = createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        pixelCopy(bw, bh, cb) { bmp, done, main ->
+            if (onSecond != null) PixelCopy.request(onSecond.surface, src, bmp, done, main) else PixelCopy.request(view, src, bmp, done, main)
+        }
+    }
+
+    /** A [w] x [h] bitmap filled by [request], a PixelCopy of a surface; null when it could not be. */
+    private fun pixelCopy(w: Int, h: Int, cb: (Bitmap?) -> Unit, request: (Bitmap, PixelCopy.OnPixelCopyFinishedListener, Handler) -> Unit) {
+        val bmp = createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val done = PixelCopy.OnPixelCopyFinishedListener { result ->
             if (result == PixelCopy.SUCCESS) cb(bmp)
             else {
@@ -680,8 +701,7 @@ internal class SaveSession(
             }
         }
         try {
-            val main = Handler(Looper.getMainLooper())
-            if (onSecond != null) PixelCopy.request(onSecond.surface, src, bmp, done, main) else PixelCopy.request(view, src, bmp, done, main)
+            request(bmp, done, Handler(Looper.getMainLooper()))
         } catch (e: Exception) {
             bmp.recycle()
             cb(null)

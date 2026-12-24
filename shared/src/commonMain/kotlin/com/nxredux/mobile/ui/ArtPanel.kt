@@ -343,11 +343,11 @@ class ArtPanelController(
         p.gamePick?.let { return onGamePickButton(p, it, b) }
         if (b == NxButton.B) return close()
         if (p.tiles.isEmpty() && scroll.press(b)) return
+        // The tabs show, and take a tap, while the pictures are still coming.
+        if (b == NxButton.L1 || b == NxButton.R1) return selectTab(p.tab + if (b == NxButton.R1) 1 else -1)
         if (p.phase != ArtPanelPhase.READY) return
         val tab = p.current ?: return
         when (b) {
-            NxButton.L1 -> selectTab(p.tab - 1)
-            NxButton.R1 -> selectTab(p.tab + 1)
             NxButton.A -> p.tiles.getOrNull(p.focus)?.let { pick(p, it) }
             NxButton.X -> searchAgain(p)
             NxButton.Y -> sources.firstOrNull()?.let { openGamePick(p, it) }

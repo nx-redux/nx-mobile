@@ -20,7 +20,8 @@ Changed:
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
 - Held L2 / R2 keeps jumping letters.
 - Smoother menus: fades, a faster game open, swipes that follow the finger; tidier text sizes, buttons and tags.
-- In-game pop-ups match the menu.
+- In-game pop-ups match the menu, and so does the notice after a save from the menu.
+- START on search results opens the search again, over every game.
 - Achievements and Game Tracker lists show square art first.
 - Games copied into a plain folder in the home's Roms (Roms/GBA) are moved into the console's folder by a Rescan,
   with a notice; any other scan only says they are there.
@@ -55,7 +56,13 @@ Fixed:
 - A setting's value stays in place when the arrows show; Minimal keeps a long name's tag in view; Apps as a Grid names
   the selected app on two screens.
 - A game whose 2D box was deleted can get a 3D one.
-- Small screens: long lists and the Kids Mode PIN and Apps pages fit whole.
+- Small screens: long lists, the Kids Mode PIN and Apps pages and the save slot card fit whole; Change art keeps its Use hint.
+- Artwork and achievements progress: a long game name no longer pushes its status off the row.
+- The largest system font no longer cuts words in the Layout pop-up or a first-launch tip.
+- Tablet Home as a Grid: covers no longer show through behind the game's details.
+- DS and 3DS held upright with the pad skin off: Adjust buttons shows both screens where the game has them.
+- Change art: L1 / R1 change tabs while the pictures are still loading.
+- Game Switcher with button hints hidden: no empty strip under the picture.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
@@ -77,32 +84,21 @@ Fixed:
 The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS, PSP and FBN on an Android 15 emulator.
 3DS can't be checked there: the emulator has OpenGL ES 3.0 only and the core crashes on a function it lacks.
 
-- [ ] Progress rows (Device Sync, Artwork): a long name leaves only "Not f…" of its state.
-- [ ] Change art with the Scroll hint shown drops the Use and Search again hints on a 3.3" screen.
-- [ ] In-game slot card in a small window (317×350 dp): 5 of 8 dots, "Empty Slot" on two lines.
-- [ ] Tablet Home Grid: the Played figures stand over the first row once it scrolls.
-- [ ] DS held upright with the pad skin off, Adjust buttons: only the top screen is drawn behind the buttons.
+- [ ] The app's keyboard in a narrow window (391 dp): the confirm key cuts its word ("Sear…").
 - [ ] The Collections tab comes a moment after the others at a cold start.
-- [ ] Largest system font size (2.0): the Layout pop-up cuts "Orientation", a tip cuts "Don't show again" beside
-      Scroll.
-- [ ] In-game Display page: leaving a value's strip over the game, the page draws one frame at its top, then jumps to
-      its row (Overlay, recorded twice).
-- [ ] "Saved to slot 1" in a game is Android's own toast, in Android's font.
 - [ ] A game from a home screen icon, quit after NX Redux stopped being the home app without a restart: in 2 of 3 quits
       the game's last picture came back for about a second on the way to the phone's home.
 - [ ] In-game menu under a skin: once in about 160 turns it stayed in the upright glass's place after a turn sideways
       (Super Mario 64, 15 s after launch, the menu just opened).
 - [ ] End of first setup: about a second of black before the pad on a debug build; time it on a perf build.
-- [ ] Small screen: the Details panel and a six-row menu give no cue that there is more below; L1 / R1 do nothing while
-      Change art says "Fetching…"; START does nothing in the main menu's search results; the Game Switcher with hints
-      hidden keeps an empty strip where stats do not fit.
 - [ ] GameCube on OpenGL ES (Nova, perf build): Luigi's Mansion resumed once to a solid purple picture after Save & Quit;
       the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
 - [ ] A refused resume restarts the game and keeps the old state as a `.bak` (checked on nx_333: PSP, GBA, GBC, NES, SNES):
       still to see on a phone with a real PSP game.
 - [ ] PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a damaged one; the app cannot see either.
-- [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`) can fail with "Connection reset by peer" while the
-      Mac is very busy; 480 plain rsync copies under the same load did not. The server's log is the next thing to read.
+- [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with "Connection
+      reset by peer" or rsync's exit 5 while the Mac is very busy; 480 plain rsync copies under the same load did not. The
+      server's log is the next thing to read.
 
 ## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
 

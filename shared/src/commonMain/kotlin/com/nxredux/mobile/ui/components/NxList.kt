@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -53,6 +54,7 @@ import com.nxredux.mobile.ui.theme.nxHighlight
  * selected. [spacer]: on an options page, half a row of empty space between groups (never selected or tapped).
  * [section]: on an options page, a group's label ("Console settings"), drawn in the hint grey rather than as a row.
  * [tag]: a word in a tag pill ([NxTagPill]) after the label and its secondary (a game's badge, "MATCHED").
+ * [state]: [secondary] is where the row's work stands ("Not found"), so a long label is cut before it is.
  */
 data class NxRow(
     val label: String, val enabled: Boolean = true, val secondary: String? = null, val cycleable: Boolean = false,
@@ -61,6 +63,7 @@ data class NxRow(
     val icon: DrawableResource? = null,
     /** Trailing `›` inside the row pill (context-menu items that open a submenu, prompt, or screen). */
     val chevron: Boolean = false,
+    val state: Boolean = false,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -197,7 +200,8 @@ private fun NxListRow(
             .padding(horizontal = style.pillPad, vertical = style.rowHeight * NX_PILL_PAD)
         val tag = row.tag
         val icon = row.icon
-        if (tag == null && icon == null && !row.chevron) NxListRowLabel(row, selected, lit, style, textModifier)
+        if (row.state && row.secondary != null) NxListRowState(row, row.secondary, selected, lit, style, textModifier)
+        else if (tag == null && icon == null && !row.chevron) NxListRowLabel(row, selected, lit, style, textModifier)
         else Row(
             textModifier.then(if (style.word != null && row.chevron) Modifier.fillMaxWidth() else Modifier)
                 .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
@@ -238,6 +242,38 @@ private fun NxRowIcon(icon: DrawableResource, lit: Boolean, style: NxListRowStyl
         colorFilter = ColorFilter.tint(if (lit) style.colors.onAccent else style.rest),
     )
 }
+
+/** A [NxRow.state] row's [state] after its label ([NxLabelAndState]). */
+@Composable
+private fun NxListRowState(row: NxRow, state: String, selected: Boolean, lit: Boolean, style: NxListRowStyle, modifier: Modifier) =
+    NxLabelAndState(
+        modifier,
+        label = { NxListRowLabel(row.copy(secondary = null), selected, lit, style, it) },
+        state = {
+            Text(
+                state, color = if (lit) style.colors.onAccentMuted else style.colors.hint, fontFamily = style.font, fontWeight = FontWeight.SemiBold,
+                fontSize = NxTextSizes.secondary(style.listFont), lineHeight = style.listFont, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = it.alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
+            )
+        },
+    )
+
+/** A row's [label] and, on its baseline, its [state] ([NxRow.state]): the label is cut first; a state with a long reason stops at [ROW_STATE_SHARE] of the row. */
+@Composable
+internal fun NxLabelAndState(modifier: Modifier, label: @Composable (Modifier) -> Unit, state: @Composable (Modifier) -> Unit) {
+    Row(modifier) {
+        label(Modifier.weight(1f, fill = false).alignByBaseline())
+        state(
+            Modifier.alignByBaseline().layout { m, c ->
+                val p = m.measure(c.copy(maxWidth = (c.maxWidth * ROW_STATE_SHARE).toInt()))
+                layout(p.width, p.height) { p.place(0, 0) }
+            }.padding(start = 10.dp),
+        )
+    }
+}
+
+/** The most of a row its state takes ([NxLabelAndState]). */
+private const val ROW_STATE_SHARE = 0.6f
 
 /** A [NxListRow]'s label and muted secondary, scrolling (marquee) while [selected]. */
 @OptIn(ExperimentalFoundationApi::class)
