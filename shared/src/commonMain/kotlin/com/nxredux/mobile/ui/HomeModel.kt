@@ -161,6 +161,6 @@ internal fun shelfBands(rows: List<MainRow>): List<Pair<HomeShelf, Int>> {
     return out
 }
 
-/** The pinned tools' rows in [pins] order (their [pinKey]s), skipping any not in [available] (the Tools tab's rows). */
+/** The pinned tools' rows in [pins] order (their [pinKey]s), skipping any not in [available] (the Apps tab's rows). */
 internal fun pinnedToolRows(pins: List<String>, available: List<ToolRow>): List<ToolRow> =
     pins.mapNotNull { k -> available.firstOrNull { it.pinKey == k } }

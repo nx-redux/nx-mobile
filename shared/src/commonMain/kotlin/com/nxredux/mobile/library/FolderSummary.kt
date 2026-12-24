@@ -5,7 +5,7 @@ import com.nxredux.mobile.storage.Recents
 
 /**
  * An extra folder's games after a scan: [games] in all, [byConsole] (display name, count; largest first), [unassigned].
- * For the home ([homeSummary]): [outside] of them lie outside its `Roms/`, and [split] consoles span several folders.
+ * For the home ([homeSummary]): [outside] of them lie outside its console folders, and [split] consoles span several folders.
  */
 data class FolderSummary(
     val games: Int, val byConsole: List<Pair<String, Int>>, val unassigned: Int, val outside: Int = 0,
@@ -27,8 +27,8 @@ fun folderSummary(index: LibraryIndex, extraId: String): FolderSummary {
 }
 
 /**
- * The home's games: those in its `Roms/` ([index]'s home games) and the placed ones [outside] it
- * ([LibraryScanner.scanOutsideRoms]), per console by the index's name for it (else the console's); files nothing places
+ * The home's games: those in its console folders ([index]'s home games) and the placed ones [outside] them
+ * ([LibraryScanner.scanOutsideConsoles]), per console by the index's name for it (else the console's); files nothing places
  * are not counted. The home has no unassigned games.
  */
 fun homeSummary(index: LibraryIndex, outside: List<LooseFile>): FolderSummary {

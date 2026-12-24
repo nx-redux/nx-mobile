@@ -10,8 +10,8 @@ off is a pull, on is a plug. Each phone needs a save state of the game one Cross
 A phone's buttons are pressed as gamepad keys, or as taps on its on-screen pad when CROSS_XY and CIRCLE_XY are given
 (`958,1634`). Checks: `pull`, `replug`, `idle` (the other phone not in a game, with what it shows), `late` (a cable
 plugged into a running lobby), `nocable`. Passes and fails are judged on the link's log lines; the report goes to
-`.local/device-tests/psp-cable-<date>.md` with a screenshot per check. The game's resume point and the phones' screen
-timeout are put back, and the switch phone's USB data is always left on.
+`.local/device-tests/psp-cable-<date>.md` with a screenshot per check. Debug log must be on in the app on both
+phones. The game's resume point and the phones' screen timeout are put back, and the switch phone's USB data is always left on.
 """
 
 import argparse
@@ -25,6 +25,7 @@ from brick import q
 from fold import Fold, FoldError
 
 LINES = r"PSP link|NxPspLink|AdhocServer|sceNetAdhocctl(Init|Connect|Term)|NxDsCable|NxUsbLink|FATAL EXCEPTION|Fatal signal"
+PREFS = "shared_prefs/nx-mobile.xml"
 USB_DIALOGS = ("UsbPermissionActivity", "UsbResolverActivity", "UsbConfirmActivity")
 STAMP = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d)\.(\d\d\d)")
 
@@ -62,6 +63,9 @@ class Phone:
             raise FoldError("%s is asleep: wake and unlock it" % self.name)
         if "No such file" in self.sh("ls %s 2>&1" % q(self.state)):
             raise FoldError("%s has no state in slot %d (%s)" % (self.name, self.slot, self.state))
+        # Every check reads the link's log lines, which the app writes only with this on.
+        if not re.search(r'name="debug_log" value="true"', self.dev.run_as("cat %s" % PREFS)):
+            raise FoldError("%s: turn on Settings -> System -> Debug log in the app" % self.name)
         self.timeout = self.sh("settings get system screen_off_timeout").strip()
         self.sh("settings put system screen_off_timeout 1800000")
         # A busy phone's default buffer keeps under a minute of lines.

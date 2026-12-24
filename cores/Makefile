@@ -183,6 +183,7 @@ ppsspp_LICENSE = LICENSE.TXT ext/ffmpeg/LICENSE.md
 # reset); without it a game kept drawing at the scale it started at.
 # patches/ppsspp/0014: the same ad hoc over the phone-to-phone USB cable; sockets are routed again after each login, so
 # they follow the link when it moves between Wi-Fi and cable.
+# patches/ppsspp/0015: upstream's fix for 2.0.1 refusing save states that real games write (Ace Combat X); goes with the next pin.
 ppsspp_KIND = cmake
 ppsspp_ARTIFACT = ppsspp_libretro_android.so
 # Flags per the PPSSPP libretro Android build: LIBRETRO=ON selects the core target,
@@ -455,6 +456,7 @@ yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eig
 # patches/azahar/0001: the Vulkan upload buffer is sized from the device's RAM (64 MiB on 2 GB) instead of a fixed 512 MiB the
 # driver keeps resident. patches/azahar/0002: save states stream through ZSTD both ways, never whole and uncompressed in memory.
 # patches/azahar/0003: OpenGL stream buffers map only the range a draw writes (Mali flushes the whole mapped range on unmap).
+# patches/azahar/0004: a save state frees the texture cache's surfaces, which otherwise stay in GPU memory until the game closes.
 # The top-level CMakeLists needs CMake >= 3.25, above the SDK's 3.22.1 every other core uses: sdkmanager "cmake;3.30.3"
 # (upstream CI's version) and azahar_CMAKE / azahar_NINJA below. No FetchContent: ~35 git submodules, all initialised
 # recursively by the template's default. Built-in AES keyblob and open-source shared font: no BIOS. Decrypted games only.

@@ -201,8 +201,8 @@ private val HINT_GAP = 18.dp
 internal val NX_HINT_BAR_ROW_HEIGHT: Dp = HINT_GLYPH_SIZE + 12.dp
 
 /**
- * Hint bars below draw nothing and take no room ([NxHintBar]): Settings, where every button does what a console menu's
- * does, unless Layouts → Button hints shows them. A bar that must show (Shortcuts' binding, a pop-up's) passes `always`.
+ * Hint bars below draw nothing and take no room ([NxHintBar]): the Game Switcher with Layouts → Button hints hidden. A
+ * bar that must show (a pop-up's) passes `always`.
  */
 val LocalNxHintBarHidden = staticCompositionLocalOf { false }
 
@@ -248,7 +248,7 @@ val LocalNxHintBarAlignEnd = staticCompositionLocalOf { false }
 /**
  * Whether a hint bar is drawn under [footer] and [hidden] ([LocalNxHintBarHidden]). One not drawn takes no room either,
  * a kept height ([LocalNxHintBarKeepHeight]) included, so no pane keeps a row for it. Touch only ([FooterMode.BUTTONS])
- * there is none: its hints are reached by touch. [always]: a bar that must show (Shortcuts' binding, a pop-up's).
+ * there is none: its hints are reached by touch. [always]: a bar that must show (a pop-up's).
  */
 internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean): Boolean =
     footer != FooterMode.BUTTONS && (always || !hidden)
@@ -272,7 +272,7 @@ val NX_HINT_BAR_PAD = 6.dp
  * text alone, still tappable, where the on-screen pad does not draw the button). On a touch-only screen
  * ([LocalFooterMode] BUTTONS: no controller, no on-screen pad) it draws nothing and takes no room. [scrim]: the bar's ground.
  * [keepHeight]: an empty bar keeps a glyph's height (the two-pane Settings, where only the focused pane has hints, so
- * both panes' rows stay level). Under [LocalNxHintBarHidden] (Settings) it draws nothing unless [always]. Under the
+ * both panes' rows stay level). Under [LocalNxHintBarHidden] it draws nothing unless [always]. Under the
  * typing keyboard it keeps its room but shows nothing ([hintBarShowsHints]).
  */
 @Composable

@@ -168,7 +168,7 @@ sealed interface Screen {
         /** Emulation → GPU driver: "Remove driver?" is open for this driver; A removes it, B keeps it. */
         val confirmDriver: GpuDriver? = null,
     ) : Screen
-    /** Tools -> Settings: one row per section. */
+    /** Apps -> Settings: one row per section. */
     data class SettingsMenu(val sections: List<SettingsSection>) : Screen
     /**
      * The app drawer (Apps → App Drawer), every launchable app but the Android games console's; A opens one, [menu] adds
@@ -188,11 +188,11 @@ sealed interface Screen {
     data object DeviceSync : Screen
     /** The RetroAchievements tool page. */
     data object RetroAchievements : Screen
-    /** Tools -> RetroAchievements -> the game data download's progress ([RaController.download]); [confirmCancel]: "Cancel download?" is open. */
+    /** Apps -> RetroAchievements -> the game data download's progress ([RaController.download]); [confirmCancel]: "Cancel download?" is open. */
     data class RaDownload(val confirmCancel: Boolean = false) : Screen
-    /** Tools -> RetroAchievements -> Profile: the signed-in player's summary ([AppState.raProfile]), to read; B goes back. */
+    /** Apps -> RetroAchievements -> Profile: the signed-in player's summary ([AppState.raProfile]), to read; B goes back. */
     data object RaProfile : Screen
-    /** Tools -> RetroAchievements -> Achievements: the consoles of the cached games. */
+    /** Apps -> RetroAchievements -> Achievements: the consoles of the cached games. */
     data class RaConsoles(val consoles: List<com.nxredux.mobile.achievements.RaConsoleView>) : Screen
     /** A console's cached games, opened from [RaConsoles]; [console] is its name (the page's title). */
     data class RaGames(val console: String, val games: List<RaGameView>) : Screen
@@ -225,12 +225,12 @@ sealed interface Screen {
         val page: EmulatorPage, val rows: List<EmulatorRow>, val category: String? = null, val game: Listed? = null,
         val confirmReset: Boolean = false, val buttonMapping: Boolean = false, val turbo: Boolean = false,
     ) : Screen
-    /** Tools -> Game Tracker: play time per game group, most played first; [modal]: an options / pick / confirm modal is open. */
+    /** Apps -> Game Tracker: play time per game group, most played first; [modal]: an options / pick / confirm modal is open. */
     data class GameTime(val rows: List<GameTimeRow>, val grandTotalMs: Long, val modal: GameTimeModal? = null, val loading: Boolean = false) : Screen
     /** Game Tracker -> a game: its group's sessions, newest first; [canMerge]: another game to merge into (Merge shows). */
     data class GameTimeSessions(val game: com.nxredux.mobile.gametime.GameTotal, val sessions: com.nxredux.mobile.gametime.GameSessions, val canMerge: Boolean = false) : Screen
     /**
-     * Tools -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
+     * Apps -> Artwork: its status lines ([artworkDetails]), then the rows ([ArtworkScreenController]); [tip]: the
      * SteamGridDB key card above them; [tipFocus]: the card's button the pad is on ([SGDB_TIP_BUTTONS]), -1 on the rows.
      * [optimize]: what Settings' Optimize images would convert, as last counted (the Settings preview on the wide stage
      * is drawn again when it changes).
@@ -316,8 +316,8 @@ internal val Screen.menuPushed: Boolean
         else -> false
     }
 
-/** Kids Mode's first switch-on, in order: PIN, allowed apps, play times, then the two permissions and home. */
-enum class KidsSetupStep { PIN, APPS, TIMES, USAGE, ALARMS, HOME }
+/** Kids Mode's first switch-on, in order: PIN, allowed apps, play times, then the three permissions and home. */
+enum class KidsSetupStep { PIN, APPS, TIMES, NOTIFICATIONS, USAGE, ALARMS, HOME }
 
 /** The screens Kids Mode itself shows: its tiles screen, PIN prompt and unlock sheet. */
 internal fun isKidsScreen(s: Screen): Boolean = s == Screen.KidsHome || s == Screen.KidsUnlock || s is Screen.KidsPin

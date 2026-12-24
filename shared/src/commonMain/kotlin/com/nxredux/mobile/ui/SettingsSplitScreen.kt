@@ -8,6 +8,7 @@ import com.nxredux.mobile.ui.components.LocalNxHintBarKeepHeight
 import com.nxredux.mobile.ui.components.LocalNxHintBarReach
 import com.nxredux.mobile.ui.components.LocalNxHintBarStart
 import com.nxredux.mobile.ui.components.NxHintBar
+import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.pad.NxButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +103,7 @@ internal fun SettingsStage(
         val sectionRight = settingsSectionStart() + blockWidth
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                top?.let { Box(Modifier.fillMaxWidth().padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = gutter)) { it() } }
+                top?.let { Box(Modifier.fillMaxWidth().padding(start = settingsSectionStart(), top = SETTINGS_MARK_TOP, end = nxPageInset().end)) { it() } }
                 CompositionLocalProvider(LocalNxHintBarKeepHeight provides true) {
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                         val left = if (blockPage) settingsFrameLeft(maxWidth, sectionRight, gutter) else maxWidth * SETTINGS_SPLIT_LEFT

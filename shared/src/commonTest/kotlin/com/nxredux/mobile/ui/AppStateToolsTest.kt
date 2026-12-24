@@ -25,7 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 
-/** The Tools tab: its tools and their pins, the cheat database page, and the app drawer. */
+/** The Apps tab: its tools and their pins, the cheat database page, and the app drawer. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateToolsTest : AppStateRig() {
     private fun TestScope.toolPinState(files: MemoryPrivateFiles, data: FakeUserData = FakeUserData()): AppState {
@@ -112,7 +112,7 @@ class AppStateToolsTest : AppStateRig() {
         state.openTools()
         assertNull(state.screen.value.toolRows()[0].secondary)
         state.openSelected()
-        state.screen.value.toolRows()   // A does nothing: still on the Tools tab
+        state.screen.value.toolRows()   // A does nothing: still on the Apps tab
     }
 
     @Test fun tools_page_state_follows_the_controller() = runTest {
@@ -454,7 +454,7 @@ class AppStateToolsTest : AppStateRig() {
         state.load()
         state.openTools()
         state.select(2); state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN_TOOL), menuKinds(state))     // Cheats & Patches: All Apps, Alpha, Cheats & Patches
+        assertEquals(listOf(ContextKind.PIN_TOOL), menuKinds(state))     // Cheats & Patches: App Drawer, Alpha, Cheats & Patches
         state.onButton(NxButton.B)
         state.select(1); choose(state, ContextKind.REMOVE_FROM_TOOLS); advanceUntilIdle()   // Alpha
         assertEquals(emptyList(), settings.toolApps)
@@ -526,7 +526,7 @@ class AppStateToolsTest : AppStateRig() {
         assertEquals(listOf(false, false), assertIs<Screen.ToolApps>(state.screen.value).apps.map { it.shown })   // detected games are not Tools apps
     }
 
-    // Added Beta first, then Alpha: they sort by name after All Apps and before the other tools.
+    // Added Beta first, then Alpha: they sort by name after App Drawer and before the other tools.
     @Test fun tool_apps_sort_by_name_before_the_tools_and_launch() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { toolApps = listOf("b/B", "a/A") }
         val launcher = FakeLauncher(listOf(alpha, beta))

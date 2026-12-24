@@ -363,8 +363,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         game.requestLayout()
         updatePadVisibility()
         host.syncN3dsCore()
-        host.menuView?.layoutParams = menuLayoutParams(orientation, overPanel = host.mainPanelCoversWindow(), glass = true)
-        host.notificationsView?.layoutParams = menuLayoutParams(orientation)
+        placeMenu(orientation)
         // The DS layouts follow the new area (gameContainer's size listener does too, once it is laid out).
         game.post { host.relayoutFrontend() }
         host.onSkinPlaced()   // no skin now: a panel in its glass goes
@@ -672,8 +671,7 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         skinPlacement()
         game.requestLayout()
         updatePadVisibility()
-        host.menuView?.layoutParams = menuLayoutParams(orientation, overPanel = host.mainPanelCoversWindow(), glass = true)
-        host.notificationsView?.layoutParams = menuLayoutParams(orientation)
+        placeMenu(orientation)
         game.post { host.relayoutFrontend() }
     }
 
@@ -726,10 +724,19 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
         if (skinView != null && skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
     }
 
-    /** The skin's view changed size (insets, a resize): laid out again for it, or whole if none fits now. */
+    /** The skin's view changed size (insets, a resize, a rotation laid out before the window turned): laid out again for it, or whole if none fits now. */
     private fun onSkinResized() {
         if (skinView == null) return
-        if (skinPlacement() == null) applyLayout(resources.configuration.orientation) else host.relayoutFrontend()
+        val orientation = resources.configuration.orientation
+        if (skinPlacement() == null) return applyLayout(orientation)
+        placeMenu(orientation)
+        host.relayoutFrontend()
+    }
+
+    /** The open menu and the notifications over the game area as it is laid out now. */
+    private fun placeMenu(orientation: Int) {
+        host.menuView?.layoutParams = menuLayoutParams(orientation, overPanel = host.mainPanelCoversWindow(), glass = true)
+        host.notificationsView?.layoutParams = menuLayoutParams(orientation)
     }
 
     private var lastLayoutNames: List<String>? = null

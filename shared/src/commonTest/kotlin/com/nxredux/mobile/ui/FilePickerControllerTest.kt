@@ -81,6 +81,17 @@ class FilePickerControllerTest {
         assertEquals(listOf<ContentRef?>(null), h.results)
     }
 
+    // A second pick in first setup already has a home, and its loose games are still sorted; from Settings they are not.
+    @Test fun a_home_pick_says_its_games_are_sorted_only_in_first_setup() = runTest {
+        for ((from, says) in listOf(Screen.PickFolder() to "will be sorted into Roms", Screen.Loading to "only games in its Roms folder will show")) {
+            val h = harness(FakeLocalFiles(volumes = listOf(internal), dirs = listOf("$root/Loose/NXRedux"), files = listOf("$root/Loose/Tetris.gb")))
+            h.screen.value = from
+            h.open(FilePickMode.Home, FileRefs.of("$root/Loose/NXRedux"))
+            assertEquals("$root/Loose", h.page.dir)
+            assertTrue(says in h.page.status.orEmpty(), h.page.status.orEmpty())
+        }
+    }
+
     // Two storages (a card): the storage list first.
     @Test fun without_a_file_home_two_storages_start_at_the_storage_list() = runTest {
         val h = harness()
@@ -109,6 +120,7 @@ class FilePickerControllerTest {
         val reinstalled = listOf("Roms", "Bios", "Collections", "Cheats", "Saves", ".userdata").map { LocalEntry(it, true) }
         assertEquals("NX Redux folder", homeFolderStatus(reinstalled))
         assertEquals(other, homeFolderStatus(listOf(LocalEntry("Tetris.gb", false))))
+        assertEquals("Has other files: only games in its Roms folder will show", homeFolderStatus(listOf(LocalEntry("Tetris.gb", false)), sorts = false))
     }
 
     // The home picker shows the folder it is in (the one the action picks); other pickers show nothing.

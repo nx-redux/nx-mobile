@@ -86,7 +86,7 @@ sealed interface MainRow {
     }
     /** A collection (Collections tab): A opens its list. */
     data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : MainRow   // count: the games its list shows; null when its file would not read; previews: its first games' pictures ([previewPictures])
-    /** A tool (Tools tab): A opens it. */
+    /** A tool (Apps tab): A opens it. */
     data class Tool(val row: ToolRow) : MainRow
     /** Home: the last played game (resumable or not). */
     data class Continue(val entry: Listed, val resume: ResumeInfo) : MainRow, HomeShot {

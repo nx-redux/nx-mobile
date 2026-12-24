@@ -859,7 +859,9 @@ class ScrapeEngine(
             if (onDisk.box) needBox = false
             if (onDisk.screenshot) needShot = false
         }
-        val g = RomFetch(replace, needBox, needShot, want2d, wantWheel, wantRide, picked(ref.gamePath))
+        val picks = picked(ref.gamePath)
+        val no2d = ArtSlot.BOX_2D in picks && !ref.have.box2d && !onDisk.box2d
+        val g = RomFetch(replace, needBox, needShot, want2d, wantWheel, wantRide, picks, no2d)
         g.applyPicks(g.picks)
         // A missing mix (any under Replace), only for a game with a screenshot or a box to make it from, had or fetched
         // here.
@@ -871,11 +873,12 @@ class ScrapeEngine(
     /** One ROM game's fetch ([scrape]): what it still wants ([romWants]), and what came of it so far. */
     private class RomFetch(
         private val replace: Boolean, var needBox: Boolean, var needShot: Boolean, var want2d: Boolean,
-        var wantWheel: Boolean, val wantRide: HashSet<ArtSlot>, var picks: Set<ArtSlot>,
+        var wantWheel: Boolean, val wantRide: HashSet<ArtSlot>, var picks: Set<ArtSlot>, private val deleted2d: Boolean,
     ) {
         /**
          * A picked slot is only changed by another pick or Reset artwork. With the 2D box picked the game has its box;
-         * under Replace a 3D box is still fetched beside it ([want3d], never counted), as the 3D box is its own slot.
+         * under Replace a 3D box is still fetched beside it ([want3d], never counted), as the 3D box is its own slot. A 2D
+         * box the user deleted ([deleted2d]) is a pick with no file: the game still lacks a box, which only a 3D one can be.
          */
         var want3d = false
         /** The mix is still wanted: set by [romWants], cleared once a source's mix is written or the mix is picked. */
@@ -885,7 +888,7 @@ class ScrapeEngine(
             if (ArtSlot.SCREENSHOT in p) needShot = false
             if (ArtSlot.BOX_3D in p) { needBox = false; want3d = false }
             if (ArtSlot.BOX_2D in p) {
-                if (needBox) { needBox = false; want3d = replace && ArtSlot.BOX_3D !in p }
+                if (needBox && !deleted2d) { needBox = false; want3d = replace && ArtSlot.BOX_3D !in p }
                 want2d = false
             }
             if (ArtSlot.WHEEL in p) wantWheel = false

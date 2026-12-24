@@ -440,8 +440,8 @@ internal class HomeController(
         return true
     }
 
-    /** The Carousel card the strip was entered from: UP or DOWN in the strip goes back to it. */
-    private var carouselBack = 0
+    /** The Carousel card the strip was entered from: UP or DOWN in the strip goes back to it, wherever a rebuild put it. */
+    private var carouselBack: MainRow? = null
 
     /** The d-pad on Carousel Home ([homeCarouselStep]): the row, then the strip under it; a held key never switches tab. */
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
@@ -451,9 +451,10 @@ internal class HomeController(
         val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
         val cards = homeGridEnd(s.rows, tv)
         val strip = cards until s.rows.size
-        if (sel.index < cards) carouselBack = sel.index
+        if (sel.index < cards) carouselBack = s.rows.getOrNull(sel.index)
         val vertical = host.homeVertical() && !tv
-        val m = homeCarouselStep(sel.index, cards, button, strip, carouselBack, vertical)
+        val back = homeRowIn(carouselBack, s.rows) ?: homeInitialIndex(s.rows)
+        val m = homeCarouselStep(sel.index, cards, button, strip, back, vertical)
         // A held key never crosses to or from the strip.
         if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
         when (m) {

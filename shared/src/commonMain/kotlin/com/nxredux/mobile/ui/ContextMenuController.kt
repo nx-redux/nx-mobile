@@ -92,7 +92,7 @@ internal interface ContextMenuHost {
     /** Rebuilds the Android games console (and the rows showing it) after its apps' names changed. */
     suspend fun rebuildAndroidConsole() {}
 
-    /** Adds the app [id] to the Tools tab (last) or removes it ([on] false); the drawer's marks and the tabs follow. */
+    /** Adds the app [id] to the Apps tab (last) or removes it ([on] false); the drawer's marks and the tabs follow. */
     suspend fun setInTools(id: String, on: Boolean) {}
 
     /** Hides the app [id] from the drawer (and takes it out of Tools) or unhides it; an open drawer is listed again. */

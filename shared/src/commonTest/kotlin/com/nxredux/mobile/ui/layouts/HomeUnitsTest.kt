@@ -122,6 +122,21 @@ class HomeUnitsTest {
         assertEquals(16f, homeGridTop(small) - homeGridTop(oneLine))
     }
 
+    // The room for the text itself: a 16 sp name row's 21.7 and a facts line's 17.2, or 15.9 on a small screen, at any
+    // font size; a smaller font than the default moves nothing.
+    @Test fun a_two_line_block_holds_both_lines_at_every_font_size() {
+        for (small in listOf(false, true)) {
+            val lines = 21.7f + if (small) 15.9f else 17.2f
+            val frame = HomeFrame(427f, 320f, false, twoLineName = true, smallFacts = small)
+            for (scale in listOf(0.85f, 1f, 1.15f, 1.3f)) {
+                val u = homeUnits(frame.copy(fontScale = scale))
+                assertTrue(homeDetailsHeight(u) - homeNamePad(u) >= lines * scale, "small $small, font $scale")
+            }
+            assertEquals(homeUnits(frame), homeUnits(frame.copy(fontScale = 0.85f)).copy(fontScale = 1f))
+            assertEquals(homeDetailsHeight(homeUnits(frame)), homeDetailsHeight(homeUnits(frame.copy(fontScale = 0.85f))))
+        }
+    }
+
     // The small step is the block's alone: a one-line name line on a small screen is the 24 of any screen.
     @Test fun a_small_screens_one_line_name_line_is_no_shorter() {
         val small = homeUnits(HomeFrame(427f, 320f, false, smallFacts = true))

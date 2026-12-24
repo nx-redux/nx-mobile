@@ -93,7 +93,7 @@ class LibraryScanner(
     private val arcadeSets: () -> ArcadeSets = { ArcadeSets.EMPTY },
     private val naomiSets: () -> NaomiSets = { NaomiSets.EMPTY },
     /**
-     * Where [scan], [scanOutsideRoms] and [readArt] run: the app passes its compute dispatcher, so the work between tree
+     * Where [scan], [scanOutsideConsoles] and [readArt] run: the app passes its compute dispatcher, so the work between tree
      * reads (resolving each file, parsing sheets, `systems.txt` and `map.txt`, building the art maps and the lists) never
      * lands on the main thread, while each read still hops to the source's own I/O context. Null keeps it all on the
      * caller's context (the set tables still load on `Dispatchers.Default`).
@@ -264,21 +264,28 @@ class LibraryScanner(
     private suspend fun <T> onCompute(block: suspend () -> T): T = withContext(compute ?: EmptyCoroutineContext) { block() }
 
     /**
-     * The home's files outside `Roms/` (and the home's other own folders, a card root's system ones: [HOME_SKIP]), resolved as an extra folder's
-     * are: console from folder names, then file type, then a disc's contents; a tag of null is a file nothing places.
-     * Setup moves the placed ones into `Roms/` ([RomMover.planLoose]); they are never listed where they lie.
+     * The home's files outside its console folders, resolved as an extra folder's are: console from folder names, then
+     * file type, then a disc's contents; a tag of null is a file nothing places. Those in `Roms/` itself or in a folder
+     * there not named `<Console (TAG)>` ("Roms/GBA"), and, unless [romsOnly], those outside `Roms/`. The home's other own
+     * folders and a card root's system ones ([HOME_SKIP]) and BIOS files are left out. The placed ones can be moved into
+     * their console folder ([RomMover.planLoose]); they are never listed where they lie.
      */
-    suspend fun scanOutsideRoms(home: ContentRef, defaultTags: Map<String, String>): List<LooseFile> = onCompute {
+    suspend fun scanOutsideConsoles(home: ContentRef, defaultTags: Map<String, String>, romsOnly: Boolean = false): List<LooseFile> = onCompute {
         val reads = ScanReads(source, sidecars, null)
         val probes = DiscProbes(com.nxredux.mobile.library.disc.DiscProbe(source, chdSectors), emptyList())
         val defaultTag = { console: Console -> console.defaultTagFor(defaultTags[console.id]) }
-        LooseResolver(source, reads, defaultTag, probes::consoleOf, playlists = PlaylistWrites(allowed = { false })).scan(home, OUTSIDE_SOURCE, skipTop = HOME_SKIP).map { f ->
-            if (f.tag == null || outsidePlaced(f, defaultTag)) f else f.copy(tag = null)
-        }
+        val resolver = LooseResolver(source, reads, defaultTag, probes::consoleOf, playlists = PlaylistWrites(allowed = { false }))
+        val roms = source.child(home, ROMS)?.ref?.let { dir ->
+            val consoles = reads.list(dir).filter { it.isDirectory && Names.parseSystemFolder(it.name) != null }.mapTo(HashSet()) { it.name.lowercase() }
+            resolver.scan(dir, OUTSIDE_SOURCE, skipTop = consoles + HOME_SKIP, at = ROMS)
+        }.orEmpty()
+        val outside = if (romsOnly) emptyList() else resolver.scan(home, OUTSIDE_SOURCE, skipTop = HOME_SKIP)
+        (outside + roms).filter { it.entry.name.lowercase() !in CoreRegistry.biosFileNames }
+            .map { f -> if (f.tag == null || outsidePlaced(f, defaultTag)) f else f.copy(tag = null) }
     }
 
     /**
-     * Whether an outside file's console holds, so setup may move it: inside a folder that names a console it must be that
+     * Whether an outside file's console holds, so it may be moved: inside a folder that names a console it must be that
      * console's (a readme.md in "Game Boy Advance" is no Mega Drive game); anywhere, a `.md` placed by its extension alone
      * is taken for a text file. An extra folder lists such files as they are; a move would carry them off.
      */
@@ -737,12 +744,16 @@ class LibraryScanner(
     companion object {
         const val UNASSIGNED = "Unassigned"
 
-        /** [scanOutsideRoms]'s source id (its sidecars are read under it; nothing is indexed under it). */
+        /** The home's games folder. */
+        const val ROMS = "Roms"
+
+        /** [scanOutsideConsoles]'s source id (its sidecars are read under it; nothing is indexed under it). */
         const val OUTSIDE_SOURCE = "home-outside"
 
         /**
-         * A home's folders [scanOutsideRoms] does not walk (lowercase): its own, the handheld's other card folders (a home
-         * at a handheld card's root) and Android's on a card root. Dot folders are never walked.
+         * A home's folders [scanOutsideConsoles] does not walk from its root or its `Roms/` (lowercase): its own, the
+         * handheld's other card folders (a home at a handheld card's root) and Android's on a card root. Dot folders are
+         * never walked.
          */
         val HOME_SKIP = setOf(
             "roms", "bios", "saves", "collections",

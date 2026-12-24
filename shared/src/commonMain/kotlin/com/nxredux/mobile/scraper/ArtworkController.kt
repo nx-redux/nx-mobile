@@ -316,13 +316,13 @@ class ArtworkController(
 
     /**
      * This game with each slot the user picked or deleted counted as had: no fetch fills such a slot, so it never makes
-     * the game lack art (a deleted screenshot, box or mix would queue it in every Fetch missing; SteamGridDB's kinds are
-     * left out in [lacksArt]).
+     * the game lack art (a deleted screenshot, 3D box or mix would queue it in every Fetch missing; SteamGridDB's kinds
+     * are left out in [lacksArt]). A deleted 2D box is not counted: the game's box can still be a 3D one.
      */
     private fun LibraryGameRef.withPicks(p: Set<ArtSlot>?): LibraryGameRef {
         if (p.isNullOrEmpty()) return this
         return copy(have = have.copy(
-            box = have.box || ArtSlot.BOX_3D in p || ArtSlot.BOX_2D in p, screenshot = have.screenshot || ArtSlot.SCREENSHOT in p,
+            box = have.box || ArtSlot.BOX_3D in p, screenshot = have.screenshot || ArtSlot.SCREENSHOT in p,
             needMix = have.needMix && ArtSlot.MIX !in p,
         ))
     }

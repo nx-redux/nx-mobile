@@ -67,7 +67,7 @@ internal class ArtworkAccountSettings(
     private val controller: ArtworkController,
     private val host: ArtworkScreenHost,
     private val openUrl: (String) -> Unit,
-    private val showPage: (ArtworkAction) -> Unit,
+    private val showPage: (ArtworkAction?) -> Unit,
     private val pageChanged: () -> Unit,
 ) {
     /** The Change art preview cache's size, read when the page opens and after a clear (the rows are built synchronously). */
@@ -150,7 +150,11 @@ internal class ArtworkAccountSettings(
         return Screen.ArtworkSettings(settingRows())
     }
 
+    /** The key prompt was opened from the Artwork page's card: Cancel goes back there. */
+    private var keyFromCard = false
+
     fun openSettings(on: ArtworkSettingKind? = null) {
+        keyFromCard = false
         val rows = settingRows()
         screen.value = Screen.ArtworkSettings(rows)
         selection.value = ListSelection(on?.let { k -> rows.indexOfFirst { it.kind == k } }?.coerceAtLeast(0) ?: 0, rows.size)
@@ -164,6 +168,7 @@ internal class ArtworkAccountSettings(
     /** Settings with the SteamGridDB key prompt open, from the Artwork page's tip. */
     fun openKeyPrompt() {
         openSettings(ArtworkSettingKind.SGDB_KEY)
+        keyFromCard = true
         (screen.value as? Screen.ArtworkSettings)?.let { screen.value = it.copy(editingKey = true, draftKey = "") }
     }
 
@@ -218,6 +223,7 @@ internal class ArtworkAccountSettings(
     }
 
     private fun closeKey(s: Screen.ArtworkSettings) {
+        keyFromCard = false
         showRows(s.copy(rows = settingRows(), editingKey = false, draftKey = ""), s.rows)
     }
 
@@ -309,7 +315,7 @@ internal class ArtworkAccountSettings(
         if (s.editingKey) {
             when (button) {
                 NxButton.A -> submitKey(s)
-                NxButton.B, NxButton.MENU -> closeKey(s)
+                NxButton.B, NxButton.MENU -> if (keyFromCard) showPage(null) else closeKey(s)
                 else -> Unit
             }
             return

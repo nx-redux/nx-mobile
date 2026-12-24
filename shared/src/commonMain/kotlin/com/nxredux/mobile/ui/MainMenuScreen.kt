@@ -73,7 +73,6 @@ import com.nxredux.mobile.ui.pad.LocalInSkin
 import com.nxredux.mobile.ui.pad.LocalPortrait
 import com.nxredux.mobile.ui.pad.LocalWindowSize
 import com.nxredux.mobile.ui.pad.NxButton
-import com.nxredux.mobile.ui.pad.splitWindow
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
@@ -121,11 +120,12 @@ fun MainMenuScreen(
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
     onGridLayout: (Int) -> Unit = {},
     layoutKey: Any? = null,
-    onHomeLayout: (HomeFrame) -> Unit = {},
+    onHomeLayout: (HomeFrame) -> Unit = {}, homeTablet: () -> Boolean = { false },
     homeView: HomeView = HomeView(null, 0, 0),
     raSignedIn: Boolean = false,
     controllerArt: Boolean = false,
     canSearch: Boolean = false,
+    homeShown: Boolean = true,   // the Home tab is on: a tool can be pinned there
     onKidsLock: (() -> Unit)? = null,
     onTopScreen: (() -> Unit)? = null,
     canNetplay: () -> Boolean = { false },
@@ -165,11 +165,10 @@ fun MainMenuScreen(
     )
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
-        val tablet = settingsTablet(splitWindow())
         val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
             enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
             style = style, orientation = orientation, selection = selection,
-            itemCount = { if (home) homeGridEnd(rows, tablet) else rows.size },
+            itemCount = { if (home) homeGridEnd(rows, homeTablet()) else rows.size },
             onTabSwipe = onTabSwipe, allowVerticalSwipe = !home,
         )
         Box(swipeModifier) {
@@ -221,7 +220,8 @@ fun MainMenuScreen(
                         val kidTiles = remember(rows) { rows.mapNotNull { r -> (r as? MainRow.Tool)?.row?.let { t -> t.appId?.let { KidsTile(it, t.label) } } } }
                         KidsTileGrid(
                             kidTiles, selection(), { i -> onSelect(i); onOpen(i) }, onGridLayout,
-                            Modifier.weight(1f).padding(top = iconsRoom, bottom = iconsRoom),
+                            // The hint bar's row is kept with hints hidden too: the tiles stay in the page's middle.
+                            Modifier.weight(1f).padding(top = menuEdge(), bottom = menuEdge() + menuBarHeight()),
                         )
                         return@CompositionLocalProvider
                     }
@@ -230,7 +230,7 @@ fun MainMenuScreen(
                             val tiles = remember(rows) { gridTiles(rows) }
                             TabGridScreen(
                                 tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, square = screen.category == MenuCategory.TOOLS,
-                                modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(dual),
+                                modifier = Modifier.weight(1f), layoutKey = layoutKey,
                                 titleShown = screen.category?.let { com.nxredux.mobile.settings.titlePageOf(it) }?.let { chrome.toggles.title(it) } ?: TitleShown.ALL,
                             )
                         }
@@ -266,8 +266,8 @@ fun MainMenuScreen(
             ) {
                 val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-                remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed) {
-                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed)
+                remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed, homeShown) {
+                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown)
                 }
             }
             MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
@@ -394,8 +394,6 @@ internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_ICONS
 internal val MENU_ICONS_TOP = 10.dp
 internal val MENU_ICONS_ROW = 56.dp
 
-internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
-
 @Composable
 internal fun BoxScope.MenuTopIcons(actions: List<TopIconAction>) = NxTopIcons(
     actions,
@@ -444,9 +442,10 @@ internal fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
 }
 
-internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?): Boolean = when (row) {
+internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?, homeShown: Boolean = true): Boolean = when (row) {
     is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf, is MainRow.PinnedTool, is MainRow.Collection -> true
-    is MainRow.Tool -> row.row.kind != ToolKind.KIDS_LOCK && category != MenuCategory.APPS
+    // Without the Home tab only an app has an item left, Remove from Apps ([ContextMenus.toolItems]).
+    is MainRow.Tool -> row.row.kind != ToolKind.KIDS_LOCK && category != MenuCategory.APPS && (homeShown || row.row.kind == ToolKind.APP)
     else -> false
 }
 
@@ -462,9 +461,10 @@ internal fun mainMenuHints(
     hasTopIcons: Boolean,
     details: String? = null,
     pushed: Boolean = false,
+    homeShown: Boolean = true,
 ): List<Hint> = buildList {
     if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
-    if (tabMenu || mainRowHasMenu(row, category)) add(Hint(NxButton.MENU, "Options"))
+    if (tabMenu || mainRowHasMenu(row, category, homeShown)) add(Hint(NxButton.MENU, "Options"))
     details?.let { add(Hint(NxButton.X, it)) }
     if (category == MenuCategory.HOME && netplay) add(Hint(NxButton.Y, "Netplay"))
     if (!hasTopIcons) {

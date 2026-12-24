@@ -4,7 +4,6 @@ import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nx_logo
 import com.nxredux.mobile.ui.components.FooterMode
 import com.nxredux.mobile.ui.components.LocalFooterMode
-import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.components.NX_DISABLED_ALPHA
 import com.nxredux.mobile.ui.components.NX_OPTIONS_GAP
@@ -138,11 +137,11 @@ fun settingsFrameLeft(stageWidth: Dp, sectionRight: Dp, gutter: Dp): Dp =
 internal val SETTINGS_CONTENT_BOTTOM = 16.dp
 
 /**
- * Whether a page draws a hint bar's row at its foot: asked for ([hintBar]) and drawn under [footer] and [hidden]
- * ([hintBarDrawn], the bar's own test); an empty bar keeps its row too (a pane whose hints the other pane shows).
+ * Whether a page draws a hint bar's row at its foot: asked for ([hintBar]) and drawn under [footer] ([hintBarDrawn],
+ * the bar's own test); an empty bar keeps its row too (a pane whose hints the other pane shows).
  */
-internal fun settingsBarRow(hintBar: Boolean, footer: FooterMode, hidden: Boolean): Boolean =
-    hintBar && hintBarDrawn(footer, hidden, always = false)
+internal fun settingsBarRow(hintBar: Boolean, footer: FooterMode): Boolean =
+    hintBar && hintBarDrawn(footer, hidden = false, always = false)
 
 /**
  * A page's content's bottom inset: none above a bar's row ([barRow]), whose own room is the gap, so the content ends
@@ -153,7 +152,7 @@ internal fun settingsContentBottom(barRow: Boolean): Dp = if (barRow) 0.dp else 
 /** [settingsContentBottom] for content above the page's own hint bar ([settingsBarRow]). */
 @Composable
 internal fun pageContentBottom(): Dp =
-    settingsContentBottom(settingsBarRow(hintBar = true, LocalFooterMode.current, LocalNxHintBarHidden.current))
+    settingsContentBottom(settingsBarRow(hintBar = true, LocalFooterMode.current))
 
 
 /** The label line ("Settings") above the first section: [NxTextSizes.panelLine], this far above it. */

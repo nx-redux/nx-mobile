@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -57,6 +58,7 @@ import com.nxredux.mobile.ui.components.nxTagWidthPx
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.genresThatFit
+import com.nxredux.mobile.ui.menuEdge
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
@@ -138,27 +140,36 @@ internal fun rememberBadgedTitle(
                 val size = nxTagSize(row)
                 val space = measurer.measure(" ", style, maxLines = 1).size.width
                 val lead = (with(density) { size.gap.roundToPx() } - space).coerceAtLeast(0)
-                val width = nxTagWidthPx(badge, measurer, font, density, size) + lead
-                val content = InlineTextContent(nxTagPlaceholder(width, size, density, PlaceholderVerticalAlign.TextCenter)) {
+                val pill = nxTagWidthPx(badge, measurer, font, density, size)
+                fun content(width: Int) = InlineTextContent(nxTagPlaceholder(width, size, density, PlaceholderVerticalAlign.TextCenter)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) { NxTagPill(badge, kind = kind, rowHeight = row) }
                 }
-                fun badged(name: String): BadgedTitle {
-                    val text = buildAnnotatedString { append(name); append(" "); appendInlineContent(BADGE_ID, badge) }
+                val after = content(pill + lead)
+                fun badged(name: String, ownLine: Boolean = false): BadgedTitle {
+                    val content = if (ownLine) content(pill) else after
+                    val text = buildAnnotatedString { append(name); append(if (ownLine) "\n" else " "); appendInlineContent(BADGE_ID, badge) }
                     return BadgedTitle(text, listOf(AnnotatedString.Range(content.placeholder, name.length + 1, text.length)), mapOf(BADGE_ID to content))
                 }
                 val constraints = Constraints(maxWidth = maxWidthPx.coerceAtLeast(0))
-                fun fits(b: BadgedTitle) =
-                    !measurer.measure(b.text, style, TextOverflow.Clip, maxLines = maxLines, placeholders = b.placeholders, constraints = constraints).hasVisualOverflow
-                val whole = badged(title)
-                if (maxWidthPx <= 0 || fits(whole)) whole
+                fun laidOut(b: BadgedTitle) =
+                    measurer.measure(b.text, style, TextOverflow.Clip, maxLines = maxLines, placeholders = b.placeholders, constraints = constraints)
+                fun fits(b: BadgedTitle) = !laidOut(b).hasVisualOverflow
+                if (maxWidthPx <= 0) badged(title)
                 else {
-                    // With an ellipsis and the pill.
-                    badged(ellipsizedToFit(title, title.length - 1) { fits(badged(it)) })
+                    val name = if (fits(badged(title))) title else ellipsizedToFit(title, title.length - 1) { fits(badged(it)) }
+                    val drawn = badged(name)
+                    // A pill wrapped under its name drops the gap, to start where the name does. A line break holds it
+                    // there: without the gap it could fit back on the name's line, too close to it.
+                    if (laidOut(drawn).startsLine(name.length + 1)) badged(name, ownLine = true) else drawn
                 }
             }
         }
     }
 }
+
+/** Whether the character at [offset] is the first of a line other than the first. */
+private fun TextLayoutResult.startsLine(offset: Int): Boolean =
+    getLineForOffset(offset).let { it > 0 && getLineStart(it) == offset }
 
 /**
  * The longest start of [text], [most] characters at most and its end trimmed, that [fits] with an ellipsis after it;
@@ -398,7 +409,7 @@ private const val SWITCHER_ROW_INFO = "info"
  * ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
  * [SWITCHER_INFO_GAP] at least between, on the switcher's scrim. The info shows only where it fits whole
  * ([switcherInfoFits]), so a drawn hint bar's row never grows for it; touch only, with no bar, the row is the info's
- * own and there is none without it. With [hintsSeen] off (Button hints hidden) the bar is laid out unseen for its room
+ * own, clear of the screen's black edge ([menuEdge]), and there is none without it. With [hintsSeen] off (Button hints hidden) the bar is laid out unseen for its room
  * and the info has the whole row. With info shown, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
  * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the
  * fade's.
@@ -407,6 +418,7 @@ private const val SWITCHER_ROW_INFO = "info"
 internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
     val colors = LocalNxColors.current
     val inset = nxPageInset()
+    val edge = menuEdge()
     Layout(
         content = {
             if (lines.isNotEmpty()) {
@@ -432,14 +444,15 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
         val info = if (fits) infoM.measure(Constraints(maxWidth = row)) else null
         val fade = if (fits) measurables.first { it.layoutId == SWITCHER_ROW_FADE }.measure(Constraints.fixed(width, NX_EASED_FADE_REACH.roundToPx())) else null
         // A touch-only screen has no bar: the info's own row then.
-        val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() } ?: 0)
+        val below = if (bar.height == 0) edge.roundToPx() else 0
+        val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below } ?: 0)
         val ground = measurables.first { it.layoutId == SWITCHER_ROW_GROUND }.measure(Constraints.fixed(width, height))
         val top = fade?.height ?: 0
         layout(width, top + height) {
             fade?.placeRelative(0, 0)
             ground.placeRelative(0, top)
             bar.placeRelative(0, top + height - bar.height)
-            info?.placeRelative(start, top + (height - info.height) / 2)
+            info?.placeRelative(start, top + (height - below - info.height) / 2)
         }
     }
 }

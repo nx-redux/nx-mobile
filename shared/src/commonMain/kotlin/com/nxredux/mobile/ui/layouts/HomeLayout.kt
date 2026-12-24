@@ -25,6 +25,7 @@ data class HomeFrame(
     val nameLine: Boolean = true,
     val topRow: Boolean = true,
     val row: Float = MENU_TAB_ROW_HEIGHT.value,
+    val fontScale: Float = 1f,
 )
 
 val LocalBottomHints = compositionLocalOf { true }

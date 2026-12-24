@@ -174,7 +174,7 @@ class AppStateTouchTest : AppStateRig() {
         assertIs<Screen.GameTime>(state.screen.value)
     }
 
-    // A Tools tab tool opens on one tap.
+    // An Apps tab tool opens on one tap.
     @Test fun a_tools_tab_tool_opens_on_one_tap() = runTest {
         val state = b2Home(games = 6, tools = 7); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
@@ -184,7 +184,7 @@ class AppStateTouchTest : AppStateRig() {
         val settings = tools.rows.indexOfFirst { (it as? MainRow.Tool)?.row?.kind == ToolKind.SETTINGS }
         assertTrue(settings >= 0)
         if (state.selection.value.index == settings) state.select(if (settings == 0) 1 else 0)
-        mainTap(state, settings); advanceUntilIdle()                    // a Tools tab tool: opened at once
+        mainTap(state, settings); advanceUntilIdle()                    // an Apps tab tool: opened at once
         assertIs<Screen.SettingsMenu>(state.screen.value)
     }
 

@@ -294,7 +294,7 @@ class AppStateOnboardingTest : AppStateRig() {
         state.setHome(ContentRef("M")); advanceUntilIdle()
         val s = assertIs<Screen.FolderSummary>(state.screen.value)
         assertEquals(Recents.HOME, s.extraId)
-        assertEquals(listOf("Found 2 games in M", "Game Boy (1)", "Game Boy Advance (1)", "", "1 of them is outside Roms."), folderSummaryDetails(s))
+        assertEquals(listOf("Found 2 games in M", "Game Boy (1)", "Game Boy Advance (1)", "", "1 of them is not in a console folder."), folderSummaryDetails(s))
         assertEquals(SummaryRowKind.MOVE to "On", folderSummaryRows(s).first().let { it.kind to it.row.secondary })
         assertEquals("Setup · Step 2/10", state.setupChrome().first)
         state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Continue: the move
@@ -594,6 +594,20 @@ class AppStateOnboardingTest : AppStateRig() {
         val state = state(settings)
         state.load()
         assertEquals(OnboardingStep.PAD, step(state))
+    }
+
+    // The handheld answer outlives a kill: its steps after the save import still come.
+    @Test fun a_kill_keeps_the_handheld_answer() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = OnboardingStep.HANDHELD.name }
+        val before = state(settings)
+        before.load()
+        before.select(0); before.onButton(NxButton.A)                       // Yes, I have one
+        settings.onboardingStep = OnboardingStep.IMPORT_SAVES.name
+        val state = state(settings)
+        state.load()
+        assertEquals(OnboardingStep.IMPORT_SAVES, step(state))
+        state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Skip
+        assertEquals(OnboardingStep.SYNC_OFFER, step(state))
     }
 
     // "Use the defaults" writes nothing, even over values an earlier run chose.

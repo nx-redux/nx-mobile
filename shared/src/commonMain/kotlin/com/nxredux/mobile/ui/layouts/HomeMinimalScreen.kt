@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,10 +66,11 @@ internal fun FramedMinimalScreen(
     names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, modifier: Modifier = Modifier, layoutKey: Any? = null,
     leaving: Boolean = false, onSwipeSelect: ((Int) -> Unit)? = null, tapOpens: ((Int) -> Boolean)? = null,
-    onPageRows: ((Int) -> Unit)? = null,
+    onPageRows: ((Int) -> Unit)? = null, onFrame: (HomeFrame) -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         FramedMinimal(

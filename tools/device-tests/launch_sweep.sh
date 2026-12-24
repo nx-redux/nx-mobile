@@ -20,6 +20,8 @@ while IFS='|' read -r tag rom boot; do
   [ -z "$tag" ] && continue
   n=$(echo "$tag-$(basename "$rom")" | tr -c 'A-Za-z0-9-\n' _)
   sh "if dumpsys window | grep -q isKeyguardShowing=true || dumpsys power | grep -q mWakefulness=Asleep; then input keyevent WAKEUP; sleep 1; input keyevent BUTTON_A; sleep 1.5; input keyevent HOME; sleep 2; fi"
+  # Android 15 refuses a game started from the background: the app is brought to the front first.
+  sh "am start -n $P/com.nxredux.mobile.LaunchActivity" >/dev/null 2>&1; sleep 4
   since=$(sh "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')
   sh "am start -n $P/com.nxredux.mobile.test.NxTestActivity -a com.nxredux.mobile.test.GAME --es path '$(printf %s "$rom" | sed "s/'/'\\\\''/g")' --es tag '$tag'" >/dev/null 2>&1
   sleep "${boot:-20}"

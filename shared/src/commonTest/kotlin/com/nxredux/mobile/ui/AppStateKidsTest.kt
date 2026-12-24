@@ -238,7 +238,7 @@ class AppStateKidsTest {
         assertEquals(listOf("a"), appsTab(st))
     }
 
-    @Test fun noAppsTabWhenOffOrLocked() = runTest {
+    @Test fun noAppsTabWhenOffLockedOrForAParent() = runTest {
         val off = MemorySettings().apply { kidsEnabled = false; kidsAllowedApps = setOf("a") }
         val st = state(off, KidsController(off, Platform(SAT, 10 * 60)), FakeLauncher(kidApps))
         st.load(); st.onForeground()
@@ -246,11 +246,10 @@ class AppStateKidsTest {
         val (locked, kids, platform) = lockedState(MemorySettings().apply { kidsAllowedApps = setOf("a") }, launcher = FakeLauncher(kidApps))
         locked.onForeground()
         assertSame(Screen.KidsHome, locked.screen.value)                   // locked: the tiles, no menu and no Apps tab
-        kids.enterParent(platform.epochMs)                                 // a parent: Apps beside Tools
+        kids.enterParent(platform.epochMs)                                 // a parent: the full menu, its own Tools tab only
         locked.onForeground()
-        assertEquals(listOf("a"), appsTab(locked))
-        val tabs = tabsOf(locked)
-        assertEquals(tabs.indexOf(MenuCategory.TOOLS) - 1, tabs.indexOf(MenuCategory.APPS))
+        assertNull(appsTab(locked))
+        assertTrue(MenuCategory.TOOLS in tabsOf(locked))
     }
 
     /** Games open: the main menu's lock opens the PIN; Back returns to the menu; the right PIN opens the sheet. */

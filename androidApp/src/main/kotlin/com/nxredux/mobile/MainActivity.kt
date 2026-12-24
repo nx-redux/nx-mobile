@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.window.layout.WindowMetricsCalculator
 import com.nxredux.mobile.achievements.AchievementsService
 import com.nxredux.mobile.bios.AndroidBiosIntake
@@ -140,6 +141,7 @@ import com.nxredux.mobile.ui.AppDeps
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.FilePickMode
 import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
+import com.nxredux.mobile.ui.LaunchCover
 import com.nxredux.mobile.ui.LaunchCoverLayer
 import com.nxredux.mobile.ui.MenuTopScreen
 import com.nxredux.mobile.ui.OnboardingStep
@@ -526,7 +528,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         // one-screen game (watch while playing); a DS/3DS/Wii U game needs both screens, so the menu takes it back for good.
         runner.beforeLaunch = { session ->
             launching = true
-            leaveAfterGame = session.fromShortcut && !asHome
+            leaveAfterGame = session.fromShortcut && !(asHome && launcher.isHome())   // asHome outlives the home role
             TopScreenTaken.consume(this)
             val tag = session.systemTag
             val leave = TopScreenHost.heldDisplay.takeIf { TopScreenHost.active && !DualScreenConsole.appliesTo(tag) }
@@ -663,7 +665,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 Box {
                     if (menuOnSecond.value) MenuTopScreen(state) else KeyboardWithoutPage { App(state, ::pad, keyboard = true) }
                     // A phone shortcut's game on its way: the menu stays hidden behind it ([AppState.launchCover]).
-                    state.launchCover.collectAsState().value?.let { NxTheme { LaunchCoverLayer(it) } }
+                    state.launchCover.collectAsState().value?.let { cover ->
+                        NxTheme(remember { nxColorsFor(settings.accent, settings.secondaryAccent) }) { LaunchCoverLayer(cover) }
+                    }
                 }
             }
         }
@@ -931,8 +935,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 val notice = GameExitCheck.notice(exit, settings)?.takeIf { !gpuDriverNoticeShown }
                 notice?.let(state::showError)
                 // Back from a game a phone shortcut started: the phone's home again, unless something here needs reading.
-                if (ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown)) moveTaskToBack(true)
-                if (cover != null && state.launchCover.value === cover) state.endLaunchCover()   // after the move: the menu never shows on the way home
+                val left = ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown) && moveTaskToBack(true)
+                // On the way home the cover stays until the window is gone ([onStop]): its closing animation would show the menu.
+                if (left && inFront) leavingCover = cover else endLaunchCover(cover)
             }
             state.refreshResume()
             state.onForeground()   // a card inserted while in the background: its games come back
@@ -984,6 +989,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
 
     /** The game running was started by a phone shortcut: its end sends the menu to the back ([onStart]). */
     private var leaveAfterGame = false
+    private var leavingCover: LaunchCover? = null   // over the menu until it has left for the phone's home ([onStop])
 
     /** A phone shortcut's game in [intent] is handed to the menu (once: a recreated activity must not start it again). */
     private fun takeShortcutGame(intent: Intent) {
@@ -1045,7 +1051,14 @@ class MainActivity : ComponentActivity(), FolderPicker {
         super.onPause()
     }
 
+    /** Takes [cover] down, unless a newer shortcut's has replaced it. */
+    private fun endLaunchCover(cover: LaunchCover?) {
+        if (cover != null && state.launchCover.value === cover) state.endLaunchCover()
+    }
+
     override fun onStop() {
+        leavingCover?.let(::endLaunchCover)
+        leavingCover = null
         stoppedSinceShown = true
         stops++
         careTicker?.cancel(); careTicker = null

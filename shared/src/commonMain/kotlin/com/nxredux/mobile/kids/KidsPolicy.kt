@@ -8,6 +8,9 @@ data class KidsSchedule(val days: Map<Int, PlayWindow?>) {
 
     fun withDay(day: Int, w: PlayWindow?): KidsSchedule = KidsSchedule(days + (day to w))
 
+    /** Any day has play times. */
+    val everOpens: Boolean get() = days.values.any { it != null }
+
     fun encode(): String = (1..7).joinToString(";") { d ->
         val w = days[d]
         if (w == null) "$d=-" else "$d=${w.fromMin}-${w.toMin}"

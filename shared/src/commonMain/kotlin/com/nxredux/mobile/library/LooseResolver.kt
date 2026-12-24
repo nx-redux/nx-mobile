@@ -38,10 +38,13 @@ class LooseResolver internal constructor(
     /** The disc-set playlists written beside their discs ([DiscSets.write]). */
     private val playlists: PlaylistWrites = PlaylistWrites(),
 ) {
-    /** [skipTop]: lowercase names of folders at [tree]'s root that are not walked (a home's `Roms`, `Bios` ...). */
-    suspend fun scan(tree: ContentRef, sourceId: String, skipTop: Set<String> = emptySet()): List<LooseFile> {
+    /**
+     * [skipTop]: lowercase names of folders at [tree]'s root that are not walked (a home's `Roms`, `Bios` ...). [at]: the
+     * path every [LooseFile.relativeDir] starts from ("" for a tree of its own).
+     */
+    suspend fun scan(tree: ContentRef, sourceId: String, skipTop: Set<String> = emptySet(), at: String = ""): List<LooseFile> {
         val out = ArrayList<LooseFile>()
-        walk(tree, sourceId, "", listOf(source.displayName(tree)), out, skipTop)
+        walk(tree, sourceId, at, listOf(source.displayName(tree)), out, skipTop)
         return out
     }
 

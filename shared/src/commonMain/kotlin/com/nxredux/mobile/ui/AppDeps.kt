@@ -79,7 +79,7 @@ class AppDeps(
     val emulatorConfigs: EmulatorConfigStore = NoEmulatorConfigs,
     /** Extra defaults per core id the platform adds (melonDS DS's renderer by GLES version). */
     val coreDefaults: (String) -> Map<String, String> = { emptyMap() },
-    /** Tools -> Game Tracker's data (null on a platform without the tracker: no Tools row). */
+    /** Apps -> Game Tracker's data (null on a platform without the tracker: no Apps row). */
     val gameTime: GameTimeData? = null,
     /** Moves a game's saves, states and options to a new file name (a disc set's playlist, [PlaylistMigrator]); null: none to move. */
     val gameDataRenamer: com.nxredux.mobile.library.GameDataRenamer? = null,
@@ -88,7 +88,7 @@ class AppDeps(
     /** The wall clock (epoch ms) that stamps a successful scan for Settings -> Library's "Last scan"; null records none. */
     val now: (() -> Long)? = null,
     /**
-     * Tools -> Artwork: builds (or, on Android, re-hosts the process's) controller with this AppState as its host, so every
+     * Apps -> Artwork: builds (or, on Android, re-hosts the process's) controller with this AppState as its host, so every
      * index write stays here. Null on a platform without it: no Tools row.
      */
     val artwork: ((ArtworkHost) -> ArtworkController)? = null,

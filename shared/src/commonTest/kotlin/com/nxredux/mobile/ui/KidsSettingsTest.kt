@@ -71,13 +71,19 @@ class KidsSettingsTest {
 
     private class Setup(val st: AppState, val settings: MemorySettings, val kids: KidsController, val platform: Platform, val launcher: FakeLauncher)
 
-    private fun TestScope.setup(usage: Boolean = true, alarms: Boolean = true, home: Boolean = true): Setup {
+    private class Notifications(var granted: Boolean = false) : com.nxredux.mobile.storage.NotificationAccess {
+        var requests = 0
+        override fun granted() = granted
+        override fun request() { requests++ }
+    }
+
+    private fun TestScope.setup(usage: Boolean = true, alarms: Boolean = true, home: Boolean = true, notifications: Notifications? = null): Setup {
         val settings = MemorySettings()
         val platform = Platform(usage, alarms)
         val kids = KidsController(settings, platform)
         val launcher = FakeLauncher(apps, home)
         val st = AppState(
-            AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher),
+            AppDeps(settings, source, NoopRunner, NoopFolderPicker, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, notificationAccess = notifications),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             kids,
         )
@@ -164,6 +170,34 @@ class KidsSettingsTest {
         assertEquals(Screen.KidsHome, st.screen.value)
         t.parentAgain()
         assertEquals("On", st.page().rows.first { it.kind == SettingsKind.KIDS_ENABLE }.secondary)
+    }
+
+    /** With play times set, setup asks for the notifications that warn before the games close; the prompt's answer moves it on. */
+    @Test fun setupAsksForNotificationsWithPlayTimes() = runTest {
+        val access = Notifications()
+        val t = setup(usage = false, notifications = access)
+        val st = t.st
+        st.runSetup()
+        assertEquals(KidsSetupStep.NOTIFICATIONS, st.setupStep())
+        st.pressSetup { it == KidsSetupRow.Grant }
+        assertEquals(1, access.requests)
+        st.onAllFilesAccessChanged()                                       // refused: the step stays, with Skip
+        assertEquals(KidsSetupStep.NOTIFICATIONS, st.setupStep())
+        assertFalse(t.kids.granting)
+        st.pressSetup { it == KidsSetupRow.Grant }
+        access.granted = true
+        st.onAllFilesAccessChanged()
+        assertEquals(KidsSetupStep.USAGE, st.setupStep())
+    }
+
+    @Test fun setupSkipsNotificationsWithNoPlayTimesOrWhenGranted() = runTest {
+        val none = setup(usage = false, notifications = Notifications())
+        none.settings.kidsSchedule = KidsSchedule((1..7).associateWith { null }).encode()
+        none.st.runSetup()
+        assertEquals(KidsSetupStep.USAGE, none.st.setupStep())
+        val granted = setup(usage = false, notifications = Notifications(granted = true))
+        granted.st.runSetup()
+        assertEquals(KidsSetupStep.USAGE, granted.st.setupStep())
     }
 
     /** Away from home, setup runs as usual and home is its last step; on once NX Redux comes back as home. */

@@ -123,7 +123,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.SECONDARY_ACCENT -> quiet(
         "Switches that are on, and the bar behind a selected value",
         "The second colour: a switch that is on, and the bar behind a selected setting's value. Auto uses a darker " +
-            "shade of the Accent (with the White accent, Teal).",
+            "shade of the Accent (with the White accent, Graphite).",
     )
     SettingsKind.UNSELECTED_ART -> quiet(
         "How the games you are not on look",
@@ -261,7 +261,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.BUTTON_HINTS -> quiet(
         "Hints beside the main menu's tabs and along game lists",
         "Hide removes the hints along the bottom of the main menu and the game lists; their room stays empty, so " +
-            "nothing moves, and the main menu's tabs stay. Settings and the in-game menu keep theirs. With touch alone " +
+            "nothing moves, and the main menu's tabs stay. The apps, Settings and the in-game menu keep theirs. With touch alone " +
             "there is no hint bar at all.",
     )
     SettingsKind.HINT_SHOWN -> when (row.hint) {

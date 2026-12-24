@@ -563,6 +563,22 @@ class ScrapeEngineTest {
         assertEquals(0, rig2.http.count("t-2d"))
     }
 
+    @Test fun deletedBox2dStillGetsABox3d() = runTest {
+        // The user deleted the 2D box (a pick with no file): the 3D one is fetched as the game's box, the 2D one never.
+        val hits = arrayOf("box-2D" to "https://m/t-2d.png", "ss" to "https://m/t-ss.png")
+        val rig = Rig(this, picked = setOf(ArtSlot.BOX_2D), extras = ArtExtras(box2d = true))
+        rig.http.on("romnom=Tetris.gb", found("box-3D" to "https://m/t-3d.png", *hits))
+        rig.http.on("https://m/", OK_PNG)
+        assertEquals(ItemStatus.DONE, rig.run(listOf(tetris)).items.single().status)
+        assertContentEquals(OK_PNG.body, rig.fs.bytesAt("Home/Roms/GB/.media/boxart/Tetris.png"))
+        assertEquals(0, rig.http.count("t-2d"))
+        val rig2 = Rig(this, picked = setOf(ArtSlot.BOX_2D))
+        rig2.http.on("romnom=Tetris.gb", found(*hits))
+        rig2.http.on("https://m/", OK_PNG)
+        assertEquals(ItemStatus.PARTIAL, rig2.run(listOf(tetris)).items.single().status)
+        assertEquals(0, rig2.http.count("t-2d"))
+    }
+
     @Test fun pickedBox3dKeptUnderReplace() = runTest {
         val fs = Scrape.homeTree()
         val box = fs.ensurePath(Scrape.home, listOf("Roms", "GB", ".media", "boxart"))!!

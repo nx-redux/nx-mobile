@@ -137,7 +137,7 @@ class AppStateStorageTest : AppStateRig() {
         assertIs<Screen.Systems>(state.screen.value)
         assertEquals(emptyList<ExtraFolder>(), settings.extraFolders)
         assertEquals(listOf(ContentRef("sd/Gone")), picker.forgotten)
-        assertEquals("Lost access to Gone; add it again in Apps → Settings → Library", state.notice.value)
+        assertEquals("Lost access to Gone; add it again in Apps → NX Settings → Library", state.notice.value)
         state.onButton(NxButton.DOWN)
         assertNull(state.notice.value)
     }
@@ -245,7 +245,7 @@ class AppStateStorageTest : AppStateRig() {
         advanceTimeBy(LibraryScanner.REMOUNT_RETRY_MILLIS + 1); runCurrent()
         assertEquals(emptyList(), settings.extraFolders)                                         // second: dropped, grant released
         assertEquals(listOf(loose.ref), picker.forgotten)
-        assertEquals("Lost access to Loose; add it again in Apps → Settings → Library", st.notice.value)
+        assertEquals("Lost access to Loose; add it again in Apps → NX Settings → Library", st.notice.value)
     }
 
     @Test fun a_return_and_a_load_during_the_lag_share_one_home_probe() = runTest {
@@ -367,7 +367,7 @@ class AppStateStorageTest : AppStateRig() {
         }
         val st = state(settings, card)
         st.load()
-        assertEquals("Lost access to Gone; add it again in Apps → Settings → Library. Loose is not available.", st.notice.value)
+        assertEquals("Lost access to Gone; add it again in Apps → NX Settings → Library. Loose is not available.", st.notice.value)
         assertEquals(listOf(loose), settings.extraFolders)
     }
 

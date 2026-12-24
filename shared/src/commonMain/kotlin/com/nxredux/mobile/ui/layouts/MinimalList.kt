@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -361,17 +362,23 @@ private class MinimalTexts(
     private val names: List<NxRow>, private val measurer: TextMeasurer, private val solid: TextStyle, private val rowW: Int,
     private val tagWidths: Map<String, Int>,
 ) {
+    private val cuts = arrayOfNulls<String>(names.size)
     private val texts = arrayOfNulls<AnnotatedString>(names.size)
 
-    fun text(i: Int): AnnotatedString = texts[i] ?: build(names[i]).also { texts[i] = it }
+    fun text(i: Int): AnnotatedString = texts[i] ?: minimalText(cut(i), names[i].tag).also { texts[i] = it }
+
+    /** The width of the name before its tag as [text] draws it, px: with its ellipsis when it is cut. */
+    fun nameWidth(i: Int): Int = width(cut(i))
+
+    /** The name as drawn before its tag; one with no tag whole, as its own ellipsis cuts it. */
+    private fun cut(i: Int): String = cuts[i] ?: cut(names[i]).also { cuts[i] = it }
 
     private fun width(s: String) = measurer.measure(s, solid, maxLines = 1, softWrap = false).size.width
 
-    private fun build(row: NxRow): AnnotatedString {
-        val tag = row.tag ?: return minimalText(row.label, null)
+    private fun cut(row: NxRow): String {
+        val tag = row.tag ?: return row.label
         val room = rowW - tagWidths.getValue(tag) - width(" ")
-        if (width(row.label) <= room) return minimalText(row.label, tag)
-        return minimalText(ellipsizedToFit(row.label, row.label.length) { width(it) <= room }, tag)
+        return if (width(row.label) <= room) row.label else ellipsizedToFit(row.label, row.label.length) { width(it) <= room }
     }
 }
 
@@ -563,9 +570,13 @@ private fun MinimalNames(
                                 if (page?.live?.value == true) morphPlace(c).let { (at, s) -> page.morph.name = MorphText(row.label, at, c.size.width.toFloat(), s, solid) }
                             } else Modifier),
                     ) {
-                        // Slid whole, the tag after the name's end: the cut text keeps its ellipsis only while still.
+                        // The name alone slides, in the width it was cut to, so its tag stays in view and in place.
                         val slide = lit && slides
-                        MinimalName(if (slide) minimalText(row.label, tag) else text, solid, nameW, badge(minimalTagKind(solid = true)), slide)
+                        val solidBadge = badge(minimalTagKind(solid = true))
+                        if (slide && tag != null) Row {
+                            MinimalName(minimalText(row.label, null), solid, with(density) { texts.nameWidth(i).toDp() }, emptyMap(), slide = true)
+                            MinimalName(minimalText("", tag), solid, nameW, solidBadge, slide = false)
+                        } else MinimalName(if (slide) minimalText(row.label, null) else text, solid, nameW, solidBadge, slide)
                     }
                 }
             }
@@ -684,7 +695,8 @@ internal fun MinimalFlight(
         Text(
             toText, style = toStyle, maxLines = 1, softWrap = false,
             modifier = Modifier.graphicsLayer {
-                alpha = if (to() == null) 0f else fade(progress())
+                val g = progress()   // read even with nothing to land on yet: only a read brings this block back
+                alpha = if (to() == null) 0f else fade(g)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }.flying { it / ratio },
         )

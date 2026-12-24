@@ -366,9 +366,11 @@ static void member_lost_room(ndl_link* l, const char* why) {
 		NP_LOG("DS link: asking the room again");
 }
 
-/* Opens the room on the room port, answering searches on the search port. Lock held, no socket open. */
+/* Opens the room on the room port, answering searches on the search port. Lock held; l->fd is closed, or a host's still
+ * on the room port. */
 static bool open_room(ndl_link* l) {
-	l->fd = open_socket(&l->cfg, l->cfg.room_port, false);
+	if (l->fd < 0)
+		l->fd = open_socket(&l->cfg, l->cfg.room_port, false);
 	if (l->fd < 0) {
 		NP_LOG("DS link: cannot open the room on port %u (errno %d)", l->cfg.room_port, errno);
 		return false;
@@ -1046,8 +1048,8 @@ void ndl_rejoin(ndl_link* l) {
 	pthread_mutex_lock(&l->mu);
 	if (l->role == R_IDLE) {
 		if (l->mode == NDL_HOST) {
-			/* The room socket may still hold the port: reopen from scratch. */
-			close_socket(l);
+			/* On the socket a leave keeps: on Linux the port stays taken while the network thread still polls a closed
+			 * one, and a host has no later try. */
 			open_room(l);
 		} else if (l->mode == NDL_JOIN && l->holder.sin_family == AF_INET) {
 			start_join(l, &l->holder);

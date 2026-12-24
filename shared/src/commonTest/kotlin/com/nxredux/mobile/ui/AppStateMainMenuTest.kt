@@ -371,7 +371,7 @@ class AppStateMainMenuTest : AppStateRig() {
     }
 
     // First-launch tips: the main menu's on the main menu, then a game list's on a game list. A held button doesn't
-    // answer them; Got it closes one for this launch, Don't show again (B) for good.
+    // answer them; Got it or B closes one for this launch, Don't show again (lit with RIGHT, then A) for good.
     @Test fun the_first_launch_tips_show_on_the_main_menu_then_on_a_game_list() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { mainMenuTipHidden = false; gameListTipHidden = false }
         val state = searchState(settings); runCurrent()
@@ -385,11 +385,30 @@ class AppStateMainMenuTest : AppStateRig() {
         state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "SFC" }); runCurrent()
         assertEquals(FirstTip.GAME_LIST, state.firstTip.value)
         advanceTimeBy(ANDROID_ASK_GUARD_MILLIS + 1); runCurrent()
-        state.onButton(NxButton.B); runCurrent()                               // Don't show again
+        state.onButton(NxButton.B); runCurrent()
         assertNull(state.firstTip.value)
-        assertTrue(settings.gameListTipHidden)
+        assertFalse(settings.gameListTipHidden)
         state.back(); runCurrent()
         assertNull(state.firstTip.value)                                       // each once a launch
+    }
+
+    @Test fun only_the_lit_dont_show_again_hides_a_tip_for_good() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { mainMenuTipHidden = false }
+        val state = searchState(settings); runCurrent()
+        advanceTimeBy(ANDROID_ASK_GUARD_MILLIS + 1); runCurrent()
+        state.dialogFocus.opened(count = 2)                                  // the drawn dialog
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A); runCurrent()
+        assertNull(state.firstTip.value)
+        assertTrue(settings.mainMenuTipHidden)
+    }
+
+    @Test fun back_closes_a_tip_until_the_next_launch() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { mainMenuTipHidden = false }
+        val state = searchState(settings); runCurrent()
+        advanceTimeBy(ANDROID_ASK_GUARD_MILLIS + 1); runCurrent()
+        assertTrue(state.back()); runCurrent()
+        assertNull(state.firstTip.value)
+        assertFalse(settings.mainMenuTipHidden)
     }
 
     @Test fun a_hidden_tip_never_shows() = runTest {

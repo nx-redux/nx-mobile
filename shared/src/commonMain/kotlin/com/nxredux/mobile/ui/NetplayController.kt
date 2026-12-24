@@ -202,7 +202,7 @@ class NetplayController(
     fun onButton(button: NxButton) {
         when (val p = _page.value ?: return) {
             is NetplayPage.Role -> onRole(p, button)
-            is NetplayPage.Hosting -> if (button == NxButton.B) { stopWork(); backToRole() }
+            is NetplayPage.Hosting -> if (button == NxButton.B) { stopWork(); backToRole() } else textScroll.press(button)
             is NetplayPage.Hosts -> onHosts(p, button)
             is NetplayPage.JoinAnyway -> when (button) {
                 NxButton.A -> connect(p.host, any = true)

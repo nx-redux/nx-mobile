@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.components
 
+import androidx.compose.foundation.ScrollState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -47,6 +48,10 @@ class StepScrollTest {
         assertEquals(back, back.withScrollHint(false))
         assertEquals(listOf("Scroll", "Back", "Open"), back.withScrollHint(true).inPadOrder().map { it.label })
         assertEquals(NxButton.DOWN, back.withScrollHint(true).first().button)
+    }
+
+    @Test fun a_text_not_laid_out_yet_does_not_say_scroll() = runTest {
+        assertFalse(StepScroll(ScrollState(0), backgroundScope, 72f).canScroll)
     }
 
     @Test fun up_and_down_are_steps_and_every_other_button_is_left_to_the_caller() = runTest {

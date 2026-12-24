@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// The Backdrop Tools tab's own tool slot, 150 × 160 with gap 14: one size everywhere, shrunk only to fit the body's height.
+// The Backdrop Apps tab's own tool slot, 150 × 160 with gap 14: one size everywhere, shrunk only to fit the body's height.
 class BackdropToolSlotTest {
     private val tool = GridTile.Tool(toolIcon(ToolKind.SETTINGS), listOf("Settings"))
     private val achievements = GridTile.Tool(toolIcon(ToolKind.RETRO_ACHIEVEMENTS), listOf("Retro", "Achievements"))

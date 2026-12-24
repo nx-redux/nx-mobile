@@ -144,7 +144,10 @@ internal class OnboardingScreensController(
         kidsUi.kidsInOnboarding = false   // a setup from onboarding's Who's this for? never outlives the screen it was on
         if (deps.settings.onboardingDone != false) return false
         if (firstSetup) return false   // the folder steps' scans: their own page follows, onboarding starts after them
-        onboarding.context = onboarding.context.copy(signedIn = deps.settings.raToken != null, kidsOffered = kids != null && deps.launcher != null)
+        onboarding.context = onboarding.context.copy(
+            signedIn = deps.settings.raToken != null, kidsOffered = kids != null && deps.launcher != null,
+            handheld = onboarding.context.handheld ?: deps.settings.onboardingHandheld,
+        )
         refreshPadContext()   // the customise pages a resume can land on depend on it
         onboarding.startMain(resume = storedOnboardingStep(deps.settings.onboardingStep))
         deps.settings.onboardingStep = onboarding.step?.name
@@ -398,8 +401,8 @@ internal class OnboardingScreensController(
         OnboardingStep.ARTWORK -> Triple(
             "Fetch artwork",
             listOfNotNull(
-                if (host.artwork()?.available == true) "Box art and screenshots for your ${gamesLabel(onboardingGameCount())}, fetched in the background."
-                else "Sign in or add a key to fetch box art and screenshots for your ${gamesLabel(onboardingGameCount())}; or later in Apps → Artwork.",
+                if (host.artwork()?.available == true) "Box art and screenshots for your ${onboardingGames()}, fetched in the background."
+                else "Sign in or add a key to fetch box art and screenshots for your ${onboardingGames()}; or later in Apps → Artwork.",
                 // Not signed in, ScreenScraper's anonymous quota still fetches, more slowly: signing in is optional.
                 "Signing in is optional: without an account art still downloads, just more slowly. You can sign in or add a key later in Apps → Artwork."
                     .takeIf { host.artwork()?.let { it.ssOffered && it.ssUser == null } == true },
@@ -413,7 +416,7 @@ internal class OnboardingScreensController(
             listOf(NxRow("Sign in"), NxRow("Skip")),
         )
         OnboardingStep.RA_DOWNLOAD -> Triple(
-            "Achievement data", listOf("Achievement lists and badges for your ${gamesLabel(onboardingGameCount())}, downloaded in the background. Its progress shows as a notification."),
+            "Achievement data", listOf("Achievement lists and badges for your ${onboardingGames()}, downloaded in the background. Its progress shows as a notification."),
             listOf(NxRow("Download now"), NxRow("Skip")),
         )
         OnboardingStep.CUSTOMISE -> Triple(
@@ -483,6 +486,7 @@ internal class OnboardingScreensController(
             }
             OnboardingStep.HANDHELD -> {
                 onboarding.context = onboarding.context.copy(handheld = index == 0)
+                deps.settings.onboardingHandheld = index == 0
                 onboardingNext()
             }
             OnboardingStep.SAVE_FORMATS -> if (index < 3) stepOnboardingValue(OnboardingStep.SAVE_FORMATS, index, 1) else onboardingNext()
@@ -596,8 +600,8 @@ internal class OnboardingScreensController(
         showOnboarding(0)
     }
 
-    /** The library's game count, for the artwork and achievement steps' lines. */
-    private fun onboardingGameCount(): Int = host.systems().sumOf { it.gameCount }
+    /** "80 games" for the artwork and achievement steps' lines; an empty library's are only "games", still to come. */
+    private fun onboardingGames(): String = host.systems().sumOf { it.gameCount }.let { if (it == 0) "games" else gamesLabel(it) }
 
     /** The sign-in prompt's typing (as the RetroAchievements settings' prompt). */
     fun onboardingDraftUser(text: String) { (screen.value as? Screen.Onboarding)?.takeIf { it.prompt || it.artSignIn }?.let { screen.value = it.copy(draftUser = text) } }
@@ -744,6 +748,7 @@ internal class OnboardingScreensController(
         resetOnboardingRun()
         deps.settings.onboardingDone = true
         deps.settings.onboardingStep = null
+        deps.settings.onboardingHandheld = null
         // A new install has nothing to upgrade, unless data waits to move. Before any load can ask the gate (a new install's
         // private root is a few files to walk).
         deps.storageUpgrade?.markIfEmpty()

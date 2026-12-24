@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.components
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawBehind
@@ -186,8 +187,9 @@ internal fun nxTouchRowSizes(itemHeight: Dp, rowWidth: Dp): NxTouchRowSizes {
     // The tallest control: a picker's value ("Value ›", its `›` at 1.2 and 6 dp tap room above and below) or a segmented
     // track (a choice's text, 5 dp padding, the 2 dp inset).
     val controlMin = with(LocalDensity.current) { maxOf((value * 1.2f).toDp() + PickerTapRoom * 2, value.toDp() + (2.dp + 5.dp) * 2) }
-    val fitsRight = rememberSegmentsFitRight(rowWidth - NxOptionsInnerPad * 2)
-    val fitsLine = rememberSegmentsFitLine(rowWidth - NxOptionsInnerPad * 2)
+    val room = rowWidth - NxOptionsInnerPad * 2 - nxEditArrowRoom(value) * 2
+    val fitsRight = rememberSegmentsFitRight(room)
+    val fitsLine = rememberSegmentsFitLine(room)
     // One instance while the measures hold: the list recomposes on every selection step, and a row handed a new
     // instance each time could never be skipped.
     return remember(row, itemHeight, segments, fitsRight, bare, labelLine, descLineDp, fitsLine, controlMin) {
@@ -270,7 +272,8 @@ internal fun NxTouchRow(
                     Text(
                         label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
                         fontSize = NxTextSizes.settingName, lineHeight = NxTextSizes.settingName * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        // Its own height: a text a hair taller than the line would be clipped, its descenders cut.
+                        modifier = Modifier.weight(1f, fill = false).wrapContentHeight(unbounded = true),
                     )
                     // Cut off, or a fuller text behind it: the popup shows it. Only on the selected row, so a page of long
                     // descriptions isn't a column of icons.
@@ -287,7 +290,7 @@ internal fun NxTouchRow(
             if (below == null) {
                 Spacer(Modifier.width(12.dp))
                 // An unusual A ([NxSettingRow.action]) on the focused row while a pad is in use: its glyph and word there.
-                if (selected && action != null && LocalFooterMode.current == FooterMode.HINTS) NxRowAction(action, NxTextSizes.settingValue)
+                if (selected && action != null && LocalFooterMode.current == FooterMode.HINTS) NxEditArrows(editing = false, NxTextSizes.settingValue) { NxRowAction(action, NxTextSizes.settingValue) }
                 else control()
             }
         }
@@ -310,23 +313,27 @@ internal fun Modifier.nxTapOrHold(onTap: (() -> Unit)?, onLongPress: (() -> Unit
 
 /**
  * [content] (a row's control) with `<` and `>` in the accent either side while [editing] (the pad is changing it,
- * LEFT / RIGHT step it); as it is otherwise.
+ * LEFT / RIGHT step it). Their room ([nxEditArrowRoom]) is kept on every row, so a value never moves as they show.
  */
 @Composable
 internal fun NxEditArrows(editing: Boolean, size: TextUnit, content: @Composable () -> Unit) {
-    if (!editing) { content(); return }
     val accent = LocalNxColors.current.accent
+    val room = nxEditArrowRoom(size)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NxValueText("<", size, accent)
-        Spacer(Modifier.width(EDIT_ARROW_GAP))
+        Box(Modifier.width(room)) { if (editing) NxValueText("<", size, accent) }
         Box(Modifier.weight(1f, fill = false)) { content() }
-        Spacer(Modifier.width(EDIT_ARROW_GAP))
-        NxValueText(">", size, accent)
+        Box(Modifier.width(room), contentAlignment = Alignment.CenterEnd) { if (editing) NxValueText(">", size, accent) }
     }
 }
 
-/** The room between an editing control and its arrows ([NxEditArrows]). */
-private val EDIT_ARROW_GAP = 6.dp
+/** The room one of [NxEditArrows]' arrows takes beside a control whose text is [size]: the arrow and its gap. */
+@Composable
+internal fun nxEditArrowRoom(size: TextUnit): Dp = with(LocalDensity.current) { (size * EDIT_ARROW_EM).toDp() } + EDIT_ARROW_GAP
+
+/** An arrow's width, as a share of its text size. */
+private const val EDIT_ARROW_EM = 0.6f
+/** The least room between an editing control and its arrows ([NxEditArrows]). */
+private val EDIT_ARROW_GAP = 5.dp
 
 private val VALUE_CENTRED_LINES = TextStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
 

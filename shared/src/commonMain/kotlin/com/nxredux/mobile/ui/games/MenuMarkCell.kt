@@ -64,7 +64,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /*
- * The main menu's Consoles, Collections and Tools tabs in the Grid style: each tile its mark on the ground (a console's
+ * The main menu's Consoles, Collections and Apps tabs in the Grid style: each tile its mark on the ground (a console's
  * logo, a collection's name, a tool's icon) inside the tile's hairline, no plate; the selected one ringed ([nxTileFrame]).
  * Every logo fills the same optical area ([consoleLogoBox]), so a thin wordmark and a two-line logo read at one weight.
  * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases in

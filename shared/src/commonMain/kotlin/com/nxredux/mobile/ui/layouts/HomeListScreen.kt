@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,10 +108,11 @@ internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTool
 @Composable
 internal fun FramedListScreen(
     names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    modifier: Modifier = Modifier, artBox: Boolean = false, onPageRows: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier, artBox: Boolean = false, onPageRows: ((Int) -> Unit)? = null, onFrame: (HomeFrame) -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
+        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp

@@ -146,6 +146,7 @@ internal class FrontendRenderer(
 ) {
 
     companion object {
+        private const val HUD_MARGIN_DP = 8f
         private const val NDS_INSET_MARGIN_DP = 8f   // the PiP inset's margin inside the big screen
         private const val WIIU_SCREEN_H = CemuResolution.NATIVE_H / 2f   // one Wii U screen's rows at 1x
         // The frames a DS / 3DS core starts with: width, height, aspect, rotation as the view's geometry gives them.
@@ -297,10 +298,14 @@ internal class FrontendRenderer(
     /**
      * What a save state's picture keeps on main (game-area px): the one picture, or one DS / 3DS screen
      * ([thumbnailRegion]). Before the first frame a DS / 3DS gets where that screen will be ([expectedThumbnailPicture]),
-     * null when that can't be known.
+     * null when that can't be known; another console where a picture of the resume screenshot's shape will be
+     * ([expectedPicture], [resumeShot]).
      */
     fun thumbnailPicture(): PxRect? {
-        if (!pictureKnown && (NdsOptions.appliesTo(host.gameTag) || host.isN3ds)) return expectedThumbnailPicture()
+        if (!pictureKnown) {
+            if (NdsOptions.appliesTo(host.gameTag) || host.isN3ds) return expectedThumbnailPicture()
+            expectedPicture()?.let { return it }
+        }
         return mainThumbScreens().thumbnailPicture() ?: shownPicture
     }
 
@@ -759,6 +764,7 @@ internal class FrontendRenderer(
             val shown = nds.shownRect()
             // Under a skin the speed indicator goes on the top glass's screen.
             pictureBox.value = windowRect(origin, skinDs?.top ?: shown)
+            placeHud(skinDs?.top, w)
             shownPicture = null
             // the in-game menu over the skin's top glass: the screen in the lower one goes from under it
             val placement = padLayout.skinPlacement().takeIf { skinDs != null && padLayout.skinUnderMenu }
@@ -784,6 +790,7 @@ internal class FrontendRenderer(
             val auto = s.scaling == ScreenScaling.AUTO && frame != null
             n3dsPictureSpace = space.takeIf { auto && (host.dualMode == DualMode.OFF || host.pictureOn == PictureOn.MAIN) }
         }
+        placeHud(skinGlass, w)
         val placed = placePicture(w, h, g, frame, s, space, room, overlayH, overlayAspect, overlayCutout, skinGlass)
         val viewport = RectF(
             placed.viewportBox.x / w,
@@ -985,6 +992,30 @@ internal class FrontendRenderer(
         // The overrides (Native, Aspect, Fullscreen); Auto too before the first frame, which has nothing to place yet.
         val layout = frontendLayout(w, h, g[0].toInt(), g[1].toInt(), g[2], s.scaling, s.offsetX, s.offsetY, overlayAspect, overlayCutout)
         return PlacedPicture(layout.box, layout.viewport, PointF(layout.offsetX, layout.offsetY), layout.content)
+    }
+
+    /** The resume screenshot's size over the loading game (width, height), set before it shows; null without one. */
+    var resumeShot: Pair<Int, Int>? = null
+
+    /**
+     * Where a one-picture console's game will be drawn (game-area px) before the core's first frame, from the shape of
+     * the screenshot it resumes from. Null without one, or under Native, whose multiple needs the core's own frame size.
+     */
+    private fun expectedPicture(): PxRect? {
+        val (shotW, shotH) = resumeShot ?: return null
+        val game = findViewById<FrameLayout>(R.id.gameContainer)
+        val w = game.width.toFloat()
+        val h = game.height.toFloat()
+        val s = FrontendSettings.parse(host.frontendValues)
+        if (w <= 0f || h <= 0f || shotW <= 0 || shotH <= 0 || s.scaling == ScreenScaling.NATIVE) return null
+        val room = padLayout.padRoom()
+        val overlayH = padLayout.hiddenOverlayHeightPx()
+        val glass = if (padLayout.skinShown) padLayout.skinPlacement()?.glass(GlassScreen.PICTURE)?.rect else null
+        val g = floatArrayOf(shotW.toFloat(), shotH.toFloat(), shotW / shotH.toFloat(), 0f)
+        return placePicture(
+            w, h, g, coreFrame(g), s, pictureSpace(room, w, h, overlayH, hiddenBandReach(false)), room, overlayH,
+            activeOverlayAspect(), activeOverlayCutout(), glass,
+        ).shown
     }
 
     /**
@@ -1293,6 +1324,18 @@ internal class FrontendRenderer(
                 windowStart = now
             }
         }
+    }
+
+    /** The Debug HUD in the top left of a skin's [glass] (its frame covers the window's corner), or of the game's area [w] wide. */
+    private fun placeHud(glass: PxRect?, w: Float) {
+        val label = findViewById<TextView>(R.id.fps)
+        val edge = (HUD_MARGIN_DP * resources.displayMetrics.density).roundToInt()
+        val left = edge + (glass?.x ?: 0f).roundToInt()
+        val top = edge + (glass?.y ?: 0f).roundToInt()
+        val right = edge + (glass?.let { w - it.x - it.width } ?: 0f).roundToInt()
+        val at = label.layoutParams as FrameLayout.LayoutParams
+        if (at.leftMargin == left && at.topMargin == top && at.rightMargin == right) return
+        label.layoutParams = at.apply { setMargins(left, top, right, edge) }
     }
 
     /** [fps] null = paused (the menu is open). */

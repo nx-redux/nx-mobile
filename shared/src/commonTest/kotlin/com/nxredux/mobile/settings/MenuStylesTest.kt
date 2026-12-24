@@ -7,7 +7,7 @@ class MenuStylesTest {
     @Test fun aMissingTabIsItsDefaultAndAStoredOneWins() {
         assertEquals(MenuStyle.CAROUSEL, MenuStyles.styleOf(emptyMap(), MenuCategory.CONSOLES))
         assertEquals(MenuStyle.MINIMAL, MenuStyles.styleOf(emptyMap(), MenuCategory.COLLECTIONS))   // the Collections tab's own default
-        assertEquals(MenuStyle.GRID, MenuStyles.styleOf(emptyMap(), MenuCategory.TOOLS))   // the Tools tab's own default
+        assertEquals(MenuStyle.GRID, MenuStyles.styleOf(emptyMap(), MenuCategory.TOOLS))   // the Apps tab's own default
         assertEquals(MenuStyle.GRID, MenuStyles.styleOf(mapOf(MenuCategory.CONSOLES to MenuStyle.GRID), MenuCategory.CONSOLES))
         assertEquals(MenuStyle.LIST, MenuStyles.styleOf(mapOf(MenuCategory.TOOLS to MenuStyle.LIST), MenuCategory.TOOLS))
     }

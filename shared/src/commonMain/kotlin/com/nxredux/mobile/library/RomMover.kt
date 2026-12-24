@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 data class MoveItem(
     val fromDir: ContentRef, val files: List<String>, val targetFolder: String,
     val subdir: String? = null, val fromParent: ContentRef? = null,
-    val relativeDir: String? = null,   // a home's outside game: its folder from the home ([planLoose])
+    val relativeDir: String? = null,   // a game outside the console folders: its folder from the home ([planLoose])
 )
 
 /**
@@ -25,14 +25,15 @@ data class MoveItem(
 data class MoveResult(val moved: Int = 0, val clashed: Int = 0, val failed: Int = 0, val cancelled: Boolean = false)
 
 /**
- * Moves the home's games outside `Roms/` into its `Roms/<Console (TAG)>` folders, the handheld's layout. A game moves
- * whole (a cue with its bins) or not at all; an unassigned game is never moved. A provider move is tried first, then a
+ * Moves the home's games outside its console folders into its `Roms/<Console (TAG)>` folders, the handheld's layout. A
+ * game moves whole (a cue with its bins) or not at all; an unassigned game is never moved. A provider move is tried first, then a
  * copy and a delete of the original. Never used on an extra folder: those are only read.
  */
 class RomMover(private val source: RomsSource, private val home: ContentRef) {
     /**
-     * A home's games outside `Roms/` ([LibraryScanner.scanOutsideRoms]), placed ones only, each into its console's folder:
-     * the one [index] names for it, else `<Console> (<first tag>)`. A disc folder's game is the folder, whole.
+     * A home's games outside its console folders ([LibraryScanner.scanOutsideConsoles]), placed ones only, each into its
+     * console's folder: the one [index] names for it, else `<Console> (<first tag>)`. A disc folder's game is the folder,
+     * whole; a game that needs the folder it is in ([needsItsFolder]) is left there.
      */
     suspend fun planLoose(files: List<LooseFile>, index: LibraryIndex): List<MoveItem> {
         val folders = index.systems.filter { !it.unassigned && it.folderName.isNotEmpty() }
@@ -40,6 +41,7 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
         val items = ArrayList<MoveItem>()
         for (f in files) {
             val tag = f.tag ?: continue
+            if (needsItsFolder(f, files)) continue
             val console = CoreRegistry.consoleOf(tag) ?: continue
             val target = folders[CoreRegistry.consoleTag(tag)] ?: Names.systemFolderName(console, console.defaultTag)
             if (f.lookupFolder != f.folder) {
@@ -47,8 +49,11 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
                 val all = top + DiscSheet.subfolderNames(source, f.folder, top)
                 items += MoveItem(f.folder, all, target, subdir = f.relativeDir.substringAfterLast('/'), fromParent = f.lookupFolder, relativeDir = f.relativeDir)
             } else {
-                items += MoveItem(f.folder, (listOf(f.entry.name) + DiscSheet.loadedNames(source, f.folder, f.entry.name) + MsuSets.loadedNames(source, f.folder, f.entry.name, f.badge) +
-                    DiscSets.loadedNames(source, f.folder, f.entry.name, tag)).distinctBy { it.lowercase() }, target, relativeDir = f.relativeDir)
+                val set = (listOf(f.entry.name) + DiscSheet.loadedNames(source, f.folder, f.entry.name) + MsuSets.loadedNames(source, f.folder, f.entry.name, f.badge) +
+                    DiscSets.loadedNames(source, f.folder, f.entry.name, tag)).distinctBy { it.lowercase() }
+                // A playlist of discs that are in a console folder already: they are that folder's games.
+                if (set.any { name -> name.split('/').dropLast(1).any { Names.parseSystemFolder(it) != null } }) continue
+                items += MoveItem(f.folder, set, target, relativeDir = f.relativeDir)
             }
         }
         return items
@@ -56,15 +61,16 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
 
     /**
      * Removes the home's folders [relativeDirs] (and their parents, up to the home itself) that a move left empty,
-     * deepest first; a folder holding anything stays. A folder that is or holds one of [keep] (where a game stayed) is
-     * never tried: a listing that wrongly comes back empty would otherwise delete it with the game in it.
+     * deepest first; a folder holding anything stays, and `Roms/` always does. A folder that is or holds one of [keep]
+     * (where a game or another file stayed) is never tried: a listing that wrongly comes back empty would otherwise
+     * delete it with the file in it.
      */
     suspend fun pruneEmpty(home: ContentRef, relativeDirs: Collection<String>, keep: Collection<String> = emptyList()) {
         val all = relativeDirs.filter { it.isNotEmpty() }.flatMap { d ->
             val parts = d.split('/')
             parts.indices.map { i -> parts.take(i + 1).joinToString("/") }
         }
-        for (dir in all.toSet().sortedByDescending { d -> d.count { it == '/' } }) {
+        for (dir in (all.toSet() - LibraryScanner.ROMS).sortedByDescending { d -> d.count { it == '/' } }) {
             if (keep.any { it.equals(dir, true) || it.startsWith("$dir/", true) }) continue
             val parent = source.findDir(home, dir.substringBeforeLast('/', "").split('/').filter { it.isNotEmpty() }) ?: continue
             source.deleteIfSurelyEmpty(parent, dir.substringAfterLast('/'))
@@ -120,6 +126,9 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
     private suspend fun moveWhole(item: MoveItem, target: ContentRef): Outcome {
         val taken = try { source.listChildren(target).map { it.name.lowercase() }.toSet() } catch (e: Exception) { return Outcome.FAILED }
         if (item.files.any { it.lowercase() in taken }) return Outcome.CLASHED
+        // A set with a file missing would move and be put back: nothing of it is touched.
+        val there = try { source.listChildren(item.fromDir).map { it.name.lowercase() }.toSet() } catch (e: Exception) { return Outcome.FAILED }
+        if (item.files.any { if ('/' in it) fileAt(item.fromDir, it) == null else it.lowercase() !in there }) return Outcome.FAILED
         if (item.files.any { '/' in it && fileAt(target, it) != null }) return Outcome.CLASHED
         val done = ArrayList<String>()
         for (name in item.files) {
@@ -176,5 +185,25 @@ class RomMover(private val source: RomsSource, private val home: ContentRef) {
         if (source.delete(from, name)) return true
         source.delete(to, name)   // the original would not go: no second copy
         return false
+    }
+}
+
+/** Files a core runs out of a game's own folder, beside its data: the folder is part of the game. */
+private val FOLDER_BOUND = setOf("pbp", "elf", "prx", "rpx", "gdi")
+
+/**
+ * Whether [f] cannot leave its folder for a console's: one of a dump or a disc whose files have the same names in every
+ * game (`EBOOT.PBP`, `disc.gdi` and its tracks), or an arcade disc in its set's folder (`ikaruga/gdl-0010.chd` beside
+ * `ikaruga.zip`). A disc folder named as its sheet moves whole, so it is none. [all]: the scan's files, [f] among them.
+ */
+private fun needsItsFolder(f: LooseFile, all: List<LooseFile>): Boolean {
+    if (f.lookupFolder != f.folder) return false
+    val name = f.relativeDir.substringAfterLast('/')
+    if (name.isEmpty() || f.relativeDir == LibraryScanner.ROMS) return false
+    if (Names.parseSystemFolder(name) != null || CoreRegistry.consoleForFolderName(name) != null) return false
+    return when (Names.extensionOf(f.entry.name)) {
+        in FOLDER_BOUND -> true
+        "chd" -> all.any { it.relativeDir == f.relativeDir.substringBeforeLast('/', "") && it.entry.name.equals("$name.zip", ignoreCase = true) }
+        else -> false
     }
 }

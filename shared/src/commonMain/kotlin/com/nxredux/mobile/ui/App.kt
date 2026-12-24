@@ -24,7 +24,6 @@ import com.nxredux.mobile.ui.components.LocalDialogFocus
 import com.nxredux.mobile.ui.components.LocalFooterMode
 import com.nxredux.mobile.ui.components.LocalHasTouchscreen
 import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
-import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
 import com.nxredux.mobile.ui.components.LocalNxHintBarStart
 import com.nxredux.mobile.ui.components.LocalNxPageTyping
 import com.nxredux.mobile.ui.components.LocalPageSlide
@@ -127,7 +126,9 @@ import androidx.compose.runtime.key
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -248,7 +249,26 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     // Any controller connected (a clip-on and built-in controls too): no skin, as in a game ([com.nxredux.mobile.ui.pad.menuSkinShown]).
     val controllerConnected = rememberControllerConnected()   // once, above the shell: survives rotation and pad/no-pad flips
     val skinDualMenu by state.skinDualMenu.collectAsState()
-    val menuPad = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    val padWanted = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    // Setup's end ([NavMotion.SETUP_DONE]) one step after the other: its last page fades out, the pad joins, Home fades in.
+    // Either page would jump into the pad's smaller screen. By frames: a clock would run out before the fade on a busy phone.
+    val firstNav = remember { nav.seq }
+    var setupLeaving by remember(nav.seq) { mutableStateOf(nav.motion == NavMotion.SETUP_DONE && nav.seq != firstNav) }
+    val homeIn = remember(nav.seq) { Animatable(if (setupLeaving) 0f else 1f) }
+    var setupEnding by remember(nav.seq) { mutableStateOf(setupLeaving) }   // until Home is in: a pop-up over the menu waits for it
+    DisposableEffect(setupEnding) { state.asksHeld = setupEnding; onDispose { state.asksHeld = false } }
+    LaunchedEffect(nav.seq) {
+        if (!setupLeaving) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(NxMotion.FADE)) { _, _ -> }
+        withFrameNanos { }
+        setupLeaving = false
+        repeat(3) { withFrameNanos { } }   // Home is laid out for the pad's screen a frame after it is there
+        homeIn.animateTo(1f, tween(NxMotion.FOLLOW, easing = NxMenuEasing))
+        setupEnding = false
+    }
+    val padBefore = remember { booleanArrayOf(padWanted) }
+    val menuPad = if (setupLeaving) padBefore[0] else padWanted
+    SideEffect { padBefore[0] = menuPad }
     // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
     // Read only while the pad shows: a handheld's built-in controls never parse a pack or decode its pictures.
     val skinPacks = LocalSkinPacks.current
@@ -293,9 +313,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
                             val minimalMorph = remember { MinimalMorph() }   // where a Minimal morph to the next page starts
                             val tabSwipe = remember { TabSwipe() }   // a main menu page dragged between tabs ([tabSwipe])
-                            val setupRise = with(LocalDensity.current) { SETUP_DONE_RISE.roundToPx() }
                             AnimatedContent(
-                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion, setupRise) },
+                                targetState = nav.seq, transitionSpec = { pageTransition(nav.motion) },
                                 modifier = Modifier.fillMaxSize().clipToBounds(), label = "page",
                             ) { seq ->
                                 val live = seq == nav.seq
@@ -306,11 +325,15 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 val pageResume = remember { liveOrLast(isLive, resumeInfo) }
                                 // How this page came in, for a Minimal morph ([NavMotion.MINIMAL_FORWARD], [NavMotion.MINIMAL_BACK]).
                                 val minimalPage = remember { MinimalPage(minimalMorph, isLive, nav.motion) }
-                                CompositionLocalProvider(LocalMinimalPage provides minimalPage, LocalTabSwipe provides tabSwipe) {
+                                val setupIn = if (live && nav.motion == NavMotion.SETUP_DONE) Modifier.graphicsLayer {
+                                    alpha = homeIn.value
+                                    translationY = (1f - homeIn.value) * SETUP_DONE_RISE.toPx()
+                                } else Modifier
+                                Box(setupIn.fillMaxSize()) { CompositionLocalProvider(LocalMinimalPage provides minimalPage, LocalTabSwipe provides tabSwipe) {
                                     // The main menu's tabs side by side for a sideways swipe ([TabPager]); the info is the current map for both pages.
                                     if (live && page != null && pagedTabs(page) != null) TabPager(state, page, pageSelection, pageResume, gameInfo, isLive, tabSwipe)
                                     else page?.let { PageContent(state, it, pageSelection, pageResume, gameInfo, isLive) }
-                                }
+                                } }
                                 // The page sliding out takes no taps: they would act on the page sliding in.
                                 if (!live) Box(Modifier.fillMaxSize().inert())
                             }
@@ -323,23 +346,23 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             if (!loading && launchWaiting) NxLoadingOverlay(LAUNCH_WAIT_TEXT)
                             // An installed library's Android games question over the menu (first setup asks it as a step). A one-time
                             // answer: a scrim tap does not give it, and AppState ignores answers in its first moments.
-                            androidGamesAsk?.let { ask ->
+                            androidGamesAsk?.takeUnless { setupEnding }?.let { ask ->
                                 NxDialog(ask.title, ask.text, onConfirm = { state.answerAndroidGames(true) }, confirmLabel = "Yes",
                                     onCancel = { state.answerAndroidGames(false) }, cancelLabel = "Not now", scrimDismisses = false)
                             }
                             // "Keep Download Play?" over an empty DS or 3DS console. It lights its own button: B closes it
                             // unanswered (asked again next visit), so neither B nor a scrim tap may mean Hide.
-                            downloadPlayAsk?.let { ask ->
+                            downloadPlayAsk?.takeUnless { setupEnding }?.let { ask ->
                                 NxDialog(ask.title, ask.text, onConfirm = { state.answerDownloadPlay(keep = true) }, confirmLabel = DownloadPlayAsk.KEEP,
                                     onCancel = { state.answerDownloadPlay(keep = false) }, cancelLabel = DownloadPlayAsk.HIDE, scrimDismisses = false, buttonFocus = ask.focus)
                             }
                             // A first-launch tip ([FirstTip]): Got it until the next launch, or Don't show again.
-                            firstTip?.let { tip ->
+                            firstTip?.takeUnless { setupEnding }?.let { tip ->
                                 NxDialog(tip.title, tip.text, onConfirm = { state.answerTip(hide = false) }, confirmLabel = FIRST_TIP_CLOSE,
                                     onCancel = { state.answerTip(hide = true) }, cancelLabel = FIRST_TIP_HIDE, scrimDismisses = false)
                             }
                             // A newer release, asked once a day at most over the menu; Not now silences that version.
-                            updatePopup?.let { r ->
+                            updatePopup?.takeUnless { setupEnding }?.let { r ->
                                 NxDialog("Update available", updateText(r), onConfirm = { state.answerUpdate(true) }, confirmLabel = "Update",
                                     onCancel = { state.answerUpdate(false) }, cancelLabel = "Not now", scrimDismisses = false)
                             }
@@ -359,6 +382,17 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
         if (keyboard && menuPad) Box(Modifier.align(Alignment.BottomCenter)) {
             NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen, controllerConnected) { NxKeyboardBar(state) } }
         }
+    }
+}
+
+/**
+ * [content] on Settings' insets: the plates' edges on both sides (the title and the rows' words then sit on the words'
+ * edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
+ */
+@Composable
+private fun PlateInsetPage(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+        CompositionLocalProvider(LocalNxHintBarStart provides nxListInset(), content = content)
     }
 }
 
@@ -498,18 +532,15 @@ private val NOTICE_RISE = 8.dp
 /** How far Home rises into place as it fades in, once setup's last page has faded away. */
 private val SETUP_DONE_RISE = 8.dp
 
-private fun pageTransition(motion: NavMotion, setupRise: Int): ContentTransform {
+private fun pageTransition(motion: NavMotion): ContentTransform {
     val spec = tween<IntOffset>(NX_PAGE_SLIDE_MS, easing = EaseOutCubic)
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
         NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
         NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
-        // One after the other: Home starts once setup's page is gone, [setupRise] px below its place.
-        NavMotion.SETUP_DONE ->
-            (fadeIn(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) +
-                slideInVertically(tween(NxMotion.FOLLOW, delayMillis = NxMotion.FADE, easing = NxMenuEasing)) { setupRise }) togetherWith
-                fadeOut(NxMotion.fade())
+        // Home's own fade in comes after it, once the pad is there ([App]).
+        NavMotion.SETUP_DONE -> EnterTransition.None togetherWith fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
@@ -643,7 +674,9 @@ private fun TabPager(
             // A page beside: as AppState would show that tab, on its remembered row.
             val beside = if (current) null else besides[i]
             val pageSelection = if (beside == null) selection else remember(beside) { mutableStateOf(beside.second) }
-            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view) {
+            // Only the tab showing has the Minimal morph: a page beside, composed first, would play it out of sight.
+            val minimalPage = LocalMinimalPage.current.takeIf { current }
+            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view, LocalMinimalPage provides minimalPage) {
                 Box(
                     Modifier.fillMaxSize().zIndex(if (current) 1f else 0f)
                         .graphicsLayer { translationX = slide.shift(size.width) }
@@ -769,12 +802,11 @@ internal fun PageContent(
     val meta = { GameMeta(storedMeta.value, shown = true) }
     val frozen = remember(under) { under?.let { mutableStateOf(it.second) } }
     val selection: State<ListSelection> = frozen ?: pageSelection
-    // One rule for every pane of a Settings or Tools page: Button hints hidden, no bar and no room kept for one.
     // Its hint bars step out from under a typed prompt's keyboard, read from the page's own screen ([textEntryOpen]),
     // and from a game list's art panel name prompt, which the screen does not hold.
     val artNaming = state.artNameDraft.collectAsState().value != null && state.artPanel.collectAsState().value != null &&
         (page is Screen.Games || page is Screen.Systems && page.category == MenuCategory.HOME)
-    CompositionLocalProvider(LocalNxHintBarHidden provides pageHintBarHidden(page, LocalLauncherChrome.current.buttonHints), LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
+    CompositionLocalProvider(LocalNxPageTyping provides (textEntryOpen(page) || artNaming)) {
         Box(Modifier.fillMaxSize()) {
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
             state.layoutPicks.collectAsState().value   // and in a layout just picked
@@ -842,8 +874,8 @@ internal fun PageContent(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
-                        layoutKey = s.category,
-                        onHomeLayout = onHomeLayout, homeView = homeView.value,
+                        layoutKey = s.category, homeShown = remember(s) { state.homeTabOn },
+                        onHomeLayout = onHomeLayout, homeTablet = state::homeTablet, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
                         homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
@@ -903,7 +935,7 @@ internal fun PageContent(
                         )
                         ArtPanelOverlay(
                             artPanelHome.takeIf { state.screen.value === s },
-                            onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
+                            onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel, scrollSteps = state.artPanelScroll,
                         )
                         artNameDraftHome?.takeIf { artPanelHome != null }?.let {
                             NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
@@ -932,7 +964,6 @@ internal fun PageContent(
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.
                 is Screen.Settings, is Screen.EmulatorList, is Screen.EmulatorConsoles, is Screen.EmulatorOptions, is Screen.SettingsMenu, is Screen.ToolApps ->
                     // A game's own Game Settings: a modal over the game list it came from, the list dimmed and inert behind it.
-                    // No hint bar in Settings unless Layouts → Button hints shows it: every button there is a console menu's.
                     if (gameSettingsModal(s)) Unit   // no list to draw under it: the modal alone (below)
                     // Its bars' hints start on the section words' edge, in line with the text above them.
                     else SettingsHintBar {
@@ -964,17 +995,13 @@ internal fun PageContent(
                         }
                     }
                 } ?: Box(Modifier.fillMaxSize())
-                // The page on Settings' insets: the plates' edges on both sides (the title and the list's thumbnails then sit on the
-                // words' edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
-                is Screen.GameTime -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
-                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
-                        WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
-                    }
+                is Screen.GameTime -> PlateInsetPage {
+                    WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
                 }
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)
-                    else WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) }
+                    else PlateInsetPage { WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) } }
                 // The RetroAchievements levels: on a split window a column browser, the level it came from on the left (the
                 // same rule as the two-pane Settings); else one page.
                 is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame, is Screen.RaAchievement, is Screen.RaSettings, Screen.RaProfile ->
@@ -983,7 +1010,7 @@ internal fun PageContent(
                     else SettingsHintBar { NarrowRaPage(state, s, selection) }
                 // Artwork and its pages: on a split window Settings' wide stage (its words on the left, the page or the
                 // highlighted word's preview on the right); on a narrow or portrait window one page. Either way the Settings
-                // look: the hint bar follows Layouts → Button hints and starts at the words' edge, as Settings'.
+                // look: the hint bar starts at the words' edge, as Settings'.
                 is Screen.Artwork, is Screen.ArtworkConsoles, is Screen.ArtworkProgress, is Screen.ArtworkSettings,
                 is Screen.ArtworkReset ->
                     if (artworkSplitView(splitWindow(), s)) SettingsHintBar {
@@ -1118,7 +1145,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)
     ArtPanelOverlay(
         artPanel.takeIf { state.screen.value === s },
-        onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
+        onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel, scrollSteps = state.artPanelScroll,
     )
     artNameDraft?.takeIf { artPanel != null }?.let {
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
@@ -1408,7 +1435,7 @@ private fun MenuOverlay(state: AppState, menu: ContextMenu?) = ContextMenuOverla
 
 /**
  * [content] under the Settings hint bar's rules: starting at the section words' edge (Settings, the tools drawn as its
- * root). Whether it shows is the page's ([pageHintBarHidden]).
+ * root).
  */
 @Composable
 private fun SettingsHintBar(content: @Composable () -> Unit) =

@@ -275,7 +275,7 @@ interface AppSettings {
     var gameListOrientation: MenuOrientation
     /** The vertical game lists' side, used while the game lists are a Vertical Carousel; kept otherwise. */
     var gameListVerticalAlignment: VerticalListAlignment
-    /** Android apps shown in the Tools tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
+    /** Android apps shown in the Apps tab ([com.nxredux.mobile.launcher.InstalledApp.id]), in the order added. */
     var toolApps: List<String>
     /** Apps hidden from the app drawer ([com.nxredux.mobile.launcher.InstalledApp.id]); X in the drawer shows them. */
     var hiddenApps: List<String>
@@ -373,7 +373,7 @@ interface AppSettings {
     var artWheelMigrated: Boolean
         get() = true
         set(@Suppress("UNUSED_PARAMETER") value) {}
-    /** Layouts → Home tab, Consoles tab, Collections tab, Tools tab: Show (true, the default) or Hide. A hidden tab stays reachable from MENU. */
+    /** Layouts → Home tab, Consoles tab, Collections tab, Apps tab: Show (true, the default) or Hide. A hidden tab stays reachable from MENU. */
     var showHomeTab: Boolean
     var showConsolesTab: Boolean
     /** Layouts → Games tab: Show (true, the default) or Hide. */
@@ -706,6 +706,10 @@ interface AppSettings {
         set(@Suppress("UNUSED_PARAMETER") value) {}
     /** The onboarding step reached ([com.nxredux.mobile.ui.OnboardingStep.name]), to resume at after the app was killed. */
     var onboardingStep: String?
+        get() = null
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Onboarding's handheld answer, kept for a resume ([onboardingStep]); null while unanswered and once it is done. */
+    var onboardingHandheld: Boolean?
         get() = null
         set(@Suppress("UNUSED_PARAMETER") value) {}
     /** Settings → Library → Saves, NX Redux's three save-naming settings. Defaulted, like [debugLog]. */

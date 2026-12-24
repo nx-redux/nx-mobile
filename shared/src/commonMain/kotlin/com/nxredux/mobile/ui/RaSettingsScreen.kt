@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 
 /**
- * Tools -> RetroAchievements -> Settings: the account (Sign in or Sign out with the status under it), game data
+ * Apps -> RetroAchievements -> Settings: the account (Sign in or Sign out with the status under it), game data
  * download, notification and sort preferences, and the destructive resets, as Settings' touch rows
  * ([raSettingsTouchRow]). Sign in opens the sign-in modal (username and password); Sign out and the destructive resets
  * ask first ([RaConfirm]). [onSetting] takes the controls' and info icons' taps, [onTruncated] whether the selected

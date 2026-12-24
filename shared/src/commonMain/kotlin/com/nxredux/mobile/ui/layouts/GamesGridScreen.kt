@@ -168,11 +168,12 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
 @Composable
 internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
+    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     titleShown: TitleShown = TitleShown.ALL,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
+        // On two screens the top one names the selection; the Apps tab's has no app on it, so its grid keeps the name line.
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = (it.nameLine || square) && tabGridNameLineShown(titleShown)) }
             ?: return@BoxWithConstraints
         val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
@@ -184,7 +185,7 @@ internal fun TabGridScreen(
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
-        if (title && u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
+        if (u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
     }
 }
 
@@ -235,11 +236,12 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
 }
 
 /**
- * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs).
+ * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs). [selected], the
+ * selection's index: a step within [focusRow] brings the row back after a drag took it out of view.
  */
 @Composable
 internal fun UnitGridViewport(
-    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, layoutKey: Any?,
+    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, selected: () -> Int, layoutKey: Any?,
     clipTop: Float = homeGridClipTop(u),
     clipHeight: Float = g.viewBottom,
     topFadeTop: Float = homeTopFadeTop(u),
@@ -248,7 +250,8 @@ internal fun UnitGridViewport(
 ) {
     val scroll = remember(layoutKey) { Animatable(0f) }
     val maxScroll = homeGridScrollEnd(gridRows, u, g)
-    LaunchedEffect(focusRow, u, gridRows, scroll) {
+    val at by remember(selected) { derivedStateOf { selected() } }
+    LaunchedEffect(focusRow, at, u, gridRows, scroll) {
         val row = focusRow ?: return@LaunchedEffect
         val to = homeGridScroll(row, gridRows, u, g)
         if (to != scroll.value) scroll.animateTo(to, NxMotion.follow())
@@ -297,7 +300,7 @@ internal fun UnitTileGrid(
     val pitch = tileH + u.gap
     val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
 
-    UnitGridViewport(gridRows, u, g, focusRow, layoutKey) { scrollDp ->
+    UnitGridViewport(gridRows, u, g, focusRow, selected, layoutKey) { scrollDp ->
         val shown by remember(gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scrollDp(), gridRows, g, tileH, pitch) } }
         for (r in shown) for (k in 0 until across) {
             val i = r * across + k

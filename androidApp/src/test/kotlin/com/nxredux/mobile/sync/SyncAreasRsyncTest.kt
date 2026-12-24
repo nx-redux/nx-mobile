@@ -18,7 +18,7 @@ class SyncAreasRsyncTest {
             "GB-gambatte/Tetris.gb.st0", ".minui/GB/Tetris.gb.0.bmp", "DC-flycast/Crazy Taxi.state", "N64-mupen64plus_next/M.state1",
             "GB-gambatte/Pokémon Crystal (USA) [!].st0", ".x-y/z", ".ra/token", ".minui/recent.txt", ".minui/placeholders/x.png",
             "NDS-advanced-drastic/config/tg5040/drastic.cfg", "DC-flycast/data/vmu.bin", "DC-flycast/nx-seeded.txt",
-            "N64-mupen64plus/x", "music-player/list.m3u", "GB-gambatte/._T.st0", "GB-gambatte/.DS_Store", "minuisettings.txt",
+            "N64-mupen64plus/x", "music-player/list.m3u", "GB-gambatte/._T.st0", "GB-gambatte/.DS_Store", "GB-gambatte/T.st0.1a2b3c4d.tmp", ".minui/GB/T.gb.txt.part", "minuisettings.txt",
         )
         val src = tmp.newFolder("src")
         paths.forEach { File(src, it).apply { parentFile!!.mkdirs(); writeText(it) } }

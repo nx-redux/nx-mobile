@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,7 +87,7 @@ internal fun BoxWithConstraintsScope.homeFrameHere(squareIsPortrait: Boolean = f
     return HomeFrame(
         w, h, portrait, insetStart = inset.start.value, insetEnd = inset.end.value, inSkin = LocalInSkin.current,
         edge = menuEdge().value, hints = LocalBottomHints.current, smallFacts = smallScreen(), nameLine = !LocalDualMenu.current,
-        topRow = LocalTopRow.current, row = menuBarHeight().value,
+        topRow = LocalTopRow.current, row = menuBarHeight().value, fontScale = LocalDensity.current.fontScale,
     )
 }
 

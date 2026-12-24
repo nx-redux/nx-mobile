@@ -142,14 +142,23 @@ internal fun switcherSubtitle(systemName: String, index: Int, count: Int): Strin
 internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, full: Boolean, meta: GameMeta = GameMeta.NONE): List<InfoLine> =
     game?.let { gameInfoLines(gameInfo[it.path], now, full, meta.byPath[it.path], NO_GENRE.takeIf { meta.shown }) }.orEmpty()
 
-/** [lines] as a page's Info group shows them ([shown]): each element off drops its own segments; a count stays. */
-internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.layouts.InfoShown): List<InfoLine> = lines.filter {
-    when (it.kind) {
-        InfoKind.GENRE, InfoKind.RELEASE -> shown.details
-        InfoKind.ACHIEVEMENTS, InfoKind.NEXT -> shown.achievements
-        InfoKind.TIME -> shown.playTime
-        InfoKind.COUNT -> true
+/**
+ * [lines] as a page's Info group shows them ([shown]): each element off drops its own segments; a count stays. A game
+ * whose achievements stood in for its missing genre gets [NO_GENRE] once they are off, so its caption keeps its pill.
+ */
+internal fun shownInfo(lines: List<InfoLine>, shown: com.nxredux.mobile.ui.layouts.InfoShown): List<InfoLine> {
+    val kept = lines.filter {
+        when (it.kind) {
+            InfoKind.GENRE, InfoKind.RELEASE -> shown.details
+            InfoKind.ACHIEVEMENTS, InfoKind.NEXT -> shown.achievements
+            InfoKind.TIME -> shown.playTime
+            InfoKind.COUNT -> true
+        }
     }
+    val pillLost = shown.details && !shown.achievements && lines.any { it.kind == InfoKind.ACHIEVEMENTS } && lines.none { it.kind == InfoKind.GENRE }
+    if (!pillLost) return kept
+    val (counts, facts) = kept.partition { it.kind == InfoKind.COUNT }
+    return counts + InfoLine(InfoKind.GENRE, NO_GENRE) + facts
 }
 
 /**

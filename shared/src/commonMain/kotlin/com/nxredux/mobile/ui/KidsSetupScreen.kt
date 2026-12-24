@@ -28,7 +28,7 @@ internal fun kidsSetupRows(s: Screen.KidsSetup): List<KidsSetupRow> = when (s.st
     KidsSetupStep.PIN -> emptyList()   // drawn as the PIN pad ([Screen.KidsPin])
     KidsSetupStep.APPS -> s.apps.map { KidsSetupRow.App(it, it.id in s.allowed) } + KidsSetupRow.Next
     KidsSetupStep.TIMES -> (1..7).map { KidsSetupRow.Day(it, kidsWindowLabel(s.schedule.days[it])) } + KidsSetupRow.Next
-    KidsSetupStep.USAGE, KidsSetupStep.ALARMS -> listOf(KidsSetupRow.Grant, KidsSetupRow.Skip)
+    KidsSetupStep.NOTIFICATIONS, KidsSetupStep.USAGE, KidsSetupStep.ALARMS -> listOf(KidsSetupRow.Grant, KidsSetupRow.Skip)
     KidsSetupStep.HOME -> listOf(KidsSetupRow.UseHome, KidsSetupRow.Cancel)   // required: no Skip
 }
 
@@ -39,6 +39,7 @@ internal fun kidsSetupText(s: Screen.KidsSetup): Pair<String, String> = when (s.
         if (s.setup) "The apps your kid can open while games are closed. You can change them later in Settings."
         else "The apps your kid can open while games are closed."
     KidsSetupStep.TIMES -> "Play times" to "Games open in these hours. Outside them, only the allowed apps can be opened."
+    KidsSetupStep.NOTIFICATIONS -> "Notifications" to "They warn your kid 10 minutes before the games close, whichever app is open."
     KidsSetupStep.USAGE -> "Usage access" to "It is how NX Redux sends your kid back from apps that aren't allowed."
     KidsSetupStep.ALARMS -> "Alarms & reminders" to "It lets the warning and the lock come on time. Without it they can come a few minutes late."
     KidsSetupStep.HOME -> "Use as home screen" to

@@ -45,7 +45,7 @@ import kotlinx.coroutines.CompletableDeferred
 /** The Home tab: Continue and the pinned rows, the stats strip, the shelves, pinned tools, and what a hidden Home tab skips. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppStateHomeTabTest : AppStateRig() {
-    /** Home with Continue (Tetris), a pinned game (Mario) and every Tools tab tool pinned ([ToolPins.FILE] written before load). */
+    /** Home with Continue (Tetris), a pinned game (Mario) and every Apps tab tool pinned ([ToolPins.FILE] written before load). */
     private fun TestScope.homeFixture(
         settings: MemorySettings, runner: RecordingRunner = RecordingRunner(),
         data: FakeUserData = FakeUserData(recents = listOf(Recent(tetris)), pins = listOf(Shortcut(mario, "Mario"))),
@@ -54,7 +54,7 @@ class AppStateHomeTabTest : AppStateRig() {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles()
         val deps = { f: MemoryPrivateFiles -> AppDeps(settings, source, runner, RecordingPicker(), data, cheatDb = cheatDb(FakeCheatDbPlatform(), scope), privateFiles = f, compute = UnconfinedTestDispatcher(testScheduler), gameTime = gameTime) }
-        // The tool keys this fixture offers: a throwaway state's Tools tab.
+        // The tool keys this fixture offers: a throwaway state's Apps tab.
         val keys = AppState(deps(MemoryPrivateFiles()), scope).also { it.load(); advanceUntilIdle(); it.openTools() }.screen.value.toolRows().map { it.pinKey }
         files.files[ToolPins.FILE] = ToolPins.encode(keys)
         return AppState(deps(files), scope).also { it.load(); advanceUntilIdle() }
@@ -1130,7 +1130,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals("Alpha", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
     }
 
-    // Unpinning a focused tool on the Tools tab clamps focus cleanly on Home when returning.
+    // Unpinning a focused tool on the Apps tab clamps focus cleanly on Home when returning.
     @Test fun unpinning_a_tool_keeps_focus_valid_on_home() = runTest {
         val state = b2Home(games = 1, tools = 9); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()

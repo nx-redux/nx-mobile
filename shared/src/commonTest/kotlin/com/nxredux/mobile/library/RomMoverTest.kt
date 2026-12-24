@@ -170,7 +170,7 @@ class RomMoverTest {
             texts = mapOf("H/Stuff/PS/G/G.cue" to cue),
             bytes = mapOf("H/Stuff/K.gba" to ByteArray(4), "H/Stuff/PS/G/G (Track 1).bin" to ByteArray(10), "H/Stuff/PS/G/G (Track 2).bin" to ByteArray(20)),
         )
-        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
         val homeIndex = LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(),
             listOf(IndexedSystem("GBA", "Game Boy Advance", folderName = "Game Boy Advance (GBA)", games = emptyList())))
         val mover = RomMover(src, ContentRef("H"))
@@ -192,7 +192,7 @@ class RomMoverTest {
             texts = mapOf("H/PS/G/G.m3u" to ".disk/G (Disc 1).cue\n", "H/PS/G/.disk/G (Disc 1).cue" to "FILE \"G (Disc 1).bin\" BINARY\n"),
             bytes = mapOf("H/PS/G/.disk/G (Disc 1).bin" to ByteArray(10)),
         )
-        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
         val mover = RomMover(src, ContentRef("H"))
         val r = mover.run(mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList())), { _, _ -> }) { false }
         assertEquals(MoveResult(moved = 1), r)
@@ -205,7 +205,7 @@ class RomMoverTest {
             mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")),
             bytes = mapOf("H/PSX/FF7 (Disc 1).chd" to ByteArray(4), "H/PSX/FF7 (Disc 2).chd" to ByteArray(4)),
         )
-        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
         assertEquals(listOf("FF7 (Disc 1).chd"), files.map { it.entry.name })   // no playlist is written outside Roms
         assertEquals(emptyList(), src.written)
         val mover = RomMover(src, ContentRef("H"))
@@ -218,7 +218,7 @@ class RomMoverTest {
             mapOf("H" to listOf("Roms", "Stuff"), "H/Roms" to listOf("Game Boy Advance (GBA)"), "H/Roms/Game Boy Advance (GBA)" to listOf("K.gba"), "H/Stuff" to listOf("K.gba")),
             bytes = mapOf("H/Stuff/K.gba" to ByteArray(4)),
         )
-        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
         val mover = RomMover(src, ContentRef("H"))
         val r = mover.run(mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList())), { _, _ -> }) { false }
         mover.pruneEmpty(ContentRef("H"), files.map { it.relativeDir })
@@ -274,10 +274,45 @@ class RomMoverTest {
             texts = mapOf("H/Stuff/P.cue" to legacyCueUtf8),
             bytes = mapOf("H/Stuff/P.cue" to legacyCueBytes, "H/Stuff/${bins[0]}" to ps1BinBytes(), "H/Stuff/${bins[1]}" to ByteArray(20)),
         )
-        val files = LibraryScanner(src).scanOutsideRoms(ContentRef("H"), emptyMap())
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
         val mover = RomMover(src, ContentRef("H"))
         val items = mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList()))
         assertEquals(listOf("P.cue") + bins, items.single().files)
         assertEquals(MoveResult(moved = 1), mover.run(items, { _, _ -> }) { false })
+    }
+
+    private val noIndex = LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList())
+
+    // A game that is its folder (a dump, a disc whose tracks are named alike in every game) stays; the rest of the tree moves.
+    @Test fun a_game_that_needs_its_folder_is_not_planned() = runTest {
+        val src = FakeRomsSource(mapOf(
+            "H" to listOf("Roms"), "H/Roms" to listOf("PSP", "Dreamcast"),
+            "H/Roms/PSP" to listOf("Patapon", "Lumines.pbp"), "H/Roms/PSP/Patapon" to listOf("EBOOT.PBP"),
+            "H/Roms/Dreamcast" to listOf("Shenmue", "Crazy Taxi", "ikaruga", "ikaruga.zip"),
+            "H/Roms/Dreamcast/Shenmue" to listOf("disc.gdi", "track01.bin"), "H/Roms/Dreamcast/Crazy Taxi" to listOf("Crazy Taxi.chd"),
+            "H/Roms/Dreamcast/ikaruga" to listOf("gdl-0010.chd"),
+        ))
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
+        val planned = RomMover(src, ContentRef("H")).planLoose(files, noIndex).map { it.files.first() }.toSet()
+        assertFalse("EBOOT.PBP" in planned); assertFalse("disc.gdi" in planned); assertFalse("gdl-0010.chd" in planned)
+        assertTrue("Lumines.pbp" in planned); assertTrue("Crazy Taxi.chd" in planned)
+    }
+
+    // A playlist in Roms itself moves with discs beside it, and stays when its discs are a console folder's.
+    @Test fun a_playlist_of_a_console_folders_discs_stays() = runTest {
+        val src = FakeRomsSource(
+            mapOf("H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)", "FF7.m3u"), "H/Roms/Sony PlayStation (PS)" to listOf("FF7 (Disc 1).chd")),
+            texts = mapOf("H/Roms/FF7.m3u" to "Sony PlayStation (PS)/FF7 (Disc 1).chd\n"),
+        )
+        val m3u = LooseFile(src.child(ContentRef("H/Roms"), "FF7.m3u")!!, ContentRef("H/Roms"), "Roms", "PS")
+        assertEquals(emptyList(), RomMover(src, ContentRef("H")).planLoose(listOf(m3u), noIndex))
+    }
+
+    @Test fun a_set_with_a_missing_file_is_not_touched() = runTest {
+        val src = FakeRomsSource(mapOf("H" to listOf("Roms", "In"), "H/Roms" to emptyList(), "H/In" to listOf("G.cue", "G (Track 1).bin")))
+        val item = MoveItem(ContentRef("H/In"), listOf("G.cue", "G (Track 1).bin", "G (Track 2).bin"), "Sony PlayStation (PS)")
+        val r = RomMover(src, ContentRef("H")).run(listOf(item), { _, _ -> }) { false }
+        assertEquals(MoveResult(failed = 1), r)
+        assertEquals(setOf("G.cue", "G (Track 1).bin"), src.listChildren(ContentRef("H/In")).map { it.name }.toSet())
     }
 }

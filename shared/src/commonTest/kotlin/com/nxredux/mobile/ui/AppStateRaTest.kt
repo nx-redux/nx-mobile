@@ -27,7 +27,6 @@ import com.nxredux.mobile.storage.GameRef
 import com.nxredux.mobile.storage.MemoryPrivateFiles
 import com.nxredux.mobile.storage.PrivateFiles
 import com.nxredux.mobile.storage.Recent
-import com.nxredux.mobile.ui.components.FooterMode
 import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.NxSettingEvent
 import com.nxredux.mobile.ui.components.NxSettingRow
@@ -64,20 +63,6 @@ class AppStateRaTest : AppStateRig() {
         nxTap(RaAction.entries.indexOf(RaAction.ACHIEVEMENTS), selected = false, opens = true, tap, tap)   // Achievements on the dimmed left
         advanceUntilIdle()
         assertIs<Screen.RaConsoles>(state.screen.value)
-    }
-
-    // Layouts → Button hints Hide: RetroAchievements Settings beside its page draws no hint bar and keeps no row for one.
-    @Test fun ra_settings_follows_button_hints() = runTest {
-        val (state, _) = stateWithAchievements()
-        state.settings.menuButtonHints = false
-        state.onSettingsSplit(true)
-        openRaSettings(state)
-        assertIs<Screen.RaSettings>(state.screen.value)
-        val hidden = pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints)
-        assertTrue(hidden)
-        assertFalse(com.nxredux.mobile.ui.components.hintBarDrawn(FooterMode.HINTS, hidden, always = false))
-        state.settings.menuButtonHints = true
-        assertFalse(pageHintBarHidden(state.screen.value, state.launcherChrome().buttonHints))
     }
 
     // --- RetroAchievements tool ---

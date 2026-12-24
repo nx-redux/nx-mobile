@@ -180,7 +180,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()), alone = true,
             ) {
                 val at = selection.value.index   // A's hint follows the ring's widget
-                remember(s, at) { state.widgetHints(s) }
+                remember(s, at) { state.widgetHints(s, at) }
             }
             if (editFade.drawn != null) AddWidgetButton(
                 if (editFade.leaving) null else state::tapAddWidget, editFade.at,
@@ -312,7 +312,6 @@ private fun WidgetBlock(
                     translationX = shift.x
                     translationY = shift.y
                 }
-                .nxTileFrame(lit, bare = edit == null)
                 .then(if (held == DragPart.BODY) Modifier.shadow(LIFT, NX_TILE_SHAPE, clip = false) else Modifier)
                 .then(
                     if (showing) Modifier.longPressOver(id, active = { step == null && !state.widgetsLocked }, onLongPress = { state.longPressWidget(at) }, drags)
@@ -322,7 +321,8 @@ private fun WidgetBlock(
         ) {
             // Against the frame's fixed edge: a left drag keeps the right one.
             val pin = if (held == DragPart.LEFT) Alignment.TopEnd else Alignment.TopStart
-            Box(Modifier.wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
+            // The ring is this layer's, so the handles and the remove button below lie over it, not under.
+            Box(Modifier.fillMaxSize().nxTileFrame(lit, bare = edit == null).wrapContentSize(pin, unbounded = true).size(bounds.width, bounds.height)) {
                 host?.Widget(item.id, bounds.width.value, bounds.height.value, Modifier.fillMaxSize().clip(NX_TILE_SHAPE))
                 // Drawn apart from its touches: the veil fades out after Edit has ended, and takes nothing then.
                 if (drawnEdit != null) Box(

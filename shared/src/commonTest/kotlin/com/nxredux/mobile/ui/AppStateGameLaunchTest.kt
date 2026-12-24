@@ -280,7 +280,7 @@ class AppStateGameLaunchTest : AppStateRig() {
         assertTrue(data.recents.isEmpty())
         st.dismissError()
         st.rescan()
-        assertEquals("Lost access to Loose; add it again in Apps → Settings → Library", st.notice.value)
+        assertEquals("Lost access to Loose; add it again in Apps → NX Settings → Library", st.notice.value)
         assertEquals(emptyList<ExtraFolder>(), settings.extraFolders)
         assertEquals(listOf(ContentRef("sd/Loose")), picker.forgotten)
         assertEquals(1, assertIs<Screen.Systems>(st.screen.value).systems.first { it.tag == "GBA" }.gameCount)

@@ -771,10 +771,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // single-player path then picks the pad; else Auto here and the handheld pak's fixed pad (NetplayPads).
             val sessionPad = np?.segaPad?.takeIf { PadMap.isSegaPadTag(tag) }
             if (np != null && PadMap.isSegaPadTag(tag)) frontendValues = frontendValues + (PadOptions.SEGA_PAD to (sessionPad ?: SegaPadType.AUTO))
-            // onCreate laid out before the game's settings were read: a pad the game hides goes now, not after the load,
-            // and the second screen's picture follows.
-            if (FrontendSettings.parse(frontendValues).touchControlsHidden) {
-                padLayout.padHidden = true
+            // onCreate laid out by the launch's word ([EXTRA_PAD_HIDDEN]; none from a test hook): a pad the game's settings
+            // hide or show against it goes or comes now, not after the load, and the second screen's picture follows.
+            val padHidden = FrontendSettings.parse(frontendValues).touchControlsHidden
+            if (padHidden != padLayout.padHidden) {
+                padLayout.padHidden = padHidden
                 relayoutPad()
                 dual.recheckPictureOn()
             }
@@ -1676,8 +1677,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         host.lifecycleScope.launch {
             val bmp = withContext(Dispatchers.IO) { ResumeCover.decode(file) } ?: return@launch
             if (!saves.resumePending || host.activity.isFinishing) return@launch
-            // Where the picture is drawn: as last laid out, else (before the game view, or a DS / 3DS before its first
-            // frame) the pad skin's glass for the picture the screenshot holds.
+            host.renderer.resumeShot = bmp.width to bmp.height
+            // Where the picture is drawn, or will be; else (before the game view, or a DS / 3DS before its first frame) the pad skin's glass for the picture the screenshot holds.
             val picture = { host.renderer.thumbnailPicture() ?: host.padLayout.takeIf { it.skinShown }?.skinPlacement()?.let(::coverGlass) }
             val twoScreens = DualScreenConsole.appliesTo(tag)
             val dual = host.dual

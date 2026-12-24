@@ -64,7 +64,7 @@ internal class ListNavigator(
         if (next != sel.index) { _selection.value = sel.copy(index = next); host.refreshResume() }
     }
 
-    /** L2 / R2 on the Consoles, Collections or Tools tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
+    /** L2 / R2 on the Consoles, Collections or Apps tab: the first row of the next or previous letter of its names ([ListJumps.letter]). */
     fun tabLetterJump(s: Screen.Systems, step: Int) {
         if (!tabJumpsByLetter(s)) return
         val sel = _selection.value

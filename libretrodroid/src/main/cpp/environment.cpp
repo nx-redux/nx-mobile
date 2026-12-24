@@ -267,8 +267,12 @@ struct Variable optionFromV2(
 }
 
 void Environment::registerOption(struct Variable option) {
-    if (option.defaultValue.empty() && !option.values.empty()) {
-        option.defaultValue = option.values.front();
+    // A default the core doesn't list among its values (PicoDrive's FM chip type) reads as the first, as in RetroArch;
+    // so does one saved in a config before.
+    const auto& values = option.values;
+    const std::string declared = option.defaultValue;
+    if (!values.empty() && std::find(values.begin(), values.end(), declared) == values.end()) {
+        option.defaultValue = values.front();
     }
 
     auto existing = variables.find(option.key);
@@ -278,7 +282,7 @@ void Environment::registerOption(struct Variable option) {
         option.visible = existing->second.visible;
         option.order = existing->second.order;
     }
-    if (option.value.empty()) {
+    if (option.value.empty() || option.value == declared) {
         option.value = option.defaultValue;
     }
     if (option.order < 0) {

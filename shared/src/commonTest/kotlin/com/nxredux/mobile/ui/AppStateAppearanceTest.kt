@@ -45,7 +45,7 @@ class AppStateAppearanceTest : AppStateRig() {
         assertIs<Screen.Systems>(state.screen.value)
         assertEquals(true, state.menuPadShown())                           // the menu
         state.openSettingsMenu()
-        assertEquals(true, state.menuPadShown())                           // Apps → Settings
+        assertEquals(true, state.menuPadShown())                           // Apps → NX Settings
         for (section in listOf(SettingsSection.LIBRARY, SettingsSection.EMULATORS, SettingsSection.MAIN_MENU, SettingsSection.LAYOUT_HOME, SettingsSection.SYSTEM,
             SettingsSection.CONTROLS, SettingsSection.BUTTON_LAYOUT, SettingsSection.APPEARANCE)) {
             state.openSettings(section)

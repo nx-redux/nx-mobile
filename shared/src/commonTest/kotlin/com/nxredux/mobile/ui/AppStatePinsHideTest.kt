@@ -291,7 +291,7 @@ class AppStatePinsHideTest : AppStateRig() {
         assertEquals("Unhidden", state.notice.value)
         val settings = assertIs<Screen.Settings>(state.screen.value)
         assertTrue(settings.rows.none { it.kind == SettingsKind.HIDDEN })
-        assertTrue(state.back()); assertTrue(state.back())               // Settings menu -> the Tools tab of the main menu
+        assertTrue(state.back()); assertTrue(state.back())               // Settings menu -> the Apps tab of the main menu
         assertEquals(listOf("pin:Mario", "games", "GB", "GBA", "NDS", "tools"), rowKinds(state))
     }
 
