@@ -833,6 +833,22 @@ class GLRetroView(
         }
     }
 
+    /**
+     * [unserializeState] for a game only just started. A core may refuse a state after taking part of it: the game then
+     * gets back the save memory and clock it had and starts again. One step on the GL thread, so no frame runs in between.
+     */
+    fun unserializeStateOrRestart(data: ByteArray): Boolean = runOnEmulationThread(true) {
+        val sram = LibretroDroid.serializeSRAM()
+        val rtc = LibretroDroid.serializeRTC()
+        val ok = LibretroDroid.unserializeState(data)
+        if (!ok) {
+            if (sram.isNotEmpty()) LibretroDroid.unserializeSRAM(sram)
+            if (rtc.isNotEmpty()) LibretroDroid.unserializeRTC(rtc)
+            LibretroDroid.reset()
+        }
+        ok
+    }
+
     fun serializeSRAM(useEmulationThread: Boolean = true): ByteArray {
         return runOnEmulationThread(useEmulationThread) {
             LibretroDroid.serializeSRAM()

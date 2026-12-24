@@ -4,11 +4,15 @@ import android.graphics.Bitmap
 import androidx.core.graphics.scale
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.Rzip
+import com.nxredux.mobile.storage.SaveCopyRules
 import com.nxredux.mobile.storage.SaveLookup
 import com.nxredux.mobile.storage.StateBytes
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Per-game save-state slots in minarch's layout ([NxPaths]). The UI numbers slots 1..[SLOT_COUNT];
@@ -80,12 +84,33 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     fun readSlotState(diskSlot: Int): ByteArray? =
         runCatching { readFirst(diskSlot) }.getOrNull()
 
-    fun writeAuto(bytes: ByteArray) = File(root, paths.state(NxPaths.AUTO_SLOT)).writeAtomically(encode(bytes))
+    /** The auto state could not be resumed: the next [writeAuto] or [dropAuto] sets it aside first ([keepRefusedAuto]). */
+    @Volatile var autoRefused = false
+
+    fun writeAuto(bytes: ByteArray) {
+        keepRefusedAuto()
+        File(root, paths.state(NxPaths.AUTO_SLOT)).writeAtomically(encode(bytes))
+    }
+
+    /**
+     * A state this core refused may load in another version of it: kept as a `.bak`, never replaced or deleted. Throws
+     * when that fails; the state then stays under its own name.
+     */
+    private fun keepRefusedAuto() {
+        if (!autoRefused) return
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        for (file in paths.stateCandidates(NxPaths.AUTO_SLOT).map { File(root, it) }.filter { it.isFile }) {
+            val bak = File(file.parentFile, SaveCopyRules.freeBackupName(file.name, stamp) { File(file.parentFile, it).exists() })
+            if (!file.renameTo(bak)) throw IOException("could not keep ${file.name} aside")
+        }
+        autoRefused = false
+    }
 
     fun writeAutoThumb(bitmap: Bitmap) = File(root, paths.thumb(NxPaths.AUTO_SLOT)).writeAtomically(pngBytes(bitmap))
 
     /** Deletes the auto resume state and its thumbnail: a launch with the pointer on it then boots fresh. */
     fun dropAuto() {
+        keepRefusedAuto()
         paths.stateCandidates(NxPaths.AUTO_SLOT).forEach { File(root, it).delete() }
         File(root, paths.thumb(NxPaths.AUTO_SLOT)).delete()
     }
