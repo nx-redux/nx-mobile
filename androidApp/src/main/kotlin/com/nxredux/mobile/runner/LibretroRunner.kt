@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import com.nxredux.mobile.R
 import com.nxredux.mobile.netplay.usb.UsbCables
+import com.nxredux.mobile.options.CoreConfig
+import com.nxredux.mobile.options.FrontendOptions
+import com.nxredux.mobile.options.FrontendSettings
+import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.storage.Recent
 import com.swordfish.libretrodroid.NxLog
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +53,22 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
                     }
                 }
         }
-        if (decision == GameProcessControl.Decision.START) withContext(Dispatchers.Main.immediate) { start(session, recent, leave) }
+        if (decision != GameProcessControl.Decision.START) return
+        val padHidden = padHidden(session)
+        withContext(Dispatchers.Main.immediate) { start(session, recent, leave, padHidden) }
     }
 
-    private fun start(session: GameSession, recent: Recent, leave: Int?) {
+    /**
+     * Whether [session]'s settings hide the touch controls: read here since the game's screen is laid out before it can
+     * read them itself, and would flash the pad. False when they can't be read: the game settles it.
+     */
+    private suspend fun padHidden(session: GameSession): Boolean = runCatching {
+        val (console, game) = AndroidEmulatorConfigStore { DataRoot.of(context) }.read(session.systemTag, session.core.id, session.fileName)
+        val values = CoreConfig.resolve(session.core.defaultOptions, console, game).values
+        FrontendSettings.parse(FrontendOptions.fromConfig(values, session.systemTag)).touchControlsHidden
+    }.onFailure { NxLog.w(TAG_LOG, "could not read the game's touch controls", it) }.getOrDefault(false)
+
+    private fun start(session: GameSession, recent: Recent, leave: Int?, padHidden: Boolean) {
         val records = LaunchRecords.of(context)
         // The DS menu is no file: a Recents entry for it could not be opened again.
         val launchId = if (recordLaunches && !SystemRows.isRow(session.content.value)) records.pending(recent) else LaunchRecords.NONE
@@ -68,6 +84,7 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
             .putExtra(GameActivity.EXTRA_CONTENT_URI, session.content.value)
             .putExtra(GameActivity.EXTRA_FOLDER_URI, session.folder.value)
             .putExtra(GameActivity.EXTRA_LOAD_MODE, session.core.loadMode.name)
+            .putExtra(GameActivity.EXTRA_PAD_HIDDEN, padHidden)
             .putExtra(GameActivity.EXTRA_OPTIONS, session.core.defaultOptions.map { "${it.key}=${it.value}" }.toTypedArray())
             .putExtra(GameActivity.EXTRA_COMPANION_NAMES, session.companions.map { it.fileName }.toTypedArray())
             .putExtra(GameActivity.EXTRA_COMPANION_URIS, session.companions.map { it.ref.value }.toTypedArray())

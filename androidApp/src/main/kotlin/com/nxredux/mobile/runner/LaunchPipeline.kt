@@ -771,10 +771,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // single-player path then picks the pad; else Auto here and the handheld pak's fixed pad (NetplayPads).
             val sessionPad = np?.segaPad?.takeIf { PadMap.isSegaPadTag(tag) }
             if (np != null && PadMap.isSegaPadTag(tag)) frontendValues = frontendValues + (PadOptions.SEGA_PAD to (sessionPad ?: SegaPadType.AUTO))
-            // onCreate laid out before the game's settings were read: a pad the game hides goes now, not after the load,
-            // and the second screen's picture follows.
-            if (FrontendSettings.parse(frontendValues).touchControlsHidden) {
-                padLayout.padHidden = true
+            // onCreate laid out by the launch's word ([EXTRA_PAD_HIDDEN]; none from a test hook): a pad the game's settings
+            // hide or show against it goes or comes now, not after the load, and the second screen's picture follows.
+            val padHidden = FrontendSettings.parse(frontendValues).touchControlsHidden
+            if (padHidden != padLayout.padHidden) {
+                padLayout.padHidden = padHidden
                 relayoutPad()
                 dual.recheckPictureOn()
             }
