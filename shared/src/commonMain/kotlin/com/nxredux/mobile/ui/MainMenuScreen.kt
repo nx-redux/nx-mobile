@@ -220,7 +220,8 @@ fun MainMenuScreen(
                         val kidTiles = remember(rows) { rows.mapNotNull { r -> (r as? MainRow.Tool)?.row?.let { t -> t.appId?.let { KidsTile(it, t.label) } } } }
                         KidsTileGrid(
                             kidTiles, selection(), { i -> onSelect(i); onOpen(i) }, onGridLayout,
-                            Modifier.weight(1f).padding(top = iconsRoom), balance = iconsRoom,
+                            // The hint bar's row is kept with hints hidden too: the tiles stay in the page's middle.
+                            Modifier.weight(1f).padding(top = menuEdge(), bottom = menuEdge() + menuBarHeight()),
                         )
                         return@CompositionLocalProvider
                     }

@@ -180,7 +180,7 @@ internal class FilePickerController(
 
     private suspend fun start(mode: FilePickMode, home: ContentRef?) {
         volumes = files.volumes()
-        homeSorts = home == null   // no home yet: first setup, which offers the sort
+        homeSorts = home == null || origin is Screen.PickFolder   // first setup, which offers the sort (its second pick has a home)
         val homePath = home?.takeIf(FileRefs::isFile)?.let(FileRefs::path)
         val start = when (mode) {
             FilePickMode.Home, FilePickMode.Extra -> homePath?.let(::parentOf)

@@ -237,16 +237,22 @@ class AndroidWidgetHost(
         key(id) {
             val info = remember { runCatching { manager.getAppWidgetInfo(id) }.getOrNull() }
             val sent = remember { floatArrayOf(-1f, -1f) }
+            val pad = remember { IntArray(2) }   // Android's own padding, top and bottom
             AndroidView(
-                factory = { host.createView(activity, id, info) },
+                factory = { host.createView(activity, id, info).also { pad[0] = it.paddingTop; pad[1] = it.paddingBottom } },
                 modifier = modifier,
-                update = { view -> if (sent[0] != widthDp || sent[1] != heightDp) { sent[0] = widthDp; sent[1] = heightDp; view.sendSize(widthDp, heightDp) } },
+                update = { view -> if (sent[0] != widthDp || sent[1] != heightDp) { sent[0] = widthDp; sent[1] = heightDp; view.sendSize(widthDp, heightDp, pad) } },
             )
         }
     }
 
-    /** The room inside the view's own padding is what the widget gets to fill. */
-    private fun AppWidgetHostView.sendSize(widthDp: Float, heightDp: Float) {
+    /**
+     * The room inside the view's padding is what the widget gets to fill. One row goes without [pad] (top, bottom): what
+     * it leaves of a cell cuts a search bar.
+     */
+    private fun AppWidgetHostView.sendSize(widthDp: Float, heightDp: Float, pad: IntArray) {
+        val oneRow = heightDp <= WIDGET_CELL
+        setPadding(paddingLeft, if (oneRow) 0 else pad[0], paddingRight, if (oneRow) 0 else pad[1])
         val options = Bundle()
         val density = resources.displayMetrics.density
         widgetSizeOptions(widthDp - (paddingLeft + paddingRight) / density, heightDp - (paddingTop + paddingBottom) / density).forEach { (key, value) -> options.putInt(key, value) }

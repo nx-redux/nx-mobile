@@ -1092,7 +1092,7 @@ internal class DualScreenController(
         val want = panelShown() && started
         if (want == hearsVolume) return
         hearsVolume = want
-        if (want) ContextCompat.registerReceiver(activity, volumeChanged, IntentFilter(VOLUME_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (want) ContextCompat.registerReceiver(activity, volumeChanged, IntentFilter(VOLUME_CHANGED).apply { addAction(MUTE_CHANGED) }, ContextCompat.RECEIVER_NOT_EXPORTED)
         else activity.unregisterReceiver(volumeChanged)
     }
 
@@ -1114,8 +1114,9 @@ internal class DualScreenController(
     }
 }
 
-/** The system's broadcast after any stream's volume changed; its name is not in the SDK. */
+/** The system's broadcasts after any stream's volume changed, and after its mute did; their names are not in the SDK. */
 private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+private const val MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION"
 
 /** The second display's surface and its size in px. */
 internal data class SecondSurface(val surface: Surface, val width: Int, val height: Int)
