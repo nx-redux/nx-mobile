@@ -95,13 +95,16 @@ sealed class SecondaryAccent(val id: String, val label: String) {
 
         /**
          * Before the Secondary accent had its own colours it borrowed the Accent presets: those ids read as the dark
-         * colour of the same hue (White as Graphite); Teal and Red kept theirs.
+         * colour of the same hue (White as Graphite); Teal and Red kept theirs. Lazy, as [entries]: [SecondaryPreset]
+         * reads [autoRgb] as it loads, so when it loads first its presets are still null here.
          */
-        private val LEGACY_IDS = mapOf(
-            "orange" to SecondaryPreset.RUST, "amber" to SecondaryPreset.BRONZE, "lime" to SecondaryPreset.MOSS,
-            "sky" to SecondaryPreset.NAVY, "violet" to SecondaryPreset.PLUM, "pink" to SecondaryPreset.WINE,
-            "white" to SecondaryPreset.GRAPHITE,
-        )
+        private val LEGACY_IDS by lazy {
+            mapOf(
+                "orange" to SecondaryPreset.RUST, "amber" to SecondaryPreset.BRONZE, "lime" to SecondaryPreset.MOSS,
+                "sky" to SecondaryPreset.NAVY, "violet" to SecondaryPreset.PLUM, "pink" to SecondaryPreset.WINE,
+                "white" to SecondaryPreset.GRAPHITE,
+            )
+        }
 
         /** The value stored as [id] (an old Accent preset id by [LEGACY_IDS]); [DEFAULT] when missing or unknown. */
         fun fromId(id: String?): SecondaryAccent =
