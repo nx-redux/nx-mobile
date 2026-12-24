@@ -1,5 +1,7 @@
 package com.nxredux.mobile.runner
 
+import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
@@ -608,6 +610,7 @@ internal class DualScreenController(
             refreshDualPanel()
         } else dualPanel.value = null
         syncPanelClock()
+        syncPanelVolume()
         owner.menu.placeMenu()   // an open menu follows the skin's bottom and top screens (a relayout, the board gone)
     }
 
@@ -1079,9 +1082,24 @@ internal class DualScreenController(
         }
     }
 
+    /** The volume changed by its keys or the system's slider: the panel's bar follows. */
+    private val volumeChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshDualPanel()
+    }
+    private var hearsVolume = false
+
+    private fun syncPanelVolume(started: Boolean = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        val want = panelShown() && started
+        if (want == hearsVolume) return
+        hearsVolume = want
+        if (want) ContextCompat.registerReceiver(activity, volumeChanged, IntentFilter(VOLUME_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        else activity.unregisterReceiver(volumeChanged)
+    }
+
     fun onStop() {
         secondScreens.stop()
         syncDual()
+        syncPanelVolume(started = false)
         panelClockJob?.cancel()
         panelClockJob = null
     }
@@ -1095,6 +1113,9 @@ internal class DualScreenController(
         runCatching { p.dismiss() }.onFailure { NxLog.w(TAG_LOG, "dismissing the second screen failed", it) }
     }
 }
+
+/** The system's broadcast after any stream's volume changed; its name is not in the SDK. */
+private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
 
 /** The second display's surface and its size in px. */
 internal data class SecondSurface(val surface: Surface, val width: Int, val height: Int)
