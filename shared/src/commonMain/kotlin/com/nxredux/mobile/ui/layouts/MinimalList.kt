@@ -684,7 +684,8 @@ internal fun MinimalFlight(
         Text(
             toText, style = toStyle, maxLines = 1, softWrap = false,
             modifier = Modifier.graphicsLayer {
-                alpha = if (to() == null) 0f else fade(progress())
+                val g = progress()   // read even with nothing to land on yet: only a read brings this block back
+                alpha = if (to() == null) 0f else fade(g)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }.flying { it / ratio },
         )

@@ -675,7 +675,9 @@ private fun TabPager(
             // A page beside: as AppState would show that tab, on its remembered row.
             val beside = if (current) null else besides[i]
             val pageSelection = if (beside == null) selection else remember(beside) { mutableStateOf(beside.second) }
-            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view) {
+            // Only the tab showing has the Minimal morph: a page beside, composed first, would play it out of sight.
+            val minimalPage = LocalMinimalPage.current.takeIf { current }
+            CompositionLocalProvider(LocalPageSlide provides slide, LocalPageView provides view, LocalMinimalPage provides minimalPage) {
                 Box(
                     Modifier.fillMaxSize().zIndex(if (current) 1f else 0f)
                         .graphicsLayer { translationX = slide.shift(size.width) }
