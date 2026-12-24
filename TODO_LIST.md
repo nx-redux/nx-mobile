@@ -255,7 +255,6 @@ lines, the Game Switcher with hints shown (stats left out, the line under the na
 - [ ] Small screen: the launch cover from a home screen icon, its lines whole.
 - [ ] Two screens: the top screen's game details (genre line, next achievement, play line under the title) and a
       console's stats page at 13.
-- [ ] The Fold, cover and inner screens: the Grid's band, captions, the Game Switcher.
 
 ## Device Sync and list-file safety (fix/sync-save-safety): checks owed
 
@@ -287,8 +286,6 @@ steady when turned off and quits cleanly.
 
 - [ ] A phone with the on-screen pad, perf build: time to the first frame of a game, before and after (the parse
       starts off the main thread). Unplug a controller mid-game: the pad appears (the pack is read then, once).
-- [ ] Fold (36 turns closed passed 2026-12-24): unfold and fold a game under a skin a few times: no flash or missing board on any turn, each turn
-      no slower than it was the first time; the `:game` process's memory stays at one board plus the parts.
 - [ ] Fast forward on the other Vulkan cores (a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
       flicker, no black frame); on any of them the speed reached is higher than before, a screenshot and a save state's thumbnail
       taken while fast forwarding show the game; with a second display its picture keeps up. A 30 fps game on Dolphin
@@ -368,7 +365,7 @@ work on a NES game.
 - [ ] A Cable Link delay indicator as before.
 - [ ] RetroAchievements: game loaded notice, an unlock (toast, chime, screenshot), the menu's and the panel's tab,
       mute, quit while a session is live.
-- [ ] 3DS: SELECT + Left / Right layouts, Large screen in portrait, a rotation, a half-fold and back, a second
+- [ ] 3DS: SELECT + Left / Right layouts, Large screen in portrait, a rotation, a second
       screen's split and its restore, stylus mode's cursor.
 - [ ] DS local wireless on two devices: the menu's Continue / Disconnect / Quit and its cap, Local Wireless off and on
       from the menu, another window's focus; PSP ad hoc; the DS cable route.
@@ -623,14 +620,14 @@ works; 3DS with the skin on and off again on 2026-12-24.
 - [ ] Controller connected: no change either way; a clip-on controller in portrait keeps its room below the game.
 - [ ] Hide set, a controller attached, then the controller goes: no pad comes back, the toast shows once.
 - [ ] 3DS stylus mode on, then Hide: a tap is still a direct touch.
-- [ ] Dual-screen handheld and the Fold half-folded: the second screen's picture follows Hide and Show.
+- [ ] Dual-screen handheld (the Fold half-folded passed 2026-12-24): the second screen's picture follows Hide and Show.
 
 ## Widgets page (feat/widgets-page): checks and docs owed
 
 Run on the nx_333 and nx_phone emulators (API 35) and installed on the Nova: add, the allow prompt, cancel, setup OK and
 cancel, sizes, the loop, rotation. Not yet checked:
 
-- [ ] Fold (inner screen, both ways round; the cover passed 2026-12-24) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
+- [ ] Fold (inner screen held the other way round; the rest passed 2026-12-24) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
       grid centred; a widget wider than the grid is drawn at the grid's width and is its stored width again on the wider
       screen; a rotation keeps the widgets and Edit's step.
 - [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to the last tab); back on
@@ -664,7 +661,6 @@ Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
 
 - [ ] Fold or a phone with a pad skin: launcher memory with a game in front, before and after (the skin boards never
       drawn are released while the menu is hidden; unit-tested, not measured on a device).
-- [ ] Fold, folded and open: after a game quits, a rotation or a fold still finds its board at once.
 - [ ] Fold + tablet: a greyed Grid tile (Home Grid, a games Grid) looks as before at rest and while it fades.
 - [ ] Any pill list (Games List, an options menu, the in-game menu): the pill's ease-out reads right on a 120 Hz screen.
 
@@ -829,8 +825,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 
 ## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
 
-- [ ] Fold unfolded (the cover passed 2026-12-24, but for the Looking… tile): Rename an Android game, Change art's
-      searching and nothing-found boxes, Which game is this? → Search another name → Which console?
 - [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
       NX keyboard opens there and the hint bars step aside.
 
@@ -1074,7 +1068,6 @@ Already passed on the Nova: game smoke test (GBA, DS, PS), play time across menu
 Wi-Fi locks with the screen off, the 5-minute search limit, and settings reaching a resumed game.
 
 Fold or Flip:
-- [ ] Half-folded launch of a DS/3DS game with a pad skin starts on the hinge layout, with no flat-layout flash first
 - [ ] Game on an external monitor or DeX: the second-screen panel never covers the game; the phone screen is offered
   instead (or dual screen stays off)
 
