@@ -138,7 +138,8 @@ def one_run(dev, a, n, rows):
     snap("in_game", main, peaks[main])
 
     dev.key("BACK", 1.5)
-    dev.key("DPAD_UP", 0.3)   # the in-game menu wraps: up from Continue is Quit, however many rows the game has
+    for _ in range(a.quit_steps):   # UP from Continue goes to the tabs, not round to Quit
+        dev.key("DPAD_DOWN", 0.3)
     dev.key("BUTTON_A", 0)
     t0 = time.time()
     while dev.pid(game) and time.time() - t0 < 20:
@@ -191,6 +192,8 @@ def main():
     p.add_argument("--step-pause", type=float, default=0.15)
     p.add_argument("--settle", type=float, default=4, help="seconds before each snapshot")
     p.add_argument("--game-seconds", type=float, default=20)
+    p.add_argument("--quit-steps", type=int, default=5,
+                   help="DOWN presses from Continue to Quit in the in-game menu (Save, Load, Reset, Options, Quit)")
     p.add_argument("--skip-game", action="store_true")
     p.add_argument("--out", default=".local/device-tests/mem-bench-" + datetime.date.today().isoformat())
     a = p.parse_args()
