@@ -59,6 +59,7 @@
 #include "netplay/dslinkhooks.h"
 #include "netplay/psplinkhooks.h"
 #include "sensorstate.h"
+#include "stateundo.h"
 #include "vulkanbridge.h"
 
 namespace libretrodroid {
@@ -174,7 +175,7 @@ void LibretroDroid::setPointerVelocity(unsigned int port, float vx, float vy) {
     currentInput()->setPointerVelocity(port, vx, vy);
 }
 
-bool LibretroDroid::unserializeState(int8_t *data, size_t size) {
+bool LibretroDroid::unserializeState(int8_t *data, size_t size, bool undo) {
     std::lock_guard<std::mutex> lock(coreLock);
 
     if (core == nullptr || !gameLoaded) return false;
@@ -185,7 +186,7 @@ bool LibretroDroid::unserializeState(int8_t *data, size_t size) {
     }
     // A core may run emulation (and GL) inside it (Azahar drains its async work with RunLoop): the paused view's context.
     TeardownContext context;
-    if (!core->retro_unserialize(data, size)) return false;
+    if (!(undo ? loadStateOrUndo(*core, data, size) : core->retro_unserialize(data, size))) return false;
     // The history led to the state just replaced: rewinding must not step back into it.
     rewind.clear();
     return true;

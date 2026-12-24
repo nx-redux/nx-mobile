@@ -228,7 +228,8 @@ public class LibretroDroid {
     public static native String takeShaderError();
 
     public static native byte[] serializeState();
-    public static native boolean unserializeState(byte[] state);
+    /** [undo]: a state the core refuses leaves the running game as it was. */
+    public static native boolean unserializeState(byte[] state, boolean undo);
 
     public static native void setCheat(int index, boolean enable, String code);
     public static native void resetCheat();

@@ -564,11 +564,12 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_achievemen
 JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_unserializeState(
     JNIEnv* env,
     jclass obj,
-    jbyteArray state
+    jbyteArray state,
+    jboolean undo
 ) {
     return guarded(env, "unserializeState", ERROR_SERIALIZATION, [&] {
-        return withBytes(env, state, [](int8_t* data, size_t size) {
-            return LibretroDroid::getInstance().unserializeState(data, size);
+        return withBytes(env, state, [undo](int8_t* data, size_t size) {
+            return LibretroDroid::getInstance().unserializeState(data, size, undo);
         });
     });
 }

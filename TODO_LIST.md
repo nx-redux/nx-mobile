@@ -40,6 +40,7 @@ Fixed:
 - 3DS: every save, Save & Quit or screen off kept some graphics memory until the game was closed; it is now freed.
 - A save state that cannot be resumed no longer leaves the game stuck: it starts again, and the old state is kept as a
   `.bak` file when a new one is saved.
+- Loading a damaged save state from the in-game menu no longer leaves the game stuck: it goes on where it was.
 - A first-launch tip in a game on a small screen shows its Don't show again button whole.
 - Achievements unlocked online show at once in the menu.
 - The welcome card on a new Home no longer cuts its text.
@@ -99,9 +100,7 @@ The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS
       the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
 - [ ] A refused resume restarts the game and keeps the old state as a `.bak` (checked on nx_333: PSP, GBA, GBC, NES, SNES):
       still to see on a phone with a real PSP game.
-- [ ] Load from the in-game menu: a state the core refuses halfway can still leave the running game stuck, and Save & Quit
-      then writes it over the resume point. PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a
-      damaged one; the app cannot see either.
+- [ ] PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a damaged one; the app cannot see either.
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`) can fail with "Connection reset by peer" while the
       Mac is very busy; 480 plain rsync copies under the same load did not. The server's log is the next thing to read.
 
