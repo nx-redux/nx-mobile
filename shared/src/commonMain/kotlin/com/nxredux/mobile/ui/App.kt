@@ -257,6 +257,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     var setupLeaving by remember(nav.seq) { mutableStateOf(nav.motion == NavMotion.SETUP_DONE && nav.seq != firstNav) }
     val homeIn = remember(nav.seq) { Animatable(if (setupLeaving) 0f else 1f) }
     var setupEnding by remember(nav.seq) { mutableStateOf(setupLeaving) }   // until Home is in: a pop-up over the menu waits for it
+    DisposableEffect(setupEnding) { state.asksHeld = setupEnding; onDispose { state.asksHeld = false } }
     LaunchedEffect(nav.seq) {
         if (!setupLeaving) return@LaunchedEffect
         animate(0f, 1f, animationSpec = tween(NxMotion.FADE)) { _, _ -> }

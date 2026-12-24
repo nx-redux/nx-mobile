@@ -386,6 +386,36 @@ class AppStateGamesTabTest : AppStateRig() {
         assertEquals(listOf("a/A"), assertNotNull(state.androidGamesAsk.value).ids)
     }
 
+    // Under the tip the question would take the tip's buttons unseen: it waits for the tip's answer.
+    @Test fun the_android_games_question_waits_for_the_first_launch_tip() = runTest {
+        val launcher = FakeLauncher()
+        val settings = MemorySettings(ContentRef("Home")).apply { mainMenuTipHidden = false }
+        val state = state(settings, src = fourGames(), launcher = launcher)
+        state.load(); advanceUntilIdle()
+        assertEquals(FirstTip.MAIN_MENU, state.firstTip.value)
+        launcher.apps = listOf(gAlpha)
+        state.onForeground(); advanceUntilIdle()
+        assertNull(state.androidGamesAsk.value)
+        state.onButton(NxButton.A); advanceUntilIdle()                       // the tip's Got it
+        assertNull(state.firstTip.value)
+        assertFalse(settings.androidGamesAsked)
+        assertEquals(listOf("a/A"), assertNotNull(state.androidGamesAsk.value).ids)
+    }
+
+    // First setup ends in a fade, its pop-ups drawn once the menu is in: a press or Back before that answers none.
+    @Test fun a_question_not_drawn_yet_takes_no_answer() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { mainMenuTipHidden = false }
+        val state = state(settings, src = fourGames())
+        state.load(); advanceUntilIdle()
+        state.asksHeld = true
+        state.onButton(NxButton.B); assertTrue(state.back()); advanceUntilIdle()
+        assertEquals(FirstTip.MAIN_MENU, state.firstTip.value)
+        assertFalse(settings.mainMenuTipHidden)
+        state.asksHeld = false
+        state.onButton(NxButton.B); advanceUntilIdle()
+        assertTrue(settings.mainMenuTipHidden)
+    }
+
     // A Systems tab never has a game list's panels; the Games tab has: the question waits until the panel closes.
     @Test fun the_android_games_question_waits_while_a_panel_is_open_on_the_games_tab() = runTest {
         val launcher = FakeLauncher()

@@ -2544,7 +2544,10 @@ class AppState(
     /** Keep or Hide to the Download Play question ([MenuAsksController.answerDownloadPlay]). */
     fun answerDownloadPlay(keep: Boolean) = asks.answerDownloadPlay(keep)
     /** The tip's answer: Got it, or [hide] (Don't show again) ([MenuAsksController.answerTip]). */
-    fun answerTip(hide: Boolean) = asks.answerTip(hide)
+    fun answerTip(hide: Boolean) {
+        asks.answerTip(hide)
+        maybeAskAndroidGames()   // it waited for the tip
+    }
 
     /**
      * The playable systems shown as [system]'s console row: Unassigned alone, the Android games console as it is now
@@ -3927,8 +3930,12 @@ class AppState(
      */
     private fun dialogOpen(): Boolean = _error.value != null || _message.value != null || openAsk() != null
 
+    /** The asks are not drawn yet (setup's end, [App]): a press or Back meanwhile answers none. */
+    var asksHeld = false
+
     /** [ask] has the pad: A and B answer it (the Download Play question lights Keep or Hide with LEFT / RIGHT first). */
     private fun onAskButton(ask: MenuAsk, button: NxButton) {
+        if (asksHeld) return
         when (ask) {
             // A Yes, B Not now.
             MenuAsk.ANDROID_GAMES -> if (button == NxButton.A) answerAndroidGames(true) else if (button == NxButton.B) answerAndroidGames(false)
@@ -3942,6 +3949,7 @@ class AppState(
 
     /** Back on [ask]: its no. */
     private fun dismissAsk(ask: MenuAsk) {
+        if (asksHeld) return
         when (ask) {
             MenuAsk.ANDROID_GAMES -> answerAndroidGames(false)   // Not now
             MenuAsk.TIP -> answerTip(hide = true)   // Don't show again
@@ -4416,7 +4424,7 @@ class AppState(
      */
     private fun maybeAskAndroidGames() {
         if (deps.launcher == null || home() == null || deps.settings.androidGamesAsked || onboardingUi.firstSetup) return
-        if (_androidGamesAsk.value != null) return
+        if (_androidGamesAsk.value != null || asks.firstTip.value != null) return   // under a tip it would take the tip's buttons
         val s = _screen.value.takeIf { it.isMainMenu } ?: return   // any tab, the Games tab too
         if (s.contextMenu != null || _panelOpen.value) return   // nor over the Games tab's panels (asked when they close)
         val ask = androidGamesAskFor(installedCache ?: return) ?: return
