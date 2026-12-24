@@ -79,8 +79,11 @@ internal class StepScroll(val state: ScrollState, private val scope: CoroutineSc
     private var target: Int? = null
     private var job: Job? = null
 
-    /** There is more of the text than shows: the pad's presses move it, so its hints say Scroll. */
-    val canScroll: Boolean get() = state.maxValue > 0
+    /**
+     * There is more of the text than shows: the pad's presses move it, so its hints say Scroll. Not before the text is
+     * laid out: its scroll's most is Int.MAX_VALUE until then, and a short text's page would say Scroll for a frame.
+     */
+    val canScroll: Boolean get() = state.maxValue in 1..<Int.MAX_VALUE
 
     /** One press: [dir] -1 up, +1 down. */
     fun stepBy(dir: Int) = go(stepScrollTarget(target ?: state.value, dir, step, state.maxValue))
