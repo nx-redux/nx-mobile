@@ -413,7 +413,7 @@ class AppStateGamesTabTest : AppStateRig() {
         assertFalse(settings.mainMenuTipHidden)
         state.asksHeld = false
         state.onButton(NxButton.B); advanceUntilIdle()
-        assertTrue(settings.mainMenuTipHidden)
+        assertNull(state.firstTip.value)
     }
 
     // A Systems tab never has a game list's panels; the Games tab has: the question waits until the panel closes.

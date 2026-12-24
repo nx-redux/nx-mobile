@@ -230,7 +230,7 @@ fun MainMenuScreen(
                             val tiles = remember(rows) { gridTiles(rows) }
                             TabGridScreen(
                                 tiles, selection, onSelect, onOpen, onLongPress, onGridLayout, square = screen.category == MenuCategory.TOOLS,
-                                modifier = Modifier.weight(1f), layoutKey = layoutKey, title = gridTabTitleShown(dual),
+                                modifier = Modifier.weight(1f), layoutKey = layoutKey,
                                 titleShown = screen.category?.let { com.nxredux.mobile.settings.titlePageOf(it) }?.let { chrome.toggles.title(it) } ?: TitleShown.ALL,
                             )
                         }
@@ -393,8 +393,6 @@ internal fun mainMenuIconsRoom(topIcons: Boolean): Dp = if (topIcons) MENU_ICONS
 
 internal val MENU_ICONS_TOP = 10.dp
 internal val MENU_ICONS_ROW = 56.dp
-
-internal fun gridTabTitleShown(dual: Boolean): Boolean = !dual
 
 @Composable
 internal fun BoxScope.MenuTopIcons(actions: List<TopIconAction>) = NxTopIcons(

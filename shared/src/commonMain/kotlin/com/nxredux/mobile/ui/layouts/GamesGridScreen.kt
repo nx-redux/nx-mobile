@@ -168,11 +168,12 @@ internal fun TabletGameDetails(entry: Listed, facts: TabletGameFacts, u: HomeUni
 @Composable
 internal fun TabGridScreen(
     tiles: List<GridTile>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null, title: Boolean = true,
+    onColumns: (Int) -> Unit, square: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     titleShown: TitleShown = TitleShown.ALL,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = it.nameLine && tabGridNameLineShown(titleShown)) }
+        // On two screens the top one names the selection; the Apps tab's has no app on it, so its grid keeps the name line.
+        val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(nameLine = (it.nameLine || square) && tabGridNameLineShown(titleShown)) }
             ?: return@BoxWithConstraints
         val u = remember(frame, square, tiles.size) { homeUnits(frame).let { if (square) toolsGridUnits(it, tiles.size) else gamesGridUnits(it, GridArt.LANDSCAPE) } }
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
@@ -184,7 +185,7 @@ internal fun TabGridScreen(
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
-        if (title && u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
+        if (u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
     }
 }
 
