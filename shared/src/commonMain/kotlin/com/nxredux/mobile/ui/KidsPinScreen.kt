@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
@@ -118,17 +120,18 @@ internal fun KidsPinScreen(
         // Four rows of keys fit the height and three the width: beside the title and dots on a wide screen, or where
         // under them the keys would be smaller than a thumb; under them on a screen near square (the Fold's cover) or tall.
         fun keyFor(room: Dp, across: Dp) = min(((room - gap * 3) / 4).value, ((across - gap * 2) / 3).value)
-        val stacked = keyFor(maxHeight - 32.dp - PIN_HEAD - PIN_HEAD_GAP, maxWidth - 32.dp)
+        val stacked = keyFor(maxHeight - PIN_MARGIN * 2 - PIN_HEAD - PIN_HEAD_GAP, maxWidth - PIN_MARGIN * 2)
         val beside = maxWidth > maxHeight * PIN_WIDE || (maxWidth > maxHeight && stacked < PIN_KEY_MIN.value)
-        val key = (if (beside) keyFor(maxHeight - 32.dp, maxWidth / 2) else stacked).coerceIn(40f, 76f).dp
-        val head: @Composable () -> Unit = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(kidsPinTitle(s.purpose), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.headline(nxListLabelSize()))
+        val gapBeside = if (maxWidth < PIN_ROOMY) 24.dp else 48.dp
+        val key = (if (beside) keyFor(maxHeight - PIN_MARGIN * 2, maxWidth - PIN_MARGIN * 2 - PIN_DOTS_W - gapBeside) else stacked).coerceIn(PIN_KEY_MIN.value, 76f).dp
+        val head: @Composable (Modifier) -> Unit = { m ->
+            Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(kidsPinTitle(s.purpose), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.headline(nxListLabelSize()), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(20.dp))
-                Row(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.offset { IntOffset(shake.value.dp.roundToPx(), 0) }, horizontalArrangement = Arrangement.spacedBy(PIN_DOT)) {
                     repeat(KIDS_PIN_LENGTH) { i ->
                         val filled = i < dots
-                        Box(Modifier.size(16.dp).clip(CircleShape).then(if (filled) Modifier.background(colors.main) else Modifier.border(2.dp, colors.hint, CircleShape)))
+                        Box(Modifier.size(PIN_DOT).clip(CircleShape).then(if (filled) Modifier.background(colors.main) else Modifier.border(2.dp, colors.hint, CircleShape)))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -136,14 +139,19 @@ internal fun KidsPinScreen(
             }
         }
         val pad: @Composable () -> Unit = { PinPad(selectedIndex, key, gap, onKey) }
-        if (beside) Row(verticalAlignment = Alignment.CenterVertically) { head(); Spacer(Modifier.width(48.dp)); pad() }
-        else Column(horizontalAlignment = Alignment.CenterHorizontally) { head(); Spacer(Modifier.height(PIN_HEAD_GAP)); pad() }
+        // The keys keep their size beside a long title, which wraps.
+        if (beside) Row(Modifier.padding(horizontal = PIN_MARGIN), verticalAlignment = Alignment.CenterVertically) { head(Modifier.weight(1f, fill = false)); Spacer(Modifier.width(gapBeside)); pad() }
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) { head(Modifier); Spacer(Modifier.height(PIN_HEAD_GAP)); pad() }
     }
 }
 
 private val PIN_HEAD = 110.dp      // the title, the dots and the status line
 private val PIN_HEAD_GAP = 8.dp    // between them and the keys stacked
 private val PIN_KEY_MIN = 40.dp    // the smallest key: under it, side by side
+private val PIN_MARGIN = 16.dp     // the page's edges
+private val PIN_DOT = 16.dp        // a dot, and the gap between two
+private val PIN_DOTS_W = PIN_DOT * (KIDS_PIN_LENGTH * 2 - 1)
+private val PIN_ROOMY = 560.dp     // narrower: a smaller gap side by side
 private const val PIN_WIDE = 1.3f  // wider than tall by this much: side by side
 
 /** The 3 × 4 keys, [key] square, [gap] apart. */

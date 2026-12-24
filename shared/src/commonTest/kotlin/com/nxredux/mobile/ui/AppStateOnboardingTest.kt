@@ -596,6 +596,20 @@ class AppStateOnboardingTest : AppStateRig() {
         assertEquals(OnboardingStep.PAD, step(state))
     }
 
+    // The handheld answer outlives a kill: its steps after the save import still come.
+    @Test fun a_kill_keeps_the_handheld_answer() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { onboardingDone = false; onboardingStep = OnboardingStep.HANDHELD.name }
+        val before = state(settings)
+        before.load()
+        before.select(0); before.onButton(NxButton.A)                       // Yes, I have one
+        settings.onboardingStep = OnboardingStep.IMPORT_SAVES.name
+        val state = state(settings)
+        state.load()
+        assertEquals(OnboardingStep.IMPORT_SAVES, step(state))
+        state.select(state.selection.value.count - 1); state.onButton(NxButton.A)   // Skip
+        assertEquals(OnboardingStep.SYNC_OFFER, step(state))
+    }
+
     // "Use the defaults" writes nothing, even over values an earlier run chose.
     @Test fun customise_no_goes_to_accent_and_writes_nothing() = runTest {
         val (state, settings) = atCustomise(yes = false)

@@ -131,6 +131,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var onboardingStep: String? by nullableString(KEY_ONBOARDING_STEP)
 
+    override var onboardingHandheld: Boolean?
+        get() = if (prefs.contains(KEY_ONBOARDING_HANDHELD)) prefs.getBoolean(KEY_ONBOARDING_HANDHELD, false) else null
+        set(value) = prefs.edit { if (value == null) remove(KEY_ONBOARDING_HANDHELD) else putBoolean(KEY_ONBOARDING_HANDHELD, value) }
+
     override var androidPins: List<String> by lines(KEY_ANDROID_PINS)
 
     override var raEnabled: Boolean by bool(KEY_RA_ENABLED, false)
@@ -482,6 +486,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_MULTIPLAYER_TIP_HIDDEN_PSP = "multiplayer_tip_hidden_psp"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_ONBOARDING_STEP = "onboarding_step"
+        private const val KEY_ONBOARDING_HANDHELD = "onboarding_handheld"
         private const val KEY_ANDROID_PINS = "android_pins"
         private const val KEY_RA_ENABLED = "ra_enabled"
         private const val KEY_RA_USERNAME = "ra_username"

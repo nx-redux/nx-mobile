@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.SharedFlow
+import com.nxredux.mobile.ui.components.ScrollPresses
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
@@ -260,6 +262,8 @@ class ArtPanelController(
     private val onAskName: (String) -> Unit = {},
     /** The game as the library shows it now: the art in use after a pick or a game pick. */
     private val resolve: (String) -> Listed? = { null },
+    /** Brings art just written into what [resolve] reads. */
+    private val refresh: suspend () -> Unit = {},
     /** A game pick went through for the game at this path (its stored info may be another game's now). */
     private val onGamePicked: (String) -> Unit = {},
 ) {
@@ -275,6 +279,9 @@ class ArtPanelController(
     private val _panel = MutableStateFlow<ArtPanel?>(null)
     /** The open panel; null while closed. */
     val panel: StateFlow<ArtPanel?> = _panel.asStateFlow()
+    private val scroll = ScrollPresses()
+    /** UP and DOWN on a tab without tiles, which scroll it. */
+    val scrollSteps: SharedFlow<Int> get() = scroll.steps
     /** The kinds, the match, the fetch, the list and its previews; cancelled on close, Search again and a game pick. */
     private var load: Job? = null
     /** A pick or a delete being written; one at a time. */
@@ -335,6 +342,7 @@ class ArtPanelController(
         }
         p.gamePick?.let { return onGamePickButton(p, it, b) }
         if (b == NxButton.B) return close()
+        if (p.tiles.isEmpty() && scroll.press(b)) return
         if (p.phase != ArtPanelPhase.READY) return
         val tab = p.current ?: return
         when (b) {
@@ -598,6 +606,9 @@ class ArtPanelController(
             port.artOptions(path, replace, searchAgain, autoSearch, found).let { if (it.note == null && fetchNote != null) it.copy(note = fetchNote) else it }
         }
         note = listOfNotNull(NO_CONNECTION.takeIf { offline }, failed, result.note).joinToString(" · ").ifEmpty { null }
+        // What was fetched before the list was read is in the library by now: the art in use follows it.
+        tryOrAny({}) { refresh() }
+        val game = resolve(path)?.game
         // One tile per key: the grid's item keys and the preview updates go by it.
         val options = result.options.distinctBy { it.key }.filter { it.key !in dropped.value }
         _panel.update {
@@ -609,7 +620,7 @@ class ArtPanelController(
                 val current = q.tiles.indexOfFirst { t -> currentKeys[t.option.slot.fileSlot] == t.option.key }
                 q.copy(
                     phase = ArtPanelPhase.READY, searching = false, currentKeys = currentKeys,
-                    tabs = q.tabs.map { t -> if (currentKeys[t.slot] == ArtOptionStore.CLEARED) t.copy(inUse = null) else t },
+                    tabs = q.tabs.map { t -> t.copy(inUse = if (currentKeys[t.slot] == ArtOptionStore.CLEARED) null else game?.let { inUseOf(it, t.slot) } ?: t.inUse) },
                     focus = if (early) q.focus else if (current >= 0) current else 0, message = note,
                 )
             } ?: it

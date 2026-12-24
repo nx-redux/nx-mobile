@@ -75,6 +75,14 @@ class GameListHintsTest {
         )
     }
 
+    // With the Home tab hidden a tool has nothing to pin to: only an app's menu has an item left.
+    @Test fun aToolSaysOptionsOnlyWhereItsMenuHasAnItem() {
+        fun options(kind: ToolKind, homeShown: Boolean) =
+            mainRowHasMenu(MainRow.Tool(ToolRow(kind, "Tool", null)), MenuCategory.TOOLS, homeShown)
+        assertEquals(listOf(true, true), listOf(options(ToolKind.GAME_TIME, true), options(ToolKind.APP, true)))
+        assertEquals(listOf(false, true), listOf(options(ToolKind.GAME_TIME, false), options(ToolKind.APP, false)))
+    }
+
     @Test fun theMenuRowsHintsFollowButtonHintsAndHideWhileTyping() {
         val tab = TabBar(listOf(MenuCategory.HOME, MenuCategory.GAMES), 1)
         val games = Screen.Games(ListSource.AllGames, emptyList(), tabBar = tab)

@@ -58,6 +58,7 @@ import com.nxredux.mobile.ui.components.nxTagWidthPx
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.genresThatFit
+import com.nxredux.mobile.ui.menuEdge
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
@@ -408,7 +409,7 @@ private const val SWITCHER_ROW_INFO = "info"
  * ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
  * [SWITCHER_INFO_GAP] at least between, on the switcher's scrim. The info shows only where it fits whole
  * ([switcherInfoFits]), so a drawn hint bar's row never grows for it; touch only, with no bar, the row is the info's
- * own and there is none without it. With [hintsSeen] off (Button hints hidden) the bar is laid out unseen for its room
+ * own, clear of the screen's black edge ([menuEdge]), and there is none without it. With [hintsSeen] off (Button hints hidden) the bar is laid out unseen for its room
  * and the info has the whole row. With info shown, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
  * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the
  * fade's.
@@ -417,6 +418,7 @@ private const val SWITCHER_ROW_INFO = "info"
 internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
     val colors = LocalNxColors.current
     val inset = nxPageInset()
+    val edge = menuEdge()
     Layout(
         content = {
             if (lines.isNotEmpty()) {
@@ -442,14 +444,15 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
         val info = if (fits) infoM.measure(Constraints(maxWidth = row)) else null
         val fade = if (fits) measurables.first { it.layoutId == SWITCHER_ROW_FADE }.measure(Constraints.fixed(width, NX_EASED_FADE_REACH.roundToPx())) else null
         // A touch-only screen has no bar: the info's own row then.
-        val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() } ?: 0)
+        val below = if (bar.height == 0) edge.roundToPx() else 0
+        val height = maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below } ?: 0)
         val ground = measurables.first { it.layoutId == SWITCHER_ROW_GROUND }.measure(Constraints.fixed(width, height))
         val top = fade?.height ?: 0
         layout(width, top + height) {
             fade?.placeRelative(0, 0)
             ground.placeRelative(0, top)
             bar.placeRelative(0, top + height - bar.height)
-            info?.placeRelative(start, top + (height - info.height) / 2)
+            info?.placeRelative(start, top + (height - below - info.height) / 2)
         }
     }
 }

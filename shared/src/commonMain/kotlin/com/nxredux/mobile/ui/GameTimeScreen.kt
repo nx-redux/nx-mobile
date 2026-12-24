@@ -1,5 +1,9 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.components.nxModalCaptionLine
+import com.nxredux.mobile.ui.components.nxMenuModalOverhead
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.ModalKind
@@ -75,9 +79,15 @@ internal const val MODAL_ROWS = 8
 @Composable
 private fun ModalList(caption: String, labels: List<String>, index: Int, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit) {
     val rowHeight = 28.dp
-    NxModal(caption = caption, kind = ModalKind.MENU, onButton = onButton) {
-        NxList(labels.map { NxRow(it) }, index, onSelect = onSelect, onOpen = { onButton(NxButton.A) },
-            modifier = Modifier.height(rowHeight * minOf(labels.size, MODAL_ROWS)), rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
-            scrollFade = labels.size > MODAL_ROWS)
+    val overhead = nxMenuModalOverhead(nxModalCaptionLine())
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Never taller than the card's room: the card would scroll instead, the highlight out of its sight.
+        val content = rowHeight * labels.size
+        val cap = minOf(rowHeight * MODAL_ROWS, maxHeight - overhead).coerceAtLeast(rowHeight * 2)
+        NxModal(caption = caption, kind = ModalKind.MENU, onButton = onButton) {
+            NxList(labels.map { NxRow(it) }, index, onSelect = onSelect, onOpen = { onButton(NxButton.A) },
+                modifier = Modifier.height(minOf(content, cap)), rowHeightOverride = rowHeight, pillPaddingOverride = 12.dp, textSizeOverride = nxModalText(),
+                scrollFade = content > cap)
+        }
     }
 }

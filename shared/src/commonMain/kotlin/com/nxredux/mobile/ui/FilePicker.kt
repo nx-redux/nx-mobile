@@ -57,14 +57,14 @@ private val byName: Comparator<String> = compareBy<String> { it.lowercase() }.th
 /**
  * What a folder is as a home, for the home picker: empty (hidden names aside); an NX Redux folder (its `Roms`, with at
  * most `Bios`, `Saves`, `Collections`, `Cheats` and hidden names beside it); else one holding other files, whose games
- * setup will sort into Roms.
+ * first setup ([sorts]) will sort into Roms.
  */
-internal fun homeFolderStatus(entries: List<LocalEntry>): String {
+internal fun homeFolderStatus(entries: List<LocalEntry>, sorts: Boolean = true): String {
     val shown = entries.filter { !it.name.startsWith(".") }
     if (shown.isEmpty()) return "Empty folder"
     val own = setOf("roms", "bios", "saves", "collections", "cheats")
     if (shown.any { it.isDir && it.name.equals("Roms", true) } && shown.all { it.isDir && it.name.lowercase() in own }) return "NX Redux folder"
-    return "Has other files: games found in it will be sorted into Roms"
+    return if (sorts) "Has other files: games found in it will be sorted into Roms" else "Has other files: only games in its Roms folder will show"
 }
 
 /**
@@ -175,8 +175,12 @@ internal class FilePickerController(
         work = scope.launch { block() }
     }
 
+    /** The home being picked is first setup's, whose loose games it sorts. */
+    private var homeSorts = false
+
     private suspend fun start(mode: FilePickMode, home: ContentRef?) {
         volumes = files.volumes()
+        homeSorts = home == null   // no home yet: first setup, which offers the sort
         val homePath = home?.takeIf(FileRefs::isFile)?.let(FileRefs::path)
         val start = when (mode) {
             FilePickMode.Home, FilePickMode.Extra -> homePath?.let(::parentOf)
@@ -192,7 +196,7 @@ internal class FilePickerController(
         val rootPick = (mode == FilePickMode.Home || mode == FilePickMode.Extra) && dir != null && isInternalRoot(dir)
         val rows = if (dir == null) volumes.map { PickerRow.Volume(it) } else pickerRows(mode, entries, folderName(dir), canPick = !rootPick)
         // The home pick: what the action would take ([homeFolderStatus]).
-        val status = if (mode == FilePickMode.Home && dir != null) (if (isInternalRoot(dir)) INTERNAL_ROOT_STATUS else homeFolderStatus(entries)) else null
+        val status = if (mode == FilePickMode.Home && dir != null) (if (isInternalRoot(dir)) INTERNAL_ROOT_STATUS else homeFolderStatus(entries, sorts = homeSorts)) else null
         screen.value = Screen.FilePicker(mode, dir, dir?.let(::titleOf) ?: STORAGE_TITLE, rows, status = status)
         entryBeforeActions = -1   // an index into the rows this listing replaces
         val at = rows.indexOfFirst { r -> focus != null && ((r is PickerRow.Folder && r.label == focus) || (r is PickerRow.Volume && r.volume.path == focus)) }

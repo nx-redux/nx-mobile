@@ -245,9 +245,11 @@ class AndroidWidgetHost(
         }
     }
 
+    /** The room inside the view's own padding is what the widget gets to fill. */
     private fun AppWidgetHostView.sendSize(widthDp: Float, heightDp: Float) {
         val options = Bundle()
-        widgetSizeOptions(widthDp, heightDp).forEach { (key, value) -> options.putInt(key, value) }
+        val density = resources.displayMetrics.density
+        widgetSizeOptions(widthDp - (paddingLeft + paddingRight) / density, heightDp - (paddingTop + paddingBottom) / density).forEach { (key, value) -> options.putInt(key, value) }
         runCatching { updateAppWidgetOptions(options) }
     }
 

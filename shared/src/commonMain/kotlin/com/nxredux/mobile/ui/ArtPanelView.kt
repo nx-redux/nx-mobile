@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.Flow
+import com.nxredux.mobile.ui.components.NX_SCROLL_STEP
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -117,6 +120,8 @@ private val ART_PANEL_GUTTER = 24.dp
 private val ART_TILE_GAP = 10.dp
 /** A row of choices (with its labels): at most this share of the room's height. */
 private const val TILE_ROW_SHARE = 0.34f
+/** A choice's cell at its narrowest, where the panel has the room. */
+private val TILE_CELL_MIN = 84.dp
 /** The art in use: at most this share of the room's height, and of the rows' width. */
 private const val IN_USE_HEIGHT_SHARE = 0.5f
 private const val IN_USE_MAX_WIDTH_SHARE = 0.55f
@@ -150,13 +155,15 @@ private fun LazyGridItemScope.artItemFade(leaves: Boolean): Modifier = Modifier.
  * its choices in rows below (previews shaped to the art, "In use" on the one in use, the source under each), fading
  * where more scrolls in; the hints along the bottom. "Which game is this?" ([GamePick]) and the Delete confirm show
  * over it. B or the system back closes it ([onDismiss] stays for the panel frame's scrim); a tap on a tile or a game list row picks it ([onTap]); a tap on
- * a tab shows it ([onTab]); a tap on a hint sends its button ([onHint]).
+ * a tab shows it ([onTab]); a tap on a hint sends its button ([onHint]). [scrollSteps]: the pad's steps on a tab
+ * without tiles ([ArtPanelController.scrollSteps]).
  */
 @Composable
 fun ArtPanelOverlay(
     panel: ArtPanel?, onTap: (Int) -> Unit, onTab: (Int) -> Unit, onHint: (NxButton) -> Unit, onDismiss: () -> Unit,
+    scrollSteps: Flow<Int>,
 ) {
-    SlidePanel(panel, onDismiss, fullWidth = true) { ArtPanelBody(it, onTap, onTab, onHint) }
+    SlidePanel(panel, onDismiss, fullWidth = true) { ArtPanelBody(it, onTap, onTab, onHint, scrollSteps) }
     panel?.confirmDelete?.let { slot ->
         val kind = panel.tabs.firstOrNull { it.slot == slot }?.title ?: artTabTitle(slot)
         NxDialog(
@@ -173,7 +180,7 @@ fun ArtPanelOverlay(
 private fun gameLine(p: ArtPanel): String = if (p.console.isBlank()) p.title else "${p.title} · ${p.console}"
 
 @Composable
-private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (Int) -> Unit, onHint: (NxButton) -> Unit) {
+private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (Int) -> Unit, onHint: (NxButton) -> Unit, scrollSteps: Flow<Int>) {
     val colors = LocalNxColors.current
     Spacer(Modifier.height(ART_PANEL_EDGE))
     if (p.tabs.isNotEmpty()) ArtTabRow(p, onTab)
@@ -193,6 +200,8 @@ private fun ColumnScope.ArtPanelBody(p: ArtPanel, onTap: (Int) -> Unit, onTab: (
     val tab = p.current
     // Each tab's own: a tab's first layout then has no items before it to fade from, so switching tabs stays instant.
     val grid = key(tab?.slot) { rememberLazyGridState() }
+    val step = with(LocalDensity.current) { NX_SCROLL_STEP.toPx() }
+    LaunchedEffect(grid, step, scrollSteps) { scrollSteps.collect { grid.animateScrollBy(it * step) } }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         when {
             tab != null -> ArtTabView(p, tab, grid, maxWidth, maxHeight, onTap, onHint)
@@ -280,7 +289,9 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
     val label = with(LocalDensity.current) { nxModalSmall().toDp() } * TILE_LABEL_LINE + 4.dp
     val fullTile = (inner - ART_TILE_GAP * (columns - 1)) / columns
     val tileWidth = minOf(fullTile, ((height * TILE_ROW_SHARE) - label).coerceAtLeast(0.dp) * tab.aspect)
-    val gridWidth = tileWidth * columns + ART_TILE_GAP * (columns - 1)
+    // A narrow picture's cell stays wide enough to read its label.
+    val cell = maxOf(tileWidth, minOf(fullTile, TILE_CELL_MIN))
+    val gridWidth = cell * columns + ART_TILE_GAP * (columns - 1)
     val tileRow = tileWidth / tab.aspect + label
     val room = height - GRID_PAD * 2 - IN_USE_BOTTOM - ART_TILE_GAP - tileRow - NX_SCROLL_FADE
     val boxHeight = minOf(height * IN_USE_HEIGHT_SHARE, room).coerceAtLeast(IN_USE_FLOOR)
@@ -294,7 +305,8 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
         horizontalArrangement = Arrangement.spacedBy(ART_TILE_GAP), verticalArrangement = Arrangement.spacedBy(ART_TILE_GAP),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "in-use-${tab.slot}") {
-            InUseHeader(p, tab, boxWidth, boxWidth / tab.aspect)
+            // The panel's whole width for its words, not the choices'.
+            InUseHeader(p, tab, boxWidth, boxWidth / tab.aspect, Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(inner))
         }
         when {
             // The room under the art in use, so the box reaches the bottom without a scroll.
@@ -305,9 +317,9 @@ private fun ArtTabView(p: ArtPanel, tab: ArtTab, grid: LazyGridState, width: Dp,
             else -> {
                 itemsIndexed(tab.tiles, key = { _, t -> t.option.key }) { i, t ->
                     // A tile does not fade out: the saved list can reorder the ones that stay, and one leaving would ghost over them.
-                    ArtTileView(t, tab.aspect, lit = i == p.focus, current = p.isCurrent(t), artItemFade(leaves = false)) { onTap(i) }
+                    ArtTileView(t, tileWidth, tab.aspect, lit = i == p.focus, current = p.isCurrent(t), artItemFade(leaves = false)) { onTap(i) }
                 }
-                if (p.searching) item(key = "looking") { LookingTile(tab.aspect, artItemFade(leaves = true)) }
+                if (p.searching) item(key = "looking") { LookingTile(tileWidth, tab.aspect, artItemFade(leaves = true)) }
             }
         }
     }
@@ -336,14 +348,14 @@ private fun ArtTabSearching(p: ArtPanel, tab: ArtTab, fill: Dp) {
  * the next one lands. Never focused (the d-pad moves over the found ones only), fading out once the search ends.
  */
 @Composable
-private fun LookingTile(aspect: Float, modifier: Modifier) {
+private fun LookingTile(width: Dp, aspect: Float, modifier: Modifier) {
     val colors = LocalNxColors.current
     val corner = with(LocalDensity.current) { NX_TILE_RADIUS.toPx() }
     val edge = colors.inkEdge
     val caption = nxModalSmall()
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(aspect).nxTileGround(colors.pictureGround).drawBehind {
+            Modifier.width(width).aspectRatio(aspect).nxTileGround(colors.pictureGround).drawBehind {
                 val w = 1.dp.toPx()
                 drawRoundRect(
                     edge, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(corner),
@@ -384,11 +396,11 @@ private data class InUsePicture(val ref: ContentRef, val key: String?)
  * the choices is it, and in a box tab the line saying where the kind shows; "None in use" by an empty box once deleted.
  */
 @Composable
-private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp) {
+private fun InUseHeader(p: ArtPanel, tab: ArtTab, boxWidth: Dp, boxHeight: Dp, modifier: Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val inUse = tab.inUse
-    Row(Modifier.fillMaxWidth().padding(bottom = IN_USE_BOTTOM), verticalAlignment = Alignment.Bottom) {
+    Row(modifier.padding(bottom = IN_USE_BOTTOM), verticalAlignment = Alignment.Bottom) {
         Box(
             Modifier.size(boxWidth, boxHeight).then(if (inUse == null) Modifier.nxTileFrame(false) else Modifier).nxTileGround(colors.pictureGround),
         ) {
@@ -439,12 +451,12 @@ private fun InUseImage(ref: ContentRef, key: String?) {
 }
 
 /**
- * One option: its preview in a box of [aspect] (ringed while [lit], [nxTileFrame]) fitted whole, "In use" while
+ * One option: its preview in a box [width] wide of [aspect] (ringed while [lit], [nxTileFrame]) fitted whole, "In use" while
  * [current], its label under it. Its picture fades in when it arrives while the tile shows, the waiting dot fading out
  * under it; [modifier]: the tile's own coming into the grid.
  */
 @Composable
-private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolean, modifier: Modifier, onTap: () -> Unit) {
+private fun ArtTileView(t: ArtTile, width: Dp, aspect: Float, lit: Boolean, current: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val image = t.image
@@ -453,9 +465,9 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
     val shown = remember { Animatable(artPictureFadeStart(image != null)) }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded) shown.animateTo(1f, NxMotion.fade()) }
-    Column(modifier.fillMaxWidth().nxPlainTap(onTap = onTap)) {
+    Column(modifier.fillMaxWidth().nxPlainTap(onTap = onTap), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(aspect).nxTileFrame(lit, ringGround = colors.modalPanel).nxTileGround(colors.pictureGround),
+            Modifier.width(width).aspectRatio(aspect).nxTileFrame(lit, ringGround = colors.modalPanel).nxTileGround(colors.pictureGround),
             contentAlignment = Alignment.Center,
         ) {
             if (image == null && t.failed) Text("Couldn't load", Modifier.alpha(0.6f), color = colors.hint, fontFamily = font, fontSize = nxModalSmall(), textAlign = TextAlign.Center)   // role: a preview that would not load, dimmed
@@ -468,7 +480,7 @@ private fun ArtTileView(t: ArtTile, aspect: Float, lit: Boolean, current: Boolea
                     onSuccess = { loaded = true },
                 )
             }
-            if (current) InUseBadge(Modifier.align(Alignment.TopStart).padding(4.dp))
+            if (current) InUseBadge(Modifier.align(Alignment.TopStart).padding(2.dp))
         }
         Text(
             t.label, Modifier.fillMaxWidth().padding(top = 4.dp), color = if (lit) colors.listText else colors.hint, fontFamily = font,

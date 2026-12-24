@@ -27,6 +27,7 @@ open class MemoryAppSettings(
     override var useExtractedFileName = false
     override var allFilesAsked = false
     override var onboardingStep: String? = null
+    override var onboardingHandheld: Boolean? = null
     override var switcherLayout = SwitcherLayout.DEFAULT
 }
 
@@ -57,6 +58,7 @@ open class ArtMemorySettings(padSkin: Boolean = true, androidGamesAsked: Boolean
     FakeAppSettings(ContentRef("Home"), padSkin = padSkin, androidGamesAsked = androidGamesAsked) {
     override var onboardingDone: Boolean? = true
     override var onboardingStep: String? = null
+    override var onboardingHandheld: Boolean? = null
     override var artBox2d = false
     override var artWheel = false
     override var artSquare = true

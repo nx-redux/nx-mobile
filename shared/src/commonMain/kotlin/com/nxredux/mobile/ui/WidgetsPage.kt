@@ -180,7 +180,7 @@ internal fun WidgetsPage(state: AppState, s: Screen.Widgets, selection: State<Li
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()), alone = true,
             ) {
                 val at = selection.value.index   // A's hint follows the ring's widget
-                remember(s, at) { state.widgetHints(s) }
+                remember(s, at) { state.widgetHints(s, at) }
             }
             if (editFade.drawn != null) AddWidgetButton(
                 if (editFade.leaving) null else state::tapAddWidget, editFade.at,

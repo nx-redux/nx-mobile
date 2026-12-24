@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -130,13 +131,14 @@ internal fun KidsHomeScreen(
 /**
  * The tiles screen's grid, also Kids Mode's Apps tab: [tiles] as large tiles, centred and wrapping into rows ([onColumns]
  * hears how many fit a row), the one at [selectedIndex] lit, a tap on one [onTap] with its index. [below]: a line under
- * them (when games open next), balanced by an unseen twin above so the tiles themselves centre. Taller than the box, it
- * scrolls, its edges fading.
+ * them (when games open next), balanced by an unseen twin above so the tiles themselves centre. [balance]: the room
+ * above the box, kept under the tiles too while they fit, so they centre on the page. Taller than the box, it scrolls,
+ * its edges fading.
  */
 @Composable
 internal fun KidsTileGrid(
     tiles: List<KidsTile>, selectedIndex: Int, onTap: (Int) -> Unit, onColumns: (Int) -> Unit, modifier: Modifier = Modifier,
-    below: String? = null,
+    below: String? = null, balance: Dp = 0.dp,
 ) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
@@ -148,7 +150,7 @@ internal fun KidsTileGrid(
         val scroll = rememberScrollState()
         Column(
             Modifier.fillMaxSize().nxScrollFade(scroll).verticalScroll(scroll).heightIn(min = maxHeight)
-                .padding(start = inset.start, end = inset.end, top = HOME_RING_OUT.dp, bottom = HOME_RING_OUT.dp),   // the ring's room
+                .padding(start = inset.start, end = inset.end, top = HOME_RING_OUT.dp, bottom = HOME_RING_OUT.dp + balance),   // the ring's room
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             val line: @Composable (Modifier) -> Unit = { m ->

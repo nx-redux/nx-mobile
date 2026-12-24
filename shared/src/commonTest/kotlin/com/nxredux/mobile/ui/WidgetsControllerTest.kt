@@ -51,6 +51,7 @@ class WidgetsControllerTest {
 
     private fun AppState.page() = assertIs<Screen.Widgets>(screen.value)
     private fun AppState.ring() = selection.value.index
+    private fun AppState.hintsNow(page: Screen.Widgets) = widgetHints(page, ring())
     private fun AppState.ids() = page().items.map { it.id }
     private fun AppState.openPage() { onButton(NxButton.L1); page() }
     private fun AppState.press(vararg buttons: NxButton) = buttons.forEach { onButton(it) }
@@ -64,6 +65,17 @@ class WidgetsControllerTest {
         assertEquals(listOf(1, 3), st.ids())
         assertEquals(listOf(2), host.removed)
         assertEquals(listOf(1, 3), settings.stored().map { it.id })
+    }
+
+    /** The page can be drawn beside Home, before the menu's selection is its ring: A's hint follows the ring it draws. */
+    @Test fun the_hints_follow_the_widget_drawn_selected() = runTest {
+        val host = hostFor(w(1), w(2)).apply { apps = mapOf(w(1).provider to "app.1") }   // widget 2's app has no launcher entry
+        val state = state(settingsWith(w(1), w(2)), host, FakeLauncher())
+        state.openPage()
+        fun says(at: Int) = Hint(NxButton.A, "Open") in state.widgetHints(state.page(), at)
+        assertEquals(listOf(true, false), listOf(says(0), says(1)))
+        state.press(NxButton.RIGHT)
+        assertEquals(listOf(true, false), listOf(says(0), says(1)))
     }
 
     @Test fun dpad_moves_between_widgets_as_blocks() = runTest {
@@ -183,10 +195,10 @@ class WidgetsControllerTest {
         st.openPage()
         st.press(NxButton.A)
         assertEquals(listOf(host.appOf(w(1).provider)), launcher.launched)
-        assertTrue(st.widgetHints(st.page()).any { it.button == NxButton.A })
+        assertTrue(st.hintsNow(st.page()).any { it.button == NxButton.A })
         st.press(NxButton.RIGHT, NxButton.A)
         assertEquals(listOf("app.1"), launcher.launched)
-        assertTrue(st.widgetHints(st.page()).none { it.button == NxButton.A })
+        assertTrue(st.hintsNow(st.page()).none { it.button == NxButton.A })
     }
 
     @Test fun y_enters_edit_and_b_leaves() = runTest {
@@ -419,7 +431,7 @@ class WidgetsControllerTest {
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.longPressWidget(0)
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.hintsNow(st.page()))
         st.press(NxButton.A)
         assertEquals(WidgetEdit.Menu(0), st.page().edit)
         assertEquals(0, st.ring())
@@ -555,22 +567,22 @@ class WidgetsControllerTest {
         val items = arrayOf(w(1))
         val st = state(settingsWith(*items), hostFor(*items), FakeLauncher())
         st.openPage()
-        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Edit")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Open"), Hint(NxButton.Y, "Edit")), st.hintsNow(st.page()))
         st.press(NxButton.Y)
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), st.hintsNow(st.page()))
         st.press(NxButton.A)
-        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Select"), Hint(NxButton.B, "Back")), st.hintsNow(st.page()))
         st.press(NxButton.A)
-        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Move")), st.hintsNow(st.page()))
         st.press(NxButton.B, NxButton.A, NxButton.DOWN, NxButton.A)
         assertEquals(WidgetEdit.Size, st.page().edit)
-        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Done"), Hint(NxButton.LEFT, "Width"), Hint(NxButton.UP, "Height")), st.hintsNow(st.page()))
         // The empty page: A adds one.
         val empty = state(WidgetsTestSettings().apply { showWidgetsPage = true }, FakeWidgetHost(), FakeLauncher())
         empty.openPage()
-        assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.widgetHints(empty.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Add widget"), Hint(NxButton.Y, "Edit")), empty.hintsNow(empty.page()))
         empty.press(NxButton.Y)   // Edit with nothing to select: no A
-        assertEquals(listOf(Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), empty.widgetHints(empty.page()))
+        assertEquals(listOf(Hint(NxButton.X, "Add widget"), Hint(NxButton.B, "Done")), empty.hintsNow(empty.page()))
     }
 
     @Test fun a_locked_page_with_widgets_has_no_hints_row() {
@@ -618,7 +630,7 @@ class WidgetsControllerTest {
         assertNull(st.page().edit)
         st.longPressWidget(null)
         assertNull(st.page().edit)
-        assertEquals(listOf(Hint(NxButton.A, "Open")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Open")), st.hintsNow(st.page()))
         st.press(NxButton.A)
         assertEquals(listOf("app.1"), launcher.launched)
         st.press(NxButton.RIGHT); assertEquals(1, st.ring())
@@ -637,7 +649,7 @@ class WidgetsControllerTest {
         val settings = WidgetsTestSettings().apply { showWidgetsPage = true; lockWidgets = true }
         val st = state(settings, FakeWidgetHost(providers = listOf(clock)).apply { nextAdd = 42 })
         st.openPage()
-        assertEquals(listOf(Hint(NxButton.A, "Add widget")), st.widgetHints(st.page()))
+        assertEquals(listOf(Hint(NxButton.A, "Add widget")), st.hintsNow(st.page()))
         st.press(NxButton.A)
         assertIs<Screen.WidgetPicker>(st.screen.value)
         st.press(NxButton.A, NxButton.DOWN, NxButton.A)   // Clock's row, then its widget
@@ -669,7 +681,7 @@ class WidgetsControllerTest {
         st.press(NxButton.R1, NxButton.L1)
         assertEquals(NO_WIDGET, st.ring())
         assertEquals(emptyList(), open())
-        assertTrue(st.widgetHints(st.page()).none { it.button == NxButton.A })
+        assertTrue(st.hintsNow(st.page()).none { it.button == NxButton.A })
         st.tapWidget(0)
         assertEquals(0, st.ring())
         assertEquals(listOf(0), open())

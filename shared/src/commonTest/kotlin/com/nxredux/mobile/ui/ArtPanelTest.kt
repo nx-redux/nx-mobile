@@ -28,6 +28,7 @@ import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -149,6 +150,30 @@ class ArtPanelTest {
         assertEquals(5, artTabColumns(ArtSlot.SQUARE))
         assertEquals(3, artTabColumns(ArtSlot.LANDSCAPE))
         assertEquals(5, artTabColumns(ArtSlot.PORTRAIT))
+    }
+
+    /** Art fetched while the panel opens (its own fetch, a console run) is the art in use once the list is read. */
+    @Test fun the_art_in_use_follows_what_was_fetched() = runTest {
+        var library = game
+        val c = ArtPanelController(
+            this, FakePort(mixed), Settings(), onPicked = {}, resolve = { library },
+            refresh = { library = game.copy(game = game.game.copy(boxartRef = ContentRef("box"))) },
+        )
+        c.open(game, fetchFirst = true); advanceUntilIdle()
+        assertEquals(ContentRef("box"), c.panel.value?.tabOf(ArtSlot.BOX_3D)?.inUse)
+        assertNull(c.panel.value?.tabOf(ArtSlot.WHEEL)?.inUse)
+    }
+
+    /** UP and DOWN scroll a tab without tiles, and move among the tiles of one that has them. */
+    @Test fun the_pad_scrolls_an_empty_tab() = runTest {
+        val c = opened(FakePort(mixed))
+        val steps = mutableListOf<Int>()
+        backgroundScope.launch { c.scrollSteps.collect { steps += it } }
+        runCurrent()
+        c.onButton(NxButton.DOWN); runCurrent()
+        assertEquals(emptyList(), steps)
+        c.onButton(NxButton.R1); c.onButton(NxButton.DOWN); c.onButton(NxButton.UP); runCurrent()
+        assertEquals(listOf(1, -1), steps)
     }
 
     @Test fun landscape_and_portrait_tabs_follow_square() = runTest {

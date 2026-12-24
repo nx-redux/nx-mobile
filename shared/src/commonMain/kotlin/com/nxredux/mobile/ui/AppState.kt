@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.achievements.RaGamesCache
 import com.nxredux.mobile.achievements.RaMessage
@@ -3468,7 +3470,7 @@ class AppState(
     private val artPanels: ArtPanelController? = artworkController?.let { c ->
         ArtPanelController(
             scope, c, deps.settings, onPicked = { scope.launch { libraryIndex.flushArt() } },
-            onAskName = { setArtNameDraft(it) }, resolve = ::resolveOne,
+            onAskName = { setArtNameDraft(it) }, resolve = ::resolveOne, refresh = libraryIndex::flushArt,
             onGamePicked = { path -> scope.launch { topScreen.refreshGameMeta(path) } },
         )
     }
@@ -3485,8 +3487,13 @@ class AppState(
         _artLayout.value = artLayoutNow()
         topScreen.followGameMeta(force = true)
     }
+    /** Layouts shows the Home tab. */
+    val homeTabOn: Boolean get() = settingsContent.tabSetting(MenuCategory.HOME)
+
     /** The art panel; null while closed (always, without a controller). */
     val artPanel: StateFlow<ArtPanel?> = artPanels?.panel ?: noArtPanel
+    /** The pad's scroll steps on the art panel's empty tab ([ArtPanelController.scrollSteps]). */
+    val artPanelScroll: Flow<Int> = artPanels?.scrollSteps ?: emptyFlow()
 
     init {
         // [_panelOpen] follows the two panels; one closing over the Games tab lets the Android games question ask.
@@ -3578,7 +3585,7 @@ class AppState(
             override val pins: List<Shortcut> get() = this@AppState.pins
             override val toolPins: List<String> get() = this@AppState.toolPins
             override val kidsOn: Boolean get() = kidsUi.kidsMode != KidsMode.Off
-            override val homeShown: Boolean get() = settingsContent.tabSetting(MenuCategory.HOME)
+            override val homeShown: Boolean get() = homeTabOn
             override val kidsRestricted: Boolean get() = !kidsUi.kidsToolsAllowed
             override suspend fun writeToolPins(keys: List<String>): Boolean = this@AppState.writeToolPins(keys)
             override fun select(index: Int) = this@AppState.select(index)
@@ -3771,7 +3778,7 @@ class AppState(
     internal fun widgetFirstSize(provider: WidgetProvider): Pair<Int, Int> = widgetsUi?.firstSizeOf(provider) ?: firstSize(provider, 0)
 
     /** The Widgets page's bottom-row hints. */
-    internal fun widgetHints(s: Screen.Widgets): List<Hint> = widgetsUi?.hints(s).orEmpty()
+    internal fun widgetHints(s: Screen.Widgets, at: Int): List<Hint> = widgetsUi?.hints(s, at).orEmpty()
 
     /** A long press on the Widgets page: Edit, widget [index] selected (null: on empty space, the ring as it was). */
     fun longPressWidget(index: Int?) { widgetsUi?.enterEdit(index) }

@@ -708,6 +708,10 @@ interface AppSettings {
     var onboardingStep: String?
         get() = null
         set(@Suppress("UNUSED_PARAMETER") value) {}
+    /** Onboarding's handheld answer, kept for a resume ([onboardingStep]); null while unanswered and once it is done. */
+    var onboardingHandheld: Boolean?
+        get() = null
+        set(@Suppress("UNUSED_PARAMETER") value) {}
     /** Settings → Library → Saves, NX Redux's three save-naming settings. Defaulted, like [debugLog]. */
     var saveFormat: SaveFormat
         get() = SaveFormat.DEFAULT

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.components
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawBehind
@@ -270,7 +271,8 @@ internal fun NxTouchRow(
                     Text(
                         label, color = if (selected) colors.accent else colors.listText, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold,
                         fontSize = NxTextSizes.settingName, lineHeight = NxTextSizes.settingName * 1.25f, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        // Its own height: a text a hair taller than the line would be clipped, its descenders cut.
+                        modifier = Modifier.weight(1f, fill = false).wrapContentHeight(unbounded = true),
                     )
                     // Cut off, or a fuller text behind it: the popup shows it. Only on the selected row, so a page of long
                     // descriptions isn't a column of icons.

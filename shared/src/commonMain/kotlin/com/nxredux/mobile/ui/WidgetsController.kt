@@ -289,11 +289,11 @@ internal class WidgetsController(
         if (s.edit is WidgetEdit.Menu) menuPick(s, item)
     }
 
-    /** The bottom row's hints for [s]: A only where it does something (a widget whose app has no launcher entry has none), Y unless locked. */
-    fun hints(s: Screen.Widgets): List<Hint> = when (s.edit) {
+    /** The bottom row's hints for [s] with the ring on widget [at]: A only where it does something (a widget whose app has no launcher entry has none), Y unless locked. */
+    fun hints(s: Screen.Widgets, at: Int): List<Hint> = when (s.edit) {
         null -> listOfNotNull(
             if (s.items.isEmpty()) Hint(NxButton.A, "Add widget")
-            else s.items.getOrNull(selection.value.index)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
+            else s.items.getOrNull(at)?.takeIf { launcher != null && host.appOf(it.provider) != null }?.let { Hint(NxButton.A, "Open") },
             Hint(NxButton.Y, "Edit").takeUnless { settings.lockWidgets },
         )
         WidgetEdit.Browse, WidgetEdit.Handles -> listOfNotNull(

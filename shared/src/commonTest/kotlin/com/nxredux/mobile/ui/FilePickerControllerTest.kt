@@ -109,6 +109,7 @@ class FilePickerControllerTest {
         val reinstalled = listOf("Roms", "Bios", "Collections", "Cheats", "Saves", ".userdata").map { LocalEntry(it, true) }
         assertEquals("NX Redux folder", homeFolderStatus(reinstalled))
         assertEquals(other, homeFolderStatus(listOf(LocalEntry("Tetris.gb", false))))
+        assertEquals("Has other files: only games in its Roms folder will show", homeFolderStatus(listOf(LocalEntry("Tetris.gb", false)), sorts = false))
     }
 
     // The home picker shows the folder it is in (the one the action picks); other pickers show nothing.

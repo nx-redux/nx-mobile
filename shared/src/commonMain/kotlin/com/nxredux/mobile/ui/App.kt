@@ -248,7 +248,14 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
     // Any controller connected (a clip-on and built-in controls too): no skin, as in a game ([com.nxredux.mobile.ui.pad.menuSkinShown]).
     val controllerConnected = rememberControllerConnected()   // once, above the shell: survives rotation and pad/no-pad flips
     val skinDualMenu by state.skinDualMenu.collectAsState()
-    val menuPad = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    val padWanted = remember(screen, skinDualMenu) { state.menuPadShown() } && !controllerConnected
+    // The pad joins as setup's last page is gone ([NavMotion.SETUP_DONE]): that page would jump into its smaller screen.
+    val firstNav = remember { nav.seq }
+    var setupLeaving by remember(nav.seq) { mutableStateOf(nav.motion == NavMotion.SETUP_DONE && nav.seq != firstNav) }
+    LaunchedEffect(nav.seq) { if (setupLeaving) { delay(NxMotion.FADE.toLong()); setupLeaving = false } }
+    val padBefore = remember { booleanArrayOf(padWanted) }
+    val menuPad = if (setupLeaving) padBefore[0] else padWanted
+    SideEffect { padBefore[0] = menuPad }
     // A pad skin theme (NX Carbon): its pack, for the menu's skin layout (the screen fills the area where it has none).
     // Read only while the pad shows: a handheld's built-in controls never parse a pack or decode its pictures.
     val skinPacks = LocalSkinPacks.current
@@ -359,6 +366,17 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
         if (keyboard && menuPad) Box(Modifier.align(Alignment.BottomCenter)) {
             NxTheme(colors = look.colors) { MenuLocals(state, look, footerModeFor(controllerConnected, false), touchscreen, controllerConnected) { NxKeyboardBar(state) } }
         }
+    }
+}
+
+/**
+ * [content] on Settings' insets: the plates' edges on both sides (the title and the rows' words then sit on the words'
+ * edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
+ */
+@Composable
+private fun PlateInsetPage(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
+        CompositionLocalProvider(LocalNxHintBarStart provides nxListInset(), content = content)
     }
 }
 
@@ -842,7 +860,7 @@ internal fun PageContent(
                         s, index, state::select, { state.openSelected() }, state::selectTab,
                         onSwipeSelect = state::select, onTabSwipe = state::swipeTab, onHint = state::onButton, onLongPress = { state.openContextMenu(it) },
                         style = style, orientation = orientation, onGridLayout = onGridLayout,
-                        layoutKey = s.category,
+                        layoutKey = s.category, homeShown = remember(s) { state.homeTabOn },
                         onHomeLayout = onHomeLayout, homeTablet = state::homeTablet, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
                         // Most played's facts are its game's.
@@ -903,7 +921,7 @@ internal fun PageContent(
                         )
                         ArtPanelOverlay(
                             artPanelHome.takeIf { state.screen.value === s },
-                            onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
+                            onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel, scrollSteps = state.artPanelScroll,
                         )
                         artNameDraftHome?.takeIf { artPanelHome != null }?.let {
                             NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
@@ -964,17 +982,13 @@ internal fun PageContent(
                         }
                     }
                 } ?: Box(Modifier.fillMaxSize())
-                // The page on Settings' insets: the plates' edges on both sides (the title and the list's thumbnails then sit on the
-                // words' edge, [nxListInset] in), the hint bar on that same edge, as the RetroAchievements split's right page.
-                is Screen.GameTime -> Box(Modifier.fillMaxSize().padding(start = settingsPlateStart(), end = settingsPlateEnd())) {
-                    CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) {
-                        WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
-                    }
+                is Screen.GameTime -> PlateInsetPage {
+                    WithIndex(selection) { GameTimeScreen(s, it, state::select, { state.openSelected() }, state::gameTimeSelectModal, onHint = state::onButton) }
                 }
                 // A game's sessions: on a split window beside the tracker list (the RetroAchievements column browser's rule); else one page.
                 is Screen.GameTimeSessions ->
                     if (gameTimeSplitView(splitWindow(), s)) GameTimeSplitScreen(state, s, selection)
-                    else WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) }
+                    else PlateInsetPage { WithIndex(selection) { GameTimeSessionsScreen(s, it, state::select, onHint = state::onButton) } }
                 // The RetroAchievements levels: on a split window a column browser, the level it came from on the left (the
                 // same rule as the two-pane Settings); else one page.
                 is Screen.RaConsoles, is Screen.RaGames, is Screen.RaGame, is Screen.RaAchievement, is Screen.RaSettings, Screen.RaProfile ->
@@ -1118,7 +1132,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     RaPanelOverlay(raPanel.takeIf { state.screen.value === s }, onRow = state::openRaPanelRow, onButton = state::onButton, onTab = state::selectRaPanelTab, scroll = state.raPanelScroll)
     ArtPanelOverlay(
         artPanel.takeIf { state.screen.value === s },
-        onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel,
+        onTap = state::artPanelTap, onTab = state::artPanelTab, onHint = state::onButton, onDismiss = state::closeArtPanel, scrollSteps = state.artPanelScroll,
     )
     artNameDraft?.takeIf { artPanel != null }?.let {
         NxTextPrompt("Search another name", it, state::artNameDraft, onConfirm = { state.onButton(NxButton.A) }, onCancel = { state.onButton(NxButton.B) })
