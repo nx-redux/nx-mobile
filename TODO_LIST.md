@@ -37,6 +37,8 @@ Fixed:
 - 3DS: a damaged save state no longer breaks the running game; leaving and coming back in a local game no longer holds up
   the app.
 - Pokémon Mini games resume where they were left.
+- 3DS: every save, Save & Quit or screen off kept some graphics memory until the game was closed; it is now freed.
+- A first-launch tip in a game on a small screen shows its Don't show again button whole.
 - Achievements unlocked online show at once in the menu.
 - The welcome card on a new Home no longer cuts its text.
 - A DS local wireless host that leaves its room and comes back opens it again.
@@ -67,7 +69,7 @@ Fixed:
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
 
-## Seen on the emulators (2026-12-24), left open
+## Seen on the emulators (2026-12-24) and on the Nova, left open
 
 The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS, PSP and FBN on an Android 15 emulator.
 3DS can't be checked there: the emulator has OpenGL ES 3.0 only and the core crashes on a function it lacks.
@@ -91,6 +93,10 @@ The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS
 - [ ] Small screen: the Details panel and a six-row menu give no cue that there is more below; L1 / R1 do nothing while
       Change art says "Fetching…"; START does nothing in the main menu's search results; the Game Switcher with hints
       hidden keeps an empty strip where stats do not fit.
+- [ ] GameCube on OpenGL ES (Nova, perf build): Luigi's Mansion resumed once to a solid purple picture after Save & Quit;
+      the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
+- [ ] A save state a core refuses halfway (PSP) leaves the game stuck; Save & Quit then writes the stuck game over the good
+      resume point. The app could reset the game after "Resume failed", or keep the old resume point.
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`) can fail with "Connection reset by peer" while the
       Mac is very busy; 480 plain rsync copies under the same load did not. The server's log is the next thing to read.
 
@@ -286,24 +292,14 @@ steady when turned off and quits cleanly.
 
 - [ ] A phone with the on-screen pad, perf build: time to the first frame of a game, before and after (the parse
       starts off the main thread). Unplug a controller mid-game: the pad appears (the pack is read then, once).
-- [ ] Fast forward on the other Vulkan cores (a PS2 game, a 3DS game, PSP on Vulkan, Wii U): the picture is steady (no
-      flicker, no black frame); on any of them the speed reached is higher than before, a screenshot and a save state's thumbnail
-      taken while fast forwarding show the game; with a second display its picture keeps up. A 30 fps game on Dolphin
-      at normal speed still shows no flicker. A slang preset with feedback or an interlace pass looks right during
-      fast forward (it now advances once per shown frame, as on a software core).
+- [ ] Fast forward on the Vulkan cores (steady on the Nova 2026-12-24: PS2, 3DS, PSP, Wii U, GameCube): the speed reached
+      is higher than before, a screenshot and a save state's thumbnail taken while fast forwarding show the game; with
+      a second display its picture keeps up. A 30 fps game on Dolphin at normal speed still shows no flicker. A slang
+      preset with feedback or an interlace pass looks right (it now advances once per shown frame, as on a software core).
 - [ ] 3DS or DS with Shader Screens = Both and a GLSL preset: both screens shaded as before; the frame time is lower.
 - [ ] Two controllers in a multi-player game: each drives its player, unplug and replug one: it comes back to its
       slot; rumble still follows the pad last pressed.
 - [ ] Netplay as the joiner: the game syncs and starts as before.
-
-## N64 C-Up and C-Right in Button Mapping, issue #368 (fix/n64-c-buttons): checks and docs owed
-
-C-Up and C-Right rows start on None (the right stick still gives all four C buttons); a locked "C buttons: Right
-stick" row sits under them. Unit-tested; installed on the Nova, not yet checked there.
-
-- [ ] Nova: an N64 game's Button Mapping (in-game menu and Emulator Settings) lists A, B, C-Up, C-Down, C-Left,
-      C-Right, L, R, Z with C-Up and C-Right on None; bind C-Up to R2: R2 is C-Up in game (Mario 64 first-person
-      look), also as a pulled analog trigger; bind C-Right to A: the A row shows None; Reset to default restores.
 
 ## One pill button, one press dip, shared tap modifiers (chore/ui-buttons-press): checks owed
 
@@ -358,15 +354,12 @@ On the Nova (2026-12-21): thirteen consoles launch, draw and quit on the shrunk 
 Dreamcast, DS, N64, GameCube, PS2, 3DS, Wii, PSP, Wii U); the in-game menu's tabs, a confirm dialog and a clean quit
 work on a NES game.
 
-- [ ] Per console on the perf build: Save & Quit, then a resume (the launch sweep itself passed on 13 consoles).
-- [ ] Cheats and patches: a game with a saved cheat starts with it on; toggle one in the menu and on the second-screen
-      panel, Save Changes, relaunch; PS2 and GameCube / Wii Patches tab lists, toggles, survives Reset and a state load.
-- [ ] A launch that cannot start for a missing BIOS: the dialog shows once; Back, A and B on a controller leave it.
+- [ ] Cheats and patches (a saved cheat is on after a relaunch, Nova 2026-12-24): toggle one on the second-screen panel;
+      PS2 and GameCube / Wii Patches tab lists, toggles, survives Reset and a state load.
 - [ ] A Cable Link delay indicator as before.
-- [ ] RetroAchievements: game loaded notice, an unlock (toast, chime, screenshot), the menu's and the panel's tab,
-      mute, quit while a session is live.
-- [ ] 3DS: SELECT + Left / Right layouts, Large screen in portrait, a rotation, a second
-      screen's split and its restore, stylus mode's cursor.
+- [ ] RetroAchievements: an unlock's toast, chime and screenshot, the panel's tab, mute, quit while a session is live.
+- [ ] 3DS (the layouts and touch passed on the Nova 2026-12-24): Large screen in portrait, a rotation, a second screen's
+      split and its restore, stylus mode's cursor.
 - [ ] DS local wireless on two devices: the menu's Continue / Disconnect / Quit and its cap, Local Wireless off and on
       from the menu, another window's focus; PSP ad hoc; the DS cable route.
 - [ ] Download Play, DS and 3DS: a game that fails to start shows the client again; the 3DS host quits ("The host
@@ -461,12 +454,8 @@ lock; a microphone closed mid-disconnect is not written after it is freed; a dea
 smaller GL, rewind and JNI fixes. Host tests cover the rewind budget, the lifted pointer and the listener; the rest is
 by reading. On the Nova (2026-12-21): nine consoles (GL and Vulkan) launch, draw and quit with no framebuffer error.
 
-- [ ] A GL core changing resolution mid-game (PS1 hi-res menus, a DS layout change at 2x+): one clean resize, no
-      "Error while creating framebuffer".
-- [ ] A Vulkan core (GameCube, PS2, Wii U): screen off and on until the surface is recreated: the picture comes back,
-      no EGL error, graphics memory does not grow per loss.
-- [ ] Dreamcast games that switch video mode, and a PS1 resolution change: size and aspect follow at once, also in
-      fast forward; quitting a running Dreamcast game does not hang.
+- [ ] Dreamcast games that switch video mode: size and aspect follow at once, also in fast forward; quitting a running
+      Dreamcast game does not hang.
 - [ ] DS mic game with the phone mic live: talking works; another app takes the mic: the game falls back to noise;
       quit right then: no crash or hang. Plug a headset in and out while live.
 - [ ] DS / 3DS Screen shader Sharp with one screen unshaded at a fractional scale: even pixels. A multi-pass GLSL and
@@ -559,7 +548,6 @@ Meant to be seen: the value picker's pill and the widget picker's app-row pill n
 they jumped. On the Nova: the benchmark below, and the Games tab in List by eye (pill, steps, a wrap).
 
 - [ ] Emulator Settings in a game list's Options keep the selection clear of both fades.
-- [ ] Re-record the baseline profile (the list code moved between classes, so its old entries no longer match).
 
 ## Dead code removed (chore/dead-code): checks owed
 
@@ -568,10 +556,8 @@ multi-pass framebuffers, the game view's own pad handlers, unused load paths and
 or behave differently. On the Nova (2026-12-21, shrunk perf build, before the last merges of main): nine consoles
 (NES, FDS, GBA, PS1, Dreamcast, DS, N64, GameCube, PS2) launch, draw and quit with no log fault.
 
-- [ ] Nova: the built-in Default and Sharp shaders on a software core, a GL core and a Vulkan core: the picture,
-      Sharpness and Linear on and off while running and while paused; DS/3DS with a built-in shader.
-- [ ] Nova: touch on the game picture still reaches the game; a RetroAchievements game loads on one disc game and one
-      cartridge game.
+- [ ] GameCube at 1x: Default and Sharp showed no difference on the Nova (the other cores did, 2026-12-24); compare at a
+      resolution below the screen's with Sharpness at its ends.
 - [ ] Two-screen Home: the top screen's background art still fetches quietly while browsing; a BIOS import from
       `Bios/<tag>` still copies.
 
@@ -602,12 +588,10 @@ Unit-tested only (menu rules, shortcut launch, recents, missing games); not run 
 
 With Layouts → Home → Visible on Hide, the menu reads and builds nothing for Home (recents, save state frames, shelves,
 the month's stats) and lets go of what it had; shown again, Home builds as on a launch. Home still builds when it is the
-only tab left. On the Nova (2026-12-21, debug build): Visible off leaves only the Visible row and the tab row loses
-Home, Games and Apps work; Visible on brings the shelf rows back and Home shows Continue, the month's stats and Most
-played in full.
+only tab left. On the Nova (2026-12-24, perf build, medians of 8): with Home hidden, the app to the front costs the
+process 614 ms in place of 1,012, back from a game 648 in place of 1,235; the window shows as fast. By eye on
+2026-12-21: the shelf rows and the tab go with Home and come back with it.
 
-- [ ] Nova, perf build, Home hidden: return from a game and bring the app to the foreground; compare the time to the
-      menu's rows and the main-thread work against Home shown (no play-time window query, no save state frame reads).
 - [ ] Two screens (Fold, Nova) and the tablet dock with Home hidden then shown: the top screen and the dock's Most
       played follow as before.
 
@@ -760,8 +744,7 @@ Checked on the Nova: the layout tip on the panel ground with the larger padding,
 Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
 (nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
 
-- [ ] Nova, still to look at: Consoles Grid / List / Backdrop layouts, the game panel and the top picture (dual-screen
-      attachment was off).
+- [ ] Two screens: the game panel and the top picture.
 
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
@@ -835,11 +818,6 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
       portrait, Reset artwork by kind (Delete and turn off), the SteamGridDB key tip and its Get a key link, square
       Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
 - [ ] ScreenScraper: confirm the live API answers a game lookup by gameid (sent together with romnom + systemeid).
-- [ ] Device check (Nova) of fix/change-art-refresh: a Change art pick over the same file (Square, Mario Kart 8) shows
-      the new picture at once in game lists (every art type), Home tiles, the top screen, Game Switcher and backgrounds
-      (file homes only; see the SAF follow-up in the Art type section). Extra folders' own art is not covered.
-- [ ] For the user to decide: a deleted 2D box still counts as a box, so a missing 3D box is not fetched for that
-      game.
 - [ ] Device checks of the later parts: Fetch missing details (info-only lookups), SteamGridDB Square / Landscape /
       Portrait / Hero switches and their "none" memory, Optimize images (Settings → Storage) on a large library, WebP
       art read by the handheld after Device Sync (hero folder included), Android apps' art in
@@ -865,8 +843,8 @@ console's list in every layout, the Tools grid and drawer, This month, SELECT + 
 
 Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60 fps on both APIs at 1x and 3x.
 
-- [ ] Disable Right Eye Render on by default: no flicker in Super Mario 3D Land, New Super Mario Bros. 2, Mario Kart 7,
-      Pokémon Ultra Sun and a few others, watched on screen.
+- [ ] Disable Right Eye Render on by default (New Super Mario Bros. 2 and Mario Kart 7 passed 2026-12-24): no flicker in
+      Super Mario 3D Land, Pokémon Ultra Sun and a few others, watched on screen.
 - [ ] A stereo 3D mode on with Disable Right Eye Render on: both eyes still drawn.
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
 - [ ] Graphics API Auto on an Adreno phone (system driver, then a custom one): the 3DS starts on Vulkan; a game that
@@ -885,7 +863,6 @@ The release build is now shrunk (not renamed) and ships a baseline profile. Chec
 menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
-- [ ] In a game: rewind, an option kept by Save Changes.
 - [ ] RetroAchievements: signing in from scratch, an unlock.
 - [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
 - [ ] Scraping a collection (perf build).
@@ -927,8 +904,6 @@ under the Search keyboard; Home's Grid ending level with the Games Grid; the Tit
 
 - [ ] Options menu of a game in a collection, long enough to scroll: the selection clear of the fade, a column keeping
       its place when the selection leaves it.
-- [ ] Emulator from the Games tab, a search and a collection, on consoles other than Game Boy Advance: the list stays
-      on the game, the choice holds after a restart.
 - [ ] Details panel after a real sign-out: no Achievements tab, prompt or error; with it open, stepping through games
       not visited yet keeps it open on those with details and closes on one without.
 - [ ] Two screens, an empty DS or 3DS console: the top screen's stats line (may read "1 game").
