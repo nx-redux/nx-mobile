@@ -1474,11 +1474,15 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
             // (only switching Local Wireless on would bring it back otherwise).
             withContext(Dispatchers.Main) { if (launchPipeline.dsAutoRoute && wireless.localWirelessShownOn()) LibretroNetplay.dsRejoin() }
         }
-        if (cheats.patchesSupported) {
-            cheats.patchSet = cheats.patchSet.afterReset()
-            cheats.publishPatches()
-            cheats.applyPatches(view)
-        }
+        onGameRestarted()
+    }
+
+    override fun onGameRestarted() {
+        val view = retroView ?: return
+        if (!cheats.patchesSupported) return
+        cheats.patchSet = cheats.patchSet.afterReset()
+        cheats.publishPatches()
+        cheats.applyPatches(view)
     }
 
     internal val skinEdit = SkinEditOverlay(this, padLayout, menu, saves)

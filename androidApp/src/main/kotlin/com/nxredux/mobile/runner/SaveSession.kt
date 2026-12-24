@@ -46,6 +46,8 @@ internal interface SaveSessionHost : GameScreenHost {
     val rumbles: Array<RumbleMotor>
     /** A slot's state replaced the game's memory: what the frontend writes on top of it goes again. */
     fun onStateLoaded()
+    /** A refused resume restarted the game: what the core forgets at a reset is set again. */
+    fun onGameRestarted()
 }
 
 /**
@@ -323,7 +325,7 @@ internal class SaveSession(
         autoWriter.execute { runCatching { ss.unlinkAuto() }.onFailure { NxLog.w(TAG_LOG, "unlinking the hidden state failed", it) } }
     }
 
-    /** Loads the resume slot right after start, like minarch's State_resume; a failure keeps the fresh boot. */
+    /** Loads the resume slot right after start, like minarch's State_resume; a state the core refuses starts the game again. */
     suspend fun resumeAtFirstFrame(view: GLRetroView, dataRoot: File, paths: NxPaths) {
         val slot = resumeSlot
         if (slot != null) resumeFrom(view, slot, dataRoot, paths) else resumePending = false
@@ -333,11 +335,21 @@ internal class SaveSession(
         var ok = false
         try {
             val ss = saveStates ?: return
+            var refused = false
             ok = withContext(Dispatchers.IO) {
                 awaitAutoWrites()   // a Home write of this game may still be landing
-                runCatching { ss.readSlotState(slot)?.let { host.speed.aroundState { view.unserializeState(it) } } ?: false }.getOrDefault(false)
+                val state = ss.readSlotState(slot)
+                val loaded = state != null && runCatching { host.speed.aroundState { view.unserializeStateOrRestart(state) } }
+                    .onFailure { NxLog.e(TAG_LOG, "resume from slot $slot failed", it) }.getOrDefault(false)
+                refused = state != null && !loaded
+                if (!loaded && slot == NxPaths.AUTO_SLOT) ss.autoRefused = true
+                loaded
             }
-            if (!ok) host.toast("Resume failed")
+            if (refused) {
+                NxLog.w(TAG_LOG, "the core refused slot $slot: the game was started again")
+                host.onGameRestarted()
+                host.toast("Resume failed, game restarted")
+            } else if (!ok) host.toast("Resume failed")
         } finally {
             if (BuildConfig.TEST_HOOKS) {
                 NxTestResults.write(host.activity, "resume", "slot" to slot, "ok" to ok, "path" to File(dataRoot, paths.state(slot)).absolutePath)
@@ -352,7 +364,10 @@ internal class SaveSession(
      * next launch boots fresh.
      */
     suspend fun dropAutoInOrder() {
-        withContext(Dispatchers.IO) { saveStates?.let { ss -> autoWriter.submit { ss.dropAuto() }.get() } }
+        withContext(Dispatchers.IO) {
+            val ss = saveStates ?: return@withContext
+            runCatching { autoWriter.submit { ss.dropAuto() }.get() }.onFailure { NxLog.w(TAG_LOG, "dropping the resume point failed", it) }
+        }
     }
 
     /**

@@ -38,6 +38,8 @@ Fixed:
   the app.
 - Pokémon Mini games resume where they were left.
 - 3DS: every save, Save & Quit or screen off kept some graphics memory until the game was closed; it is now freed.
+- A save state that cannot be resumed no longer leaves the game stuck: it starts again, and the old state is kept as a
+  `.bak` file when a new one is saved.
 - A first-launch tip in a game on a small screen shows its Don't show again button whole.
 - Achievements unlocked online show at once in the menu.
 - The welcome card on a new Home no longer cuts its text.
@@ -95,8 +97,11 @@ The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS
       hidden keeps an empty strip where stats do not fit.
 - [ ] GameCube on OpenGL ES (Nova, perf build): Luigi's Mansion resumed once to a solid purple picture after Save & Quit;
       the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
-- [ ] A save state a core refuses halfway (PSP) leaves the game stuck; Save & Quit then writes the stuck game over the good
-      resume point. The app could reset the game after "Resume failed", or keep the old resume point.
+- [ ] A refused resume restarts the game and keeps the old state as a `.bak` (checked on nx_333: PSP, GBA, GBC, NES, SNES):
+      still to see on a phone with a real PSP game.
+- [ ] Load from the in-game menu: a state the core refuses halfway can still leave the running game stuck, and Save & Quit
+      then writes it over the resume point. PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a
+      damaged one; the app cannot see either.
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`) can fail with "Connection reset by peer" while the
       Mac is very busy; 480 plain rsync copies under the same load did not. The server's log is the next thing to read.
 
