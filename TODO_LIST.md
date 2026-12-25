@@ -67,6 +67,10 @@ Fixed:
 - DS and 3DS held upright with the pad skin off: Adjust buttons shows both screens where the game has them.
 - Change art: L1 / R1 change tabs while the pictures are still loading.
 - Game Switcher with button hints hidden: no empty strip under the picture.
+- PlayStation: a cut-short or damaged save state is refused; it hung or closed the game.
+- The Collections tab shows with the other tabs as the app starts.
+- The keyboard's confirm key shows its whole word on a narrow phone.
+- In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
@@ -88,19 +92,9 @@ Fixed:
 The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS, PSP and FBN on an Android 15 emulator.
 3DS can't be checked there: the emulator has OpenGL ES 3.0 only and the core crashes on a function it lacks.
 
-- [ ] The app's keyboard in a narrow window (391 dp): the confirm key cuts its word ("Sear…").
-- [ ] The Collections tab comes a moment after the others at a cold start.
-- [ ] A game from a home screen icon, quit after NX Redux stopped being the home app without a restart: in 2 of 3 quits
-      the game's last picture came back for about a second on the way to the phone's home.
-- [ ] In-game menu under a skin: once in about 160 turns it stayed in the upright glass's place after a turn sideways
-      (Super Mario 64, 15 s after launch, the menu just opened).
-- [ ] End of first setup: about a second of black before the pad on a debug build; time it on a perf build.
-- [ ] GameCube on OpenGL ES (Nova, perf build): Luigi's Mansion resumed once to a solid purple picture after Save & Quit;
-      the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
-- [ ] PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a damaged one; the app cannot see either.
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with "Connection
-      reset by peer" or rsync's exit 5 while the Mac is very busy; 480 plain rsync copies under the same load did not. The
-      server's log is the next thing to read.
+      reset by peer" or rsync's exit 5 while the Mac is very busy; about 1,500 plain rsync copies under heavy load did not.
+      A failing test now prints the server's log: read it the next time one fails.
 
 ## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
 
