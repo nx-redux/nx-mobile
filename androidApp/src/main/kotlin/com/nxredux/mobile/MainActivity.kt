@@ -935,7 +935,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 val notice = GameExitCheck.notice(exit, settings)?.takeIf { !gpuDriverNoticeShown }
                 notice?.let(state::showError)
                 // Back from a game a phone shortcut started: the phone's home again, unless something here needs reading.
-                val left = ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown) && moveTaskToBack(true)
+                val left = ShortcutReturn.leaves(leave, inFront, noticeShown = hang != null || notice != null || gpuDriverNoticeShown) && toPhoneHome()
                 // On the way home the cover stays until the window is gone ([onStop]): its closing animation would show the menu.
                 if (left && inFront) leavingCover = cover else endLaunchCover(cover)
             }
@@ -990,6 +990,15 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** The game running was started by a phone shortcut: its end sends the menu to the back ([onStart]). */
     private var leaveAfterGame = false
     private var leavingCover: LaunchCover? = null   // over the menu until it has left for the phone's home ([onStop])
+
+    /**
+     * The menu gives way to the phone's home. A menu that was the home screen still sits in Android's home task: moved
+     * back, that task takes the phone's home with it and uncovers the game, still closing in a task of its own.
+     */
+    private fun toPhoneHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return (asHome && runCatching { startActivity(home) }.isSuccess) || moveTaskToBack(true)
+    }
 
     /** A phone shortcut's game in [intent] is handed to the menu (once: a recreated activity must not start it again). */
     private fun takeShortcutGame(intent: Intent) {
