@@ -769,14 +769,12 @@ shrunk build:
 
 Passed on the perf build of 2026-12-26: one Wi-Fi netplay session between the Nova and the Fold (each hosting once, the
 other told when one leaves), a console's artwork fetch, a BIOS import, a custom GPU driver install (a PS2 game ran on
-it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, first setup on a
-clean install (emulator).
+it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, the Fold's menu on
+both screens, RetroAchievements signed in from scratch and one unlock (Fold), first setup on a clean install (emulator).
 
-- [ ] RetroAchievements: signing in from scratch, an unlock.
 - [ ] Device Sync, a cable link.
 - [ ] An update does not install over a running game.
 - [ ] The in-app update on the signed github release.
-- [ ] The Fold unfolded: the menu on the inner screen.
 
 ## Menu memory and layout rule: device checks owed
 
