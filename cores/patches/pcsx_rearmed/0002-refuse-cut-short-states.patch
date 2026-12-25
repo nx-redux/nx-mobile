@@ -1,0 +1,46 @@
+Licence: modifies PCSX-ReARMed (https://github.com/libretro/pcsx_rearmed), GPL-2.0; this patch is distributed under the same licence.
+retro_unserialize ignored the size it was given: a cut-short state was read past its end and taken as good, and the game
+hung on it; a damaged size inside one read out of bounds and crashed. Both are refused now, a cut-short one untouched.
+The format and the size are unchanged.
+diff --git a/frontend/libretro.c b/frontend/libretro.c
+index 97087e6..742da34 100644
+--- a/frontend/libretro.c
++++ b/frontend/libretro.c
+@@ -1284,6 +1284,9 @@ struct save_fp
+    int is_write;
+ };
+ 
++// nx-redux: a load asked for more than a state holds (a damaged size field inside it)
++static bool save_overread;
++
+ static void *save_open(const char *name, const char *mode)
+ {
+    struct save_fp *fp;
+@@ -1308,6 +1311,12 @@ static int save_read(void *file, void *buf, u32 len)
+    if (fp == NULL || buf == INVALID_PTR)
+       return -1;
+ 
++   if (fp->pos > retro_serialize_size() || len > retro_serialize_size() - fp->pos)
++   {
++      save_overread = true;
++      memset(buf, 0, len);
++      return -1;
++   }
+    memcpy(buf, fp->buf + fp->pos, len);
+    fp->pos += len;
+    return len;
+@@ -1378,9 +1387,13 @@ static bool disk_set_image_index(unsigned int index);
+ bool retro_unserialize(const void *data, size_t size)
+ {
+    int ret;
++   // nx-redux: LoadState reads a whole state from [data] whatever its size, so a cut-short one is refused untouched
++   if (size < retro_serialize_size())
++      return false;
++   save_overread = false;
+    CdromFrontendId = -1;
+    ret = LoadState(data);
+-   if (ret)
++   if (ret || save_overread)
+       return false;
+    if (CdromFrontendId != -1 && CdromFrontendId != disk_current_index)
+       disk_set_image_index(CdromFrontendId);
