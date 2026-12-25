@@ -944,8 +944,9 @@ class AppState(
 
     /**
      * The main menu's tabs ([buildMenuTabs]): Home (the last game, the stats as last computed, the game and tool pins),
-     * consoles, collections (as last listed, with the counts cached so far), Tools. No tree access: an index start shows it
-     * before any SAF call. One rebuild at a time ([rowsLock]); the collections not counted yet are counted after it.
+     * consoles, collections (as last listed, in this run or the last, with the counts cached so far), Tools. No tree
+     * access: an index start shows it before any SAF call. One rebuild at a time ([rowsLock]); the collections not
+     * counted yet are counted after it.
      * Returns once a build begun after this call has finished, so the rows reflect whatever the caller just changed.
      */
     private suspend fun rebuildMainRows() {
@@ -1804,7 +1805,6 @@ class AppState(
             convertToFiles()   // before the index is read, so a converted home or extra scans once
             val root = home() ?: return@launch
             mediaHomeNotice(root)
-            collectionCounter.loadStored()   // before the first menu build: the collections listed next show their stored counts
             toolPins = readToolPins()
             val usable = fittingIndex(root)
             if (usable == null || backOnline(usable)) {
@@ -1812,6 +1812,7 @@ class AppState(
                 refreshInstalled()   // the Android games console: its row joins the menu once the apps are listed
                 return@launch
             }
+            collectionCounter.showStored()
             showSystems(usable.playableSystems(readHidden()))
             then?.invoke(systemsCache)
             refreshInstalled()
@@ -2017,7 +2018,7 @@ class AppState(
         }
         homeReadable()
         ensureSkeleton(root)
-        collectionCounter.refreshCollectionsFlag()   // the probe showed the tree readable: the Collections row may appear now
+        collectionCounter.refreshCollectionsFlag()   // the probe showed the tree readable
     }
 
     /**

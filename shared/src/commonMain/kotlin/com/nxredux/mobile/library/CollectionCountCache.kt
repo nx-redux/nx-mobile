@@ -93,7 +93,7 @@ object CountStamps {
 
 /**
  * The main menu's collection counts between runs, in the app-private [files] as [FILE] (next to the library index),
- * never in the collection files. A cached count is used only while both its stamps still match; anything else is counted
+ * never in the collection files. A cached count is trusted only while both its stamps still match; anything else is counted
  * again. [save] coalesces: a burst of changes within [coalesceMillis] is one write, off the caller's thread on [io]. A
  * failed read is an empty cache; a failed write keeps the old file (whose stale stamps then fail to match).
  */
@@ -121,6 +121,9 @@ class CollectionCountCache(
             loaded = true
         }
     }
+
+    /** Every entry, its stamps not checked: what the last run counted. */
+    fun stored(): List<CachedCount> = entries.values.toList()
 
     /** True when any of [names] has an entry to check. */
     fun hasAny(names: Collection<String>): Boolean = names.any { it in entries }
