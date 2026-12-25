@@ -1,7 +1,6 @@
 package com.nxredux.mobile.sync
 
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,12 +15,8 @@ import java.io.File
  * ≥ 3.1 daemon started with [SyncCommands.daemonConf] (skipped when there is no such rsync).
  */
 class SyncCollectionsRsyncTest {
-    @get:Rule val tmp = TemporaryFolder()
-    private val daemon = RsyncDaemon()
-
-    @After fun stopDaemon() {
-        daemon.stop()
-    }
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val daemon = RsyncDaemon()
 
     private class Served(val bin: String, val port: Int, val collections: File)
 

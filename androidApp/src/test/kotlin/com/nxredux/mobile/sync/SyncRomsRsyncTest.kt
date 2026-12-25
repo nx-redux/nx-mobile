@@ -1,6 +1,5 @@
 package com.nxredux.mobile.sync
 
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -16,14 +15,10 @@ import java.io.File
  * [SyncCommands.daemonConf] and its ROM modules (skipped when there is no such rsync).
  */
 class SyncRomsRsyncTest {
-    @get:Rule val tmp = TemporaryFolder()
-    private val daemon = RsyncDaemon()
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val daemon = RsyncDaemon()
     private val gb = ConsolePair("Game Boy (GB)", "GB Games (GB)", "GB")
     private val t = 1_700_000_000_000L
-
-    @After fun stopDaemon() {
-        daemon.stop()
-    }
 
     private class Served(val bin: String, val port: Int, val roms: File, val extras: List<File>, val bios: File)
 

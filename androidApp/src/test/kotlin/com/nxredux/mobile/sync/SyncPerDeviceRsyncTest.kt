@@ -1,7 +1,6 @@
 package com.nxredux.mobile.sync
 
 import com.nxredux.mobile.writeFile
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -15,8 +14,8 @@ import java.io.File
  * with [SyncCommands.daemonConf] (skipped when there is no such rsync).
  */
 class SyncPerDeviceRsyncTest {
-    @get:Rule val tmp = TemporaryFolder()
-    private val daemon = RsyncDaemon()
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val daemon = RsyncDaemon()
     private lateinit var bin: String
     private lateinit var served: File
     private var port = 0
@@ -42,10 +41,6 @@ class SyncPerDeviceRsyncTest {
         val conf = SyncCommands.daemonConf("127.0.0.1", shared = tmp.newFolder("served-shared").path, saves = served.path,
             pidFile = File(work, "rsyncd.pid").path, logFile = File(work, "sync.log").path)
         port = daemon.start(bin, work, conf)
-    }
-
-    @After fun stopDaemon() {
-        daemon.stop()
     }
 
     private fun run(args: List<String>): Int {

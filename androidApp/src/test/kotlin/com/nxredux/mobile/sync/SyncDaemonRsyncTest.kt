@@ -1,6 +1,5 @@
 package com.nxredux.mobile.sync
 
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -13,12 +12,8 @@ import java.io.File
  * [SyncCommands.daemonConf] and driven with [SyncCommands.clientArgs] (skipped when there is no such rsync).
  */
 class SyncDaemonRsyncTest {
-    @get:Rule val tmp = TemporaryFolder()
-    private val daemon = RsyncDaemon()
-
-    @After fun stopDaemon() {
-        daemon.stop()
-    }
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val daemon = RsyncDaemon()
 
     /** Runs [step] against the daemon on [port] (the args' fixed port swapped for it); its exit code. */
     private fun client(bin: String, step: SyncStep, root: File, port: Int): Int {
