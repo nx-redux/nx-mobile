@@ -162,10 +162,24 @@ class SettingsSplitTest {
     // Settings' own tablet check, from the window it is drawn in: the unfolded Fold and a tablet are tablets; the Fold's
     // cover and a phone either way are not.
     @Test fun settings_tablet_follows_the_window() {
-        assertTrue(settingsTablet(DpSize(933.dp, 704.dp)))
-        assertTrue(settingsTablet(DpSize(1280.dp, 800.dp)))
-        assertTrue(settingsTablet(DpSize(800.dp, 1280.dp)))
-        assertFalse(settingsTablet(DpSize(904.dp, 412.dp)))
-        assertFalse(settingsTablet(DpSize(412.dp, 904.dp)))
+        assertTrue(settingsTablet(DpSize(933.dp, 704.dp), 44.dp, inSkin = false))
+        assertTrue(settingsTablet(DpSize(1280.dp, 800.dp), 44.dp, inSkin = false))
+        assertTrue(settingsTablet(DpSize(800.dp, 1280.dp), 44.dp, inSkin = false))
+        assertFalse(settingsTablet(DpSize(904.dp, 412.dp), 44.dp, inSkin = false))
+        assertFalse(settingsTablet(DpSize(412.dp, 904.dp), 44.dp, inSkin = false))
+    }
+
+    // Home measures its body, under the top row: a window that is only a tablet's with the row counted in is none.
+    @Test fun settings_tablet_leaves_the_top_row_out() {
+        assertFalse(settingsTablet(DpSize(771.dp, 832.dp), 44.dp, inSkin = false))
+        assertTrue(settingsTablet(DpSize(771.dp, 844.dp), 44.dp, inSkin = false))
+        assertFalse(settingsTablet(DpSize(933.dp, 640.dp), 44.dp, inSkin = false))
+        assertTrue(settingsTablet(DpSize(933.dp, 640.dp), 35.dp, inSkin = false))
+    }
+
+    /** A tablet's menu skin leaves a glass of tablet size, where Home keeps the handheld layout. */
+    @Test fun a_skins_glass_is_never_a_tablet() {
+        assertTrue(settingsTablet(DpSize(889.dp, 754.dp), 35.dp, inSkin = false))
+        assertFalse(settingsTablet(DpSize(889.dp, 754.dp), 35.dp, inSkin = true))
     }
 }

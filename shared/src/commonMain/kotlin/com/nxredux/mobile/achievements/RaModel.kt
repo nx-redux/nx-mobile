@@ -56,3 +56,6 @@ data class RaConsoleView(val name: String, val tag: String?, val games: List<RaG
 
 /** A cached game's RetroAchievements progress for the menu: unlocked (pending included) of [total], and the first locked achievement's title in display order. */
 data class RaProgress(val unlocked: Int, val total: Int, val next: String?)
+
+/** "1 point", "25 points": [n] of them, written as [shown]. */
+fun raPoints(n: Int, shown: String = "$n"): String = "$shown point${if (n == 1) "" else "s"}"

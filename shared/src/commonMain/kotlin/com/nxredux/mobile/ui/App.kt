@@ -78,6 +78,7 @@ import com.nxredux.mobile.ui.pad.HandheldShell
 import com.nxredux.mobile.ui.pad.LIST_PAD_ALPHA
 import com.nxredux.mobile.ui.pad.LIST_PAD_BRIGHTNESS
 import com.nxredux.mobile.ui.pad.LIST_PAD_DECODE_SHARE
+import com.nxredux.mobile.ui.pad.LocalInSkin
 import com.nxredux.mobile.ui.pad.LocalPadBelow
 import com.nxredux.mobile.ui.pad.LocalPortrait
 import com.nxredux.mobile.ui.pad.LocalSkinPacks
@@ -307,7 +308,7 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             // The window decides whether Settings splits; AppState needs it for RIGHT on a category.
                             val split = settingsSplit(splitWindow())
                             LaunchedEffect(split) { state.onSettingsSplit(split) }
-                            val tablet = settingsTablet(splitWindow())
+                            val tablet = settingsTablet(splitWindow(), menuBarHeight(), LocalInSkin.current)
                             LaunchedEffect(tablet) { state.onSettingsTablet(tablet) }
                             // Only a [NavStep] changes the key: every other screen change (a refresh, Settings, a menu) swaps the page in place.
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
@@ -462,7 +463,8 @@ internal fun rememberMenuLook(state: AppState, screen: Screen): MenuLook {
 @Composable
 internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, touchscreen: Boolean, controller: Boolean, content: @Composable () -> Unit) {
     // The Info groups hold on a phone's single screen only: on two screens or a tablet everything shows.
-    val single = !state.dualMenu.collectAsState().value && !settingsTablet(splitWindow())
+    val inSkin = LocalInSkin.current
+    val single = !state.dualMenu.collectAsState().value && !settingsTablet(splitWindow(), menuBarHeight(framed = controller || inSkin), inSkin)
     val chrome = remember(look, footer, single) {
         launcherChromeFor(look.buttonHints, footer, look.netplayHint, look.homeStats, look.toggles.phone(single))
     }

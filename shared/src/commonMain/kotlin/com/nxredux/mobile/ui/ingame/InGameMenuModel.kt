@@ -730,7 +730,7 @@ class InGameMenuModel(private val gameTitle: String, private val slotCount: Int,
     var patchesAvailable: Boolean by panel::patchesAvailable
     var dolphinPatchCodes: Boolean by panel::dolphinPatchCodes
     var launchNotes: DolphinPatches.LaunchNotes? by panel::launchNotes
-    val achievementsLockedOnly: Boolean get() = panel.achievementsLockedOnly
+    val achievementsLockedOnly: Boolean get() = state.achievementsLockedOnly
 
     fun setPanelHeader(header: GamePanelHeader) = panel.setPanelHeader(header)
     fun setPlayers(slots: List<PlayerSlotRow>, pads: List<PlayerPadRow>) = panel.setPlayers(slots, pads)

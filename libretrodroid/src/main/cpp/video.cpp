@@ -43,16 +43,13 @@ static void printGLString(const char *name, GLenum s) {
 }
 
 namespace {
-struct UvBounds { float u0, u1, v0, v1; };
-
-// coordinates holds (u, v) pairs.
-UvBounds uvBounds(const std::array<float, 12>& coordinates) {
-    UvBounds b { coordinates[0], coordinates[0], coordinates[1], coordinates[1] };
-    for (size_t i = 0; i < coordinates.size(); i += 2) {
-        b.u0 = std::min(b.u0, coordinates[i]); b.u1 = std::max(b.u1, coordinates[i]);
-        b.v0 = std::min(b.v0, coordinates[i + 1]); b.v1 = std::max(b.v1, coordinates[i + 1]);
-    }
-    return b;
+// The uniforms of a built-in shader ([shader] in use) that follow the picture it draws: its texture's size, the screen
+// px per frame px [density], and how far it may sample ([sampleBounds]).
+void setSampling(const Video::ShaderChainEntry& shader, const std::array<float, 12>& coordinates, float texW, float texH, float density) {
+    glUniform2f(shader.gTextureSizeHandle, texW, texH);
+    glUniform1f(shader.gScreenDensityHandle, density);
+    const auto bounds = sampleBounds(coordinates, texW, texH);
+    glUniform4f(shader.gSampleBoundsHandle, bounds[0], bounds[1], bounds[2], bounds[3]);
 }
 }
 
@@ -169,6 +166,8 @@ Video::ShaderChainEntry Video::createShaderChainEntry(const ShaderManager::Pass&
     shader.gTextureSizeHandle = glGetUniformLocation(shader.gProgram, "textureSize");
 
     shader.gScreenDensityHandle = glGetUniformLocation(shader.gProgram, "screenDensity");
+
+    shader.gSampleBoundsHandle = glGetUniformLocation(shader.gProgram, "sampleBounds");
 
     return shader;
 }
@@ -378,8 +377,7 @@ std::vector<uint8_t> Video::readFrame(float srcLeft, float srcTop, float srcRigh
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
         glUniform1i(s.gTextureHandle, 0);
-        glUniform2f(s.gTextureSizeHandle, (float) storageW, (float) storageH);
-        glUniform1f(s.gScreenDensityHandle, std::min((float) width / texelsW, (float) height / texelsH));
+        setSampling(s, coordinates, (float) storageW, (float) storageH, std::min((float) width / texelsW, (float) height / texelsH));
         glVertexAttribPointer(s.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());
         glEnableVertexAttribArray(s.gvPositionHandle);
         glVertexAttribPointer(s.gvCoordinateHandle, 2, GL_FLOAT, GL_FALSE, 0, coordinates.data());
@@ -624,11 +622,9 @@ void Video::drawBuiltInChain(const std::array<float, 12>& vertices, const std::a
     glBindTexture(GL_TEXTURE_2D, frameTexture());
     glUniform1i(shader.gTextureHandle, 0);
 
-    glUniform2f(shader.gTextureSizeHandle, getTextureStorageWidth(), getTextureStorageHeight());
-
-    // Screen px per frame px of the picture this draws (its own box, not the whole surface): what the sharp
-    // shader's blend band is sized by.
-    glUniform1f(shader.gScreenDensityHandle, pictureDensity(vertices, coordinates, screenWidth, screenHeight));
+    // The density of the picture's own box, not the whole surface's: the sharp shader sizes its blend band by it.
+    setSampling(shader, coordinates, getTextureStorageWidth(), getTextureStorageHeight(),
+                pictureDensity(vertices, coordinates, screenWidth, screenHeight));
 
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
@@ -672,8 +668,7 @@ GLuint Video::cropRegion(RegionCrop& crop, const std::array<float, 12>& coordina
     const float srcH = (v1 - v0) * (float) getTextureStorageHeight();
     applyFrameFilter(srcW > (float) width + 0.5F || srcH > (float) height + 0.5F ? GL_LINEAR : GL_NEAREST);
     glUniform1i(s.gTextureHandle, 0);
-    glUniform2f(s.gTextureSizeHandle, (float) getTextureStorageWidth(), (float) getTextureStorageHeight());
-    glUniform1f(s.gScreenDensityHandle, 1.0F);
+    setSampling(s, coordinates, (float) getTextureStorageWidth(), (float) getTextureStorageHeight(), 1.0F);
     glVertexAttribPointer(s.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());
     glEnableVertexAttribArray(s.gvPositionHandle);
     glVertexAttribPointer(s.gvCoordinateHandle, 2, GL_FLOAT, GL_FALSE, 0, source.data());
@@ -736,8 +731,8 @@ void Video::drawPlain(const RegionQuad& quad, unsigned screenWidth, unsigned scr
     GLint plainFilter = (down || sharp) ? GL_LINEAR : GL_NEAREST;
     applyFrameFilter(plainFilter);
     glUniform1i(s.gTextureHandle, 0);
-    glUniform2f(s.gTextureSizeHandle, getTextureStorageWidth(), getTextureStorageHeight());
-    glUniform1f(s.gScreenDensityHandle, pictureDensity(quad.vertices, coordinates, screenWidth, screenHeight));
+    setSampling(s, coordinates, getTextureStorageWidth(), getTextureStorageHeight(),
+                pictureDensity(quad.vertices, coordinates, screenWidth, screenHeight));
 
     // A translucent region (the inset) is blended over what the regions before it drew. Only the blend state is
     // touched, and put back as found: a GL core caches its own.
@@ -888,8 +883,6 @@ void Video::composeFrame() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glUniform1i(s.gTextureHandle, 0);
-    glUniform2f(s.gTextureSizeHandle, (float) renderer->getTextureSize().first, (float) renderer->getTextureSize().second);
-    glUniform1f(s.gScreenDensityHandle, 1.0F);
 
     // The core frame sits in the bottom-left lastFrameSize texels of its storage (frameCoordinates' rule, for the core).
     const float storageW = (float) renderer->getTextureSize().first;
@@ -905,6 +898,7 @@ void Video::composeFrame() {
             quad.coordinates[i] *= scaleX;
             quad.coordinates[i + 1] *= scaleY;
         }
+        setSampling(s, quad.coordinates, storageW, storageH, 1.0F);
         glVertexAttribPointer(s.gvPositionHandle, 2, GL_FLOAT, GL_FALSE, 0, quad.vertices.data());
         glEnableVertexAttribArray(s.gvPositionHandle);
         glVertexAttribPointer(s.gvCoordinateHandle, 2, GL_FLOAT, GL_FALSE, 0, quad.coordinates.data());

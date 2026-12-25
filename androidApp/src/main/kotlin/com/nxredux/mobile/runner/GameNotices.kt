@@ -79,6 +79,8 @@ internal class GameNotices(
     private var tickJob: Job? = null
 
     private val coreToasts = CoreMessageToasts()
+    /** What the launch had to say before the overlay stood ([launchNotice]). */
+    private val waiting = mutableListOf<String>()
 
     /**
      * A core's on-screen message as the in-game toast, when [CoreMessageToasts] lets it through; the game's own news
@@ -170,6 +172,17 @@ internal class GameNotices(
         }
         notificationsView = view
         activity.findViewById<FrameLayout>(R.id.root).addView(view, menu.menuLayoutParams(activity.resources.configuration.orientation))
+        waiting.forEach { notifications.push(it, null, LAUNCH_NOTICE_MS, SystemClock.elapsedRealtime(), overMenu = true) }
+        waiting.clear()
+        publishNotifications()
+    }
+
+    /**
+     * A sentence of the launch's own (a missing BIOS, a damaged save), said before the overlay is up: held until that can
+     * show it whole, as Android's toast cuts it to two lines.
+     */
+    fun launchNotice(msg: String) {
+        waiting += msg
     }
 
     /**
@@ -188,5 +201,7 @@ internal class GameNotices(
     private companion object {
         /** A brief notice over the game ([toast]): as long as Android's short toast, which it stands in for. */
         const val GAME_NOTICE_MS = 2000L
+        /** A launch's sentence ([launchNotice]): time to read two or three lines while the game starts. */
+        const val LAUNCH_NOTICE_MS = 6000L
     }
 }

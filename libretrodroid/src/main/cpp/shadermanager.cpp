@@ -52,9 +52,10 @@ const std::string ShaderManager::defaultShaderFragment =
     "#endif\n"
     "\n"
     "uniform lowp sampler2D texture;\n"
+    "uniform HIGHP vec4 sampleBounds;\n"
     "varying HIGHP vec2 coords;\n"
     "void main() {\n"
-    "  lowp vec4 tex = texture2D(texture, coords);"
+    "  lowp vec4 tex = texture2D(texture, clamp(coords, sampleBounds.xy, sampleBounds.zw));"
     "  gl_FragColor = vec4(tex.rgb, 1.0);\n"
     "}\n";
 
@@ -69,6 +70,7 @@ const std::string ShaderManager::defaultSharpFragment =
     "uniform lowp sampler2D texture;\n"
     "uniform HIGHP vec2 textureSize;\n"
     "uniform mediump float screenDensity;\n"
+    "uniform HIGHP vec4 sampleBounds;\n"
     "\n"
     "varying HIGHP vec2 coords;\n"
     "varying HIGHP vec2 screenCoords;\n"
@@ -77,7 +79,7 @@ const std::string ShaderManager::defaultSharpFragment =
     "  mediump vec2 threshold = vec2(1.0 / screenDensity);\n"
     "  mediump vec2 x = fract(screenCoords);\n"
     "  x = 0.5 * (smoothstep(vec2(0.0), threshold, x) + smoothstep(vec2(1.0) - threshold, vec2(1.0), x));\n"
-    "  mediump vec2 sharpCoords = (floor(screenCoords) + x) / textureSize;\n"
+    "  HIGHP vec2 sharpCoords = clamp((floor(screenCoords) + x) / textureSize, sampleBounds.xy, sampleBounds.zw);\n"
     "\n"
     "  vec4 tex = texture2D(texture, sharpCoords);\n"
     "  gl_FragColor = vec4(tex.rgb, 1.0);\n"

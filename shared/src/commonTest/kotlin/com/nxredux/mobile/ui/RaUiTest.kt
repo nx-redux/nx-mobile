@@ -20,6 +20,7 @@ class RaUiTest {
         assertEquals(listOf("1,234 points", "Last sync: ${formatDateTime(1_758_800_000_000L)}"), raDetails(RaState.Idle(status)))
         assertEquals("Not signed in", raHeadline(signedOut))
         assertEquals(listOf("Sign in under Settings", "Last sync: Never"), raDetails(signedOut))
+        assertEquals("1 point", raDetails(RaState.Idle(status.copy(points = 1))).first())
         assertEquals(listOf("1,234 points", "Last sync: Never"), raDetails(RaState.Idle(status.copy(pending = 0, lastSync = null))))
         assertEquals("Sync now (3)", raRowLabel(RaAction.SYNC, null, raPending(RaState.Idle(status))))
         assertEquals("Sync now", raRowLabel(RaAction.SYNC, null, raPending(RaState.Idle(status.copy(pending = 0)))))

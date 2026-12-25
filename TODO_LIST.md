@@ -59,6 +59,10 @@ Fixed:
 - Small screens: long lists, the Kids Mode PIN and Apps pages and the save slot card fit whole; Change art keeps its Use hint.
 - Artwork and achievements progress: a long game name no longer pushes its status off the row.
 - The largest system font no longer cuts words in the Layout pop-up or a first-launch tip.
+- What a game has to say as it starts (a missing Dreamcast BIOS, a damaged save) shows whole, no longer cut to two lines.
+- DS with the screens in a skin's two frames: no thin line of the other screen along the touch screen's top edge.
+- In-game menu: closing the Patches tab's Reset game question goes back to its row; Achievements' Y hint says Show all
+  while only locked ones show.
 - Tablet Home as a Grid: covers no longer show through behind the game's details.
 - DS and 3DS held upright with the pad skin off: Adjust buttons shows both screens where the game has them.
 - Change art: L1 / R1 change tabs while the pictures are still loading.
@@ -93,16 +97,6 @@ The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS
 - [ ] End of first setup: about a second of black before the pad on a debug build; time it on a perf build.
 - [ ] GameCube on OpenGL ES (Nova, perf build): Luigi's Mansion resumed once to a solid purple picture after Save & Quit;
       the next Save & Quit kept it in the state. A fresh start recovers; about 18 more tries were fine, cause unknown.
-- [ ] DS upright with two holes in the skin (fold emulators): a faint 1 px line along the touch screen's top edge, the top
-      screen's last row. Likely `Video::renderQuads` without a preset, which samples the whole frame where the preset
-      path crops each screen first; not proven.
-- [ ] A window just under Home's tablet line (771 x 856 dp): Home draws the phone layout while Settings drops the Info
-      switches. `settingsTablet` measures the whole window, Home its body.
-- [ ] In-game Patches tab: closing the Reset game question leaves no row highlighted, and UP then goes to the tabs. The
-      question clears the tab's focus (`InGameMenuModel.push`, `panelFocus = null`) and nothing brings it back.
-- [ ] Dreamcast without `dc_boot.bin`: the notice is an Android toast cut to two lines, so the file's name is not readable.
-- [ ] An achievement worth one point says "1 points" (`AchievementDetail`, `RaUi`).
-- [ ] In-game Achievements tab: the Y hint stays "Locked only" while it is on; the menu's page says "Show all".
 - [ ] PCSX ReARMed takes a cut-short state as good and hangs, or crashes on a damaged one; the app cannot see either.
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with "Connection
       reset by peer" or rsync's exit 5 while the Mac is very busy; 480 plain rsync copies under the same load did not. The

@@ -1116,6 +1116,20 @@ class InGameMenuModelTest {
         assertEquals(PanelFocus.Item(1), m.state.panelFocus)
         m.press(NxButton.A)
         assertEquals(PageKind.ResetGame, m.state.page.kind)
+        assertNull(m.press(NxButton.B))                                  // back on the row that asked, by B or Cancel
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+        m.press(NxButton.A)
+        m.press(NxButton.RIGHT); assertNull(m.press(NxButton.A))
+        assertEquals(PageKind.Root, m.state.page.kind)
+        assertEquals(PanelFocus.Item(1), m.state.panelFocus)
+    }
+
+    @Test fun the_reset_shortcut_comes_back_to_the_list_after_the_panel_asked() {
+        val m = patchesModel(wide, on = setOf("Widescreen 16:9"))
+        m.press(NxButton.DOWN); m.press(NxButton.A); m.press(NxButton.DOWN); m.press(NxButton.A); m.press(NxButton.B)
+        m.openResetDialog(closesOnCancel = false)
+        m.press(NxButton.B)
+        assertNull(m.state.panelFocus)
     }
 
     private val dHealth = CheatEntry("Infinite health", "1", "Built-in: Infinite health", enabled = false)
@@ -1641,10 +1655,13 @@ class InGameMenuModelTest {
         m.setAchievements(listOf(ach(1, RaAchievementState.UNLOCKED), ach(2, RaAchievementState.LOCKED)), 1 to 2, RaSortOrder.DEFAULT, emptySet(), BADGES)
         fun hints() = hintsFor(
             m.state.page, m.state.page.rows[0], panelFocus = m.state.panelFocus, panelTab = m.state.panelTab,
-            achievementDetail = m.state.achievementDetail != null,
+            achievementDetail = m.state.achievementDetail != null, lockedOnly = m.state.achievementsLockedOnly,
         )
         m.press(NxButton.UP); m.toTab(GamePanelTab.ACHIEVEMENTS)
         assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.Y, "Locked only"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")), hints())
+        m.press(NxButton.Y)
+        assertEquals(listOf(Hint(NxButton.L1, "Tab"), Hint(NxButton.Y, "Show all"), Hint(NxButton.B, "Back"), Hint(NxButton.R1, "Tab")), hints())
+        m.press(NxButton.Y)
         m.press(NxButton.DOWN)
         assertEquals(
             listOf(

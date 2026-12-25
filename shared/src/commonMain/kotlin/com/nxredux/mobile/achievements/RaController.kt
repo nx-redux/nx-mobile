@@ -425,7 +425,7 @@ internal fun syncMessage(r: RaSyncResult): RaMessage {
         r.failed && r.submitted == 0 -> RaMessage.Failure("Sync failed$counts")
         r.failed -> RaMessage.Failure("Sync failed after ${r.submitted}$counts")
         r.submitted == 0 && r.refreshedGames == 0 -> RaMessage.Notice(if (counts.isEmpty()) "Up to date" else "Nothing synced$counts")
-        else -> RaMessage.Notice("Synced ${r.submitted} unlock${if (r.submitted == 1) "" else "s"}" + (r.points?.let { " · $it points" } ?: "") + counts)
+        else -> RaMessage.Notice("Synced ${r.submitted} unlock${if (r.submitted == 1) "" else "s"}" + (r.points?.let { " · ${raPoints(it)}" } ?: "") + counts)
     }
 }
 
