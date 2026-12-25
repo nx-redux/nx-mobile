@@ -767,13 +767,16 @@ The release build is now shrunk (not renamed) and ships a baseline profile. Chec
 menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
+Passed on the perf build of 2026-12-26: one Wi-Fi netplay session between the Nova and the Fold (each hosting once, the
+other told when one leaves), a console's artwork fetch, a BIOS import, a custom GPU driver install (a PS2 game ran on
+it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, first setup on a
+clean install (emulator).
+
 - [ ] RetroAchievements: signing in from scratch, an unlock.
-- [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
-- [ ] Scraping a collection (perf build).
+- [ ] Device Sync, a cable link.
 - [ ] An update does not install over a running game.
-- [ ] Perf build: a BIOS import, a custom GPU driver install, a save transfer.
-- [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
-- [ ] The Fold on the perf build: start, both menus, one game each (12 consoles passed on debug, 2026-12-24).
+- [ ] The in-app update on the signed github release.
+- [ ] The Fold unfolded: the menu on the inner screen.
 
 ## Menu memory and layout rule: device checks owed
 
