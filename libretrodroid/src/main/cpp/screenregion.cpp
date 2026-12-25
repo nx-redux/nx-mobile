@@ -68,6 +68,23 @@ bool regionDownscales(const RegionQuad& quad, float texW, float texH, float view
     return srcW > dstW + 0.5F || srcH > dstH + 0.5F;
 }
 
+UvBounds uvBounds(const std::array<float, 12>& coordinates) {
+    UvBounds b { coordinates[0], coordinates[0], coordinates[1], coordinates[1] };
+    for (size_t i = 0; i < coordinates.size(); i += 2) {
+        b.u0 = std::min(b.u0, coordinates[i]); b.u1 = std::max(b.u1, coordinates[i]);
+        b.v0 = std::min(b.v0, coordinates[i + 1]); b.v1 = std::max(b.v1, coordinates[i + 1]);
+    }
+    return b;
+}
+
+std::array<float, 4> sampleBounds(const std::array<float, 12>& coordinates, float texW, float texH) {
+    const auto [u0, u1, v0, v1] = uvBounds(coordinates);
+    // Never past the middle, for a region thinner than a texel.
+    const float insetU = std::min(texW > 0.0F ? 0.5F / texW : 0.0F, (u1 - u0) / 2.0F);
+    const float insetV = std::min(texH > 0.0F ? 0.5F / texH : 0.0F, (v1 - v0) / 2.0F);
+    return { u0 + insetU, v0 + insetV, u1 - insetU, v1 - insetV };
+}
+
 unsigned quarterTurns(const std::array<float, 12>& vertices, const std::array<float, 12>& coordinates) {
     // Texture coordinates closer than this are one row or column: corners carry copies of the same values.
     constexpr float SAME = 1e-6F;

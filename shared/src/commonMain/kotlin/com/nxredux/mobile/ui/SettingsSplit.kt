@@ -28,11 +28,12 @@ fun settingsSplit(window: DpSize): Boolean =
     window.width >= SPLIT_MIN_WIDTH && window.width.value >= window.height.value * SPLIT_MIN_ASPECT
 
 /**
- * Whether Settings runs in a tablet's window, by the rule Home's face uses ([homeUnits]) on the whole window (Settings
- * lays out no Home body to measure). A tablet shows every game info element, so the Info groups leave.
+ * Whether Settings runs in a tablet's window: whether Home would lay out as a tablet ([homeUnits]) in its body there,
+ * the window under a top row of [topRow], a pad skin's glass with [inSkin]. A tablet shows every game info element, so
+ * the Info groups leave.
  */
-fun settingsTablet(window: DpSize): Boolean =
-    homeUnits(HomeFrame(window.width.value, window.height.value, window.height > window.width)).face == HomeFace.TV
+fun settingsTablet(window: DpSize, topRow: Dp, inSkin: Boolean): Boolean =
+    homeUnits(HomeFrame(window.width.value, (window.height - topRow).value, window.height > window.width, inSkin = inSkin)).face == HomeFace.TV
 
 /**
  * The Settings categories: the sections the Settings root lists (sub-pages open from them). Second screen only while one

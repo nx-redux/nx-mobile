@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import com.nxredux.mobile.ui.raFilterLabel
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.Animatable
@@ -393,7 +394,7 @@ private fun InGameMenuContent(
         val detail = state.achievementDetail != null
         MenuHintBar(
             page,
-            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail)
+            hintsFor(page, selectedRow, state.selectedShowsInfo, panelFocus, state.panelTab, editing = state.editing, inPanel = state.inPanel, achievementDetail = detail, lockedOnly = state.achievementsLockedOnly)
                 .withScrollHint(readScroll?.canScroll == true),
             hintModifier, panelTab = state.panelTab.takeIf { panelFocus != null }, achievementDetail = detail,
             // The Scroll hint's tap is the text's own: a step down, and back to the top from the end.
@@ -922,19 +923,20 @@ internal fun hintsFor(
     editing: Boolean = false,   // the row is being changed ([MenuState.editing]): LEFT / RIGHT change, B done
     inPanel: Boolean = false,   // in the dual-screen panel ([MenuState.inPanel]): a visual row changes as any other
     achievementDetail: Boolean = false,   // an achievement's details show in the tab ([MenuState.achievementDetail])
+    lockedOnly: Boolean = false,   // [MenuState.achievementsLockedOnly]
 ): List<Hint> {
     if (editing && panelFocus == null) return NX_EDIT_HINTS
-    if (panelFocus != null) return panelHints(panelFocus, panelTab, achievementDetail)
+    if (panelFocus != null) return panelHints(panelFocus, panelTab, achievementDetail, lockedOnly)
     return pageHints(page, row, infoTruncated, inPanel)
 }
 
 /**
  * The game panel's hints, L1 / R1 the tabs around the rest: an achievement's details X Mute and B Back; an Achievements
- * row A Open, Y Locked only and X Mute (its tab row Y alone: Locked only can leave no row to open or mute); a Players row A
+ * row A Open, Y Locked only / Show all and X Mute (its tab row Y alone: Locked only can leave no row to open or mute); a Players row A
  * Change, and while it is being changed ([PanelFocus.Item.editing]) an option row's own ([NX_EDIT_HINTS]); another
  * tab's row A Select; and B back to the Menu tab.
  */
-private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail: Boolean): List<Hint> = buildList {
+private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail: Boolean, lockedOnly: Boolean): List<Hint> = buildList {
     if ((focus as? PanelFocus.Item)?.editing == true) { addAll(NX_EDIT_HINTS); return@buildList }
     add(Hint(NxButton.L1, "Tab"))
     val item = focus is PanelFocus.Item
@@ -942,7 +944,7 @@ private fun panelHints(focus: PanelFocus, tab: GamePanelTab?, achievementDetail:
         tab == GamePanelTab.ACHIEVEMENTS && achievementDetail -> add(Hint(NxButton.X, "Mute"))
         tab == GamePanelTab.ACHIEVEMENTS -> {
             if (item) add(Hint(NxButton.A, "Open"))
-            add(Hint(NxButton.Y, "Locked only"))
+            add(Hint(NxButton.Y, raFilterLabel(lockedOnly)))
             if (item) add(Hint(NxButton.X, "Mute"))
         }
         tab == GamePanelTab.PLAYERS && item -> add(Hint(NxButton.A, "Change"))

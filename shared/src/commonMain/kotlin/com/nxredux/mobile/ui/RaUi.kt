@@ -12,6 +12,7 @@ import com.nxredux.mobile.achievements.RaItemStatus
 import com.nxredux.mobile.achievements.RaState
 import com.nxredux.mobile.achievements.RaStatus
 import com.nxredux.mobile.achievements.RaSyncStep
+import com.nxredux.mobile.achievements.raPoints
 import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.HintTouch
 import com.nxredux.mobile.ui.components.NxRichRow
@@ -136,7 +137,7 @@ fun raHeadline(state: RaState): String = raStatus(state)?.let { it.user ?: "Not 
 fun raDetails(state: RaState): List<String> {
     val s = raStatus(state) ?: return emptyList()
     return listOf(
-        s.points?.let { "${groupThousands(it)} points" } ?: "Sign in under Settings",
+        s.points?.let { raPoints(it, groupThousands(it)) } ?: "Sign in under Settings",
         "Last sync: " + (s.lastSync?.let(::formatDateTime) ?: "Never"),
     )
 }

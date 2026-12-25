@@ -24,6 +24,9 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
     /** The Reset dialog up was opened with the menu for it ([openResetDialog]): Cancel and B resume the game. */
     var resetClosesOnCancel = false
 
+    /** Where the pad was in the game panel when its Reset game row asked: leaving the dialog goes back there. */
+    private var resetFrom: PanelFocus? = null
+
     /**
      * Settings → Emulation → Save on quit: off, leaving writes no hidden save state, so the root's Quit is the plain
      * [MenuAction.QUIT_ONLY] with no Save & Quit to ask about. Set before the menu shows, then
@@ -180,19 +183,26 @@ internal class InGameMenuSession(private val menu: MenuCore, private val gameTit
     fun openResetDialog(closesOnCancel: Boolean) {
         if (sessionLocked || state.page.kind == PageKind.ResetGame) return
         menu.popTo(PageKind.Root)
-        menu.push(resetPage())
+        askReset()
         resetClosesOnCancel = closesOnCancel
     }
 
-    /** The Reset dialog over the page shown (the root's Reset row, the panel's Reset game button): Cancel and B come back to the root. */
-    fun askReset() { menu.push(resetPage()); resetClosesOnCancel = false }
+    /** The Reset dialog over the page shown (the root's Reset row, the panel's Reset game button): Cancel and B come back to the row that asked. */
+    fun askReset() {
+        resetFrom = state.panelFocus
+        menu.push(resetPage())
+        resetClosesOnCancel = false
+    }
 
-    /** Leaving the Reset dialog without a reset: the menu closes if it opened for the dialog, else back to the root. */
+    /** Leaving the Reset dialog without a reset: the menu closes if it opened for the dialog, else back to the row that asked. */
     fun cancelReset(): MenuEffect? {
         val close = resetClosesOnCancel
         resetClosesOnCancel = false
         menu.popTo(PageKind.Root)
-        return if (close) MenuEffect.Close else null
+        if (close) return MenuEffect.Close
+        state = state.copy(panelFocus = resetFrom)
+        menu.fixPanel()   // the panel may have changed under the dialog
+        return null
     }
 
     fun rootPage() = if (netplay && netplayEnded && netplayQuitOnly) MenuPage(

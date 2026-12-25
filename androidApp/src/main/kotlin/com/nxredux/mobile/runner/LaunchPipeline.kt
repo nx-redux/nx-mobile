@@ -236,6 +236,8 @@ internal interface LaunchHost : GameScreenHost {
     fun sendSegaPad(setting: String)
     fun offerLayoutTip()
     fun ensureNotificationsView()
+    /** [GameNotices.launchNotice]. */
+    fun launchNotice(msg: String)
     fun publishMenuFrontend()
     fun publishMenuShaders()
     fun withMenu(block: (InGameMenuModel) -> Unit)
@@ -1013,8 +1015,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             if (BuildConfig.TEST_HOOKS) NxTestResults.write(activity, "battery", "loadedFrom" to battery.loadedFrom, "bytes" to (sram?.size ?: 0))
             // A damaged configured file is set aside as a .bak at the first save, then the game saves again. Not said for a
             // netplay copy: it is never written, so the file stays as it is.
-            if (battery.damaged && cfg.sessionDir == null) toast("Save file is damaged — it will be kept as a .bak when the game saves")
-            if (!battery.writable) toast(if (battery.loadedFrom == null) "Save file is damaged — not loaded" else "Save file is damaged — loaded ${battery.loadedFrom}, not saving")
+            if (battery.damaged && cfg.sessionDir == null) launchNotice("Save file is damaged — it will be kept as a .bak when the game saves")
+            if (!battery.writable) launchNotice(if (battery.loadedFrom == null) "Save file is damaged — not loaded" else "Save file is damaged — loaded ${battery.loadedFrom}, not saving")
             // Sega Controller Type (Console Settings): the cart header's I/O field under Auto, else the forced pad.
             val segaSetting = if (PadMap.isSegaPadTag(cfg.tag)) frontendValues[PadOptions.SEGA_PAD] ?: SegaPadType.AUTO else null
             if (segaSetting != null) {
@@ -1092,7 +1094,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 val folders = withContext(Dispatchers.IO) { biosFolderOf(cfg) }
                 val message = BiosChecksum.message(problem, "Bios/${folders[problem.file.name] ?: CoreRegistry.consoleTag(cfg.tag)}/")
                 NxLog.w(TAG_LOG, "BIOS checksum: $message")
-                if (problem.refuses) return refuse(message) else toast(message)
+                if (problem.refuses) return refuse(message) else launchNotice(message)
             }
             // A NAOMI/Atomiswave set's BIOS archive (flycast opens <system>/dc/<bios>.zip or .7z); an unknown set is not checked.
             if (archiveAsIs) naomiSets.missingBios(cfg.romFileName, biosPresent)?.let { return refuse(NaomiSets.biosMessage(cfg.title, it)) }
@@ -1156,7 +1158,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val ps2BiosOption = if (Ps2Options.appliesTo(cfg.tag)) {
                 Ps2Options.biosOption(frontendValues[Ps2Options.BIOS], prepared.biosPresent.filter { it.endsWith(".bin", ignoreCase = true) })
             } else emptyMap()
-            var driverCrashNotice: String? = null   // GpuDriverCrashSettle's, toasted once the launch is read
+            var driverCrashNotice: String? = null   // GpuDriverCrashSettle's, said once the launch is read
             var preflightNotice: String? = null   // a custom driver that failed its preflight (GpuDriverChoice.afterPreflight)
             val data = try {
                 withContext(Dispatchers.IO) {
@@ -1346,10 +1348,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                     DolphinPatches.listPath(activity.filesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.dolphinContent.await()))
                 else -> Ps2Patches.listPath(prepared.savesDir.absolutePath, CoreRegistry.contentName(cfg.tag, cfg.romFileName), prepared.inner?.name)
             }
-            driverCrashNotice?.let { toast(it) }
-            preflightNotice?.let { toast(it) }
+            driverCrashNotice?.let { launchNotice(it) }
+            preflightNotice?.let { launchNotice(it) }
             prepared.hleNotice?.let {
-                toast(it)
+                launchNotice(it)
                 settings.hleBiosNoticeShown = settings.hleBiosNoticeShown + BiosCheck.noticeKey(cfg.tag)
             }
             return data

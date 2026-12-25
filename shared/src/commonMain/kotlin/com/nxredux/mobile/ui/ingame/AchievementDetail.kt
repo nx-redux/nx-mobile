@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.achievements.RaAchievement
 import com.nxredux.mobile.achievements.RaAchievementState
+import com.nxredux.mobile.achievements.raPoints
 import com.nxredux.mobile.ui.components.NxBadge
 import com.nxredux.mobile.ui.components.NxTagPill
 import com.nxredux.mobile.ui.components.StepScroll
@@ -76,7 +77,7 @@ internal fun AchievementDetail(a: RaAchievement, badgePath: String?, muted: Bool
                 DetailLine(a.description, colors.listText, body, align = align)
             }
             Spacer(Modifier.height(8.dp))
-            DetailLine("${a.points} points", colors.hint, body, align = align)
+            DetailLine(raPoints(a.points), colors.hint, body, align = align)
             stateLine(a)?.let { DetailLine(it, colors.hint, body, align = align) }
             DetailLine("${raRarityPercent(a.rarity)}% unlock rate", colors.hint, body, align = align)
             if (muted) DetailLine("Muted", colors.hint, body, align = align)

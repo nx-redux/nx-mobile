@@ -172,6 +172,8 @@ data class MenuState(
     /** Hosted in the dual-screen panel ([InGameMenuModel.inPanel]): a visual row changes in place there, as any other, with no strip. */
     val inPanel: Boolean = false,
     val achievementDetail: Int? = null,
+    /** Y on the Achievements tab: hide unlocked (and pending) achievements. */
+    val achievementsLockedOnly: Boolean = false,
     /** The open achievement's details: UP/DOWN ask the UI to scroll them one step, counted and aimed as [MenuPage.scrollSeq] and [MenuPage.scrollDir]. */
     val detailScrollSeq: Int = 0,
     val detailScrollDir: Int = 0,

@@ -64,10 +64,6 @@ internal class InGameMenuPanel(private val menu: MenuCore, private val gameTitle
     private var muted: Set<Int> = emptySet()
     private var badges: Map<String, String> = emptyMap()
 
-    /** Y on the Achievements tab: hide unlocked (and pending) achievements. */
-    var achievementsLockedOnly = false
-        private set
-
     /** The host's patch switches (a dual-screen toggle and the core's list arriving included). Refreshes the panel. */
     fun setPatches(set: Ps2PatchSet) {
         patches = set
@@ -329,7 +325,7 @@ internal class InGameMenuPanel(private val menu: MenuCore, private val gameTitle
     private fun toggleLockedOnly() {
         val before = visibleAchievements()
         val focusedId = (state.panelFocus as? PanelFocus.Item)?.let { before.getOrNull(it.index)?.id }
-        achievementsLockedOnly = !achievementsLockedOnly
+        state = state.copy(achievementsLockedOnly = !state.achievementsLockedOnly)
         val after = visibleAchievements()
         val f = state.panelFocus
         if (f is PanelFocus.Item) {
@@ -430,10 +426,10 @@ internal class InGameMenuPanel(private val menu: MenuCore, private val gameTitle
         return MenuEffect.SetCheat(index, on)
     }
 
-    /** The Achievements tab's rows: the achievements in the chosen order, locked ones only while [achievementsLockedOnly]. */
+    /** The Achievements tab's rows: the achievements in the chosen order, locked ones only while [MenuState.achievementsLockedOnly]. */
     private fun visibleAchievements(): List<RaAchievement> {
         val sorted = achievements.orEmpty().sortedBy(achievementOrder)
-        return if (achievementsLockedOnly) sorted.filter { it.state == RaAchievementState.LOCKED } else sorted
+        return if (state.achievementsLockedOnly) sorted.filter { it.state == RaAchievementState.LOCKED } else sorted
     }
 
     private fun achievementWithId(id: Int): RaAchievement? = achievements?.firstOrNull { it.id == id }

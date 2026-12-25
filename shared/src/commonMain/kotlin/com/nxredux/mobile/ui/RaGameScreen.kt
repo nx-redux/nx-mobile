@@ -40,4 +40,7 @@ fun RaGameScreen(
 
 /** Y on a game's achievements: Locked only / Show all; touch, a filter icon lit while Locked only is on. */
 internal fun raGameFilterHint(lockedOnly: Boolean): Hint =
-    Hint(NxButton.Y, if (lockedOnly) "Show all" else "Locked only", HintTouch.Icon(Res.drawable.nav_icon_filter, lit = lockedOnly))
+    Hint(NxButton.Y, raFilterLabel(lockedOnly), HintTouch.Icon(Res.drawable.nav_icon_filter, lit = lockedOnly))
+
+/** Y's word on a game's achievements, in the menu and in game: what a press does now. */
+internal fun raFilterLabel(lockedOnly: Boolean): String = if (lockedOnly) "Show all" else "Locked only"

@@ -131,6 +131,18 @@ int main() {
         check(quarterTurns(point, point) == 0, "no row: no turn");
     }
 
+    // Sampling stays half a texel inside a region: a 256 x 384 DS frame's lower screen never reaches the upper one's
+    // last row, either way up; a region thinner than a texel samples its middle.
+    for (bool bottomLeft : { false, true }) {
+        const RegionQuad lower = buildRegionQuad(bottom, 0.0F, 0.0F, 1.0F, 1.0F, bottomLeft);
+        const auto b = sampleBounds(lower.coordinates, 256.0F, 384.0F);
+        near(0.5F / 256.0F, b[0], "bounds u0"); near(1.0F - 0.5F / 256.0F, b[2], "bounds u1");
+        near((bottomLeft ? 0.0F : 0.5F) + 0.5F / 384.0F, b[1], "bounds v0");
+        near((bottomLeft ? 0.5F : 1.0F) - 0.5F / 384.0F, b[3], "bounds v1");
+        const auto thin = sampleBounds(lower.coordinates, 256.0F, 0.5F);
+        near(thin[1], thin[3], "thin region's middle");
+    }
+
     if (failures == 0) std::printf("screenregion: all checks passed\n");
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

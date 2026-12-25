@@ -56,6 +56,7 @@ public:
         GLint gTextureHandle = 0;
         GLint gScreenDensityHandle = 0;
         GLint gTextureSizeHandle = 0;
+        GLint gSampleBoundsHandle = 0;
     };
 
     Video(

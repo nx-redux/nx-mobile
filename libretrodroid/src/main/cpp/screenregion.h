@@ -60,6 +60,14 @@ RegionQuad buildRegionQuad(const ScreenRegion& region, float vpX, float vpY, flo
 // [viewW] x [viewH] view, in either axis: such a region samples linearly so a high-resolution frame doesn't shimmer.
 bool regionDownscales(const RegionQuad& quad, float texW, float texH, float viewW, float viewH);
 
+// The box a quad's texture [coordinates], (u, v) pairs, span.
+struct UvBounds { float u0, u1, v0, v1; };
+UvBounds uvBounds(const std::array<float, 12>& coordinates);
+
+// Where a quad with [coordinates] may sample a [texW] x [texH] texture: u0, v0, u1, v1, half a texel inside its own edges,
+// so linear filtering at its edge never mixes in the texels beside it (the other DS / 3DS screen's nearest row).
+std::array<float, 4> sampleBounds(const std::array<float, 12>& coordinates, float texW, float texH);
+
 // The quarter turns, counterclockwise, from a frame to its quad on screen (SET_ROTATION's index, 0..3): which way the
 // frame's x axis runs across the clip-space [vertices], [coordinates] being their texture coordinates. 0 when no two
 // corners share a row.

@@ -1680,6 +1680,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override fun sendSegaPad(setting: String) = game.sendSegaPad(setting)
         override fun offerLayoutTip() = game.offerLayoutTip()
         override fun ensureNotificationsView() = game.notices.ensureNotificationsView()
+        override fun launchNotice(msg: String) = game.notices.launchNotice(msg)
         override fun publishMenuFrontend() = game.publishMenuFrontend()
         override fun publishMenuShaders() = game.publishMenuShaders()
         override fun withMenu(block: (InGameMenuModel) -> Unit) = game.withMenu(block)

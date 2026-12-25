@@ -339,7 +339,7 @@ internal fun topRowWords(labels: List<String>, selected: Int, tabWords: Boolean,
 internal const val MENU_TOP_ROW_ALPHA = 0.9f
 
 @Composable
-internal fun menuBarHeight(): Dp = if (LocalControllerConnected.current || LocalInSkin.current) MENU_FRAMED_ROW_HEIGHT else MENU_TAB_ROW_HEIGHT
+internal fun menuBarHeight(framed: Boolean = LocalControllerConnected.current || LocalInSkin.current): Dp = if (framed) MENU_FRAMED_ROW_HEIGHT else MENU_TAB_ROW_HEIGHT
 
 @Composable
 internal fun menuTopRowRoom(): Dp = if (LocalTopRow.current) menuBarHeight() else 0.dp
