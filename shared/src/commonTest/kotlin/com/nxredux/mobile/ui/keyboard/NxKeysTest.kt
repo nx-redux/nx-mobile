@@ -40,7 +40,7 @@ class NxKeysTest {
     @Test fun downFromLastRowStays() = assertEquals(KeyPos(4, 2), NxKeys.move(KeyPage.LETTERS, false, KeyPos(4, 2), NxButton.DOWN))
 
     @Test fun wordKeysAreWideEnoughForTheirWords() {
-        assertEquals(1.5f, NxKeys.width(Key.Paste)); assertEquals(1.5f, NxKeys.width(Key.Next)); assertEquals(1.5f, NxKeys.width(Key.Done))
+        assertEquals(1.5f, NxKeys.width(Key.Paste)); assertEquals(1.5f, NxKeys.width(Key.Next)); assertEquals(2.5f, NxKeys.width(Key.Done))
     }
 
     @Test fun homeIsG() {

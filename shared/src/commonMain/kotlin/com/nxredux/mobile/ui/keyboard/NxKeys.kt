@@ -51,10 +51,11 @@ object NxKeys {
         return (if (page == KeyPage.LETTERS) letters else symbols) + listOf(bottom)
     }
 
-    /** A key's width in key units: space spans four; shift, backspace and the word keys one and a half (room for the word). */
+    /** A key's width in key units: the keys with a word or a sign to read are wider, Done the most ("Search", "Sign in" on a phone). */
     fun width(key: Key): Float = when (key) {
-        Key.Space -> 4f
-        Key.Shift, Key.Backspace, Key.Paste, Key.Next, Key.Done -> 1.5f
+        Key.Space -> 3f
+        Key.Done -> 2.5f
+        Key.Shift, Key.Backspace, Key.Paste, Key.Next -> 1.5f
         else -> 1f
     }
 
