@@ -54,6 +54,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.window.layout.WindowMetricsCalculator
@@ -737,7 +738,14 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
     private fun placeMenu(orientation: Int) {
         host.menuView?.layoutParams = menuLayoutParams(orientation, overPanel = host.mainPanelCoversWindow(), glass = true)
         host.notificationsView?.layoutParams = menuLayoutParams(orientation)
+        menuPlaced.intValue++
     }
+
+    /**
+     * Changes each time the menu is placed: the glass is worked out from the window's size, which composition can't see
+     * change, and on a turn the menu is composed before the window has its new one.
+     */
+    val menuPlaced = mutableIntStateOf(0)
 
     private var lastLayoutNames: List<String>? = null
 

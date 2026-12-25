@@ -213,6 +213,33 @@ class AppStateCollectionsTest : AppStateRig() {
         assertEquals(emptyList(), counting.collectionReads())
     }
 
+    @Test fun a_cold_start_shows_the_last_runs_collections_before_any_tree_access() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val src = stampedCollections()
+        val files = MemoryPrivateFiles()
+        val store = MemoryLibraryIndexStore()
+        firstRun(settings, src, files, store)
+        lateinit var state: AppState
+        val firstShow = ArrayList<List<Any>>()
+        val counting = CountingRomsSource(src) { if (firstShow.isEmpty()) firstShow += state.collectionRows() }
+        state = countState(settings, counting, files, store)
+        state.load(); advanceUntilIdle()
+        assertEquals(listOf(MainRow.Collection("Racing", 0), MainRow.Collection("RPGs", 1)), firstShow.single())
+    }
+
+    @Test fun collections_deleted_between_runs_leave_after_the_probe_and_stay_away() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val src = stampedCollections()
+        val files = MemoryPrivateFiles()
+        val store = MemoryLibraryIndexStore()
+        firstRun(settings, src, files, store)
+        src.delete("Home/Collections/RPGs.txt"); src.delete("Home/Collections/Racing.txt")
+        val state = countState(settings, src, files, store)
+        state.load(); advanceUntilIdle()
+        assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(state))
+        assertEquals(emptySet(), com.nxredux.mobile.library.CollectionCountCodec.decode(files.files[CollectionCountCache.FILE]).keys)
+    }
+
     @Test fun a_changed_collection_file_is_the_only_one_counted_again() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val src = stampedCollections()

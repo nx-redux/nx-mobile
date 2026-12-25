@@ -34,8 +34,9 @@ internal class CollectionCountsController(
     private val collections: Collections,
     private val host: CollectionCountsHost,
 ) {
-    var collectionNames: List<String> = emptyList() // Collections/ as last listed against the tree
+    var collectionNames: List<String> = emptyList() // Collections/ as last listed against the tree, or [showStored]'s
         private set
+    private var namesStored = false                           // they are the last run's: the next listing replaces them, counts and all
     private val collectionCounts = HashMap<String, Int?>()   // each collection's game count, by name; null: its file would not read
     private val collectionPreviews = HashMap<String, List<String>>()   // each collection's first games' lines ([resolvedPreviews])
     private var countsGeneration = 0                          // bumped when counts go stale, so a pass begun before it is dropped
@@ -49,7 +50,11 @@ internal class CollectionCountsController(
      * whether the next pass may use it, and that pass rewrites the cache.
      */
     fun invalidateCollectionCounts(name: String? = null) {
-        if (name == null) { collectionCounts.clear(); collectionPreviews.clear() } else { collectionCounts.remove(name); collectionPreviews.remove(name) }
+        when {
+            name != null -> { collectionCounts.remove(name); collectionPreviews.remove(name) }
+            namesStored -> Unit   // the last run's stay up: counted again now, the tree would be read before its probe
+            else -> { collectionCounts.clear(); collectionPreviews.clear() }
+        }
         countsGeneration++
         if (name != null) { countCache.remove(name); countCache.save() }
         // The stats page of a collection holds its games too: computed again, shown in place meanwhile.
@@ -128,15 +133,19 @@ internal class CollectionCountsController(
 
     /**
      * Re-lists Collections/ (a tree read). A listing that would not list ([ListingUnavailable]) and gives no names keeps
-     * the names as they were: an empty answer there is no proof. True when the names changed.
+     * the names as they were: an empty answer there is no proof. True when the names changed,
+     * or took over from the last run's.
      */
     suspend fun refreshCollectionNames(): Boolean {
         val checked = collections.namesChecked()
         if (!checked.listed && checked.names.isEmpty()) return false
-        if (checked.names == collectionNames) return false
+        if (checked.names == collectionNames && !namesStored) return false
+        namesStored = false
         collectionNames = checked.names
         invalidateCollectionCounts()
         seedCollectionCounts()
+        countCache.retain(checked.names)   // one deleted outside the app is not shown at the next start
+        countCache.save()
         return true
     }
 
@@ -145,13 +154,23 @@ internal class CollectionCountsController(
         if (refreshCollectionNames()) host.refreshMainRows()
     }
 
-
     /** [name]'s game count as counted so far; null: not counted yet, or its file would not read. */
     fun countOf(name: String): Int? = collectionCounts[name]
 
     /** [name]'s first games' lines as counted so far ([resolvedPreviews]); none before it is counted. */
     fun previewsOf(name: String): List<String> = collectionPreviews[name].orEmpty()
 
-    /** The stored counts are read (once): the collections listed next show them. */
-    suspend fun loadStored() = countCache.load()
+    /**
+     * Before Collections/ was ever listed, the last run's names and counts: an index start shows the tab with the others,
+     * and the listing after its probe puts right what changed since.
+     */
+    suspend fun showStored() {
+        if (collectionNames.isNotEmpty()) return
+        countCache.load()
+        val stored = countCache.stored().sortedBy { it.name.lowercase() }
+        if (stored.isEmpty()) return
+        collectionNames = stored.map { it.name }
+        namesStored = true
+        stored.forEach { collectionCounts[it.name] = it.count; collectionPreviews[it.name] = it.previews }
+    }
 }

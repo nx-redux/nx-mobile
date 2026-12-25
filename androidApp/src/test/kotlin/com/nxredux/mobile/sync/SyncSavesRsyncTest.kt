@@ -2,7 +2,6 @@ package com.nxredux.mobile.sync
 
 import com.nxredux.mobile.storage.SaveFormat
 import com.nxredux.mobile.writeFile
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,17 +16,13 @@ import java.io.File
  * staging dir and tags) against a real rsync ≥ 3.1 daemon serving a handheld `Saves/` (skipped without one).
  */
 class SyncSavesRsyncTest {
-    @get:Rule val tmp = TemporaryFolder()
-    private val daemon = RsyncDaemon()
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val daemon = RsyncDaemon()
     private val t1 = 1_700_000_000_000L
     private val t2 = t1 + 3_600_000L
     private val t3 = t2 + 3_600_000L
     private val gba = "Game Boy Advance (GBA)"
     private val mgba = "Game Boy Advance (MGBA)"
-
-    @After fun stopDaemon() {
-        daemon.stop()
-    }
 
     private class Served(val bin: String, val port: Int, val saves: File)
 
