@@ -256,14 +256,17 @@ class SkinPadTouch(
         return out
     }
 
-    private companion object {
-        const val ARM_CORNER = 10f
+    companion object {
+        /** The buttons [placement]'s skin draws; not its sticks, d-pads and actions. */
+        fun drawnButtons(placement: SkinPlacement): Set<NxButton> = placement.controls.mapNotNullTo(mutableSetOf()) { BUTTONS[it.spec.id] }
+
+        private const val ARM_CORNER = 10f
         /** The face buttons: the diamond, and on the N64 its C buttons (in the diamond's places) with B / A beside them. */
-        val FACE = setOf("A", "B", "X", "Y", "CU", "CL", "CR", "CD")
+        private val FACE = setOf("A", "B", "X", "Y", "CU", "CL", "CR", "CD")
         /** The stick control ids: the stick (the Circle Pad on a 3DS) and the 3DS C-stick nub. */
-        const val STICK = "STICK"
-        const val CSTICK = "CSTICK"
-        val BUTTONS = mapOf(
+        private const val STICK = "STICK"
+        private const val CSTICK = "CSTICK"
+        private val BUTTONS = mapOf(
             "A" to NxButton.A, "B" to NxButton.B, "X" to NxButton.X, "Y" to NxButton.Y, "L" to NxButton.L1, "R" to NxButton.R1, "L2" to NxButton.L2, "R2" to NxButton.R2,
             "DISK" to NxButton.L1,   // the FDS skin's DISK: fceumm's L, its one-press disk flip
             "CU" to NxButton.C_UP, "CL" to NxButton.C_LEFT, "CR" to NxButton.C_RIGHT, "CD" to NxButton.C_DOWN,   // the N64's C buttons
@@ -271,7 +274,7 @@ class SkinPadTouch(
             "HOME" to NxButton.HOME,   // the Wii's HOME
             "L3" to NxButton.L3, "R3" to NxButton.R3,   // the PlayStation's stick clicks
         )
-        val ACTIONS = setOf("MIC", "SWAP", "SAVE", "LOAD", "REWIND", "FAST", "TOUCH_1", "TOUCH_2", "TOUCH_3", "TOUCH_4", "TURBO_A", "TURBO_B", "STICK_SWAP", "MOTION", "KEYPAD")
+        private val ACTIONS = setOf("MIC", "SWAP", "SAVE", "LOAD", "REWIND", "FAST", "TOUCH_1", "TOUCH_2", "TOUCH_3", "TOUCH_4", "TURBO_A", "TURBO_B", "STICK_SWAP", "MOTION", "KEYPAD")
     }
 }
 
