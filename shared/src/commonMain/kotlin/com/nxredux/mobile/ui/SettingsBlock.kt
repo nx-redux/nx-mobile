@@ -493,9 +493,14 @@ internal fun SettingsWordList(
                 val line = Modifier.fillMaxWidth().padding(start = nxListInset())
                     .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA)   // role: a disabled row
                     .nxPlainTap { nxTap(i, selected, tapOpens(i), onSelect, onOpen) }
-                val tag = row.secondary?.let { buildAnnotatedString { withStyle(tagStyle) { append(it) } } }
-                if (row.state && tag != null) NxLabelAndState(line, label = { word(AnnotatedString(row.label), it) }, state = { word(tag, it) })
-                else word(buildAnnotatedString { append(row.label); if (tag != null) { append("  "); append(tag) } }, line)
+                if (row.state && row.secondary != null) NxLabelAndState(line, label = { word(AnnotatedString(row.label), it) }, state = {
+                    // On a line of its own size: on the label's, sharing its baseline would make the row taller than the rest.
+                    Text(
+                        row.secondary, style = style.merge(tagStyle).copy(lineHeight = tagSize), maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = it,
+                    )
+                })
+                else word(buildAnnotatedString { append(row.label); row.secondary?.let { append("  "); withStyle(tagStyle) { append(it) } } }, line)
             }
         }
     }
