@@ -761,7 +761,8 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             LOGD("Called RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE");
             // The core's struct is only valid for this call (SwanStation passes a temporary): keep a copy, as RetroArch does.
             auto* received = static_cast<const struct retro_disk_control_callback*>(data);
-            hasDiskControl = received != nullptr;
+            // All empty: the core has no discs for this game (gearcoleco with a cartridge).
+            hasDiskControl = received != nullptr && received->get_num_images != nullptr;
             diskControl = hasDiskControl ? *received : retro_disk_control_callback {};
             return true;
         }

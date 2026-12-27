@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.Intent
+import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreen
@@ -24,6 +25,10 @@ import com.nxredux.mobile.runner.LiveGameStore
 class LaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (usbUnderGame(intent.action, gameAlive = { LiveGameStore.alive(this) })) leave() else bringMenu()
+    }
+
+    private fun bringMenu() {
         val tasks = runCatching { getSystemService(ActivityManager::class.java).appTasks }.getOrDefault(emptyList())
         val bases = tasks.map { t -> runCatching { t.taskInfo?.let { it.baseActivity ?: it.baseIntent.component }?.className }.getOrNull() }
         val main = mainTaskIndex(bases, MainActivity::class.java.name)
@@ -45,11 +50,22 @@ class LaunchActivity : Activity() {
                 startActivity(start, ActivityOptions.makeBasic().setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_ICON).toBundle())
             } else startActivity(start)
         }
+        leave()
+    }
+
+    private fun leave() {
         finish()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         else @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 }
+
+/**
+ * A phone or handheld plugged in while a game is alive: what is in front stays, since in launcher mode the menu's task
+ * would cover the game that is linking over that cable.
+ */
+internal fun usbUnderGame(action: String?, gameAlive: () -> Boolean): Boolean =
+    (action == UsbManager.ACTION_USB_DEVICE_ATTACHED || action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) && gameAlive()
 
 /** The index of the app's menu task: the first whose bottom activity is [mainClass] (a game's own task is not); null when none. */
 internal fun mainTaskIndex(baseClassNames: List<String?>, mainClass: String): Int? =

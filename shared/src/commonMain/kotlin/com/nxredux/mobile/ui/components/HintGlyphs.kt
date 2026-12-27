@@ -17,8 +17,8 @@ sealed interface HintGlyph {
     data class Icon(val icon: PadIcon) : HintGlyph
 
     /**
-     * The on-screen pad does not draw the button that performs the hint (Sega X in 3-button mode): the hint shows its
-     * text alone, still tappable, so the action stays reachable by touch.
+     * The on-screen pad does not draw the button that performs the hint (Sega X in 3-button mode, X on a Master System
+     * skin): the hint shows its text alone, still tappable, so the action stays reachable by touch.
      */
     data object TextOnly : HintGlyph
 }
@@ -42,13 +42,14 @@ fun interface HintGlyphs {
          * [PadProfile.menuButton] is b (the button the player taps to do it), or [HintGlyph.TextOnly] when that position is not drawn.
          * A label that is a standard button's own glyph ("A", "X", "L1") uses that button's art (the Sega drawn X doing
          * menu Y shows the X art); a position drawn as a symbol ([PadProfile.icon]) shows that symbol's [HintGlyph.Icon];
-         * any other label is a [HintGlyph.Badge].
+         * any other label is a [HintGlyph.Badge]. [drawn]: the buttons the shown skin has, which can be fewer than the
+         * profile's (the NES's has no L1 / R1); null without a skin.
          */
-        fun forPad(profile: PadProfile): HintGlyphs = HintGlyphs { b ->
+        fun forPad(profile: PadProfile, drawn: Set<NxButton>? = null): HintGlyphs = HintGlyphs { b ->
             val p = PAD_POSITIONS.firstOrNull { profile.menuButton(it) == b }
             when {
                 p == null -> HintGlyph.Art(b)
-                profile.isHidden(p) || profile.isHiddenInCluster(p) -> HintGlyph.TextOnly
+                profile.isHidden(p) || profile.isHiddenInCluster(p) || (drawn != null && p !in drawn) -> HintGlyph.TextOnly
                 profile.icon(p) != null -> HintGlyph.Icon(profile.icon(p)!!)
                 else -> profile.label(p).let { text ->
                     PAD_POSITIONS.firstOrNull { it.glyph() == text }?.let { HintGlyph.Art(it) } ?: HintGlyph.Badge(text)

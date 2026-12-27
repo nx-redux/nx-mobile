@@ -92,7 +92,46 @@ class DsCableAutoTest {
         assertEquals(Step(Cable.UP, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), false, 0))
         assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.NONE, UsbAutoLink.UP), false, 1_000))
         assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.MAYBE, UsbAutoLink.UP), false, 2_000))
-        assertEquals(Step(Cable.UP, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), false, 3_000))
+    }
+
+    @Test
+    fun psp_a_cable_plugged_in_again_is_up_only_on_a_new_link() {
+        val a = DsCableAuto(withGame = true)
+        a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), false, 0)
+        a.step(status(UsbPeer.NONE, UsbAutoLink.UP), false, 1_000)
+        assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), false, 9_000))
+        assertEquals(Step(Cable.COMING, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), false, 30_000))
+        assertEquals(Step(Cable.COMING, true), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), false, 30_000 + DsCableAuto.RETRY_MS))
+        assertEquals(Step(Cable.COMING, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.LINKING), false, 36_000))
+        assertEquals(Step(Cable.UP, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), false, 40_000))
+    }
+
+    @Test
+    fun psp_a_cable_plugged_into_a_lobby_waits_for_the_game_to_leave_it() {
+        val a = DsCableAuto(withGame = true)
+        assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), true, 1_000))
+        assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), true, 60_000))
+        assertEquals(Step(Cable.COMING, true), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), false, 61_000))
+    }
+
+    @Test
+    fun psp_a_cable_already_starting_is_still_coming_as_the_game_enters_its_lobby() {
+        val a = DsCableAuto(withGame = true)
+        assertEquals(true, a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), false, 0).start)
+        assertEquals(Step(Cable.COMING, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.LINKING), true, 1_000))
+        assertEquals(Step(Cable.UP, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.UP), true, 5_000))
+    }
+
+    @Test
+    fun psp_a_cable_still_looking_stops_once_the_lobby_is_on_the_wifi() {
+        val a = DsCableAuto(withGame = true)
+        val linking = status(UsbPeer.SEEN, UsbAutoLink.LINKING)
+        assertEquals(Step(Cable.COMING, false), a.step(linking, false, 60_000))
+        assertEquals(Step(Cable.COMING, false), a.step(linking, true, 61_000))
+        assertEquals(Step(Cable.NONE, false, stop = true), a.step(linking, true, 61_000 + DsCableAuto.HOLD_MS))
+        assertEquals(Step(Cable.NONE, false), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), true, 70_000))
+        assertEquals(Step(Cable.COMING, true), a.step(status(UsbPeer.SEEN, UsbAutoLink.IDLE), false, 80_000))
+        assertEquals(Step(Cable.COMING, false), DsCableAuto(withGame = false).run { step(linking, true, 0); step(linking, true, 60_000) })
     }
 
     @Test

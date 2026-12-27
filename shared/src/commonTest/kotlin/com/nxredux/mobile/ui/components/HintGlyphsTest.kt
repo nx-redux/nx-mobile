@@ -59,4 +59,15 @@ class HintGlyphsTest {
     @Test fun directions_and_menu_are_always_art() {
         for (b in listOf(NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT, NxButton.MENU)) assertEquals(HintGlyph.Art(b), g("MD", b))
     }
+
+    @Test fun a_button_the_skin_does_not_draw_is_text_only() {
+        val nes = HintGlyphs.forPad(PadProfile.forTag("FC"), drawn = setOf(NxButton.A, NxButton.B, NxButton.X, NxButton.Y))
+        assertEquals(HintGlyph.TextOnly, nes.glyphFor(NxButton.L1)); assertEquals(HintGlyph.TextOnly, nes.glyphFor(NxButton.R1))
+        assertEquals(HintGlyph.Art(NxButton.A), nes.glyphFor(NxButton.A)); assertEquals(HintGlyph.Badge("TA"), nes.glyphFor(NxButton.X))
+        assertEquals(HintGlyph.Art(NxButton.DOWN), nes.glyphFor(NxButton.DOWN))   // the d-pad is not one of the skin's buttons
+        assertEquals(HintGlyph.Badge("Side"), g("FC", NxButton.L1))   // without a skin
+        // By the position that does the job: the 3-button Sega pad's drawn A is the Y position.
+        val sega = HintGlyphs.forPad(PadProfile.forTag("MD", SegaPad.THREE), drawn = setOf(NxButton.A, NxButton.X, NxButton.Y))
+        assertEquals(HintGlyph.Art(NxButton.A), sega.glyphFor(NxButton.A))
+    }
 }

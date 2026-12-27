@@ -51,6 +51,9 @@ Fixed:
 - Achievements unlocked online show at once in the menu.
 - The welcome card on a new Home no longer cuts its text.
 - A DS local wireless host that leaves its room and comes back opens it again.
+- PSP, DS and 3DS over a USB cable: plugging it in no longer puts the menu over the game when NX Redux is the home app.
+- PSP local play: a cable plugged in, or a friend's game started, while you wait in a lobby no longer drops the lobby; the
+  next lobby uses the cable. A cable pulled and plugged in again links again.
 - Artwork's key prompt goes back to the Artwork page; ScreenScraper results use the game's US or world name first.
 - Genesis on PicoDrive: FM Sound Chip left alone is the YM2612, as the menu says; it played as the YM3438. The sound
   changes a little; pick YM3438 for the old one.
@@ -76,6 +79,9 @@ Fixed:
 - The Collections tab shows with the other tabs as the app starts.
 - The keyboard's confirm key shows its whole word on a narrow phone.
 - In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
+- ColecoVision: opening the in-game menu no longer closes the game.
+- In-game menu under a skin: hints name the buttons as the skin prints them (NES, Atari 5200, ColecoVision), and a button
+  the skin does not draw has no picture. Button Mapping uses the same names.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
@@ -649,9 +655,6 @@ during play redraws at once, 1440x810 to 480x270 (0013). Audio sounds fine by ea
 lobby meets over the Wi-Fi (`psp_cable.py` `nocable`) and over the cable, and after a pull both meet over the Wi-Fi.
 The source mirror is pushed.
 
-- [ ] PSP cable, the rest of `psp_cable.py` with both phones on adb: the lobby meeting again on the cable after a
-      replug (the cable came back up, but Android's USB attach put the main menu over the game), `idle`, `late`.
-
 ## Core bumps later (from the 2026-12-15 scan)
 
 Each is evaluated again at bump time against the head then current, one PR each plus the matching nx-redux PR.
@@ -821,13 +824,14 @@ The release build is now shrunk (not renamed) and ships a baseline profile. Chec
 menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
-- [ ] RetroAchievements: signing in from scratch, an unlock.
-- [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
-- [ ] Scraping a collection (perf build).
+Passed on the perf build of 2026-12-26: one Wi-Fi netplay session between the Nova and the Fold (each hosting once, the
+other told when one leaves), a console's artwork fetch, a BIOS import, a custom GPU driver install (a PS2 game ran on
+it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, the Fold's menu on
+both screens, RetroAchievements signed in from scratch and one unlock (Fold), first setup on a clean install (emulator).
+
+- [ ] Device Sync, a cable link.
 - [ ] An update does not install over a running game.
-- [ ] Perf build: a BIOS import, a custom GPU driver install, a save transfer.
-- [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
-- [ ] The Fold on the perf build: start, both menus, one game each (12 consoles passed on debug, 2026-12-24).
+- [ ] The in-app update on the signed github release.
 
 ## Menu memory and layout rule: device checks owed
 
@@ -890,16 +894,10 @@ relaunch, the GameCube "Takes effect at the next area or a fresh start" note, Do
 
 ## PSP ad hoc over the USB cable
 
-To fix (both reproduce with `tools/device-tests/psp_cable.py`, checks `late` and `replug`):
-
-- [ ] A cable plugged into a running Wi-Fi lobby drops the lobby: as the cable starts the link logs `left`, `serve off`, `log in again`, though a running session should be kept. Looks like Android's USB dialog pausing the game; not traced in code.
-- [ ] A pull and a re-plug within about 10 s: the host-side phone reports `cable up` 2 s after the plug on a cable
-      that is not linked yet, moves onto it and serves alone, then goes back to the Wi-Fi about 20 s later. Cause:
-      `DsCableAuto.step` answers UP on the pulled cable's old link as soon as the phone is seen again. The step can be
-      host-tested; the fix needs both phones to prove.
-
 Still owed:
 
+- [ ] `psp_cable.py` `second` and `late` with the Nova powering the cable: run only with the Fold powering it, since the
+      Fold's wireless debugging went off as soon as a game started the other way round.
 - [ ] Quit crash seen once on the Fold: SIGSEGV in PPSSPP's `DrawEngineGLES` constructor under `retro_unload_game`, a quit before the game finished booting behind a USB dialog.
 - [ ] From review, not seen on a device: the Wi-Fi lost mid-game is never told to the runner (`LaunchPipeline`
       `onLost` only clears `pspWifi`; `pspWifiUpdate` sends nothing for no address), so with a cable coming the
@@ -1172,6 +1170,10 @@ N64 hi-res packs (#45):
 - PSP cable: `psp_cable.py`: with only the switch phone's USB data off, the host still sees the cable (it is a USB
   device on the other phone's power), so `nocable` holds for it on the host and `pull` sees no `cable none` there (it
   moves to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
+- PSP cable: Tekken 6 does not open its lobby again after a cable was pulled while it was in one, on any build: the
+  players meet on the Wi-Fi in the open lobby, or start the game again.
+- PSP cable: the Nova's System UI crashed once and restarted as the cable's network closed (its own Wi-Fi status code);
+  the game went on.
 - Skins: a non-folding tablet upright of 1.33–1.4 aspect gets the inner screen's 12 dp lift.
 - Apps on two screens: A game app quits when its task changes display (a second Swap lost it): the app's own doing;
   other apps moved fine.

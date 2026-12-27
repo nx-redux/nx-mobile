@@ -152,8 +152,11 @@ internal class LocalWirelessController(
         recheckDownloadPlayHost()
     }
 
-    /** The empty-room wait again: a rejoin that finds the host cancels it ([followDownloadPlayHost]). */
-    private fun recheckDownloadPlayHost() {
+    /**
+     * The empty-room wait again, since one that ended while the focus was gone did nothing: a rejoin that finds the host
+     * cancels it ([followDownloadPlayHost]).
+     */
+    fun recheckDownloadPlayHost() {
         downloadPlayHostGone?.cancel(); downloadPlayHostGone = null
         followDownloadPlayHost(dsRoom.others)
     }

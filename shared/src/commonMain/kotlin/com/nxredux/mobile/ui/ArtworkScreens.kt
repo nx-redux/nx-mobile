@@ -187,7 +187,7 @@ internal fun ArtworkPageBody(
         is Screen.ArtworkConsoles -> NxDetailListBody(
             toRow = true,
             title = toolPageTitle(screen, split).orEmpty(), details = emptyList(),
-            rows = screen.rows.map { NxRow(it.name, secondary = "${it.missing} missing") },
+            rows = screen.rows.map { NxRow(it.name, secondary = "${it.missing} missing", state = true) },
             selectedIndex = selectedIndex, hints = hints(listOf(Hint(NxButton.A, "Fetch"), Hint(NxButton.B, "Back"))),
             onSelect = onSelect, onOpen = onOpen, modifier = modifier, onHint = onHint, rowsAtTop = true,
         )

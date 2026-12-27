@@ -94,6 +94,11 @@ class UsbLinkEngineTest {
         assertEquals(listOf(UsbLinkEngine.Event.UP, UsbLinkEngine.Event.DOWN, UsbLinkEngine.Event.UP, UsbLinkEngine.Event.DOWN), events)
     }
 
+    @Test fun a_cable_gone_before_the_link_is_up_reports_down() {
+        engine(UsbSide.DEVICE, FakeTransport()).onDetached()
+        assertEquals(listOf(UsbLinkEngine.Event.DOWN), events)
+    }
+
     @Test fun stop_closes_the_transport() {
         val t = FakeTransport()
         engine(UsbSide.HOST, t).stop()

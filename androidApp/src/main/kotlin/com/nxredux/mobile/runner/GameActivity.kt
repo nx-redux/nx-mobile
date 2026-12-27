@@ -122,6 +122,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         private const val QUIT_SETTINGS_REFRESH_MS = 300L
         /** How long a chosen Save & Quit may take before the frozen menu says it is saving: a quick one shows nothing. */
         private const val QUIT_SAVING_NOTICE_MS = 300L
+        /** How long the focus may be gone before the game leaves its local wireless room. */
+        private const val ROOM_LEAVE_MS = 1_000L
         /** Process-wide: false only until this process's first game screen; a process killed in the background starts over. */
         private var screenShownInProcess = false
         /** The frontend rows a pad skin leaves out ([menuLocked]): it places the screens itself (Scaling & Overlay stay shown unavailable). */
@@ -620,16 +622,23 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (isTopResumedActivity) focusResume() else if (settings.pauseWhenUnfocused) focusPause()
     }
 
+    /** A lost focus's wait before the room is left ([focusPause]). */
+    private var roomLeave: Job? = null
+
     /**
      * The game holds as under the menu (see openMenu); an open menu has already paused it. A 3DS room is kept, the core
      * running for its members under the menu's cap ([GLRetroView.runWhilePaused]): a Download Play child that loses its
-     * host cannot get it back. Any other room is left: its members would time out.
+     * host cannot get it back. Any other room is left, since its members would time out, but only once the focus has been
+     * gone for [ROOM_LEAVE_MS]: a cable plugged in takes it for a moment ([com.nxredux.mobile.LaunchActivity]).
      */
     private fun focusPause() {
         if (focusPaused || quitting) return
-        if (!wireless.keepsRoomWhilePaused) {
+        if (!wireless.keepsRoomWhilePaused) roomLeave = lifecycleScope.launch {
+            delay(ROOM_LEAVE_MS)
+            if (quitting || wireless.keepsRoomWhilePaused) return@launch
             LibretroNetplay.dsLeaveNow()
             wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
+            if (!menuOpen) holdCore()   // which the room kept running until now
         }
         focusPaused = true
         wireless.syncDsMenuCap()
@@ -646,7 +655,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         focusPaused = false
         wireless.syncDsMenuCap()
         syncMotionSensors()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
+        val roomKept = roomLeave?.isActive == true
+        roomLeave?.cancel()
+        if (roomKept) wireless.recheckDownloadPlayHost()
+        else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
         if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
@@ -773,7 +785,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override fun onStop() {
         // Asked of the link itself, before the leave: a state taken in a room would resume in the middle of a link that is
         // gone. A wireless that is only on (a game that keeps it on while played alone) still gets its resume point.
-        val inRoom = launchPipeline.dsAutoRoute && DsPresence.of(LibretroNetplay.dsPresence()) == DsPresence.ROOM
+        // A room the lost focus was about to leave counts as left.
+        val leaving = roomLeave?.isActive == true
+        roomLeave?.cancel()
+        val inRoom = launchPipeline.dsAutoRoute && !leaving && DsPresence.of(LibretroNetplay.dsPresence()) == DsPresence.ROOM
         LibretroNetplay.dsLeaveNow()
         wireless.dsRoom.check()   // an open menu pauses the core now that the room is gone
         wireless.dsMenuCap.sync(false)

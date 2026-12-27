@@ -1,7 +1,9 @@
 package com.nxredux.mobile.ui.ingame
 
 import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintGlyphs
 import com.nxredux.mobile.ui.pad.NxButton
+import com.nxredux.mobile.ui.pad.PadProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,5 +45,15 @@ class InGameTouchHintsTest {
         val page = MenuPage(PageKind.Shortcuts, "Shortcuts", emptyList())
         val hints = listOf(Hint(NxButton.LEFT, "Change"), Hint(NxButton.X, "None"), Hint(NxButton.Y, "Default"), Hint(NxButton.B, "Back"))
         assertEquals(listOf(Hint(NxButton.X, "None"), Hint(NxButton.Y, "Default")), touchOnlyHints(page, hints))
+    }
+
+    @Test fun tabHintsNeedBothButtonsOnThePad() {
+        val hints = hintsFor(root, null, panelFocus = PanelFocus.Tabs, panelTab = GamePanelTab.ACHIEVEMENTS)
+        val rest = hints.filterNot { it.label == "Tab" }
+        fun on(vararg drawn: NxButton) = tabHintsAsDrawn(hints, HintGlyphs.forPad(PadProfile.forTag("FDS"), drawn.toSet()))
+        assertEquals(hints, tabHintsAsDrawn(hints, HintGlyphs.STANDARD))   // a controller
+        assertEquals(hints, on(NxButton.L1, NxButton.R1))
+        assertEquals(rest, on(NxButton.L1))   // the disk system's DISK alone
+        assertEquals(rest, on())
     }
 }
