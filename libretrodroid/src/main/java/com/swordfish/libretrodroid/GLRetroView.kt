@@ -355,6 +355,8 @@ class GLRetroView(
         set(value) { lifecyclePause.runWhilePaused = value }
 
     private var isGameLoaded = false
+    /** The save memory as the game's save file made it, before any frame: what a resume's state is checked against. */
+    @Volatile private var fileSave: ByteArray? = null
     @Volatile private var isEmulationReady = false   // set on the lifecycle thread, read on the GL thread
     private var isAborted = false
 
@@ -835,19 +837,32 @@ class GLRetroView(
     }
 
     /**
-     * [unserializeState] for a game only just started. A core may refuse a state after taking part of it: the game then
-     * gets back the save memory and clock it had and starts again. One step on the GL thread, so no frame runs in between.
+     * [unserializeState] for a game only just started ([resumeLoad]): a refused state starts the game again with the
+     * save memory and clock it had. [checkSave]: a state that brings another save than the game's save file is undone
+     * too and the core held ([ResumeLoad.SAVE_DIFFERS]), until the frontend loads it again without the check or plays
+     * the game on. One step on the GL thread, so no frame runs in between.
      */
-    fun unserializeStateOrRestart(data: ByteArray): Boolean = runOnEmulationThread(true) {
-        val sram = LibretroDroid.serializeSRAM()
-        val rtc = LibretroDroid.serializeRTC()
-        val ok = LibretroDroid.unserializeState(data, false)
-        if (!ok) {
-            if (sram.isNotEmpty()) LibretroDroid.unserializeSRAM(sram)
-            if (rtc.isNotEmpty()) LibretroDroid.unserializeRTC(rtc)
-            LibretroDroid.reset()
+    fun unserializeStateOrRestart(data: ByteArray, checkSave: Boolean = false): ResumeLoad = runOnEmulationThread(true) {
+        resumeLoad(nativeResumeCore, data, fileSave.takeIf { checkSave })
+    }
+
+    /** The resume is over, or there is none: the save file's copy kept for its check goes. */
+    fun forgetFileSave() { fileSave = null }
+
+    private val nativeResumeCore = object : ResumeCore {
+        override fun saveMemory(): ByteArray = LibretroDroid.serializeSRAM()
+        override fun clock(): ByteArray = LibretroDroid.serializeRTC()
+        override fun load(state: ByteArray): Boolean = LibretroDroid.unserializeState(state, false)
+        override fun restore(saveMemory: ByteArray, clock: ByteArray) {
+            if (saveMemory.isNotEmpty()) LibretroDroid.unserializeSRAM(saveMemory)
+            if (clock.isNotEmpty()) LibretroDroid.unserializeRTC(clock)
         }
-        ok
+        override fun reset() = LibretroDroid.reset()
+        // Native directly: [frameSpeed] and [audioEnabled] are the main thread's, which holds the game the same way next.
+        override fun hold() {
+            LibretroDroid.setFrameSpeed(0)
+            LibretroDroid.setAudioEnabled(false)
+        }
     }
 
     fun serializeSRAM(useEmulationThread: Boolean = true): ByteArray {
@@ -1055,6 +1070,7 @@ class GLRetroView(
         data.saveRAMState?.let {
             LibretroDroid.unserializeSRAM(data.saveRAMState)
             data.saveRAMState = null
+            fileSave = LibretroDroid.serializeSRAM().takeIf { it.isNotEmpty() }
         }
         data.rtcState?.let {
             LibretroDroid.unserializeRTC(it)

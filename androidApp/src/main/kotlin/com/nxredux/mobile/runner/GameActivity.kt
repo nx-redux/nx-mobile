@@ -662,7 +662,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (roomKept) wireless.recheckDownloadPlayHost()
         else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
-        if (menuOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (menuOpen || saveChoiceOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
     }
 
@@ -730,10 +730,29 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         wireless.syncDsMenuCap()
         if (focusPaused) { syncMotionSensors(); shortcuts.pushMicSource(); return }   // another app has the focus: focusResume plays on later
         syncMotionSensors()
-        releaseCore()
+        if (!saveChoiceOpen) releaseCore()
     }
 
-    override fun corePaused(): Boolean = menuOpen || focusPaused
+    override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen
+
+    // The resume's save question is up ([SaveSession]): the game stays held under it, whatever gives the focus back
+    // or closes the menu meanwhile, until the chosen save is in place.
+    private var saveChoiceOpen = false
+
+    override suspend fun askResumeSave(): Boolean {
+        saveChoiceOpen = true
+        input.releaseAllGameInput()
+        holdCore()
+        syncKeepScreenOn()
+        return dialogs.askResumeSave()
+    }
+
+    override fun playOnAfterSaveChoice() {
+        if (!saveChoiceOpen) return
+        saveChoiceOpen = false
+        syncKeepScreenOn()
+        if (!menuOpen && !focusPaused && !quitting) releaseCore()
+    }
 
     override fun onNds3dLayout(current: Int?, displayMax: Int, sizeChange: Boolean) = res3d.onLayout(current, displayMax, sizeChange)
 
@@ -1365,6 +1384,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         ach?.detach()
         ra.achievements = null
         if (view == null || !gameReady) { ach?.stop(); finish(); return }   // not running yet: no save to write
+        // No frame between the state's serialize and the battery save's read: a game that works in its save memory
+        // would leave the two different, and the next resume would ask which to use ([SaveSession.resumeFrom]). A
+        // netplay session has no states and ends its own way.
+        if (netplayNow == null) holdCore()
         // No auto state (Quit without resume, the Kids Mode lock): the resume point stays, the battery save is written.
         if (!autoState) { saves.writeOnQuit(view, chosen, false, release = { live -> ach?.stop(native = live) }, finish = ::finish); return }
         // The refresh is a blocking call into the menu's process: run apart, so the timeout can stop waiting for it.
