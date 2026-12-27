@@ -152,7 +152,7 @@ class RsyncProcessTest {
     }
 
     @Test fun a_daemon_with_its_own_config_and_port_comes_up_and_writes_the_conf() = runBlocking {
-        val port = java.net.ServerSocket(0).use { it.localPort }   // a free port; the fake daemon listens on it
+        val port = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }   // a free port; the fake daemon listens on it
         val work = tmp.newFolder("work")
         val bin = script("d.so", "exec python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((\"127.0.0.1\", $port)); s.listen(1); time.sleep(30)'")
         val p = Rsync(bin, quiet, readyMs = 10_000).startDaemonWith("pid file = ${work.absolutePath}/rsyncd.pid\nport = $port\n", port, work)

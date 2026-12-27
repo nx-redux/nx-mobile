@@ -3,6 +3,7 @@ package com.nxredux.mobile.sync
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import java.io.File
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.TimeUnit
@@ -29,7 +30,7 @@ class RsyncDaemon : TestWatcher() {
     /** Starts [bin] with [conf] (its fixed port swapped), its files kept in [work]; the port, once it greets. */
     fun start(bin: String, work: File, conf: String): Int {
         this.work = work
-        val port = ServerSocket(0).use { it.localPort }
+        val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val confFile = File(work, "rsyncd.conf").apply { writeText(conf.replace("port = ${SyncWire.RSYNC_PORT}\n", "port = $port\n")) }
         process = ProcessBuilder(bin, "--daemon", "--no-detach", "--config=${confFile.path}")
             .redirectErrorStream(true).redirectOutput(File(work, "daemon.out")).start()
