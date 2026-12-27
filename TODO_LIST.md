@@ -842,6 +842,8 @@ relaunch, the GameCube "Takes effect at the next area or a fresh start" note, Do
 
 Still owed:
 
+- [ ] `psp_cable.py` `second` and `late` with the Nova powering the cable: run only with the Fold powering it, since the
+      Fold's wireless debugging went off as soon as a game started the other way round.
 - [ ] Quit crash seen once on the Fold: SIGSEGV in PPSSPP's `DrawEngineGLES` constructor under `retro_unload_game`, a quit before the game finished booting behind a USB dialog.
 - [ ] From review, not seen on a device: the Wi-Fi lost mid-game is never told to the runner (`LaunchPipeline`
       `onLost` only clears `pspWifi`; `pspWifiUpdate` sends nothing for no address), so with a cable coming the
@@ -1116,6 +1118,8 @@ N64 hi-res packs (#45):
   moves to the Wi-Fi about 30 s later, when the link times out). A Fold tap is missed now and then: hold the press.
 - PSP cable: Tekken 6 does not open its lobby again after a cable was pulled while it was in one, on any build: the
   players meet on the Wi-Fi in the open lobby, or start the game again.
+- PSP cable: the Nova's System UI crashed once and restarted as the cable's network closed (its own Wi-Fi status code);
+  the game went on.
 - Skins: a non-folding tablet upright of 1.33–1.4 aspect gets the inner screen's 12 dp lift.
 - Apps on two screens: A game app quits when its task changes display (a second Swap lost it): the app's own doing;
   other apps moved fine.
