@@ -92,6 +92,8 @@ gambatte_LICENSE = COPYING
 gambatte_BUILD_PATH = libgambatte/libretro
 # patches/gambatte/002: nx-redux's async slave reply for the network link cable (a service thread answers a master's
 # transfer at once from the cached SB byte; without it link-heavy games stutter on both sides). The wire is unchanged.
+# patches/gambatte/003: the link comes up whichever side starts first, and comes back after a drop.
+# patches/gambatte/004: a transfer waits until the game listens again (002 alone answers early, and Tetris VS never starts).
 
 fceumm_REPO = https://github.com/libretro/libretro-fceumm
 fceumm_HASH = fb919fb6fa881aaa6279b765d480220579e5c606
@@ -457,6 +459,7 @@ yabasanshiro_SUBMODULES = ':(exclude)yabause/src/retro_arena/nanogui-sdl/ext/eig
 # driver keeps resident. patches/azahar/0002: save states stream through ZSTD both ways, never whole and uncompressed in memory.
 # patches/azahar/0003: OpenGL stream buffers map only the range a draw writes (Mali flushes the whole mapped range on unmap).
 # patches/azahar/0004: a save state frees the texture cache's surfaces, which otherwise stay in GPU memory until the game closes.
+# patches/azahar/0005: a reboot into a title that does not load no longer hangs: a Download Play client goes on, else a reset.
 # The top-level CMakeLists needs CMake >= 3.25, above the SDK's 3.22.1 every other core uses: sdkmanager "cmake;3.30.3"
 # (upstream CI's version) and azahar_CMAKE / azahar_NINJA below. No FetchContent: ~35 git submodules, all initialised
 # recursively by the template's default. Built-in AES keyblob and open-source shared font: no BIOS. Decrypted games only.
