@@ -74,8 +74,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- USB Cable netplay: a handheld or phone on the cable brings the menu forward (and, with "always", grants
-                 the USB permission). -->
+            <!-- USB Cable netplay: a handheld or phone on the cable brings the menu forward unless a game is alive (and,
+                 with "always", grants the USB permission). -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>

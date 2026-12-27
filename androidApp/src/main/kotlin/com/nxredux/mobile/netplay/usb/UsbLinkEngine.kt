@@ -11,8 +11,8 @@ import kotlin.concurrent.thread
  * [transport] go through the [UsbHello] machine; DATA payloads go to the VPN's TUN ([attachTun]); IPv4 packets the VPN
  * reads go out as DATA frames while the link is up; HELLO / HELLO_ACK go out on the machine's word. [onEvent] hears the
  * link come up, a version mismatch (once, though the machine flags every mismatched HELLO or HELLO_ACK), and the link
- * going down. The pumps are plain methods so tests drive them without threads; [start] and [startTun] run them on their
- * own threads until [stop].
+ * going down or its cable gone. The pumps are plain methods so tests drive them without threads; [start] and [startTun]
+ * run them on their own threads until [stop].
  */
 class UsbLinkEngine(
     side: UsbSide,
@@ -61,8 +61,14 @@ class UsbLinkEngine(
         UsbFrame.encode(UsbFrame.DATA, buf, 0, n)?.let { transport.write(it) }
     }
 
-    /** The cable is gone for good. */
-    fun onDetached() = report(synchronized(lock) { hello.onDetached() })
+    /**
+     * The cable is gone for good: DOWN also before the link was up, so a bring-up waiting for UP lets go of the port
+     * (a phone holding a dead accessory cannot be switched into a new one).
+     */
+    fun onDetached() {
+        synchronized(lock) { hello.onDetached() }
+        onEvent(Event.DOWN)
+    }
 
     /** The cable reader and the [TICK_MS] ticker, each on its own thread, until [stop]. */
     fun start() {

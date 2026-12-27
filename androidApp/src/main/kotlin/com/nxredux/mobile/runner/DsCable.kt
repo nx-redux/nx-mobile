@@ -26,7 +26,8 @@ import kotlin.concurrent.thread
  * A DS, 3DS or PSP game on the automatic route and the phone-to-phone USB cable: the link is told of a phone on the port
  * from the game's start, and the cable is started when the game's wireless comes on, or for PSP from the game's start
  * ([DsCableAuto]). The cable itself is the menu process's ([PrefsProvider.usbCableAuto]); Android's VPN consent is
- * asked here, over the game, when the app does not hold it. The cable this started stops with the game.
+ * asked here, over the game, when the app does not hold it. The cable this started stops with the
+ * game, or when [DsCableAuto] gives it up.
  *
  * Made with the activity (it registers for the consent's result). Main thread.
  */
@@ -67,6 +68,7 @@ class DsCable(private val activity: ComponentActivity, private val scope: Corout
                 if (step.start && consented()) ask(start = true)?.let { started ->
                     step = auto.step(started.status, wireless, SystemClock.elapsedRealtime())
                 }
+                if (step.stop) withContext(Dispatchers.IO) { stopMine(app) }
                 LibretroNetplay.dsSetCable(step.cable.code)
             }
             delay(POLL_MS)
@@ -80,7 +82,7 @@ class DsCable(private val activity: ComponentActivity, private val scope: Corout
         if (closed) stopMine(app)
     }
 
-    /** Stops the cable this game started, once: [close] and a start that answers after it both come here. */
+    /** Stops the cable this game started, once: a stopping step, [close] and a start that answers after it come here. */
     private fun stopMine(app: Context) {
         val t = token.getAndSet(null) ?: return
         runCatching { PrefsProvider.usbCableStopIf(app, t) }.onFailure { NxLog.w(TAG, "could not stop the USB cable", it) }
