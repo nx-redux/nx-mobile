@@ -187,6 +187,11 @@ nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests
 - [ ] nx-redux needs our Gambatte patch `004`: with a Brick, two-player Tetris started by the phone's player stops at an
       empty playfield (an old build did against a new one on the Mac, 2026-12-28).
 
+## PPSSPP 2.0.1 save states: owed on the handheld
+
+- [ ] nx-redux needs our PPSSPP patch `0015` (upstream 9a310dc5): on the same 2.0.1 pin, it refuses whole save states
+      over values that real games save (Ace Combat X).
+
 ## RetroAchievements: an online unlock is kept on disk (fix/ra-online-unlock): check owed
 
 An unlock the server takes during play is written to the confirmed journal, so the menu shows it unlocked without a
