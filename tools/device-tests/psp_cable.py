@@ -9,7 +9,8 @@ off is a pull, on is a plug. Each phone needs a save state of the game one Cross
 
 A phone's buttons are pressed as gamepad keys, or as taps on its on-screen pad when CROSS_XY and CIRCLE_XY are given
 (`958,1634`). Checks: `pull`, `replug`, `idle` (the other phone not in a game, with what it shows), `late` (a cable
-plugged into a running lobby), `nocable`. Passes and fails are judged on the link's log lines; the report goes to
+plugged into a running lobby), `second` (the other game starts while one waits in its lobby), `nocable`.
+Passes and fails are judged on the link's log lines; the report goes to
 `.local/device-tests/psp-cable-<date>.md` with a screenshot per check. Debug log must be on in the app on both
 phones. The game's resume point and the phones' screen timeout are put back, and the switch phone's USB data is always left on.
 """
@@ -211,11 +212,12 @@ class Run:
             if p.dialogs_seen:
                 self.note("USB dialog on %s at game start" % p.name, "INFO", ", ".join(sorted(set(p.dialogs_seen))))
 
-    def cable_up(self, phones, timeout=60):
-        """Waits for the link on [phones]; a USB dialog Android leaves up is reported, since nothing here may answer it."""
+    def cable_up(self, phones, timeout=60, since=None):
+        """Waits for the link on [phones], after [since] (each phone's own time) when given; a USB dialog Android leaves
+        up is reported, since nothing here may answer it."""
         end = time.time() + timeout
         while time.time() < end:
-            if all(p.has(r"PSP link: cable up") for p in phones):
+            if all(p.has(r"PSP link: cable up", since[p] if since else 0.0) for p in phones):
                 return True
             self.dialogs()
             time.sleep(2)
@@ -325,22 +327,15 @@ class Run:
         time.sleep(8)
         plugged = self.host.now()
         self.cable(True)
-        end = time.time() + 90
-        while time.time() < end:
-            self.dialogs()
-            last = [p.has(r"PSP link: cable (up|none|coming)", plugged) for p in self.both]
-            if time.time() > end - 55 and all(f and "cable up" in f[-1] for f in last):
-                break
-            time.sleep(3)
+        # The game still has its lobby open, so no new link starts: a cable that reads as up here is the dead one.
+        self.settle(35)
         ups = self.host.has(r"PSP link: cable up", plugged)
-        coming = self.host.has(r"PSP link: cable coming", plugged)
-        early = bool(ups and coming and seconds(ups[0]) < seconds(coming[0]))
-        self.note("host waits for the real link", not early,
-                  "'cable up' %.0f s after the plug, then 'cable coming' %.0f s after it: up on a dead cable"
-                  % (seconds(ups[0]) - plugged, seconds(coming[0]) - plugged) if early else "")
-        final = [p.has(r"PSP link: cable (up|none|coming)", plugged) for p in self.both]
-        self.note("link back on both", all(f and "cable up" in f[-1] for f in final),
-                  "; ".join("%s: %s" % (p.name, f[-1].split("PSP link: ")[-1] if f else "nothing") for p, f in zip(self.both, final)))
+        self.note("host does not take the dead link for up", not ups,
+                  "'cable up' %.0f s after the plug" % (seconds(ups[0]) - plugged) if ups else "")
+        # Tekken 6 does not open its lobby again after its network changed under it, so the link itself is the proof.
+        marks = {p: p.now() for p in self.both}
+        self.leave(self.both)
+        self.note("a new link comes up once the game leaves its lobby", self.cable_up(self.both, since=marks))
 
     def idle(self):
         self.cable(True)
@@ -372,12 +367,32 @@ class Run:
         marks = {p: p.now() for p in self.both}
         self.cable(True)
         self.settle(40)
-        moved = [p.name for p in self.both if p.has(r"PSP link: on the cable", marks[p])]
-        self.note("nothing moves while in the lobby", not moved, ", ".join(moved))
-        self.leave(self.both)
+        moved = [p.name for p in self.both if p.has(r"PSP link: (on the cable|left)|log in again|no other device", marks[p])]
+        self.note("the lobby is kept", not moved, ", ".join(moved))
         marks = {p: p.now() for p in self.both}
-        self.enter(self.both)
-        self.note("the next lobby is on the cable", all(p.has(r"PSP link: on the cable", marks[p]) for p in self.both))
+        self.leave(self.both)
+        if not self.cable_up(self.both, since=marks):
+            return
+        marks = {p: p.now() for p in self.both}
+        ok = self.enter(self.both)
+        self.note("the next lobby is on the cable", ok and self.met(marks) and
+                  all(p.has(r"PSP link: server .*on the cable", marks[p]) for p in self.both))
+
+    def second(self):
+        """One phone waits in its lobby with the cable in; the other's game starts later and joins it. Both ways round."""
+        self.cable(True)
+        for first, later in ((self.host, self.switch), (self.switch, self.host)):
+            self.start([first])
+            self.settle(12)
+            self.note("%s waits in its lobby" % first.name, self.enter([first]))
+            self.settle(8)
+            marks = {p: p.now() for p in self.both}
+            later.launch()
+            self.settle(12)
+            self.note("its lobby is kept", not first.has(r"PSP link: left|log in again", marks[first]))
+            self.enter([later])
+            servers = {p: (p.has(r"PSP link: server ") or ["no server"])[-1].split("PSP link: ")[-1] for p in self.both}
+            self.note("both meet", self.met(marks), "; ".join("%s: %s" % (p.name, servers[p]) for p in self.both))
 
     def nocable(self):
         self.cable(False)
@@ -390,6 +405,10 @@ class Run:
             took = seconds(answered[0]) - seconds(asked[0]) if asked and answered else None
             self.note("%s: server within 1.5 s" % p.name, took is not None and took <= 1.5, "%.2f s" % took if took is not None else "no answer")
             self.note("%s: no hold, no cable" % p.name, not p.has(r"held for the cable|on the cable"))
+
+    def met(self, marks):
+        """One of the two served the other after its mark."""
+        return any(p.wait(r"another device is on this server", 10, marks[p]) for p in self.both)
 
     def subnets_match(self):
         nets = []
@@ -438,7 +457,7 @@ class Run:
         return 1 if any(r[2] == "FAIL" for r in self.rows) else 0
 
 
-CHECKS = ("pull", "replug", "idle", "late", "nocable")
+CHECKS = ("pull", "replug", "idle", "late", "second", "nocable")
 
 
 def main():

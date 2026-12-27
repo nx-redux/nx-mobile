@@ -5,12 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 
 class SocketChannelTest {
     private fun pair(): Pair<SocketChannel, SocketChannel> {
-        val server = ServerSocket(0)
+        // On 127.0.0.1 itself: a Mac gives a server on every address a port another program already has there.
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val client = Socket("127.0.0.1", server.localPort)
         val accepted = server.accept(); server.close()
         return SocketChannel(accepted) to SocketChannel(client)
