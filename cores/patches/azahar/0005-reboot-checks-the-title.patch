@@ -1,0 +1,45 @@
+# licence: modifies Azahar (https://github.com/azahar-emu/azahar), GPL-3.0 or later since 2127.0 (see
+# LICENSES/azahar.txt); this patch is distributed under the same licence.
+A reboot into a title whose file is there but damaged shut the running title down, then loaded nothing: the core hung.
+The title is now checked first, its code included. For a Download Play child the running one goes on, so the 3DS
+Download Play client says the game did not start and drops the copy it kept; for any other title it is reset, as when
+the file is missing.
+
+--- a/src/core/hle/service/apt/ns.cpp
++++ b/src/core/hle/service/apt/ns.cpp
+@@ -69,6 +69,17 @@
+     return process;
+ }
+ 
++static bool Loads(const std::string& path) {
++    auto loader = Loader::GetLoader(path);
++    if (!loader || loader->LoadKernelMemoryMode().second != Loader::ResultStatus::Success) {
++        return false;
++    }
++    std::vector<u8> code;
++    const auto result = loader->ReadCode(code);
++    return result == Loader::ResultStatus::Success ||
++           result == Loader::ResultStatus::ErrorNotImplemented;
++}
++
+ void RebootToTitle(Core::System& system, FS::MediaType media_type, u64 title_id,
+                    std::optional<Kernel::MemoryMode> mem_mode) {
+     std::string new_path;
+@@ -85,6 +96,17 @@
+                      "Failed to find title '{}' to jump to, resetting current title instead.",
+                      new_path);
+         new_path.clear();
++    } else if (!Loads(new_path)) {
++        // The reset shuts this title down before it loads the next one: a damaged file would leave
++        // nothing running.
++        LOG_ERROR(Service_APT, "Title 0x{:016x} does not load", title_id);
++        // The program that asked for a Download Play child waits to see it start and tells the
++        // player when it does not. One that jumps to another title has already ended.
++        constexpr u32 DLP_CHILD_HIGH = 0x00040001;
++        if (static_cast<u32>(title_id >> 32) == DLP_CHILD_HIGH) {
++            return;
++        }
++        new_path.clear();
+     }
+ 
+     std::optional<u8> mem_mode_u8;

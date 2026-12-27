@@ -53,6 +53,10 @@ Fixed:
 - Achievements unlocked online show at once in the menu.
 - The welcome card on a new Home no longer cuts its text.
 - A DS local wireless host that leaves its room and comes back opens it again.
+- Game Boy link: it connects whichever player starts first, right after an earlier link too, and comes back after a
+  Wi-Fi drop. Two-player games that never got past their start, such as Tetris, now play.
+- 3DS Download Play: a kept game that is damaged says it did not start and is downloaded again; it closed Download Play
+  after 20 seconds, every time.
 - PSP, DS and 3DS over a USB cable: plugging it in no longer puts the menu over the game when NX Redux is the home app.
 - PSP local play: a cable plugged in, or a friend's game started, while you wait in a lobby no longer drops the lobby; the
   next lobby uses the cable. A cable pulled and plugged in again links again.
@@ -200,8 +204,9 @@ Rename and sign-in too), which was squeezed out before. Seen on a phone emulator
 
 nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests only.
 
-- [ ] Two devices, GBA Wireless Adapter on gpSP and on mGBA: a link, a leave and a second link in the same session.
-- [ ] Two devices, a Game Boy link that drops and reconnects.
+- [ ] nx-redux's Gambatte patch has no address reuse either: a host that links again within a minute should fail there too.
+- [ ] nx-redux needs our Gambatte patch `004`: with a Brick, two-player Tetris started by the phone's player stops at an
+      empty playfield (an old build did against a new one on the Mac, 2026-12-28).
 
 ## Titles: text roles, a brighter section title (chore/ui-text-titles): checks owed
 
@@ -209,7 +214,6 @@ A panel's or pop-up's title is 16 sp, the grey line under it 13, a group's title
 the hint grey everywhere, a step's or a tool's big title 30. Seen on a phone and a 3.3" emulator, mostly on a test page.
 
 - [ ] Change art: the "Saved to …" note at the right of the game's line on a narrow panel (a game in an extra folder).
-- [ ] Netplay, Host Game over a cable, USB: the device's name and address whole in the panel.
 
 ## Buttons: one text role (chore/ui-text-buttons): checks owed
 
@@ -345,7 +349,6 @@ steady when turned off and quits cleanly.
       preset with feedback or an interlace pass looks right (it now advances once per shown frame, as on a software core).
 - [ ] 3DS or DS with Shader Screens = Both and a GLSL preset: both screens shaded as before; the frame time is lower.
 - [ ] Two controllers in a multi-player game: rumble follows the pad last pressed.
-- [ ] Netplay as the joiner: the game syncs and starts as before.
 
 ## One pill button, one press dip, shared tap modifiers (chore/ui-buttons-press): checks owed
 
@@ -401,11 +404,9 @@ work on a NES game.
 - [ ] RetroAchievements: an unlock's toast, chime and screenshot, the panel's tab, mute, quit while a session is live.
 - [ ] 3DS (the layouts and touch passed on the Nova 2026-12-24): Large screen in portrait, a rotation, a second screen's
       split and its restore, stylus mode's cursor.
-- [ ] DS local wireless on two devices: the menu's Continue / Disconnect / Quit and its cap, Local Wireless off and on
-      from the menu, another window's focus; PSP ad hoc; the DS cable route.
-- [ ] Download Play, DS and 3DS: a game that fails to start shows the client again; the 3DS host quits ("The host
-      left").
-- [ ] Netplay launch over USB and a Cable Link still start: their launch extras moved with `GameNetplay`.
+- [ ] DS local wireless on two devices: Local Wireless off from the menu, another window's focus; PSP ad hoc; the DS cable
+      route.
+- [ ] DS Download Play: a game that fails to start shows the client again (needs a host that sends a bad ROM).
 
 ## Menu performance: fades, Minimal, Backdrop rows, settings rows, pager (perf/menu): checks owed
 
@@ -495,7 +496,6 @@ by reading. On the Nova (2026-12-21): nine consoles (GL and Vulkan) launch, draw
       quit right then: no crash or hang. Plug a headset in and out while live.
 - [ ] DS / 3DS Screen shader Sharp with one screen unshaded at a fractional scale: even pixels. A multi-pass GLSL and
       slang preset looks as before; rewind on a large-state core still works.
-- [ ] Netplay: host a lockstep match and a GBA link and join: connects as before; host and cancel leaves at once.
 
 ## One scroll for texts the pad reads: fade, 72 dp step, Scroll hint (chore/scroll-container): checks owed
 
@@ -532,9 +532,7 @@ adjust strip, Fast Forward Audio flips on A, the Controls page lists its rows, B
 resumes.
 
 - [ ] In-game Emulator page: an option that hides others keeps the highlight on its row.
-- [ ] Session roots: a Wi-Fi netplay match (Continue / Leave only, no tabs), a Cable Link match and after it ends, DS
-      local wireless on (Continue / Disconnect with the count / Quit) and off again, a Download Play client, Kids Mode
-      for a kid (no Options).
+- [ ] Session roots: a Download Play client, Kids Mode for a kid (no Options).
 - [ ] Two screens (Nova with the second display): the panel's All options opens Options, its Shader row opens the
       picker alone and B on its top level closes the menu, its Reset tile asks and Cancel resumes the game; in the
       panel a visual row changes in place with no strip.
@@ -556,14 +554,13 @@ pills; the Layout panel opens as before.
 The Join list drops a host that stopped and follows one that changed game; a Kids Mode lock closes the Netplay sheet;
 the USB cable stops when the game after a handshake does not launch; the Wii U local server survives a cut-off or IPv6
 packet, logs out a client that reconnects from the same port, frees its ports on a failed bind and compares sequence
-ids across their wrap. Unit-tested (nexlocal over real sockets); nothing run between two devices.
+ids across their wrap. Unit-tested (nexlocal over real sockets); the cable and the Join list also
+ran between two Novas (2026-12-28).
 
 - [ ] Two phones, Mario Kart 8 local online: a normal session; force-close on one phone and rejoin within a minute;
       the idle stop fires after both quit.
-- [ ] Wi-Fi Join list: a host that stops leaves within about 5 s; a host that changes game shows the new one; the
-      highlight stays on its host when a row above leaves; no flicker on weak Wi-Fi.
-- [ ] USB cable: an ordinary host and join keeps the cable up in the game; B pressed as the link connects, then a
-      relink.
+- [ ] Wi-Fi Join list: a host that stops leaves within about 5 s; the highlight stays on its host when a row
+      above leaves; no flicker on weak Wi-Fi.
 
 ## One pill list core, one keep-in-view, two pills that glide (chore/ui-pill-list-core): checks owed
 
@@ -861,7 +858,6 @@ other told when one leaves), a console's artwork fetch, a BIOS import, a custom 
 it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, the Fold's menu on
 both screens, RetroAchievements signed in from scratch and one unlock (Fold), first setup on a clean install (emulator).
 
-- [ ] Device Sync, a cable link.
 - [ ] An update does not install over a running game.
 - [ ] The in-app update on the signed github release.
 
@@ -950,7 +946,7 @@ Still owed:
 - [ ] Merge a split console in the home summary → play time follows the games. (Nova 2026-11-22: not run, every game is in the read-only SD extra.)
 - [ ] SAF home (Play build): the scrape and sync files beside the games are still written.
 - [ ] gpSP Wireless Adapter phone↔Brick (Union Room trade), phone host then Brick host; patched phone with an older Brick build still connects.
-- [ ] N64 netplay input still arrives after pause and resume (two devices); a game from a picked file still opens.
+- [ ] A game from a picked file still opens.
 
 ## Game info from ScreenScraper
 

@@ -252,4 +252,9 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
   alone, so pick one without a cartridge clock. `pair_harness` plays a fixed input stream that takes Mario Kart: Super
   Circuit into a 2-player game.
 - gambatte: `HAVE_NETWORK` is on upstream (`jni/Android.mk`); nx-redux `patches/gambatte/002` (async slave reply) minus
-  its `Makefile.common` hunk (`-lpthread`; bionic has pthreads in libc).
+  its `Makefile.common` hunk (`-lpthread`; bionic has pthreads in libc). `003`: an option update that changes nothing
+  keeps the link, the port is free again at once, and the service thread makes the link and links again after a drop on
+  either side (TCP keepalive finds a peer that went silent; the wire is unchanged). `004`: the game takes one byte
+  each time it listens and the next transfer waits for that, 50 ms at most; with `002` alone Tetris's two-player round
+  never starts. The side that listens needs it (the player who did not start the two-player game), so a handheld
+  without it still fails there.
