@@ -27,6 +27,9 @@ Changed:
   with a notice; any other scan only says they are there.
 - Layouts → Button hints Hide is for the main pages only: the apps and NX Settings always show theirs with a controller.
 - Kids Mode: setup asks for notifications when a day has play times; a parent's full menu has one Apps tab.
+- Save states, their pictures and each emulator's settings are kept in one folder per console and emulator (`GBA-mgba`,
+  not `MGBA-mgba`); the update moves them, and the `.minui` folder is gone. Device Sync needs the handheld's update of
+  the same release.
 - First-launch tips: B closes one for now; only Don't show again, selected, hides it for good.
 - PPSSPP 2.0.1: phone slowdowns of 2.0 fixed, older cheats and RetroAchievements work again, shader caches kept, game fixes.
 
@@ -74,6 +77,24 @@ Fixed:
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
+
+## Folders by console and emulator (feat/state-folders-per-console): checks, docs and the handheld owed
+
+State folders are `<CONSOLE>-<core>` (`GBA-mgba`, `SFC-mednafen_supafaust`, `PS-swanstation`, `MD-`/`SMS-`/`GG-`/
+`SG1000-`/`SEGACD-genesis_plus_gx`) and hold the slot pictures and the last-used-slot marker; the settings folders
+under `.userdata/android` have the same names; `recent.txt` and `shortcuts.txt` are in `.userdata/android`. A data
+root in the old layout is moved the first time the app reads it (the newer file stays where two meet, `.minui` is
+removed), an import reads an older export as today's, and Device Sync carries no `.minui`. Unit-tested, and run on the
+Android 15 emulator: an update over old data, then gpSP, mGBA and Genesis Plus GX on Master System started, quit and
+resumed from the new folders.
+
+- [ ] The handheld (nx-redux) ships the same layout in the same release: its state folders, the pictures and markers
+      inside them, and its sync rule list without `.minui`. Until then a sync leaves the other device's folders unread.
+- [ ] A phone with real states on mGBA, Supafaust, SwanStation and Genesis Plus GX: after the update each game resumes,
+      its slot pictures show, its Console and Game Settings are kept, and Home's lists are as they were.
+- [ ] Device Sync both ways with the updated handheld; a Classic NES cart's states meet in `GBA-mgba`.
+- [ ] Import of an export made before the update, and of a card not yet updated.
+- [ ] Docs: the Saves and Device Sync pages' folder names.
 
 ## Pictures owed (docs and first setup)
 

@@ -63,6 +63,9 @@ object DataRoot {
     @Volatile private var done = false
     /** Private data seen: it only goes with the move, which sets the marker, so the private root is not walked again. */
     @Volatile private var privateHasData = false
+    /** The root [ensureLayout] has settled in this process. */
+    @Volatile private var layoutRoot: String? = null
+    private val layoutLock = Any()
     /** One settings and one home locator for the process: [of] is called per store call. */
     @Volatile private var settings: AndroidAppSettings? = null
     @SuppressLint("StaticFieldLeak")   // holds the application context only
@@ -79,7 +82,46 @@ object DataRoot {
         val app = context.applicationContext
         val decision = decide(app)
         if (decision.mark) markDone(app)
+        ensureLayout(app, decision.root)
         return decision.root
+    }
+
+    /**
+     * Brings [root] to today's folder layout ([LayoutMove]) the first time this process answers it, before any reader
+     * has it: one reading the new places of a root still in the old layout would find nothing, and its next write would
+     * then win over the file that has not moved yet. Another root (the home after a move, a new home) is checked in its
+     * turn, and one that cannot be read now (its card out, access off) when it can. Never from the game process: the
+     * menu process owns the root, and a game only gets it from there ([settled]).
+     */
+    private fun ensureLayout(app: Context, root: File) {
+        if (layoutRoot == root.path || AppProcess.isGame()) return
+        synchronized(layoutLock) {
+            if (layoutRoot == root.path) return
+            val data = File(root, ".userdata")
+            if (!data.isDirectory || !data.canRead()) return
+            if (LayoutMove.due(root)) moveLayout(app, root)
+            layoutRoot = root.path
+        }
+    }
+
+    /** [LayoutMove] on [root] now; a failure is logged and the root is tried again by the next process. */
+    private fun moveLayout(app: Context, root: File) {
+        runCatching {
+            val moved = LayoutMove.run(root) { SharedSaves.gamesByConsole(AndroidLibraryIndexStore.current(app)) }
+            NxLog.i(TAG, "moved $moved files of ${root.path} to the folders by console")
+        }.onFailure { NxLog.w(TAG, "moving ${root.path} to the folders by console failed", it) }
+    }
+
+    /**
+     * The private root, in today's layout ([LayoutMove]): for what works on its files in place whichever root is
+     * answered now. A move into the home asks first, so a reader during the move finds the files at today's places and
+     * the home gets none in the old layout; so do the upgrade's steps that rewrite the lists there.
+     */
+    internal fun privateInLayout(context: Context): File {
+        val app = context.applicationContext
+        val private = private(app)
+        synchronized(layoutLock) { if (LayoutMove.due(private)) moveLayout(app, private) }
+        return private
     }
 
     /** [of] once a move it needs has finished: one root for a whole session. Blocks, so never on the main thread. */
@@ -192,7 +234,7 @@ object DataRoot {
             try {
                 synchronized(moving) {
                     GameTimeService.closeForMove()
-                    return moveAll(private(app), target).also { privateHasData = false }
+                    return moveAll(privateInLayout(app), target).also { privateHasData = false }
                 }
             } catch (e: Exception) {
                 GameTimeService.closeForMove()   // a store opened during the move may hold a file the move replaced
@@ -254,7 +296,7 @@ object DataRoot {
                     when {
                         again.move != null -> {
                             GameTimeService.closeForMove()
-                            val moved = moveAll(private(app), again.move)
+                            val moved = moveAll(privateInLayout(app), again.move)
                             privateHasData = false
                             NxLog.i(TAG, "moved $moved files into ${again.move.path}")
                             markDone(app)

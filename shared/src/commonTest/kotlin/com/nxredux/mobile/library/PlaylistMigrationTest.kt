@@ -28,7 +28,6 @@ class PlaylistMigrationTest {
         assertTrue(GameRename.consoleFolder("PS-pcsx_rearmed", "PS"))
         assertFalse(GameRename.consoleFolder("PS2-armsx2", "PS"))
         assertFalse(GameRename.consoleFolder("PSP", "PS"))
-        assertFalse(GameRename.consoleFolder(".minui", "PS"))
     }
 
     @Test fun the_plan_renames_every_console_folders_files_and_leaves_a_taken_name() {
@@ -36,12 +35,11 @@ class PlaylistMigrationTest {
             "Saves" to listOf("PS", "PSP"),
             "Saves/PS" to listOf("FF7 (Disc 1).chd.sav", "FF7 (Disc 2).chd.sav", "FF7 (Disc 1).srm", "FF7.srm"),
             "Saves/PSP" to listOf("FF7 (Disc 1).chd.sav"),
-            ".userdata/shared" to listOf(".minui", "PS-pcsx_rearmed", "PSX-swanstation"),
-            ".userdata/shared/PS-pcsx_rearmed" to listOf("FF7 (Disc 1).chd.st0", "FF7 (Disc 1).chd.st9"),
-            ".userdata/shared/PSX-swanstation" to listOf("FF7 (Disc 1).chd.st1"),
-            ".userdata/shared/.minui" to listOf("PS", "recent.txt"),
-            ".userdata/shared/.minui/PS" to listOf("FF7 (Disc 1).chd.txt", "FF7 (Disc 1).chd.9.bmp"),
-            ".userdata/android" to listOf("PS-pcsx_rearmed", "hidden.txt"),
+            ".userdata/shared" to listOf("PS-pcsx_rearmed", "PS-swanstation", "PSP-ppsspp"),
+            ".userdata/shared/PS-pcsx_rearmed" to listOf("FF7 (Disc 1).chd.st0", "FF7 (Disc 1).chd.st9", "FF7 (Disc 1).chd.txt", "FF7 (Disc 1).chd.9.bmp"),
+            ".userdata/shared/PS-swanstation" to listOf("FF7 (Disc 1).chd.st1"),
+            ".userdata/shared/PSP-ppsspp" to listOf("FF7 (Disc 1).chd.txt"),
+            ".userdata/android" to listOf("PS-pcsx_rearmed", "hidden.txt", "recent.txt"),
             ".userdata/android/PS-pcsx_rearmed" to listOf("FF7 (Disc 1).chd.cfg"),
         )
         assertEquals(
@@ -49,9 +47,9 @@ class PlaylistMigrationTest {
                 "Saves/PS/FF7 (Disc 1).chd.sav" to "Saves/PS/FF7.m3u.sav",
                 ".userdata/shared/PS-pcsx_rearmed/FF7 (Disc 1).chd.st0" to ".userdata/shared/PS-pcsx_rearmed/FF7.m3u.st0",
                 ".userdata/shared/PS-pcsx_rearmed/FF7 (Disc 1).chd.st9" to ".userdata/shared/PS-pcsx_rearmed/FF7.m3u.st9",
-                ".userdata/shared/PSX-swanstation/FF7 (Disc 1).chd.st1" to ".userdata/shared/PSX-swanstation/FF7.m3u.st1",
-                ".userdata/shared/.minui/PS/FF7 (Disc 1).chd.txt" to ".userdata/shared/.minui/PS/FF7.m3u.txt",
-                ".userdata/shared/.minui/PS/FF7 (Disc 1).chd.9.bmp" to ".userdata/shared/.minui/PS/FF7.m3u.9.bmp",
+                ".userdata/shared/PS-swanstation/FF7 (Disc 1).chd.st1" to ".userdata/shared/PS-swanstation/FF7.m3u.st1",
+                ".userdata/shared/PS-pcsx_rearmed/FF7 (Disc 1).chd.txt" to ".userdata/shared/PS-pcsx_rearmed/FF7.m3u.txt",
+                ".userdata/shared/PS-pcsx_rearmed/FF7 (Disc 1).chd.9.bmp" to ".userdata/shared/PS-pcsx_rearmed/FF7.m3u.9.bmp",
                 ".userdata/android/PS-pcsx_rearmed/FF7 (Disc 1).chd.cfg" to ".userdata/android/PS-pcsx_rearmed/FF7.m3u.cfg",
             ),   // FF7 (Disc 1).srm stays: FF7.srm is taken
             GameRename.plan("PS", "FF7 (Disc 1).chd", "FF7.m3u") { tree[it].orEmpty() }.toSet(),

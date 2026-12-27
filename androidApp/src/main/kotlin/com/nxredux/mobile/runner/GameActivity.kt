@@ -297,7 +297,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         get() = saves.lastSlotCache
         set(value) { saves.lastSlotCache = value }
     override val saveStates: SaveStates? get() = saves.saveStates
-    /** Saves, states, configs and `.minui` markers: [DataRoot.settled] once per session. */
+    /** Saves, states, their pictures and markers, configs: [DataRoot.settled] once per session. */
     private lateinit var dataRoot: File
     /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
     private var usingData = false

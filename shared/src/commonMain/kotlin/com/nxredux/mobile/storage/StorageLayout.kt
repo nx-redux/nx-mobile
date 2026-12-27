@@ -9,8 +9,8 @@ object StorageLayout {
 
     private const val SHARED = ".userdata/shared/"
     private const val ANDROID = ".userdata/android/"
-    private const val HIDDEN = "hidden.txt"
-    private const val BADGES = "badges.txt"
+    /** The player's own lists, kept beside the per-core folders. */
+    private val LISTS = setOf(NxPaths.RECENTS, NxPaths.SHORTCUTS, NxPaths.HIDDEN, NxPaths.BADGES).map { it.removePrefix(ANDROID) }.toSet()
     private val STAY_FOLDERS = setOf("ra", "sidecars")
 
     /** The kind of [rel], a `/`-separated path relative to the private root. */
@@ -21,9 +21,9 @@ object StorageLayout {
         else -> Kind.STAY
     }
 
-    /** `hidden.txt`, `badges.txt`, and a file in a per-core folder (`<TAG>-<core>/`); every other android file stays. */
+    /** The lists ([LISTS]) and a file in a per-core folder (`<TAG>-<core>/`); every other android file stays. */
     private fun androidKind(tail: String): Kind {
-        if (tail == HIDDEN || tail == BADGES) return Kind.MOVE
+        if (tail in LISTS) return Kind.MOVE
         val slash = tail.indexOf('/')
         if (slash <= 0) return Kind.STAY
         val folder = tail.substring(0, slash)

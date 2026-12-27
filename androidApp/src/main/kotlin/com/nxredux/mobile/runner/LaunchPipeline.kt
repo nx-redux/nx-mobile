@@ -653,7 +653,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // for the unpack (after the inner-file check below), since Use extracted file name names them after the
             // archive's inner file; the config and marker names never depend on the settings.
             paths = NxPaths(tag, coreId, romFileName, settings.saveNaming)
-            showResumeCover(tag)   // the screenshot's name depends on the tag and ROM name only: up long before the core loads
+            showResumeCover(tag)   // the screenshot's name needs no save setting: up long before the core loads
             val home = AndroidHomeLocator(activity).current()   // a SAF tree or a file ref (the media home without access): BiosImport picks the tree
             // netplay: a session on a copy never touches the real saves: its session folder is its own.
             val sessionDir = if (np?.onCopy == true) NetplaySessionDir.dir(activity.filesDir) else null

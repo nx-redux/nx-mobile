@@ -42,7 +42,7 @@ class AndroidStorageUpgrade(context: Context) : StorageUpgradePlatform {
 
     override suspend fun restoreHomeKeys(extraId: String): Boolean = withContext(Dispatchers.IO) {
         if (!GameTimeService.renamePaths(app) { GameKeys.toHome(it, extraId) }) return@withContext false
-        restoreKeys(DataRoot.private(app), extraId)
+        restoreKeys(DataRoot.privateInLayout(app), extraId)
         NxLog.i(TAG, "the extra $extraId is the home's Roms again")
         true
     }
@@ -93,7 +93,7 @@ class AndroidStorageUpgrade(context: Context) : StorageUpgradePlatform {
         val target = into?.let { File(FileRefs.path(it)) } ?: MediaHome.dir(app)
         copyFolder(source, old, BIOS, File(target, BIOS))
         val collections = copyFolder(source, old, COLLECTIONS, File(target, COLLECTIONS))
-        rewriteKeys(DataRoot.private(app), collections, extra.id)
+        rewriteKeys(DataRoot.privateInLayout(app), collections, extra.id)
         NxLog.i(TAG, "old home ${old.value} is the extra ${extra.id}")
         extra
     }

@@ -29,13 +29,13 @@ class DataRootTest {
 
     @Test fun movesSavesStatesAndConfigs() {
         writeFile(private, "Saves/GBA/a.srm", "save")
-        writeFile(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
+        writeFile(private, ".userdata/shared/GBA-mgba/a.st0", "state")
         writeFile(private, ".userdata/android/GBA-mgba/minarch.cfg", "cfg")
 
         assertEquals(3, DataRoot.moveAll(private, home))
 
         assertEquals("save", File(home, "Saves/GBA/a.srm").readText())
-        assertEquals("state", File(home, ".userdata/shared/MGBA-mgba/a.st0").readText())
+        assertEquals("state", File(home, ".userdata/shared/GBA-mgba/a.st0").readText())
         assertEquals("cfg", File(home, ".userdata/android/GBA-mgba/minarch.cfg").readText())
         assertEquals(emptySet<String>(), files(private))
         assertFalse(File(private, "Saves").exists())   // emptied folders go too
@@ -246,7 +246,7 @@ class DataRootTest {
     }
 
     @Test fun failedCopyLeavesPrivateIntact() {
-        writeFile(private, ".userdata/shared/MGBA-mgba/a.st0", "state")
+        writeFile(private, ".userdata/shared/GBA-mgba/a.st0", "state")
         writeFile(private, "Saves/GBA/a.srm", "save")
         writeFile(private, "Cheats/GBA/a.cht", "cheat")
         writeFile(home, "Saves", "a file where the folder should be")
@@ -347,7 +347,7 @@ class DataRootTest {
         val old = File(base, "old").apply { mkdirs() }
         writeFile(old, "Saves/GBA/a.srm", "a", mtime = 1000L)
         writeFile(old, "Saves/GBA/b.srm", "old b", mtime = 3000L)
-        writeFile(old, ".userdata/shared/MGBA-mgba/a.st0", "state", mtime = 1000L)
+        writeFile(old, ".userdata/shared/GBA-mgba/a.st0", "state", mtime = 1000L)
         writeFile(old, "Roms/GBA/a.gba", "rom")
         writeFile(home, "Saves/GBA/b.srm", "new b", mtime = 2000L)
 
@@ -357,9 +357,9 @@ class DataRootTest {
         assertEquals(1000L, File(home, "Saves/GBA/a.srm").lastModified())
         assertEquals("old b", File(home, "Saves/GBA/b.srm").readText())   // newer wins
         assertEquals("new b", File(home, "Saves/GBA/b.srm.bak-${DataRoot.backupStamp(2000L)}").readText())
-        assertEquals("state", File(home, ".userdata/shared/MGBA-mgba/a.st0").readText())
+        assertEquals("state", File(home, ".userdata/shared/GBA-mgba/a.st0").readText())
         assertFalse(File(home, "Roms").exists())                              // no ROMs
-        assertEquals(setOf("Saves/GBA/a.srm", "Saves/GBA/b.srm", ".userdata/shared/MGBA-mgba/a.st0", "Roms/GBA/a.gba"), files(old))   // nothing deleted
+        assertEquals(setOf("Saves/GBA/a.srm", "Saves/GBA/b.srm", ".userdata/shared/GBA-mgba/a.st0", "Roms/GBA/a.gba"), files(old))   // nothing deleted
     }
 
     // The root choice

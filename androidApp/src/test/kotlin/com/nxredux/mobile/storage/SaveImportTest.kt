@@ -191,10 +191,10 @@ class SaveImportTest {
         file(a, "Saves/GBC/Pokemon - Crystal.srm", "sram", t0)
         file(a, "Saves/GBC/Pokemon - Crystal.gbc.rtc", "rtc", t0)
         file(a, ".userdata/shared/GBC-gambatte/Pokemon - Crystal.state1", "state", t0)
-        file(a, ".userdata/shared/.minui/GBC/Pokemon - Crystal.gbc.1.bmp", "png", t0)
+        file(a, ".userdata/shared/GBC-gambatte/Pokemon - Crystal.gbc.1.bmp", "png", t0)
         val zip = ByteArrayOutputStream().also { SaveExport.write(a, it) }.toByteArray()
         SaveImporter(b).run(ZipImportFiles { ByteArrayInputStream(zip) })
-        for (p in listOf("Saves/GBC/Pokemon - Crystal.srm", "Saves/GBC/Pokemon - Crystal.gbc.rtc", ".userdata/shared/GBC-gambatte/Pokemon - Crystal.state1", ".userdata/shared/.minui/GBC/Pokemon - Crystal.gbc.1.bmp")) {
+        for (p in listOf("Saves/GBC/Pokemon - Crystal.srm", "Saves/GBC/Pokemon - Crystal.gbc.rtc", ".userdata/shared/GBC-gambatte/Pokemon - Crystal.state1", ".userdata/shared/GBC-gambatte/Pokemon - Crystal.gbc.1.bmp")) {
             assertEquals(p, File(a, p).readText(), File(b, p).readText())
             assertTrue(p, kotlin.math.abs(File(a, p).lastModified() - File(b, p).lastModified()) <= 2_000)
         }
@@ -420,7 +420,7 @@ class SaveImportTest {
 
     private val ra = SaveNaming(SaveFormat.RETROARCH, StateFormat.RETROARCH)
     private val raw = ByteArray(4096) { (it % 11).toByte() }
-    private val states = ".userdata/shared/MGBA-mgba"
+    private val states = ".userdata/shared/GBA-mgba"
 
     private fun bytes(root: File, path: String, data: ByteArray, mtime: Long = t0) = writeFile(root, path, data, mtime)
 
@@ -559,16 +559,16 @@ class SaveImportTest {
     @Test fun nextui_state_moves_with_its_picture() {
         val sd = tmp.newFolder("sd")
         file(sd, "$states/X.state", "mine")
-        file(sd, ".userdata/shared/.minui/MGBA/X.gba.0.bmp", "my picture")
+        file(sd, "$states/X.gba.0.bmp", "my picture")
         val zip = zipOf(
-            Triple(".userdata/shared/.minui/MGBA/X.gba.0.bmp", "its picture", t0),
+            Triple("$states/X.gba.0.bmp", "its picture", t0),
             Triple("$states/X.state", "incoming", t0),
         )
         val summary = SaveImporter(sd, now = { t0 }).run(ZipImportFiles { ByteArrayInputStream(zip) })
         assertEquals("mine", File(sd, "$states/X.state").readText())
         assertEquals("incoming", File(sd, "$states/X.state1").readText())
-        assertEquals("my picture", File(sd, ".userdata/shared/.minui/MGBA/X.gba.0.bmp").readText())
-        assertEquals("its picture", File(sd, ".userdata/shared/.minui/MGBA/X.gba.1.bmp").readText())
+        assertEquals("my picture", File(sd, "$states/X.gba.0.bmp").readText())
+        assertEquals("its picture", File(sd, "$states/X.gba.1.bmp").readText())
         assertEquals(ImportSummary(states = 1, markers = 1, stateEmulators = setOf("mGBA")), summary)
         assertFalse(File(sd, ".userdata/android/.import-staging").exists())
     }
@@ -589,24 +589,56 @@ class SaveImportTest {
         file(sd, "$states/X.state", "same")
         val zip = zipOf(
             Triple("$states/X.state", "same", t0),
-            Triple(".userdata/shared/.minui/MGBA/X.gba.0.bmp", "its picture", t0),
-            Triple(".userdata/shared/.minui/MGBA/Lonely.gba.3.bmp", "no state", t0),
+            Triple("$states/X.gba.0.bmp", "its picture", t0),
+            Triple("$states/Lonely.gba.3.bmp", "no state", t0),
         )
         val summary = SaveImporter(sd).run(ZipImportFiles { ByteArrayInputStream(zip) })
         assertEquals(ImportSummary(identical = 1), summary)
-        assertFalse(File(sd, ".userdata/shared/.minui").exists())
+        assertEquals(listOf("X.state"), File(sd, states).list()!!.toList())
         assertFalse(File(sd, ".userdata/android/.import-staging").exists())
     }
 
     @Test fun last_slot_marker_only_when_missing() {
         val src = tmp.newFolder("card"); val sd = tmp.newFolder("sd")
-        file(sd, ".userdata/shared/.minui/MGBA/X.gba.txt", "3", t0 - 60_000)
-        file(src, ".userdata/shared/.minui/MGBA/X.gba.txt", "5", t0)   // newer, still not taken
-        file(src, ".userdata/shared/.minui/MGBA/Y.gba.txt", "1")
+        file(sd, "$states/X.gba.txt", "3", t0 - 60_000)
+        file(src, "$states/X.gba.txt", "5", t0)   // newer, still not taken
+        file(src, "$states/Y.gba.txt", "1")
         val summary = SaveImporter(sd).run(DirImportFiles(src))
         assertEquals(ImportSummary(markers = 1, identical = 1), summary)
-        assertEquals("3", File(sd, ".userdata/shared/.minui/MGBA/X.gba.txt").readText())
-        assertEquals("1", File(sd, ".userdata/shared/.minui/MGBA/Y.gba.txt").readText())
+        assertEquals("3", File(sd, "$states/X.gba.txt").readText())
+        assertEquals("1", File(sd, "$states/Y.gba.txt").readText())
+    }
+
+    @Test fun a_source_in_the_old_layout_lands_in_todays_folders() {
+        val sd = tmp.newFolder("sd")
+        file(sd, "$states/X.state", "mine")
+        val zip = zipOf(
+            Triple(".userdata/shared/.minui/MGBA/X.gba.0.bmp", "its picture", t0),
+            Triple(".userdata/shared/MGBA-mgba/X.state", "incoming", t0),
+            Triple(".userdata/shared/.minui/MGBA/X.gba.txt", "0", t0),
+            Triple(".userdata/shared/.minui/recent.txt", "/Roms/x", t0),
+            Triple(".userdata/shared/.minui/PORTS/Celeste.sh.txt", "1", t0),
+        )
+        val summary = SaveImporter(sd, now = { t0 }).run(ZipImportFiles { ByteArrayInputStream(zip) })
+        assertEquals("mine", File(sd, "$states/X.state").readText())
+        assertEquals("incoming", File(sd, "$states/X.state1").readText())
+        assertEquals("its picture", File(sd, "$states/X.gba.1.bmp").readText())
+        assertEquals("0", File(sd, "$states/X.gba.txt").readText())
+        assertEquals(ImportSummary(states = 1, markers = 2, ignored = 2, stateEmulators = setOf("mGBA")), summary)
+        assertFalse(File(sd, ".userdata/shared/.minui").exists())
+        assertFalse(File(sd, ".userdata/shared/MGBA-mgba").exists())
+        assertFalse(File(sd, NxPaths.RECENTS).exists())
+    }
+
+    @Test fun an_old_shared_gpgx_state_goes_to_its_games_console() {
+        val src = tmp.newFolder("card"); val sd = tmp.newFolder("sd")
+        file(src, ".userdata/shared/GPGX-genesis_plus_gx/Alex Kidd.state.auto", "sms")
+        file(src, ".userdata/shared/GPGX-genesis_plus_gx/Sonic.state.auto", "md")
+        file(src, ".userdata/shared/.minui/GPGX/Alex Kidd.sms.9.bmp", "picture")
+        SaveImporter(sd, matcher = SaveMatcher(index("SMS" to listOf("Alex Kidd.sms"), "MD" to listOf("Sonic.md")))).run(DirImportFiles(src))
+        assertEquals("sms", File(sd, ".userdata/shared/SMS-genesis_plus_gx/Alex Kidd.state.auto").readText())
+        assertEquals("picture", File(sd, ".userdata/shared/SMS-genesis_plus_gx/Alex Kidd.sms.9.bmp").readText())
+        assertEquals("md", File(sd, ".userdata/shared/MD-genesis_plus_gx/Sonic.state.auto").readText())
     }
 
     @Test fun macos_junk_outside_the_layout_is_only_counted() {

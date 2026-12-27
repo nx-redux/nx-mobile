@@ -1,5 +1,6 @@
 package com.nxredux.mobile.backup
 
+import com.nxredux.mobile.storage.OldLayout
 import java.io.File
 
 /**
@@ -26,14 +27,17 @@ object BackupConfigs {
         return count
     }
 
-    /** Copies staged `.cfg` files into the data root where none exists yet; returns the count copied. */
+    /**
+     * Copies staged `.cfg` files into the data root where none exists yet; returns the count copied. A backup made
+     * before the folders went by console lands under today's folder names ([OldLayout]).
+     */
     fun putBack(staging: File, dataRoot: File): Int {
         val dirs = staging.listFiles { f -> f.isDirectory } ?: return 0
         var count = 0
         for (dir in dirs) {
             val cfgs = dir.listFiles { f -> f.isFile && f.name.endsWith(".cfg") } ?: continue
             for (cfg in cfgs) {
-                val target = File(File(dataRoot, "$ANDROID_DIR/${dir.name}"), cfg.name)
+                val target = File(dataRoot, OldLayout.current("$ANDROID_DIR/${dir.name}/${cfg.name}") { emptyMap() } ?: continue)
                 if (target.exists()) continue
                 if (copyAtomically(cfg, target)) count++
             }

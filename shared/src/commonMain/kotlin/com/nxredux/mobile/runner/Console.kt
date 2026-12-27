@@ -3,7 +3,7 @@ package com.nxredux.mobile.runner
 /**
  * A console groups the tags that run it. On the handheld a tag is "console + emulator" (`GBA` = gpsp,
  * `MGBA` = mgba), each with its own Saves/<TAG>/; here saves are one folder per console, Saves/<console tag>/
- * ([defaultTag], NxPaths.savesDir), and states stay per tag. [tags] are in preference order: the first is the built-in
+ * ([defaultTag], NxPaths.savesDir), and states one per console and emulator. [tags] are in preference order: the first is the built-in
  * default (Settings → Default emulators picks another). A folder's tag only names its console: a game runs its own
  * Emulator pick (`systems.txt`), else the console's Default emulators one, whichever of the console's folders holds it.
  * [aliases] are folder names that mean this console, lowercase. [extensions] are set explicitly: the extensions this

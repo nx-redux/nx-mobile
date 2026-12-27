@@ -17,7 +17,7 @@ class SyncProgressTest {
         assertEquals("GB-gambatte/t.gb.st0", SyncProgress.fileLine("GB-gambatte/t.gb.st0"))
         assertEquals("GB/Pokémon (USA).srm", SyncProgress.fileLine("GB/Pokémon (USA).srm"))
         listOf("", "   ", "sending incremental file list", "receiving incremental file list", "sent 172 bytes  received 15 bytes  374.00 bytes/sec",
-            "total size is 4  speedup is 0.02", "GB-gambatte/", ".minui/GB/", "              2  50%    0.00kB/s    0:00:00  ",
+            "total size is 4  speedup is 0.02", "GB-gambatte/", "GBA-gpsp/", "              2  50%    0.00kB/s    0:00:00  ",
             "     0   0%    0.00kB/s    0:00:00 (xfr#0, to-chk=3/6)",
             "rsync: [sender] change_dir \"/r/.media\" (in roms) failed: No such file or directory (2)", "rsync error: some files/attrs were not transferred (code 23) at main.c(1338) [sender=3.4.1]",
             "@ERROR: Unknown module 'x'").forEach { assertNull(SyncProgress.fileLine(it), it) }

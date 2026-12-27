@@ -47,9 +47,9 @@ class Phone:
         self.name, self.slot = name, slot
         stem = os.path.splitext(os.path.basename(self.rom))[0]
         states = "%s/.userdata/shared/PSP-ppsspp" % home
-        minui = "%s/.userdata/shared/.minui/PSP/%s" % (home, os.path.basename(self.rom))
+        marks = "%s/%s" % (states, os.path.basename(self.rom))
         self.state = "%s/%s.state%s" % (states, stem, slot if slot else "")
-        self.auto = ["%s/%s.state.auto" % (states, stem), minui + ".9.bmp", minui + ".txt"]
+        self.auto = ["%s/%s.state.auto" % (states, stem), marks + ".9.bmp", marks + ".txt"]
         self.timeout = None
         self.set_aside = False
         self.dialogs_seen = []

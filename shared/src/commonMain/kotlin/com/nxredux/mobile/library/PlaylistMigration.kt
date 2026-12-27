@@ -39,8 +39,8 @@ object GameRename {
     }
 
     /**
-     * True when the data-root folder [dirName] holds data of [tag]'s console: `Saves/<TAG>`, `.minui/<TAG>`, or a
-     * `<TAG>-<core>` states or options folder, for any tag of the console (as the handheld spells it too).
+     * True when the data-root folder [dirName] holds data of [tag]'s console: `Saves/<TAG>` or a `<TAG>-<core>` states
+     * or options folder, for any tag of the console (as the handheld spells it too: a leftover emulator folder counts).
      */
     fun consoleFolder(dirName: String, tag: String): Boolean {
         val console = CoreRegistry.consoleOf(tag)
@@ -49,7 +49,7 @@ object GameRename {
     }
 
     /** The data-root folders whose console folders ([consoleFolder]) hold a game's files. */
-    private val DATA_PARENTS = listOf("Saves", ".userdata/shared", ".userdata/shared/.minui", ".userdata/android")
+    private val DATA_PARENTS = listOf("Saves", ".userdata/shared", ".userdata/android")
 
     /**
      * The renames, data-root-relative old path → new, that move [from]'s files under [tag]'s console to [to]'s names

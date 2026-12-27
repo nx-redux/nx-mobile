@@ -69,9 +69,13 @@ class Teardown(unittest.TestCase):
         self.assertEqual([
             "/sdcard/NXRedux/.userdata/shared/N64-mupen64plus_next/Super Mario 64.state.auto",
             "/sdcard/NXRedux/.userdata/shared/N64-mupen64plus_next/Super Mario 64.z64.st9",
-            "/sdcard/NXRedux/.userdata/shared/.minui/N64/Super Mario 64.z64.9.bmp",
-            "/sdcard/NXRedux/.userdata/shared/.minui/N64/Super Mario 64.z64.txt",
+            "/sdcard/NXRedux/.userdata/shared/N64-mupen64plus_next/Super Mario 64.z64.9.bmp",
+            "/sdcard/NXRedux/.userdata/shared/N64-mupen64plus_next/Super Mario 64.z64.txt",
         ], pacing.Pacing(args()).auto_files())
+
+    def test_data_folders_go_by_console(self):
+        self.assertEqual(["GBA", "SFC", "PS", "MD", "SMS", "SEGACD", "GBA", "N64"],
+                         [pacing.console_tag(t) for t in ("MGBA", "SUPA", "PSX", "GPGX", "GPGX_SMS", "gpgx_segacd", "GBA", "N64")])
 
     def test_the_auto_state_is_set_aside_for_the_runs_and_put_back(self):
         p = pacing.Pacing(args())

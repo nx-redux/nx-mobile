@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import com.nxredux.mobile.library.LibraryIndex
-import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -161,9 +160,7 @@ class AndroidSaveTransfer(
     private fun importer() = SaveImporter(DataRoot.settled(app), naming = AndroidAppSettings(app).saveNaming, matcher = SaveMatcher(libraryIndex()))
 
     /** The library's index, read off the main thread; null when there is none (every loose save is then unmatched). */
-    private fun libraryIndex(): LibraryIndex? = runCatching {
-        File(DataRoot.private(app), ".userdata/android/library.json").takeIf { it.isFile }?.readText()?.let(LibraryIndexCodec::decode)
-    }.getOrNull()
+    private fun libraryIndex(): LibraryIndex? = AndroidLibraryIndexStore.current(app)
 
     private fun deleteDocument(uri: Uri): Boolean =
         runCatching { DocumentsContract.deleteDocument(resolver, uri) }.onFailure { NxLog.w(TAG, "could not delete $uri", it) }.getOrDefault(false)

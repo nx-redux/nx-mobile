@@ -703,7 +703,7 @@ object CoreRegistry {
         Console("gba", "Game Boy Advance", listOf("GBA", "MGBA"), setOf("gba", "mgba", "game boy advance"), setOf("gba", "bin", "agb", "gbz", "u1"), rawSram = true),
         Console("fc", "Nintendo ES", listOf("FC"), setOf("fc", "nes", "famicom", "nintendo entertainment system", "nintendo es"), setOf("nes", "unf", "unif"), rawSram = true),
         Console("sfc", "Super Nintendo ES", listOf("SFC", "SUPA"), setOf("sfc", "snes", "supa", "super famicom", "super nintendo", "super nintendo es"), setOf("sfc", "smc", "fig", "swc", "bs", "st"), rawSram = true),
-        // PicoDrive first, as the Brick's MD pak; GPGX is its GPGX pak (Genesis Plus GX), states in GPGX-genesis_plus_gx.
+        // PicoDrive first, as the Brick's MD pak; GPGX is its GPGX pak (Genesis Plus GX).
         Console("md", "Sega Genesis", listOf("MD", "GPGX"), setOf("md", "gen", "genesis", "smd", "gpgx", "mega drive", "megadrive", "sega mega drive", "sega genesis"), setOf("md", "gen", "smd", "bin", "68k"), rawSram = true),
         // Their Genesis Plus GX tags are GPGX_<console tag> here, GPGX on the handheld (handheldTag).
         Console("sms", "Sega Master System", listOf("SMS", "GPGX_SMS"), setOf("sms", "master system", "sega master system"), setOf("sms"), rawSram = false),
@@ -786,8 +786,8 @@ object CoreRegistry {
     /**
      * The handheld's tag for this phone's [tag] (uppercase): a game's tag also names its console here, so Genesis Plus GX
      * on Master System, Game Gear, Sega CD and SG-1000 is GPGX_SMS, GPGX_GG, GPGX_SEGACD and GPGX_SG1000, all the
-     * handheld's one GPGX pak; every other tag is the handheld's own. Used wherever a tag meets the handheld: state folders
-     * (`.userdata/shared/GPGX-genesis_plus_gx`), Device Sync's folder tags, netplay's wire, and the labels the user reads.
+     * handheld's one GPGX pak; every other tag is the handheld's own. Used wherever a tag meets the handheld: Device
+     * Sync's folder tags, netplay's wire, and the labels the user reads.
      */
     fun handheldTag(tag: String): String = tag.trim().uppercase().let { if (it.startsWith(GPGX_PREFIX)) "GPGX" else it }
 
