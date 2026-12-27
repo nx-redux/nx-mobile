@@ -18,6 +18,8 @@ Changed:
 - The Tools tab is now Apps, and All Apps is App Drawer.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
+- The home folder is always NXRedux on the phone's storage or an SD card. Settings → Library → Home folder switches
+  between them and moves nothing: move the old folder's content yourself. A home in another folder keeps working.
 - Held L2 / R2 keeps jumping letters.
 - Smoother menus: fades, a faster game open, swipes that follow the finger; tidier text sizes, buttons and tags.
 - In-game pop-ups match the menu, and so does the notice after a save from the menu.
@@ -95,6 +97,37 @@ resumed from the new folders.
 - [ ] Device Sync both ways with the updated handheld; a Classic NES cart's states meet in `GBA-mgba`.
 - [ ] Import of an export made before the update, and of a card not yet updated.
 - [ ] Docs: the Saves and Device Sync pages' folder names.
+
+## The old move of app-private data removed, the home only on a storage (chore/remove-private-data-move): checks, docs owed
+
+The one-time move of saves kept inside the app (installs from v0.3.0 and earlier) is gone with its upgrade screen, its
+background move and the gate that held it off during a game or a sync. The data root is the home folder when it is a
+plain folder, else the app's media folder. A phone whose saves were still inside the app (Not now on the upgrade screen,
+or a move that kept failing) no longer reads them: they stay in app storage.
+
+The home is a storage's NXRedux folder and nothing else: first setup's Pick another folder and the folder picker behind
+Settings → Library → Home folder are gone. The row offers the other storages (none: no `›`, a notice on A); the app makes
+the folder there, uses it and moves nothing, and a page names the old folder for the player to move. The copy offer
+after a home change is gone with its code. A home picked as any folder by an earlier version keeps working. With All
+files access off, the All files access row says to turn it on again or copy the home's content into the media folder.
+
+Unit-tested, and run on the Android 15 emulator: an update over existing data (menu, resume, Save & Quit), a fresh
+install through first setup with All files access, and the home to a virtual SD card and back (folder made, used, the
+old one named; one storage: the notice).
+
+- [ ] A real phone with a card: Home folder → the card, move the old folder's content by hand, Rescan: games, saves and
+      recents are back. Then the same back to the phone.
+- [ ] A real phone: update, then a game resumes and saves.
+- [ ] A fresh install without All files access: setup ends on the media home and a game saves there. Then All files
+      access on: Home folder offers the phone's storage and names the media folder as the old one.
+- [ ] All files access turned off on a running install: the library is the media folder's, and the row's note reads well
+      on a narrow screen.
+- [ ] A restored Android backup puts its emulator settings back once the home can be reached.
+- [ ] First setup leaves an empty `game_time.db` in `Android/media/<package>/.userdata/shared`: play time is opened
+      before the home is picked. It was carried into the home before; now it stays there, unused.
+- [ ] Docs: the home folder pages (first setup's pick without Pick another folder, Settings → Library → Home folder,
+      moving the home to a card by hand, All files access off). A handheld card's root is no longer offered as the home.
+- [ ] Android 10 and older and the Play build still pick the home with Android's picker: decide whether that stays.
 
 ## Pictures owed (docs and first setup)
 

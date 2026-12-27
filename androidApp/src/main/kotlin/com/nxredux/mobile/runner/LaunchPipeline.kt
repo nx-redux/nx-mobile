@@ -166,7 +166,6 @@ internal interface LaunchHost : GameScreenHost {
     val isDc: Boolean
     val isN3ds: Boolean
 
-    var usingData: Boolean
     var dataRoot: File
     var overlayRoots: Overlays.Roots
     var shaderRoots: Shaders.Roots
@@ -639,10 +638,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 ?: withContext(Dispatchers.IO) { runCatching { refs.displayName(content) }.getOrNull() } ?: title
             // Binder calls to the menu process, so off the main thread; a menu process that cannot answer fails the launch, not the app.
             dataRoot = withContext(Dispatchers.IO) {
-                runCatching {
-                    if (!usingData) { DataRoot.useBegin(host.activity); usingData = true }   // no move starts under the session
-                    DataRoot.settled(host.activity)   // waits for a move still running
-                }.onFailure { NxLog.w(TAG_LOG, "data root unavailable", it) }.getOrNull()
+                runCatching { DataRoot.settled(host.activity) }.onFailure { NxLog.w(TAG_LOG, "data root unavailable", it) }.getOrNull()
             } ?: return refuse("The game's storage could not be reached. Try again.")
             // Bundled overlays and shaders: app-private for good.
             val privateRoot = DataRoot.private(activity)

@@ -66,14 +66,13 @@ class NxApplication : Application() {
                 ?: null.also { Thread({ com.nxredux.mobile.runner.N3dsDownloadPlay.dir = N3dsDownloadPlayFiles.copy(this) }, "n3ds-dlp-files").start() }
         }
         // Off the main thread, as both touch storage: drops an earlier run's update download (its .part, or an APK the
-        // installer already took or the user cancelled), then starts moving older private data into the home folder.
+        // installer already took or the user cancelled), then puts a restored backup's emulator settings back.
         // Not in the game process: the menu process owns this, and a second run would race it.
         if (!game) {
             Thread({
                 File(cacheDir, "update").deleteRecursively()
-                DataRoot.startIfDue(this)
                 com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(this)
-            }, "data-root").start()
+            }, "restored-configs").start()
         }
         // Compose resources find their context through a provider, and providers start only in the main process: the game
         // process's in-game menu (its console logos) would throw on its first resource.

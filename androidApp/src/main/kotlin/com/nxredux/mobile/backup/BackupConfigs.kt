@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * Copies the per-core and per-game `.cfg` files between the data root and a staging folder that
- * Android Auto Backup can reach. The core folder rule mirrors `StorageLayout.androidKind`.
+ * Android Auto Backup can reach.
  */
 object BackupConfigs {
     private const val ANDROID_DIR = ".userdata/android"

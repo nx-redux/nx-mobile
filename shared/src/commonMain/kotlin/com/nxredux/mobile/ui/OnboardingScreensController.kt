@@ -18,7 +18,6 @@ import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.settings.stepFrom
-import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.sync.DeviceSyncController
@@ -183,7 +182,7 @@ internal class OnboardingScreensController(
     fun menuPadShown(): Boolean {
         if (!deps.settings.padSkin) return false
         when (screen.value) {
-            is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary, is Screen.StorageUpgrade -> return false
+            is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary -> return false
             else -> Unit
         }
         // First setup between the welcome and HANDHELD (the folder steps and their pickers): not asked yet.
@@ -749,9 +748,6 @@ internal class OnboardingScreensController(
         deps.settings.onboardingDone = true
         deps.settings.onboardingStep = null
         deps.settings.onboardingHandheld = null
-        // A new install has nothing to upgrade, unless data waits to move. Before any load can ask the gate (a new install's
-        // private root is a few files to walk).
-        deps.storageUpgrade?.markIfEmpty()
         scope.launch {
             host.rebuildMainRows()
             // Once an install: the last page fades away and Home comes in after it.
@@ -898,29 +894,25 @@ internal class OnboardingScreensController(
     }
 
     /**
-     * [volume]'s NXRedux folder, made when missing, becomes the home ([AppState.setHome]). False, with the error said, when it
-     * cannot be made or written, or the home refuses it: the pick stays. Null when [on] was left during the folder checks
-     * (B, or another pick): nothing is set.
+     * [volume]'s NXRedux folder, made when missing ([makeStorageHome]), becomes the home ([AppState.setHome]). False, with
+     * the error said, when it cannot be made or written, or the home refuses it: the pick stays. Null when [on] was left
+     * during the folder checks (B, or another pick): nothing is set.
      */
     private suspend fun takeStorageHome(volume: LocalVolume, on: Screen): Boolean? {
         val files = deps.localFiles ?: return false
-        val root = volume.path.trimEnd('/')
-        val dir = "$root/${deps.homeFolderName}"
-        if (!files.isDirectory(dir)) files.mkdir(root, deps.homeFolderName)
-        val writable = files.canWrite(dir)
+        val ref = files.makeStorageHome(volume, deps.homeFolderName)
         if (screen.value != on) return null
-        if (!writable) {
-            error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}. Pick another folder."
+        if (ref == null) {
+            error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}."
             return false
         }
-        val ref = FileRefs.of(dir)
         host.setHome(ref)
         return deps.settings.treeRef == ref
     }
 
     private var storageTake: Job? = null
 
-    /** A row on the home pick: a storage takes its NXRedux folder, the last row (or the only one) opens the picker. */
+    /** A row on the home pick: a storage takes its NXRedux folder; without storages the one row opens the picker. */
     fun pickFolderRow(s: Screen.PickFolder, index: Int) {
         val volume = s.volumes.getOrNull(index) ?: return host.pickHome()
         // One at a time: a second A while the folder checks run would set the home twice, with two scans.
@@ -960,7 +952,7 @@ internal class OnboardingScreensController(
             else -> false
         }
         if (!first) return null
-        storageHome?.let { return "Your home folder is $it. Go back to pick another, or change it later in Settings." }
+        storageHome?.let { return "Your home folder is $it." }
         val media = deps.homes?.media ?: return null
         if (!mediaHomeTaken) return null
         return "Your games folder is ${host.mediaPath(media)}. Put ROMs and BIOS there with a file manager. Uninstalling the app removes it."

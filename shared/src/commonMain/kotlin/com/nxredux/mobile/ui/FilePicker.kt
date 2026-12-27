@@ -12,10 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/** The home pick's refusal at the phone's storage root. */
-const val HOME_NOT_INTERNAL_ROOT = "The phone's storage root can't be the home. Pick or create a folder in it, like NXRedux."
-/** The home picker's status at the phone's storage root. */
-const val INTERNAL_ROOT_STATUS = "Storage root: pick or create a folder in it"
+/** Android's own picker gave a home that takes no new files. */
 const val HOME_NOT_WRITABLE = "That folder can't be written to. Pick a folder on your phone's storage or SD card."
 internal const val BAD_FOLDER_NAME = "That name can't be used."
 internal const val FOLDER_EXISTS = "A folder with that name already exists."
@@ -24,8 +21,6 @@ internal const val STORAGE_TITLE = "Storage"
 
 /** What the list-style picker ([FilePickerController]) picks. */
 sealed interface FilePickMode {
-    /** The home folder: checked for writes before it is taken. */
-    data object Home : FilePickMode
     data object Extra : FilePickMode
     data object ImportFolder : FilePickMode
     /** A `.zip`: zips list after the folders and there is no action row. */
@@ -55,24 +50,11 @@ sealed interface PickerRow {
 private val byName: Comparator<String> = compareBy<String> { it.lowercase() }.thenBy { it }
 
 /**
- * What a folder is as a home, for the home picker: empty (hidden names aside); an NX Redux folder (its `Roms`, with at
- * most `Bios`, `Saves`, `Collections`, `Cheats` and hidden names beside it); else one holding other files, whose games
- * first setup ([sorts]) will sort into Roms.
- */
-internal fun homeFolderStatus(entries: List<LocalEntry>, sorts: Boolean = true): String {
-    val shown = entries.filter { !it.name.startsWith(".") }
-    if (shown.isEmpty()) return "Empty folder"
-    val own = setOf("roms", "bios", "saves", "collections", "cheats")
-    if (shown.any { it.isDir && it.name.equals("Roms", true) } && shown.all { it.isDir && it.name.lowercase() in own }) return "NX Redux folder"
-    return if (sorts) "Has other files: games found in it will be sorted into Roms" else "Has other files: only games in its Roms folder will show"
-}
-
-/**
  * The action's words for [mode] naming [folder], the folder shown; null for [FilePickMode.ImportZip], which has none.
  * A name too long for the row is cut where it is drawn ([SetupButtons]), so New folder beside it keeps its room.
  */
 internal fun pickActionLabel(mode: FilePickMode, folder: String): String? = when (mode) {
-    FilePickMode.Home, FilePickMode.Extra, FilePickMode.ImportFolder -> "Use $folder"
+    FilePickMode.Extra, FilePickMode.ImportFolder -> "Use $folder"
     is FilePickMode.Export -> "Save in $folder"
     FilePickMode.ImportZip -> null
 }
@@ -81,7 +63,7 @@ internal fun pickActionLabel(mode: FilePickMode, folder: String): String? = when
  * A folder's rows for [mode]: "..", the folders A–Z ignoring case, then the files A–Z (in ImportZip only the `.zip`
  * files, which pick; elsewhere every file, shown but not picked), dot entries hidden, "Nothing here" when none is left;
  * last the action row and New folder (neither in [FilePickMode.ImportZip]). [folder]: the shown folder's name, as the
- * action says it. [canPick] false: no action (the phone's storage root for a home or an extra folder; New folder stays).
+ * action says it. [canPick] false: no action (the phone's storage root for an extra folder; New folder stays).
  */
 internal fun pickerRows(mode: FilePickMode, entries: List<LocalEntry>, folder: String, canPick: Boolean = true): List<PickerRow> {
     val action = pickActionLabel(mode, folder)?.let { PickerRow.Action(it) }
@@ -98,7 +80,7 @@ internal fun pickerRows(mode: FilePickMode, entries: List<LocalEntry>, folder: S
 
 /**
  * The app's own list-style picker, used for every pick while All files access is on. It opens over the current
- * screen, starts in the file home's parent (HOME, EXTRA) or the home itself (imports, export) or at the volume list, and
+ * screen, starts in the file home's parent (an extra folder) or the home itself (imports, export) or at the volume list, and
  * walks folders by path through [files]. A result is delivered after the screen it was opened from (and its selection) is
  * back, so a caller sees the same screen as after Android's picker; B at the volume list delivers null. One listing or
  * check at a time: presses wait for it.
@@ -175,15 +157,11 @@ internal class FilePickerController(
         work = scope.launch { block() }
     }
 
-    /** The home being picked is first setup's, whose loose games it sorts. */
-    private var homeSorts = false
-
     private suspend fun start(mode: FilePickMode, home: ContentRef?) {
         volumes = files.volumes()
-        homeSorts = home == null || origin is Screen.PickFolder   // first setup, which offers the sort (its second pick has a home)
         val homePath = home?.takeIf(FileRefs::isFile)?.let(FileRefs::path)
         val start = when (mode) {
-            FilePickMode.Home, FilePickMode.Extra -> homePath?.let(::parentOf)
+            FilePickMode.Extra -> homePath?.let(::parentOf)
             else -> homePath
         }
         // One storage: straight into it; the storage list only when there is a choice (a card).
@@ -193,11 +171,9 @@ internal class FilePickerController(
     /** Shows [dir] (null: the volume list), the highlight on [focus] (a folder name or a volume path) when it is listed. */
     private suspend fun show(mode: FilePickMode, dir: String?, focus: String? = null) {
         val entries = if (dir == null) emptyList() else files.list(dir)
-        val rootPick = (mode == FilePickMode.Home || mode == FilePickMode.Extra) && dir != null && isInternalRoot(dir)
+        val rootPick = mode == FilePickMode.Extra && dir != null && isInternalRoot(dir)
         val rows = if (dir == null) volumes.map { PickerRow.Volume(it) } else pickerRows(mode, entries, folderName(dir), canPick = !rootPick)
-        // The home pick: what the action would take ([homeFolderStatus]).
-        val status = if (mode == FilePickMode.Home && dir != null) (if (isInternalRoot(dir)) INTERNAL_ROOT_STATUS else homeFolderStatus(entries, sorts = homeSorts)) else null
-        screen.value = Screen.FilePicker(mode, dir, dir?.let(::titleOf) ?: STORAGE_TITLE, rows, status = status)
+        screen.value = Screen.FilePicker(mode, dir, dir?.let(::titleOf) ?: STORAGE_TITLE, rows)
         entryBeforeActions = -1   // an index into the rows this listing replaces
         val at = rows.indexOfFirst { r -> focus != null && ((r is PickerRow.Folder && r.label == focus) || (r is PickerRow.Volume && r.volume.path == focus)) }
         // Else the first entry to walk into (not "..", whose A would leave), else the top.
@@ -220,7 +196,6 @@ internal class FilePickerController(
     private fun pickHere(p: Screen.FilePicker) {
         val dir = p.dir ?: return
         when (val mode = p.mode) {
-            FilePickMode.Home -> launchWork { pickHome(dir) }
             is FilePickMode.Export -> launchWork { pickExport(p, dir, mode.suggestedName) }
             else -> finish(FileRefs.of(dir))
         }
@@ -228,13 +203,6 @@ internal class FilePickerController(
 
     /** [dir] is the phone's own storage root (not a card's). */
     private fun isInternalRoot(dir: String): Boolean = volumes.any { it.primary && it.path.trimEnd('/') == dir.trimEnd('/') }
-
-    /** The home must take writes (saves, badges and the handheld's files live there); a refusal stays in the picker. */
-    private suspend fun pickHome(dir: String) {
-        if (isInternalRoot(dir)) { error.value = HOME_NOT_INTERNAL_ROOT; return }   // a card's root is fine: a handheld's
-        if (!files.canWrite(dir)) { error.value = HOME_NOT_WRITABLE; return }
-        finish(FileRefs.of(dir))
-    }
 
     /** A file of that name in any case asks first: a case-insensitive volume would replace it. */
     private suspend fun pickExport(p: Screen.FilePicker, dir: String, name: String) {

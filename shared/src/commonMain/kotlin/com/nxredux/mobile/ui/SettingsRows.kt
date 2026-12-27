@@ -71,8 +71,8 @@ import kotlinx.coroutines.withContext
  */
 internal interface SettingsRowsHost {
     fun home(): ContentRef?
-    /** The data is in the home (the one-time move done, or none due). */
-    fun dataMoved(): Boolean
+    /** The home has no other storage to go to ([HomeStorageController.fixed]). */
+    fun homeFixed(): Boolean
     /** [media], the app's media folder, as a path to show. */
     fun mediaPath(media: ContentRef): String
     /** The library's systems as last loaded. */
@@ -289,7 +289,7 @@ internal class SettingsRows(
             homeOffline -> "Not available"
             else -> Sources.displayPath(root) ?: deps.source.displayName(root)
         }
-        add(SettingsRow(SettingsKind.HOME, "Home folder", homeText, warning = homeOffline))
+        add(SettingsRow(SettingsKind.HOME, "Home folder", homeText, warning = homeOffline, fixed = host.homeFixed()))
         deps.settings.extraFolders.forEach {
             val state = when {
                 ix == null || it.id !in ix.offline -> null
@@ -311,7 +311,8 @@ internal class SettingsRows(
 
     /**
      * Library's All files access row: the switch [granted]; off while something needs it, a warning line saying what
-     * (the saved home read from the media folder [root] instead, else ROM folders that can't be read) in place of its
+     * (the saved home read from the media folder [root] instead, with the two ways to the games and saves in it: the
+     * access back on, or a copy by hand, as the app moves no home; else ROM folders that can't be read) in place of its
      * description, so the app need not say it with a notice at every start.
      */
     private fun allFilesRow(granted: Boolean, root: ContentRef?): SettingsRow {
@@ -319,7 +320,7 @@ internal class SettingsRows(
         val note = when {
             granted -> null
             root != null && saved != null && root == deps.homes?.media && FileRefs.isFile(saved) && saved != root ->
-                "Off: your home folder can't be read, so ${host.mediaPath(root)} is used"
+                "Off: your home folder can't be read, so ${host.mediaPath(root)} is used. Turn it on again, or copy what is in ${FileRefs.path(saved)} there."
             deps.settings.extraFolders.any { host.fileAccessOff(it.ref) } -> "Off: some ROM folders can't be read"
             else -> null
         }
@@ -495,10 +496,10 @@ internal class SettingsRows(
         val home = host.home()
         val media = deps.homes?.media
         return when {
-            !host.dataMoved() -> SAVES_STILL_INSIDE
-            home != null && home == media -> "Saves are in ${host.mediaPath(media)}. Uninstalling the app removes them."
-            home != null && deps.homes != null && FileRefs.isFile(home) -> "Saves are in your home folder."
-            else -> "Saves are stored inside the app. Export them before uninstalling or clearing app data."   // a picker home: still private
+            home != null && home != media && deps.homes != null && FileRefs.isFile(home) -> "Saves are in your home folder."
+            // Also under a picker home: its files have no path, so the saves are kept in the app's own folder.
+            media != null -> "Saves are in ${host.mediaPath(media)}. Uninstalling the app removes them."
+            else -> "Saves are stored inside the app. Export them before uninstalling or clearing app data."
         }
     }
 

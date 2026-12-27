@@ -35,7 +35,7 @@ object GameTimeService {
     private const val RETRY_MS = 10_000L
     @Volatile private var opener: RetryingOpen<GameTimeStore>? = null
     @Volatile private var recorder: GameTimeRecorder? = null
-    /** The open store's driver, for [closeForMove]. */
+    /** The open store's driver, for [close]. */
     @Volatile private var driver: AndroidSqliteDriver? = null
     /** The database file [opener] opens: a different one ([DataRoot.of] moved) starts over. */
     @Volatile private var openedAt: File? = null
@@ -53,7 +53,7 @@ object GameTimeService {
     /** The database file at the data root now; a store or recorder opened at another one is closed first. */
     private fun followRoot(app: Context): File {
         val file = File(DataRoot.of(app), NxPaths.GAME_TIME_DB)
-        if (openedAt.let { it != null && it != file }) synchronized(this) { if (openedAt != file) closeForMove() }
+        if (openedAt.let { it != null && it != file }) synchronized(this) { if (openedAt != file) close() }
         return file
     }
 
@@ -92,21 +92,8 @@ object GameTimeService {
 
     fun data(context: Context): GameTimeData? = store(context)?.let { StoreGameTimeData(it, Dispatchers.IO) }
 
-    /**
-     * Gives every game [rename] answers for its new path ([GameTimeStore.renamePaths]), at the data root now (the storage
-     * upgrade runs it on the private one, before the move). False when the database can't be opened. Blocks.
-     */
-    fun renamePaths(context: Context, rename: (String) -> String?): Boolean {
-        val s = store(context) ?: return false
-        s.renamePaths(s.romPaths().mapNotNull { from -> rename(from)?.let { from to it } }.toMap())
-        return true
-    }
-
-    /**
-     * Closes the database before [com.nxredux.mobile.storage.DataRoot] moves it (a live WAL database is never copied half
-     * way) and forgets the store and recorder, so the next call opens it again at the root it is under then.
-     */
-    fun closeForMove() = synchronized(this) {
+    /** Closes the database and forgets the store and recorder, so the next call opens it at the root it is under then. */
+    private fun close() = synchronized(this) {
         opener = null
         openedAt = null
         recorder = null

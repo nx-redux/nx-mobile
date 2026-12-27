@@ -305,7 +305,7 @@ class SaveImporter(
     private fun rzipSize(f: File): Long? {
         if (f.length() < RZIP_HEADER) return null
         val header = ByteArray(RZIP_HEADER)
-        f.inputStream().use { if (DataRoot.readBlock(it, header) < RZIP_HEADER) return null }
+        f.inputStream().use { if (readBlock(it, header) < RZIP_HEADER) return null }
         return Rzip.rawSize(header)
     }
 
@@ -428,9 +428,9 @@ class SaveImporter(
         target.setLastModified(mtime)
     }
 
-    /** As [DataRoot.sameContent], but a read failure throws: the caller reports the file as unreadable. */
+    /** The two files hold the same bytes; a read failure throws: the caller reports the file as unreadable. */
     private fun sameContent(a: File, b: File): Boolean =
-        a.length() == b.length() && a.inputStream().use { x -> b.inputStream().use { y -> DataRoot.sameBytes(x, y) } }
+        a.length() == b.length() && a.inputStream().use { x -> b.inputStream().use { y -> sameBytes(x, y) } }
 
     private companion object {
         const val RZIP_HEADER = 20

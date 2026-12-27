@@ -57,7 +57,7 @@ class AndroidSaveTransfer(
             ref ?: return@createZip
             work(report) {
                 val exportTag = exportTagMapper()
-                val root = DataRoot.settled(app)   // on the work thread: after a move still running, one whole set
+                val root = DataRoot.settled(app)   // on the work thread
                 // A file target (the list-style picker's, which may replace an existing one) goes through a part
                 // ([SaveExport.writeFile]); a document is written in place and deleted on failure.
                 if (FileRefs.isFile(ref)) return@work SaveExport.writeFile(root, File(FileRefs.path(ref)), exportTag).text()
@@ -126,14 +126,11 @@ class AndroidSaveTransfer(
         importsRunning.incrementAndGet()
         main.post { progress("Working…") }
         executor.execute {
-            DataRoot.useBegin(app)   // an import writes saves: no data move starts under it (begun in the task, so always ended)
             val result = try {
                 block()
             } catch (e: Throwable) {
                 NxLog.e(TAG, "save import failed", e)
                 ImportResult.Message(failure(e))
-            } finally {
-                DataRoot.useEnd(app)
             }
             main.post { importsRunning.decrementAndGet(); done(result) }
         }
@@ -155,7 +152,7 @@ class AndroidSaveTransfer(
 
     /**
      * An importer writing console-folder saves in the phone's save naming, matching loose saves to the library's games,
-     * into the data root once a move still running is done (called on the work thread).
+     * into the data root (called on the work thread).
      */
     private fun importer() = SaveImporter(DataRoot.settled(app), naming = AndroidAppSettings(app).saveNaming, matcher = SaveMatcher(libraryIndex()))
 
@@ -196,7 +193,7 @@ class AndroidSaveTransfer(
 internal fun looksLikeZip(open: () -> InputStream?): Boolean = runCatching {
     open()?.use { s ->
         val head = ByteArray(4)
-        DataRoot.readBlock(s, head) == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
+        readBlock(s, head) == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
             ((head[2] == 3.toByte() && head[3] == 4.toByte()) || (head[2] == 5.toByte() && head[3] == 6.toByte()))
     } ?: false
 }.getOrDefault(false)

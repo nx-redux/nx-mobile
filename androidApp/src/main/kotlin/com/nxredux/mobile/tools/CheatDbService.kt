@@ -18,9 +18,6 @@ object CheatDbService {
         ).also { instance = it }
     }
 
-    /** Re-reads the manifest when a controller exists (after [CheatsRoot] moved it into the home folder). */
-    fun refreshIfStarted() { instance?.refresh() }
-
     /** Cheats & Patches is checking, downloading, installing or removing (the updater's install gate). Main thread only. */
     fun busy(): Boolean = instance?.busy == true
 }

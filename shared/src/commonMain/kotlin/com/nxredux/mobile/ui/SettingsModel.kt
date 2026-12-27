@@ -156,7 +156,9 @@ data class SettingsRow(val kind: SettingsKind, val label: String, val secondary:
     /** An Info group row's page and element. */
     val info: InfoKey? = null,
     /** A Page title group row's page and part. */
-    val title: TitleKey? = null)
+    val title: TitleKey? = null,
+    /** Library's Home folder with no other storage to go to: the row opens nothing. */
+    val fixed: Boolean = false)
 
 /** A row the selection lands on: not a group label, the space before one, or a paragraph. */
 val SettingsRow.selectable: Boolean get() = kind != SettingsKind.SECTION && kind != SettingsKind.GAP && kind != SettingsKind.TEXT

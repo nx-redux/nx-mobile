@@ -70,7 +70,7 @@ fun FilePickerScreen(
     val inset = nxPageInset()
     Box(modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalNxHintBarStart provides nxListInset()) { NxDetailListBody(
-            title = screen.title, details = listOfNotNull(screen.status), headline = false,   // a quiet line under the title
+            title = screen.title, details = emptyList(),
             rows = pickerListRows(screen.rows),
             selectedIndex = selectedIndex, hints = filePickerHints(screen, selectedIndex),
             // A file is shown, not picked: a tap on it neither selects nor opens.

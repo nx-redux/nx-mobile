@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 /**
  * RaStore under `.userdata/` of two roots: the account tree ([RaPaths.ACCOUNT]: login, journal, sessions) under
  * [privateRoot] (app-private for good), everything else ([RaPaths.SHARED], the game definitions nx-redux reads too)
- * under [dataRoot] ([DataRoot.of], the home folder once the data moved), resolved per call so a home change is followed.
+ * under [dataRoot] ([DataRoot.of], the home folder), resolved per call so a home change is followed.
  * Appends are fsync'd; whole-file writes go through writeAtomically (which creates the parent). A missing file reads
  * as null and lists as empty; every failure is an [RaStoreException].
  */

@@ -30,7 +30,6 @@ import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.storage.AllFilesAccess
 import com.nxredux.mobile.runner.MicAccess
 import com.nxredux.mobile.storage.HomeLocator
-import com.nxredux.mobile.storage.StorageUpgradePlatform
 import com.nxredux.mobile.storage.LocalFiles
 import com.nxredux.mobile.storage.EmulatorConfigStore
 import com.nxredux.mobile.storage.LibraryIndexStore
@@ -163,8 +162,6 @@ class AppDeps(
     val connectedPads: () -> List<PadModel> = { emptyList() },
     /** Where the home is now (the full-access folder, else the app's Android/media one); null: the saved [AppSettings.treeRef] (tests). */
     val homes: HomeLocator? = null,
-    /** The one-time storage upgrade for installs from v0.3.0 and earlier (remove after v1.0); null: none (tests, other platforms). */
-    val storageUpgrade: StorageUpgradePlatform? = null,
     /** The in-app updater (Android's, process-wide): the main menu's Update available popup and About's update row; null: neither. */
     val updater: UpdateController? = null,
     /** The switcher return kept on disk (the game runs in another process, which may outlive this one); null: memory only. */

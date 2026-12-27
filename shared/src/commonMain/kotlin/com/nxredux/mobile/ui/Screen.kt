@@ -33,12 +33,10 @@ sealed interface Screen {
     data class FilePicker(
         val mode: FilePickMode, val dir: String?, val title: String, val rows: List<PickerRow>,
         val prompt: String? = null, val replace: String? = null,
-        /** The home pick: what the folder it is in would be as a home ([homeFolderStatus]); null elsewhere. */
-        val status: String? = null,
     ) : Screen
     /**
-     * The home pick. [volumes]: with All files access, the storages a new NXRedux folder can go on, a row each above
-     * Pick another folder ([pickFolderRows]); empty: Pick folder alone.
+     * The home pick. [volumes]: with All files access, the storages a new NXRedux folder can go on, a row each
+     * ([pickFolderRows]); empty: Pick folder alone.
      */
     data class PickFolder(val volumes: List<LocalVolume> = emptyList()) : Screen
     /**
@@ -59,18 +57,11 @@ sealed interface Screen {
     /** First setup only: offer an existing ROMs folder as an extra source. */
     data object AddFirstExtra : Screen
     /**
-     * The one-time storage upgrade (installs from v0.3.0 and earlier, without a full-access home; remove after v1.0): its
-     * [stage]. [folder]: the media home's path (`Android/media/<package>/`), which DECLINED names. [error]: the move did
-     * not finish; the page says so and OK goes on to the library (the screen shows again on the next start).
+     * Settings' Home folder with All files access: the storages the home can go to ([volumes]: each whose NX Redux
+     * folder is not the home [from] already). Nothing is moved: once one is chosen its folder is the home ([made]) and
+     * the page says what is still in [from] for the player to move.
      */
-    data class StorageUpgrade(val stage: Stage, val folder: String = "", val error: String? = null) : Screen {
-        enum class Stage { EXPLAIN, PICK, DECLINED }
-    }
-    /**
-     * A home change in Settings with All files access: copy the data (saves, states, settings) of the old home [from]
-     * into the new one [to]? Copy or Keep separate; [busy] while the copy runs, [error] when it did not finish.
-     */
-    data class CopySaves(val from: ContentRef, val to: ContentRef, val busy: Boolean = false, val error: String? = null) : Screen
+    data class HomeStorage(val from: ContentRef, val volumes: List<LocalVolume>, val made: ContentRef? = null) : Screen
     /** First setup's last step, after the ROM folders: "Add N Android games to Consoles?" (A Yes, B Not now). */
     data class AndroidGamesStep(val ask: AndroidGamesAsk) : Screen
 

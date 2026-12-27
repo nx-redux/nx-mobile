@@ -215,7 +215,7 @@ internal fun settingsTouchRow(row: SettingsRow, choices: SettingChoices?, sectio
         // A GPU driver page row: "In use" on the driver in use.
         value = if (row.kind == SettingsKind.GPU_DRIVER_ITEM) GPU_DRIVER_IN_USE.takeIf { row.current }
             else if (values == null && !described && row.kind != SettingsKind.LICENSES_LINK && row.kind !in LINE_KINDS) row.secondary else null,
-        opens = row.kind in OPENER_KINDS, enabled = row.enabled,
+        opens = row.kind in OPENER_KINDS && !row.fixed, enabled = row.enabled,
         segmented = row.kind in SEGMENTED_KINDS,
         warning = row.warning,
         button = "Rescan".takeIf { row.kind == SettingsKind.RESCAN },   // Library's counts row: the button on their right

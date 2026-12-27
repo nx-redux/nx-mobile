@@ -14,10 +14,10 @@ import java.io.File
 object Overlays {
     const val DIR = "Overlays"
 
-    /** Where overlays are read from: the [bundled] private root, and the home ([user]); null while the data is private. */
+    /** Where overlays are read from: the [bundled] private root, and the home ([user]); null when that is the private root itself. */
     data class Roots(val bundled: File, val user: File?) {
         companion object {
-            /** The home is the user's folder only once it is not the private root (before the storage move it is). */
+            /** The home is the user's folder unless it is the private root, whose set is the bundled one. */
             fun of(privateRoot: File, dataRoot: File): Roots =
                 Roots(privateRoot, dataRoot.takeIf { it.absoluteFile != privateRoot.absoluteFile })
         }

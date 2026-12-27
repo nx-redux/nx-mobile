@@ -7,7 +7,6 @@ import com.nxredux.mobile.shared.res.nav_icon_folder
 import com.nxredux.mobile.shared.res.nav_icon_up
 import com.nxredux.mobile.storage.FakeLocalFiles
 import com.nxredux.mobile.storage.FileRefs
-import com.nxredux.mobile.storage.LocalEntry
 import com.nxredux.mobile.storage.LocalVolume
 import com.nxredux.mobile.ui.components.ListSelection
 import com.nxredux.mobile.ui.pad.NxButton
@@ -63,9 +62,9 @@ class FilePickerControllerTest {
 
     @Test fun a_picker_replaced_by_another_screen_is_dropped_and_the_next_pick_opens() = runTest {
         val h = harness()
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         h.screen.value = Screen.PickFolder()   // something replaced the picker without finish()
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         assertEquals(listOf<ContentRef?>(null), h.results)   // the first callback got null
         assertIs<Screen.FilePicker>(h.screen.value)
     }
@@ -73,7 +72,7 @@ class FilePickerControllerTest {
     // One storage: no storage list to choose from, the picker opens in it, and B at its root cancels (nothing to go up to).
     @Test fun with_one_storage_it_opens_in_it_and_b_at_its_root_cancels() = runTest {
         val h = harness(FakeLocalFiles(volumes = listOf(internal), dirs = listOf("$root/NXRedux")))
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         assertEquals(root, h.page.dir)
         assertEquals("Internal storage", h.page.title)
         h.press(NxButton.B)
@@ -81,21 +80,10 @@ class FilePickerControllerTest {
         assertEquals(listOf<ContentRef?>(null), h.results)
     }
 
-    // A second pick in first setup already has a home, and its loose games are still sorted; from Settings they are not.
-    @Test fun a_home_pick_says_its_games_are_sorted_only_in_first_setup() = runTest {
-        for ((from, says) in listOf(Screen.PickFolder() to "will be sorted into Roms", Screen.Loading to "only games in its Roms folder will show")) {
-            val h = harness(FakeLocalFiles(volumes = listOf(internal), dirs = listOf("$root/Loose/NXRedux"), files = listOf("$root/Loose/Tetris.gb")))
-            h.screen.value = from
-            h.open(FilePickMode.Home, FileRefs.of("$root/Loose/NXRedux"))
-            assertEquals("$root/Loose", h.page.dir)
-            assertTrue(says in h.page.status.orEmpty(), h.page.status.orEmpty())
-        }
-    }
-
     // Two storages (a card): the storage list first.
     @Test fun without_a_file_home_two_storages_start_at_the_storage_list() = runTest {
         val h = harness()
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         assertNull(h.page.dir)
         assertEquals("Storage", h.page.title)
         assertEquals(listOf("Internal storage", "SD card"), h.labels)
@@ -110,36 +98,6 @@ class FilePickerControllerTest {
         assertEquals(ListSelection(1, 9), h.selection.value)   // the first folder, not "..", whose A would leave
     }
 
-    @Test fun the_home_picker_says_what_a_folder_is() {
-        val other = "Has other files: games found in it will be sorted into Roms"
-        assertEquals("Empty folder", homeFolderStatus(emptyList()))
-        assertEquals("Empty folder", homeFolderStatus(listOf(LocalEntry(".nomedia", false))))
-        assertEquals("NX Redux folder", homeFolderStatus(listOf(LocalEntry("Roms", true), LocalEntry("Bios", true), LocalEntry(".userdata", true))))
-        assertEquals(other, homeFolderStatus(listOf(LocalEntry("Roms", true), LocalEntry("Games", true))))
-        // A home after a reinstall: the cheat download and the saves are its own folders too.
-        val reinstalled = listOf("Roms", "Bios", "Collections", "Cheats", "Saves", ".userdata").map { LocalEntry(it, true) }
-        assertEquals("NX Redux folder", homeFolderStatus(reinstalled))
-        assertEquals(other, homeFolderStatus(listOf(LocalEntry("Tetris.gb", false))))
-        assertEquals("Has other files: only games in its Roms folder will show", homeFolderStatus(listOf(LocalEntry("Tetris.gb", false)), sorts = false))
-    }
-
-    // The home picker shows the folder it is in (the one the action picks); other pickers show nothing.
-    @Test fun the_home_picker_shows_the_current_folders_status() = runTest {
-        val h = harness()
-        h.open(FilePickMode.Home)
-        assertNull(h.page.status)                                            // the volume list
-        h.choose("Internal storage")
-        assertEquals(INTERNAL_ROOT_STATUS, h.page.status)                    // the phone's root is never a home
-        h.choose("NXRedux")
-        assertEquals("NX Redux folder", h.page.status)
-        h.press(NxButton.B); h.choose("Alpha")
-        assertEquals("Empty folder", h.page.status)
-        val e = harness()
-        e.open(FilePickMode.Extra)
-        e.choose("Internal storage")
-        assertNull(e.page.status)
-    }
-
     @Test fun import_zip_lists_folders_then_zips_with_no_action_row_and_a_zip_picks() = runTest {
         val h = harness()
         h.open(FilePickMode.ImportZip)
@@ -151,10 +109,9 @@ class FilePickerControllerTest {
         assertEquals(ListSelection(0, 1), h.selection.value)   // the origin's selection is back
     }
 
-    @Test fun a_file_home_starts_home_and_extra_in_its_parent_and_the_rest_in_the_home() = runTest {
+    @Test fun a_file_home_starts_an_extra_pick_in_its_parent_and_the_rest_in_the_home() = runTest {
         val home = FileRefs.of("$root/NXRedux")
         harness().apply { open(FilePickMode.Extra, home); assertEquals(root, page.dir) }
-        harness().apply { open(FilePickMode.Home, home); assertEquals(root, page.dir) }
         harness().apply {
             open(FilePickMode.ImportFolder, home)
             assertEquals("$root/NXRedux", page.dir)
@@ -162,8 +119,8 @@ class FilePickerControllerTest {
             assertEquals(listOf("..", "Roms", "Use NXRedux", "New folder"), labels)
         }
         harness().apply { open(FilePickMode.Export("x.zip"), home); assertEquals("$root/NXRedux", page.dir) }
-        harness().apply { open(FilePickMode.Home, FileRefs.of(root)); assertNull(page.dir) }   // a volume-root home has no parent on a volume
-        harness().apply { open(FilePickMode.Home, ContentRef("${"content://com.android.externalstorage.documents/tree/"}primary%3ANXRedux")); assertNull(page.dir) }
+        harness().apply { open(FilePickMode.Extra, FileRefs.of(root)); assertNull(page.dir) }   // a volume-root home has no parent on a volume
+        harness().apply { open(FilePickMode.Extra, ContentRef("${"content://com.android.externalstorage.documents/tree/"}primary%3ANXRedux")); assertNull(page.dir) }
     }
 
     @Test fun b_goes_up_to_the_volumes_then_cancels_back_where_it_started() = runTest {
@@ -290,7 +247,7 @@ class FilePickerControllerTest {
 
     @Test fun new_folder_refuses_bad_and_taken_names_and_keeps_the_prompt_open() = runTest {
         val h = harness()
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         h.choose("Internal storage")
         h.press(NxButton.X)
         assertEquals("", h.page.prompt)
@@ -324,7 +281,7 @@ class FilePickerControllerTest {
     @Test fun a_failed_mkdir_says_so_and_stays_in_the_folder() = runTest {
         val h = harness()
         h.files.mkdirFails = true
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         h.choose("Internal storage")
         h.press(NxButton.X); h.confirm("New")
         assertEquals("Could not create the folder.", h.error.value)
@@ -344,35 +301,18 @@ class FilePickerControllerTest {
         assertNull(e.page.prompt); assertEquals(root, e.page.dir)
     }
 
-    // The phone's own storage root is never a home (a folder in it is); an SD card's root is (a handheld's card).
-    @Test fun the_home_pick_refuses_the_internal_storage_root_but_takes_a_cards() = runTest {
-        val h = harness()
-        h.open(FilePickMode.Home)
-        h.choose("Internal storage")
-        assertEquals(INTERNAL_ROOT_STATUS, h.page.status)
-        assertFalse(h.labels.any { it.startsWith("Use ") })                          // no pick there, only its folders
-        h.press(NxButton.B); h.choose("SD card"); h.choose("Use SD card")
-        assertEquals(listOf<ContentRef?>(FileRefs.of("/storage/1234-ABCD")), h.results)
-        val e = harness()                                                    // an extra folder alike
+    // The phone's own storage root is never an extra folder (a folder in it is); an SD card's root is.
+    @Test fun an_extra_folder_pick_refuses_the_internal_storage_root_but_takes_a_cards() = runTest {
+        val e = harness()
         e.open(FilePickMode.Extra)
         e.choose("Internal storage")
-        assertFalse(e.labels.any { it.startsWith("Use ") })
+        assertFalse(e.labels.any { it.startsWith("Use ") })                          // no pick there, only its folders
         e.choose("Alpha")
         assertTrue("Use Alpha" in e.labels)
-    }
-
-    @Test fun the_home_pick_refuses_a_folder_that_takes_no_writes() = runTest {
-        val h = harness()
-        h.files.unwritable += "$root/NXRedux"
-        h.open(FilePickMode.Home)
-        h.choose("Internal storage"); h.choose("NXRedux"); h.choose("Use NXRedux")
-        assertEquals("That folder can't be written to. Pick a folder on your phone's storage or SD card.", h.error.value)
-        assertTrue(h.results.isEmpty())
-        assertEquals("$root/NXRedux", h.page.dir)
-        h.error.value = null
-        h.press(NxButton.B); h.choose("Alpha"); h.choose("Use Alpha")
-        assertEquals(listOf<ContentRef?>(FileRefs.of("$root/Alpha")), h.results)
-        assertSame(h.origin, h.screen.value)
+        val c = harness()
+        c.open(FilePickMode.Extra)
+        c.choose("SD card"); c.choose("Use SD card")
+        assertEquals(listOf<ContentRef?>(FileRefs.of("/storage/1234-ABCD")), c.results)
     }
 
     @Test fun extra_and_import_folder_pick_the_folder_shown() = runTest {
@@ -417,7 +357,7 @@ class FilePickerControllerTest {
     // A says what it does on the selected row: Open a folder or storage, Use folder / Save on the action, Create on New folder.
     @Test fun the_a_hint_says_what_the_selected_row_does() = runTest {
         val h = harness()
-        h.open(FilePickMode.Home)
+        h.open(FilePickMode.Extra)
         h.choose("Internal storage"); h.choose("NXRedux")
         fun a(label: String) = filePickerHints(h.page, h.labels.indexOf(label)).first { it.button == NxButton.A }.label
         assertEquals("Open", a("Roms"))

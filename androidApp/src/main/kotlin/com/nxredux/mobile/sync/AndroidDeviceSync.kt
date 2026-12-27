@@ -57,7 +57,7 @@ class AndroidDeviceSync(
     private val cm: ConnectivityManager? = app.getSystemService(ConnectivityManager::class.java)
     private val settings = AndroidAppSettings(app)
     private val indexStore = AndroidLibraryIndexStore(app)
-    /** The data root ([DataRoot.settled]: after a move still running), asked on the IO dispatcher at each use. */
+    /** The data root ([DataRoot.settled]), asked on the IO dispatcher at each use. */
     private val root: File get() = DataRoot.settled(app)
     private val work: File = File(app.filesDir, WORK_DIR)
     // A throwing log callback must not take the process down.
@@ -74,15 +74,7 @@ class AndroidDeviceSync(
     override fun wifiIp(): String? = WifiNetworks.address(cm)?.address?.hostAddress?.let(SyncWire::ipv4)
     override fun gameScreenAlive() = gameAlive()
     override fun importing() = importingNow()
-    /** A run is under way ([keepAlive] true until its false): it holds off the data move ([DataRoot.useBegin]). */
-    @Volatile private var usingData = false
-    override fun keepAlive(active: Boolean, text: String?) {
-        synchronized(this) {
-            if (active && !usingData) { usingData = true; DataRoot.useBegin(app) }
-            else if (!active && usingData) { usingData = false; DataRoot.useEnd(app) }
-        }
-        alive(active, text)
-    }
+    override fun keepAlive(active: Boolean, text: String?) = alive(active, text)
     override fun log(message: String) = NxLog.i(TAG, message)
 
     /**
