@@ -113,7 +113,6 @@ resumed from the new folders.
       inside them, and its sync rule list without `.minui`. Until then a sync leaves the other device's folders unread.
 - [ ] A phone with real states on mGBA, Supafaust, SwanStation and Genesis Plus GX: after the update each game resumes,
       its slot pictures show, its Console and Game Settings are kept, and Home's lists are as they were.
-- [ ] Device Sync both ways with the updated handheld; a Classic NES cart's states meet in `GBA-mgba`.
 - [ ] Import of an export made before the update, and of a card not yet updated.
 - [ ] Docs: the Saves and Device Sync pages' folder names.
 
@@ -145,12 +144,9 @@ old one named; one storage: the notice).
 - [ ] A restored Android backup puts its emulator settings back once the home can be reached.
 - [ ] Play time on a real phone: a new home has no `game_time.db` until the first game (a read no longer makes it), so
       a hand move of the old folder meets no file of that name. Emulator-checked: menu without the file, a game makes it.
-- [ ] First setup on a phone with one storage whose NXRedux folder cannot be made (a file of that name, a full
-      storage): the error shows and there is no other choice. Decide whether that needs a way forward.
 - [ ] `androidApp/src/main/baseline-prof.txt` still lists the removed classes: regenerate it.
 - [ ] Docs: the home folder pages (first setup's pick without Pick another folder, Settings → Library → Home folder,
       moving the home to a card by hand, All files access off). A handheld card's root is no longer offered as the home.
-- [ ] Android 10 and older and the Play build still pick the home with Android's picker: decide whether that stays.
 
 ## Pictures owed (docs and first setup)
 
@@ -163,15 +159,6 @@ old one named; one storage: the notice).
 - [ ] Docs: every page on Home's frame, two screens and a tablet; the Carousel pictures.
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
-
-## Seen on the emulators (2026-12-24) and on the Nova, left open
-
-The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS, PSP and FBN on an Android 15 emulator.
-3DS can't be checked there: the emulator has OpenGL ES 3.0 only and the core crashes on a function it lacks.
-
-- [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with "Connection
-      reset by peer" or rsync's exit 5 while the Mac is very busy; about 1,500 plain rsync copies under heavy load did not.
-      A failing test now prints the server's log: read it the next time one fails.
 
 ## Resume point with an older save: the game asks (fix/resume-older-save): checks and docs owed
 
@@ -192,14 +179,6 @@ a quit with it open leaves the file and the resume point as they are.
 - [ ] melonDS DS, RACE and FBNeo: whether their states hold the save was not read from their sources.
 - [ ] Docs: Save states page, one paragraph on the question. The handheld gets the same question (nx-redux).
 
-## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
-
-Could not start, the Wii U memory warning and the box for a game's own keyboard are the menu's modal in place of
-Android's dialogs, over the whole screen. Sideways, a box typed with Android's keyboard is its field alone (Search,
-Rename and sign-in too), which was squeezed out before. Seen on a phone emulator.
-
-- [ ] Android 8 to 10: the box stays above Android's keyboard.
-
 ## Link core fixes (fix/core-link-fixes): checks owed
 
 nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests only.
@@ -207,30 +186,6 @@ nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests
 - [ ] nx-redux's Gambatte patch has no address reuse either: a host that links again within a minute should fail there too.
 - [ ] nx-redux needs our Gambatte patch `004`: with a Brick, two-player Tetris started by the phone's player stops at an
       empty playfield (an old build did against a new one on the Mac, 2026-12-28).
-
-## Titles: text roles, a brighter section title (chore/ui-text-titles): checks owed
-
-A panel's or pop-up's title is 16 sp, the grey line under it 13, a group's title the small capitals of Settings, now in
-the hint grey everywhere, a step's or a tool's big title 30. Seen on a phone and a 3.3" emulator, mostly on a test page.
-
-- [ ] Change art: the "Saved to …" note at the right of the game's line on a narrow panel (a game in an extra folder).
-
-## Buttons: one text role (chore/ui-text-buttons): checks owed
-
-A button's word is 16 sp everywhere (`NxTextSizes.button`), 14 in three narrow places, 20 on the welcome page and the
-Bottom screen step; setup's buttons are the app's pill button. Seen on a test page only, on a phone and a 3.3"
-emulator.
-
-- [ ] Two screens: the panel's shortcut tiles in two columns (a panel under about 384 dp wide).
-
-## App drawer: Add to Android games, App info, Uninstall; Remove from Android games (feat/drawer-uninstall): checks and docs owed
-
-The drawer's menu adds Add to Android games, App info and Uninstall (apps the user installed only; Android's own
-confirm, REQUEST_DELETE_PACKAGES); an Android game's menu adds Remove from Android games, its Home pin staying as the
-app's. Settings → Library → Android games (the picker) is removed. Nova checked by adb (2026-12-22): system app without Uninstall, App info, Pin then Add to Android games (pin
-moved), Remove from Android games on Home (pin back to the app), Uninstall Cancel and OK (drawer drops the app).
-
-- [ ] Play build: Uninstall shows Android's confirm (the permission is in the shared manifest).
 
 ## RetroAchievements: an online unlock is kept on disk (fix/ra-online-unlock): check owed
 
@@ -251,38 +206,6 @@ that slides, widgets settling where dropped, the art panel's pick and search. Ea
       keyboard over a page on the cover and inner screens, the prompt above the keys.
 - [ ] A dual-screen handheld with the menu below: what the top screen shows while "Starting…" is up; a prompt's
       keyboard there.
-- [ ] Android 10 or older: opening a game keeps the menu drawn until the game covers it (no empty screen).
-- [ ] Game Switcher: a slow resume frame after a swipe (a heavy console's): the old picture must not show at the
-      arrival side for more than a frame.
-- [ ] Cheats & Patches: a press in the moment the finished download's full bar shows does nothing unexpected.
-
-## Tag pill: one component (chore/ui-tag-pill): checks owed
-
-Every small word tag is one pill (`NxTagPill`) in one size: 10.4 sp pinned, 16 dp tall, 9.6 dp after its name, the
-word's capitals centred; shrunk only in a text row shorter than itself. Three kinds differ by colour: a badge beside
-the game name in the accent (Minimal's selected name's tag too), a genre filled, a row's tag grey (dark on the pill).
-Seen on a phone emulator against main: Home List, Home Minimal, Games List / Grid / Carousel with a badged game and
-genres. The rest is unit-tested for its numbers only.
-
-- [ ] The top screen's Details title (grey): the 16 dp tag beside it reads.
-
-## Motion: one set of timings (chore/ui-motion): checks owed
-
-Every menu animation takes its time and easing from `NxMotion` (quick 120, glide 150, settle 180, travel 220, follow
-300, a linear fade 150). No time moved by more than 40 ms. Tried by hand on the Nova; a phone emulator walked Home,
-Games, Consoles, the Netplay and Details drawers and the Game Switcher.
-
-- [ ] The in-game progress pill opens and closes with no jump of the toasts under it.
-- [ ] A 60 Hz and a 120 Hz screen: held D-pad steps in a list, a Carousel and Minimal keep up.
-
-## Bars: one bar in the accent, one section title (chore/ui-progress-bar): checks owed
-
-Every bar is `NxBar`: the accent over the ink at 22%, round ends, 4 tall (the game panel's volume 14). The
-RetroAchievements profile's section titles are Settings' own (`NxSectionTitle`). Seen on a phone emulator held upright
-(1080 x 2400) with made-up data, in White and Sky, and looked at on the Nova.
-
-- [ ] Two screens: the top screen's achievements bar with a set part done, none done (the track alone) and mastered.
-- [ ] RetroAchievements' message pages on a small screen (a sign-in).
 
 ## Waits and empties: one spinner, three blocks (chore/ui-spinner-empty): checks owed
 
@@ -295,42 +218,8 @@ searching, Change art's tab searching box and "Looking…" tile, search "No resu
 (the B Back pill with Button hints shown, none with them hidden, B going back), RetroAchievements' profile signed out
 and Achievements "No cached games".
 
-- [ ] Loading overlay for a source sign-in and Delete art: the 24 dp spinner over the message, centred; record the
-      screen, it is short.
-- [ ] Game panel: the Achievements tab with none (16 title, 12 body), the Patches tab while it loads (spinner over
-      "Loading the game's patches…").
-- [ ] Details panel's Achievements tab: "Loading…" and "Downloading this game's achievements…" with the spinner; "This
-      game has no achievements." and the could-not-download line without.
-- [ ] RetroAchievements profile: "Reading your achievements…" with the spinner, centred; an account with no unlocks:
-      the centred 16 sp line under the three sums; a failed first read (offline with no cached data) says "Couldn't
-      read your achievements." with no spinner, and opening Profile again brings the reading line back.
-- [ ] Netplay: Host Game's page (the spinner over "Waiting for player…", the address and the Wi-Fi line above it);
-      Join a real host (Connecting…, Receiving saves…, You are Player 2); USB Cable with no cable (the USB lines with the
-      spinner, nothing cut); a GBA game's "Reading the game…".
-- [ ] RetroAchievements → a mastered game with Locked only: "Everything unlocked." centred at 16, and inside the
-      Settings rows block on its left edge.
-- [ ] The game panel at the largest and smallest system font size: the spinner grows and shrinks with its words,
-      nothing cut.
-
-## Selection facts: one text role (chore/ui-selection-facts): checks owed
-
-The text that goes with the selection's name (console, genre, year, publisher, play time, trophies, why it is on Home,
-its place, the line over the name) is one text role (`NxTextSizes.selectionFacts`): 13 sp on every screen, 12 on a
-small screen where it shares a block with the name. A game list Grid's two-line name line is 44 tall (40 on a small
-screen), its grid starting 4 lower than it did. The Game Switcher's Full screen bottom row shows the stats on one line
-whole or leaves them out. Seen on a phone emulator held upright (1080 x 2400) only: Home, Games and Consoles Grid name
-lines, the Game Switcher with hints shown (stats left out, the line under the name), the Games Carousel caption.
-
-- [ ] Two screens: the top screen's game details (genre line, next achievement, play line under the title) and a
-      console's stats page at 13.
-
-## Device Sync and list-file safety (fix/sync-save-safety): checks owed
-
-An empty handheld save no longer replaces the phone's; a failed ROM listing lets the saves sync first; a finished sync
-stays Done when a DONE repeat cannot be sent; recents, pins and hidden games are not rewritten after a failed read; the
-scan checks a disc playlist's name is still free right before writing. Unit-tested; nothing run against a handheld.
-
-- [ ] Several cable syncs to a handheld end on Done, never "The network was lost."
+- [ ] RetroAchievements profile: a failed first read (offline with no cached data) says "Couldn't read your
+      achievements." with no spinner, and opening Profile again brings the reading line back.
 
 ## Game launch and input costs (perf/game-launch-and-input): checks owed
 
@@ -341,8 +230,7 @@ ones. Unit-tested where a fake can count. On the Nova (2026-12-21, perf build, b
 game's screen shows in 99-121 ms, from 235-252 ms; fast forward on a GameCube game keeps whole pictures, stays
 steady when turned off and quits cleanly.
 
-- [ ] A phone with the on-screen pad, perf build: time to the first frame of a game, before and after (the parse
-      starts off the main thread). Unplug a controller mid-game: the pad appears (the pack is read then, once).
+- [ ] A phone with the on-screen pad: unplug a controller mid-game and the pad appears (the pack is read then, once).
 - [ ] Fast forward on the Vulkan cores (steady on the Nova 2026-12-24: PS2, 3DS, PSP, Wii U, GameCube; a save
       state's thumbnail passed on PS2): the speed reached is higher than before, a screenshot taken while fast forwarding
       shows the game; with a second display its picture keeps up. A 30 fps game on Dolphin at normal speed still shows no flicker. A slang
@@ -361,14 +249,6 @@ On the Nova (2026-12-21, debug build): a dialog's buttons (Reset on the accent w
 Settings' Rescan button and the folder picker's New folder button look right; the press dip and the touch-only
 40 dp buttons were seen on the Fold (2026-12-24).
 
-- [ ] Settings rows Sign in and Retry: the word centred, lit on the accent when selected; a tap dips it, and the info
-      circle dips.
-- [ ] The Panel pill over a DS game and the panel's Game pill: same size and ring, dip on press, still act on the tap.
-- [ ] Game panel: Back on an achievement dips.
-- [ ] A dialog's checkbox row and the Top screen button (dual screen) dip and still do what they did.
-- [ ] Setup's button on the second screen, "This is the bottom screen".
-- [ ] RetroAchievements' rich list on a touch-only phone: no grey band across a pressed row, a tap selects, a second
-      opens.
 - [ ] The pinned apps sheet, the keyboard and the launch cover: a tap on them reaches nothing under them; a page
       fading out takes no touch.
 
@@ -380,14 +260,9 @@ as the game closes is stopped; NES treats X / Y as Turbo A / B; a cheat's repeat
 are bounded. On the Nova (2026-12-21): nine consoles launch, run and quit; the NES Turbo page shows TA / TB Turbo and
 no Toggle Turbo X / Y.
 
-- [ ] Launch guard: make a launch throw (needs a build made to throw: an unreadable `.cfg` or `system.lock`
-      is tolerated): a "could not start" dialog, not a silent return to the menu.
 - [ ] Wii game on 4:3 and 16:9 Wii Screen: the touch pointer lands under the finger (the shapes are right).
 - [ ] Pause when unfocused on, split screen: no sound while the game loads unfocused (by ear); MENU held through the
       switch, and one MENU tap still opens the menu afterwards.
-- [ ] Two phones on a cable, DS game on the automatic route, quit as the wireless comes on: the cable is not left
-      running.
-- [ ] NES: TA / TB on App fires at the Turbo Period (the exact rate).
 
 ## Game screen split into controllers (refactor/game-activity): checks owed
 
@@ -406,29 +281,6 @@ work on a NES game.
       split and its restore, stylus mode's cursor.
 - [ ] DS local wireless on two devices: Local Wireless off from the menu, another window's focus; PSP ad hoc; the DS cable
       route.
-- [ ] DS Download Play: a game that fails to start shows the client again (needs a host that sends a bad ROM).
-
-## Menu performance: fades, Minimal, Backdrop rows, settings rows, pager (perf/menu): checks owed
-
-Cost only, nothing should look or act differently: the scroll and edge fades build their gradient once per size; a
-Minimal step recomposes only the names it changes; a Backdrop picture that loads moves the row without recomposing its
-items; the pager's neighbour tabs, the settings rows, the Fetch by console preview, the Game Tracker sessions page and
-single-game art actions do less per step. On the Nova (2026-12-21, perf build, `ui_bench.py` over the six game-list
-layouts and tab switches, twice per build): no change in janky frames, frame times or memory outside noise; nothing
-looked at by eye.
-
-- [ ] Artwork with a fetch running and Fetch by console highlighted: the preview's counts follow the fetch.
-
-## Artwork fetch code split into files (refactor/scrape-engine): checks owed
-
-The art fetch engine was one 2,100-line class; its disk layer, Optimize images, the Android apps' fetch and the top
-screen's browse fetch are now in files of their own, and a ROM game's wants and status in a small class. Code moved
-only: nothing should look or behave differently. Unit-tested only (the art services answer only on a device).
-On the Nova (2026-12-21, debug build): a single-game fetch ends DONE; with Replace existing art it rewrites box, 2D
-box, screenshot, wheel and mix under the home's `.media` and nothing in the extra ROM folder.
-
-- [ ] Top screen with art missing for the highlighted game: the browse fetch brings the kind the layout shows, once.
-- [ ] A real Android game: pick one of its arts in Change art, Mix on builds its mix.
 
 ## No touch shortcuts by default, skin strip band dropped when empty, issue #366 (feat/touch-shortcuts-off-by-default): checks and docs owed
 
@@ -438,15 +290,6 @@ screen runs down to the frame's opening, the picture centred in it; the frame an
 
 - [ ] Netplay with a shortcut set: buttons hidden, the band kept (the screen does not move as the session starts).
 - [ ] 3DS / Wii U: the strip still there with SWAP alone (DS passed).
-- [ ] Fold one-screen board with the panel: its piece strip untouched (the panel's tiles still default to Save / Load).
-
-## Menu small bugs and Players tab A-first (fix/menu-small-bugs): checks owed
-
-Twenty-three small menu fixes; the in-game Players tab now changes a pad only after A. On the Nova (2026-12-21):
-Players tab A-first, the folder picker's LEFT / RIGHT to the actions and its wrap, the Layout panel arrows after a
-style change, and a tab swipe cancelled by the pad all passed.
-
-- [ ] Dual screen with a controller: Panel / Game corner pills act only when the finger lifts on them.
 
 ## Build, CI and tooling fixes (chore/build-ci): checks owed
 
@@ -459,15 +302,6 @@ the environment. Unit-tested and tried in a scratch folder and a Linux container
       `sync_test.py` and `state_grid.py` (phone and Brick), `pacing.py --state ... --work` and `slang_shaders.py`
       (the state loads, the auto state is back after the run), `wiiu_local_online.sh` with `HOST`, `HOST_GAME`,
       `JOINER`, the two `extra-art-*` checks with their arguments.
-
-## Menu overlays fade in, touch buttons press (feat/modal-enter): checks owed
-
-Dialogs, the Layout panel and the Pinned apps sheet fade in; the Layout panel's height eases; dialog buttons, top
-icons and button hints shrink under the finger. Each part tried by hand on the Nova (2026-12-18), before two review
-fixes: the Layout panel's ground now takes the travelling height, and the press reads its taps without redrawing the row.
-
-- [ ] Skin layout editor's Discard dialog and the top screen's cover, opened over a menu dialog: they show (a missed
-      fade there is fine).
 
 ## Menu state split into controllers (refactor/app-state): checks owed
 
@@ -531,23 +365,7 @@ On the Nova (2026-12-21, debug build, a NES game, pad): Screen Sharpness changes
 adjust strip, Fast Forward Audio flips on A, the Controls page lists its rows, B backs out page by page and the game
 resumes.
 
-- [ ] In-game Emulator page: an option that hides others keeps the highlight on its row.
 - [ ] Session roots: a Download Play client, Kids Mode for a kid (no Options).
-- [ ] Two screens (Nova with the second display): the panel's All options opens Options, its Shader row opens the
-      picker alone and B on its top level closes the menu, its Reset tile asks and Cancel resumes the game; in the
-      panel a visual row changes in place with no strip.
-
-## One settings list, modal frame, edge fade and segmented control (chore/ui-settings-list): checks owed
-
-The in-game options draw through Settings' list, the value picker stands in NxModal's frame, the stack, Carousel and
-tab row fades are one dithered mask, Netplay's tabs are NxSegments, and the drawers share their scaffolding. Built and
-unit-tested only; nothing run on a device.
-On the Nova (2026-12-21, debug build, pad): the in-game Display, Gameplay, Controls and Emulator pages draw through
-the Settings list (a segment steps only after A, a switch flips on A); the Netplay sheet's Connection tabs are full
-pills; the Layout panel opens as before.
-
-- [ ] Details with RetroAchievements tabs closes with its content still drawn; "This game has no achievements." line.
-- [ ] Netplay's Select host list: the same word list as before (34 dp rows, the selected word in the accent).
 
 ## Netplay sheet and Wii U local online fixes (fix/netplay-lifecycle): checks owed
 
@@ -562,15 +380,6 @@ ran between two Novas (2026-12-28).
 - [ ] Wi-Fi Join list: a host that stops leaves within about 5 s; the highlight stays on its host when a row
       above leaves; no flicker on weak Wi-Fi.
 
-## One pill list core, one keep-in-view, two pills that glide (chore/ui-pill-list-core): checks owed
-
-`NxList` and List Home's list share one core (the glide, the pill, each row's selected and lit state, the tap, the
-label), and the four effects that keep a selection in view are one. Nothing of those should look or behave differently.
-Meant to be seen: the value picker's pill and the widget picker's app-row pill now glide between rows (150 ms) where
-they jumped. On the Nova: the benchmark below, and the Games tab in List by eye (pill, steps, a wrap).
-
-- [ ] Emulator Settings in a game list's Options keep the selection clear of both fades.
-
 ## Dead code removed (chore/dead-code): checks owed
 
 Code no caller reached is gone: unused tile, list, tab-row and detail-page options in the menu, the built-in shader's
@@ -580,28 +389,12 @@ or behave differently. On the Nova (2026-12-21, shrunk perf build, before the la
 
 - [ ] GameCube at 1x: Default and Sharp showed no difference on the Nova (the other cores did, 2026-12-24); compare at a
       resolution below the screen's with Sharpness at its ends.
-- [ ] Two-screen Home: the top screen's background art still fetches quietly while browsing; a BIOS import from
-      `Bios/<tag>` still copies.
 
 ## Game shortcuts on the phone's home screen, issue #360 (feat/home-screen-shortcuts): checks and docs owed
 
 Unit-tested only (menu rules, shortcut launch, recents, missing games); not run on a device yet.
 
 - [ ] Fold: both screens; a crash or hang notice after a shortcut's game keeps the menu up.
-- [ ] Launch cover (passed on the Nova and the closed Fold): Kids Mode locked lifts it to show the message. Nova with
-      the menu on the second display: only this window is covered, the menu there may show a moment (decide whether it
-      needs its own cover).
-
-## Hidden Home tab keeps nothing (chore/hidden-home-no-shelf): checks owed
-
-With Layouts → Home → Visible on Hide, the menu reads and builds nothing for Home (recents, save state frames, shelves,
-the month's stats) and lets go of what it had; shown again, Home builds as on a launch. Home still builds when it is the
-only tab left. On the Nova (2026-12-24, perf build, medians of 8): with Home hidden, the app to the front costs the
-process 614 ms in place of 1,012, back from a game 648 in place of 1,235; the window shows as fast. By eye on
-2026-12-21: the shelf rows and the tab go with Home and come back with it.
-
-- [ ] Two screens (Fold, Nova) and the tablet dock with Home hidden then shown: the top screen and the dock's Most
-      played follow as before.
 
 ## Touch Controls: Hide (feat/hide-touch-controls): checks owed
 
@@ -610,7 +403,6 @@ Hide lays the game out as with a controller connected; Back opens the menu. Trie
 works; 3DS with the skin on and off again on 2026-12-24.
 
 - [ ] 3DS stylus mode on, then Hide: a tap is still a direct touch.
-- [ ] Dual-screen handheld (the Fold half-folded passed 2026-12-24): the second screen's picture follows Hide and Show.
 
 ## Widgets page (feat/widgets-page): checks and docs owed
 
@@ -620,10 +412,6 @@ cancel, sizes, the loop, rotation. Not yet checked:
 - [ ] Fold (inner screen held the other way round; the rest passed 2026-12-24) and a tablet (Tab S10 FE): 60 dp cells, the width decides the columns, the
       grid centred; a widget wider than the grid is drawn at the grid's width and is its stored width again on the wider
       screen; a rotation keeps the widgets and Edit's step.
-- [ ] Nova with the menu on the second display: no Widgets page in the loop (L1 from Home goes to the last tab); back on
-      one screen, it returns; Add widget open at that moment closes.
-- [ ] Widgets: Cancel at a required setup screen only the system may start (the host's route), and the allow prompt on
-      Android 14 and 16: nothing added, no stray ids (dumpsys appwidget, host 0x4E58).
 - [ ] Auto Backup onto another phone: the Widgets setting kept, the page empty.
 
 ## Held L2 / R2 letter jump (feat/held-letter-jump): checks and docs owed
@@ -637,23 +425,6 @@ Checked on the Nova: a held L2 / R2 keeps jumping by letter.
 - [ ] Fold (One UI; it is listed there, seen 2026-12-24): no "which home?" prompt after a plain install; picked there, Home opens it; Use as home screen Off hands home back and the app is still listed after
       it is opened again.
 
-## Menu smoothness and memory (perf/menu-smoothness-memory): checks owed
-
-Measured on the Nova only (`tools/device-tests/ui_bench.py`, perf build).
-
-- [ ] Fold or a phone with a pad skin: launcher memory with a game in front, before and after (the skin boards never
-      drawn are released while the menu is hidden; unit-tested, not measured on a device).
-- [ ] Fold + tablet: a greyed Grid tile (Home Grid, a games Grid) looks as before at rest and while it fades.
-- [ ] Any pill list (Games List, an options menu, the in-game menu): the pill's ease-out reads right on a 120 Hz screen.
-
-## Skin held upright: Layout icon alone (fix/skin-upright-top-icons): checks owed
-
-Checked on the nx_foldcover emulator: upright with the pad skin, the top row keeps the Layout icon alone and the tab words
-fit; sideways with the skin and both ways without it, unchanged.
-
-- [ ] A tablet upright with the two-screen skin (Tab S10 FE, the unfolded Fold): the Layout icon alone now, as without
-      the skin; Recent and Search through SELECT and START.
-
 ## Top row toggles, lower rows with a pad, layout shortcut sides (fix/top-row-layout-toggles): checks owed
 
 Installed on the Nova, the Fold and nx_333 (debug controller flag) while it was built; the final build is not yet checked
@@ -661,28 +432,6 @@ on a device. Docs: nx-redux-docs #125.
 
 - [ ] SELECT + Left / Right with the Layout icon hidden steps the layout (with the icon shown it passed, vertical sides
       included).
-- [ ] Fold with a pad or the skin: 35 dp rows, tab words and hints not clipped, pinned tools' ring inside the row.
-- [ ] Nova on two screens: the shortcut skips the vertical steps and the stored side comes back on one screen.
-
-## Turbo follow-up: release fix, Shortcuts under Controls, TA / TB Turbo (fix/turbo-release-and-hold): checks owed
-
-Checked on the Nova with a key trace: Hold Turbo with B held, both orders; GBA on gpSP with TA / TB Turbo at Emulator
-and at App. Checked on the nx_nova emulator with a key trace: the skins' turbo caps on gpSP, mGBA and Gambatte at
-Emulator (X / Y / L2 / R2 reach the core as themselves) and at App (A / B turbo; L / R turbo on mGBA only), and a touch
-Hold Turbo button. Docs: nx-redux-docs #123.
-
-- [ ] A touch Hold Turbo held while the touch buttons change (needs two fingers: a real phone).
-- [ ] A GB/GBA link session that ends while X is held at App: the release lets X go.
-
-## PPSSPP 2.0.1 (chore/ppsspp-2.0.1): matching changes owed
-
-Checked on the Nova against a v2.0 build from the same states, on Vulkan and on OpenGL: Tekken 6, GTA Vice City
-Stories and Patapon 2 auto states from older pins load and play on, a v2.0.1 state saves and resumes, the same CPU
-load and the same frame rates as v2.0 (GTA Vice City Stories holds 60 fps on OpenGL and dips to the high 40s on
-Vulkan, on both pins). Three cheats turned on are all kept in the core's cheat file (0011); Max Scale 3x to 1x
-during play redraws at once, 1440x810 to 480x270 (0013). Audio sounds fine by ear. Nova + Fold, Tekken 6: the battle
-lobby meets over the Wi-Fi (`psp_cable.py` `nocable`) and over the cable, and after a pull both meet over the Wi-Fi.
-The source mirror is pushed.
 
 ## Core bumps later (from the 2026-12-15 scan)
 
@@ -702,44 +451,6 @@ Each is evaluated again at bump time against the head then current, one PR each 
 - [ ] FBNeo 7d4e059d → head once the PlayStation / ZN / System 10-12 drivers and the dynarec settle (66 commits by
       2026-12-15): SSF2 QSound byte order, YM2610/2612 pan after a state load, Model 2 pitch. Checks: SSF2 audio, a
       Neo Geo state, one MIPS3 game, a ZN or System 11/12 game's speed, input names against saved remaps.
-- [ ] Mupen64Plus-Next: skipped at 15bada85; its one new commit (EGL display ownership) changes nothing on Android.
-      Take it with the next bump that has real changes.
-
-## Settings root, Layouts pages, framed margins (#320): checks owed
-
-Checked on nx_333 (Settings root, Layouts → Home) and the Nova (pinned tool ring clears the frame; framed margins on
-Home, the game lists, Tools, Settings and the in-game menu). The Fold counts as checked with the Nova. Docs #122 has
-the breadcrumb line.
-
-- [ ] Flip: the 5 dp framed margins on Home, the game lists and the in-game menu.
-
-## One text size, Text size removed (#319): checks and docs owed
-
-Checked on nx_333 and the Nova: everything at Large, Appearance without Text size, the in-game menu, and first setup
-(Get started to Step 1/11, B back to Welcome). The Fold counts as checked with the Nova. Docs #122 merged, with the
-Settings and setup screenshots retaken on the Nova.
-
-- [ ] First setup's Bottom screen step on a two-screen device (the Nova with its second screen, or the Flip).
-- [ ] Small-screen and Flip checks owed from #314: landscape skin stays left-anchored as hints come and go; 68 dp
-      Tools tiles.
-
-## App drawer: hide apps, Show hidden, icon style (feat/drawer-hide-apps): checks owed
-
-- [ ] Regular weight on the Nova: Settings section words and the keyboard.
-
-## Notifications on the panel colour (feat/notification-panel): checks owed
-
-Checked on the Nova: the layout tip on the panel ground with the larger padding, Close in the teal accent.
-
-- [ ] The in-game progress pill top-centre over the pad, and in the corner with a controller (the toasts passed on the
-      emulators; the pill needs a RetroAchievements sign-in).
-
-## Arcade logo (feat/arcade-logo): checks owed
-
-Checked on the Nova: Consoles Carousel, Arcade focused (accent colour) and as a neighbour. Docs menu demo
-(nx-redux-docs #116) and handheld logo (nx-handheld #362) changed in their own PRs.
-
-- [ ] Two screens: the game panel and the top picture.
 
 ## Shader Input (native tag, Auto / Native / Full): device checks owed
 
@@ -764,33 +475,8 @@ DS and 3DS games have a Mic button row in Game Settings → Audio (per game, def
 
 - [ ] Device: the Fold cover (no game panel beside the menu): Game Settings → Audio → Mic button → Show, the pad draws the button; the Mic tile agrees on the Nova's dual screen; Hide turns the mic off.
 
-## Layouts settings reorganised (feat/layouts-settings): checks owed
-
-Wired: each page's Info group (phone single screen only), Page title groups, Top row Tabs / Recent / Search, the Carousel end swipe; Extra info, Game info and Page title retired from the menus (kept only for the one-time migration). Setup simplified on the same branch: no page title / hints page, layout pages with only Layout, Orientation and Art type and the nx_nova reference screens as pictures, buttons in the bottom row, the menu pad hidden until its page, the d-pad stepping through a layout picture.
-
-- [ ] Device look on the Nova, the Fold folded and unfolded (Info rows leave on the tablet), nx_333: Info toggles in captions and name lines, Home's reasons without time, title parts hidden in place, the lone tab word, hidden Recent / Search icons, the Carousel end swipe (Home, a tab, the Games tab).
-- [ ] Carousel end swipe "settled" is the selection resting 350 ms (CAROUSEL_SETTLE_MS): tune on the device if a long glide lets a swipe through.
-
-## Extra folder games' art in the home console folder (feat/extra-art-home-media): checks and follow-ups owed
-
-- [ ] Device check by hand: an extra offline (SD card ejected) keeps its art in `.sources` through a rescan or a bulk
-      fetch, and moves on the next one once it is back (adb cannot unmount the card; the rest is automated in
-      `tools/device-checks/extra-art-trigger-check.sh`, all passing on the Nova).
-
-## Layout panel and Art types (feat/carousel-art-types): checks and follow-ups owed
-
-- [ ] Device checks: Fold cover and inner, two screens, a tablet, an upright phone's Landscape Grid, and migration from
-      a stored Backdrop / Carousel style (the Layout panel, its Art type rows and the Backdrop switch pick up the old choice).
-
-## Tabs on top, Home's frame on every page (feat/home-tabs-top): checks and follow-ups owed
-
-- [ ] Device checks: the tablet Games tab and console lists (Grid, Carousel) on the Fold inner screen; the Nova's two
-      screens after the latest top-screen changes (hero background, synopsis, play line); a real tablet (Tab S10 FE).
-
 ## Card sizes, cut-out rows, small screens (feat/card-size-tuning): checks and follow-ups owed
 
-- [ ] Device checks: the Nova (with its second screen), the Fold cover and inner, the tablet; Carousel, List and Grid in
-      every art type against `reference-screens/`; the main menu Layout panel on each tab (Consoles' Orientation row).
 - [ ] Optimize images on a real library: Mixes trimmed of their clear edges in place, nothing lost on a SAF home.
 
 ## In-game menu tabs, the panel's shader picker (fix/ingame-achievements-players-tabs): checks owed
@@ -798,39 +484,20 @@ Wired: each page's Info group (phone single screen only), Page title groups, Top
 - [ ] 3DS on the dual screen with Shader Screens Both: the shader preview takes the panel down and its strip sits over
       the touch screen; the Fold's cover / inner split too.
 
-## Android game Rename, Change art console search and states (feat/android-rename-search): checks owed
-
-- [ ] Dual screen (Nova): Search another name with the menu on the second screen and Android's keyboard chosen: the
-      NX keyboard opens there and the hint bars step aside.
-
 ## Scraper matches, tabbed Change art, square art (feat/scraper-matches): checks and follow-ups owed
 
-- [ ] Device review by the user first (Nova, then Fold): Change art tabs per kind (L1/R1, the hint row,
-      ≡ Delete, Y Which game is this?, a MATCHED row, Search another name), the full-screen panel in landscape and
-      portrait, Reset artwork by kind (Delete and turn off), the SteamGridDB key tip and its Get a key link, square
-      Grid and Carousel tiles (narrower game Carousel cards: spacing, swipe), wide Home tiles taking square art.
 - [ ] ScreenScraper: confirm the live API answers a game lookup by gameid (sent together with romnom + systemeid).
 - [ ] Device checks of the later parts: Fetch missing details (info-only lookups), SteamGridDB Square / Landscape /
       Portrait / Hero switches and their "none" memory, Optimize images (Settings → Storage) on a large library, WebP
       art read by the handheld after Device Sync (hero folder included), Android apps' art in
       `Roms/Android (ANDROID)/.media` (first-start move from private storage, 2D box / wheel / 3D box from a fetch),
       Backdrop and List backgrounds (Hero first, right-aligned on tall screens), Portrait in the Backdrop box chain.
-- [ ] Android 8–9 device: screenshots stay PNG (lossless WebP needs Android 10).
 
 ## Multi-disc playlists (#284): device checks owed
 
 - [ ] Multi-disc in an extra folder the scan cannot write to: discs swap through the launch-time playlist (one with its
       `.m3u` passed).
 - [ ] A Saturn or Dreamcast set: the written .m3u boots and swaps discs; the DC VMU and Saturn .bkr follow it.
-- [ ] Device Sync to the Brick: the .m3u and the renamed saves arrive, and the Brick lists the game once.
-
-## Home revamp (#283): checks and follow-ups owed
-
-Checked on the Nova (one screen) and on the emulator at the Nova's size: every Home layout, the Games tab and a
-console's list in every layout, the Tools grid and drawer, This month, SELECT + Left / Right, L2 / R2, Page title off.
-
-- [ ] The Fold (cover and unfolded): Home in all four layouts, a console's list, the Tools grid.
-- [ ] A tablet (Tab S10 FE) on its side and upright: Home's dock and chips, the Games tab's Grid top block.
 
 ## 3DS Disable Right Eye Render, Accurate Multiplication off: device checks owed
 
@@ -839,13 +506,6 @@ Checked on the Nova: the option reads back from the probe; Mario Kart 7 holds 60
 - [ ] A game with Accurate Multiplication off: no new lighting or shadow glitches (saved per-game configs keep it on).
 - [ ] Graphics API Auto on an Adreno phone with a custom driver: the 3DS starts on Vulkan (the system driver and the
       fallback to OpenGL ES passed).
-
-## DS / 3DS suggestions from #276: later
-
-- [ ] Custom screen sizes: a bigger main screen and a smaller second one than the layouts offer now, without switching
-      layouts (asked for small phones).
-- [ ] PNG overlays (CRT frames and the like) on DS and 3DS: hidden today because the app places the two screens itself.
-      Unlike a shader they stack with 3D Resolution.
 
 ## Shrunk release build: device checks owed
 
@@ -861,29 +521,6 @@ both screens, RetroAchievements signed in from scratch and one unlock (Fold), fi
 - [ ] An update does not install over a running game.
 - [ ] The in-app update on the signed github release.
 
-## Menu memory and layout rule: device checks owed
-
-Passed on the Nova (one screen, 2026-12-01/02): memory after browsing 240 MB -> 167 MB, 145 MB hidden behind another app
-(debug build); cold start about 1.15 s -> 0.85 s; List stepping smoother; the two-line game list header, the solid genre
-tag, the Grid tile with its name alone, the dimmer Backdrop and Consoles List controller, tabs and hints with Page title
-off. Passed on the Fold: unfold / rotate / refold with the pad skin, no hitch.
-
-- Memory under a running game, in three states: plain, Kids Mode locked, a scrape or Device Sync running (the release
-  5 s after the last menu screen stops); the same with the dual-screen attachment while an app holds one screen.
-- Home and straight back, then scroll a Grid: pictures refill, generated art is kept (cache/abstract), pads prefetch.
-- The layout rule, each setting toggled on every layout of every tab, a console's list and the Game Switcher, on a
-  handheld and a phone: Page title, Button hints, the Info groups, Home stats; touch only versus a controller on a phone
-  (game lists keep the bar's row); two screens: Consoles vertical Carousel keeps its spacing, Games <-> Consoles in List
-  keep their rows.
-- Game list Carousel and horizontal Backdrop: Info toggles off and two screens never move the selected card.
-- Game Switcher, List view: the header's one line, same as a console's list.
-- Fold: a List background larger than the screen through unfold and rotate (no blink); fold and unfold within the
-  first second after launch; Appearance -> Pad skin stepped through every pack (memory settles near one pack).
-- A flip phone, if lent: its three boards, about 35 MB of skin.
-- Android 8 / 9, if available: Continue cards with trimmed resume frames.
-- New art is stored smaller (3D box 768, grid 512x768, hero 1440x480): a game with a hero and no save state in the
-  Game Switcher and on the Continue card; the Fold's List art boxes.
-
 ## Menu polish pass: device checks owed
 
 Passed on the Nova (one screen, 2026-12-01): the options menu's group names in one column (7 and 8 items) and two
@@ -892,22 +529,8 @@ the 3D box on the corner, the facts beside it, both tabs' gutters, L1 / R1 in th
 ("0 of 27 · Next: Midway", "Today, 18s total" under it); the Games tab's hints (Options, Netplay, Details) and none
 under the Search keyboard; Home's Grid ending level with the Games Grid; the Title and hints pictures in Settings.
 
-- [ ] Options menu of a game in a collection, long enough to scroll: the selection clear of the fade, a column keeping
-      its place when the selection leaves it.
 - [ ] Details panel after a real sign-out: no Achievements tab, prompt or error; with it open, stepping through games
       not visited yet keeps it open on those with details and closes on one without.
-- [ ] Two screens, an empty DS or 3DS console: the top screen's stats line (may read "1 game").
-- [ ] In-game menu on a 3DS top screen under a skin: the selected word clear of the fade; a long option description
-      fading where it scrolls.
-- [ ] Details panel, two screens: achievements only, "X Achievements", no row in the menu for a game without a set.
-- [ ] Details panel's tab row: L / R badges under a pad skin with no controller; nothing on touch alone (both passed on the
-  Fold's cover 2026-12-24); the badges on a phone upright, where the panel stays under 360 dp (it draws whole).
-- [ ] Hints with a pad: longer tab words, and Jump taking a free slot.
-- [ ] Word blocks beside a level (a wide screen) and under a pad skin sit right on the hint bar's row.
-- [ ] RetroAchievements lists, the file picker, first-run pages and Artwork's own list pages on a wide window: DOWN to
-      the last row and a fling end the same, right on the hint bar's row, no fade over it.
-- [ ] The narrow Settings form and the narrow Layouts group fill their height.
-- [ ] No touchscreen (TV build): no top-right icons, the Kids Parent icon kept, Recent and Search hints shown.
 
 ## GameCube / Wii Patches tab: device checks owed
 
@@ -926,40 +549,20 @@ Still owed:
 
 - [ ] `psp_cable.py` `second` and `late` with the Nova powering the cable: run only with the Fold powering it, since the
       Fold's wireless debugging went off as soon as a game started the other way round.
-- [ ] Quit crash seen once on the Fold: SIGSEGV in PPSSPP's `DrawEngineGLES` constructor under `retro_unload_game`, a quit before the game finished booting behind a USB dialog.
-- [ ] From review, not seen on a device: the Wi-Fi lost mid-game is never told to the runner (`LaunchPipeline`
-      `onLost` only clears `pspWifi`; `pspWifiUpdate` sends nothing for no address), so with a cable coming the
-      election may serve alone on the old Wi-Fi address after the hold. A fix would send both addresses as empty on a
-      loss with no cable session; a brief Wi-Fi drop would then clear them too, so it needs two phones to prove.
 
 ## Skin review pass (DS / 3DS SWAP in the strip, every device's boxes): device checks owed
 
 - [ ] 3DS: SWAP sits in the middle of the touch shortcut strip and swaps the screens; no SWAP left on the pad.
 - [ ] Fold 8 Ultra inner screen sideways, flat: every console on the dual-screen board (game over the hinge, controls under it), the menu too; half-folded the same with the hinge drawn.
 - [ ] Fold inner screen upright, flat and half-folded: controls 12 dp up, DS columns, the GameCube's two-pad blocks; 3DS / Wii U bottom screens as the N64's / GameCube's.
-- [ ] Flip cover screen sideways (near square, no crease): one-screen games keep the landscape shell, not the dual-screen board.
 - [ ] Phone, tablet, Fold cover, Flip inner, each way up: a console of each kind looks as on its review sheet (nx-skins `renders/review/`).
 
 ## Review round 3: device checks owed
 
 - [ ] RA: revoke/sign out mid-game, unlock, sign in, sync → the unlock arrives; quit right after an unlock → no toast during the quit.
 - [ ] Merge a split console in the home summary → play time follows the games. (Nova 2026-11-22: not run, every game is in the read-only SD extra.)
-- [ ] SAF home (Play build): the scrape and sync files beside the games are still written.
 - [ ] gpSP Wireless Adapter phone↔Brick (Union Room trade), phone host then Brick host; patched phone with an older Brick build still connects.
 - [ ] A game from a picked file still opens.
-
-## Game info from ScreenScraper
-
-Device checks still owed:
-
-- [ ] Device Sync phone↔phone/handheld carries `.media/info/` for home games; the receiver shows it without re-fetching.
-
-## Dual screen: bottom acts, top informs
-
-Device checks still owed:
-
-- [ ] Fold cover display and the menu skin's two glasses (small top): details and stats fit without clipping; the stats shelf hides cleanly when too short.
-- [ ] Thor / Duo (both screens touch): top-screen taps act once, never move focus.
 
 ## Dual screen: an app on each screen
 
@@ -979,19 +582,15 @@ A secondary home cannot fix it: the Nova's top display takes none.
 
 Device checks still owed (need hands on the device):
 
-- [ ] Sound after the last change (the top screen was detached when it was built): Move to bottom and Swap leave a
-  playing video playing; Close and Home on the shown menu still pause it.
-- [ ] Back out of the top app at its root (injected Back did not reach the video app or the music app on the top display): it
-  neither plays nor shows again; the pad still drives the menu.
-- [ ] Detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu in front with an
-  app on top): no black screen on the bottom; re-attach works.
-- [ ] The top app picked from Recents moves to the bottom and the top frees; with the top cleared, an app opened from
-  Recents does not bring the cleared app back.
-- [ ] Second screen switched off with a cover and both apps open: nothing black left on top.
-- [ ] The touch button on a pushed hidden tab (opens the list); the actions from MENU on the controller.
-- [ ] Closing the top app pauses whichever app is playing, also one in the background on the bottom; an app displaced
-  from the top by another, or one that left by itself, is not paused.
-- [ ] Kids Mode Locked: a disallowed app is still sent back from either screen; the four actions as a kid.
+- [ ] Sound (the top screen was detached when the last change was built): Move to bottom and Swap leave a playing video
+      playing; Close and Home on the shown menu pause it. Closing the top app pauses whichever app is playing, also one
+      in the background on the bottom; an app displaced from the top by another, or one that left by itself, is not
+      paused.
+- [ ] No black screen: detach the top screen (top cleared with a bottom app in front; the same with a game in front; menu
+      in front with an app on top), then attach it again; the second screen switched off with a cover and both apps open.
+- [ ] Back and Recents: Back out of the top app at its root (injected Back did not reach it): it neither plays nor shows
+      again and the pad still drives the menu. The top app picked from Recents moves to the bottom and the top frees;
+      with the top cleared, an app opened from Recents does not bring the cleared app back.
 
 ## Controls editor: skin and overlay layouts
 
@@ -1010,12 +609,6 @@ and the joiner's untouched, the Netplay sheet, a phone hotspot. Still owed:
 - [ ] Two phones of other GPU families (Adreno against Mali or Xclipse): sync held only across two Adreno phones.
 - [ ] A Nunchuk or MotionPlus Wii game over netplay (motion goes in the synced Wiimote state, untested).
 
-## Dolphin (GameCube / Wii) multiplayer: untested
-
-GameCube and Wii pass with 2 controllers (Double Dash, NSMB Wii sideways). Still untested:
-
-- [ ] Wii Classic Controller in multiplayer (e.g. Mario Kart Wii)
-
 ## Review bug fixes (PR #102): device checks still owed
 
 Already passed on the Nova: game smoke test (GBA, DS, PS), play time across menu and back, Device Sync wake and
@@ -1025,10 +618,6 @@ Fold or Flip:
 - [ ] Game on an external monitor or DeX: the second-screen panel never covers the game; the phone screen is offered
   instead (or dual screen stays off)
 
-Two devices:
-- [ ] A long Device Sync (ROMs on, one large file) still finishes: the 5-minute limit must not end a transfer while an
-  rsync connection is open
-
 Any device:
 - [ ] RetroAchievements: Sync now from the menu while a game earns an unlock (dual-screen menu): the unlock is kept (RA not signed in on the dev app)
 
@@ -1036,9 +625,6 @@ Any device:
 
 Game and video:
 - [ ] A System buttons binding works in game, also after changing it in Settings and returning to the running game
-
-Menu:
-- [ ] Dual screen: moving through large merged consoles feels smooth (Nova 2026-11-22: no merged consoles there)
 
 ## Repetition extraction (PR #105): device checks still owed
 
@@ -1048,24 +634,10 @@ survive Home and return, quit, and load their auto state again (slot 9).
 - [ ] DS/3DS hat d-pad and L2/R2 as axes; GC and DC analog triggers; DS/3DS face and L2/R2 keys (axes need a pad with a
   hat and analog triggers; DS R2 and 3DS A keys reach the cores, Nova 2026-11-22)
 
-## Security fixes (Device Sync confirm, update check): device checks still owed
-
-Needs two devices. No protocol change: an older build on the other side still syncs.
-
-- [ ] Phone ↔ phone over the cable: each confirm page shows the other's IP, matching the IP that device shows for
-      itself.
-- [ ] Phone ↔ Brick (Wi-Fi and cable): the same, both ways
-- [ ] An old build on the other side still syncs, in both roles (old server: A here, then it runs; old client: A here
-  within its 30 s wait for READY)
-- [ ] Unattended `sync_test.py` against the Brick presses A on the Brick's confirm screen and finishes
-
 ## AppState and GameActivity splits: device checks still owed
 
 Already passed on the Nova (AppState split): the menu starts with Home and Continue; Continue launches the game; the
 in-game menu opens; quitting returns to Home with play time refreshed; the Tools tab opens the Apps drawer.
-
-Menu side (AppState split):
-- [ ] A large Fetch art run on a large library: the menu and the open list refresh once after results stop.
 
 Game side (GameActivity split):
 - [ ] N64 with a hi-res pack launches from the menu.
@@ -1076,38 +648,12 @@ Game side (GameActivity split):
 - [ ] Touch shortcut buttons in a netplay game that is not DS or 3DS (speed shortcuts hidden).
 - [ ] 3DS New Controls Auto reads the title (needs the drawn pad).
 
-## Review round 2 fixes: device checks still owed
-
-Already passed on the Nova (wireless adb): GBA, DS, PS smoke; GBA, PS2, GC, Wii, PSP, 3DS, DC, N64 run, hold under the
-menu, survive Home and return, quit and reload slot 9 (8/8); save then quit at once ×3; Wii quit ×3 in 5–6 s.
-
-- [ ] Remove an extra on a large library, then rename / hide a game during the re-index: no stall (the Nova's SD extra is its only ROM folder)
-- [ ] Art fetch on a big library: the menu stays smooth on each art flush; art results during a rescan are kept.
-- [ ] Launcher mode: change Pause when unfocused and return: it applies (both directions in multi-window).
-
-## MSU-1 / MSU-MD (PR #147)
-
-Device checks still owed:
-
-- [ ] Play build (no All files access): an MSU-1 pack streams.
-- [ ] Device Sync of an MSU pack in an extra folder: the folder arrives whole; a loose set's `.msu`/`.pcm` or cue and tracks travel with its ROM.
-
 ## PS2 (ARMSX2 3.0.3): device checks owed
 
 Device checks still owed (the areas the core patches touch):
 
 - [ ] Memory cards: a card from an older pin still loads.
 - [ ] 16 KB pages (nx16k): a PS2 game starts and runs on 3.0.3.
-
-Left on the device:
-
-- [ ] Nova: `/sdcard/NXRedux/drivers`, the zips from the GPU driver tests: delete them if not wanted.
-
-## Codebase review (comments, stale code, repeated code, simplifications, AppState split): device checks owed
-
-Checked on the emulator only (GBA game starts, draws, quits; first setup up to Permissions). On real devices:
-
-- [ ] Custom GPU driver: add a package from a zip on Android 9–12 (needs a device on 9–12). Nova passed with Turnip v26.0.0 R8 (2026-11-23).
 
 ## Dreamcast: HLE BIOS when dc_boot.bin is missing
 
@@ -1134,16 +680,12 @@ Device checks owed:
 
 ## Merged features: checks owed
 
-Change art (#71):
-- [ ] Artwork page on the Fold's cover: it fits while a fetch runs.
-
 DS / 3DS microphone (#36):
 - [ ] Mic permission denied: the blow-noise fallback passes a real blow prompt.
 - [ ] A 3DS game that uses the mic.
 - [ ] Toggle mic from a controller.
 
 Import BIOS (#163):
-- [ ] Import into a SAF-picked home (Play build path).
 - [ ] Import real BIOS dumps (folder, zip, RetroArch system folder).
 
 PC Engine CD BIOS (#181):
@@ -1159,18 +701,71 @@ Home captions and second-screen panel (#128):
 RetroAchievements user agent (#226, handheld #352):
 - [ ] Brick: ratools and in-game RA.
 
-N64 hi-res packs (#45):
-- [ ] Play build (no All files access): a pack in `Textures/N64/` loads.
-
 ## Sega Saturn
 
 - [ ] An achievement unlocks (if not: Saturn is show-only).
 - [ ] Saturn on a physical pad: C and Z are reachable.
-- [ ] Device Sync carries a Saturn `.bkr` to another phone.
 
 ## Sharp X68000 (PX68K)
 
 - [ ] A game that writes to its zipped disk keeps the write after a relaunch (the `.pxo` journal in the save dir).
+
+## One pass per device: checks owed
+
+Checks of many merged branches, done together per device.
+
+- [ ] Fold, the menu (cover, inner screen both ways up, half-folded; with the pad skin and with a controller):
+      - every page in every layout and art type (Home, Games, Consoles, a console's list, Apps, the Layout panel on each
+        tab) against `reference-screens/`; nothing clipped;
+      - the 35 dp rows with a pad or the skin: tab words, hints and a pinned tool's ring whole;
+      - unfolded with the two-screen skin upright: the Layout icon alone, Recent and Search through SELECT and START;
+      - the Info groups, title parts, Recent / Search icons and the Carousel end swipe (Home, a tab, the Games tab);
+      - Page title, Button hints, the Info groups and Home stats switched on and off never move the layout or the
+        selected card;
+      - a greyed Grid tile at rest and while it fades; a List background through unfold and rotate (no blink); fold and
+        unfold within the first second after launch; every pad skin stepped through;
+      - the menu skin's small top glass: details and stats fit, the stats shelf hides whole when too short;
+      - the Artwork page on the cover fits while a fetch runs.
+- [ ] A tablet (Tab S10 FE), on its side and upright: the same pages and layouts; Home's dock and chips, the Games tab's
+      Grid top block, no Info rows; upright with the two-screen skin the Layout icon alone.
+- [ ] The Nova with its second screen:
+      - the menu's pages and layouts, the top screen's hero background, synopsis and play line; Consoles vertical
+        Carousel keeps its spacing, Games <-> Consoles in List keep their rows, a setting never moves the selected card;
+      - Home hidden, then shown: the top screen follows as before (the Fold and the tablet's dock too);
+      - SELECT + Left / Right skips the vertical steps, and the stored side comes back on one screen;
+      - no Widgets page in the loop with the menu on the second display (L1 from Home goes to the last tab), back on one
+        screen; Add widget open at that moment closes;
+      - Touch Controls Hide and Show: the second screen's picture follows;
+      - first setup's Bottom screen step;
+      - Search another name with the menu on the second screen and Android's keyboard chosen: the NX keyboard opens there
+        and the hint bars step aside;
+      - Details panel: achievements only, "X Achievements", no row in the menu for a game without a set.
+- [ ] Android 8 to 10 (an emulator): an in-game box stays above Android's keyboard; opening a game keeps the menu drawn
+      until the game covers it; screenshots stay PNG on 8 and 9 (lossless WebP needs Android 10); Continue cards with
+      trimmed resume frames.
+- [ ] Play build (no All files access): the App Drawer's Uninstall shows Android's confirm; on a SAF home the scrape and
+      sync files beside the games are still written and a BIOS import lands; an MSU-1 pack streams; an N64 pack in
+      `Textures/N64/` loads.
+
+## Device Sync: checks owed
+
+The confirm page and the sync safety fixes changed no protocol: an older build on the other side still syncs.
+
+- [ ] Phone ↔ Brick with the handheld's update, Wi-Fi and cable, both ways:
+      - several cable syncs end on Done, never "The network was lost.";
+      - each confirm page shows the other's IP, matching the IP that device shows for itself;
+      - a Classic NES cart's states meet in `GBA-mgba`;
+      - a multi-disc set: the .m3u and the renamed saves arrive, and the Brick lists the game once;
+      - `.media/info/` for home games arrives and shows without re-fetching;
+      - unattended `sync_test.py` presses A on the Brick's confirm screen and finishes.
+- [ ] Phone ↔ phone, over the cable too:
+      - each confirm page shows the other's IP, as above; `.media/info/` arrives as above;
+      - a long sync (ROMs on, one large file) finishes: the 5-minute limit must not end a transfer while an rsync
+        connection is open;
+      - an MSU pack in an extra folder arrives whole; a loose set's `.msu`/`.pcm` or cue and tracks travel with its ROM;
+      - a Saturn `.bkr` arrives.
+- [ ] An old build on the other side still syncs, in both roles (old server: A here, then it runs; old client: A here
+      within its 30 s wait for READY).
 
 ## Known limits and decisions: nothing owed
 
@@ -1215,6 +810,25 @@ N64 hi-res packs (#45):
   the game is loaded.
 - Wii U Local Online: Error dialogs answered OK by the frontend: a two-button dialog always gets its first button (the
   player cannot pick the other).
+- Never tried on: a Flip (menu margins, small cover screen, its boards), a handheld with two touch screens (Thor, Duo), a
+  custom GPU driver on Android 9 to 12.
+- First setup on a phone with one storage whose NXRedux folder cannot be made (a file of that name, a full storage): the
+  error shows and there is no other choice; the player frees space or removes the file.
+- Android 10 and older and the Play build pick the home with Android's picker.
+- A game's home screen icon started with the menu on the second display: only the phone's window is covered, the menu
+  there may show for a moment.
+- The Android 15 emulator cannot run 3DS: it has OpenGL ES 3.0 only and the core crashes on a function it lacks.
+- Tests: the rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with
+  "Connection reset by peer" or rsync's exit 5 while the Mac is very busy; about 1,500 plain rsync copies under heavy
+  load did not. A failing test prints the server's log: read it the next time one fails.
+- Core pins: Mupen64Plus-Next skipped at 15bada85; its one new commit (EGL display ownership) changes nothing on
+  Android. Take it with the next bump that has real changes.
+- PSP: a quit crash seen once on the Fold: SIGSEGV in PPSSPP's `DrawEngineGLES` constructor under `retro_unload_game`, a
+  quit before the game finished booting behind a USB dialog.
+- PSP cable: from review, not seen on a device: the Wi-Fi lost mid-game is never told to the runner (`LaunchPipeline`
+  `onLost` only clears `pspWifi`; `pspWifiUpdate` sends nothing for no address), so with a cable coming the election may
+  serve alone on the old Wi-Fi address after the hold. A fix would send both addresses as empty on a loss with no cable
+  session; a brief Wi-Fi drop would then clear them too, so it needs two phones to prove.
 
 ## Later ideas
 
@@ -1271,3 +885,13 @@ N64 hi-res packs (#45):
 - Wii U Local Online: The cascade when a server gives way: the phones on it briefly each serve before they settle;
   could follow the winner directly.
 - RetroAchievements: When applying for hardcore compliance, disclose the old NextUI user agent.
+- Game panel (two screens) rework. Check with it: the shortcut tiles in two columns (a panel under about 384 dp wide); the
+  Achievements tab with none and the Patches tab while it loads; the largest and smallest system font; the Panel and Game
+  pills (same size and ring, act only when the finger lifts on them; the Game pill over the save strip is see-through);
+  Back on an achievement dips; the Fold's one-screen board keeps its piece strip; the arcade logo; All options opens
+  Options, the Shader row opens the picker alone and B on its top level closes the menu, the Reset tile asks and Cancel
+  resumes, a visual row changes in place with no strip.
+- DS / 3DS: custom screen sizes: a bigger main screen and a smaller second one than the layouts offer now, without
+  switching layouts (#276, asked for small phones).
+- DS / 3DS: PNG overlays (CRT frames and the like): hidden today because the app places the two screens itself. Unlike a
+  shader they stack with 3D Resolution (#276).
