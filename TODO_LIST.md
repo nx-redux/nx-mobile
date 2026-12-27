@@ -77,6 +77,8 @@ Fixed:
 - ColecoVision: opening the in-game menu no longer closes the game.
 - In-game menu under a skin: hints name the buttons as the skin prints them (NES, Atari 5200, ColecoVision), and a button
   the skin does not draw has no picture. Button Mapping uses the same names.
+- A resume point older than the game's own save no longer replaces that save unseen (Game Boy, NES, SNES, PC Engine,
+  WonderSwan and a few more): the game asks which of the two to use before it starts.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
@@ -101,6 +103,25 @@ The shrunk build starts, draws and quits FC, FDS, GBA, GB, MD, SFC, PS, N64, NDS
 - [ ] The rsync unit tests (`SyncRomsRsyncTest`, `SyncSavesRsyncTest`, `SyncPerDeviceRsyncTest`) can fail with "Connection
       reset by peer" or rsync's exit 5 while the Mac is very busy; about 1,500 plain rsync copies under heavy load did not.
       A failing test now prints the server's log: read it the next time one fails.
+
+## Resume point with an older save: the game asks (fix/resume-older-save): checks and docs owed
+
+Some emulators keep the cartridge's save inside their save states. A resume point older than the save file (Quit
+without Save, a Kids Mode lock, a crash, a save from Device Sync or copied in, a manual slot) put the old save back, and
+the next save write replaced the file with it. Now the game asks before it starts: Game's save (the game boots with
+the save file) or Resume anyway. Seen on a phone emulator with Pokémon Red and a save file changed between runs: no
+question after Save & Quit; Game's save (a tap, a pad's A, Back) boots the game and leaves the file as it is; Resume
+anyway (a tap, a pad's B) resumes and the file takes the resume point's save; the game is still under the question, and
+a quit with it open leaves the file and the resume point as they are.
+
+- [ ] On a phone, by hand: save in a Game Boy game, Quit → Quit, then A. The question shows and both answers do as above.
+- [ ] Leave by Home, close the app from recents, then A: no question.
+- [ ] A NES game that works in its save memory (Kirby's Adventure) and a Super NES SA-1 game: no question after Save & Quit.
+- [ ] GBA and Genesis (saves not in their states): never a question.
+- [ ] With a controller, and on a second screen: A picks Game's save, B Resume anyway; the game stays still and silent
+      under the question.
+- [ ] melonDS DS, RACE and FBNeo: whether their states hold the save was not read from their sources.
+- [ ] Docs: Save states page, one paragraph on the question. The handheld gets the same question (nx-redux).
 
 ## In-game pop-ups: the app's own modal (feat/in-game-dialogs): checks owed
 
