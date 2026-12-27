@@ -808,6 +808,7 @@ class AppState(
             override fun dropShortcut() = this@AppState.dropShortcut()
             override fun filePickerOn(): Boolean = this@AppState.filePickerOn()
             override fun setHome(ref: ContentRef) = this@AppState.setHome(ref)
+            override fun homeRefused(ref: ContentRef): Boolean = this@AppState.homeRefused(ref)
             override fun pickHome() = this@AppState.pickHome()
             override fun scanThenHomePage(media: ContentRef) = rescan(then = { folders.showHomePage(media) })
             override fun clearHomePage() { folders.homePage = null }
@@ -2207,17 +2208,25 @@ class AppState(
     }
 
     /**
-     * From the platform picker: makes [ref] the home. Refuses a folder that is, contains or lies inside an extra
-     * (its files would list twice and the skeleton would land over it). Releases the old home's grant unless the
-     * same folder is still in use. [then]: in place of the way back to Settings, once the new home's scan ended.
+     * True, with the error said, for a folder that is, contains or lies inside an extra ROM folder: as the home its
+     * files would list twice and the skeleton would land over the extra.
+     */
+    private fun homeRefused(ref: ContentRef): Boolean {
+        val clash = deps.settings.extraFolders.map { it.ref }.firstOrNull { Sources.overlaps(it, ref) || Sources.overlaps(ref, it) } ?: return false
+        _error.value = "That folder overlaps ${deps.source.displayName(clash)}; remove that extra folder first"
+        return true
+    }
+
+    /**
+     * Makes [ref] the home (a storage's folder, or Android's picker's pick) unless it is refused ([homeRefused]).
+     * Releases the old home's grant unless the same folder is still in use. [then]: in place of the way back to
+     * Settings, once the new home's scan ended.
      */
     fun setHome(ref: ContentRef, then: (() -> Unit)? = null) {
         val old = deps.settings.treeRef
         val extras = deps.settings.extraFolders.map { it.ref }
-        val clash = extras.firstOrNull { Sources.overlaps(it, ref) || Sources.overlaps(ref, it) }
-        if (clash != null) {
+        if (homeRefused(ref)) {
             if (ref != old && ref !in extras) deps.folderPicker.forget(ref)
-            _error.value = "That folder overlaps ${deps.source.displayName(clash)}; remove that extra folder first"
             return
         }
         // First setup: no home yet, or a pick from the setup screen (a retry after a failed first load keeps treeRef).
@@ -2245,7 +2254,9 @@ class AppState(
         scope, _screen, _selection, _error, deps,
         host = object : HomeStorageHost {
             override fun home(): ContentRef? = this@AppState.home()
+            override fun homeRefused(ref: ContentRef): Boolean = this@AppState.homeRefused(ref)
             override fun setHome(ref: ContentRef, then: () -> Unit) = this@AppState.setHome(ref, then)
+            override fun fixedChanged() = refreshSettingsOn(SettingsSection.LIBRARY)
             override fun load() = this@AppState.load()
             override fun openSettings(section: SettingsSection) = this@AppState.openSettings(section)
             override fun showNotice(text: String) = this@AppState.showNotice(text)
@@ -2255,7 +2266,7 @@ class AppState(
     ) }
 
     /** Whether the home has another storage to go to, read again for Library's row. */
-    private fun refreshHomeStorage() { if (filePickerOn()) homeStorage.refresh { refreshSettingsOn(SettingsSection.LIBRARY) } }
+    private fun refreshHomeStorage() { if (filePickerOn()) homeStorage.refresh() }
 
     /** A or a tap on the storage choice's row [index]. */
     fun homeStorageRow(index: Int) = homeStorage.row(index)

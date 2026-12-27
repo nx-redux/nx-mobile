@@ -72,6 +72,8 @@ internal interface OnboardingHost {
     /** All files access is on and the list-style picker is there. */
     fun filePickerOn(): Boolean
     fun setHome(ref: ContentRef)
+    /** True, with the error said, when [ref] cannot be the home ([AppState.homeRefused]). */
+    fun homeRefused(ref: ContentRef): Boolean
     fun pickHome()
     /** Scans the library, then shows first setup's home page for [media]. */
     fun scanThenHomePage(media: ContentRef)
@@ -900,6 +902,8 @@ internal class OnboardingScreensController(
      */
     private suspend fun takeStorageHome(volume: LocalVolume, on: Screen): Boolean? {
         val files = deps.localFiles ?: return false
+        // Before anything is made: a folder inside an extra ROM folder would be a write to it.
+        if (host.homeRefused(storageHome(volume, deps.homeFolderName))) return false
         val ref = files.makeStorageHome(volume, deps.homeFolderName)
         if (screen.value != on) return null
         if (ref == null) {

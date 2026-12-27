@@ -1,6 +1,7 @@
 package com.nxredux.mobile.storage
 
 import com.nxredux.mobile.library.GameRename
+import com.nxredux.mobile.runner.Console
 import com.nxredux.mobile.runner.CoreRegistry
 
 /**
@@ -67,20 +68,50 @@ object OldLayout {
         return console?.let { "$it-$core" }
     }
 
+    /** The consoles whose files the handheld tag [tag] kept in one folder. */
+    private fun served(tag: String): List<Console> = CoreRegistry.consoles.filter { c -> c.tags.any { CoreRegistry.handheldTag(it) == tag } }
+
     /**
-     * The console of [name], a file of a folder the consoles of [tag] shared (`GPGX`): the one whose library game it is
-     * named after (the longest ROM name when several fit), else the one that owns the ROM extension in the name
-     * (`Sonic.sms.st0`: a state named after an archive's inner file matches no library name), else [tag]'s own (Sega
-     * Genesis), so every file gets a place.
+     * The console of [name], a file of a folder the consoles of [tag] shared (`GPGX`): the one whose game it is named
+     * after, by the most of the name a game's own covers ([named]: `Sonic.md.txt` is `Sonic.md`'s, not `Sonic.sms`'s
+     * through the stem they share), else the one that owns the ROM extension in the name (`Sonic.sms.st0`: a state
+     * named after an archive's inner file matches no game), else [tag]'s own (Sega Genesis), so every file gets a place.
      */
     private fun sharedConsole(tag: String, name: String, games: Map<String, Set<String>>): String {
-        val served = CoreRegistry.consoles.filter { c -> c.tags.any { CoreRegistry.handheldTag(it) == tag } }
-        val hits = served.mapNotNull { c ->
-            games[c.defaultTag].orEmpty().filter { GameRename.renamed(name, it, it) != null }.maxOfOrNull { it.length }?.let { c to it }
-        }
-        val longest = hits.maxOfOrNull { it.second }
-        hits.singleOrNull { it.second == longest }?.let { return it.first.defaultTag }
+        val served = served(tag)
+        val hits = served.mapNotNull { c -> games[c.defaultTag].orEmpty().mapNotNull { named(name, it) }.maxOrNull()?.let { c to it } }
+        val most = hits.maxOfOrNull { it.second }
+        hits.singleOrNull { it.second == most }?.let { return it.first.defaultTag }
         val byExtension = served.singleOrNull { c -> c.extensions.any { name.contains(".$it.", ignoreCase = true) } }
         return (byExtension ?: CoreRegistry.consoleOf(tag) ?: served.first()).defaultTag
     }
+
+    /** How many characters of [name] are the game [rom]'s name (its full file name, else its stem, as [GameRename.renamed]); null: not its file. */
+    private fun named(name: String, rom: String): Int? {
+        if (name == rom || name.startsWith("$rom.")) return rom.length
+        val stem = minarchStem(rom)
+        return stem.length.takeIf { name == stem || name.startsWith("$stem.") }
+    }
+
+    /**
+     * The games the pictures and markers of `.minui/<tag>/` ([names]) are of, by console, for a [tag] several consoles
+     * shared; empty for any other. Their names hold the ROM's extension, which a state named as RetroArch names it
+     * does not: they place such a state when the library does not list its game (the home's card out at the last scan,
+     * a reinstall), and it then lands beside its own marker.
+     */
+    fun gamesOfMarkers(tag: String, names: List<String>): Map<String, Set<String>> {
+        val t = tag.uppercase()
+        if (t !in CoreRegistry.SHARED_HANDHELD_TAGS) return emptyMap()
+        val served = served(t)
+        val out = HashMap<String, MutableSet<String>>()
+        for (name in names) {
+            val rom = MARKER.matchEntire(name)?.groupValues?.get(1) ?: continue
+            val console = served.singleOrNull { c -> c.extensions.any { rom.endsWith(".$it", ignoreCase = true) } } ?: continue
+            out.getOrPut(console.defaultTag) { HashSet() } += rom
+        }
+        return out
+    }
+
+    /** `<rom>.txt` (the last-used slot) or `<rom>.<slot>.bmp` (a slot's picture). */
+    private val MARKER = Regex("""(.+?)(?:\.\d+\.bmp|\.txt)""")
 }

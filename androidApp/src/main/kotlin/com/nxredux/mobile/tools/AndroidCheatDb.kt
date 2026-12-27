@@ -123,7 +123,7 @@ class AndroidCheatDb(context: Context) : CheatDbPlatform {
     }
 
     override suspend fun install(installs: List<CheatDbInstall>, onUndo: (Int, Int) -> Unit, onProgress: (String, Int, Int) -> Unit): CheatDbInstallResult = withContext(Dispatchers.IO) {
-        CheatDbFiles.install(CheatsRoot.settled(app), installs, onUndo, onProgress)   // one root for every file: a move must not split the install
+        CheatDbFiles.install(CheatsRoot.settled(app), installs, onUndo, onProgress)   // one root for every file: a home change must not split the install
     }
 
     override suspend fun discard(archive: CheatDbArchive) = withContext(Dispatchers.IO) { File(archive.path).delete(); Unit }

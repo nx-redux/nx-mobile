@@ -11,7 +11,6 @@ import android.os.Looper
 import android.os.SystemClock
 import com.nxredux.mobile.layout.DeviceTraits
 import com.nxredux.mobile.settings.AndroidAppSettings
-import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.ui.NxImages
 import com.nxredux.mobile.ui.PictureHolders
 import com.nxredux.mobile.ui.initComposeResources

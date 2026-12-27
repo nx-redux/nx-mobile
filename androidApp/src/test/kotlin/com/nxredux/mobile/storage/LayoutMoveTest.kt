@@ -128,6 +128,46 @@ class LayoutMoveTest {
         )
     }
 
+    // No library to ask (the home's card was out at the last scan, a reinstall): a state named without the ROM's
+    // extension still lands beside the marker that names its game.
+    @Test fun without_the_library_a_shared_state_follows_its_marker() {
+        val root = tmp.newFolder("sd")
+        file(root, "$shared/GPGX-genesis_plus_gx/Alex Kidd.state.auto", "sms")
+        file(root, "$shared/GPGX-genesis_plus_gx/Sonic.state.auto", "md")
+        file(root, "$shared/.minui/GPGX/Alex Kidd.sms.txt", "9")
+        file(root, "$shared/.minui/GPGX/Alex Kidd.sms.9.bmp", "sms picture")
+
+        run(root)
+
+        assertEquals(
+            setOf(
+                "$shared/SMS-genesis_plus_gx/Alex Kidd.state.auto", "$shared/SMS-genesis_plus_gx/Alex Kidd.sms.txt",
+                "$shared/SMS-genesis_plus_gx/Alex Kidd.sms.9.bmp", "$shared/MD-genesis_plus_gx/Sonic.state.auto",
+            ),
+            files(root),
+        )
+    }
+
+    // A listing that fails is not an empty folder: `.minui` stays with what did not move, and the next run finishes.
+    @Test fun a_folder_that_will_not_list_keeps_minui_for_the_next_run() {
+        val root = tmp.newFolder("sd")
+        file(root, "$shared/.minui/GB/Tetris.gb.txt", "9")
+        file(root, "$shared/.minui/recent.txt", "recents")
+        val locked = File(root, "$shared/.minui/GB")
+        org.junit.Assume.assumeTrue(locked.setReadable(false) && locked.listFiles() == null)
+        try {
+            run(root)
+            assertTrue(File(root, "$shared/.minui/GB").isDirectory)
+            assertTrue(File(root, "$settings/recent.txt").isFile)
+        } finally {
+            locked.setReadable(true)
+        }
+        assertTrue(LayoutMove.due(root))
+        run(root)
+        assertEquals(setOf("$shared/GB-gambatte/Tetris.gb.txt", "$settings/recent.txt"), files(root))
+        assertFalse(File(root, "$shared/.minui").exists())
+    }
+
     @Test fun the_library_is_read_only_for_a_shared_folder() {
         val root = tmp.newFolder("sd")
         file(root, "$shared/MGBA-mgba/Pac-Man.state.auto", "state")

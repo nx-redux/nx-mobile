@@ -59,6 +59,26 @@ class OldLayoutTest {
         assertEquals(".userdata/shared/SMS-genesis_plus_gx/Sonic.zip.sms.st0", now(".userdata/shared/GPGX-genesis_plus_gx/Sonic.zip.sms.st0"))
     }
 
+    // Two consoles' games of one name: a file with the ROM's extension in its name is that game's, however long the other's name.
+    @Test fun a_shared_file_named_after_a_whole_rom_name_is_that_games() {
+        val pair = mapOf("MD" to setOf("Sonic.md"), "SMS" to setOf("Sonic.sms"))
+        fun at(path: String) = OldLayout.current(path) { pair }
+        assertEquals(".userdata/shared/MD-genesis_plus_gx/Sonic.md.txt", at(".userdata/shared/.minui/GPGX/Sonic.md.txt"))
+        assertEquals(".userdata/shared/MD-genesis_plus_gx/Sonic.md.st0", at(".userdata/shared/GPGX-genesis_plus_gx/Sonic.md.st0"))
+        assertEquals(".userdata/shared/SMS-genesis_plus_gx/Sonic.sms.9.bmp", at(".userdata/shared/.minui/GPGX/Sonic.sms.9.bmp"))
+        // the stem alone is both games': the one file they shared goes to Genesis
+        assertEquals(".userdata/shared/MD-genesis_plus_gx/Sonic.state.auto", at(".userdata/shared/GPGX-genesis_plus_gx/Sonic.state.auto"))
+    }
+
+    @Test fun the_markers_of_a_shared_folder_name_their_games_by_console() {
+        val names = listOf("Alex Kidd.sms.txt", "Alex Kidd.sms.9.bmp", "Columns.gg.0.bmp", "Sonic.md.txt", "notes", "Unknown.xyz.txt")
+        assertEquals(
+            mapOf("SMS" to setOf("Alex Kidd.sms"), "GG" to setOf("Columns.gg"), "MD" to setOf("Sonic.md")),
+            OldLayout.gamesOfMarkers("GPGX", names),
+        )
+        assertEquals(emptyMap(), OldLayout.gamesOfMarkers("GBA", listOf("Wars.gba.txt")))
+    }
+
     @Test fun a_shared_file_of_no_library_game_goes_by_its_rom_extension_then_to_genesis() {
         assertEquals(".userdata/shared/GG-genesis_plus_gx/Inner Name.gg.st0", now(".userdata/shared/GPGX-genesis_plus_gx/Inner Name.gg.st0"))
         assertEquals(".userdata/shared/SEGACD-genesis_plus_gx/Lunar.cue.txt", now(".userdata/shared/.minui/GPGX/Lunar.cue.txt"))

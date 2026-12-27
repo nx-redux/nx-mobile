@@ -9,8 +9,8 @@ import java.nio.file.StandardCopyOption
  * marker under `.minui/<TAG>/`, and the recents and pins move to where [OldLayout.current] puts them, by renames within
  * the root. Where the new place already holds a file of that name, the newer of the two (by modified time; the one
  * already there on a tie) stays and the other is deleted. `.minui` is then removed with whatever has no place now, and
- * the emptied old folders go. A file that could not be moved stays where it is, with its folder, for the next run.
- * No logging: JVM-tested.
+ * the emptied old folders go. A file that could not be moved, or a folder that would not list, stays where it is with
+ * `.minui`, for the next run. No logging: JVM-tested.
  */
 object LayoutMove {
     /** True when [root] holds something [run] would move: a few listings, no file read. */
@@ -19,17 +19,23 @@ object LayoutMove {
 
     /**
      * Returns the files moved. [games] is the library's games by console ([SharedSaves.gamesByConsole]), read only when a
-     * folder several consoles shared has files.
+     * folder several consoles shared has files; the games its markers name count with them ([OldLayout.gamesOfMarkers]).
      */
     fun run(root: File, games: () -> Map<String, Set<String>>): Int {
-        val library by lazy(games)
+        val minui = File(root, "${OldLayout.SHARED}/${OldLayout.MINUI}")
+        // Read before anything moves: the markers leave `.minui` in this run.
+        val marked = minui.listFiles { f -> f.isDirectory }.orEmpty().map { OldLayout.gamesOfMarkers(it.name, it.list().orEmpty().toList()) }
+        val library by lazy { (marked + games()).flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, sets) -> sets.flatten().toSet() } }
         var moved = 0
         var stuck = false
+
+        /** [dir]'s children; a listing that fails is not an empty folder: what it holds has not moved. */
+        fun children(dir: File): Array<File> = dir.listFiles() ?: run { stuck = true; emptyArray() }
 
         fun place(from: File, to: File) {
             if (from.isDirectory) {
                 if (to.isFile) { stuck = true; return }
-                from.listFiles().orEmpty().forEach { place(it, File(to, it.name)) }
+                children(from).forEach { place(it, File(to, it.name)) }
                 from.delete()
                 return
             }
@@ -45,7 +51,7 @@ object LayoutMove {
 
         /** Each of [dir]'s children to its place now; one with none stays. */
         fun moveChildren(dir: File) {
-            for (child in dir.listFiles().orEmpty()) {
+            for (child in children(dir)) {
                 val path = child.relativeTo(root).invariantSeparatorsPath
                 val to = OldLayout.current(path) { library } ?: continue
                 if (to != path) place(child, File(root, to))
@@ -56,9 +62,8 @@ object LayoutMove {
             moveChildren(dir)
             dir.delete()
         }
-        val minui = File(root, "${OldLayout.SHARED}/${OldLayout.MINUI}")
         if (minui.isDirectory) {
-            for (child in minui.listFiles().orEmpty()) {
+            for (child in children(minui)) {
                 if (child.isDirectory) moveChildren(child)
                 else OldLayout.current(child.relativeTo(root).invariantSeparatorsPath) { library }?.let { place(child, File(root, it)) }
             }

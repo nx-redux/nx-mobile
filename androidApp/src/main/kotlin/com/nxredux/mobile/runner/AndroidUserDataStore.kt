@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, slot markers and screenshots):
- * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a move or a home change is followed.
+ * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a home change is followed.
  */
 class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     constructor(context: Context) : this(dataRoot(context.applicationContext))

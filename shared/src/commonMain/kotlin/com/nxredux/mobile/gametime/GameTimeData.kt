@@ -50,6 +50,25 @@ class StoreGameTimeData(private val store: GameTimeStore, private val io: Corout
 }
 
 /**
+ * A data root with no game-time database yet: nothing played, nothing to change. A read never makes the file: a home
+ * the player is about to move their old folder into would then hold a database of the same name.
+ */
+object NoGameTimeData : GameTimeData {
+    override suspend fun totals(): List<GameTotal> = emptyList()
+    override suspend fun grandTotal(): Long = 0
+    override suspend fun members(target: Long): List<GameTotal> = emptyList()
+    override suspend fun sessions(target: Long) = GameSessions(emptyList())
+    override suspend fun mergeCandidates(target: Long): List<GameTotal> = emptyList()
+    override suspend fun merge(from: Long, into: Long, name: String) = Unit
+    override suspend fun unmerge(gameId: Long) = Unit
+    override suspend fun delete(target: Long) = Unit
+    override suspend fun byPath(): Map<String, GameTotal> = emptyMap()
+    override suspend fun window(sinceMs: Long, nowMs: Long) = WindowTotals(0, null)
+    override suspend fun playedPaths(sinceMs: Long, nowMs: Long): Set<String> = emptySet()
+    override suspend fun renamePaths(map: Map<String, String>) = Unit
+}
+
+/**
  * Asks [open] for the store on every call, inside the caller's coroutine (the opener keeps it open), so a store reopened
  * at another data root (All files access turned off or back on) is followed; a call while it can't open fails.
  */

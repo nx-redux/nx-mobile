@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.AppSettings
+import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.FakeAllFilesAccess
@@ -121,7 +122,7 @@ class HomeStorageTest {
         val r = rig(fileHome, granted = true, volumes = listOf(phone, card))
         r.homeRow()
         val choice = assertIs<Screen.HomeStorage>(r.state.screen.value)
-        assertEquals(listOf("SD card"), homeStorageRows(choice))
+        assertEquals(listOf("Use SD card"), homeStorageRows(choice))
         assertTrue("stay in /storage/emulated/0/NXRedux until you move them yourself" in r.state.homeStorageText(choice).second.last())
         r.state.onButton(NxButton.A)
         assertEquals(cardHome, r.settings.treeRef)
@@ -134,6 +135,49 @@ class HomeStorageTest {
         assertTrue("still in /storage/emulated/0/NXRedux" in lines.last(), lines.last())
         r.state.onButton(NxButton.A)
         assertEquals(SettingsSection.LIBRARY, assertIs<Screen.Settings>(r.state.screen.value).section)
+    }
+
+    // A folder inside an extra ROM folder is refused before it is made: an extra is only ever read.
+    @Test fun aStorageHeldByAnExtraFolderIsRefusedBeforeAnythingIsMade() = runTest {
+        val r = rig(fileHome, granted = true, volumes = listOf(phone, card))
+        r.settings.extraFolders = listOf(ExtraFolder("x", FileRefs.of("/storage/1234-ABCD")))
+        r.homeRow()
+        r.state.onButton(NxButton.A)
+        assertTrue("overlaps" in r.state.error.value.orEmpty(), r.state.error.value.orEmpty())
+        assertTrue(FileRefs.path(cardHome) !in r.files.dirs)
+        assertEquals(fileHome, r.settings.treeRef)
+    }
+
+    // A folder used before shows its own games: the page does not tell the player to move the old ones over them.
+    @Test fun aFolderUsedBeforeIsTakenAsItIs() = runTest {
+        val r = rig(fileHome, granted = true, volumes = listOf(phone, card), dirs = listOf(fileHome, cardHome, FileRefs.child(cardHome, ".userdata")))
+        r.homeRow()
+        r.state.onButton(NxButton.A)
+        val lines = r.state.homeStorageText(assertIs<Screen.HomeStorage>(r.state.screen.value)).second
+        assertEquals("It was used before, so its own games and saves show now. What was in /storage/emulated/0/NXRedux is still there.", lines.last())
+    }
+
+    // A home no storage offers cannot be chosen again, and a picker home's saves are not beside its games: both are said.
+    @Test fun leavingAHomeFromAnEarlierVersionSaysWhatItMeans() = runTest {
+        val r = rig(custom, granted = true)
+        r.homeRow()
+        val text = r.state.homeStorageText(assertIs<Screen.HomeStorage>(r.state.screen.value)).second
+        assertEquals("/storage/emulated/0/Games can't be chosen as the home again after this.", text.last())
+
+        val picker = rig(saf, granted = true)
+        picker.homeRow()
+        val line = picker.state.homeStorageText(assertIs<Screen.HomeStorage>(picker.state.screen.value)).second[1]
+        assertTrue("your saves and settings in Android/media/com.nxredux.mobile.dev/" in line, line)
+    }
+
+    // The media home to the phone's own folder on a phone with one storage: nowhere else to go from there.
+    @Test fun afterAChangeThatLeavesNoOtherStorageTheRowOpensNothing() = runTest {
+        val r = rig(null, granted = true)
+        r.homeRow()
+        r.state.onButton(NxButton.A)
+        r.state.onButton(NxButton.A)
+        val row = assertIs<Screen.Settings>(r.state.screen.value).rows.first { it.kind == SettingsKind.HOME }
+        assertTrue(row.fixed)
     }
 
     @Test fun withNoOtherStorageTheHomeFolderRowOnlySaysSo() = runTest {
@@ -172,7 +216,7 @@ class HomeStorageTest {
         val r = rig(null, granted = true)
         r.homeRow()
         val choice = assertIs<Screen.HomeStorage>(r.state.screen.value)
-        assertEquals(listOf("Internal storage"), homeStorageRows(choice))
+        assertEquals(listOf("Use Internal storage"), homeStorageRows(choice))
         r.state.onButton(NxButton.A)
         assertEquals(fileHome, r.settings.treeRef)
         val lines = r.state.homeStorageText(assertIs<Screen.HomeStorage>(r.state.screen.value)).second

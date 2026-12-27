@@ -25,6 +25,8 @@ internal suspend fun LocalFiles.makeStorageHome(volume: LocalVolume, name: Strin
 internal interface HomeStorageHost {
     /** The home read now. */
     fun home(): ContentRef?
+    /** True, with the error said, when [ref] cannot be the home ([AppState.homeRefused]). */
+    fun homeRefused(ref: ContentRef): Boolean
     /** Makes [ref] the home and scans it ([AppState.setHome]); [then] once that scan ended with the home kept. */
     fun setHome(ref: ContentRef, then: () -> Unit)
     /** The library loads on the home now ([AppState.load]). */
@@ -33,6 +35,8 @@ internal interface HomeStorageHost {
     fun showNotice(text: String)
     /** [ref] as the pages name a folder. */
     fun folderName(ref: ContentRef): String
+    /** [HomeStorageController.fixed] turned: Library's row shows it. */
+    fun fixedChanged()
 }
 
 /**
@@ -56,18 +60,19 @@ internal class HomeStorageController(
     var fixed = false
         private set
 
-    /** The storages the home [from] can go to: each whose NX Redux folder it is not already. */
-    private suspend fun choices(files: LocalFiles, from: ContentRef): List<LocalVolume> =
-        files.volumes().filter { storageHome(it, deps.homeFolderName) != from }
+    private fun fixedIs(now: Boolean) {
+        if (now == fixed) return
+        fixed = now
+        host.fixedChanged()
+    }
 
-    /** Reads the storages again (a card comes and goes while the app is away); [changed] when [fixed] turned. */
-    fun refresh(changed: () -> Unit) {
+    private fun home(volume: LocalVolume): ContentRef = storageHome(volume, deps.homeFolderName)
+
+    /** Reads the storages again: a card comes and goes while the app is away, and the home changes. */
+    fun refresh() {
         val files = deps.localFiles ?: return
         val from = host.home() ?: return
-        scope.launch {
-            val now = choices(files, from).isEmpty()
-            if (now != fixed) { fixed = now; changed() }
-        }
+        scope.launch { fixedIs(files.volumes().none { home(it) != from }) }
     }
 
     /** A on the Home folder row: the storages to choose from, or a notice when the home's own is the only one. */
@@ -77,15 +82,20 @@ internal class HomeStorageController(
         if (work?.isActive == true) return
         val origin = screen.value
         work = scope.launch {
-            val volumes = choices(files, from)
-            fixed = volumes.isEmpty()
+            val all = files.volumes()
+            val volumes = all.filter { home(it) != from }
+            fixedIs(volumes.isEmpty())
             if (screen.value != origin) return@launch
             if (volumes.isEmpty()) { host.showNotice(NO_OTHER_STORAGE); return@launch }
             this@HomeStorageController.then = then
-            screen.value = Screen.HomeStorage(from, volumes)
+            // A home an earlier version let the player pick anywhere: no storage offers it, so leaving it is for good.
+            val lost = volumes.size == all.size && !inMedia(from)
+            screen.value = Screen.HomeStorage(from, volumes, lost = lost)
             selection.value = ListSelection(0, volumes.size)
         }
     }
+
+    private fun inMedia(ref: ContentRef): Boolean = deps.homes?.media?.let { FileRefs.within(it, ref) } == true
 
     /** A or a tap on row [index]: that storage's folder becomes the home; OK once it has. */
     fun row(index: Int) {
@@ -95,11 +105,18 @@ internal class HomeStorageController(
         val volume = s.volumes.getOrNull(index) ?: return
         // One at a time: a second A while the folder is made would set the home twice, with two scans.
         if (work?.isActive == true) return
+        // Before anything is made: a folder inside an extra ROM folder would be a write to it.
+        if (host.homeRefused(home(volume))) return
         work = scope.launch {
+            val used = files.isDirectory("${FileRefs.path(home(volume))}/.userdata")
             val ref = files.makeStorageHome(volume, deps.homeFolderName)
             if (screen.value != s) return@launch
             if (ref == null) { error.value = "Could not make an ${deps.homeFolderName} folder on ${volume.name}."; return@launch }
-            host.setHome(ref) { screen.value = s.copy(made = ref); selection.value = ListSelection(0, 1) }
+            host.setHome(ref) {
+                screen.value = s.copy(made = ref, used = used)
+                selection.value = ListSelection(0, 1)
+                refresh()
+            }
         }
     }
 
@@ -114,21 +131,32 @@ internal class HomeStorageController(
     /** The page's headline and lines. */
     fun text(s: Screen.HomeStorage): Pair<String, List<String>> {
         val old = host.folderName(s.from)
-        return if (s.made == null) "Change the home folder's storage" to listOf(
-            "NX Redux makes an ${deps.homeFolderName} folder on the storage you choose and uses it from then on.",
-            "Nothing is moved. Your games, saves and settings stay in $old until you move them yourself.",
-        ) else "Home folder changed" to listOf(
-            "NX Redux now uses ${host.folderName(s.made)}.",
-            "Your games, saves and settings are still in $old. Move what is in it into the new folder with a file manager to keep them.",
+        // A picker home's files have no path: its saves and settings are in the media folder, not beside its games.
+        val data = deps.homes?.media?.takeIf { !FileRefs.isFile(s.from) }?.let(host::folderName)
+        fun kept(verb: String, tail: String) =
+            if (data == null) "Your games, saves and settings $verb in $old$tail" else "Your games $verb in $old, and your saves and settings in $data$tail"
+        if (s.made == null) return "Change the home folder's storage" to listOfNotNull(
+            "NX Redux uses the ${deps.homeFolderName} folder on the storage you choose from then on, and makes it when it is not there.",
+            "Nothing is moved. ${kept("stay", " until you move them yourself.")}",
+            "$old can't be chosen as the home again after this.".takeIf { s.lost },
         )
+        val now = "NX Redux now uses ${host.folderName(s.made)}."
+        // A folder with its own games and saves: told to move the old ones over it, a player would replace them.
+        val rest = if (s.used) "It was used before, so its own games and saves show now. What was in ${if (data == null) old else "$old and $data"} is still there."
+        else kept("are still", ". Move them into the new folder with a file manager to keep them.")
+        return "Home folder changed" to listOf(now, rest)
     }
 }
 
 /** The Home folder row's notice when no storage but the home's own is there. */
 internal const val NO_OTHER_STORAGE = "The home folder stays here: there is no other storage to use."
 
-/** [s]'s rows: a storage each; OK once the home changed. */
-internal fun homeStorageRows(s: Screen.HomeStorage): List<String> = if (s.made != null) listOf("OK") else s.volumes.map { it.name }
+/** [s]'s rows: a storage each (a lone one as the button it is drawn as); OK once the home changed. */
+internal fun homeStorageRows(s: Screen.HomeStorage): List<String> = when {
+    s.made != null -> listOf("OK")
+    s.volumes.size == 1 -> listOf("Use ${s.volumes[0].name}")
+    else -> s.volumes.map { it.name }
+}
 
 /** "SD card" beside a storage other than the phone's own that does not say so by its name. */
 internal fun storageValues(volumes: List<LocalVolume>): List<String?> =

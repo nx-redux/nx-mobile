@@ -18,6 +18,8 @@ Changed:
 - The Tools tab is now Apps, and All Apps is App Drawer.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
+- Saves that v0.3.0 and earlier kept inside the app are no longer moved into the home folder: update through v0.4.0
+  to v0.9.x first.
 - The home folder is always NXRedux on the phone's storage or an SD card. Settings → Library → Home folder switches
   between them and moves nothing: move the old folder's content yourself. A home in another folder keeps working.
 - Held L2 / R2 keeps jumping letters.
@@ -96,6 +98,11 @@ removed), an import reads an older export as today's, and Device Sync carries no
 Android 15 emulator: an update over old data, then gpSP, mGBA and Genesis Plus GX on Master System started, quit and
 resumed from the new folders.
 
+- [ ] A phone whose home is a handheld card's root (allowed until now): the move takes the whole `.minui`. The
+      handheld's recents and pins go to `.userdata/android`, where it never looks, and its own files there
+      (`auto_resume.txt`, `game_switcher.txt`, `home_shelves.txt`, placeholders, markers of paks the phone has no
+      emulator for) are deleted. A handheld not yet updated that writes `.minui` again has it moved at the next phone
+      start, the newer recents and pins winning. Settle with the handheld's layout where its lists live.
 - [ ] The handheld (nx-redux) ships the same layout in the same release: its state folders, the pictures and markers
       inside them, and its sync rule list without `.minui`. Until then a sync leaves the other device's folders unread.
 - [ ] A phone with real states on mGBA, Supafaust, SwanStation and Genesis Plus GX: after the update each game resumes,
@@ -108,8 +115,9 @@ resumed from the new folders.
 
 The one-time move of saves kept inside the app (installs from v0.3.0 and earlier) is gone with its upgrade screen, its
 background move and the gate that held it off during a game or a sync. The data root is the home folder when it is a
-plain folder, else the app's media folder. A phone whose saves were still inside the app (Not now on the upgrade screen,
-or a move that kept failing) no longer reads them: they stay in app storage.
+plain folder, else the app's media folder. A phone whose saves were still inside the app (an update straight from
+v0.3.0 or earlier, Not now on the upgrade screen, or a move that kept failing) no longer reads them: they stay in app
+storage, and nothing says so.
 
 The home is a storage's NXRedux folder and nothing else: first setup's Pick another folder and the folder picker behind
 Settings → Library → Home folder are gone. The row offers the other storages (none: no `›`, a notice on A); the app makes
@@ -129,8 +137,11 @@ old one named; one storage: the notice).
 - [ ] All files access turned off on a running install: the library is the media folder's, and the row's note reads well
       on a narrow screen.
 - [ ] A restored Android backup puts its emulator settings back once the home can be reached.
-- [ ] First setup leaves an empty `game_time.db` in `Android/media/<package>/.userdata/shared`: play time is opened
-      before the home is picked. It was carried into the home before; now it stays there, unused.
+- [ ] Play time on a real phone: a new home has no `game_time.db` until the first game (a read no longer makes it), so
+      a hand move of the old folder meets no file of that name. Emulator-checked: menu without the file, a game makes it.
+- [ ] First setup on a phone with one storage whose NXRedux folder cannot be made (a file of that name, a full
+      storage): the error shows and there is no other choice. Decide whether that needs a way forward.
+- [ ] `androidApp/src/main/baseline-prof.txt` still lists the removed classes: regenerate it.
 - [ ] Docs: the home folder pages (first setup's pick without Pick another folder, Settings → Library → Home folder,
       moving the home to a card by hand, All files access off). A handheld card's root is no longer offered as the home.
 - [ ] Android 10 and older and the Play build still pick the home with Android's picker: decide whether that stays.

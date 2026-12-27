@@ -59,9 +59,12 @@ sealed interface Screen {
     /**
      * Settings' Home folder with All files access: the storages the home can go to ([volumes]: each whose NX Redux
      * folder is not the home [from] already). Nothing is moved: once one is chosen its folder is the home ([made]) and
-     * the page says what is still in [from] for the player to move.
+     * the page says what is still in [from] for the player to move. [lost]: no storage offers [from], so it cannot be
+     * chosen again. [used]: [made] already held a home's data.
      */
-    data class HomeStorage(val from: ContentRef, val volumes: List<LocalVolume>, val made: ContentRef? = null) : Screen
+    data class HomeStorage(
+        val from: ContentRef, val volumes: List<LocalVolume>, val made: ContentRef? = null, val lost: Boolean = false, val used: Boolean = false,
+    ) : Screen
     /** First setup's last step, after the ROM folders: "Add N Android games to Consoles?" (A Yes, B Not now). */
     data class AndroidGamesStep(val ask: AndroidGamesAsk) : Screen
 

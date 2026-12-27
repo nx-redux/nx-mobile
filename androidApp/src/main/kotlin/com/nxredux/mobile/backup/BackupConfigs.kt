@@ -29,20 +29,17 @@ object BackupConfigs {
 
     /**
      * Copies staged `.cfg` files into the data root where none exists yet; returns the count copied. A backup made
-     * before the folders went by console lands under today's folder names ([OldLayout]).
+     * before the folders went by console lands under today's folder names ([OldLayout]); where two of its folders are
+     * one now, the newer file is put back, as the move of a data root keeps it ([com.nxredux.mobile.storage.LayoutMove]).
      */
     fun putBack(staging: File, dataRoot: File): Int {
         val dirs = staging.listFiles { f -> f.isDirectory } ?: return 0
-        var count = 0
-        for (dir in dirs) {
-            val cfgs = dir.listFiles { f -> f.isFile && f.name.endsWith(".cfg") } ?: continue
-            for (cfg in cfgs) {
-                val target = File(dataRoot, OldLayout.current("$ANDROID_DIR/${dir.name}/${cfg.name}") { emptyMap() } ?: continue)
-                if (target.exists()) continue
-                if (copyAtomically(cfg, target)) count++
+        val staged = dirs.flatMap { dir ->
+            dir.listFiles { f -> f.isFile && f.name.endsWith(".cfg") }.orEmpty().mapNotNull { cfg ->
+                OldLayout.current("$ANDROID_DIR/${dir.name}/${cfg.name}") { emptyMap() }?.let { File(dataRoot, it) to cfg }
             }
         }
-        return count
+        return staged.groupBy({ it.first }, { it.second }).count { (target, cfgs) -> !target.exists() && copyAtomically(cfgs.maxBy { it.lastModified() }, target) }
     }
 
     private fun isCoreFolder(name: String) = '-' in name && name != "ra" && name != "sidecars"
