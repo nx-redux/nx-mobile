@@ -49,6 +49,30 @@ internal class GameDialogs(private val host: GameDialogsHost, private val input:
         return true
     }
 
+    /**
+     * The resume point holds another save than the game's save file ([SaveSession]): true to resume with the state's,
+     * false to start from the file's. The save file is the lit choice, A's and Back's: a press carried over from the
+     * launch never replaces a save. False when the screen is going and it was not shown.
+     */
+    suspend fun askResumeSave(): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
+        val resume = CompletableDeferred<Boolean>()
+        val focus = DialogFocus()
+        val keys = DialogKeys(onDirection = { focus.press(it) }) { resume.complete(focus.press(it) == NxButton.B) }
+        val window = GameDialogWindow(activity, onBack = { resume.complete(false) }, keys = keys) {
+            Themed {
+                CompositionLocalProvider(LocalDialogFocus provides focus) {
+                    NxDialog(
+                        RESUME_SAVE_TITLE, RESUME_SAVE_TEXT, onConfirm = { resume.complete(false) }, confirmLabel = RESUME_SAVE_FILE,
+                        onCancel = { resume.complete(true) }, cancelLabel = RESUME_SAVE_STATE, scrimDismisses = false,
+                    )
+                }
+            }
+        }
+        window.show()
+        try { return resume.await() } finally { window.dismiss() }
+    }
+
     /** A message with the one button [label]: a tap on it, a controller's A or B, and Back all [onClose]. */
     private fun messageWindow(title: String?, message: String, label: String, onClose: () -> Unit): GameDialogWindow {
         val focus = DialogFocus()
@@ -130,6 +154,10 @@ internal class GameDialogs(private val host: GameDialogsHost, private val input:
     }
 
     private companion object {
+        const val RESUME_SAVE_TITLE = "Older save in the resume point"
+        const val RESUME_SAVE_TEXT = "This resume point holds an older save than the game's own. Start from the game's save, or resume anyway and replace it."
+        const val RESUME_SAVE_FILE = "Game's save"
+        const val RESUME_SAVE_STATE = "Resume anyway"
         /** After the core text box's Cancel: the game's keyboard is still waiting. */
         const val CORE_TEXT_CANCELLED = "The game's keyboard is still open. Start on the pad answers with the account's name."
     }

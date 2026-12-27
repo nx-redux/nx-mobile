@@ -23,6 +23,7 @@ import com.nxredux.mobile.test.NxTestResults
 import com.nxredux.mobile.ui.ingame.SlotUi
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.NxLog
+import com.swordfish.libretrodroid.ResumeLoad
 import com.swordfish.libretrodroid.ScreenRect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +50,14 @@ internal interface SaveSessionHost : GameScreenHost {
     val rumbles: Array<RumbleMotor>
     /** A slot's state replaced the game's memory: what the frontend writes on top of it goes again. */
     fun onStateLoaded()
-    /** A refused resume restarted the game: what the core forgets at a reset is set again. */
+    /** A resume that restarted the game (a refused state, the save file chosen): what the core forgets at a reset is set again. */
     fun onGameRestarted()
+    /**
+     * The resume point holds another save than the game's save file: the game is held and the player asked. True to
+     * resume anyway; false for the save file, also when the question could not be shown. Held until [playOnAfterSaveChoice].
+     */
+    suspend fun askResumeSave(): Boolean
+    fun playOnAfterSaveChoice()
 }
 
 /**
@@ -134,6 +141,9 @@ internal class SaveSession(
     // is the fresh boot, so it must not overwrite the resume point.
     @Volatile var resumePending = false
         private set
+    // The resume's state is being checked against the save file, or the player is being asked ([resumeFrom]): the
+    // save memory may hold the state's save for a moment, which must not reach the file ([writeBatterySave]).
+    @Volatile private var saveCheck = false
     private var autoWrittenOnStop = false   // onStop queued an auto state's serialize and write since the last onStart
     // onStop's serializes queued on the GL thread and not yet run: each holds the core's lock while it runs.
     private val stopSerializes = java.util.concurrent.atomic.AtomicInteger()
@@ -328,38 +338,75 @@ internal class SaveSession(
         autoWriter.execute { runCatching { ss.unlinkAuto() }.onFailure { NxLog.w(TAG_LOG, "unlinking the hidden state failed", it) } }
     }
 
-    /** Loads the resume slot right after start, like minarch's State_resume; a state the core refuses starts the game again. */
+    /**
+     * Loads the resume slot right after start, like minarch's State_resume; a state the core refuses starts the game
+     * again. A state holding another save than the game's save file is not kept until the player chooses ([resumeFrom]).
+     */
     suspend fun resumeAtFirstFrame(view: GLRetroView, dataRoot: File, paths: NxPaths) {
         val slot = resumeSlot
-        if (slot != null) resumeFrom(view, slot, dataRoot, paths) else resumePending = false
-    }
-
-    private suspend fun resumeFrom(view: GLRetroView, slot: Int, dataRoot: File, paths: NxPaths) {
-        var ok = false
-        try {
-            val ss = saveStates ?: return
-            var refused = false
-            ok = withContext(Dispatchers.IO) {
-                awaitAutoWrites()   // a Home write of this game may still be landing
-                val state = ss.readSlotState(slot)
-                val loaded = state != null && runCatching { host.speed.aroundState { view.unserializeStateOrRestart(state) } }
-                    .onFailure { NxLog.e(TAG_LOG, "resume from slot $slot failed", it) }.getOrDefault(false)
-                refused = state != null && !loaded
-                if (!loaded && slot == NxPaths.AUTO_SLOT) ss.autoRefused = true
-                loaded
-            }
-            if (refused) {
-                NxLog.w(TAG_LOG, "the core refused slot $slot: the game was started again")
-                host.onGameRestarted()
-                host.toast("Resume failed, game restarted")
-            } else if (!ok) host.toast("Resume failed")
-        } finally {
-            if (BuildConfig.TEST_HOOKS) {
-                NxTestResults.write(host.activity, "resume", "slot" to slot, "ok" to ok, "path" to File(dataRoot, paths.state(slot)).absolutePath)
-            }
+        if (slot != null) resumeFrom(view, slot, dataRoot, paths)
+        else {
+            view.forgetFileSave()
             resumePending = false
         }
     }
+
+    /**
+     * Some cores keep the cartridge's save in their states: a resume point older than the save file (a Quit that kept
+     * the old resume point, a crash, a save that arrived by Device Sync, a manual slot) would put the old save back, and
+     * the next battery write would replace the file with it. The load undoes itself then ([ResumeLoad.SAVE_DIFFERS]):
+     * the save file's memory stays while the player is asked, so nothing written meanwhile changes the file.
+     */
+    private suspend fun resumeFrom(view: GLRetroView, slot: Int, dataRoot: File, paths: NxPaths) {
+        var ok = false
+        var saveChoice: String? = null
+        try {
+            val ss = saveStates ?: return
+            val state = withContext(Dispatchers.IO) {
+                awaitAutoWrites()   // a Home write of this game may still be landing
+                ss.readSlotState(slot)
+            }
+            saveCheck = true
+            var load = state?.let { loadResumeState(view, it, slot, checkSave = true) }
+            if (state != null && load == ResumeLoad.SAVE_DIFFERS) {
+                try {
+                    if (host.askResumeSave()) {
+                        saveChoice = "state"
+                        load = loadResumeState(view, state, slot, checkSave = false)
+                    } else saveChoice = "file"
+                } finally { host.playOnAfterSaveChoice() }
+            }
+            ok = load == ResumeLoad.LOADED
+            val keptFile = load == ResumeLoad.SAVE_DIFFERS
+            if (!ok && !keptFile && slot == NxPaths.AUTO_SLOT) ss.autoRefused = true
+            when {
+                keptFile -> host.onGameRestarted()
+                state != null && !ok -> {
+                    NxLog.w(TAG_LOG, "the core refused slot $slot: the game was started again")
+                    host.onGameRestarted()
+                    host.toast("Resume failed, game restarted")
+                }
+                !ok -> host.toast("Resume failed")
+            }
+        } finally {
+            if (BuildConfig.TEST_HOOKS) {
+                NxTestResults.write(
+                    host.activity, "resume", "slot" to slot, "ok" to ok, "path" to File(dataRoot, paths.state(slot)).absolutePath,
+                    "saveChoice" to saveChoice,
+                )
+            }
+            view.forgetFileSave()
+            saveCheck = false
+            resumePending = false
+        }
+    }
+
+    /** Null when the load threw: the game then started again or not, as for a refused state. */
+    private suspend fun loadResumeState(view: GLRetroView, state: ByteArray, slot: Int, checkSave: Boolean): ResumeLoad? =
+        withContext(Dispatchers.IO) {
+            runCatching { host.speed.aroundState { view.unserializeStateOrRestart(state, checkSave) } }
+                .onFailure { NxLog.e(TAG_LOG, "resume from slot $slot failed", it) }.getOrNull()
+        }
 
     /**
      * The core asked to end without HOME this session (a game's own "Wii Menu", a channel launch): the resume point on
@@ -730,7 +777,7 @@ internal class SaveSession(
     fun writeBatterySave(notify: Boolean): Boolean {
         val view = host.retroView ?: return false
         val battery = batterySaves ?: return false
-        if (!host.gameReady) return false
+        if (!host.gameReady || saveCheck) return false
         // netplay: only a host on its folder's own core, with its saves served, writes its real saves; a copy never. Cable
         // Link writes the real save only from verified checkpoints (GameNetplay), never from the running game.
         host.netplay?.let { if (it.onCopy || it.savesAtCheckpoints) return false }
