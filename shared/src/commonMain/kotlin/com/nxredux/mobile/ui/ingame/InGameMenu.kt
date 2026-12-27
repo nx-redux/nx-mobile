@@ -67,7 +67,10 @@ import com.nxredux.mobile.ui.SETTINGS_SPLIT_LEFT
 import com.nxredux.mobile.ui.SHORTCUT_PROMPT
 import com.nxredux.mobile.ui.SplitPanes
 import com.nxredux.mobile.ui.components.Hint
+import com.nxredux.mobile.ui.components.HintGlyph
+import com.nxredux.mobile.ui.components.HintGlyphs
 import com.nxredux.mobile.ui.components.KeepUntilLoaded
+import com.nxredux.mobile.ui.components.LocalHintGlyphs
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.components.NX_EDIT_HINTS
@@ -280,8 +283,14 @@ internal fun touchOnlyHints(page: MenuPage, hints: List<Hint>, panelTab: GamePan
     else -> emptyList()
 }
 
+/** [hints] without L1 / R1 Tab unless the pad has both ([glyphs]): a tap on a tab's word does the same. */
+internal fun tabHintsAsDrawn(hints: List<Hint>, glyphs: HintGlyphs): List<Hint> {
+    val tabs = setOf(NxButton.L1, NxButton.R1)
+    return if (tabs.none { glyphs.glyphFor(it) == HintGlyph.TextOnly }) hints else hints.filterNot { it.button in tabs }
+}
+
 /**
- * The menu's hint bar: all [hints] with a pad to press them; touch only, [touchOnlyHints] (with the shown panel tab
+ * The menu's hint bar: the [hints] the pad can press ([tabHintsAsDrawn]); touch only, [touchOnlyHints] (with the shown panel tab
  * [panelTab] and an achievement's details open, [achievementDetail]), and no bar (no room) without any.
  */
 @Composable
@@ -289,7 +298,7 @@ private fun MenuHintBar(
     page: MenuPage, hints: List<Hint>, modifier: Modifier = Modifier, panelTab: GamePanelTab? = null, achievementDetail: Boolean = false,
     onHint: (NxButton) -> Unit,
 ) {
-    val shown = if (LocalInGameTouchOnly.current) touchOnlyHints(page, hints, panelTab, achievementDetail) else hints
+    val shown = if (LocalInGameTouchOnly.current) touchOnlyHints(page, hints, panelTab, achievementDetail) else tabHintsAsDrawn(hints, LocalHintGlyphs.current)
     if (shown.isEmpty() && LocalInGameTouchOnly.current) return
     NxHintBar(shown, modifier, onHint = onHint)
 }

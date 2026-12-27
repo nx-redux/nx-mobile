@@ -81,13 +81,15 @@ class PadMapTest {
         for (t in listOf("GBA", "MGBA")) { assertEquals("TL", l(t, L2)); assertEquals("TR", l(t, R2)) }
         assertNull(l("SGB", L2))
         assertEquals("Batt", l("VB", X)); assertEquals("R↑", l("VB", L2)); assertEquals("R←", l("VB", R2))
-        for (t in listOf("FC", "FDS")) { assertEquals("Side", l(t, L1)); assertEquals("Insert", l(t, R1)); assertEquals("Coin", l(t, R2)) }
+        for (t in listOf("FC", "FDS")) { assertEquals("Side", l(t, L1)); assertEquals("Insert", l(t, R1)); assertEquals("Coin", l(t, R2)); assertEquals("TA", l(t, X)); assertEquals("TB", l(t, Y)) }
+        assertEquals(listOf("1", "2", "#", "*", null), listOf(A, B, X, Y, L1).map { l("A5200", it) })
+        assertEquals(listOf("2", "1", null, null), listOf(A, B, X, Y).map { l("COLECO", it) })
         assertEquals(listOf(null, null, null, "Z", "ESC", "XF1", "OPT.1", "OPT.2", "PX68K", "KEYS"),
             listOf(A, B, X, Y, SELECT, START, L1, R1, L2, R2).map { l("X68000", it) })
     }
 
     @Test fun identity_consoles_have_no_labels_and_hide_nothing() {
-        for (tag in listOf("SFC", "SUPA", "A5200", "COLECO", "PRBOOM", "WSC", "UNKNOWN")) for (b in NxButton.entries) {
+        for (tag in listOf("SFC", "SUPA", "PRBOOM", "WSC", "UNKNOWN")) for (b in NxButton.entries) {
             assertNull(PadMap.forTag(tag).label(b), "$tag $b"); assertFalse(PadMap.forTag(tag).isHidden(b), "$tag $b")
         }
     }

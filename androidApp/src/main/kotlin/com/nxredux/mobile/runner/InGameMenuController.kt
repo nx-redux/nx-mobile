@@ -231,10 +231,10 @@ internal class InGameMenuController(
         menuContent = { onSecond, windowOverride ->
             NxTheme(colors = colors) {
                 // No controller: hints show the on-screen pad's own labels (Sega C, PS ○); one attached: the A/B art.
-                // Keyed on the profile's revision: a live Controller Type change redraws them with the menu open.
+                // Keyed on the profile's revision and the skin: a live Controller Type or Touch Controls change redraws them with the menu open.
                 val connected = padLayout.controllerConnected.value
-                val hintGlyphs = remember(connected, host.padProfileRevision.value) {
-                    if (connected) HintGlyphs.STANDARD else HintGlyphs.forPad(host.padProfile())
+                val hintGlyphs = remember(connected, host.padProfileRevision.value, padLayout.menuPlaced.intValue, padLayout.skinShownState.value) {
+                    if (connected) HintGlyphs.STANDARD else HintGlyphs.forPad(host.padProfile(), padLayout.skinButtons())
                 }
                 // Controller connect/disconnect flips the pad skin, Adjust buttons, and bind rows live.
                 LaunchedEffect(connected) {

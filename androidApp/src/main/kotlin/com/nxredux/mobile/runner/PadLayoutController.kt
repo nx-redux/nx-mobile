@@ -40,6 +40,7 @@ import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.ui.pad.PadMic
 import com.nxredux.mobile.ui.pad.PadMotion
 import com.nxredux.mobile.ui.pad.PadStickModes
+import com.nxredux.mobile.ui.pad.SkinPadTouch
 import com.nxredux.mobile.ui.pad.isController
 import com.nxredux.mobile.ui.theme.NxTheme
 import android.animation.Animator
@@ -767,6 +768,9 @@ internal class PadLayoutController(private val host: PadLayoutHost, private val 
 
     /** Whether the pad skin is the layout now. */
     val skinShown: Boolean get() = skinView != null
+
+    /** The buttons the shown skin draws; null with no skin shown. */
+    fun skinButtons(): Set<NxButton>? = if (skinShown) skinPlacement()?.let(SkinPadTouch::drawnButtons) else null
 
     /**
      * The room the in-game menu takes over the shown skin, window px ([com.nxredux.mobile.skin.menuRoom]): its glass and

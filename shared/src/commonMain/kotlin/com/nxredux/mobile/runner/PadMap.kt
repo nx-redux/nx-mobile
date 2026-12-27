@@ -81,13 +81,14 @@ class PadMap private constructor(
             mapOf(Y to B, X to A, A to L1, B to Y, L1 to X),
             mapOf(Y to "A", X to "B", A to "C", B to "X", L1 to "Y", R1 to "Z", L2 to "L", R2 to "R"),
             hidden = setOf(SELECT), menu = SEGA_MENU, segaCluster = true)
-        private val SEGA_8BIT = PadMap(labels = mapOf(B to "1", A to "2"))
+        private val TWO_BUTTON = PadMap(labels = mapOf(B to "1", A to "2"))
         private val TURBO_AB = mapOf(X to "TA", Y to "TB")
 
         fun forTag(tag: String, sega: SegaPad? = null): PadMap = when (CoreRegistry.baseTag(tag)) {
             in SEGA_TAGS -> if (sega == SegaPad.THREE) SEGA_THREE else SEGA_SIX
             "SATURN" -> SATURN_PAD
-            "SMS", "GG", "SG1000", "A7800" -> SEGA_8BIT
+            "SMS", "GG", "SG1000", "A7800", "COLECO" -> TWO_BUTTON
+            "A5200" -> PadMap(labels = mapOf(A to "1", B to "2", X to "#", Y to "*"))
             "NGP", "NGPC" -> PadMap(labels = mapOf(B to "A", A to "B", START to "OPTION"), menu = mapOf(B to A, A to B, Y to X, X to Y))
             "PCE" -> PadMap(labels = mapOf(A to "I", B to "II", Y to "III", X to "IV", L1 to "V", R1 to "VI", L2 to "Mode", START to "RUN"))
             // PPSSPP reads the RetroPad like beetle-psx: B = Cross, A = Circle, X = Triangle, Y = Square.
@@ -104,7 +105,7 @@ class PadMap private constructor(
             "GB", "GBC", "SGB" -> PadMap(labels = TURBO_AB, hidden = setOf(L1, R1, L2, R2))
             "GBA", "MGBA" -> PadMap(labels = TURBO_AB + mapOf(L2 to "TL", R2 to "TR"))
             "VB" -> PadMap(labels = mapOf(X to "Batt", L2 to "R↑", R2 to "R←"))
-            "FC", "FDS" -> PadMap(labels = mapOf(L1 to "Side", R1 to "Insert", R2 to "Coin"))
+            "FC", "FDS" -> PadMap(labels = TURBO_AB + mapOf(L1 to "Side", R1 to "Insert", R2 to "Coin"))
             // The DS has only L and R. L2 and R2 are NX Redux's swap-screens and stylus hotkeys (NdsHotkeys): a controller's
             // still work, and the on-screen pad has STYLUS and SWAP pills for them instead (PadTools).
             "NDS" -> PadMap(labels = mapOf(L1 to "L", R1 to "R"), hidden = setOf(L2, R2))

@@ -71,6 +71,9 @@ Fixed:
 - The Collections tab shows with the other tabs as the app starts.
 - The keyboard's confirm key shows its whole word on a narrow phone.
 - In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
+- ColecoVision: opening the in-game menu no longer closes the game.
+- In-game menu under a skin: hints name the buttons as the skin prints them (NES, Atari 5200, ColecoVision), and a button
+  the skin does not draw has no picture. Button Mapping uses the same names.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
@@ -767,13 +770,14 @@ The release build is now shrunk (not renamed) and ships a baseline profile. Chec
 menus, and one launch, picture and quit for 20 consoles (`tools/device-tests/launch_sweep.sh`). Still open on a
 shrunk build:
 
-- [ ] RetroAchievements: signing in from scratch, an unlock.
-- [ ] Netplay (one Wi-Fi session), Device Sync, a cable link.
-- [ ] Scraping a collection (perf build).
+Passed on the perf build of 2026-12-26: one Wi-Fi netplay session between the Nova and the Fold (each hosting once, the
+other told when one leaves), a console's artwork fetch, a BIOS import, a custom GPU driver install (a PS2 game ran on
+it), saves exported and one imported back, one game each for 23 consoles on the Fold's cover screen, the Fold's menu on
+both screens, RetroAchievements signed in from scratch and one unlock (Fold), first setup on a clean install (emulator).
+
+- [ ] Device Sync, a cable link.
 - [ ] An update does not install over a running game.
-- [ ] Perf build: a BIOS import, a custom GPU driver install, a save transfer.
-- [ ] The in-app update on the signed github release, and a first start on a clean install (onboarding).
-- [ ] The Fold on the perf build: start, both menus, one game each (12 consoles passed on debug, 2026-12-24).
+- [ ] The in-app update on the signed github release.
 
 ## Menu memory and layout rule: device checks owed
 
