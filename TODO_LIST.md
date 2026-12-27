@@ -71,6 +71,9 @@ Fixed:
 - The Collections tab shows with the other tabs as the app starts.
 - The keyboard's confirm key shows its whole word on a narrow phone.
 - In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
+- ColecoVision: opening the in-game menu no longer closes the game.
+- In-game menu under a skin: hints name the buttons as the skin prints them (NES, Atari 5200, ColecoVision), and a button
+  the skin does not draw has no picture. Button Mapping uses the same names.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
