@@ -202,7 +202,7 @@ class Fold(AdbDevice):
 
     def cleanup_nxtest(self):
         """Remove every nxtest-* file and directory: the home (Roms incl. .media/.retroachievements, Saves incl. a core's
-        per-game folders, .userdata/shared incl. .minui), /sdcard/nxtest-dir, result JSONs, /data/local/tmp.
+        per-game folders, .userdata), /sdcard/nxtest-dir, result JSONs, /data/local/tmp.
         Returns paths removed (dirs end in /)."""
         removed = []
         find = "find %s -name 'nxtest-*' " % q(HOME)

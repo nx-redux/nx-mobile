@@ -256,13 +256,6 @@ abstract class AppStateRig {
 
     internal fun localFiles() = FakeLocalFiles(dirs = listOf("/storage/emulated/0/NXRedux", "/storage/emulated/0/Loose"))
 
-    /** The home pick's last row, Pick another folder: the list picker. */
-    internal fun pickAnotherFolder(st: AppState) {
-        val s = assertIs<Screen.PickFolder>(st.screen.value)
-        assertEquals("Pick another folder", pickFolderRows(s).last())
-        st.select(pickFolderRows(s).lastIndex); st.onButton(NxButton.A)
-    }
-
     internal val tree = "content://com.android.externalstorage.documents/tree/"
     internal val fileHome = FileRefs.of("/storage/emulated/0/NXRedux")
 

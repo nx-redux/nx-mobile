@@ -831,10 +831,9 @@ internal fun PageContent(
             when (s) {
                 is Screen.PermissionsStep -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PermissionsStepScreen(s, t, b, it, state::select, state::setupStepRow, state::onButton) }
                 is Screen.FilePicker -> WithIndex(selection) { FilePickerScreen(s, it, state::select, { state.openSelected() }, onHint = state::onButton, onDraft = state::filePickerDraft) }
-                is Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(s, state.homeFolderName, t, b, it, state::select, state::setupStepRow, state::onButton, systemPicker = !state.filePickerOn()) }
+                is Screen.PickFolder -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; PickFolderScreen(s, state.homeFolderName, t, b, it, state::select, state::setupStepRow, state::onButton) }
                 is Screen.Onboarding -> WithIndex(selection) { val edit by state.rowEdit.collectAsState(); OnboardingScreen(s, it, state::select, state::onboardingRow, editing = rowEditIndex(s, edit, it), onHint = state::onButton, onSetting = state::onboardingSettingEvent, onDraftKey = state::onboardingDraftKey, onDraftUser = state::onboardingDraftUser, onDraftPassword = state::onboardingDraftPassword, pictureScroll = state.onboardingPictureScroll, onPictureView = state::onOnboardingPictureView) }
-                is Screen.StorageUpgrade -> WithIndex(selection) { StorageUpgradeScreen(s, it, state::select, state::storageUpgradeRow, state::onButton) }
-                is Screen.CopySaves -> WithIndex(selection) { CopySavesScreen(s, it, state::select, state::copySavesRow, state::onButton) }
+                is Screen.HomeStorage -> WithIndex(selection) { HomeStorageScreen(s, remember(s) { state.homeStorageText(s) }, it, state::select, state::homeStorageRow, state::onButton) }
                 is Screen.BiosImportResult -> WithIndex(selection) { BiosImportResultScreen(s, it, state::select, { state.biosResultDone() }, state::onButton) }
                 Screen.AddFirstExtra -> WithIndex(selection) { val (t, b) = remember(s) { state.setupChrome() }; AddFirstExtraScreen(t, b, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
                 is Screen.FolderSummary -> WithIndex(selection) { val (t, _) = remember(s) { state.setupChrome() }; FolderSummaryScreen(s, t, it, state::select, state::setupStepRow, state::onButton, note = remember(s) { state.setupNote() }) }
@@ -1302,7 +1301,7 @@ internal fun PageBackground(
             else -> SettingsBackground()
         }
         is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.FolderSummary, is Screen.AndroidGamesStep,
-        is Screen.StorageUpgrade, is Screen.CopySaves, is Screen.BiosImportResult -> SettingsBackground()
+        is Screen.HomeStorage, is Screen.BiosImportResult -> SettingsBackground()
         // The folder picker: the small mark only, so the large one never sits behind its names.
         is Screen.FilePicker -> SettingsBackground()
         // Settings, Artwork and the tools drawn as Settings' root: the small mark only ([SettingsBackground]).

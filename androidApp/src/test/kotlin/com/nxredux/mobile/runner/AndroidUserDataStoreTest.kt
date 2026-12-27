@@ -43,6 +43,18 @@ class AndroidUserDataStoreTest {
         assertEquals(listOf("/Roms/GBA/B.gba"), store.readHidden())
     }
 
+    @Test fun the_resume_point_is_read_from_the_state_folder_of_the_tags_own_emulator() = runBlocking {
+        file(".userdata/shared/GBA-mgba/Pac-Man.gba.txt").writeText("9")
+        file(".userdata/shared/GBA-mgba/Pac-Man.gba.9.bmp").writeText("picture")
+        val onMgba = store.resumeInfo("MGBA", "Pac-Man.gba")
+        assertEquals(9, onMgba.slot)
+        assertTrue(onMgba.previewPath!!.contains("/.userdata/shared/GBA-mgba/Pac-Man.gba.9.bmp"))
+        assertTrue(store.hiddenStateShot("MGBA", "Pac-Man.gba")!!.contains("/GBA-mgba/Pac-Man.gba.9.bmp"))
+        // gpSP's folder holds nothing of the game: mGBA's resume point is not gpSP's
+        assertFalse(store.resumeInfo("GBA", "Pac-Man.gba").canResume)
+        assertEquals(null, store.hiddenStateShot("GBA", "Pac-Man.gba"))
+    }
+
     @Test fun a_list_that_could_not_be_read_is_not_replaced() = runBlocking {
         val pins = unreadable(NxPaths.SHORTCUTS, "/Roms/GBA/A.gba\n/Roms/GBA/B.gba\n")
         val hidden = unreadable(NxPaths.HIDDEN, "/Roms/GBA/C.gba\n")

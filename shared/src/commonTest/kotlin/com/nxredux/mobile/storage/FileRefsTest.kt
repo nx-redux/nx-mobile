@@ -51,9 +51,9 @@ class FileRefsTest {
     @Test fun a_versioned_ref_keeps_the_raw_path_and_drops_only_its_version() {
         // A save-state screenshot in the home folder: spaces, '#', '%' and '?' stay as they are (never percent-encoded).
         for (path in listOf(
-            "/storage/emulated/0/NX/.userdata/shared/.minui/GBA/Fire Emblem (USA).gba.9.bmp",
-            "/storage/emulated/0/NX/.userdata/shared/.minui/GB/Pokémon #1? 100%.gb.0.bmp",
-            "/data/user/0/com.nxredux.mobile/files/sd/.userdata/shared/.minui/GB/Tetris.zip.9.bmp",
+            "/storage/emulated/0/NX/.userdata/shared/GBA-gpsp/Fire Emblem (USA).gba.9.bmp",
+            "/storage/emulated/0/NX/.userdata/shared/GB-gambatte/Pokémon #1? 100%.gb.0.bmp",
+            "/data/user/0/com.nxredux.mobile/files/sd/.userdata/shared/GB-gambatte/Tetris.zip.9.bmp",
         )) {
             val ref = FileRefs.versioned(path, 1792909319990L)
             assertEquals("file://$path?v=1792909319990", ref)

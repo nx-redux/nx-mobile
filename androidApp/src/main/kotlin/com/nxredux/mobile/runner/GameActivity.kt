@@ -299,10 +299,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         get() = saves.lastSlotCache
         set(value) { saves.lastSlotCache = value }
     override val saveStates: SaveStates? get() = saves.saveStates
-    /** Saves, states, configs and `.minui` markers: [DataRoot.settled] once per session. */
+    /** Saves, states, their pictures and markers, configs: [DataRoot.settled] once per session. */
     private lateinit var dataRoot: File
-    /** This screen holds off the data move ([DataRoot.useBegin]) until it is destroyed. */
-    private var usingData = false
     override lateinit var overlayRoots: Overlays.Roots
         private set
     override lateinit var shaderRoots: Shaders.Roots
@@ -929,15 +927,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // Ending the process, the record stays until the process is gone: the menu waits for that before it starts another
         // game, which must never land in this dying process. It reads as stale then (its pid is gone).
         if (!endsProcess) liveGameStore.clear(Process.myPid(), launchId)
-        val endUse = usingData
-        usingData = false
         val app = applicationContext
         if (endsProcess) { ending = true; GameHeartbeat.start(app) }   // a finish without Quit (Back) beats from here
         // After the core's last write (destroyed above); a Binder call to the menu process, so not on this thread.
-        if (endUse || endsProcess || clearMarker) thread(name = if (endsProcess) "game-process-end" else if (endUse) "data-use-end" else "gpu-marker-clear") {
+        if (endsProcess || clearMarker) thread(name = if (endsProcess) "game-process-end" else "gpu-marker-clear") {
             // First: it may wait for a marker commit in flight, and its clear must be queued before endProcess waits for the sends.
             if (clearMarker) driverMarker.clear()
-            if (endUse) runCatching { DataRoot.useEnd(app) }.onFailure { NxLog.w(TAG_LOG, "could not end the data use", it) }
             if (endsProcess) {
                 // The quit's write is still running (the finish it would end with never comes): the process waits for it.
                 if (quitCut && !saves.awaitQuitWrite(QUIT_WRITE_WAIT_MS)) NxLog.w(TAG_LOG, "the quit's save did not end in time")
@@ -1652,7 +1647,6 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         override val isN3ds get() = game.isN3ds
         override val retroView get() = game.retroView
 
-        override var usingData by game::usingData
         override var dataRoot by game::dataRoot
         override var overlayRoots by game::overlayRoots
         override var shaderRoots by game::shaderRoots

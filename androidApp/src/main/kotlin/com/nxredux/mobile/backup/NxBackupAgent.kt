@@ -52,9 +52,6 @@ class NxBackupAgent : BackupAgent() {
             cleanup.put.forEach { (key, value) -> putString(key, value) }
         }
         if (File(filesDir, STAGING).walkTopDown().any { it.isFile }) RestoredConfigs.markWaiting(this)
-        // The marker is not restored, so without this the first start races the upgrade check with the data-root thread.
-        runCatching { DataRoot.markIfEmpty(this) }
-            .onFailure { NxLog.w("NxBackupAgent", "marking the storage move done failed: $it") }
     }
 
     companion object {

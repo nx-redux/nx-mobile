@@ -7,9 +7,10 @@ enum class SaveArea { SAVES, STATES, MARKERS }
 
 /**
  * The saves an export writes and an import takes, as card-root-relative paths in the handheld's layout: `Saves/<TAG>/…`
- * (battery saves, clock files, the emulators' own folders), `.userdata/shared/<TAG>-<core>/…` (save states) and
- * `.userdata/shared/.minui/<TAG>/…` (slot pictures and markers). Recents, shortcuts, game time, RetroAchievements data
- * and the platform folder `.userdata/android` are never part of it. The areas are the same as Device Sync's ([SyncAreas]).
+ * (battery saves, clock files, the emulators' own folders) and `.userdata/shared/<TAG>-<core>/…` (save states, with
+ * their slot pictures and markers directly in the folder). Game time, RetroAchievements data and the platform folder
+ * `.userdata/android` (recents, shortcuts, settings) are never part of it. The areas are the same as Device Sync's
+ * ([SyncAreas]).
  */
 object SaveArchive {
     /** The folders an export (and a folder import) walks, under the card root. */
@@ -23,10 +24,13 @@ object SaveArchive {
         return when {
             s.size >= 3 && s[0] == "Saves" -> if (SyncAreas.isJunk(path)) null else SaveArea.SAVES
             s.size >= 4 && s[0] == ".userdata" && s[1] == "shared" && SyncAreas.inShared(s.drop(2).joinToString("/")) ->
-                if (s[2] == ".minui") SaveArea.MARKERS else SaveArea.STATES
+                if (s.size == 4 && isMarker(s[3])) SaveArea.MARKERS else SaveArea.STATES
             else -> null
         }
     }
+
+    /** A slot picture (`<rom>.<slot>.bmp`) or a last-used-slot marker (`<rom>.txt`), by the name of a file directly in a state folder. */
+    private fun isMarker(name: String): Boolean = StateNames.picture(name) != null || name.endsWith(".txt", ignoreCase = true)
 
     /** A zip entry name as a card-root-relative path (`\` read as `/`), or null when it must be refused: absolute, a drive, `.`/`..` or empty segments. */
     fun safePath(entryName: String): String? {

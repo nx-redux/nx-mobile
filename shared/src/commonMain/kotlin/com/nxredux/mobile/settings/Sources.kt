@@ -21,8 +21,7 @@ object Sources {
 
     /**
      * The file-system path of an external-storage tree ref: `primary:<p>` is `/storage/emulated/0/<p>`, a card's
-     * `<UUID>:<p>` is `/storage/<UUID>/<p>`. A document URI maps by its own document id (a folder inside a tree: the
-     * storage upgrade's extra on an old picker home's `Roms/`). Null for any other ref (another provider, Downloads, the
+     * `<UUID>:<p>` is `/storage/<UUID>/<p>`. A document URI maps by its own document id (a folder inside a tree). Null for any other ref (another provider, Downloads, the
      * Documents root, a file ref).
      */
     fun mappedPath(ref: ContentRef): String? {

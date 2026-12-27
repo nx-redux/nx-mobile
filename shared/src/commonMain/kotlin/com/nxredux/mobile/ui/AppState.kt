@@ -91,7 +91,6 @@ import com.nxredux.mobile.storage.RecentsRecorder
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.Shortcut
 import com.nxredux.mobile.storage.ToolPins
-import com.nxredux.mobile.storage.UpgradeCase
 import com.nxredux.mobile.storage.UserDataStore
 import com.nxredux.mobile.sync.DeviceSyncController
 import com.nxredux.mobile.sync.DeviceSyncPage
@@ -722,7 +721,7 @@ class AppState(
         scope, _screen, _error, _dualMenu, deps, kids,
         host = object : SettingsRowsHost {
             override fun home(): ContentRef? = this@AppState.home()
-            override fun dataMoved(): Boolean = this@AppState.dataMoved()
+            override fun homeFixed(): Boolean = filePickerOn() && homeStorage.fixed
             override fun mediaPath(media: ContentRef): String = this@AppState.mediaPath(media)
             override fun systems(): List<SystemFolder> = systemsCache
             override fun indexSnapshot(): LibraryIndex? = libraryIndex.snapshot
@@ -809,6 +808,7 @@ class AppState(
             override fun dropShortcut() = this@AppState.dropShortcut()
             override fun filePickerOn(): Boolean = this@AppState.filePickerOn()
             override fun setHome(ref: ContentRef) = this@AppState.setHome(ref)
+            override fun homeRefused(ref: ContentRef): Boolean = this@AppState.homeRefused(ref)
             override fun pickHome() = this@AppState.pickHome()
             override fun scanThenHomePage(media: ContentRef) = rescan(then = { folders.showHomePage(media) })
             override fun clearHomePage() { folders.homePage = null }
@@ -1609,8 +1609,6 @@ class AppState(
     private fun setupButtonPair(): Int? = when (val s = _screen.value) {
         is Screen.Onboarding -> s.touchRows?.takeIf { !s.prompt && !s.artSignIn && !s.artKey && setupButtons(it, button = true) == 2 }?.let { it.size - 2 }
         Screen.AddFirstExtra, is Screen.AndroidGamesStep -> 0
-        is Screen.StorageUpgrade -> 0.takeIf { storageUpgradeRows(s).size == 2 }
-        is Screen.CopySaves -> 0.takeIf { !s.busy && copySavesRows(s).size == 2 }
         else -> null
     }
 
@@ -1788,9 +1786,6 @@ class AppState(
         // An install from before onboarding has its home already: it counts as done. A fresh one has onboarding to do.
         if (deps.settings.onboardingDone == null) deps.settings.onboardingDone = deps.settings.treeRef != null
         deps.settings.migrateMixWheel()   // Mix users from before Wheel was its own setting keep their wheels, once
-        // The one-time storage upgrade (v0.3.0 and earlier) comes before anything else; a load while it is up leaves it.
-        if (upgrade.upgradeOn || upgrade.upgradeDue()) { dropShortcut(); if (!upgrade.upgradeOn) upgrade.startStorageUpgrade(); return }
-        if (upgrade.upgradeCase() == UpgradeCase.QUIET) deps.storageUpgrade?.startQuietMove()   // in the background, never mid-game
         // First setup's folder steps come first even with a media home to fall back to; a saved step means they were reached.
         val setupFirst = deps.settings.treeRef == null && deps.settings.onboardingDone == false && deps.settings.onboardingStep == null && !onboardingUi.mediaHomeTaken
         if (home() == null || setupFirst) {
@@ -1800,6 +1795,7 @@ class AppState(
             onboardingUi.showPickFolder(); return
         }
         libraryDirty = false
+        refreshHomeStorage()
         _screen.value = Screen.Loading
         scope.launch {
             convertToFiles()   // before the index is read, so a converted home or extra scans once
@@ -2102,17 +2098,12 @@ class AppState(
 
     /** A saved full-access home that cannot be read now ([root] is the media one instead): the library says so, once per load. */
     private fun mediaHomeNotice(root: ContentRef) {
-        if (deps.storageUpgrade?.quietMoveStuck() == true) return showNotice(MOVE_STUCK)
         val saved = deps.settings.treeRef ?: return
         if (root != deps.homes?.media || !FileRefs.isFile(saved) || saved == root) return
         // All files access off: no notice each start; Library's All files access row says it ([allFilesRow]).
         if (deps.allFilesAccess?.granted() != true) return
-        val saves = if (dataMoved()) "Saves made there stay there." else SAVES_STILL_INSIDE
-        showNotice("Your home folder can't be found. Using ${mediaPath(root)} until it's back. $saves")
+        showNotice("Your home folder can't be found. Using ${mediaPath(root)} until it's back. Saves made there stay there.")
     }
-
-    /** The data is in the home now (the one-time move done, or none due): until then it is read and written inside the app. */
-    private fun dataMoved(): Boolean = deps.storageUpgrade?.isDone() != false
 
     /** The error for a home that cannot be read now: a file home without All files access ([ACCESS_OFF]), else the unmounted card's. */
     private fun homeAwayError(root: ContentRef, then: String): String =
@@ -2141,14 +2132,13 @@ class AppState(
     fun filePickerOn(): Boolean = filePicker != null && deps.allFilesAccess?.granted() == true
 
     /**
-     * The home pick: the list-style picker with All files access. Without it no picker home is saved (the
-     * home is the media one): All files access is asked for instead, and the row picks once it is on. Only a platform
-     * without a media home or that permission keeps Android's picker ([FolderPicker.pickHome]).
+     * The home pick: with All files access, the storage to keep it on ([HomeStorageController]). Without it no picker
+     * home is saved (the home is the media one): All files access is asked for instead, and the row picks once it is on.
+     * Only a platform without a media home or that permission keeps Android's picker ([FolderPicker.pickHome]).
      */
     fun pickHome() {
-        val p = filePicker
         when {
-            p != null && filePickerOn() -> p.open(FilePickMode.Home, deps.settings.treeRef) { it?.let(::setHome) }
+            filePickerOn() -> homeStorage.open(settingsUi.rememberLibraryPage())
             deps.homes != null && deps.allFilesAccess?.declared == true -> deps.allFilesAccess.openSettings()   // the media home's platform
             else -> deps.folderPicker.pickHome()
         }
@@ -2201,9 +2191,9 @@ class AppState(
             if (deps.micAccess != null && (_screen.value as? Screen.Settings)?.section == SettingsSection.LIBRARY) settingsUi.refreshSettings()
             return
         }
-        if (upgrade.upgradeOn) { upgrade.upgradeAccessChanged(); return }   // the upgrade screen answers it, never a library reload
         if (_screen.value is Screen.PermissionsStep) { onboardingUi.showPermissions(keep = true); return }   // back from a prompt: the rows show its answer
         refreshSettingsOn(SettingsSection.LIBRARY)
+        refreshHomeStorage()
         // Granted meanwhile: SAF folders on external storage become paths. The main menu reloads at once (rescanning, as the
         // index no longer fits); any other page leaves it to the next load. A load in flight converts first itself. The
         // same when the home itself changed with the access (the saved one back, or the media one in its place).
@@ -2218,33 +2208,38 @@ class AppState(
     }
 
     /**
-     * From the platform picker: makes [ref] the home. Refuses a folder that is, contains or lies inside an extra
-     * (its files would list twice and the skeleton would land over it). Releases the old home's grant unless the
-     * same folder is still in use.
+     * True, with the error said, for a folder that is, contains or lies inside an extra ROM folder: as the home its
+     * files would list twice and the skeleton would land over the extra.
      */
-    fun setHome(ref: ContentRef) {
+    private fun homeRefused(ref: ContentRef): Boolean {
+        val clash = deps.settings.extraFolders.map { it.ref }.firstOrNull { Sources.overlaps(it, ref) || Sources.overlaps(ref, it) } ?: return false
+        _error.value = "That folder overlaps ${deps.source.displayName(clash)}; remove that extra folder first"
+        return true
+    }
+
+    /**
+     * Makes [ref] the home (a storage's folder, or Android's picker's pick) unless it is refused ([homeRefused]).
+     * Releases the old home's grant unless the same folder is still in use. [then]: in place of the way back to
+     * Settings, once the new home's scan ended.
+     */
+    fun setHome(ref: ContentRef, then: (() -> Unit)? = null) {
         val old = deps.settings.treeRef
         val extras = deps.settings.extraFolders.map { it.ref }
-        val clash = extras.firstOrNull { Sources.overlaps(it, ref) || Sources.overlaps(ref, it) }
-        if (clash != null) {
+        if (homeRefused(ref)) {
             if (ref != old && ref !in extras) deps.folderPicker.forget(ref)
-            _error.value = "That folder overlaps ${deps.source.displayName(clash)}; remove that extra folder first"
             return
         }
         // First setup: no home yet, or a pick from the setup screen (a retry after a failed first load keeps treeRef).
         val first = (old == null && onboardingUi.inFirstSetup()) || _screen.value is Screen.PickFolder
         val fromLibrary = if (first) null else settingsUi.rememberLibraryPage()
-        // The data home this change leaves (the full-access folder, or the media one): its saves may be copied over.
-        val copyFrom = home()?.takeIf { !first && upgrade.copyOffered(it, ref) }
         deps.settings.treeRef = ref
         if (first) onboardingUi.firstSetup = true
         // First setup's folder steps, saved: a restart before they end comes back to them ([resumeFolderSteps]).
         if (first && deps.settings.onboardingDone == false) deps.settings.onboardingStep = FOLDER_STEPS
         if (old != null && old != ref && old !in extras) deps.folderPicker.forget(old)
-        // Once the new home listed: the copy offer when it applies, else back to the Settings page.
-        val after = { if (copyFrom != null) upgrade.offerCopySaves(copyFrom, ref, fromLibrary) else fromLibrary?.let(::openSettings) }
+        val after = then ?: { fromLibrary?.let(::openSettings) }
         rescan(
-            then = {   // runs only on a good scan, so a Roms-folder mispick never shows the offer
+            then = {
                 if (first) {
                     folders.showHomePage(ref)
                 } else after()
@@ -2253,31 +2248,31 @@ class AppState(
         )
     }
 
-    /** The one-time storage upgrade's pages and the copy offer after a home change. */
+    /** Settings' Home folder with All files access: the storage choice. */
     // Lazy, as [folders].
-    private val upgrade: StorageUpgradeController by lazy { StorageUpgradeController(
+    private val homeStorage: HomeStorageController by lazy { HomeStorageController(
         scope, _screen, _selection, _error, deps,
-        host = object : StorageUpgradeHost {
+        host = object : HomeStorageHost {
+            override fun home(): ContentRef? = this@AppState.home()
+            override fun homeRefused(ref: ContentRef): Boolean = this@AppState.homeRefused(ref)
+            override fun setHome(ref: ContentRef, then: () -> Unit) = this@AppState.setHome(ref, then)
+            override fun fixedChanged() = refreshSettingsOn(SettingsSection.LIBRARY)
             override fun load() = this@AppState.load()
-            override suspend fun convertToFiles(): Boolean = this@AppState.convertToFiles()
-            override fun mediaPath(media: ContentRef): String = this@AppState.mediaPath(media)
-            override fun dataMoved(): Boolean = this@AppState.dataMoved()
             override fun openSettings(section: SettingsSection) = this@AppState.openSettings(section)
-            override fun pickHomeFolder(picked: (ContentRef?) -> Unit) {
-                val p = filePicker ?: return
-                if (filePickerOn()) p.open(FilePickMode.Home, null, picked)
-            }
+            override fun showNotice(text: String) = this@AppState.showNotice(text)
+            override fun folderName(ref: ContentRef): String =
+                if (inMediaHome(ref)) deps.homes?.media?.let(::mediaPath).orEmpty() else Sources.displayPath(ref) ?: deps.source.displayName(ref)
         },
     ) }
 
-    /** A or a tap on the upgrade page's row [index]. */
-    fun storageUpgradeRow(index: Int) = upgrade.storageUpgradeRow(index)
+    /** Whether the home has another storage to go to, read again for Library's row. */
+    private fun refreshHomeStorage() { if (filePickerOn()) homeStorage.refresh() }
 
-    /** The folder picked on the upgrade's pick page ([StorageUpgradeController.storageUpgradePicked]). */
-    fun storageUpgradePicked(ref: ContentRef) = upgrade.storageUpgradePicked(ref)
+    /** A or a tap on the storage choice's row [index]. */
+    fun homeStorageRow(index: Int) = homeStorage.row(index)
 
-    /** A or a tap on the copy offer's row [index]. */
-    fun copySavesRow(index: Int) = upgrade.copySavesRow(index)
+    /** The storage choice's headline and lines. */
+    fun homeStorageText(s: Screen.HomeStorage): Pair<String, List<String>> = homeStorage.text(s)
 
     /** From the platform picker: refuses a folder that is, contains or lies inside the home or another extra. */
     fun addExtra(ref: ContentRef) {
@@ -2871,7 +2866,7 @@ class AppState(
     fun goHome() {
         // Onboarding (and its embedded Device Sync) stays put, as first setup does.
         if (_screen.value is Screen.Onboarding || (_screen.value == Screen.DeviceSync && onboardingUi.onboardingSync)) return
-        when (_screen.value) { Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker, is Screen.StorageUpgrade -> return; else -> Unit }
+        when (_screen.value) { Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker -> return; else -> Unit }
         switcher.cancelLoad()
         loader.cancel()
         if (loader.active) return   // a non-cancellable load (the library rescan) runs on and lands by itself
@@ -3216,8 +3211,7 @@ class AppState(
                 }
             }
             is Screen.PickFolder, is Screen.PermissionsStep -> setupStepRow(_selection.value.index)
-            is Screen.StorageUpgrade -> upgrade.storageUpgradeRow(_selection.value.index)
-            is Screen.CopySaves -> upgrade.copySavesRow(_selection.value.index)
+            is Screen.HomeStorage -> homeStorage.row(_selection.value.index)
             is Screen.BiosImportResult -> biosResultDone()
             is Screen.FilePicker -> filePicker?.onButton(s, NxButton.A)
             Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FolderSummary -> setupStepRow(_selection.value.index)
@@ -4305,8 +4299,7 @@ class AppState(
             is Screen.PickFolder -> if (onboardingUi.inFirstSetup()) { onboardingUi.backFromHomePick(); true } else false
             is Screen.FilePicker -> { filePicker?.onButton(s, NxButton.B); true }
             is Screen.PermissionsStep -> { if (deps.settings.onboardingDone == false) onboardingUi.backToWelcome() else skipAllFiles(); true }
-            is Screen.StorageUpgrade -> { upgrade.storageUpgradeBack(s); true }   // required: B never leaves it for the library
-            is Screen.CopySaves -> { if (!s.busy) upgrade.copySavesRow(if (s.error != null) 0 else 1); true }   // B: Keep separate (or OK)
+            is Screen.HomeStorage -> { homeStorage.leave(); true }
             is Screen.BiosImportResult -> { biosResultDone(); true }
             is Screen.AndroidGamesStep -> { if (onboardingUi.inFirstSetup()) showAddFirstExtra() else answerAndroidGames(false); true }
             // The summary: B stops a running move (after the current game); otherwise back to the ROMs folder step (the folder stays added).
@@ -4684,12 +4677,6 @@ class AppState(
 
 /** [AppSettings.onboardingStep] while first setup's folder steps are under way (no [OnboardingStep] has this name). */
 internal const val FOLDER_STEPS = "FOLDERS"
-
-/** Settings' Saves note and the library's notice until the one-time move is done. */
-internal const val SAVES_STILL_INSIDE = "Saves are still stored inside the app until your home folder is available."
-
-/** The library's notice once the quiet move failed on several starts. */
-private const val MOVE_STUCK = "Saves couldn't move to your home folder. They're still inside the app."
 
 internal enum class PermissionRow { ALL_FILES, NOTIFICATIONS, CONTINUE }
 

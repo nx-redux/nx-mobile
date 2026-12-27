@@ -93,9 +93,12 @@ class DirImportFiles(private val root: File, private val tops: List<String> = li
  * the lowest free one, else it is listed "no free slot"; one whose bytes a phone state of the game already holds is
  * "already here". A NextUI-layout state (`.userdata/shared/<TAG>-<core>/`) keeps its folder and naming. A loose one
  * (RetroArch `states/<core>/`, `states/`) goes to its library game ([matcher]) under the core its folder names, or the
- * console's only core, else "can't tell the core", in [naming]'s State format. Slot pictures
- * (`.minui/<TAG>/<rom>.<slot>.bmp`) wait in [STAGING] until the walk is done, then follow their state to its slot;
- * one whose state was not imported is left out. A last-used-slot marker (`<rom>.txt`) lands only when the phone has none.
+ * console's only core, else "can't tell the core", in [naming]'s State format. Slot pictures (`<rom>.<slot>.bmp` in the
+ * state's folder) wait in [STAGING] until the walk is done, then follow their state to its slot; one whose state was
+ * not imported is left out. A last-used-slot marker (`<rom>.txt`) lands only when the phone has none.
+ *
+ * A source in the layout of before the folders went by console (an older export, a card not yet updated) is read as
+ * today's: each path goes where [OldLayout.current] puts it, and a `.minui` file with no place now is only counted.
  */
 class SaveImporter(
     private val root: File,
@@ -140,13 +143,14 @@ class SaveImporter(
         val pictures = mutableListOf<StagedPicture>()
         val placed = HashMap<String, Int>()   // [slotKey] of an imported NextUI state → the slot it landed in
         for (e in source.entries()) {
-            val path = SaveArchive.safePath(e.path)
+            val path = SaveArchive.safePath(e.path)?.let { OldLayout.current(it) { games } }
             if (path == null || SyncAreas.isJunk(path)) { s = s.copy(ignored = s.ignored + 1); continue }
             val name = path.substringAfterLast('/')
             val area = SaveArchive.areaOf(path)
             val key = if (area == null) SaveKeys.of(name) else null
             val state = if (area == null && key == null) StateNames.parse(name) else null
-            val marker = if (area == SaveArea.MARKERS) markerTag(path) else null
+            val folder = if (area == SaveArea.MARKERS || area == SaveArea.STATES) path.split('/')[2] else null   // `<TAG>-<core>`
+            val marker = folder.takeIf { area == SaveArea.MARKERS }
             val picture = marker?.let { StateNames.picture(name) }
             val nextUi = if (area == SaveArea.STATES) nextUiState(path) else null
             var emulator: String? = nextUi?.let { CoreRegistry.forId(path.split('/')[2].substringAfter('-'))?.name }   // a state's, for the note
@@ -160,9 +164,8 @@ class SaveImporter(
                     runCatching { if (File(root, path).exists()) ImportAction.IDENTICAL else take(path, e) }
                 nextUi != null -> runCatching {
                     val st = nextUi
-                    val tag = path.split('/')[2].substringBefore('-')
                     takeState(e, File(root, path.substringBeforeLast('/')), name, st.stem, st.slot, reencode = false,
-                        onPlaced = { placed[slotKey(tag, st.stem, st.slot)] = it }) { slot ->
+                        onPlaced = { placed[slotKey(folder!!, st.stem, st.slot)] = it }) { slot ->
                         if (slot == st.slot) name else StateNames.withSlot(name, slot, naming.stateFormat)!!
                     }
                 }
@@ -233,14 +236,12 @@ class SaveImporter(
         return StagedPicture(path, file, e.mtime ?: now(), written, name.dropLast(".0.bmp".length), slotKey)
     }
 
-    private fun slotKey(tag: String, stem: String, slot: Int) = "$tag/$slot/$stem"
-
-    /** The handheld tag of a file directly in a `.userdata/shared/.minui/<TAG>/` folder; null elsewhere. */
-    private fun markerTag(path: String): String? = path.split('/').takeIf { it.size == 5 }?.get(3)
+    /** A state and its picture meet by their folder (`<TAG>-<core>`), game and slot. */
+    private fun slotKey(folder: String, stem: String, slot: Int) = "$folder/$slot/$stem"
 
     /** The state a file directly in a `.userdata/shared/<TAG>-<core>/` folder names; null for any other file there. */
     private fun nextUiState(path: String): StateName? =
-        path.split('/').takeIf { it.size == 4 && it[2] != ".minui" }?.let { StateNames.parse(it[3]) }
+        path.split('/').takeIf { it.size == 4 }?.let { StateNames.parse(it[3]) }
 
     /** The only core [console] runs on (all its tags share it); null when it has several. */
     private fun onlyCoreOf(console: Console): CoreDescriptor? =
@@ -304,7 +305,7 @@ class SaveImporter(
     private fun rzipSize(f: File): Long? {
         if (f.length() < RZIP_HEADER) return null
         val header = ByteArray(RZIP_HEADER)
-        f.inputStream().use { if (DataRoot.readBlock(it, header) < RZIP_HEADER) return null }
+        f.inputStream().use { if (readBlock(it, header) < RZIP_HEADER) return null }
         return Rzip.rawSize(header)
     }
 
@@ -427,9 +428,9 @@ class SaveImporter(
         target.setLastModified(mtime)
     }
 
-    /** As [DataRoot.sameContent], but a read failure throws: the caller reports the file as unreadable. */
+    /** The two files hold the same bytes; a read failure throws: the caller reports the file as unreadable. */
     private fun sameContent(a: File, b: File): Boolean =
-        a.length() == b.length() && a.inputStream().use { x -> b.inputStream().use { y -> DataRoot.sameBytes(x, y) } }
+        a.length() == b.length() && a.inputStream().use { x -> b.inputStream().use { y -> sameBytes(x, y) } }
 
     private companion object {
         const val RZIP_HEADER = 20

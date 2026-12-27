@@ -123,7 +123,6 @@ import com.nxredux.mobile.storage.AndroidPrivateFiles
 import com.nxredux.mobile.storage.AndroidRomsSources
 import com.nxredux.mobile.storage.AndroidSaveTransfer
 import com.nxredux.mobile.storage.AndroidSidecarStore
-import com.nxredux.mobile.storage.AndroidStorageUpgrade
 import com.nxredux.mobile.storage.AutoSlotGate
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.storage.FileRefs
@@ -605,7 +604,6 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 builtInSecondScreen = { secondScreens.builtInNow() != null },
                 connectedPads = { SystemButtonKeys.connected(this) },
                 homes = AndroidHomeLocator(this),
-                storageUpgrade = AndroidStorageUpgrade(this),
                 switcherReturns = LaunchRecords.of(this),
                 ownKeyboard = true,
                 pasteText = { AndroidDeviceInfo.clipboardText(applicationContext) },
@@ -962,10 +960,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         stoppedSinceShown = false   // before the hand-over return: the menu is shown from here on
         if (handOverToHome()) return
         val app = applicationContext
-        dataMoveStarter.execute {
-            DataRoot.startIfDue(app)   // a move held off by a game since killed (cheap once done)
-            com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(app)
-        }
+        restoredConfigs.execute { com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(app) }
         recordStartedLaunches()   // games that started while the menu was gone (or its process was)
         applyKeepScreenOn()
         if (launching) { launching = false; syncMenuScreen() }   // back from the game (or a launch that never left)
@@ -1141,7 +1136,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private var recents: RecentsRecorder? = null
         // One idle thread for the process: resumes come often, and back-to-back checks run in turn.
-        private val dataMoveStarter = Executors.newSingleThreadExecutor { Thread(it, "data-move-start") }
+        private val restoredConfigs = Executors.newSingleThreadExecutor { Thread(it, "restored-configs") }
         /** Every created instance, for [closeOtherInstances] and Device Sync's screen-on; main thread only. */
         private val live = mutableListOf<WeakReference<MainActivity>>()
         /** [TopScreenHost.onChange]: an app took the top screen or left it; every live instance takes its window down or back. */

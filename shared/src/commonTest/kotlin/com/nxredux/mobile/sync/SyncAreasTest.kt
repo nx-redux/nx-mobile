@@ -13,8 +13,7 @@ class SyncAreasTest {
         assertEquals(
             listOf(
                 "- ._*", "- .DS_Store", "- *.tmp", "- *.part", "- /music-player/", "- /media-player/", "- /PORTS-portmaster/", "- /*-*/config/",
-                "- /DC-flycast/*/", "- /DC-flycast/nx-seeded.txt", "- /N64-mupen64plus/", "- /.minui/placeholders/",
-                "+ /.minui/", "+ /.minui/*/", "+ /.minui/*/**", "- /.*", "+ /*-*/", "+ /*-*/**", "- *",
+                "- /DC-flycast/*/", "- /DC-flycast/nx-seeded.txt", "- /N64-mupen64plus/", "- /.*", "+ /*-*/", "+ /*-*/**", "- *",
             ),
             SyncAreas.SHARED_RULES,
         )
@@ -31,15 +30,15 @@ class SyncAreasTest {
     /** The response's cases, plus file names with glob and regex characters. */
     @Test fun in_shared_matches_the_handhelds_areas() {
         val inside = listOf(
-            "GB-gambatte/Tetris.gb.st0", ".minui/GB/Tetris.gb.0.bmp", ".minui/GB/Tetris.gb.txt", "DC-flycast/Crazy Taxi.state",
+            "GB-gambatte/Tetris.gb.st0", "GB-gambatte/Tetris.gb.0.bmp", "GB-gambatte/Tetris.gb.txt", "DC-flycast/Crazy Taxi.state",
             "N64-mupen64plus_next/Mario.state1", "PSP-ppsspp/x.ppst", "NDS-advanced-drastic/x.dss",
             "GB-gambatte/Pokémon Crystal (USA) [!].st0", "GBA-gpsp/a+b.state", "GB-gambatte/x\$.srm", "GB-gambatte/sub/deep.st0",
         )
         val outside = listOf(
-            ".x-y/z", ".ra/token", ".minui/recent.txt", ".minui/shortcuts.txt", ".minui/placeholders/x.png",
+            ".x-y/z", ".ra/token", ".minui/recent.txt", ".minui/placeholders/x.png", ".minui/GB/Tetris.gb.0.bmp", ".minui/GB/Tetris.gb.txt",
             "NDS-advanced-drastic/config/tg5040/drastic.cfg", "DC-flycast/data/vmu.bin", "DC-flycast/nx-seeded.txt",
             "N64-mupen64plus/x", "music-player/list.m3u", "media-player/x", "PORTS-portmaster/.bashrc",
-            "GB-gambatte/._Tetris.gb.st0", "GB-gambatte/.DS_Store", "GB-gambatte/Tetris.gb.st0.1a2b3c4d.tmp", ".minui/GB/Tetris.gb.txt.part",
+            "GB-gambatte/._Tetris.gb.st0", "GB-gambatte/.DS_Store", "GB-gambatte/Tetris.gb.st0.1a2b3c4d.tmp", "GB-gambatte/Tetris.gb.txt.part",
             "minuisettings.txt", "game_logs.sqlite", "noshyphen/x",
         )
         inside.forEach { assertTrue(SyncAreas.inShared(it), it) }
@@ -60,7 +59,8 @@ class SyncAreasTest {
 
     @Test fun export_and_import_use_the_same_areas() {
         assertEquals(SaveArea.STATES, SaveArchive.areaOf(".userdata/shared/GB-gambatte/Tetris.gb.st0"))
-        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/.minui/GB/Tetris.gb.0.bmp"))
+        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/GB-gambatte/Tetris.gb.0.bmp"))
+        assertNull(SaveArchive.areaOf(".userdata/shared/.minui/GB/Tetris.gb.0.bmp"))
         assertEquals(SaveArea.SAVES, SaveArchive.areaOf("Saves/GB/Tetris.srm"))
         assertNull(SaveArchive.areaOf(".userdata/shared/NDS-advanced-drastic/config/tg5040/drastic.cfg"))
         assertNull(SaveArchive.areaOf(".userdata/shared/DC-flycast/data/vmu.bin"))

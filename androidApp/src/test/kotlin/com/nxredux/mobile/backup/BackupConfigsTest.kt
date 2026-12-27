@@ -92,4 +92,31 @@ class BackupConfigsTest {
         assertEquals(setOf("minarch.cfg"), android("GBA-mgba").list()!!.toSet())
         assertEquals("a", android("GBA-mgba/minarch.cfg").readText())
     }
+
+    // An older backup's two folders that are one now: the newer file, as the move of a data root keeps it.
+    @Test
+    fun put_back_of_two_old_folders_that_are_one_now_takes_the_newer_file() {
+        writeFile(staging, "MGBA-mgba/minarch.cfg", "newer", mtime = 1_700_000_100_000)
+        writeFile(staging, "GBA-mgba/minarch.cfg", "older", mtime = 1_700_000_000_000)
+
+        assertEquals(1, BackupConfigs.putBack(staging, root))
+        assertEquals("newer", android("GBA-mgba/minarch.cfg").readText())
+    }
+
+    @Test
+    fun put_back_of_an_older_backup_lands_under_todays_folder_names() {
+        write(File(staging, "MGBA-mgba/minarch.cfg"), "mgba")
+        write(File(staging, "GPGX_SMS-genesis_plus_gx/Alex Kidd.sms.cfg"), "alex")
+        write(File(staging, "GBA-gpsp/minarch.cfg"), "gpsp")
+        write(android("GBA-gpsp/minarch.cfg"), "mine")
+
+        assertEquals(2, BackupConfigs.putBack(staging, root))
+
+        assertEquals(
+            setOf("GBA-mgba/minarch.cfg", "SMS-genesis_plus_gx/Alex Kidd.sms.cfg", "GBA-gpsp/minarch.cfg"),
+            relFiles(File(root, ".userdata/android")),
+        )
+        assertEquals("mgba", android("GBA-mgba/minarch.cfg").readText())
+        assertEquals("mine", android("GBA-gpsp/minarch.cfg").readText())
+    }
 }

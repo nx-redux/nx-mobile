@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
-import android.os.Binder
 import android.os.Bundle
 import androidx.core.net.toUri
 import com.nxredux.mobile.netplay.usb.UsbAutoLink
@@ -26,13 +25,7 @@ class PrefsProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val context = context ?: return null
         when (method) {
-            METHOD_DATA_ROOT_SETTLED -> return encode(mapOf(RESULT_PATH to DataRoot.settled(context).path))   // blocks while a move runs: a binder thread
-            METHOD_DATA_ROOT_USE -> {
-                // Recorded per calling pid: a game process killed before its end stops counting (DataRoot.gameUseBegin).
-                if (decode(extras ?: Bundle())[ARG_BEGIN] == true) DataRoot.gameUseBegin(Binder.getCallingPid())
-                else DataRoot.gameUseEnd(context, Binder.getCallingPid())
-                return encode(mapOf(RESULT_OK to true))
-            }
+            METHOD_DATA_ROOT_SETTLED -> return encode(mapOf(RESULT_PATH to DataRoot.settled(context).path))
             // Kids Mode: Parent mode lives in this process's memory only; the game process asks before it refuses a game.
             METHOD_KIDS_PARENT -> return encode(mapOf(RESULT_OK to com.nxredux.mobile.kids.AndroidKids.parentNow()))
             METHOD_KIDS_SETTINGS_HIDDEN -> return encode(mapOf(RESULT_OK to com.nxredux.mobile.kids.AndroidKids.gameSettingsHiddenNow(context)))
@@ -101,9 +94,6 @@ class PrefsProvider : ContentProvider() {
         const val RESULT_FILES = "files"
         /** The data root as [DataRoot.settled] answers in the main process; result [RESULT_PATH]. The `arg` name is unused. */
         const val METHOD_DATA_ROOT_SETTLED = "dataRootSettled"
-        /** [ARG_BEGIN] true: [DataRoot.gameUseBegin], false: [DataRoot.gameUseEnd]; the game process holds off the data move through it. */
-        const val METHOD_DATA_ROOT_USE = "dataRootUse"
-        const val ARG_BEGIN = "begin"
         const val RESULT_PATH = "path"
         /** [ARG_TOKEN]: the game's netplay session over USB has ended; the menu's cable stops unless a newer start took it. */
         const val METHOD_USB_CABLE_STOP_IF = "usbCableStopIf"

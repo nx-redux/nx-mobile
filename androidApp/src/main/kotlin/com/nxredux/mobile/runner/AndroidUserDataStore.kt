@@ -19,8 +19,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, `.minui` slot markers and screenshots):
- * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a move or a home change is followed.
+ * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, slot markers and screenshots):
+ * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a home change is followed.
  */
 class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     constructor(context: Context) : this(dataRoot(context.applicationContext))
@@ -81,8 +81,7 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     }
 
     override suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo = withContext(Dispatchers.IO) {
-        // The .minui paths depend only on tag + ROM file name; the core id is not part of them.
-        val paths = NxPaths(tag, "", fileName)
+        val paths = menuPaths(tag, fileName)
         val root = this@AndroidUserDataStore.root   // one root for the marker and its screenshot
         val slotText = runCatching { File(root, paths.lastSlot).takeIf { it.exists() }?.readSmallText() }.getOrNull()
         val slot = ResumeInfo.slotFrom(slotText) ?: return@withContext ResumeInfo.NONE
@@ -92,9 +91,15 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     }
 
     override suspend fun hiddenStateShot(tag: String, fileName: String): String? = withContext(Dispatchers.IO) {
-        val bmp = File(root, NxPaths(tag, "", fileName).thumb(NxPaths.AUTO_SLOT)).takeIf { it.exists() }
+        val bmp = File(root, menuPaths(tag, fileName).thumb(NxPaths.AUTO_SLOT)).takeIf { it.exists() }
         bmp?.let { FileRefs.versioned(it.absolutePath, it.contentStamp()) }
     }
+
+    /**
+     * The marker and pictures sit with the states of the emulator that wrote them, so the menu reads the ones of [tag]'s
+     * own emulator: the one a launch from the menu resumes with. A link session on another emulator has its own.
+     */
+    private fun menuPaths(tag: String, fileName: String) = NxPaths(tag, CoreRegistry.forTag(tag)?.id.orEmpty(), fileName)
 
     private companion object {
         /** Holds only the application context, never the activity the store was made from. */

@@ -398,26 +398,17 @@ class AppStateStorageTest : AppStateRig() {
         assertEquals(writes2, store.writes)
     }
 
-    @Test fun with_all_files_access_first_setup_picks_a_file_home_in_the_list_picker() = runTest {
+    // The home is a storage's NXRedux folder and nothing else: the pick lists storages, never a folder picker.
+    @Test fun with_all_files_access_the_home_pick_takes_a_storages_nxredux_folder() = runTest {
         val settings = MemorySettings().apply { allFilesAsked = true }
         val picker = RecordingPicker()
         val st = state(settings, fileSource(), picker = picker, allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
         st.load()
-        pickAnotherFolder(st)
+        assertEquals(listOf("Internal storage"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
+        st.select(0); st.onButton(NxButton.A)
         assertEquals(0, picker.picks)                             // not Android's picker
-        pickRow(st, "NXRedux"); pickRow(st, "Use NXRedux")          // one storage: the picker opens in it
         assertEquals(fileHome, settings.treeRef)
         assertIs<Screen.FolderSummary>(st.screen.value)           // setHome saw first setup: its next step (the home holds games)
-    }
-
-    @Test fun b_out_of_the_picker_returns_to_the_pick_screen_with_nothing_set() = runTest {
-        val settings = MemorySettings().apply { allFilesAsked = true }
-        val st = state(settings, fileSource(), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = localFiles())
-        st.load()
-        pickAnotherFolder(st)
-        assertTrue(st.back())                                     // the volume list: cancel
-        assertIs<Screen.PickFolder>(st.screen.value)
-        assertNull(settings.treeRef)
     }
 
     private val phone = LocalVolume("Internal storage", "/storage/emulated/0", primary = true)
@@ -432,12 +423,12 @@ class AppStateStorageTest : AppStateRig() {
         assertTrue("/storage/emulated/0/NXRedux" in files.dirs)                      // made
         assertEquals(FileRefs.of("/storage/emulated/0/NXRedux"), settings.treeRef)
         assertEquals(Screen.AddFirstExtra, st.screen.value)                         // an empty home: straight to the ROMs folder offer
-        assertEquals("Your home folder is Internal storage/NXRedux. Go back to pick another, or change it later in Settings.", st.setupNote())
+        assertEquals("Your home folder is Internal storage/NXRedux.", st.setupNote())
         val (title, _) = st.setupChrome()
         assertTrue(title.startsWith("Setup · Step 1/"), title)                      // the skipped pick is not a step
-        // B: the pick, with the storage and Pick another folder; going on from it again never skips it.
+        // B: the pick, with the storage; going on from it again never skips it.
         assertTrue(st.back())
-        assertEquals(listOf("Internal storage", "Pick another folder"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
+        assertEquals(listOf("Internal storage"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
         assertTrue(st.back())
         st.getStarted()
         assertIs<Screen.PickFolder>(st.screen.value)
@@ -460,9 +451,9 @@ class AppStateStorageTest : AppStateRig() {
         st.load()
         st.getStarted()
         val s = assertIs<Screen.PickFolder>(st.screen.value)
-        assertEquals(listOf("Internal storage", "Games", "Pick another folder"), pickFolderRows(s))
-        assertEquals(listOf(null, "SD card"), pickFolderValues(s))
-        assertEquals(listOf(null, null), pickFolderValues(Screen.PickFolder(listOf(phone, card))))   // its name says it already
+        assertEquals(listOf("Internal storage", "Games"), pickFolderRows(s))
+        assertEquals(listOf(null, "SD card"), storageValues(s.volumes))
+        assertEquals(listOf(null, null), storageValues(listOf(phone, card)))   // its name says it already
         st.select(1); st.onButton(NxButton.A)
         assertEquals(FileRefs.of("/storage/1234-ABCD/NXRedux"), settings.treeRef)
         assertEquals(Screen.AddFirstExtra, st.screen.value)
@@ -475,8 +466,8 @@ class AppStateStorageTest : AppStateRig() {
         val st = state(settings, FakeRomsSource(dirs = emptyMap()), allFiles = FakeAllFilesAccess(isGranted = true), localFiles = files)
         st.load()
         st.getStarted()
-        assertEquals(listOf("Internal storage", "Pick another folder"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
-        assertEquals("Could not make an NXRedux folder on Internal storage. Pick another folder.", st.error.value)
+        assertEquals(listOf("Internal storage"), pickFolderRows(assertIs<Screen.PickFolder>(st.screen.value)))
+        assertEquals("Could not make an NXRedux folder on Internal storage.", st.error.value)
         assertNull(settings.treeRef)
     }
 
@@ -566,7 +557,7 @@ class AppStateStorageTest : AppStateRig() {
         assertEquals(listOf<ContentRef?>(FileRefs.of("/storage/emulated/0/NXRedux/saves.zip")), got)
     }
 
-    private val accessOff = "All files access is off. Turn it on in Settings → Library → All files access, or pick the home folder again."
+    private val accessOff = "All files access is off. Turn it on in Settings → Library → All files access."
 
     /** [src] as FileRomsSource reads it: file refs only while [access] is granted, offline (never gone) without it. */
     private class AccessSource(private val src: RomsSource, private val access: FakeAllFilesAccess) : RomsSource by src {

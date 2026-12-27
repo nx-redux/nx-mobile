@@ -11,13 +11,16 @@ class SaveArchiveTest {
         assertEquals(SaveArea.SAVES, SaveArchive.areaOf("Saves/GBA/Game.srm"))
         assertEquals(SaveArea.SAVES, SaveArchive.areaOf("Saves/PSP/SAVEDATA/ULUS10466/DATA.BIN"))
         assertEquals(SaveArea.STATES, SaveArchive.areaOf(".userdata/shared/GBA-gpsp/Game.state.auto"))
-        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/.minui/GBA/Game.gba.9.bmp"))
-        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/.minui/GBA/Game.gba.txt"))
+        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/GBA-gpsp/Game.gba.9.bmp"))
+        assertEquals(SaveArea.MARKERS, SaveArchive.areaOf(".userdata/shared/GBA-gpsp/Game.gba.txt"))
+        // only directly in the folder: a core's own files deeper down are its states' business
+        assertEquals(SaveArea.STATES, SaveArchive.areaOf(".userdata/shared/PSP-ppsspp/PSP/notes.txt"))
     }
     @Test fun private_and_unrelated_paths_are_outside() {
         for (p in listOf(
             ".userdata/android/ra/cache/login.json", ".userdata/android/GBA-gpsp/minarch.cfg",
-            ".userdata/shared/.minui/recent.txt", ".userdata/shared/.minui/shortcuts.txt",
+            ".userdata/android/recent.txt", ".userdata/android/shortcuts.txt",
+            ".userdata/shared/.minui/recent.txt", ".userdata/shared/.minui/GBA/Game.gba.9.bmp",
             ".userdata/shared/game_time.db", ".userdata/shared/.ra/cache/games/abc/sets.json",
             ".userdata/shared/noDash/x", "Saves/Game.srm", "Saves/GBA/", "Roms/GBA/Game.gba", "Bios/PS/scph5501.bin", "",
         )) assertNull(SaveArchive.areaOf(p), p)

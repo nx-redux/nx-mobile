@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import com.nxredux.mobile.library.LibraryIndex
-import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.settings.AndroidAppSettings
@@ -58,7 +57,7 @@ class AndroidSaveTransfer(
             ref ?: return@createZip
             work(report) {
                 val exportTag = exportTagMapper()
-                val root = DataRoot.settled(app)   // on the work thread: after a move still running, one whole set
+                val root = DataRoot.settled(app)   // on the work thread
                 // A file target (the list-style picker's, which may replace an existing one) goes through a part
                 // ([SaveExport.writeFile]); a document is written in place and deleted on failure.
                 if (FileRefs.isFile(ref)) return@work SaveExport.writeFile(root, File(FileRefs.path(ref)), exportTag).text()
@@ -127,14 +126,11 @@ class AndroidSaveTransfer(
         importsRunning.incrementAndGet()
         main.post { progress("Working…") }
         executor.execute {
-            DataRoot.useBegin(app)   // an import writes saves: no data move starts under it (begun in the task, so always ended)
             val result = try {
                 block()
             } catch (e: Throwable) {
                 NxLog.e(TAG, "save import failed", e)
                 ImportResult.Message(failure(e))
-            } finally {
-                DataRoot.useEnd(app)
             }
             main.post { importsRunning.decrementAndGet(); done(result) }
         }
@@ -156,14 +152,12 @@ class AndroidSaveTransfer(
 
     /**
      * An importer writing console-folder saves in the phone's save naming, matching loose saves to the library's games,
-     * into the data root once a move still running is done (called on the work thread).
+     * into the data root (called on the work thread).
      */
     private fun importer() = SaveImporter(DataRoot.settled(app), naming = AndroidAppSettings(app).saveNaming, matcher = SaveMatcher(libraryIndex()))
 
     /** The library's index, read off the main thread; null when there is none (every loose save is then unmatched). */
-    private fun libraryIndex(): LibraryIndex? = runCatching {
-        File(DataRoot.private(app), ".userdata/android/library.json").takeIf { it.isFile }?.readText()?.let(LibraryIndexCodec::decode)
-    }.getOrNull()
+    private fun libraryIndex(): LibraryIndex? = AndroidLibraryIndexStore.current(app)
 
     private fun deleteDocument(uri: Uri): Boolean =
         runCatching { DocumentsContract.deleteDocument(resolver, uri) }.onFailure { NxLog.w(TAG, "could not delete $uri", it) }.getOrDefault(false)
@@ -199,7 +193,7 @@ class AndroidSaveTransfer(
 internal fun looksLikeZip(open: () -> InputStream?): Boolean = runCatching {
     open()?.use { s ->
         val head = ByteArray(4)
-        DataRoot.readBlock(s, head) == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
+        readBlock(s, head) == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
             ((head[2] == 3.toByte() && head[3] == 4.toByte()) || (head[2] == 5.toByte() && head[3] == 6.toByte()))
     } ?: false
 }.getOrDefault(false)

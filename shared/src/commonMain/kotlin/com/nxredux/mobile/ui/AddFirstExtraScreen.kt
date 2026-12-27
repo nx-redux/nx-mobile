@@ -54,14 +54,13 @@ fun PermissionsStepScreen(
 
 /**
  * The home folder pick (first setup, or a lost home). With storages to choose ([Screen.PickFolder.volumes]: All files
- * access) the app makes its NXRedux folder on the one chosen, and Pick another folder opens the app's picker. Without
- * them Android's own picker ([systemPicker]) refuses a volume's root and Download, so only then does the page say so;
- * the app's picker takes a card's root (a handheld's), and with it the saves live in the home too, which the page says.
+ * access) the app makes its NXRedux folder on the one chosen. Without them the pick is Android's own picker, which
+ * refuses a volume's root and Download, so the page says so.
  */
 @Composable
 fun PickFolderScreen(
     screen: Screen.PickFolder, homeFolder: String, title: String, canGoBack: Boolean, selected: Int, onSelect: (Int) -> Unit, onRow: (Int) -> Unit,
-    onHint: (NxButton) -> Unit, systemPicker: Boolean = true,
+    onHint: (NxButton) -> Unit,
 ) =
     if (screen.volumes.isNotEmpty()) SetupStepScreen(
         title, "Where should NX Redux keep its folder?",
@@ -69,61 +68,24 @@ fun PickFolderScreen(
             "NX Redux makes an $homeFolder folder there, with Roms and Bios inside. Your saves and save states live in it too, so uninstalling the app keeps them.",
             "Already have ROMs somewhere else? Add that folder in the next step. Nothing in it is moved.",
         ),
-        pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint, values = pickFolderValues(screen),
+        pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint, values = storageValues(screen.volumes),
     ) else SetupStepScreen(
         title, "Pick a home folder",
-        listOf(
-            "An empty folder, or one NX Redux used before. Roms and Bios are made inside it." +
-                // With All files access (the app's picker) the saves move into the home too ([homeFolderStatus]).
-                if (systemPicker) " Not the storage root, the SD card root or Download."
-                else " Your saves and save states live here too, so uninstalling the app keeps them. An SD card's root works too.",
-        ),
+        listOf("An empty folder, or one NX Redux used before. Roms and Bios are made inside it. Not the storage root, the SD card root or Download."),
         pickFolderRows(screen), canGoBack, selected, onSelect, onRow, onHint,
     )
 
-/**
- * The home pick's grey text by row: "SD card" beside a storage other than the phone's own, which may show by a label its
- * owner gave it; none when its name already says so.
- */
-internal fun pickFolderValues(s: Screen.PickFolder): List<String?> =
-    s.volumes.map { if (it.primary || it.name.contains("SD card", ignoreCase = true)) null else "SD card" }
-
-/** The home pick's rows: a storage each, then Pick another folder; without storages, Pick folder alone. */
+/** The home pick's rows: a storage each; without storages, Pick folder alone. */
 internal fun pickFolderRows(s: Screen.PickFolder): List<String> =
-    if (s.volumes.isEmpty()) listOf("Pick folder") else s.volumes.map { it.name } + "Pick another folder"
+    if (s.volumes.isEmpty()) listOf("Pick folder") else s.volumes.map { it.name }
 
-/**
- * The one-time storage upgrade ([Screen.StorageUpgrade], installs from v0.3.0 and earlier; remove after v1.0), in the
- * setup steps' shape. Required: B never leaves it for the library, so no Back hint.
- */
+/** Settings' Home folder ([Screen.HomeStorage]): the storage to keep the home on, then what is left to move by hand. */
 @Composable
-fun StorageUpgradeScreen(screen: Screen.StorageUpgrade, selected: Int, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit) {
-    val (headline, line) = when {
-        screen.error != null -> "Saves not moved" to screen.error
-        screen.stage == Screen.StorageUpgrade.Stage.EXPLAIN ->
-            "Keep your saves" to "Your saves can now live in your own folder, so uninstalling keeps them. This needs All files access."
-        screen.stage == Screen.StorageUpgrade.Stage.PICK ->
-            "Pick your home folder" to "Pick the folder that holds your Roms again. Your saves, states and settings move into it."
-        else -> "Saves moved" to
-            "Your saves, states and settings are now in ${screen.folder}. Uninstalling the app removes them. Your games stay where they are."
-    }
+fun HomeStorageScreen(screen: Screen.HomeStorage, text: Pair<String, List<String>>, selected: Int, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit) =
     SetupStepScreen(
-        "Storage", headline, listOf(line), storageUpgradeRows(screen), canGoBack = false, selected, onSelect, onRow, onHint,
-        button = true,   // Not now (or the lone Pick folder, OK)
+        "Home folder", text.first, text.second, homeStorageRows(screen), canGoBack = screen.made == null, selected, onSelect, onRow, onHint,
+        lineBreaks = true, values = if (screen.made == null) storageValues(screen.volumes) else emptyList(),
     )
-}
-
-/** A home change in Settings ([Screen.CopySaves]): copy the old home's saves into the new one, or keep them separate. */
-@Composable
-fun CopySavesScreen(screen: Screen.CopySaves, selected: Int, onSelect: (Int) -> Unit, onRow: (Int) -> Unit, onHint: (NxButton) -> Unit) {
-    val (headline, line) = when {
-        screen.error != null -> "Saves not copied" to screen.error
-        screen.busy -> "Copying your saves" to "Copying saves, states and settings into the new folder…"
-        else -> "Copy your saves to the new folder?" to
-            "Saves, states and settings in the old folder stay there. Copy puts them in the new folder too; where both have a file, the newer one is kept and the other saved beside it."
-    }
-    SetupStepScreen("Storage", headline, listOf(line), if (screen.busy) emptyList() else copySavesRows(screen), canGoBack = !screen.busy, selected, onSelect, onRow, onHint, button = true)
-}
 
 /** A finished Import BIOS ([Screen.BiosImportResult]): what went where as plain lines, and Done, the only thing to pick. */
 @Composable

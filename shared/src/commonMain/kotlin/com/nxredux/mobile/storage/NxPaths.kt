@@ -3,12 +3,12 @@ package com.nxredux.mobile.storage
 import com.nxredux.mobile.runner.CoreRegistry
 
 /**
- * nx-redux / minarch on-disk layout, relative to the data root (on Android: `DataRoot.of`, the home folder, or the
- * app-private root until the data has moved there).
- * Mirrors minarch exactly so a Device Sync can map files 1:1: `<rom>` is the ROM file name with its last
+ * nx-redux / minarch on-disk layout, relative to the data root (on Android: `DataRoot.of`, the home folder).
+ * File names mirror minarch exactly so a Device Sync can map files 1:1: `<rom>` is the ROM file name with its last
  * extension stripped only when that extension is 2..4 characters long (minarch's `stripExtension`), and
  * `<rom.ext>` is the full name; names are never sanitized. Slots are 0-based on disk. The battery-save, clock and
- * state names follow the handheld's save settings ([SaveNaming]).
+ * state names follow the handheld's save settings ([SaveNaming]). Folders go by console: one save folder per console,
+ * one state folder per console and emulator ([OldLayout] has the names they had before).
  */
 class NxPaths(
     private val tag: String,
@@ -41,8 +41,11 @@ class NxPaths(
     /** minarch `RTC_getPath`: the extension is kept, whatever the format. No fallback name: the handheld has none. */
     val clock: String get() = "$savesDir/$saveName.rtc"
 
-    /** Under the handheld's tag ([CoreRegistry.handheldTag]: `GPGX_SMS` → `GPGX-genesis_plus_gx`), as Device Sync mirrors it 1:1. */
-    val statesDir = ".userdata/shared/${CoreRegistry.handheldTag(tag)}-$coreId"
+    /**
+     * One folder per console and emulator (`MGBA` → `GBA-mgba`, `GPGX_SMS` → `SMS-genesis_plus_gx`): the game's states,
+     * their slot pictures ([thumb]) and its last-used-slot marker ([lastSlot]).
+     */
+    val statesDir = ".userdata/shared/${CoreRegistry.consoleTag(tag)}-$coreId"
     fun state(slot: Int): String = "$statesDir/${stateName(naming.stateFormat, slot)}"
     val stateCompressed: Boolean get() = naming.stateFormat.compressed
     /**
@@ -77,15 +80,14 @@ class NxPaths(
         }
     }
 
-    val minuiDir = ".userdata/shared/.minui/${CoreRegistry.handheldTag(tag)}"
     fun thumb(slot: Int): String {
         require(slot in 0 until SLOT_COUNT || slot == AUTO_SLOT) { "slot $slot" }
-        return "$minuiDir/$romFileName.$slot.bmp"
+        return "$statesDir/$romFileName.$slot.bmp"
     }
-    val lastSlot = "$minuiDir/$romFileName.txt"
+    val lastSlot = "$statesDir/$romFileName.txt"
 
-    /** This phone's own (never synced): per phone tag, so each console keeps its Console Settings on Genesis Plus GX. */
-    val configDir = ".userdata/$PLATFORM/$tag-$coreId"
+    /** This phone's own (never synced), named as [statesDir]: each console keeps its Console Settings on Genesis Plus GX. */
+    val configDir = ".userdata/$PLATFORM/${CoreRegistry.consoleTag(tag)}-$coreId"
     val consoleConfig = "$configDir/minarch.cfg"
     val gameConfig = "$configDir/$romFileName.cfg"
 
@@ -93,9 +95,9 @@ class NxPaths(
         const val SLOT_COUNT = 8
         const val AUTO_SLOT = 9
         const val PLATFORM = "android"
-        const val RECENTS = ".userdata/shared/.minui/recent.txt"
+        const val RECENTS = ".userdata/$PLATFORM/recent.txt"
         const val GAME_TIME_DB = ".userdata/shared/game_time.db"
-        const val SHORTCUTS = ".userdata/shared/.minui/shortcuts.txt"
+        const val SHORTCUTS = ".userdata/$PLATFORM/shortcuts.txt"
         const val HIDDEN = ".userdata/$PLATFORM/hidden.txt"
         const val BADGES = ".userdata/$PLATFORM/badges.txt"
     }

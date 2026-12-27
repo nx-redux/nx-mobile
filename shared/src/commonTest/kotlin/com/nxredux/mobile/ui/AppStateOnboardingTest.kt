@@ -916,10 +916,11 @@ class AppStateOnboardingTest : AppStateRig() {
         st.load()
         st.getStarted()                                   // Get started
         assertEquals(false, st.menuPadShown())
-        pickAnotherFolder(st)
+        st.setHomePast(fileHome)                          // on to the ROMs folder offer
+        st.select(0); st.onButton(NxButton.A)             // Add folder
         assertIs<Screen.FilePicker>(st.screen.value)
         assertEquals(false, st.menuPadShown())
-        pickRow(st, "NXRedux")                                    // one storage: the picker opens in it
+        pickRow(st, "Loose")                              // one storage: the picker opens in it
         assertEquals(false, st.menuPadShown())
     }
 

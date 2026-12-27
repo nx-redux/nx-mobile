@@ -20,7 +20,7 @@ import java.util.zip.ZipOutputStream
  * consoles that would meet keep their console folders instead ([entryNames]).
  */
 object SaveExport {
-    /** In the name of a file the data move kept aside (`<name>.bak-<time>`, [DataRoot]): never exported. */
+    /** In the name of a file an older version kept aside when two saves met (`<name>.bak-<time>`): never exported. */
     private const val MOVE_BACKUP = ".bak-"
 
     fun write(root: File, out: OutputStream, exportTag: (String) -> String = { it }, onFile: (String) -> Unit = {}): ExportSummary {

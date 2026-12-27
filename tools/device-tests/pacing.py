@@ -71,14 +71,25 @@ def work_from_log(log):
     return {"work_avg": sum(avgs) / len(avgs), "work_worst": worst}
 
 
+# The app's data folders go by console: a game on a console's other emulator keeps its states and settings under the
+# console's tag (NxPaths.statesDir).
+CONSOLE_TAGS = {"MGBA": "GBA", "SUPA": "SFC", "PSX": "PS", "GPGX": "MD"}
+
+
+def console_tag(tag):
+    tag = tag.upper()
+    return tag[len("GPGX_"):] if tag.startswith("GPGX_") else CONSOLE_TAGS.get(tag, tag)
+
+
 class Pacing:
     def __init__(self, args):
         self.a = args
         self.dev = Fold(args.serial, verbose=args.verbose, activity_hooks=getattr(args, "activity_hooks", False))
         self.home = args.home
-        self.cfg_dir = "%s/.userdata/android/%s-%s" % (self.home, args.tag, args.core)
+        folder = "%s-%s" % (console_tag(args.tag), args.core)
+        self.cfg_dir = "%s/.userdata/android/%s" % (self.home, folder)
         self.cfg = "%s/%s.cfg" % (self.cfg_dir, os.path.basename(args.rom))
-        self.states_dir = "%s/.userdata/shared/%s-%s" % (self.home, args.tag, args.core)
+        self.states_dir = "%s/.userdata/shared/%s" % (self.home, folder)
         self.saved_cfg = None
         self.cfg_read = False
         self.saved_prefs = None
@@ -112,9 +123,8 @@ class Pacing:
     def auto_files(self):
         """What a Quit writes for the game (auto state, its thumbnail, the last slot): set aside for the runs."""
         rom = os.path.basename(self.a.rom)
-        minui = "%s/.userdata/shared/.minui/%s" % (self.home, self.a.tag)
         return ["%s/%s.state.auto" % (self.states_dir, rom_stem(self.a.rom)), "%s/%s.st9" % (self.states_dir, rom),
-                "%s/%s.9.bmp" % (minui, rom), "%s/%s.txt" % (minui, rom)]
+                "%s/%s.9.bmp" % (self.states_dir, rom), "%s/%s.txt" % (self.states_dir, rom)]
 
     def write_private(self, rel, text):
         tmp = "/data/local/tmp/nxtest-pacing.txt"

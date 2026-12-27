@@ -44,12 +44,12 @@ class GpgxTagsTest {
         assertNull(CoreRegistry.phoneTag(sms, "MGBA"))
     }
 
-    @Test fun a_gpgx_sms_game_keeps_its_states_where_the_handhelds_gpgx_pak_does() {
+    @Test fun a_gpgx_sms_game_keeps_its_states_and_settings_under_its_console() {
         val p = NxPaths("GPGX_SMS", CoreRegistry.forTag("GPGX_SMS")!!.id, "Alex Kidd.sms")
-        assertEquals(".userdata/shared/GPGX-genesis_plus_gx", p.statesDir)
-        assertEquals(".userdata/shared/.minui/GPGX", p.minuiDir)
+        assertEquals(".userdata/shared/SMS-genesis_plus_gx", p.statesDir)
+        assertEquals(".userdata/shared/SMS-genesis_plus_gx/Alex Kidd.sms.txt", p.lastSlot)
         assertEquals("Saves/SMS", p.savesDir)
-        assertEquals(".userdata/android/GPGX_SMS-genesis_plus_gx", p.configDir)   // this phone's own: per console
+        assertEquals(".userdata/android/SMS-genesis_plus_gx", p.configDir)
     }
 
     @Test fun labels_show_the_handhelds_tag() {

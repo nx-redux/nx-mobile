@@ -23,11 +23,10 @@ class NxPathsTest {
         assertEquals(".userdata/shared/GB-gambatte/Tetris (World).state.auto", p.state(NxPaths.AUTO_SLOT))
     }
 
-    @Test fun thumbnails_and_last_slot_use_the_full_file_name() {
-        assertEquals(".userdata/shared/.minui/GB", p.minuiDir)
-        assertEquals(".userdata/shared/.minui/GB/Tetris (World).gb.0.bmp", p.thumb(0))
-        assertEquals(".userdata/shared/.minui/GB/Tetris (World).gb.9.bmp", p.thumb(NxPaths.AUTO_SLOT))
-        assertEquals(".userdata/shared/.minui/GB/Tetris (World).gb.txt", p.lastSlot)
+    @Test fun thumbnails_and_last_slot_sit_with_the_states_under_the_full_file_name() {
+        assertEquals(".userdata/shared/GB-gambatte/Tetris (World).gb.0.bmp", p.thumb(0))
+        assertEquals(".userdata/shared/GB-gambatte/Tetris (World).gb.9.bmp", p.thumb(NxPaths.AUTO_SLOT))
+        assertEquals(".userdata/shared/GB-gambatte/Tetris (World).gb.txt", p.lastSlot)
     }
 
     @Test fun config_is_per_platform_and_game_config_keeps_the_extension() {
@@ -52,7 +51,7 @@ class NxPathsTest {
         val name = "Pokémon - Red Version (USA, Europe) (SGB Enhanced) [Hack's].gb"
         val q = NxPaths("GB", "gambatte", name)
         assertEquals("Saves/GB/Pokémon - Red Version (USA, Europe) (SGB Enhanced) [Hack's].srm", q.saveRam)
-        assertEquals(".userdata/shared/.minui/GB/$name.3.bmp", q.thumb(3))
+        assertEquals(".userdata/shared/GB-gambatte/$name.3.bmp", q.thumb(3))
     }
 
     @Test fun out_of_range_slots_are_rejected() {
@@ -68,8 +67,9 @@ class NxPathsTest {
         assertFalse(isRzipCompressed(ByteArray(0)))
     }
 
-    @Test fun recents_path_matches_minarch() {
-        assertEquals(".userdata/shared/.minui/recent.txt", NxPaths.RECENTS)
+    @Test fun recents_and_pins_are_this_phones_own() {
+        assertEquals(".userdata/android/recent.txt", NxPaths.RECENTS)
+        assertEquals(".userdata/android/shortcuts.txt", NxPaths.SHORTCUTS)
     }
 
     @Test fun stem_is_the_rom_name_minus_a_short_extension() {
@@ -174,7 +174,7 @@ class NxPathsTest {
         assertEquals("Saves/GBA/Game.zip.sav", named(SaveFormat.MINUI).saveRam)
         // markers and the core-folder stem keep the launched file
         val p = named(extracted = true, inner = "Game (USA).gba")
-        assertEquals(".userdata/shared/.minui/GBA/Game.zip.txt", p.lastSlot)
+        assertEquals(".userdata/shared/GBA-mgba/Game.zip.txt", p.lastSlot)
         assertEquals("Game", p.stem)
         assertEquals("Game (USA)", p.saveStem)
         assertEquals(named(extracted = true, inner = "X.gba").saveRam, named(extracted = true).withInner("X.gba").saveRam)
@@ -190,14 +190,26 @@ class NxPathsTest {
         assertEquals("Saves/GBA/Game.srm", NxPaths("MGBA", "mgba", "Game.gba").saveRam)
         assertEquals("Saves/PS", NxPaths("PSX", "swanstation", "Crash.chd").savesDir)
         assertEquals("Saves/MD/Sonic.md.rtc", NxPaths("GPGX", "genesis_plus_gx", "Sonic.md").clock)
-        assertEquals(".userdata/shared/MGBA-mgba", NxPaths("MGBA", "mgba", "Game.gba").statesDir)   // states stay per emulator
     }
-    @Test fun a_genesis_game_on_picodrive_keeps_its_states_where_the_handhelds_md_pak_does() {
+    @Test fun states_and_settings_go_by_console_and_emulator() {
+        assertEquals(".userdata/shared/GBA-mgba", NxPaths("MGBA", "mgba", "Game.gba").statesDir)
+        assertEquals(".userdata/shared/GBA-mgba", NxPaths("GBA", "mgba", "Game.gba").statesDir)   // a link session on mGBA
+        assertEquals(".userdata/shared/GBA-gpsp", NxPaths("GBA", "gpsp", "Game.gba").statesDir)
+        assertEquals(".userdata/shared/SFC-mednafen_supafaust", NxPaths("SUPA", "mednafen_supafaust", "Game.sfc").statesDir)
+        assertEquals(".userdata/shared/PS-swanstation", NxPaths("PSX", "swanstation", "Crash.chd").statesDir)
+        assertEquals(".userdata/shared/SGB-mgba", NxPaths("SGB", "mgba", "Game.gb").statesDir)
+        assertEquals(".userdata/android/GBA-mgba/minarch.cfg", NxPaths("MGBA", "mgba", "Game.gba").consoleConfig)
+        assertEquals(".userdata/android/PS-swanstation/Crash.chd.cfg", NxPaths("PSX", "swanstation", "Crash.chd").gameConfig)
+    }
+    @Test fun genesis_plus_gx_keeps_each_sega_console_apart() {
         val md = CoreRegistry.forTag("MD")!!
         val p = NxPaths("MD", md.id, "Sonic.md")
         assertEquals(".userdata/shared/MD-picodrive", p.statesDir)
-        assertEquals(".userdata/shared/.minui/MD", p.minuiDir)
         assertEquals("Saves/MD", p.savesDir)
-        assertEquals(".userdata/shared/GPGX-genesis_plus_gx", NxPaths("GPGX", CoreRegistry.forTag("GPGX")!!.id, "Sonic.md").statesDir)
+        val gpgx = CoreRegistry.forTag("GPGX")!!.id
+        assertEquals(".userdata/shared/MD-genesis_plus_gx", NxPaths("GPGX", gpgx, "Sonic.md").statesDir)
+        assertEquals(".userdata/shared/GG-genesis_plus_gx", NxPaths("GPGX_GG", gpgx, "Sonic.gg").statesDir)
+        assertEquals(".userdata/shared/SEGACD-genesis_plus_gx", NxPaths("GPGX_SEGACD", gpgx, "Sonic CD.chd").statesDir)
+        assertEquals(".userdata/shared/SG1000-genesis_plus_gx", NxPaths("GPGX_SG1000", gpgx, "Flicky.sg").statesDir)
     }
 }

@@ -34,15 +34,15 @@ class SaveExportTest {
         file(root, "Saves/GBA/Game.srm", "sram")
         file(root, "Saves/PSP/SAVEDATA/ULUS1/DATA.BIN", "psp")
         file(root, ".userdata/shared/GBA-gpsp/Game.state.auto", "state")
-        file(root, ".userdata/shared/.minui/GBA/Game.gba.txt", "9")
-        file(root, ".userdata/shared/.minui/recent.txt", "r")
+        file(root, ".userdata/shared/GBA-gpsp/Game.gba.txt", "9")
+        file(root, ".userdata/android/recent.txt", "r")
         file(root, ".userdata/shared/game_time.db", "db")
         file(root, ".userdata/android/ra/cache/login.json", "token")
         val out = ByteArrayOutputStream()
         val summary = SaveExport.write(root, out)
         val entries = entries(out.toByteArray())
         assertEquals(
-            setOf("Saves/GBA/Game.srm", "Saves/PSP/SAVEDATA/ULUS1/DATA.BIN", ".userdata/shared/GBA-gpsp/Game.state.auto", ".userdata/shared/.minui/GBA/Game.gba.txt"),
+            setOf("Saves/GBA/Game.srm", "Saves/PSP/SAVEDATA/ULUS1/DATA.BIN", ".userdata/shared/GBA-gpsp/Game.state.auto", ".userdata/shared/GBA-gpsp/Game.gba.txt"),
             entries.keys,
         )
         assertTrue(entries.values.all { kotlin.math.abs(it.time - 1_700_000_000_000) <= 2_000 })
