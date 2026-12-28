@@ -82,6 +82,7 @@ Fixed:
 - Change art: L1 / R1 change tabs while the pictures are still loading.
 - Game Switcher with button hints hidden: no empty strip under the picture.
 - PlayStation: a cut-short or damaged save state is refused; it hung or closed the game.
+- PlayStation: a copy-protected (LibCrypt) game uses the `.sbi` file beside its disc; it said the file was missing (#439).
 - The Collections tab shows with the other tabs as the app starts.
 - The keyboard's confirm key shows its whole word on a narrow phone.
 - In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
@@ -159,6 +160,19 @@ old one named; one storage: the notice).
 - [ ] Docs: every page on Home's frame, two screens and a tablet; the Carousel pictures.
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
+
+## PlayStation `.sbi` beside a disc, issue #439 (fix/sbi-side-files): docs owed
+
+A launch handed the emulator only the files a `.cue` or `.m3u` names, so the `.sbi` a LibCrypt-protected PAL game needs
+was never seen and the game said "LibCrypt protected game with missing SBI detected". Now a PlayStation disc takes
+`<disc>.sbi` from beside it (each disc of a playlist or a loose set; `<disc>_<n>.sbi` for a multi-disc `.pbp`), on
+PCSX-ReARMed and SwanStation, and a move, a folder merge and Device Sync take it along. Checked on the Nova with a test
+`.sbi`: both emulators read it beside a `.cue` and a `.chd`, and PCSX-ReARMed for each disc of a playlist.
+
+- [ ] A real LibCrypt game (Dino Crisis (Spain)) with its `.sbi`: no missing-SBI notice, and the game gets past its
+      check. None at hand: the reporter of #439 can confirm.
+- [ ] Docs: PlayStation page, one line: keep the `.sbi` beside the disc under the disc's name (not read from inside a zip).
+- [ ] After the release: answer #439.
 
 ## Resume point with an older save: the game asks (fix/resume-older-save): checks and docs owed
 

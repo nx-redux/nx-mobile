@@ -190,6 +190,7 @@ object CoreRegistry {
     private val pcsxRearmed = CoreDescriptor(
         "pcsx_rearmed", "libpcsx_rearmed_libretro_android.so",
         setOf("bin", "cue", "img", "mdf", "pbp", "toc", "cbn", "m3u", "chd", "iso", "exe"),
+        discSideFiles = setOf("sbi"),
         // No second memory card unless picked (the core's default is a card shared by all games).
         // pcsx_rearmed_neon_enhancement_enable is the app's (3D Resolution rows, Res3dConsole.PCSX); off until the launch sends it.
         defaultOptions = mapOf(
@@ -211,6 +212,7 @@ object CoreRegistry {
     private val swanstation = CoreDescriptor(
         "swanstation", "libswanstation_libretro_android.so",
         setOf("exe", "psexe", "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "psf", "m3u"),
+        discSideFiles = setOf("sbi"),
         biosFiles = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin"),
         controllerPort0 = CoreDescriptor.SWANSTATION_DUALSHOCK,
         players = 2,

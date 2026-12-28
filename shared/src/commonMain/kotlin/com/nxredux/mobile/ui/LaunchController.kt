@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.CompanionLookup
 import com.nxredux.mobile.library.DiscSets
 import com.nxredux.mobile.library.DiscSheet
+import com.nxredux.mobile.library.DiscSideFiles
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.MsuSets
 import com.nxredux.mobile.library.Names
@@ -171,12 +172,14 @@ internal class LaunchController(
             // A loose multi-disc set's lead takes its other discs; the game process lists them all in a playlist.
             val discs = companionsOrNull { DiscSets.discsOf(deps.source, game.folder, game.fileName, sys.tag) ?: emptyList() }
             val discSet = discs?.let { d -> companionsOrNull { DiscSets.companionsOf(deps.source, game.folder, d) } }
+            // A PS1 disc's .sbi lies beside it under the disc's name: no sheet names it, the core asks for it.
+            val side = discs?.let { d -> companionsOrNull { DiscSideFiles.companions(deps.source, game.folder, game.fileName, core, d.map { it.name }) } }
             val companions = when {
-                lookup == null || msu == null || discs == null || discSet == null -> { launchError(gone); return@launch }
+                lookup == null || msu == null || discs == null || discSet == null || side == null -> { launchError(gone); return@launch }
                 lookup is CompanionLookup.Missing -> { launchError("Missing ${lookup.name} next to ${lookup.sheet}"); return@launch }
                 msu is CompanionLookup.Missing -> { launchError("Missing ${msu.name} next to ${msu.sheet}"); return@launch }
                 discSet is CompanionLookup.Missing -> { launchError("Missing ${discSet.name} next to ${discSet.sheet}"); return@launch }
-                else -> ((lookup as CompanionLookup.Found).companions + (msu as CompanionLookup.Found).companions + (discSet as CompanionLookup.Found).companions)
+                else -> ((lookup as CompanionLookup.Found).companions + (msu as CompanionLookup.Found).companions + (discSet as CompanionLookup.Found).companions + side)
                     .distinctBy { it.fileName.lowercase() }
             }
             // An fbneo set also loads its parent and BIOS sets: the ones beside it go along, a BIOS not beside it is checked in the system dir.

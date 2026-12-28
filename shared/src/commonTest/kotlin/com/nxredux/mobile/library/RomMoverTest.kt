@@ -200,6 +200,21 @@ class RomMoverTest {
         assertEquals(setOf("G (Disc 1).cue", "G (Disc 1).bin"), listedNames(src, "H/Roms/Sony PlayStation (PS)/G/.disk").toSet())
     }
 
+    @Test fun a_disc_folder_moves_with_the_sbi_beside_a_disc_in_its_subfolder() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms", "PS"), "H/Roms" to emptyList(), "H/PS" to listOf("G"), "H/PS/G" to listOf("G.m3u", ".disk"),
+                "H/PS/G/.disk" to listOf("G (Disc 1).chd", "G (Disc 1).sbi"),
+            ),
+            texts = mapOf("H/PS/G/G.m3u" to ".disk/G (Disc 1).chd\n"),
+            bytes = mapOf("H/PS/G/.disk/G (Disc 1).chd" to ByteArray(10), "H/PS/G/.disk/G (Disc 1).sbi" to ByteArray(4)),
+        )
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
+        val mover = RomMover(src, ContentRef("H"))
+        assertEquals(MoveResult(moved = 1), mover.run(mover.planLoose(files, noIndex), { _, _ -> }) { false })
+        assertEquals(setOf("G (Disc 1).chd", "G (Disc 1).sbi"), listedNames(src, "H/Roms/Sony PlayStation (PS)/G/.disk").toSet())
+    }
+
     @Test fun a_loose_disc_set_outside_roms_gets_no_playlist_and_moves_whole() = runTest {
         val src = FakeRomsSource(
             mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")),
@@ -211,6 +226,16 @@ class RomMoverTest {
         val mover = RomMover(src, ContentRef("H"))
         val items = mover.planLoose(files, LibraryIndex(LibraryIndex.VERSION, "H", emptyList(), emptyMap(), emptyList()))
         assertEquals(listOf(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")), items.map { it.files })
+    }
+
+    @Test fun a_loose_ps1_disc_moves_with_its_sbi() = runTest {
+        val src = FakeRomsSource(
+            mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("Dino Crisis (Spain).chd", "Dino Crisis (Spain).sbi", "Crash.chd")),
+            bytes = mapOf("H/PSX/Dino Crisis (Spain).chd" to ByteArray(4), "H/PSX/Crash.chd" to ByteArray(4)),
+        )
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
+        val items = RomMover(src, ContentRef("H")).planLoose(files, noIndex)
+        assertEquals(setOf(listOf("Dino Crisis (Spain).chd", "Dino Crisis (Spain).sbi"), listOf("Crash.chd")), items.map { it.files }.toSet())
     }
 
     @Test fun a_loose_file_whose_name_is_taken_stays_with_its_folder() = runTest {

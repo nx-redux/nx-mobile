@@ -147,6 +147,29 @@ class AppStateGameLaunchTest : AppStateRig() {
         )
     }
 
+    @Test fun a_disc_launches_with_the_sbi_beside_it() = runTest {
+        val files = listOf("Dino Crisis (Spain).cue", "Dino Crisis (Spain).bin", "Dino Crisis (Spain).sbi", "Medievil (Europe).chd", "Medievil (Europe).sbi", "Crash.chd")
+        val src = psHome(files, mapOf("$psDir/Dino Crisis (Spain).cue" to "FILE \"Dino Crisis (Spain).bin\" BINARY\n"))
+        val runner = RecordingRunner()
+        val st = state(MemorySettings(ContentRef("Home")), src, runner = runner)
+        st.load()
+        val ps = assertIs<Screen.Systems>(st.screen.value).systems.single { it.tag == "PS" }
+        assertEquals(listOf("Crash.chd", "Dino Crisis (Spain).cue", "Medievil (Europe).chd"), ps.games.map { it.fileName })
+        st.openSystem(ps)
+        for (game in ps.games) st.play(game)
+        assertEquals(
+            listOf(
+                emptyList(),
+                listOf(
+                    Companion("Dino Crisis (Spain).bin", ContentRef("$psDir/Dino Crisis (Spain).bin")),
+                    Companion("Dino Crisis (Spain).sbi", ContentRef("$psDir/Dino Crisis (Spain).sbi")),
+                ),
+                listOf(Companion("Medievil (Europe).sbi", ContentRef("$psDir/Medievil (Europe).sbi"))),
+            ),
+            runner.launched.map { it.companions },
+        )
+    }
+
     @Test fun a_cue_whose_bin_is_missing_fails_the_launch_and_writes_no_recent() = runTest {
         val src = psHome(listOf("Crash.cue"), mapOf("$psDir/Crash.cue" to "FILE \"Crash.bin\" BINARY\n"))
         val runner = RecordingRunner()

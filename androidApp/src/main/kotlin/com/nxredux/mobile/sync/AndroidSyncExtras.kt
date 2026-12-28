@@ -4,6 +4,7 @@ import android.content.Context
 import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.DiscSets
 import com.nxredux.mobile.library.DiscSheet
+import com.nxredux.mobile.library.DiscSideFiles
 import com.nxredux.mobile.library.IndexedGame
 import com.nxredux.mobile.library.MsuSets
 import com.nxredux.mobile.library.RomsSource
@@ -34,9 +35,10 @@ object AndroidSyncExtras {
     }
 
     /**
-     * The names beside [g] that its core loads with it: a disc sheet's files, an MSU set's music and data, an fbneo set's
-     * parent and BIOS sets beside it, a flycast archive's parent. Mirrors the launch path (AppState). A sheet's missing file is
-     * still named (rsync skips what is not there); a folder that cannot be read leaves just [g]'s own name.
+     * The names beside [g] that its core loads with it: a disc sheet's files, a PS1 disc's `.sbi`, an MSU set's music and
+     * data, an fbneo set's parent and BIOS sets beside it, a flycast archive's parent. Mirrors the launch path (AppState).
+     * A sheet's missing file is still named (rsync skips what is not there); a folder that cannot be read leaves just
+     * [g]'s own name.
      */
     suspend fun companions(context: Context, source: RomsSource, g: IndexedGame, tag: String): List<String> {
         try {
@@ -45,6 +47,7 @@ object AndroidSyncExtras {
             names += DiscSheet.loadedNames(source, folder, g.file)   // as listed: rsync matches the case on disk
             names += MsuSets.loadedNames(source, folder, g.file, g.badge)
             names += DiscSets.loadedNames(source, folder, g.file, tag)
+            names += DiscSideFiles.loadedNames(source, folder, g.file, tag)
             val core = CoreRegistry.forTag(tag)
             if (core?.id == "fbneo" && CoreRegistry.loadsArchive(tag, g.file)) {
                 ArcadeCompanions.find(source, folder, g.file, ArcadeSetsAsset.get(context)).companions.forEach { names += it.fileName }

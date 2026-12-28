@@ -70,13 +70,13 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
                     folders[disc.lowercase()] ?: run {
                         val dir = source.child(from, disc)?.ref ?: return@run null
                         val top = source.listChildren(dir).filter { !it.isDirectory }.map { it.name }
-                        MoveItem(dir, top + DiscSheet.subfolderNames(source, dir, top), split.main, subdir = disc, fromParent = from)
+                        MoveItem(dir, top + DiscSheet.subfolderNames(source, dir, top) + DiscSideFiles.subfolderNames(source, dir, top, tag), split.main, subdir = disc, fromParent = from)
                             .also { folders[disc.lowercase()] = it; items += it }
                     } ?: continue
                 } else {
                     if ('/' in g.dir.removePrefix(prefix).trimStart('/')) continue
                     MoveItem(from, (listOf(g.file) + DiscSheet.loadedNames(source, from, g.file) + MsuSets.loadedNames(source, from, g.file, g.badge) +
-                        DiscSets.loadedNames(source, from, g.file, tag)).distinctBy { it.lowercase() }, split.main).also { items += it }
+                        DiscSets.loadedNames(source, from, g.file, tag) + DiscSideFiles.loadedNames(source, from, g.file, tag)).distinctBy { it.lowercase() }, split.main).also { items += it }
                 }
                 paths.getOrPut(item) { ArrayList() } += line(other, disc, g.file) to line(split.main, disc, g.file)
             }
