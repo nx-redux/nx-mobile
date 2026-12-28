@@ -76,7 +76,7 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
                 } else {
                     if ('/' in g.dir.removePrefix(prefix).trimStart('/')) continue
                     MoveItem(from, (listOf(g.file) + DiscSheet.loadedNames(source, from, g.file) + MsuSets.loadedNames(source, from, g.file, g.badge) +
-                        DiscSets.loadedNames(source, from, g.file, tag)).distinctBy { it.lowercase() }, split.main).also { items += it }
+                        DiscSets.loadedNames(source, from, g.file, tag) + DiscSideFiles.loadedNames(source, from, g.file, tag)).distinctBy { it.lowercase() }, split.main).also { items += it }
                 }
                 paths.getOrPut(item) { ArrayList() } += line(other, disc, g.file) to line(split.main, disc, g.file)
             }

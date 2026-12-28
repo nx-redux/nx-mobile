@@ -213,6 +213,16 @@ class RomMoverTest {
         assertEquals(listOf(listOf("FF7 (Disc 1).chd", "FF7 (Disc 2).chd")), items.map { it.files })
     }
 
+    @Test fun a_loose_ps1_disc_moves_with_its_sbi() = runTest {
+        val src = FakeRomsSource(
+            mapOf("H" to listOf("Roms", "PSX"), "H/Roms" to emptyList(), "H/PSX" to listOf("Dino Crisis (Spain).chd", "Dino Crisis (Spain).sbi", "Crash.chd")),
+            bytes = mapOf("H/PSX/Dino Crisis (Spain).chd" to ByteArray(4), "H/PSX/Crash.chd" to ByteArray(4)),
+        )
+        val files = LibraryScanner(src).scanOutsideConsoles(ContentRef("H"), emptyMap())
+        val items = RomMover(src, ContentRef("H")).planLoose(files, noIndex)
+        assertEquals(setOf(listOf("Dino Crisis (Spain).chd", "Dino Crisis (Spain).sbi"), listOf("Crash.chd")), items.map { it.files }.toSet())
+    }
+
     @Test fun a_loose_file_whose_name_is_taken_stays_with_its_folder() = runTest {
         val src = FakeRomsSource(
             mapOf("H" to listOf("Roms", "Stuff"), "H/Roms" to listOf("Game Boy Advance (GBA)"), "H/Roms/Game Boy Advance (GBA)" to listOf("K.gba"), "H/Stuff" to listOf("K.gba")),

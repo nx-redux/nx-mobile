@@ -3,6 +3,7 @@ package com.nxredux.mobile.test
 import android.content.Context
 import com.nxredux.mobile.library.CompanionLookup
 import com.nxredux.mobile.library.DiscSheet
+import com.nxredux.mobile.library.DiscSideFiles
 import com.nxredux.mobile.netplay.AndroidNetplay
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayRole
@@ -95,7 +96,7 @@ internal object NxNetplayHook {
             // A .cue/.m3u names the files beside it that the core loads too, as the launcher passes them.
             val companions = when (val found = runCatching { DiscSheet.companions(FileRomsSource({ true }, { true }), folder, rom) }
                 .getOrElse { CompanionLookup.Missing(it.message ?: "companions", rom) }) {
-                is CompanionLookup.Found -> found.companions
+                is CompanionLookup.Found -> found.companions + DiscSideFiles.companions(FileRomsSource({ true }, { true }), folder, rom, runCore)
                 is CompanionLookup.Missing -> { refuse("missing ${found.name}"); return@launch }
             }
             NxTestResults.markShowWhenLocked(app)
