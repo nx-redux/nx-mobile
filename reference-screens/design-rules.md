@@ -246,11 +246,12 @@ size, as many lines as the block keeps 36 clear of the body's edges, 3 at least 
 Carousel Home's: no header, its box the content area, the hints over the bottom row, a console list's title in its top
 row; a Backdrop's picture full-bleed at 15% opacity ([BACKDROP_OPACITY], no dim layer or shade), the same under the
 rows; over a Backdrop the rows' ground and the fades' row end are 50% black ([BACKDROP_ROW_ALPHA], [rowGroundAlpha]), not 90%, so the
-picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. Where its box has the height (a tall or large screen; [gameCaptionRowCount] keeps one row on a handheld) the
-caption takes several rows, not the Grid line's one, and the selected game's synopsis where the box keeps room for 3
-lines or more (5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): the details under the
-name, then the synopsis, then the trophies and the play time. Carousel Home's caption does the same for a game
-row, its reason first (one row: the reason alone; a reason that says the time leaves out the play time row). On two screens
+picture shows through them, easing between the two as a Backdrop page comes or goes, and they still meet with no seam. Its
+caption is three lines on every screen, the console, the name and one info row, with the selected game's synopsis where the box keeps room for 3
+lines or more (an upright phone or a large screen, never a handheld; 5 at most, where the vertical caption takes 10; 80% of the caption's width, 560 at most; [gameSynopsisLines], from the box alone so the card never moves): under
+the info row, or over it when that is the trophies or the play time. Carousel Home's info row is [homeCaptionLine]: the reason with when, never what
+the card says already (Continue: Continue playing · 3 days ago; a pinned game: its play time, else Pinned; Most played: Last played 3 days ago, else the
+trophies; New, Not started, Pick up again: the reason). On two screens
 (the skin's top screen or a second display has the game's details) a game list's or Home's Carousel shows no caption
 at all ([captionHidden]): on a narrow box (under 1.25 wide to tall: the skin's bottom screen) its art grows into the
 caption's room; on a regular one (a 4:3 bottom screen) it keeps its usual size, centred; and every Carousel runs across, a
@@ -270,7 +271,7 @@ except a small screen's centred caption, whose rows are 12 ([nxSelectionBlockFac
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
 ([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
-under a wide card it goes under the row ([leftCarouselPlace]).
+under a wide card it goes under the row ([leftCarouselPlace]); its info row is cut to what fits there: one genre, the year, the trophy count, Home's reason without its time ([leftCaptionLine]).
 
 **Grid on every page** shares Home's unit grid and frame: the name line under the top row, the grid to the content area's
 end, the hints over the bottom row. Consoles' logos and Collections' names take two-square tiles, the name line saying
@@ -426,7 +427,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   month stay Home's own cards, then the pinned tools' group (2.4), before Continue. Before the first play there is no All games card: the welcome card in
   Continue's place has the same count, and the reason line says "Pick a game".
   Under the selection the game lists' caption: the console in grey, the name (up to two lines beside a small screen's
-  card), then the reason on one line. Its box is the content area.
+  card), then one info row ([homeCaptionLine]). Its box is the content area.
 - The small-screen row is centred in its box, from under the tab words ([carouselBox]) to the bottom row: as far from
   the tab words as from the hints.
 - On a small screen the Games tab shows only the badge and the name.

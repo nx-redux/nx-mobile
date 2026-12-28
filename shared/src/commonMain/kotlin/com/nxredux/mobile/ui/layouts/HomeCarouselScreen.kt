@@ -36,7 +36,9 @@ import com.nxredux.mobile.ui.games.HomeMostPlayedCard
 import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.homeMoreLabel
+import com.nxredux.mobile.ui.games.homeCaptionLine
 import com.nxredux.mobile.ui.games.homeReason
+import com.nxredux.mobile.ui.games.homeShownGame
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
 import com.nxredux.mobile.ui.listed
@@ -60,10 +62,9 @@ internal fun GameCarouselRow(
     onOpen: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?,
     captionTitle: () -> String?,
-    captionInfo: () -> List<InfoLine>,
-    horizontalCaptionInfo: () -> List<InfoLine> = captionInfo,
+    captionInfo: () -> List<InfoLine>,   // a vertical stack's caption: every line
     captionBadge: () -> String? = NoCaptionBadge,
-    captionLine: () -> List<InfoLine> = NoCaptionInfo,
+    captionLine: () -> List<InfoLine>,   // a horizontal row's: its one line
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     modifier: Modifier = Modifier,
     layoutKey: Any? = null,
@@ -83,9 +84,9 @@ internal fun GameCarouselRow(
             itemOverride = itemOverride, rowFocused = rowFocused,
         ) else NxCarousel(
             list, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-            captionTitle = captionTitle, captionInfo = horizontalCaptionInfo, captionBadge = captionBadge,
+            captionTitle = captionTitle, captionInfo = captionLine, captionBadge = captionBadge,
             modifier = modifier, layoutKey = layoutKey, cardAspect = cardAspect,
-            captionLine = captionLine, itemOverride = itemOverride, rowFocused = rowFocused,
+            itemOverride = itemOverride, rowFocused = rowFocused,
         )
     } else {
         val list = games()
@@ -96,9 +97,9 @@ internal fun GameCarouselRow(
             onPageRows = onPageRows, itemOverride = itemOverride, rowFocused = rowFocused,
         ) else NxBackdrop(
             list, emptyList(), selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-            captionTitle = captionTitle, captionInfo = horizontalCaptionInfo, captionBadge = captionBadge,
+            captionTitle = captionTitle, captionInfo = captionLine, captionBadge = captionBadge,
             modifier = modifier, layoutKey = layoutKey, captionLayoutInfo = captionLayoutInfo,
-            captionLine = captionLine, itemOverride = itemOverride, rowFocused = rowFocused,
+            itemOverride = itemOverride, rowFocused = rowFocused,
         )
     }
 }
@@ -193,7 +194,15 @@ internal fun HomeCarouselScreen(
             }
         }
         val gameInfoLines = remember(allInfo, shown) { { shownInfo(allInfo(), shown) } }
-        val reason = remember(gameReason, onTool) { { if (onTool()) emptyList() else gameReason() } }
+        val line = remember(items, stats, shown) {
+            {
+                when (val r = items.getOrNull(focus())) {
+                    null -> emptyList()
+                    MainRow.PickAGame -> listOf(InfoLine(InfoKind.COUNT, PICK_A_GAME))
+                    else -> if (homeStripRow(r)) emptyList() else homeCaptionLine(r, homeShownGame(latestGameInfo(r), shown), stats, latestNow())
+                }
+            }
+        }
         val info = remember(gameInfoLines, onTool) { { if (onTool()) emptyList() else gameInfoLines() } }
         val tapOpens = LocalNxTapOpens.current
         val cardOpens = remember(cards, tapOpens) { { c: Int -> tapOpens(cards.rowOf(c)) } }
@@ -229,7 +238,7 @@ internal fun HomeCarouselScreen(
         val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
         val caption = remember(console, synopsis, tv, shown, gameInfoLines, homeTitle, onTool) {
             GameCaption(
-                console.takeIf { homeTitle.console }, oneRow = false,
+                console.takeIf { homeTitle.console },
                 synopsis = { if (onTool()) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
                 synopsisShown = shown.description, layoutInfo = gameInfoLines, nameShown = homeTitle.name,
             )
@@ -251,7 +260,7 @@ internal fun HomeCarouselScreen(
                 games = { remember(items, cards, art) { cards.map(items) { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) } } },
                 selection = card,
                 onSelect = selectCard, onOpen = openCard, onLongPress = pressCard,
-                captionTitle = title, captionInfo = info, captionLine = reason, captionBadge = badge,
+                captionTitle = title, captionInfo = info, captionLine = line, captionBadge = badge,
                 modifier = box, layoutKey = layoutKey, alignment = alignment,
                 cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             )

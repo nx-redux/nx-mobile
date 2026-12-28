@@ -1,10 +1,7 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.isStat
 import kotlin.math.max
 import kotlin.math.min
 
@@ -23,8 +20,11 @@ internal const val CAROUSEL_BLOCK_MARGIN = 24f
  */
 internal const val CAROUSEL_BLOCK_DROP = 7f
 
-/** The most info rows a game list caption reserves room for: the stats or the genre, the release, the play time. */
-internal const val GAME_CAPTION_MAX_ROWS = 3
+/**
+ * The info rows a box must have room for before a horizontal caption adds the synopsis to its one row: more than it
+ * draws, so a handheld's caption stays the console, the name and that row.
+ */
+internal const val CAPTION_SYNOPSIS_ROOM_ROWS = 3
 
 /**
  * Where a side card's centre sits below the selected card's centre, as a share of the selected card's height: the
@@ -133,40 +133,6 @@ internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: F
     val g = if (grow > 1f) base.scaledBy(grow) else base
     val selTop = (areaDp - g.itemH) / 2
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
-}
-
-/**
- * How many info rows a game list caption keeps on a screen ([gameCaptionRows]), from its box alone, so no game and no
- * setting changes it: the most, up to [GAME_CAPTION_MAX_ROWS], with which the usual card ([gameCarouselPlace]) still
- * leaves [CAROUSEL_BLOCK_MARGIN] over and under the centred block; else one, the page title's line.
- */
-internal fun gameCaptionRowCount(areaDp: Float, bodyW: Float, cardAspect: Float?, nameH: Float, rowH: Float): Int {
-    val usual = carouselRowPlace(areaDp, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), bodyW, cardAspect = cardAspect).g.itemH
-    for (rows in GAME_CAPTION_MAX_ROWS downTo 2) {
-        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP - 0.01f) return rows
-    }
-    return 1
-}
-
-/**
- * A game list caption's info rows, at most [max] ([gameCaptionRowCount]): its full [rows] ([stackCaptionRows]) where
- * they fit; else the release, then the genre, go first, the play time and the achievements stay, and the rows sharing a
- * kind with [line] (the page title's line, [com.nxredux.mobile.ui.gameListHeaderLine]) stay last. At one row, [line]
- * itself. Kept rows keep their order. No rows (every Info element off: [line] empty too) or no [line]: what there is.
- */
-internal fun gameCaptionRows(rows: List<List<InfoLine>>, line: List<InfoLine>, max: Int): List<List<InfoLine>> {
-    if (max <= 0) return emptyList()
-    if (line.isNotEmpty() && (max == 1 || rows.isEmpty())) return listOf(line)
-    if (rows.size <= max) return rows
-    val lineKinds = line.map { it.kind }.toSet()
-    fun rank(row: List<InfoLine>) = when {
-        row.any { it.kind in lineKinds } -> 0
-        row.any { it.isStat } -> 1
-        row.any { it.kind == InfoKind.GENRE } -> 2
-        else -> 3
-    }
-    val keep = rows.indices.sortedBy { rank(rows[it]) }.take(max).toSet()
-    return rows.filterIndexed { i, _ -> i in keep }
 }
 
 /** The most steps a Carousel lays out ([carouselReach]), whatever the width. */

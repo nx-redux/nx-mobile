@@ -191,18 +191,6 @@ private fun StackItem(
 internal val STACK_CAPTION_GAP = 3.dp
 
 /**
- * A vertical stack's caption info rows: first the trophy count with the next goal on a
- * row, or each detail on a row of its own, then the play time, last, on its own. The column beside the stack is
- * narrow, so the time and the count together would cut the count short. A game list's horizontal Carousel uses them
- * too ([carouselCaptionRows]).
- */
-internal fun stackCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
-    val (stats, other) = rest.partition { it.isStat }
-    return listOf(stats).filter { it.isNotEmpty() } + other.map { listOf(it) } + listOf(time).filter { it.isNotEmpty() }
-}
-
-/**
  * A vertical stack's caption rows in two groups: the details (genre, year, publisher), a row each, under the name; then
  * the trophy count with its next goal, and the play time last, under the synopsis ([CaptionSynopsis]).
  */
@@ -219,7 +207,7 @@ internal fun stackCaptionParts(lines: List<InfoLine>): Pair<List<List<InfoLine>>
  * stack rather than the screen edge), the block vertically centred on the selected item ([StackGeometry.centreY]). The
  * name ([title], [nxSelectionName] SemiBold, up to three balanced lines, then an ellipsis), then
  * the trophy count with "Next: <name>", then the time, a row each, at [NxTextSizes.selectionFacts] in grey
- * ([stackCaptionRows] via [CaptionInfoRows]: a
+ * ([stackCaptionParts] via [CaptionInfoRows]: a
  * row without data is left out; a next goal too long takes up to two lines, the block growing round its centre), 3 dp
  * apart. [shadow]: Backdrop's text shadow (over a picture).
  */
@@ -244,7 +232,7 @@ internal fun StackCaption(
     val infoStyle = TextStyle(fontFamily = font, fontSize = NxTextSizes.selectionFacts(), textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
     val synopsis = if (upright) LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke() else null
-    // A row each, never the horizontal caption's one row ([captionOneRow]): the column has the height. The details
+    // A row each, never the horizontal caption's one row ([RowCaption]): the column has the height. The details
     // under the name; the trophies and play time last, under the synopsis.
     val (details, played) = stackCaptionParts(info)
     val columnAlign = if (end) Alignment.End else Alignment.Start

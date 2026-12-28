@@ -158,18 +158,7 @@ class BackdropRowTest {
         assertEquals("u", backdropPictureTarget(true, "u")); assertNull(backdropPictureTarget(false, "u")); assertNull(backdropPictureTarget(true, null))
     }
 
-    // A vertical stack's narrow caption: what Game info picks first (the trophy count with the next goal, or the details
-    // a row each), the play time last on its own.
-    @Test fun a_vertical_stacks_caption_puts_the_play_time_last() {
-        val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
-        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
-        assertEquals(listOf(listOf(ach, next), listOf(time)), stackCaptionRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), stackCaptionRows(listOf(genre, release, time)))
-        assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
-        assertEquals(emptyList(), stackCaptionRows(emptyList()))
-    }
-
-    // Its two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
+    // A vertical stack's caption in two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
     @Test fun a_vertical_stacks_caption_puts_trophies_and_time_after_the_details() {
         val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
         val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
