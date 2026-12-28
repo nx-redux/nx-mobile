@@ -202,8 +202,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.GAME_LIST_BACKDROP -> quiet("The selected game's picture behind the Carousel.")
     SettingsKind.WIDGETS_PAGE -> quiet("A page for Android widgets, to the left of Home. Widgets come from the apps installed on this device.")
     SettingsKind.LOCK_WIDGETS -> quiet("Long-press and Y no longer open Edit, so widgets can't be moved, resized or removed by accident.")
-    SettingsKind.LAYOUT_OPTIONS -> SettingText(
-        "The Layout icon on menu tabs and game lists",
+    SettingsKind.LAYOUT_OPTIONS -> quiet(
         "The Layout icon opens a dropdown of every layout for the current tab or game list; picking one updates Settings → Layouts. Hidden, " +
             "change the layout here instead.",
     )
@@ -212,27 +211,27 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "Show puts the Details icon and X hint on game lists. Hide removes them; X still opens the panel and the game's " +
             "MENU menu gains a Details item. Two screens: the trophy and Achievements, for a set.",
     )
-    SettingsKind.RECENT_ICON -> SettingText("The Recent icon in the top row", "Hide removes the Recent icon from the top row. SELECT still opens Recent.")
-    SettingsKind.SEARCH_ICON -> SettingText("The Search icon in the top row", "Hide removes the Search icon from the top row. START still opens Search.")
+    SettingsKind.RECENT_ICON -> quiet("Hide removes the Recent icon from the top row. SELECT still opens Recent.")
+    SettingsKind.SEARCH_ICON -> quiet("Hide removes the Search icon from the top row. START still opens Search.")
     SettingsKind.TITLE_SHOWN -> {
-        val kept = " The rest of its line closes up."
+        val kept = " Hidden, the rest of the line closes the gap."
         when (row.title?.element) {
-            TitleElement.NAME -> SettingText("The name over the page", when (row.title.page) {
-                TitlePage.HOME -> "The selected row's name: over Grid Home and under a Carousel's card. Why it is on Home stays."
+            TitleElement.NAME -> quiet(when (row.title.page) {
+                TitlePage.HOME -> "The selected item's name, above the Grid and under a Carousel's card. The note on why it is on Home, such as Pinned or Most played, stays either way."
                 TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
                 TitlePage.CONSOLES -> "The selected console's name on the tab."
                 TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
                 TitlePage.TOOLS -> "The selected app's name on the tab."
             } + kept)
-            TitleElement.COUNT -> SettingText("Where you are in the list", when (row.title.page) {
+            TitleElement.COUNT -> quiet(when (row.title.page) {
                 TitlePage.HOME -> ""
                 TitlePage.GAMES -> "Your place and the total, such as 3 / 15, on the Games tab and every game list."
                 TitlePage.CONSOLES -> "A console's game count on the tab."
                 TitlePage.COLLECTIONS -> "A collection's game count on the tab."
                 TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
             } + kept)
-            TitleElement.CONSOLE -> SettingText("The console over the game", when (row.title.page) {
-                TitlePage.HOME -> "The selected game's console on Home, over its name under a Carousel's card and before why it is on Home over the Grid."
+            TitleElement.CONSOLE -> quiet(when (row.title.page) {
+                TitlePage.HOME -> "The selected game's console. A Carousel shows it above the game's name; the Grid shows it before the note on why the game is on Home, such as Pinned or Most played."
                 else -> "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid."
             } + kept)
             null -> SettingText("")
@@ -242,19 +241,17 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         val all = " On a tablet and on two screens everything shows."
         when (row.info?.element) {
             InfoElement.DETAILS -> SettingText("A game's genre, year and publisher", "A game's genre, year and publisher, from ScreenScraper." + all)
-            InfoElement.DESCRIPTION -> SettingText("A game's description", "The first paragraph of the selected game's description." + all)
+            InfoElement.DESCRIPTION -> quiet("The first paragraph of the selected game's description." + all)
             InfoElement.ACHIEVEMENTS -> SettingText("RetroAchievements progress and the next goal", "A game's RetroAchievements progress and its next goal, when you are signed in and the game has a set." + all)
             InfoElement.PLAY_TIME -> SettingText("Total play time and when you last played", "Total play time and when you last played. Hidden, Home's reasons leave out the time too." + all)
             null -> SettingText("")
         }
     }
-    SettingsKind.TAB_WORDS -> SettingText(
-        "The tab names in the top row",
+    SettingsKind.TAB_WORDS -> quiet(
         "Hide leaves the top row and its icons where they are and shows only the current tab's name (Tab name can " +
             "hide that too). L1 and R1 still switch tabs, and so does a sideways swipe.",
     )
-    SettingsKind.TAB_NAME -> SettingText(
-        "The page's name in the top row",
+    SettingsKind.TAB_NAME -> quiet(
         "The current tab's name while the tabs are hidden, and a console's or collection's name over its game list. " +
             "Hide leaves the top row with its icons alone.",
     )
@@ -302,10 +299,10 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
             "picks; on Auto, the one the game asks for.",
     )
     SettingsKind.BUTTON_LAYOUT_ORIENTATION -> quiet("Edit the buttons for this orientation")
-    SettingsKind.BUTTON_LAYOUT_RESET -> SettingText("Resets this console's buttons", "Put the chosen console's buttons back where the skin puts them")
+    SettingsKind.BUTTON_LAYOUT_RESET -> quiet("Put the chosen console's buttons back where the skin puts them")
     SettingsKind.SHORTCUTS -> quiet(
         "Controller buttons and touch buttons for fast forward, rewind and reset",
-        "Bind a controller button or combo to fast forward, rewind or reset, and give the on-screen pad up to two touch " +
+        "Bind a controller button or combo to fast forward, rewind or reset, and give the on-screen pad up to four touch " +
             "buttons. Every console and game uses these unless its in-game Shortcuts page overrides them. If your MENU " +
             "button does nothing, set it in Controls → System buttons.",
     )

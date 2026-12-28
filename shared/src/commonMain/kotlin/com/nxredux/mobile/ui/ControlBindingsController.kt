@@ -276,6 +276,6 @@ internal const val SYSTEM_BUTTONS_NO_CONTROLLER = "Connect a controller to set i
 /** A System buttons row waiting for its press. */
 internal const val SYSTEM_BUTTON_PROMPT = "Press a button…"
 /** Both Shortcuts pages' line in place of the bind rows while no controller is connected (the on-screen pad binds nothing). */
-internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use Touch button 1 and 2 instead."
+internal const val SHORTCUTS_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, use the touch buttons instead."
 /** Every Turbo page's line in place of its bind rows while no controller is connected; its values stay. */
 internal const val TURBO_NO_CONTROLLER = "Connect a controller to bind buttons. On the on-screen pad, give a touch button a turbo action in Shortcuts."
