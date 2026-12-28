@@ -107,11 +107,12 @@ Fixed:
 - With the home folder on an SD card and NX Redux as the phone's home app, the library was empty after a restart until
   the screen went off and on: it comes back as soon as the card is ready. Games in a ROM folder on a card do too.
 - Home's This month and Most played cards follow a change of home folder at once.
+- Games no longer all count as New on Home after the SD card was away for a while, or after a change of home folder.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
 
-## A card mounted while the menu is up (#451, fix/card-mounted-follow-up): checks owed
+## A card mounted while the menu is up (#451, #453, fix/first-seen-after-card-away): checks owed
 
 Unit-tested; the library's return after a restart was checked by #451's author on their own device.
 
@@ -119,7 +120,8 @@ Unit-tested; the library's return after a restart was checked by #451's author o
       without the screen going off (perf build: a debug one starts too slowly).
 - [ ] Home on the phone, a ROM folder on a card: Rescan with the card out, then put it in on the main menu, and again with
       a game list open.
-- [ ] After a start without the card every game counts as new on Home: the media home's scan replaces the stored index.
+- [ ] The same restart, and the card taken out and put back while the app runs: Home's New shelf and All games' newest
+      are as before. Games already dated wrongly by 0.9.0 stay in New until 30 days after that date.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 

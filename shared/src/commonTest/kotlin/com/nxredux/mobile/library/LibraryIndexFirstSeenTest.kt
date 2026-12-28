@@ -28,6 +28,17 @@ class LibraryIndexFirstSeenTest {
         val prev = index(game("a.gb", firstSeen = 100))
         assertEquals(5000, index(game("a.gb", firstSeen = 999), game("b.gb", firstSeen = 700)).withFirstSeen(prev, now = 5000).seen("b.gb"))
     }
+    // Another home's index says nothing about this home's games: as on a first scan, they are not all New at once.
+    @Test fun aGameOfAnotherHomeKeepsTheFileDate() {
+        val prev = index(game("a.gb", firstSeen = 100)).copy(home = "other")
+        assertEquals(700, index(game("b.gb", firstSeen = 700)).withFirstSeen(prev, now = 5000).seen("b.gb"))
+    }
+    @Test fun aGameOfAnExtraThatWasOfflineKeepsTheFileDate() {
+        val prev = index(game("a.gb", firstSeen = 100)).copy(offline = listOf("e1"))
+        val now = index(game("b.gb", firstSeen = 700).copy(source = "e1"), game("c.gb", firstSeen = 700)).withFirstSeen(prev, now = 5000)
+        assertEquals(700, now.seen("b.gb"))
+        assertEquals(5000, now.seen("c.gb"))                       // the home was scanned: new there
+    }
     // An index from before the field lists the game with no date: it is known, so it keeps its file date.
     @Test fun aGameInAnUndatedPreviousIndexKeepsTheFileDate() {
         val prev = index(game("b.gb"))

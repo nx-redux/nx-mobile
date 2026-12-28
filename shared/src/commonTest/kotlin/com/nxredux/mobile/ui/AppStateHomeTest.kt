@@ -8,12 +8,15 @@ import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.LibraryScanner
 import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.storage.FakeAllFilesAccess
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.HomeLocator
+import com.nxredux.mobile.storage.LibraryIndexStore
+import com.nxredux.mobile.storage.MemoryLibraryIndexStore
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
@@ -58,9 +61,9 @@ class AppStateHomeTest {
         override suspend fun listChildren(dir: ContentRef): List<Entry> { listed += dir.value; return src.listChildren(dir) }
     }
 
-    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = RecordingPicker(), allFiles: FakeAllFilesAccess? = null, gameTime: GameTimeData? = null) =
+    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = RecordingPicker(), allFiles: FakeAllFilesAccess? = null, gameTime: GameTimeData? = null, store: LibraryIndexStore = MemoryLibraryIndexStore(), now: (() -> Long)? = null) =
         AppState(
-            AppDeps(settings, source, NoopRunner, picker, gameTime = gameTime, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = allFiles, homes = homes),
+            AppDeps(settings, source, NoopRunner, picker, gameTime = gameTime, indexStore = store, now = now, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = allFiles, homes = homes),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
 
@@ -266,6 +269,56 @@ class AppStateHomeTest {
         st.onStorageMounted()
         assertIs<Screen.Systems>(st.screen.value)
         assertTrue(source.listed.any { it.startsWith(fileHome.value) })
+    }
+
+    @Test fun gamesKeepTheirFirstSeenDatesWhenTheMediaHomeStoodIn() = runTest {
+        val store = MemoryLibraryIndexStore()
+        val source = FakeRomsSource(mapOf(
+            media.value to emptyList(), fileHome.value to listOf("Roms"),
+            "${fileHome.value}/Roms" to listOf("Game Boy (GB)"), "${fileHome.value}/Roms/Game Boy (GB)" to listOf("Tetris.gb"),
+        ))
+        val access = FakeAllFilesAccess(isGranted = true)
+        var clock = 1_000L
+        state(MemorySettings(fileHome), source, Homes(fileHome, media), allFiles = access, store = store, now = { clock }).load()
+        repeat(2) {                                                // two restarts, the card mounted late in each
+            clock += 1_000L
+            val homes = Homes(media, media)
+            val st = state(MemorySettings(fileHome), source, homes, allFiles = access, store = store, now = { clock })
+            st.load()
+            st.rescan()                                            // a second scan of the media home keeps them too
+            homes.now = fileHome
+            st.onStorageMounted()
+            assertEquals(listOf<Long?>(1_000L), st.allGames().map { it.game.firstSeen })
+        }
+        assertFalse(media.value in store.text!!)                   // nothing of the media home is kept once the card is back
+    }
+
+    @Test fun anExtraSlowToListOnTheReturningCardIsKept() = runTest {
+        val roms = FileRefs.of("/storage/1234-5678/Roms")
+        var mounted = true
+        val card = object : RomsSource by Listing(media.value, fileHome.value) {
+            private val base = Listing(media.value, fileHome.value)
+            var slow = false
+            override suspend fun isOffline(tree: ContentRef) = tree == roms && !mounted
+            override suspend fun listChildren(dir: ContentRef): List<Entry> = when {
+                dir != roms -> base.listChildren(dir)
+                slow || !mounted -> throw IllegalArgumentException("Folder no longer exists")
+                else -> emptyList()
+            }
+        }
+        val extra = ExtraFolder("e1", roms)
+        val settings = MemorySettings(fileHome).apply { extraFolders = listOf(extra) }
+        val store = MemoryLibraryIndexStore()
+        val access = FakeAllFilesAccess(isGranted = true)
+        state(settings, card, Homes(fileHome, media), allFiles = access, store = store).load()
+        mounted = false
+        val homes = Homes(media, media)
+        val st = state(settings, card, homes, allFiles = access, store = store)
+        st.load()
+        mounted = true; card.slow = true; homes.now = fileHome
+        st.onStorageMounted()
+        advanceTimeBy(10 * LibraryScanner.REMOUNT_RETRY_MILLIS); runCurrent()
+        assertEquals(listOf(extra), settings.extraFolders)
     }
 
     /** An hour played this month in [fileHome]'s own database, nothing in the media home's. */
