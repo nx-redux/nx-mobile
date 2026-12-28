@@ -56,11 +56,14 @@ import com.nxredux.mobile.ui.components.rowSwipeSlope
 import com.nxredux.mobile.ui.components.rowSwipeStep
 import com.nxredux.mobile.ui.components.rowSwipeTarget
 import com.nxredux.mobile.ui.components.selectionNow
+import com.nxredux.mobile.ui.games.CaptionFittedRows
+import com.nxredux.mobile.ui.games.CaptionInfoRow
 import com.nxredux.mobile.ui.games.CaptionInfoRows
 import com.nxredux.mobile.ui.games.backdropFocusAlpha
 import com.nxredux.mobile.ui.games.captionTap
 import com.nxredux.mobile.ui.games.rememberBadgedTitle
 import com.nxredux.mobile.ui.isStat
+import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxTextSizes
@@ -204,8 +207,25 @@ internal fun stackCaptionParts(lines: List<InfoLine>, wide: Boolean): Pair<List<
     return head.filter { it.isNotEmpty() } to (listOf(stats) + listOf(time)).filter { it.isNotEmpty() }
 }
 
+/**
+ * A small screen's rows, the same two groups with a row each: the first genre and the year (a card with no game: its
+ * reason), then the play time, else why the game is there ([reason]), else the trophy count. [narrow], the column beside
+ * a wide card: the genre without the year, the play time without when.
+ */
+internal fun smallStackCaptionParts(lines: List<InfoLine>, reason: String?, narrow: Boolean): Pair<List<List<InfoLine>>, List<List<InfoLine>>> {
+    val short = leftCaptionLine(lines)
+    val facts = short.filter { it.kind == InfoKind.GENRE || it.kind == InfoKind.RELEASE }
+    val head = (if (narrow) facts.take(1) else facts).ifEmpty { short.filter { it.kind == InfoKind.COUNT } }
+    val time = short.firstOrNull { it.kind == InfoKind.TIME }
+    val last = time?.let { if (narrow) it.copy(text = it.text.substringBefore(INFO_SEPARATOR)) else it } ?: reason?.let { InfoLine(InfoKind.COUNT, it) } ?: short.firstOrNull { it.kind == InfoKind.ACHIEVEMENTS }
+    return listOf(head).filter { it.isNotEmpty() } to listOfNotNull(last?.let { listOf(it) })
+}
+
 /** The narrowest caption column, dp, that takes the genre and the release on one row ([stackCaptionParts]), and Home's console and reason. */
 private const val STACK_FACTS_ROW_MIN = 240f
+
+/** The narrowest small-screen column, dp, whose rows hold the year and when the game was played ([smallStackCaptionParts]). */
+private const val STACK_SMALL_ROW_MIN = 190f
 
 /**
  * A game-list stack's caption (Backdrop-Vertical, Carousel-Vertical): Backdrop's three lines in the column from
@@ -215,7 +235,8 @@ private const val STACK_FACTS_ROW_MIN = 240f
  * Three groups [CAPTION_SYNOPSIS_GAP] apart: what the game is (the line over the name, the name [title],
  * [nxSelectionName] SemiBold, up to three balanced lines, and its facts), its synopsis where the body has room, and the
  * play ([stackCaptionParts]: a row without data is left out; a next goal too long takes up to two lines, the block
- * growing round its centre). [shadow]: Backdrop's text shadow (over a picture).
+ * growing round its centre). A narrow column on a small screen ([smallScreen]) keeps to a line each for the console, the
+ * name, the facts and the play, with no synopsis ([smallStackCaptionParts]). [shadow]: Backdrop's text shadow (over a picture).
  */
 @Composable
 internal fun StackCaption(
@@ -237,16 +258,23 @@ internal fun StackCaption(
     )
     val infoStyle = TextStyle(fontFamily = font, fontSize = NxTextSizes.selectionFacts(), textAlign = align, shadow = textShadow)
     val width = (bodyW - g.captionRight - g.captionX).coerceAtLeast(0f)
-    val synopsis = LocalGameCaption.current?.takeIf { it.synopsisShown }?.synopsis?.invoke()
     val wide = width >= STACK_FACTS_ROW_MIN
-    val (details, played) = stackCaptionParts(info, wide)
+    val small = !wide && !upright && smallScreen()
+    val caption = LocalGameCaption.current
+    val synopsis = caption?.takeIf { it.synopsisShown && !small }?.synopsis?.invoke()
+    val reason = caption?.reason?.invoke()
+    val (details, played) = if (small) smallStackCaptionParts(info, reason, narrow = width < STACK_SMALL_ROW_MIN) else stackCaptionParts(info, wide)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
         synopsis, infoStyle.copy(color = colors.hint, lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize)),
         room = (bodyH - 2 * SYNOPSIS_EDGE).coerceAtLeast(0f).dp, maxLines = if (upright) SYNOPSIS_MAX_LINES else CAPTION_SYNOPSIS_MAX,
         modifier = Modifier.stackCaptionPlace(g).width(width.dp).captionTap(),
         tail = if (played.isEmpty()) null else { {
-            Column(horizontalAlignment = columnAlign) { CaptionInfoRows(played, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp) }
+            Column(horizontalAlignment = columnAlign) {
+                // A small screen's one row wraps: a reason ("Added 3 weeks ago") can be longer than the column.
+                if (small) CaptionFittedRows(played.map { CaptionInfoRow(it, maxLines = 2) }, infoStyle, 12.dp)
+                else CaptionInfoRows(played, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
+            }
         } },
     ) {
     Column(
@@ -254,10 +282,11 @@ internal fun StackCaption(
         horizontalAlignment = if (end) Alignment.End else Alignment.Start,
     ) {
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
-        val lines = captionLines(LocalGameCaption.current, title)   // a hidden console line or name leaves no row
+        val lines = captionLines(caption, title)   // a hidden console line or name leaves no row
         val badged = rememberBadgedTitle(title, badge, nameStyle, 3, widthPx)!!   // [title] is not null here
-        // A narrow column breaks Home's console and reason at their separator, not after it.
-        if (lines.over) LocalGameCaption.current?.over?.invoke().orEmpty().let { CaptionOverLine(if (wide) it else it.replace(INFO_SEPARATOR, "\n"), infoStyle, maxLines = 2) }
+        // Home's reason beside the console, under it in a narrow column; the console hidden, the reason alone.
+        val over = listOfNotNull(caption?.over?.invoke()?.takeIf { lines.over }, reason.takeUnless { small })
+        if (over.isNotEmpty()) CaptionOverLine(over.joinToString(if (wide) INFO_SEPARATOR else "\n"), infoStyle, maxLines = 2)
         if (lines.name) Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
         if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)

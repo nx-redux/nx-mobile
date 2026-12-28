@@ -111,15 +111,15 @@ class HomeTopBlockTest {
         assertEquals(listOf("Continue playing"), leftCaptionLine(homeCaptionLine(resume, played, stats, now)).map { it.text })
     }
 
-    // A vertical Carousel's: the reason beside the console, without a time; Most played's card and the stat cards say theirs.
-    @Test fun the_stacks_reason_joins_the_console() {
-        fun over(row: MainRow, console: String? = "GBA") = homeStackOver(row, console, stats, 0L)
-        assertEquals("GBA · Continue playing", over(MainRow.Continue(aw, ResumeInfo(1, null))))
-        assertEquals("GBA · Pick up again", over(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
-        assertEquals("GBA · Most played", over(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
-        assertEquals("Pinned", over(MainRow.Pin(aw), console = null))
-        assertEquals("GBA", over(MainRow.MostPlayedCard))
-        assertEquals(null, over(MainRow.MonthCard, console = null))
+    // A vertical Carousel's reason, without a time; Most played's card and the stat cards say theirs.
+    @Test fun the_stacks_reason_is_a_games_own() {
+        fun reason(row: MainRow) = homeStackReason(row, stats, 0L)
+        assertEquals("Continue playing", reason(MainRow.Continue(aw, ResumeInfo(1, null))))
+        assertEquals("Pick up again", reason(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
+        assertEquals("Most played", reason(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
+        assertEquals("Pinned", reason(MainRow.Pin(aw)))
+        assertEquals(null, reason(MainRow.MostPlayedCard))
+        assertEquals(null, reason(MainRow.MonthCard))
     }
 
     @Test fun the_stacks_rows_leave_the_reason_to_the_line_over_the_name() {

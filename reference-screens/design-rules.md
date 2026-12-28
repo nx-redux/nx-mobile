@@ -238,7 +238,10 @@ Carousel Home's stat cards never take the selection ring, the centre card being 
 hairline ([LocalHomeRing]). Its caption is three groups, 14 apart, not the horizontal caption's three lines: what the
 game is (the console, on Home with why the game is there: Game Boy Advance · Continue playing, [homeStackOver]; the name; genre · year · publisher on
 one row), its synopsis, then the play (the trophies with the next goal, the play time last; Home's Most played says only when,
-its card having the time). A column under 240 wide gives the console, the reason, the genre and the release a row each.
+its card having the time). A column under 240 wide gives the console, the reason, the genre and the release a row each;
+on a small screen it keeps four short rows instead, with no synopsis ([smallStackCaptionParts]): the console, the name, the first genre with
+the year, then after the gap one row, the play time, else the reason, else the trophy count (under 190 wide, beside a Landscape card, the genre without
+the year and the play time without when).
 The synopsis is its first paragraph in grey at the rows'
 size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none: a small screen) and at most 10 upright, 5 sideways
 ([CaptionSynopsis], the page's Description on). A horizontal Carousel has no overlay fades, nothing passing under the rows.

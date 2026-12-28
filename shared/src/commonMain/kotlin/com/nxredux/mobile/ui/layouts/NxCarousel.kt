@@ -338,6 +338,8 @@ class GameCaption(
     // The settings leave nothing in the caption ([com.nxredux.mobile.ui.gameCaptionEmpty]): the card centred in the
     // box as with no caption at all, at its usual size.
     val empty: Boolean = false,
+    // Home's: why the selected game is there, which a vertical stack's caption says beside the console ([StackCaption]).
+    val reason: (() -> String?)? = null,
 )
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */

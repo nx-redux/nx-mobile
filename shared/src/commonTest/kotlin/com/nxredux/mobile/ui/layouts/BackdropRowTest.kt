@@ -158,6 +158,25 @@ class BackdropRowTest {
         assertEquals("u", backdropPictureTarget(true, "u")); assertNull(backdropPictureTarget(false, "u")); assertNull(backdropPictureTarget(true, null))
     }
 
+    // A small screen's: a row each, the play time before the reason before the trophies.
+    @Test fun a_small_screens_stack_caption_keeps_a_row_each() {
+        val genre = InfoLine(InfoKind.GENRE, "Shoot'em Up, Vertical")
+        val release = InfoLine(InfoKind.RELEASE, "2017 · Enrique Ruiz")
+        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22")
+        val time = InfoLine(InfoKind.TIME, "2h 54m · 3 days ago")
+        val facts = listOf(listOf(InfoLine(InfoKind.GENRE, "Shoot'em Up"), InfoLine(InfoKind.RELEASE, "2017")))
+        assertEquals(facts to listOf(listOf(time)), smallStackCaptionParts(listOf(ach, InfoLine(InfoKind.NEXT, "Next: Ace"), genre, release, time), "Pinned", narrow = false))
+        assertEquals(facts to listOf(listOf(InfoLine(InfoKind.COUNT, "Pinned"))), smallStackCaptionParts(listOf(ach, genre, release), "Pinned", narrow = false))
+        assertEquals(facts to listOf(listOf(ach)), smallStackCaptionParts(listOf(ach, genre, release), null, narrow = false))
+        val card = InfoLine(InfoKind.COUNT, "Played on 2 of 29 days")
+        assertEquals(listOf(listOf(card)) to emptyList(), smallStackCaptionParts(listOf(card), null, narrow = true))
+        // Beside a wide card.
+        assertEquals(
+            listOf(facts[0].take(1)) to listOf(listOf(InfoLine(InfoKind.TIME, "2h 54m"))),
+            smallStackCaptionParts(listOf(genre, release, time), "Pinned", narrow = true),
+        )
+    }
+
     // A vertical stack's caption in two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
     @Test fun a_vertical_stacks_caption_puts_trophies_and_time_after_the_details() {
         val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")

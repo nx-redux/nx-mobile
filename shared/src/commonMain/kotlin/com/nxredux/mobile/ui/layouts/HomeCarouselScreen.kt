@@ -38,7 +38,7 @@ import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.homeMoreLabel
 import com.nxredux.mobile.ui.games.homeCaptionLine
 import com.nxredux.mobile.ui.games.homeStackInfo
-import com.nxredux.mobile.ui.games.homeStackOver
+import com.nxredux.mobile.ui.games.homeStackReason
 import com.nxredux.mobile.ui.games.homeShownGame
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
@@ -236,15 +236,12 @@ internal fun HomeCarouselScreen(
             }
         }
         val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-        // A vertical stack's line over the name says why the game is here too; hidden, the reason stands alone.
-        val stackOver = remember(items, console, stats, homeTitle) {
-            { items.getOrNull(focus())?.let { homeStackOver(it, if (homeTitle.console) console() else null, stats, latestNow()) } }
-        }
-        val caption = remember(console, stackOver, stack, synopsis, tv, shown, homeTitle, onTool) {
+        val reason = remember(items, stats) { { items.getOrNull(focus())?.let { homeStackReason(it, stats, latestNow()) } } }
+        val caption = remember(console, reason, synopsis, tv, shown, homeTitle, onTool) {
             GameCaption(
-                if (stack) stackOver else console.takeIf { homeTitle.console },
+                console.takeIf { homeTitle.console },
                 synopsis = { if (onTool()) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
-                synopsisShown = shown.description, nameShown = homeTitle.name,
+                synopsisShown = shown.description, nameShown = homeTitle.name, reason = reason,
             )
         }
         val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u)

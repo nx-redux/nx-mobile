@@ -179,13 +179,11 @@ internal fun homeCaptionLine(row: MainRow, info: GameInfo?, stats: HomeStats, no
 }
 
 /**
- * A vertical Carousel Home's line over the name: the [console], then why the game is here, without a time (the play
- * time's row has it). Most played's card says its reason itself; a card with no game has its own under the name.
+ * Why a game is on a vertical Carousel Home, without a time (the play time's row has it); null for Most played, whose
+ * card says it, and for a card with no game, which has its own under the name.
  */
-internal fun homeStackOver(row: MainRow, console: String?, stats: HomeStats, now: Long): String? {
-    val reason = if (row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf) homeReason(row, null, stats, now) else null
-    return listOfNotNull(console, reason).joinToString(INFO_SEPARATOR).ifEmpty { null }
-}
+internal fun homeStackReason(row: MainRow, stats: HomeStats, now: Long): String? =
+    if (row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf) homeReason(row, null, stats, now)?.ifEmpty { null } else null
 
 /**
  * A vertical Carousel Home's rows under the name: a game's [facts], or the reason of a card with no game. Most played's
