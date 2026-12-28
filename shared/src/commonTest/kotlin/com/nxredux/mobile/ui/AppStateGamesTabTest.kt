@@ -213,15 +213,14 @@ class AppStateGamesTabTest : AppStateRig() {
         assertEquals("Apex", grid.highlighted())                             // one tile
         grid.onButton(NxButton.RIGHT)
         assertEquals("Bravo", grid.highlighted())
-        grid.onButton(NxButton.RIGHT)                                        // the row's end: the next tab
-        assertEquals(MenuCategory.CONSOLES, grid.category())
-        grid.onButton(NxButton.LEFT)
-        assertEquals("Bravo", grid.highlighted())                            // back on its game
-        grid.onGridLayout(3)
+        grid.onButton(NxButton.RIGHT)                                        // the row's end: stays
+        grid.gamesTab()
+        assertEquals("Bravo", grid.highlighted())
         grid.onButton(NxButton.LEFT); grid.onButton(NxButton.LEFT)
         assertEquals("Alpha", grid.highlighted())
-        grid.onButton(NxButton.LEFT)                                         // the row's start: the tab before
-        assertEquals(MenuCategory.HOME, grid.category())
+        grid.onButton(NxButton.LEFT)                                         // the row's start: stays
+        grid.gamesTab()
+        assertEquals("Alpha", grid.highlighted())
 
         // A console's List game list still pages with LEFT / RIGHT.
         val list = state(MemorySettings(ContentRef("Home")), src = letteredGames())
@@ -232,6 +231,26 @@ class AppStateGamesTabTest : AppStateRig() {
         list.onButton(NxButton.RIGHT)
         assertEquals(2, list.selection.value.index)
         assertIs<Screen.Games>(list.screen.value)
+    }
+
+    // A Carousel goes round on a fresh press and stops at its end on a held one, in the tab and in a console's list.
+    @Test fun left_right_go_round_a_carousel_and_never_leave_the_games_tab() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL }
+        val state = letteredTab(settings)
+        val last = state.gamesTab().entries.lastIndex
+        fun goesRound() {
+            state.select(0)
+            state.onButton(NxButton.LEFT, repeat = true); assertEquals(0, state.selection.value.index)
+            state.onButton(NxButton.LEFT); assertEquals(last, state.selection.value.index)
+            state.onButton(NxButton.RIGHT, repeat = true); assertEquals(last, state.selection.value.index)
+            state.onButton(NxButton.RIGHT); assertEquals(0, state.selection.value.index)
+        }
+        goesRound()
+        state.gamesTab()
+        state.selectTab(2)
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.single())
+        assertEquals(last, assertIs<Screen.Games>(state.screen.value).entries.lastIndex)
+        goesRound()
     }
 
     @Test fun a_held_direction_or_shoulder_never_switches_tab_from_the_games_tab() = runTest {

@@ -4081,8 +4081,8 @@ class AppState(
                 if (_screen.value !is Screen.Systems || _selection.value.count > 0) { _selection.value = _selection.value.up(wrap = !repeat || !launcherList()); refreshResume() }
             }
             NxButton.DOWN -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) { _selection.value = _selection.value.down(wrap = !repeat || !launcherList()); refreshResume() }
-            // The main menu (the Games tab too): LEFT / RIGHT are L1 / R1 (a Grid or row switches only past its ends), on a
-            // fresh press only: a held key's repeats never switch tabs. Any other List or Minimal game list pages ([pageMove]).
+            // A List or Minimal main menu tab (the Games tab too), which LEFT / RIGHT do not scroll: they are L1 / R1, on a
+            // fresh press only, so a held key never runs through the tabs. Any other List or Minimal game list pages ([pageMove]).
             NxButton.LEFT, NxButton.RIGHT -> if (!listNav.rowMove(button, repeat) && !listNav.gridMove(button, repeat)) when {
                 _screen.value.isMainMenu -> if (!repeat) switchTab(if (button == NxButton.RIGHT) 1 else -1)
                 _screen.value is Screen.Games -> listNav.pageMove(button)   // a List or Minimal game list pages

@@ -11,8 +11,8 @@ import kotlin.math.min
 /**
  * The index a d-pad [button] moves to on a grid [columns] wide, row-major: left/right one tile within the row, up/down
  * one row, wrapping top <-> bottom in the same column (the last tile when that spot is empty).
- * Returns null for LEFT from a row's first column or RIGHT from its last (or the last tile): the main menu switches tab
- * there, a game list stops. [rowEnds] false (the app drawer): left/right run on along the row order instead, null
+ * Returns null for LEFT from a row's first column or RIGHT from its last (or the last tile): the lists stop
+ * there. [rowEnds] false (the app drawer): left/right run on along the row order instead, null
  * only past the first or the last tile.
  */
 internal fun gridStep(index: Int, count: Int, columns: Int, button: NxButton, rowEnds: Boolean = true): Int? {

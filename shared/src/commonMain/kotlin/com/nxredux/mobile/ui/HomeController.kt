@@ -90,7 +90,7 @@ internal interface HomeHost {
     /** The Home tab rebuilt from what it was last built from (new stats). */
     fun rebuildHomeTab()
     fun refreshResume()
-    /** The tab [step] away (past a LEFT / RIGHT edge). */
+    /** The tab [step] away. */
     fun switchTab(step: Int)
     /** Layouts → Home stats: the This month and Most played cards show. */
     fun homeCards(): Boolean = true
@@ -326,9 +326,8 @@ internal class HomeController(
     }
 
     /**
-     * The d-pad on the Home tab. The Calm grid: [homeGridStep] over its grid and tools strip; past a LEFT / RIGHT edge a
-     * fresh press switches tab (a held key's [repeat] stops there, and never wraps to or from the strip). False off Home
-     * (or with a menu open).
+     * The d-pad on the Home tab. The Calm grid: [homeGridStep] over its grid and tools strip; a held key's
+     * [repeat] never wraps. False off Home (or with a menu open).
      */
     fun homeMove(button: NxButton, repeat: Boolean): Boolean {
         val s = screen.value as? Screen.Systems ?: return false
@@ -348,7 +347,6 @@ internal class HomeController(
                 if (repeat && ((m.index in shape.strip) != (sel.index in shape.strip) || wrapped(button, sel.index, m.index))) return true
                 if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             }
-            is HomeMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeMove.Stay -> Unit
         }
         return true
@@ -405,8 +403,8 @@ internal class HomeController(
     /**
      * The d-pad on Minimal and List Home: UP / DOWN step one name. Past either end a fresh press goes to the tools strip (UP from
      * the first name, DOWN from the last), and from the strip UP returns to the last name, DOWN to the first; with no
-     * strip the names wrap. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the strip; on a name, or past the
-     * strip's ends, they switch tab on a fresh press. False for any other button.
+     * strip the names wrap. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the strip and stop at its ends;
+     * on a name, which they do not scroll, a fresh press switches tab. False for any other button.
      */
     private fun homeNamesMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         refreshStatsOnNewDay()
@@ -418,7 +416,8 @@ internal class HomeController(
         val next: Int? = when (button) {
             NxButton.LEFT, NxButton.RIGHT -> {
                 val step = if (button == NxButton.RIGHT) 1 else -1
-                if (inStrip && at + step in strip) at + step else { if (!repeat) host.switchTab(step); null }
+                if (!inStrip && !repeat) host.switchTab(step)
+                (at + step).takeIf { inStrip && it in strip }
             }
             NxButton.UP -> when {
                 inStrip -> (names - 1).takeIf { !repeat && it >= 0 }
@@ -443,7 +442,7 @@ internal class HomeController(
     /** The Carousel card the strip was entered from: UP or DOWN in the strip goes back to it, wherever a rebuild put it. */
     private var carouselBack: MainRow? = null
 
-    /** The d-pad on Carousel Home ([homeCarouselStep]): the row, then the strip under it; a held key never switches tab. */
+    /** The d-pad on Carousel Home ([homeCarouselStep]): the row, then the strip under it; a held key stops at the row's ends. */
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         _homeHeld.value = repeat
         val sel = selection.value
@@ -454,7 +453,7 @@ internal class HomeController(
         if (sel.index < cards) carouselBack = s.rows.getOrNull(sel.index)
         val vertical = host.homeVertical() && !tv
         val back = homeRowIn(carouselBack, s.rows) ?: homeInitialIndex(s.rows)
-        val m = homeCarouselStep(sel.index, cards, button, strip, back, vertical)
+        val m = homeCarouselStep(sel.index, cards, button, fresh = !repeat, strip, back, vertical)
         // A held key never crosses to or from the strip.
         if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
         when (m) {

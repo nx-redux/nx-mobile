@@ -73,11 +73,12 @@ class AppStateHiddenTabsTest : AppStateRig() {
         assertEquals(listOf(MenuCategory.TOOLS), s.tabs.map { it.category })
         assertEquals("NX Redux", mainMenuTitle(s))
         for (b in listOf(NxButton.L1, NxButton.R1)) { state.onButton(b); assertEquals(MenuCategory.TOOLS, state.category()) }
-        state.select(0); state.onButton(NxButton.LEFT)                        // past the first item: no tab to switch to
+        state.select(0); state.onButton(NxButton.LEFT)                        // past the first item: round to the last
+        val last = s.rows.lastIndex
         assertEquals(MenuCategory.TOOLS, state.category())
-        assertEquals(0, state.selection.value.index)
+        assertEquals(last, state.selection.value.index)
         state.onButton(NxButton.UP)                                           // a row's UP: stays
-        assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.TOOLS, state.category())
+        assertEquals(last, state.selection.value.index); assertEquals(MenuCategory.TOOLS, state.category())
     }
 
     @Test fun the_current_tab_hidden_lands_on_the_next_visible_tab() = runTest {
@@ -150,18 +151,16 @@ class AppStateHiddenTabsTest : AppStateRig() {
         assertEquals(MenuCategory.HOME, menu.category)
     }
 
-    @Test fun a_pushed_grid_wraps_left_and_right_at_its_ends() = runTest {
+    @Test fun a_pushed_grid_stops_left_and_right_at_its_ends() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.CONSOLES to MenuStyle.GRID) }
         val state = hiddenTabsState(MenuCategory.CONSOLES, settings = settings)
         state.openHiddenTab(MenuCategory.CONSOLES)
         state.onGridLayout(3)
         val last = state.pushedMenu().rows.lastIndex
         state.select(0); state.onButton(NxButton.LEFT)
+        assertEquals(0, state.selection.value.index)
+        state.select(last); state.onButton(NxButton.RIGHT)
         assertEquals(last, state.selection.value.index)
-        state.onButton(NxButton.RIGHT)
-        assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.LEFT, repeat = true)                          // a held key stops at the end
-        assertEquals(0, state.selection.value.index)
         assertTrue(state.pushedMenu().pushed)
     }
 

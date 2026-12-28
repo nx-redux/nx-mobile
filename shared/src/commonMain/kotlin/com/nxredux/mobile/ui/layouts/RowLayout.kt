@@ -12,14 +12,14 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Carousel / Backdrop: LEFT/RIGHT one item; null past an end (the main menu switches tab there); UP/DOWN nothing.
- * The caller keeps [index] in `0 until count`.
+ * Carousel / Backdrop: LEFT/RIGHT one item. Past an end a [fresh] press goes round to the other, a held key's repeat
+ * stays, as a stack's UP / DOWN ([stackStep]); UP/DOWN nothing. The caller keeps [index] in `0 until count`.
  */
-internal fun rowStep(index: Int, count: Int, button: NxButton): Int? {
+internal fun rowStep(index: Int, count: Int, button: NxButton, fresh: Boolean): Int {
     if (count <= 0) return index
     return when (button) {
-        NxButton.LEFT -> if (index > 0) index - 1 else null
-        NxButton.RIGHT -> if (index < count - 1) index + 1 else null
+        NxButton.LEFT -> if (index > 0) index - 1 else if (fresh) count - 1 else index
+        NxButton.RIGHT -> if (index < count - 1) index + 1 else if (fresh) 0 else index
         else -> index
     }
 }
@@ -246,6 +246,12 @@ internal const val ROW_COMPOSE_REACH = 5f
  */
 internal fun rowComposeWindow(pos: Float, count: Int, reach: Float = ROW_REACH): IntRange =
     rowWindow(pos, count, ROW_COMPOSE_REACH + (reach - ROW_REACH))
+
+/**
+ * The indices a row composes while it slides: the windows round its position ([at]) and round the selection it heads for
+ * ([target]). The ones between are left out: a list gone round from end to end would compose every game in one frame.
+ */
+internal fun rowComposeItems(at: IntRange, target: IntRange): List<Int> = (at + target).distinct().sorted()
 
 /** Steps out from which a row's items are hidden ([rowItem]), unless a Carousel reaches further ([carouselReach]). */
 internal const val ROW_REACH = 4f

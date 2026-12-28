@@ -69,7 +69,7 @@ internal fun menuTabWordCentre(): Dp = MENU_TAB_ROW_HEIGHT / 2 - TAB_WORD_LIFT
 
 /**
  * The main menu's category tabs: plain words, the current one in the accent and the rest in [NxColors.inkDim]
- * (L1/R1 and LEFT/RIGHT switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
+ * (L1/R1 switch tabs; no shoulder glyphs are drawn). Left-aligned on the gutter in either
  * orientation. Words that do not fit the row scroll, keeping the current tab in view. [focused] (the d-pad is on the
  * tab row): the current word sits on the accent pill ([TAB_PLATE_X] × [TAB_PLATE_Y] round it). [onLongPress]: a long
  * press anywhere on the row opens the hidden-tab menu. [notes]: a word's count after it ("0 of 72"), in the hint grey
