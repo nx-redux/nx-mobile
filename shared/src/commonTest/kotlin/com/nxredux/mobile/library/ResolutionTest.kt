@@ -76,8 +76,9 @@ class ResolutionTest {
         for ((file, tag) in expected) assertEquals(tag, Resolution.resolve(file, null, listOf("ROMs"), null, first), file)
         assertEquals("MD", Resolution.resolve("x.md", null, listOf("ROMs"), null) { if (it.id == "md") "MD" else it.defaultTag })
     }
-    @Test fun a_pbp_is_psp_unless_a_playstation_folder_holds_it() {
-        assertEquals("PSP", Resolution.resolve("EBOOT.PBP", null, listOf("ROMs"), null, first))
+    @Test fun a_pbp_goes_by_its_folder_else_by_its_header() {
+        assertNull(Resolution.resolve("EBOOT.PBP", null, listOf("ROMs"), null, first))   // PS1 or PSP: the disc probe reads it
+        assertEquals("PSP", Resolution.resolve("Lumines.zip", null, listOf("ROMs"), "EBOOT.PBP", first))   // a zip is not probed
         assertEquals("PSP", Resolution.resolve("Tekken 3.pbp", null, listOf("Sony Playstation Portable (PSP)"), null, first))   // the folder wins
         assertEquals("PSP", Resolution.resolve("Tekken 3.pbp", null, listOf("PSP"), null, first))
         assertEquals("PS", Resolution.resolve("Tekken 3.pbp", null, listOf("Sony PlayStation (PS)"), null, first))

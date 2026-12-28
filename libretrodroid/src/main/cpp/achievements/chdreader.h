@@ -15,9 +15,9 @@ namespace libretrodroid {
 
 /**
  * [path] is resolved through AchievementsHash::lookup; [track] is 1-based or an RC_HASH_CDTRACK_* value. nullptr when
- * the path is not a CHD, or on error.
+ * the path is not a CHD, or on error. [dvd]: a DVD CHD, which has no tracks, opens too, as one track of 2048-byte sectors.
  */
-void* chdreader_open_track(const char* path, uint32_t track);
+void* chdreader_open_track(const char* path, uint32_t track, bool dvd = false);
 
 /** [sector] is an absolute disc LBA. Returns the bytes read. */
 size_t chdreader_read_sector(void* track_handle, uint32_t sector, void* buffer, size_t requested_bytes);

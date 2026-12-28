@@ -149,7 +149,7 @@ class AppDeps(
      * [romExtensions], as the runner's unpack picks it), read without unpacking it; null when unreadable or none.
      */
     val archiveHead: suspend (ref: ContentRef, name: String, romExtensions: Set<String>, max: Int) -> ByteArray? = { _, _, _, _ -> null },
-    /** A CD CHD's sectors for the scan's disc probe (libchdr on Android); null places only GD and DVD CHDs by their metadata. */
+    /** A CD or DVD CHD's sectors for the scan's disc probe (libchdr on Android); null places GD CHDs, and takes every DVD one for PSP. */
     val chdSectors: com.nxredux.mobile.library.disc.ChdSectors? = null,
     /** The notification permission (Android 13+), asked with All files access on setup's Permissions page. */
     val notificationAccess: com.nxredux.mobile.storage.NotificationAccess? = null,

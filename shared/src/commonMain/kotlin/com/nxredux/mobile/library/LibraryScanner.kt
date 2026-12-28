@@ -99,7 +99,7 @@ class LibraryScanner(
      * caller's context (the set tables still load on `Dispatchers.Default`).
      */
     private val compute: CoroutineContext? = null,
-    /** A CD CHD's sectors for the disc probe (Android's libchdr); null places only GD and DVD CHDs. */
+    /** A CD or DVD CHD's sectors for the disc probe (Android's libchdr); null places GD CHDs, and takes every DVD one for PSP. */
     private val chdSectors: com.nxredux.mobile.library.disc.ChdSectors? = null,
     /**
      * The Change art picks: per game ([GameEntry.path]) its picked file slots, read once per [scan] and [readArt]: an

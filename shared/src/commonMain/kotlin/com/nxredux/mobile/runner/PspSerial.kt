@@ -1,6 +1,8 @@
 package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.library.Names
+import com.nxredux.mobile.library.disc.Iso9660
+import com.nxredux.mobile.library.disc.Iso9660.Extent
 import com.nxredux.mobile.storage.Bytes
 
 /**
@@ -12,8 +14,6 @@ import com.nxredux.mobile.storage.Bytes
 object PspSerial {
     private const val SECTOR = 2048L
     private const val PVD_LBA = 16L
-    /** A disc root or PSP_GAME listing past this many sectors is not a PSP disc's. */
-    private const val MAX_DIR_SECTORS = 64
     private val SERIAL = Regex("^([A-Z]{4})-?([0-9]{5})$")
 
     /** Extensions the platform can hand a reader for: plain and CISO-compressed images, and EBOOTs. */
@@ -34,7 +34,7 @@ object PspSerial {
     fun fromIso(read: (offset: Long, length: Int) -> ByteArray?): String? {
         val pvd = read(PVD_LBA * SECTOR, SECTOR.toInt())?.takeIf { it.size >= 190 } ?: return null
         if (pvd[0].toInt() != 1 || pvd.decodeToString(1, 6) != "CD001") return null
-        val root = Extent(Bytes.le32(pvd, 156 + 2), Bytes.le32(pvd, 156 + 10))
+        val root = Iso9660.root(pvd) ?: return null
         find(read, root, "UMD_DATA.BIN")?.let { umd ->
             val text = read(umd.lba * SECTOR, minOf(umd.size, 64L).toInt())?.decodeToString() ?: return@let
             normalise(text.substringBefore('|'))?.let { return it }
@@ -55,8 +55,11 @@ object PspSerial {
         return read(start, (end - start).toInt())?.let(::fromSfo)
     }
 
-    /** DISC_ID from a PARAM.SFO (psdevwiki: a key table and a data table, entries of 16 bytes after a 20-byte header). */
-    fun fromSfo(sfo: ByteArray): String? {
+    /** DISC_ID from a PARAM.SFO. */
+    fun fromSfo(sfo: ByteArray): String? = sfoString(sfo, "DISC_ID")?.let(::normalise)
+
+    /** [name]'s text in a PARAM.SFO (psdevwiki: a key table and a data table, entries of 16 bytes after a 20-byte header). */
+    fun sfoString(sfo: ByteArray, name: String): String? {
         if (sfo.size < 20 || sfo.decodeToString(1, 4) != "PSF" || sfo[0].toInt() != 0) return null
         val keys = Bytes.le32(sfo, 8).toInt()
         val data = Bytes.le32(sfo, 12).toInt()
@@ -66,35 +69,20 @@ object PspSerial {
             if (e + 16 > sfo.size) return null
             val keyAt = keys + Bytes.le16(sfo, e)
             val key = cString(sfo, keyAt) ?: continue
-            if (key != "DISC_ID") continue
+            if (key != name) continue
             val len = Bytes.le32(sfo, e + 4).toInt()
             val at = data + Bytes.le32(sfo, e + 12).toInt()
             if (at < 0 || len <= 0 || at + len > sfo.size) return null
-            return normalise(sfo.decodeToString(at, at + len).trimEnd('\u0000'))
+            return sfo.decodeToString(at, at + len).trimEnd('\u0000')
         }
         return null
     }
 
-    private class Extent(val lba: Long, val size: Long)
-
-    /** The entry named [name] (case-insensitive, `;1` version dropped) in the directory [dir]. */
+    /** The entry named [name] in the directory [dir]. */
     private fun find(read: (Long, Int) -> ByteArray?, dir: Extent, name: String): Extent? {
-        val sectors = ((dir.size + SECTOR - 1) / SECTOR).toInt()
-        if (sectors !in 1..MAX_DIR_SECTORS) return null
-        for (s in 0 until sectors) {
-            val block = read((dir.lba + s) * SECTOR, SECTOR.toInt()) ?: return null
-            var p = 0
-            while (p < block.size) {
-                val len = block[p].toInt() and 0xFF
-                if (len == 0) break   // records never cross a sector; the rest of this one is padding
-                if (p + 33 > block.size || p + len > block.size) break
-                val nameLen = block[p + 32].toInt() and 0xFF
-                if (p + 33 + nameLen <= block.size) {
-                    val entry = block.decodeToString(p + 33, p + 33 + nameLen).substringBefore(';')
-                    if (entry.equals(name, ignoreCase = true)) return Extent(Bytes.le32(block, p + 2), Bytes.le32(block, p + 10))
-                }
-                p += len
-            }
+        for (n in dir.dirSectors) {
+            val block = read(n * SECTOR, SECTOR.toInt()) ?: return null
+            Iso9660.entryIn(block, name)?.let { return it }
         }
         return null
     }

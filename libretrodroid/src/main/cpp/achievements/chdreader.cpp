@@ -180,6 +180,20 @@ static int parse_chd_tracks(chd_file* chd, chd_track_info_t* tracks, int* num_tr
 	return track_idx > 0 ? 0 : -1;
 }
 
+/** A DVD CHD as one cooked data track from sector 0; false when [chd] is not one. */
+static bool dvd_track(chd_file* chd, chd_track_handle_t* handle) {
+	char metadata[1];
+	uint32_t size;
+	if (handle->frame_size != 2048 ||
+		chd_get_metadata(chd, DVD_METADATA_TAG, 0, metadata, sizeof(metadata), &size, NULL, NULL) != CHDERR_NONE)
+		return false;
+	handle->tracks[0] = {};
+	handle->tracks[0].type = CD_TRACK_MODE1;
+	handle->tracks[0].frames = (int)(chd_get_header(chd)->logicalbytes / 2048);
+	handle->num_tracks = 1;
+	return true;
+}
+
 static int is_data_track(int type) {
 	return type != CD_TRACK_AUDIO;
 }
@@ -308,7 +322,7 @@ static void free_handle(chd_track_handle_t* handle) {
 	free(handle);
 }
 
-void* chdreader_open_track(const char* path, uint32_t track) {
+void* chdreader_open_track(const char* path, uint32_t track, bool dvd) {
 	int fd = AchievementsHash::lookup(path);
 	if (fd < 0)
 		return NULL;
@@ -366,7 +380,7 @@ void* chdreader_open_track(const char* path, uint32_t track) {
 		return NULL;
 	}
 
-	if (parse_chd_tracks(chd, handle->tracks, &handle->num_tracks) != 0) {
+	if (parse_chd_tracks(chd, handle->tracks, &handle->num_tracks) != 0 && !(dvd && dvd_track(chd, handle))) {
 		free_handle(handle);
 		return NULL;
 	}

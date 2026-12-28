@@ -688,9 +688,10 @@ object CoreRegistry {
     val GENERIC_EXTENSIONS: Set<String> = setOf("bin", "iso", "chd", "cue", "img", "m3u", "toc", "ccd")
 
     /**
-     * Display names are the NX Redux skeleton's folder names; aliases add `scraper_systems.c`'s names. [Console.extensions]
-     * are explicit: what the console's games use, which may be a subset of its cores' (pbp stays PSP's; png, o, lmp and exe
-     * are run by their cores but only reach them by folder or sidecar).
+     * Display names are the NX Redux skeleton's folder names; aliases add `scraper_systems.c`'s names.
+     * [Console.extensions] are explicit: what the console's games use, which may be a subset of its cores' (pbp is
+     * PSP's, the disc probe finds the PS1 ones; png, o, lmp and exe are run by their cores but only reach them by
+     * folder or sidecar).
      */
     val consoles: List<Console> = listOf(
         Console("nds", "Nintendo DS", listOf("NDS"), setOf("nds", "ds", "nintendo ds"), setOf("nds"), rawSram = false),

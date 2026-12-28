@@ -178,7 +178,7 @@ std::vector<std::vector<uint8_t>> AchievementsHash::chdSectors(int fd, const std
     *ok = false;
     if (fd < 0) return out;
     currentFiles = {{"probe.chd", fd}};
-    void* track = chdreader_open_track("probe.chd", RC_HASH_CDTRACK_FIRST_DATA);
+    void* track = chdreader_open_track("probe.chd", RC_HASH_CDTRACK_FIRST_DATA, true);
     if (track) {
         *ok = true;
         uint32_t base = chdreader_first_track_sector(track);
