@@ -246,7 +246,7 @@ internal class LaunchController(
         if (sys.tag != ClassicNes.GPSP_TAG) return null
         val picked = tryOrAny({ return null }) {
             sidecars.read(game.sourceId, game.folder, game.relativeDir)[game.fileName]
-        }?.takeIf { CoreRegistry.consoleTag(it) == CoreRegistry.consoleTag(sys.tag) }   // another console's tag is ignored, as by the scan
+        }?.takeIf { CoreRegistry.consoleTag(it) == CoreRegistry.consoleTag(sys.tag) }   // another console's tag is no choice of emulator here
         // Only a ROM mGBA's core takes (a .gba): a .bin would list under GBA again on the next scan, and mGBA's unpack would refuse it.
         val mgba = CoreRegistry.forTag(ClassicNes.MGBA_TAG) ?: return null
         val tag = ClassicNes.launchTag(sys.tag, picked) {

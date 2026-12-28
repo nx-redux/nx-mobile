@@ -499,4 +499,43 @@ class ContextMenusTest {
         assertEquals(1, contextMenuStep(short, 1, NxButton.RIGHT))
         assertEquals(1, contextMenuStep(short, 1, NxButton.R1))
     }
+
+    private fun extra(tag: String, file: String): Listed = entry(tag, file = file).let { it.copy(game = it.game.copy(sourceId = "e1", relativeDir = "")) }
+
+    @Test fun a_placed_game_of_an_added_folder_can_change_console() {
+        val chd = extra("PS", "Game.chd")
+        for (src in listOf(ListSource.Console(chd.system), ListSource.Search(""), ListSource.AllGames)) assertEquals(ContextKind.CONSOLE, kinds(src, chd).last(), "$src")
+        assertTrue(ContextKind.CONSOLE !in kinds(ListSource.Console(chd.system), entry("PS", file = "Game.chd")))   // home: its folder is its console
+        val gba = extra("GBA", "Mario.gba")
+        assertTrue(ContextKind.CONSOLE !in kinds(ListSource.Console(gba.system), gba))   // nothing else runs it
+    }
+
+    @Test fun a_placed_games_console_menu_leads_with_auto_and_marks_what_is_in_effect() {
+        val auto = ContextMenus.consoleMenu("Game.chd", system("PS"), picked = false)!!
+        assertEquals("Auto", auto.labels.first())
+        assertEquals(ContextMenus.AUTO_CONSOLE, auto.values.first())
+        assertEquals(0, auto.current)
+        val picked = ContextMenus.consoleMenu("Game.chd", system("PSX"), picked = true)!!
+        assertEquals("ps", picked.values[picked.current!!])
+        assertEquals(picked.current, picked.index)
+    }
+
+    @Test fun files_two_playstations_run_offer_both() {
+        assertEquals(listOf("psp", "ps"), ContextMenus.consoleMenu("G.pbp")!!.values)
+        assertEquals(listOf("psp", "ps2"), ContextMenus.consoleMenu("G.cso")!!.values)
+        assertTrue("ps2" in ContextMenus.consoleMenu("G.bin")!!.values)
+    }
+
+    @Test fun gamecube_wii_and_ps2_files_offer_the_consoles_that_share_them() {
+        assertEquals(listOf("wii", "gc"), ContextMenus.consoleMenu("G.rvz")!!.values)
+        assertEquals(listOf("wii", "gc"), ContextMenus.consoleMenu("G.gcz")!!.values)
+        assertTrue(ContextMenus.consoleMenu("G.iso")!!.values.containsAll(listOf("ps2", "wii", "gc")))
+        assertTrue("ps2" in ContextMenus.consoleMenu("G.m3u")!!.values)
+    }
+
+    // .bin is not a Master System file, but the folder and the Emulator choice can put one there.
+    @Test fun a_placed_games_own_console_is_always_offered_so_auto_can_undo_it() {
+        val m = ContextMenus.consoleMenu("Game.bin", system("GPGX_SMS"), picked = true)!!
+        assertEquals("sms", m.values[m.current!!])
+    }
 }

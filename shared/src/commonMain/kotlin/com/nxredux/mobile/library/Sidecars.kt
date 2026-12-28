@@ -98,6 +98,18 @@ class Sidecars(private val source: RomsSource, private val store: SidecarStore, 
     }
 
     /**
+     * Takes an extra folder's [file] out of the home copy and the store, so its folder and its contents place it again. The
+     * extra's own `systems.txt` is only read: a line there still counts. False when a line could not be taken out; the
+     * store's goes last, so a copy that keeps its line never hides behind a cleared store.
+     */
+    suspend fun clear(sourceId: String, relativeDir: String, file: String): Boolean {
+        val copy = SidecarTxt.parse(textToRewrite(copyDir(sourceId, relativeDir), SidecarTxt.FILE) ?: return false)
+        if (file in copy && !writeHomeCopy(sourceId, relativeDir, SidecarTxt.FILE, SidecarTxt.render(copy - file))) return false
+        val stored = store.read(sourceId, relativeDir, SidecarTxt.FILE)?.let(SidecarTxt::parse) ?: return true
+        return file !in stored || store.write(sourceId, relativeDir, SidecarTxt.FILE, SidecarTxt.render(stored - file))
+    }
+
+    /**
      * Rename: sets [key] -> [name] in the app's `map.txt` for [lookupDir] (a home folder's own file, merged with the user's
      * other aliases; an extra's `.sources` copy). [key] is the file name, or a disc folder's name. False when neither
      * the home nor the store took it, or the `map.txt` it would replace is there but could not be read ([textToRewrite]).

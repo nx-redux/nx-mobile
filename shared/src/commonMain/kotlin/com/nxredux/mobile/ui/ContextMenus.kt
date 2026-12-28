@@ -6,6 +6,7 @@ import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.runner.SystemRows
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.ui.pad.NxButton
 
 /** How an options-menu row is grouped: a row added later takes its place by its group. */
@@ -170,6 +171,15 @@ internal fun contextMenuStep(items: List<ContextItem>, index: Int, button: NxBut
 }
 
 object ContextMenus {
+    /** [consoleMenu]'s value for no choice: the game's folder and contents place it. */
+    const val AUTO_CONSOLE = ""
+
+    /** Files a console's emulator opens that [Console.extensions] leaves to another console, which mostly has them. */
+    private val sharedExtensions = mapOf(
+        "ps" to setOf("pbp"), "ps2" to setOf("cso", "bin", "m3u"),
+        "gc" to setOf("iso", "rvz", "wia", "m3u"), "wii" to setOf("iso", "gcz", "ciso", "m3u"),
+    )
+
     private val pin = ContextItem(ContextKind.PIN, "Pin to Home")
     private val unpin = ContextItem(ContextKind.UNPIN, "Unpin from Home")
 
@@ -194,6 +204,7 @@ object ContextMenus {
     private val fromStartItem = ContextItem(ContextKind.PLAY_FROM_START, "Play from start")
     private val resumeItem = ContextItem(ContextKind.RESUME, "Resume")
     private val emulatorItem = ContextItem(ContextKind.EMULATOR, "Emulator")
+    private val consoleItem = ContextItem(ContextKind.CONSOLE, "Console")
 
     /**
      * [items] with the Details panel's row, named [label] ([panelLabel]), among the set-up rows: before the list's own
@@ -209,8 +220,9 @@ object ContextMenus {
 
     /**
      * The handheld's table. Console lists: Pin/Unpin (launchable games only), Add to collection, Hide, Rename, Game
-     * Settings (a game with a core), then Emulator (multi-emulator consoles) or Console (Unassigned: no pin, no collection,
-     * no Game Settings, since the game cannot launch). Recently Played: Remove only, after the lead items. A collection:
+     * Settings (a game with a core), then Emulator (multi-emulator consoles) and Console (a game of an extra folder that
+     * another console could run too). Unassigned: Hide, Rename and Console only, since the game cannot launch. Recently
+     * Played: Remove only, after the lead items. A collection:
      * the console items plus Remove from collection. A search list: a collection's items without Remove from collection.
      * Hidden: none (A unhides). The Android games console: Pin or Unpin, Rename, the art item, then Remove from Android
      * games ([pinned]: in the Android pins).
@@ -232,7 +244,7 @@ object ContextMenus {
         return when (source) {
         is ListSource.Console -> when {
             source.system.android -> androidItems(pinned, art)
-            source.system.unassigned -> listOf(hide, rename, ContextItem(ContextKind.CONSOLE, "Console"))
+            source.system.unassigned -> listOf(hide, rename, consoleItem)
             else -> libraryItems(lead, entry, pinned, below, art)
         }
         ListSource.Recent -> lead + ContextItem(ContextKind.REMOVE_RECENT, "Remove from recents")
@@ -262,6 +274,14 @@ object ContextMenus {
         if (hasCore(entry)) add(gameSettings)
         artItem(art)?.let(::add)
         if (hasEmulators(entry)) add(emulatorItem)
+        if (canChangeConsole(entry)) add(consoleItem)
+    }
+
+    /** An extra folder's game only: a home game's folder is its console, so its file and saves would have to move. */
+    private fun canChangeConsole(entry: Listed): Boolean {
+        if (entry.game.sourceId == GamePath.HOME || entry.system.unassigned || entry.system.android) return false
+        val own = CoreRegistry.consoleOf(entry.system.tag)?.id
+        return consoleMenu(entry.game.fileName)?.values?.any { it != own } == true
     }
 
     /** The game's own tag (a merged console or a mixed list holds several) belongs to a console with more than one emulator. */
@@ -373,9 +393,9 @@ object ContextMenus {
 
     /**
      * The consoles that can take [fileName]: a member tag's core runs its lowercase extension, and the console owns that
-     * extension (or the console owns none, as SGB). `.chd` offers PSP, PlayStation, Sega CD and TurboGrafx-16, not Sega
-     * Genesis. An archive is unpacked at launch, so every console with a core is offered. Null when none can, since
-     * assigning it would leave the file unassigned.
+     * extension (or the console owns none, as SGB) or shares it ([sharedExtensions]). An archive is unpacked at
+     * launch, so every console with a core is offered. Null when none can, since assigning it would leave the file
+     * unassigned.
      */
     fun consoleMenu(fileName: String): SubMenu? {
         val ext = fileName.substringAfterLast('.', "").lowercase()
@@ -383,11 +403,23 @@ object ContextMenus {
             CoreRegistry.consoles.filter { c -> c.tags.any { CoreRegistry.forTag(it) != null } }
         } else {
             CoreRegistry.consoles.filter { c ->
-                c.tags.any { ext in (CoreRegistry.forTag(it)?.extensions ?: emptySet()) } && (c.extensions.isEmpty() || ext in c.extensions)
+                c.tags.any { ext in (CoreRegistry.forTag(it)?.extensions ?: emptySet()) } && (c.extensions.isEmpty() || ext in c.extensions || ext in sharedExtensions[c.id].orEmpty())
             }
         }
         if (fits.isEmpty()) return null
         return SubMenu("Console", fits.map { it.displayName }, fits.map { it.id }, 0)
+    }
+
+    /**
+     * [consoleMenu] for a game placed on [system], which is offered too: Auto first, and marked unless the player chose
+     * the console ([picked]).
+     */
+    fun consoleMenu(fileName: String, system: SystemFolder, picked: Boolean): SubMenu? {
+        val fits = consoleMenu(fileName)?.values ?: return null
+        val own = CoreRegistry.consoleOf(system.tag)
+        val consoles = CoreRegistry.consoles.filter { it.id in fits || it == own }
+        val current = if (picked) consoles.indexOf(own) + 1 else 0
+        return SubMenu("Console", listOf("Auto") + consoles.map { it.displayName }, listOf(AUTO_CONSOLE) + consoles.map { it.id }, current, current)
     }
 }
 

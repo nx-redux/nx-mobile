@@ -88,6 +88,67 @@ class AppStateContextMenuTest : AppStateRig() {
         assertEquals(listOf("thing"), games.games.map { it.shownName })
     }
 
+    private fun AppState.pickConsole(value: String) {
+        val menu = assertIs<Screen.Games>(screen.value).menu!!.sub!!
+        repeat((menu.values.indexOf(value) - menu.index).mod(menu.values.size)) { onButton(NxButton.DOWN) }
+        onButton(NxButton.A)
+    }
+
+    @Test fun a_wrongly_placed_game_changes_console_and_auto_takes_it_back() = runTest {
+        val src = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to emptyList(), "sd/PlayStation" to listOf("G.chd", "H.chd")))
+        val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/PlayStation"))) }
+        val state = state(settings, src = src)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "PS" })
+        choose(state, ContextKind.CONSOLE)
+        assertEquals(0, assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.current)   // Auto
+        state.pickConsole("ps2")
+        assertEquals("G.chd\tPS2\n", src.textAt("Home/Roms/.sources/e1/systems.txt"))
+        assertTrue(src.written.none { it.startsWith("sd/") })
+        assertEquals("PS2", assertIs<Screen.Games>(state.screen.value).system.tag)
+
+        state.rescan { systems -> state.openSystem(systems.first { it.tag == "PS2" }) }   // the scan keeps it, whatever the folder says
+        assertEquals(listOf("G"), assertIs<Screen.Games>(state.screen.value).games.map { it.shownName })
+        choose(state, ContextKind.CONSOLE)
+        assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.let { assertEquals("ps2", it.values[it.current!!]) }
+        state.pickConsole(ContextMenus.AUTO_CONSOLE)
+        val games = assertIs<Screen.Games>(state.screen.value)
+        assertEquals("PS", games.system.tag)
+        assertEquals(listOf("G", "H"), games.games.map { it.shownName })
+        assertNull(games.menu)
+        assertNull(state.error.value)
+    }
+
+    @Test fun a_genesis_pick_on_its_second_emulator_survives_a_scan_of_a_game_gear_folder() = runTest {
+        val src = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to emptyList(), "sd/Game Gear" to listOf("G.bin")))
+        val settings = MemorySettings(ContentRef("Home")).apply {
+            extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/Game Gear"))); defaultTags = mapOf("md" to "GPGX")
+        }
+        val state = state(settings, src = src)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GG" })
+        choose(state, ContextKind.CONSOLE)
+        state.pickConsole("md")
+        state.rescan { systems -> state.openSystem(systems.first { it.tag == "GPGX" }) }
+        assertEquals(listOf("G"), assertIs<Screen.Games>(state.screen.value).games.map { it.shownName })
+        choose(state, ContextKind.CONSOLE)
+        assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.let { assertEquals("md", it.values[it.current!!]) }
+    }
+
+    @Test fun picking_the_console_a_game_is_on_keeps_it_there() = runTest {
+        val src = FakeRomsSource(dirs = mapOf("Home" to listOf("Roms"), "Home/Roms" to emptyList(), "sd/PlayStation" to listOf("G.chd")))
+        val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(ExtraFolder("e1", ContentRef("sd/PlayStation"))) }
+        val state = state(settings, src = src)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "PS" })
+        choose(state, ContextKind.CONSOLE)
+        state.pickConsole("ps")
+        assertEquals("G.chd\tPS\n", src.textAt("Home/Roms/.sources/e1/systems.txt"))
+        val games = assertIs<Screen.Games>(state.screen.value)
+        assertEquals("PS", games.system.tag)
+        assertNull(games.menu)
+    }
+
     @Test fun context_menu_tabs_switch_with_left_right_and_shoulders_and_submenus_stay_one_column() = runTest {
         val names = (1..9).map { "C$it" }
         val src = FakeRomsSource(
