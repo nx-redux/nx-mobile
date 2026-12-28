@@ -95,7 +95,7 @@ The rules are in three layers, each adding to the one above:
     panel's tiles, on a panel of that colour, keep #1A1A1A. A tile with no picture of its own (a logo, a tool, a stat
     card) stays on the page's black.
 - Not tiles, each keeping its own frame: a Carousel card (14 corners, a black plate, a 2 edge of the ink at 8%, no
-  ring: its place and size are the selection, [NxMenuTile]) and List Home's Pick a game card drawn like it; Carousel
+  ring: its place and size are the selection, [NxMenuTile]) and List Home's Pick a game card drawn like it (alone on the page; with a pinned tool or a shelf under it, a plain row); Carousel
   Home's stat cards (the hairline, no ring, below); a Layouts
   picture; the Game Switcher's picture; the in-game menu's save slot card; a list row's round picture; the game
   panel's shortcut buttons.
@@ -236,7 +236,7 @@ one width there; sideways a box keeps its slot (as tall as the cards, never wide
 the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot (a horizontal Wheel row's fill its slot's height).
 Carousel Home's stat cards never take the selection ring, the centre card being the selection: each keeps its grey
 hairline ([LocalHomeRing]). Its caption is three groups, 14 apart, not the horizontal caption's three lines: what the
-game is (the console, on Home with why the game is there: Game Boy Advance · Continue playing, [homeStackOver]; the name; genre · year · publisher on
+game is (the console, on Home with why the game is there: Game Boy Advance · Continue playing, [homeStackReason]; the name; genre · year · publisher on
 one row), its synopsis, then the play (the trophies with the next goal, the play time last; Home's Most played says only when,
 its card having the time). A column under 240 wide gives the console, the reason, the genre and the release a row each;
 on a small screen it keeps four short rows instead, with no synopsis ([smallStackCaptionParts]): the console, the name, the first genre with
@@ -273,7 +273,7 @@ against the right edge, at the Backdrop's 15%, shaded darker towards the bottom 
 (Home's, the tabs', the game lists'): the grid starts right under the top row ([HomeUnits.nameLine]). Otherwise the caption is three lines at most, the name the selection's name ([NxTextSizes.selectionName]: 18 sp, 16 on a small screen, under 360 dp tall, in every caption: centred, left-anchored, vertical) and the grey rows the selection's facts ([NxTextSizes.selectionFacts]: 13 sp),
 except a small screen's centred caption, whose rows are 12 ([nxSelectionBlockFacts]): the console in grey (the Games
 tab's only), the name (up to two lines beside a small screen's card), then the stats on one row, the Grid name line's
-([gameListHeaderLine]: the play time, else achievements, else genre · year · publisher). On a small screen the left-anchored row as Home's: beside a tall card the
+([gameListHeaderLine]: the play time, else genre · year · publisher, else achievements). On a small screen the left-anchored row as Home's: beside a tall card the
 caption sits over the side cards (the name on up to two lines; the side cards shrink a little for the console line),
 under a wide card it goes under the row ([leftCarouselPlace]); its info row is cut to what fits there: one genre, the year, the trophy count, Home's reason without its time ([leftCaptionLine]).
 
@@ -363,7 +363,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   the lines under a page's title are the page's, 16 sp ([NxTextSizes.pageText]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - A card's and a tile's words are text roles by what they are ([NxTextSizes], "Cards and tiles"), the same on every
-  layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game (only with Page title's Name off: the page says the name otherwise, and the card shows the time as a figure, [homeMostPlayedCardName]), a collection, the tablet
+  layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game (only with Page title's Name off or on two screens: the page says the name otherwise, and the card shows the time as a figure, [homeMostPlayedCardName]), a collection, the tablet
   dock's chips), a figure that is the point 24 ([NxTextSizes.cardFigure]: the month's time, the library's count, a
   tablet's stats); 14 and 18 on a narrow card (under 150 dp) or a landscape one, whose lines share a low box with the
   label and the day grid (the RetroAchievements profile's sums, side by side, are 18 too). One line across a whole
@@ -420,7 +420,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   tab has those), with the game's badge after the name when it has one. Continue "Continue playing", a pin
   "Pinned", Most played "Most played · 3h 32m",
   New "Added 3 days ago", Not started "Not started yet", Pick up again "Last played 3 weeks ago", the Most played
-  card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned tool".
+  card "Most played this month" (its time is on the card), This month "Played on 2 of 9 days", a pinned tool "Pinned app".
   On a small screen the line is two lines, 40 tall ([homeDetailsHeight]): the name (20) over the reason (16, no
   console), then the 4 padding; the grid starts 16 lower there (85 below the top edge).
 - Carousel Home is drawn as the game lists' Carousel (cards or cut-outs, the small-screen left-anchored row too), by

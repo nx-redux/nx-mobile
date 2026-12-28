@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.games.fitCaptionRows
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.min
@@ -202,9 +200,6 @@ class RowLayoutTest {
     // tile sits half the info lines lower than with them, centred on what is drawn. Home's captions (Continue, a pin)
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
-        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"))
-        assertEquals(2, backdropCaptionRows(info).size)
-        assertEquals(emptyList(), backdropCaptionRows(emptyList()))
         assertEquals(emptyList(), fitCaptionRows(emptyList(), emptyList(), 300f, spareLines = 3))
         val e = 0.01f
         val name = 21f; val infoLine = 18f

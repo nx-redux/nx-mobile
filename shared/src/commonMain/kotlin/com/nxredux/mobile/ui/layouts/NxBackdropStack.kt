@@ -70,7 +70,7 @@ fun NxBackdropStack(
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     // Home's: an item drawn in its own way (a stat card) in a square of the slot in place of its box art; null, the box art.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the stack holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current

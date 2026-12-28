@@ -76,7 +76,7 @@ fun NxCarousel(
     cardAspect: Float? = null,
     // Home's: an item drawn in its own way (a stat card) in its card's place; null, the tile.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the row holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     // Derived: Home's lambda reads the selection, and only the flip of the answer should recompose this.
@@ -324,8 +324,8 @@ internal fun captionOverRoom(rowH: Float): Float = if (LocalGameCaption.current?
  */
 class GameCaption(
     val over: (() -> String?)?,
-    // The selected game's synopsis: a vertical stack's caption shows it upright ([StackCaption]), a horizontal one where
-    // its box keeps room ([gameSynopsisLines]); null, none (Home's).
+    // The selected game's synopsis: a vertical stack's caption ([StackCaption]) and a horizontal one ([gameSynopsisLines])
+    // show it where they have room; null, none.
     val synopsis: (() -> String?)? = null,
     // The page's Description on: the synopsis drawn. Off, no room kept for it.
     val synopsisShown: Boolean = true,

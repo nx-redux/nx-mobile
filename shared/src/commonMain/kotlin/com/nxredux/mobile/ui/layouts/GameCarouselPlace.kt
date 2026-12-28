@@ -64,8 +64,8 @@ internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH +
 
 /**
  * A game list Carousel's row in its box: the geometry [g], the selected card's [selTop] and the caption's top
- * [captionTop], dp from the box's top, for a caption as tall as its reserve [captionH]. [perGame]: the reserve holds
- * more than one info row, which not every game fills, so the row moves with the caption drawn ([shift]).
+ * [captionTop], dp from the box's top, for a caption as tall as its reserve [captionH]. [perGame]: the caption
+ * drawn can be shorter than its reserve (the name hidden), so the row moves with it ([shift]).
  */
 internal data class GameCarouselPlace(
     val g: RowGeometry, val selTop: Float, val captionTop: Float, val captionH: Float = 0f, val perGame: Boolean = false,
@@ -225,7 +225,7 @@ internal fun carouselLeftAnchored(areaDp: Float, slack: Float = 0f): Boolean = a
 /**
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
  * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
- * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and [captionRows] info rows (0 or 1), the body
+ * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and one info row, the body
  * [bodyW] wide; [under], a wide card's: the caption from [captionTop] down, under the row at its left. The previous game
  * sits as a side card [LEFT_SIDE_GAP] left of the selected card, in the page inset and cut by the body's left edge, so
  * the row reads as balanced with the cut card on the right.
@@ -233,7 +233,7 @@ internal fun carouselLeftAnchored(areaDp: Float, slack: Float = 0f): Boolean = a
  */
 internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
-    val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float, val nameLines: Int = 1,
+    val captionLeft: Float, val captionTop: Float, val bodyW: Float, val nameLines: Int = 1,
     val under: Boolean = false,   // the caption under the row, from [captionTop] down, instead of beside the card
     val roomW: Float = selW,   // the most a cut-out ([cutOutSize]) may be wide in the selected place
 ) {
@@ -362,11 +362,11 @@ internal fun leftCarouselPlace(
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
     if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH + overH, rowH)
-    val (lines, rows) = choice
+    val lines = choice.first
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    val side = leftSidePeekScale(sideFor(need(lines, rows) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
+    val side = leftSidePeekScale(sideFor(need(lines, 1) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
-        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
+        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
 }
 
@@ -390,7 +390,7 @@ private fun leftUnderPlace(
     val selTop = top + spare
     val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
     return LeftCarouselPlace(
-        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true, roomW = cardW,
+        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, bodyW, 1, under = true, roomW = cardW,
     )
 }
 

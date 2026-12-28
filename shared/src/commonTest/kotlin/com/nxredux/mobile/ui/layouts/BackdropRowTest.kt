@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.layouts
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.InfoKind
@@ -185,26 +184,6 @@ class BackdropRowTest {
         assertEquals(listOf(listOf(genre), listOf(release)) to listOf(listOf(ach, next), listOf(time)), stackCaptionParts(listOf(ach, next, genre, release, time), wide = false))
         assertEquals(emptyList<List<InfoLine>>() to listOf(listOf(time)), stackCaptionParts(listOf(time), wide = true))
         assertEquals(listOf(listOf(genre)) to emptyList<List<InfoLine>>(), stackCaptionParts(listOf(genre), wide = true))
-    }
-
-    // The rows: the trophies with the next goal, or the genre (the release on a row of its own), as Game info picks;
-    // then the play time last.
-    @Test fun captionRowsAreWhatGameInfoPicksThenThePlayTime() {
-        val time = InfoLine(InfoKind.TIME, "1m 31s")
-        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
-        val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
-        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
-        assertEquals(listOf(listOf(ach, next), listOf(time)), backdropCaptionRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), backdropCaptionRows(listOf(genre, release, time)))
-        assertEquals(listOf(listOf(ach, next)), backdropCaptionRows(listOf(ach, next)))   // no time
-        assertEquals(listOf(listOf(next)), backdropCaptionRows(listOf(next)))             // the next goal alone
-        assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // nothing else
-        assertEquals(listOf(listOf(ach)), backdropCaptionRows(listOf(ach)))               // all unlocked: no next goal
-        assertEquals(emptyList(), backdropCaptionRows(emptyList()))
-        val count = InfoLine(InfoKind.COUNT, "12 games")
-        assertEquals(listOf(listOf(count)), backdropCaptionRows(listOf(count)))           // a console: one row
-        // Each row is one infoText: the achievements row joins with the separator, after the trophy.
-        assertEquals("[trophy]0 of 35 · Next: That Was Easy", infoAnnotatedString(listOf(ach, next)).text)
     }
 
     // The next goal is no brighter than the line it is on: no span, the whole line in the Text's own colour (the title

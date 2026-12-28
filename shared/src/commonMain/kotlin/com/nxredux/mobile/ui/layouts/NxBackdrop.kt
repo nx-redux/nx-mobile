@@ -7,7 +7,6 @@ import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
-import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
@@ -29,8 +28,6 @@ import com.nxredux.mobile.ui.games.logoAspect
 import com.nxredux.mobile.ui.games.nxLitness
 import com.nxredux.mobile.ui.games.nxSaturation
 import com.nxredux.mobile.ui.gamesLabel
-import com.nxredux.mobile.ui.isStat
-import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.pad.CAROUSEL_PAD_BRIGHTNESS
 import com.nxredux.mobile.ui.pad.CAROUSEL_PAD_DECODE_SHARE
 import com.nxredux.mobile.ui.pad.ConsolePad
@@ -446,24 +443,6 @@ internal fun cutOutExpectedAspect(game: BackdropGame, known: (String) -> Float?)
 internal fun cutOutWidths(g: RowGeometry, games: List<BackdropGame>, aspects: Map<Int, Float>, known: (String) -> Float? = { null }): FloatArray =
     FloatArray(games.size) { i -> cutOutDrawnW(g.itemW, g.itemH, aspects[i] ?: cutOutExpectedAspect(games[i], known)) }
 
-/**
- * A game caption's info rows (gameInfoLines' segments), the Backdrop's:
- * first the achievement count with the next goal, or the genre (any other segment
- * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
- * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
- * the caption wraps onto the room under it ([fitCaptionRows]).
- */
-internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
-    val (stats, other) = rest.partition { it.isStat }
-    val rows = listOf(stats).filter { it.isNotEmpty() }.toMutableList()
-    val (own, beside) = other.partition { it.ownRow }
-    if (beside.isNotEmpty()) if (rows.isEmpty()) rows += beside else rows[0] = rows[0] + beside
-    if (own.isNotEmpty()) rows += own
-    if (time.isNotEmpty()) rows += time
-    return rows
-}
-
 /** The screenshot a Backdrop game list's picture shows: the selected game's [url] while its page is [live]; none (black) on the page sliding out. */
 internal fun backdropPictureTarget(live: Boolean, url: String?): String? = if (live) url else null
 
@@ -710,7 +689,7 @@ fun NxBackdrop(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     // Home's: an item drawn in its own way (a stat card) in a square slot in place of its box art; null, the box art.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the row holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current

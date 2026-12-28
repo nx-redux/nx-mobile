@@ -125,7 +125,7 @@ internal fun HomeGridScreen(
                         MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                         MainRow.MostPlayedCard -> HomeMostPlayedCard(
-                            homeMostPlayedCardName(ctx.stats, tv, nameShown), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
+                            homeMostPlayedCardName(ctx.stats, names = u.nameLine && nameShown), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
                         )
                         else -> Unit
                     }

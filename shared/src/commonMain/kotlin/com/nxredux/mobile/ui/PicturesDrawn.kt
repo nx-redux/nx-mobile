@@ -62,7 +62,7 @@ internal fun layoutDraws(
     category: MenuCategory, style: MenuStyle, consoleArt: ConsoleArt, listArt: GameListArt, backdrop: Boolean = true,
     homeListArt: GameListArt = listArt,
 ): Set<PictureKind> = when (category) {
-    // Home's pinned tools draw their Android apps' icons in every layout; List Home its game's picture by its own List art.
+    // Home's pinned tools draw their Android apps' icons (a tablet's dock does in every layout); List Home its game's picture by its own List art.
     MenuCategory.HOME -> when (style) {
         MenuStyle.LIST -> listArtKinds(homeListArt) + PictureKind.APP_ICON
         MenuStyle.GRID -> setOf(PictureKind.TILE_ART, PictureKind.APP_ICON)

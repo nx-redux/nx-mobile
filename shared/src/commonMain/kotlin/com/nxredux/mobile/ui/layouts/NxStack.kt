@@ -235,8 +235,8 @@ private const val STACK_SMALL_ROW_MIN = 190f
  * Three groups [CAPTION_SYNOPSIS_GAP] apart: what the game is (the line over the name, the name [title],
  * [nxSelectionName] SemiBold, up to three balanced lines, and its facts), its synopsis where the body has room, and the
  * play ([stackCaptionParts]: a row without data is left out; a next goal too long takes up to two lines, the block
- * growing round its centre). A narrow column on a small screen ([smallScreen]) keeps to a line each for the console, the
- * name, the facts and the play, with no synopsis ([smallStackCaptionParts]). [shadow]: Backdrop's text shadow (over a picture).
+ * growing round its centre). A narrow column on a small screen ([smallScreen]) keeps to a row each for the console, the
+ * name (a long one takes more), the facts and the play, with no synopsis ([smallStackCaptionParts]). [shadow]: Backdrop's text shadow (over a picture).
  */
 @Composable
 internal fun StackCaption(
@@ -284,9 +284,9 @@ internal fun StackCaption(
         val widthPx = with(LocalDensity.current) { width.dp.roundToPx() }
         val lines = captionLines(caption, title)   // a hidden console line or name leaves no row
         val badged = rememberBadgedTitle(title, badge, nameStyle, 3, widthPx)!!   // [title] is not null here
-        // Home's reason beside the console, under it in a narrow column; the console hidden, the reason alone.
+        // Home's reason beside the console; in a narrow column a row of its own, so a long console never pushes it out.
         val over = listOfNotNull(caption?.over?.invoke()?.takeIf { lines.over }, reason.takeUnless { small })
-        if (over.isNotEmpty()) CaptionOverLine(over.joinToString(if (wide) INFO_SEPARATOR else "\n"), infoStyle, maxLines = 2)
+        for (line in if (wide) listOf(over.joinToString(INFO_SEPARATOR)).filter { it.isNotEmpty() } else over) CaptionOverLine(line, infoStyle, maxLines = if (wide) 2 else 1)
         if (lines.name) Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
         if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)

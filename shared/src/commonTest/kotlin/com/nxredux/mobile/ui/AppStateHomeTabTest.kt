@@ -155,8 +155,8 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun switching_home_layout_keeps_the_focused_game() = runTest {
-        // A pinned game, and a pinned tool: before the games on Grid, a row after them on List, so its
-        // index differs between the two and only finding it by row (homeFind) keeps it.
+        // A pinned game's index differs between Grid and List, so only finding it by row (homeFind) keeps it; a pinned
+        // tool's happens to match here ([a_tool_behind_more_hands_its_focus_to_it] has one that moves).
         for (focus in listOf<(MainRow) -> Boolean>({ it is MainRow.Pin }, { it is MainRow.PinnedTool })) {
             val settings = MemorySettings(ContentRef("Home"))
             val state = homeFixture(settings)
@@ -650,6 +650,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
         state.onHomeLayout(PORT); advanceUntilIdle()                     // rebuilt behind the menu: held back
         assertEquals(rows, state.screen.value.homeRows)
+        assertEquals(LAND, state.homeView.value.frame)
         state.closeContextMenu(); advanceUntilIdle()
         assertEquals(PORT, state.homeView.value.frame)
         assertTrue(state.shelfRows.isNotEmpty())

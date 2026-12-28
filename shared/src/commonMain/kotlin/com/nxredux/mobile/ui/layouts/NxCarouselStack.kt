@@ -38,7 +38,7 @@ fun NxCarouselStack(
     cardAspect: Float = 1f,   // the card's shape ([carouselCardAspect]), inside the wide card's room
     // Home's: an item drawn in its own way (a stat card) in its card's place; null, the tile.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the stack holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current

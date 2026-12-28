@@ -111,10 +111,9 @@ class HomeTopBlockTest {
         assertEquals(listOf("Continue playing"), leftCaptionLine(homeCaptionLine(resume, played, stats, now)).map { it.text })
     }
 
-    @Test fun most_playeds_card_has_the_name_only_where_the_page_hides_it() {
-        assertEquals(null, homeMostPlayedCardName(stats, tv = false, nameShown = true))
-        assertEquals(homeTopName(MainRow.MostPlayedCard, stats), homeMostPlayedCardName(stats, tv = false, nameShown = false))
-        assertEquals(null, homeMostPlayedCardName(stats, tv = true, nameShown = false))
+    @Test fun most_playeds_card_has_the_name_only_where_the_page_has_none() {
+        assertEquals(null, homeMostPlayedCardName(stats, names = true))
+        assertEquals(homeTopName(MainRow.MostPlayedCard, stats), homeMostPlayedCardName(stats, names = false))
     }
 
     // A vertical Carousel's reason, without a time; Most played's card and the stat cards say theirs.
