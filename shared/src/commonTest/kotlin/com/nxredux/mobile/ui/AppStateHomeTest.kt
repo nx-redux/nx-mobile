@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.gametime.GameTimeData
+import com.nxredux.mobile.gametime.NoGameTimeData
+import com.nxredux.mobile.gametime.WindowTotals
 import com.nxredux.mobile.library.Entry
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.LibraryScanner
@@ -55,9 +58,9 @@ class AppStateHomeTest {
         override suspend fun listChildren(dir: ContentRef): List<Entry> { listed += dir.value; return src.listChildren(dir) }
     }
 
-    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = RecordingPicker(), allFiles: FakeAllFilesAccess? = null) =
+    private fun TestScope.state(settings: MemorySettings, source: RomsSource, homes: HomeLocator?, picker: FolderPicker = RecordingPicker(), allFiles: FakeAllFilesAccess? = null, gameTime: GameTimeData? = null) =
         AppState(
-            AppDeps(settings, source, NoopRunner, picker, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = allFiles, homes = homes),
+            AppDeps(settings, source, NoopRunner, picker, gameTime = gameTime, compute = UnconfinedTestDispatcher(testScheduler), allFilesAccess = allFiles, homes = homes),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
 
@@ -263,6 +266,31 @@ class AppStateHomeTest {
         st.onStorageMounted()
         assertIs<Screen.Systems>(st.screen.value)
         assertTrue(source.listed.any { it.startsWith(fileHome.value) })
+    }
+
+    /** An hour played this month in [fileHome]'s own database, nothing in the media home's. */
+    private fun playedAtHome(homes: Homes) = object : GameTimeData by NoGameTimeData {
+        override suspend fun window(sinceMs: Long, nowMs: Long) = WindowTotals(if (homes.now == fileHome) 3_600_000L else 0L, null)
+    }
+
+    @Test fun aCardMountedAfterTheStartBringsItsPlayTimeToHomesStats() = runTest {
+        val homes = Homes(media, media)
+        val st = state(MemorySettings(fileHome), Listing(media.value, fileHome.value), homes, allFiles = FakeAllFilesAccess(isGranted = true), gameTime = playedAtHome(homes))
+        st.load()
+        assertEquals(0L, st.homeView.value.stats?.playedMs)
+        homes.now = fileHome
+        st.onStorageMounted()
+        assertEquals(3_600_000L, st.homeView.value.stats?.playedMs)
+    }
+
+    @Test fun anotherHomePickedInSettingsBringsItsPlayTimeToHomesStats() = runTest {
+        val homes = Homes(media, media)
+        val st = state(MemorySettings(), Listing(media.value, fileHome.value), homes, allFiles = FakeAllFilesAccess(isGranted = true), gameTime = playedAtHome(homes))
+        st.load()
+        assertEquals(0L, st.homeView.value.stats?.playedMs)
+        homes.now = fileHome
+        st.setHome(fileHome)
+        assertEquals(3_600_000L, st.homeView.value.stats?.playedMs)
     }
 
     @Test fun aCardMountedUnderAPageBringsTheSavedHomeBackOnTheMenu() = runTest {

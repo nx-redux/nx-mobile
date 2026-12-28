@@ -214,6 +214,38 @@ class AppStateStorageTest : AppStateRig() {
         assertEquals(2, gbaCount(st))
     }
 
+    @Test fun an_offline_extra_mounted_over_the_main_menu_rescans_at_once() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
+        val card = CardSource(source, looseMounted = false)
+        val store = MemoryLibraryIndexStore()
+        val st = state(settings, card, store = store, allFiles = FakeAllFilesAccess(isGranted = true))
+        st.load()
+        val writes = store.writes
+        st.onStorageMounted()                                                                    // another storage: nothing
+        assertEquals(writes, store.writes)
+        card.looseMounted = true
+        st.onStorageMounted()
+        assertEquals(writes + 1, store.writes)
+        assertEquals(2, gbaCount(st))
+    }
+
+    @Test fun an_offline_extra_mounted_under_a_list_rescans_once_the_list_is_left() = runTest {
+        val settings = MemorySettings(ContentRef("Home")).apply { extraFolders = listOf(loose) }
+        val card = CardSource(source, looseMounted = false)
+        val store = MemoryLibraryIndexStore()
+        val st = state(settings, card, store = store, allFiles = FakeAllFilesAccess(isGranted = true))
+        st.load()
+        val writes = store.writes
+        st.openSystem(assertIs<Screen.Systems>(st.screen.value).systems.first { it.tag == "GBA" })
+        card.looseMounted = true
+        st.onStorageMounted()
+        assertIs<Screen.Games>(st.screen.value)
+        assertEquals(writes, store.writes)
+        st.back()
+        assertEquals(writes + 1, store.writes)
+        assertEquals(2, gbaCount(st))
+    }
+
     @Test fun coming_back_to_the_app_once_the_home_is_mounted_runs_the_skipped_probe() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings)))

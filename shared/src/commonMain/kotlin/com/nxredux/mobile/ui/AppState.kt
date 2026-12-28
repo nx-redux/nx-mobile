@@ -396,6 +396,7 @@ class AppState(
             override fun homeStyle(): MenuStyle = this@AppState.homeStyle()
             override fun clockNow(): Long = this@AppState.clockNow()
             override fun raSignedIn(): Boolean = this@AppState.raSignedIn()
+            override fun libraryHome(): String? = libraryIndex.snapshot?.home
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
             // Most played: its play time; Pick up again: when it was last played.
@@ -2204,24 +2205,29 @@ class AppState(
 
     /**
      * A storage was mounted while the app runs: a home on a card that was not ready at start-up (NX Redux as the phone's
-     * home app starts before the card is mounted) is back. Waits for the main menu ([menuFree]): a load in flight ends
-     * first, as it may have read the media home, and an open page stays until it is left.
+     * home app starts before the card is mounted) is back, or an extra the last scan found offline. Waits for the main
+     * menu ([menuFree]): a load in flight ends first, as it may have read the media home, and an open page stays until it
+     * is left.
      */
     fun onStorageMounted() {
         if (deps.allFilesAccess == null) return
         mountCheck?.cancel()
         mountCheck = scope.launch {
             combine(_screen, _panelOpen) { s, _ -> s }.first { menuFree(it) }
-            recheckHome()
+            recheckHome(extras = true)
         }
     }
 
-    /** Reloads when SAF folders became paths, or when the home is no longer the one the index was built for. */
-    private fun recheckHome() {
+    /**
+     * Reloads when SAF folders became paths, or when the home is no longer the one the index was built for. [extras]: also
+     * when an offline extra is mounted again; a resume leaves those to [onForeground], which would scan them twice.
+     */
+    private fun recheckHome(extras: Boolean = false) {
         scope.launch {
             val converted = deps.allFilesAccess?.granted() == true && convertToFiles()
             val switched = libraryIndex.snapshot?.let { it.home != home()?.value } == true
-            if (!converted && !switched) return@launch
+            val extraBack = extras && libraryIndex.snapshot?.let { backOnline(it) } == true
+            if (!converted && !switched && !extraBack) return@launch
             val now = _screen.value
             if (menuFree(now)) { rememberGamesTab(); load() } else libraryDirty = true
         }
