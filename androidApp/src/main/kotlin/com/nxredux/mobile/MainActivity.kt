@@ -502,6 +502,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
         ContextCompat.registerReceiver(this, packagesChanged, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package")
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, storageMounted, IntentFilter(Intent.ACTION_MEDIA_MOUNTED).apply { addDataScheme("file") },
+            ContextCompat.RECEIVER_NOT_EXPORTED)
         readWindow()
         if (asHome) { closeOtherInstances(); hideTaskFromRecents() }
         thread(name = "nx-temp-sweep") {
@@ -1095,6 +1097,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
         if (::state.isInitialized) state.releaseUpdater()   // the updater outlives this activity; a newer instance's hook stays
         runCatching { unregisterReceiver(launchStarted) }   // never registered when finished in onCreate
         runCatching { unregisterReceiver(packagesChanged) }
+        runCatching { unregisterReceiver(storageMounted) }
         scope.cancel(); super.onDestroy()
     }
 
@@ -1111,6 +1114,13 @@ class MainActivity : ComponentActivity(), FolderPicker {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return   // an update: the app stays
             if (::state.isInitialized) state.onPackagesChanged()
+        }
+    }
+
+    /** A card mounted after the menu started: as the phone's home app NX Redux can be up before the card is. */
+    private val storageMounted = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (::state.isInitialized) state.onStorageMounted()
         }
     }
 
