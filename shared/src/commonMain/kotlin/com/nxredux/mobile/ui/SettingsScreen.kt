@@ -257,7 +257,7 @@ internal data class SettingsResetAsk(val title: String, val text: String, val co
  */
 internal fun settingsResetAsk(page: Screen.Settings, selected: Int): SettingsResetAsk? = when (page.rows.getOrNull(selected)?.kind) {
     SettingsKind.RESET_DEFAULTS -> when (page.section) {
-        SettingsSection.SHORTCUTS -> SettingsResetAsk("Clear all shortcuts?", "Every action goes back to None and both touch buttons come off the pad.", "Clear all")
+        SettingsSection.SHORTCUTS -> SettingsResetAsk("Clear all shortcuts?", "Every action goes back to None and the touch buttons come off the pad.", "Clear all")
         SettingsSection.TURBO -> SettingsResetAsk("Reset turbo?", "Every turbo shortcut goes back to None and the turbo values to their defaults.", "Reset")
         SettingsSection.SYSTEM_BUTTONS -> SettingsResetAsk("Reset this controller's buttons?", "SELECT, START and MENU go back to the controller's own buttons.", "Reset")
         SettingsSection.APPEARANCE -> SettingsResetAsk("Reset to defaults?", "${page.rows[selected].note ?: appearanceResetScope(true)} go back to their defaults.", "Reset")

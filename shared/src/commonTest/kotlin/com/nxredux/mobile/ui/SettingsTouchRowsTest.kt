@@ -109,7 +109,13 @@ class SettingsTouchRowsTest {
         val games = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Name", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.NAME)), null)
         assertTrue("selected game's name" in games.fullInfo, games.fullInfo)
         val console = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Console", "Show", title = TitleKey(TitlePage.GAMES, TitleElement.CONSOLE)), null)
-        assertEquals("The console over the game", console.info)
+        assertTrue("selected game's console" in console.fullInfo, console.fullInfo)
+        // Under the Page title heading the names say it all: no line, the text behind the icon.
+        for (page in TitlePage.entries) for (e in page.elements) {
+            val row = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, e.label, "Show", title = TitleKey(page, e)), null)
+            assertEquals("", row.info, "$page $e")
+            assertTrue(row.hasMoreInfo, "$page $e")
+        }
     }
 
     // No help, reset or onboarding text names the Extra info row: each page's Info group took its place.
@@ -121,17 +127,22 @@ class SettingsTouchRowsTest {
         assertTrue("Info groups" in ask.text, ask.text)
     }
 
-    // An Info row says what it hides, and that a tablet and two screens show everything; the Tabs row has its own line.
+    // An Info row has a line only where its name leaves something out; its full text says that a tablet and two screens
+    // show everything. The Top row switches say it all by name.
     @Test fun infoAndTabsRowsDescribeThemselves() {
         for (page in InfoPage.entries) for (e in page.elements) {
             val row = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, e.label, "Show", info = InfoKey(page, e)), null, SettingsSection.LAYOUT_HOME)
-            assertTrue(row.info.isNotEmpty(), "$page $e")
+            assertEquals(e != InfoElement.DESCRIPTION, row.info.isNotEmpty(), "$page $e")
+            assertTrue(row.hasMoreInfo, "$page $e")
             assertTrue(row.fullInfo.endsWith("On a tablet and on two screens everything shows."), "$page $e")
         }
         val time = settingsTouchRow(SettingsRow(SettingsKind.INFO_SHOWN, "Play time", "Show", info = InfoKey(InfoPage.HOME, InfoElement.PLAY_TIME)), null)
         assertTrue("Home's reasons leave out the time too" in time.fullInfo)
-        assertEquals("The tab names in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_WORDS, "Tabs", "Show"), null).info)
-        assertEquals("The page's name in the top row", settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).info)
+        for (kind in listOf(SettingsKind.TAB_WORDS, SettingsKind.TAB_NAME, SettingsKind.RECENT_ICON, SettingsKind.SEARCH_ICON, SettingsKind.LAYOUT_OPTIONS)) {
+            val row = settingsTouchRow(SettingsRow(kind, "", "Show"), null)
+            assertEquals("", row.info, "$kind")
+            assertTrue(row.hasMoreInfo, "$kind")
+        }
         assertTrue("collection's name over its game list" in settingsTouchRow(SettingsRow(SettingsKind.TAB_NAME, "Tab name", "Show"), null).fullInfo)
     }
 
