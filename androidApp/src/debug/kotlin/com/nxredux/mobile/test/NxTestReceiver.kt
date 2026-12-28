@@ -6,6 +6,7 @@ import android.content.Intent
 import com.nxredux.mobile.library.ArcadeCompanions
 import com.nxredux.mobile.library.CompanionLookup
 import com.nxredux.mobile.library.DiscSheet
+import com.nxredux.mobile.library.DiscSideFiles
 import com.nxredux.mobile.runner.ArcadeSetsAsset
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
@@ -287,8 +288,9 @@ class NxTestReceiver : BroadcastReceiver() {
                 val arcade = if (core.id == "fbneo" && CoreRegistry.loadsArchive(tag.uppercase(), file.name)) {
                     ArcadeCompanions.find(FileRomsSource({ true }, { true }), folder, file.name, ArcadeSetsAsset.get(app))
                 } else null
+                val side = DiscSideFiles.companions(FileRomsSource({ true }, { true }), folder, file.name, core)
                 val session = GameSession(tag.uppercase(), file.nameWithoutExtension, core, FileRefs.of(path), folder, file.name,
-                    resumeSlot = slot, companions = sheet + arcade?.companions.orEmpty(),
+                    resumeSlot = slot, companions = sheet + side + arcade?.companions.orEmpty(),
                     systemSets = arcade?.systemSets.orEmpty(), gamePath = gamePath)
                 NxTestResults.markShowWhenLocked(app)
                 LibretroRunner(app) { true }.apply { recordLaunches = false }.launch(session, Recent(path))

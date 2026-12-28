@@ -13,7 +13,120 @@ internal fun ps1BinBytes(): ByteArray = ByteArray(17 * 2352).also { b ->
     b[0] = 0; for (i in 1..10) b[i] = 0xFF.toByte(); b[15] = 2
 }
 
+private fun ByteArray.putLe32(at: Int, v: Int) { for (i in 0..3) this[at + i] = (v ushr (8 * i)).toByte() }
+
+/** One ISO 9660 directory record at [at]; returns its length. */
+private fun ByteArray.putRecord(at: Int, name: String, lba: Int, size: Int): Int {
+    val len = 33 + name.length + (if (name.length % 2 == 0) 1 else 0)
+    this[at] = len.toByte(); putLe32(at + 2, lba); putLe32(at + 10, size)
+    this[at + 32] = name.length.toByte()
+    name.encodeToByteArray().copyInto(this, at + 33)
+    return len
+}
+
+/** A 2048-byte-sector image: the volume at 16 ([system], [volume] sectors), its root at 18, SYSTEM.CNF ([cnf]) at 19. */
+internal fun discIso(system: String, cnf: String? = null, volume: Int = 300_000): ByteArray = ByteArray(20 * 2048).also { b ->
+    val pvd = 16 * 2048
+    b[pvd] = 1; "CD001".encodeToByteArray().copyInto(b, pvd + 1); system.padEnd(32).encodeToByteArray().copyInto(b, pvd + 8)
+    b.putLe32(pvd + 80, volume)
+    b.putRecord(pvd + 156, "\u0000", 18, 2048)
+    var at = 18 * 2048
+    at += b.putRecord(at, "\u0000", 18, 2048)
+    at += b.putRecord(at, "\u0001", 18, 2048)
+    if (cnf != null) {
+        b.putRecord(at, "SYSTEM.CNF;1", 19, cnf.length)
+        cnf.encodeToByteArray().copyInto(b, 19 * 2048)
+    }
+}
+
+/** An EBOOT: a PARAM.SFO holding [category] (null: none), then a DATA.PSAR starting [psar]. */
+internal fun pbpBytes(category: String?, psar: String): ByteArray {
+    val key = if (category != null) "CATEGORY" else "TITLE"
+    val sfo = ByteArray(20 + 16 + 12 + 4).also { s ->
+        "PSF".encodeToByteArray().copyInto(s, 1)
+        s.putLe32(8, 36); s.putLe32(12, 48); s.putLe32(16, 1)
+        s.putLe32(24, 3); s.putLe32(28, 4)
+        key.encodeToByteArray().copyInto(s, 36); (category ?: "XX").encodeToByteArray().copyInto(s, 48)
+    }
+    val out = ByteArray(0x28 + sfo.size + psar.length)
+    "PBP".encodeToByteArray().copyInto(out, 1)
+    out.putLe32(0x08, 0x28); for (at in 0x0C..0x24 step 4) out.putLe32(at, 0x28 + sfo.size)
+    sfo.copyInto(out, 0x28); psar.encodeToByteArray().copyInto(out, 0x28 + sfo.size)
+    return out
+}
+
+/** Serves [image]'s sectors as a CHD's; [asked] counts them. */
+private fun sectorsOf(image: ByteArray, asked: MutableList<Int> = ArrayList()) = ChdSectors { _, wanted ->
+    asked += wanted
+    wanted.map { n -> if ((n + 1) * 2048 <= image.size) image.copyOfRange(n * 2048, (n + 1) * 2048) else null }
+}
+
 class DiscProbeTest {
+    private suspend fun probeOne(name: String, bytes: ByteArray, chd: ChdSectors? = null): ProbeResult {
+        val src = FakeRomsSource(mapOf("d" to listOf(name)), bytes = mapOf("d/$name" to bytes))
+        val dir = src.listChildren(ContentRef("d"))
+        return DiscProbe(src, chd).probe(dir.single(), dir)
+    }
+
+    @Test fun a_pbp_is_ps1_by_its_category_or_its_disc_data() = runTest {
+        assertEquals(ProbeResult("ps", read = true), probeOne("G.pbp", pbpBytes("ME", "PSISOIMG0000")))
+        assertEquals("ps", probeOne("G.pbp", pbpBytes("ME", "")).console)
+        assertEquals("ps", probeOne("G.pbp", pbpBytes(null, "PSISOIMG0000")).console)
+        assertEquals("ps", probeOne("G.pbp", pbpBytes(null, "PSTITLEIMG000000")).console)   // several discs in one file
+    }
+
+    @Test fun any_other_pbp_is_psp() = runTest {
+        assertEquals(ProbeResult("psp", read = true), probeOne("EBOOT.PBP", pbpBytes("EG", "NPUMDIMG")))
+        assertEquals(ProbeResult("psp", read = true), probeOne("EBOOT.PBP", pbpBytes("MG", "")))   // homebrew: no DATA.PSAR
+    }
+
+    // Never left unplaced, but asked again next scan.
+    @Test fun an_unreadable_pbp_is_psp_and_not_kept() = runTest {
+        assertEquals(ProbeResult("psp", read = false), probeOne("G.pbp", ByteArray(4)))
+        val src = FakeRomsSource(mapOf("d" to listOf("G.pbp")))
+        val dir = src.listChildren(ContentRef("d"))
+        assertEquals(ProbeResult("psp", read = false), DiscProbe(src).probe(dir.single(), dir))
+    }
+
+    @Test fun a_pbp_with_a_broken_category_is_psp() = runTest {
+        val bytes = pbpBytes("ME", "NOT A PS1 DISC..").also { it.putLe32(0x28 + 24, Int.MAX_VALUE) }   // the entry's length
+        assertEquals(ProbeResult("psp", read = true), probeOne("G.pbp", bytes))
+    }
+
+    @Test fun ps1_and_ps2_discs_by_system_cnf() = runTest {
+        assertEquals("ps", probeOne("G.iso", discIso("PLAYSTATION", "BOOT = cdrom:\\SLUS_005.94;1\r\n")).console)
+        assertEquals("ps2", probeOne("G.iso", discIso("PLAYSTATION", "BOOT2 = cdrom0:\\SLUS_200.62;1\r\nVER = 1.00\r\n")).console)
+        assertEquals("ps2", probeOne("G.iso", discIso("PLAYSTATION", "VER = 1.00\r\nboot2=cdrom0:\\SLUS_200.62;1\r\n")).console)
+        assertEquals("ps", probeOne("G.iso", discIso("PLAYSTATION")).console)                   // no SYSTEM.CNF: PS1 boots PSX.EXE
+        assertEquals("ps2", probeOne("G.iso", discIso("PLAYSTATION", volume = 2_000_000)).console)   // PS1 has no DVDs
+        assertEquals("psp", probeOne("G.iso", discIso("PSP GAME")).console)
+    }
+
+    @Test fun a_cd_chd_tells_ps1_from_ps2() = runTest {
+        val cd = chdBytes("CHT2")
+        assertEquals("ps", probeOne("G.chd", cd, sectorsOf(discIso("PLAYSTATION", "BOOT = cdrom:\\SLUS_005.94;1"))).console)
+        assertEquals("ps2", probeOne("G.chd", cd, sectorsOf(discIso("PLAYSTATION", "BOOT2 = cdrom0:\\SLUS_200.62;1"))).console)
+    }
+
+    // A disc whose SYSTEM.CNF failed to read may be either: placed as before, asked again next scan.
+    @Test fun a_failed_read_of_system_cnf_is_not_kept() = runTest {
+        val image = discIso("PLAYSTATION", "BOOT2 = cdrom0:\\SLUS_200.62;1")
+        val whole = sectorsOf(image)
+        val r = probeOne("G.chd", chdBytes("CHT2")) { f, wanted -> if (19 in wanted) null else whole.read(f, wanted) }
+        assertEquals(ProbeResult("ps", read = false), r)
+        val damaged = probeOne("G.chd", chdBytes("CHT2")) { f, wanted -> if (19 in wanted) listOf(null) else whole.read(f, wanted) }
+        assertEquals(ProbeResult("ps", read = false), damaged)   // the CHD opens, that sector does not
+    }
+
+    @Test fun a_dvd_chd_tells_psp_from_ps2() = runTest {
+        val dvd = chdBytes("DVD ")
+        assertEquals(ProbeResult("ps2", read = true), probeOne("G.chd", dvd, sectorsOf(discIso("PLAYSTATION"))))
+        assertEquals(ProbeResult("psp", read = true), probeOne("G.chd", dvd, sectorsOf(discIso("PSP GAME"))))
+        assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd))              // no CHD reader
+        assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd) { _, _ -> null })   // it would not open
+        assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd) { _, _ -> listOf(null) })   // sector 16 is damaged
+    }
+
     @Test fun a_ps1_bin_and_its_cue() = runTest {
         val src = FakeRomsSource(mapOf("d" to listOf("G.bin", "G.cue")), texts = mapOf("d/G.cue" to "FILE \"G.bin\" BINARY\n TRACK 01 MODE2/2352\n  INDEX 01 00:00:00\n"), bytes = mapOf("d/G.bin" to ps1BinBytes()))
         val dir = src.listChildren(ContentRef("d"))

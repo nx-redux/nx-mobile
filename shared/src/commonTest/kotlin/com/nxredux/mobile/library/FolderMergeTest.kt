@@ -167,6 +167,27 @@ class FolderMergeTest {
         assertEquals(setOf("/Roms/Sony PlayStation (SWANSTATION)/G.cue", "/Roms/Sony PlayStation (SWANSTATION)/FF7/FF7.m3u"), moved.keys)
     }
 
+    @Test fun a_disc_folder_merges_with_the_sbi_beside_a_disc_in_its_subfolder() = runTest {
+        val src = FakeRomsSource(
+            mapOf(
+                "H" to listOf("Roms"), "H/Roms" to listOf("Sony PlayStation (PS)", "Sony PlayStation (SWANSTATION)"),
+                ps to listOf("A.chd"), swan to listOf("FF7"), "$swan/FF7" to listOf("FF7.m3u", ".disk"),
+                "$swan/FF7/.disk" to listOf("FF7 (Disc 1).chd", "FF7 (Disc 1).sbi"),
+            ),
+            texts = mapOf("$swan/FF7/FF7.m3u" to ".disk/FF7 (Disc 1).chd\n"),
+            bytes = mapOf("$swan/FF7/.disk/FF7 (Disc 1).chd" to ByteArray(4), "$swan/FF7/.disk/FF7 (Disc 1).sbi" to ByteArray(4)),
+        )
+        val index = LibraryIndex(
+            LibraryIndex.VERSION, "H", emptyList(), emptyMap(),
+            listOf(IndexedSystem("PS", "Sony PlayStation", folderName = "Sony PlayStation (PS)", games = listOf(
+                game("Roms/Sony PlayStation (PS)", "A.chd"), game("Roms/Sony PlayStation (SWANSTATION)/FF7", "FF7.m3u"),
+            ))),
+        )
+        val (result, _) = FolderMerge(src, ContentRef("H")).merge(index, splitFolders(index), LinkedHashMap(), { _, _ -> }) { false }
+        assertEquals(MoveResult(moved = 1), result)
+        assertEquals(setOf("FF7 (Disc 1).chd", "FF7 (Disc 1).sbi"), listedNames(src, "$ps/FF7/.disk").toSet())
+    }
+
     // A disc folder whose name main already has is a clash, not merged into it.
     @Test fun a_disc_folder_named_like_one_in_main_stays() = runTest {
         val src = psSource()

@@ -23,8 +23,8 @@ public:
     /** Filereader + cdreader for the hash iterator (reads the set of the hash() call in progress). */
     static const rc_hash_callbacks_t* callbacks();
     /**
-     * The first data track's [sectors] (relative to its start) of the CHD on [fd], 2048 bytes of user data each (an empty
-     * vector: unreadable). [ok] false when [fd] is not a CHD libchdr opens. The fd is closed.
+     * The first data track's (or a DVD's) [sectors] (relative to its start) of the CHD on [fd], 2048 bytes of user data
+     * each (an empty vector: unreadable). [ok] false when [fd] is not a CHD libchdr opens. The fd is closed.
      */
     static std::vector<std::vector<uint8_t>> chdSectors(int fd, const std::vector<uint32_t>& sectors, bool* ok);
     /** The fd for a path the readers ask for, or -1. */

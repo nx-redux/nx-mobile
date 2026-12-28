@@ -2,7 +2,7 @@ package com.nxredux.mobile.library.disc
 
 import com.nxredux.mobile.storage.Bytes
 
-/** What a CHD holds, by its metadata: a GD-ROM (Dreamcast), a DVD (PSP here), a CD, or something else. */
+/** What a CHD holds, by its metadata: a GD-ROM (Dreamcast), a DVD (PSP or PS2), a CD, or something else. */
 enum class ChdMedia { GD, DVD, CD, OTHER }
 
 /**

@@ -75,6 +75,9 @@ Fixed:
 - Small screens: long lists, the Kids Mode PIN and Apps pages and the save slot card fit whole; Change art keeps its Use hint.
 - Artwork and achievements progress: a long game name no longer pushes its status off the row.
 - The largest system font no longer cuts words in the Layout pop-up or a first-launch tip.
+- PS1, PS2 and PSP games in a folder that names no console are told apart by the file itself: a PS1 `.pbp` or a PS2 `.chd`
+  no longer lists as PSP, a PS2 CD no longer as PS1, and a PS2 `.iso` is no longer Unassigned. Rescan (Settings → Library)
+  after the update; a folder named after a console still decides for the games in it (#366).
 - What a game has to say as it starts (a missing Dreamcast BIOS, a damaged save) shows whole, no longer cut to two lines.
 - DS with the screens in a skin's two frames: no thin line of the other screen along the touch screen's top edge.
 - In-game menu: closing the Patches tab's Reset game question goes back to its row; Achievements' Y hint says Show all
@@ -84,6 +87,7 @@ Fixed:
 - Change art: L1 / R1 change tabs while the pictures are still loading.
 - Game Switcher with button hints hidden: no empty strip under the picture.
 - PlayStation: a cut-short or damaged save state is refused; it hung or closed the game.
+- PlayStation: a copy-protected (LibCrypt) game uses the `.sbi` file beside its disc; it said the file was missing (#439).
 - The Collections tab shows with the other tabs as the app starts.
 - The keyboard's confirm key shows its whole word on a narrow phone.
 - In-game menu under a skin: it no longer stays in the upright screen's place after a turn sideways.
@@ -161,6 +165,19 @@ old one named; one storage: the notice).
 - [ ] Docs: every page on Home's frame, two screens and a tablet; the Carousel pictures.
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
+
+## PlayStation `.sbi` beside a disc, issue #439 (fix/sbi-side-files): docs owed
+
+A launch handed the emulator only the files a `.cue` or `.m3u` names, so the `.sbi` a LibCrypt-protected PAL game needs
+was never seen and the game said "LibCrypt protected game with missing SBI detected". Now a PlayStation disc takes
+`<disc>.sbi` from beside it (each disc of a playlist or a loose set; `<disc>_<n>.sbi` for a multi-disc `.pbp`), on
+PCSX-ReARMed and SwanStation, and a move, a folder merge and Device Sync take it along. Checked on the Nova with a test
+`.sbi`: both emulators read it beside a `.cue` and a `.chd`, and PCSX-ReARMed for each disc of a playlist.
+
+- [ ] A real LibCrypt game (Dino Crisis (Spain)) with its `.sbi`: no missing-SBI notice, and the game gets past its
+      check. None at hand: the reporter of #439 can confirm.
+- [ ] Docs: PlayStation page, one line: keep the `.sbi` beside the disc under the disc's name (not read from inside a zip).
+- [ ] After the release: answer #439.
 
 ## Resume point with an older save: the game asks (fix/resume-older-save): checks and docs owed
 
@@ -707,6 +724,16 @@ Home captions and second-screen panel (#128):
 
 RetroAchievements user agent (#226, handheld #352):
 - [ ] Brick: ratools and in-game RA.
+
+PS1, PS2 and PSP told apart by the file (#366):
+- [x] Emulator (2026-12-28, made-up discs, a real PS1 `.chd`, PPSSPP's sample PSP files): PS1, PS2 and PSP `.pbp`,
+      `.chd` and `.iso` list under their console after a Rescan. On both PS1 emulators a two-disc `.pbp` changes disc from
+      the Disc row, and a save state and the resume point made on disc 2 come back on it.
+- [ ] A phone, with real games: a multi-disc PS1 `.pbp`, a PS2 DVD `.chd` and a PSP `.chd` in a folder that names no
+      console list under their console and start; the panel's Swap disc changes the `.pbp`'s disc.
+- [ ] A loose PS2 CD as a `.cue` with its `.bin` is Unassigned (it listed as PS1 before): the core takes no `.cue`, and the
+      sheet hides the `.bin`, which the core opens and which lists on its own. Decide whether such a pair lists as its `.bin`.
+- [ ] Docs: the Library page says how a game in a folder that names no console is placed.
 
 Console in a placed game's menu (added ROM folders):
 - [x] Emulator (2026-12-28): a PS1 `.pbp` listed as PSP and a PS2 `.chd` in a PlayStation folder change console, stay after a

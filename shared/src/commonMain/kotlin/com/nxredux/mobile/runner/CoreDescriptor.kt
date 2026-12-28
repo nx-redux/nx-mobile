@@ -66,6 +66,11 @@ data class CoreDescriptor(
     val libraryFileName: String,
     val extensions: Set<String>,
     val loadMode: LoadMode = LoadMode.FILE_DESCRIPTOR,
+    /**
+     * Extensions of the files the core opens itself beside a disc, under the disc's name
+     * ([com.nxredux.mobile.library.DiscSideFiles]): a launch hands them over with the disc.
+     */
+    val discSideFiles: Set<String> = emptySet(),
     val defaultOptions: Map<String, String> = emptyMap(),
     /**
      * System-directory files or folders the core reads, relative to the system dir. Their names keep BIOS files out of

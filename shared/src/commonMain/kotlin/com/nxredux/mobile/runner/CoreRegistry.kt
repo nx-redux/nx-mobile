@@ -190,6 +190,7 @@ object CoreRegistry {
     private val pcsxRearmed = CoreDescriptor(
         "pcsx_rearmed", "libpcsx_rearmed_libretro_android.so",
         setOf("bin", "cue", "img", "mdf", "pbp", "toc", "cbn", "m3u", "chd", "iso", "exe"),
+        discSideFiles = setOf("sbi"),
         // No second memory card unless picked (the core's default is a card shared by all games).
         // pcsx_rearmed_neon_enhancement_enable is the app's (3D Resolution rows, Res3dConsole.PCSX); off until the launch sends it.
         defaultOptions = mapOf(
@@ -211,6 +212,7 @@ object CoreRegistry {
     private val swanstation = CoreDescriptor(
         "swanstation", "libswanstation_libretro_android.so",
         setOf("exe", "psexe", "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "psf", "m3u"),
+        discSideFiles = setOf("sbi"),
         biosFiles = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin"),
         controllerPort0 = CoreDescriptor.SWANSTATION_DUALSHOCK,
         players = 2,
@@ -688,9 +690,10 @@ object CoreRegistry {
     val GENERIC_EXTENSIONS: Set<String> = setOf("bin", "iso", "chd", "cue", "img", "m3u", "toc", "ccd")
 
     /**
-     * Display names are the NX Redux skeleton's folder names; aliases add `scraper_systems.c`'s names. [Console.extensions]
-     * are explicit: what the console's games use, which may be a subset of its cores' (pbp stays PSP's; png, o, lmp and exe
-     * are run by their cores but only reach them by folder or sidecar).
+     * Display names are the NX Redux skeleton's folder names; aliases add `scraper_systems.c`'s names.
+     * [Console.extensions] are explicit: what the console's games use, which may be a subset of its cores' (pbp is
+     * PSP's, the disc probe finds the PS1 ones; png, o, lmp and exe are run by their cores but only reach them by
+     * folder or sidecar).
      */
     val consoles: List<Console> = listOf(
         Console("nds", "Nintendo DS", listOf("NDS"), setOf("nds", "ds", "nintendo ds"), setOf("nds"), rawSram = false),

@@ -2,7 +2,9 @@ package com.nxredux.mobile.library.disc
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DiscSignaturesTest {
     private fun sector(at: Int = 0, text: String? = null, bytes: ByteArray? = null) = ByteArray(2048).also { s ->
@@ -13,8 +15,7 @@ class DiscSignaturesTest {
         system.padEnd(32).encodeToByteArray().copyInto(s, 8)
     }
 
-    @Test fun playstation_and_psp_by_the_pvd_system_id() {
-        assertEquals(DiscKind.PS, DiscSignatures.identify(DataSectors(sector(), sector(), pvd("PLAYSTATION"))))
+    @Test fun psp_by_the_pvd_system_id() {
         assertEquals(DiscKind.PSP, DiscSignatures.identify(DataSectors(sector(), sector(), pvd("PSP GAME"))))
     }
 
@@ -45,11 +46,14 @@ class DiscSignaturesTest {
         assertNull(DiscSignatures.nintendo(ByteArray(4)))
     }
 
-    // A PS2 disc says PLAYSTATION too; its volume is past a CD's size: no disc kind.
-    @Test fun a_ps2_disc_is_not_a_playstation_one() {
-        val ps2 = pvd("PLAYSTATION").also { p -> val n = 2_000_000; for (i in 0..3) p[80 + i] = (n shr (8 * i)).toByte() }
-        assertNull(DiscSignatures.identify(DataSectors(sector(), sector(), ps2)))
-        val ps1 = pvd("PLAYSTATION").also { p -> val n = 300_000; for (i in 0..3) p[80 + i] = (n shr (8 * i)).toByte() }
-        assertEquals(DiscKind.PS, DiscSignatures.identify(DataSectors(sector(), sector(), ps1)))
+    // PLAYSTATION is both consoles' system id: SYSTEM.CNF or a DVD's size says which.
+    @Test fun a_playstation_disc_is_ps2_by_its_boot2_line_or_its_size() {
+        val cd = pvd("PLAYSTATION").also { p -> val n = 300_000; for (i in 0..3) p[80 + i] = (n shr (8 * i)).toByte() }
+        val dvd = pvd("PLAYSTATION").also { p -> val n = 2_000_000; for (i in 0..3) p[80 + i] = (n shr (8 * i)).toByte() }
+        assertTrue(DiscSignatures.isPlaystation(cd)); assertFalse(DiscSignatures.isPlaystation(pvd("PSP GAME")))
+        assertEquals(DiscKind.PS, DiscSignatures.playstation(cd, null))
+        assertEquals(DiscKind.PS, DiscSignatures.playstation(cd, "BOOT = cdrom:\\BOOT2.EXE;1".encodeToByteArray()))
+        assertEquals(DiscKind.PS2, DiscSignatures.playstation(cd, "BOOT2 = cdrom0:\\SLUS_200.62;1".encodeToByteArray()))
+        assertEquals(DiscKind.PS2, DiscSignatures.playstation(dvd, null))
     }
 }
