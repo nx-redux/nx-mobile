@@ -326,8 +326,8 @@ class AppStateHomeTabTest : AppStateRig() {
         }
     }
 
-    // UP from the first row wraps to the tools strip (a held key stays); Home's edges still switch tabs.
-    @Test fun home_up_from_the_top_reaches_the_strip_and_its_edges_still_switch_tabs() = runTest {
+    // UP from the first row wraps to the tools strip (a held key stays); a row's start stays on Home.
+    @Test fun home_up_from_the_top_reaches_the_strip_and_a_rows_start_stays() = runTest {
         val state = threeGamesTwoTools(); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         state.select(0)
@@ -337,8 +337,9 @@ class AppStateHomeTabTest : AppStateRig() {
         assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
         state.onButton(NxButton.DOWN)                        // back to the first row
         assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.LEFT)                        // past the row's start
-        assertEquals(MenuCategory.TOOLS, state.category())
+        state.onButton(NxButton.LEFT)                        // the row's start
+        assertEquals(MenuCategory.HOME, state.category())
+        assertEquals(0, state.selection.value.index)
     }
 
     // --- Home ---
@@ -923,7 +924,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals("1", state.strip.achievements)
     }
 
-    @Test fun a_held_right_on_the_last_item_of_a_pinned_row_stays_and_a_fresh_press_switches_tab() = runTest {
+    @Test fun right_on_the_last_item_of_a_pinned_row_stays_held_or_fresh() = runTest {
         val data = FakeUserData(recents = listOf(Recent(mk)), pins = listOf(Shortcut(tetris, "Tetris"), Shortcut(mario, "Mario")))
         val state = state(MemorySettings(ContentRef("Home")), data = data)
         state.load(); advanceUntilIdle()
@@ -935,19 +936,23 @@ class AppStateHomeTabTest : AppStateRig() {
         state.onButton(NxButton.RIGHT, repeat = true)                    // held: stops at the edge
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)   // still on Home
         assertEquals(last, state.selection.value.index)
-        state.onButton(NxButton.RIGHT)                                   // fresh: the next tab
-        assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
-        state.onButton(NxButton.L1)
+        state.onButton(NxButton.RIGHT)                                   // fresh: stays too
+        assertEquals(MenuCategory.HOME, state.screen.value.menuTab)
+        assertEquals(last, state.selection.value.index)
+        state.onButton(NxButton.R1); state.onButton(NxButton.L1)
         assertEquals(last, state.selection.value.index)                  // Home kept its place
     }
 
-    @Test fun a_held_left_on_continue_stays_and_a_fresh_press_wraps_to_tools() = runTest {
+    @Test fun left_on_continue_stays_held_or_fresh_and_l1_wraps_to_tools() = runTest {
         val state = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent(tetris))))
         state.load(); advanceUntilIdle()
         state.onButton(NxButton.LEFT, repeat = true)
         assertEquals(0, state.selection.value.index)
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)   // still on Home
         state.onButton(NxButton.LEFT)
+        assertEquals(0, state.selection.value.index)
+        assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
+        state.onButton(NxButton.L1)
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
     }
     private fun TestScope.threeGamesTwoTools(): AppState {

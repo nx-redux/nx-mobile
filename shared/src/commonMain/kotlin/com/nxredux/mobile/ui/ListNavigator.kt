@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal interface ListNavigatorHost {
     /** Re-reads the highlighted game's resume marker. */
     fun refreshResume()
-    /** L1 / R1 on the main menu: the previous / next tab. */
+    /** The main menu's previous / next tab. */
     fun switchTab(step: Int)
     fun currentStyle(): MenuStyle
     fun orientationOf(screen: Screen): MenuOrientation
@@ -77,25 +77,17 @@ internal class ListNavigator(
             s.menu == null && s.search == null && s.layoutMenu == null
 
     /**
-     * The d-pad on a laid-out Grid (main menu tab or game list) steps by tiles. Past the first / last tile the main menu
-     * (the Games tab too) switches tab (a fresh press only, never a key [repeat]: a held key stops at the edge); any other
-     * game list stops. False when the screen is not a laid-out Grid (the caller does the List step).
+     * The d-pad on a Grid (main menu tab or game list) steps by tiles. LEFT / RIGHT stop at a row's ends; UP / DOWN wrap
+     * on a fresh press only (a held key's [repeat] stops). Before the Grid has laid out, LEFT / RIGHT do nothing, so a
+     * quick press never leaves the tab, and UP / DOWN are the caller's List step (false), as on any other layout.
      */
     fun gridMove(button: NxButton, repeat: Boolean = false): Boolean {
-        if (gridColumns <= 0 || host.currentStyle() != MenuStyle.GRID) return false
+        if (host.currentStyle() != MenuStyle.GRID) return false
         val s = _screen.value
         if (s !is Screen.Systems && s !is Screen.Games) return false
+        if (gridColumns <= 0) return button == NxButton.LEFT || button == NxButton.RIGHT
         val sel = _selection.value
-        val next = gridStep(sel.index, sel.count, gridColumns, button)
-        if (next == null) {
-            // A pushed tab has no tab to switch to: its Grid wraps LEFT / RIGHT at its ends instead (a fresh press only).
-            if (s.menuPushed) {
-                if (!repeat) { _selection.value = sel.copy(index = if (button == NxButton.RIGHT) 0 else sel.count - 1); host.refreshResume() }
-                return true
-            }
-            if (s.isMainMenu && !repeat) host.switchTab(if (button == NxButton.RIGHT) 1 else -1)   // the Games tab too
-            return true
-        }
+        val next = gridStep(sel.index, sel.count, gridColumns, button) ?: return true
         if (repeat && wrapped(button, sel.index, next)) return true   // a held key stops at the edge; a fresh press wraps
         _selection.value = sel.copy(index = next)
         host.refreshResume()
@@ -104,9 +96,9 @@ internal class ListNavigator(
 
     /**
      * The d-pad on a Carousel row (main menu tab or game list) or a game list's Backdrop row: LEFT / RIGHT step one
-     * item, UP / DOWN do nothing (on the main menu UP reaches the tab row while it shows: the row is its top). A row needs
-     * no layout report, so it works from the first frame. Past the first / last item the main menu (the Games tab too)
-     * switches tab (a fresh press only, never a key [repeat]); any other game list stops. A Vertical one is a stack ([stackMove]). False when the screen is not a row.
+     * item, UP / DOWN do nothing. A row needs no layout report, so it works from the first frame. Past an end a fresh press goes
+     * round to the other, a held key's [repeat] stops there ([rowStep]). A Vertical one is a stack ([stackMove]). False
+     * when the screen is not a row.
      */
     fun rowMove(button: NxButton, repeat: Boolean): Boolean {
         val style = host.currentStyle()
@@ -116,10 +108,8 @@ internal class ListNavigator(
         if (host.orientationOf(s) == MenuOrientation.VERTICAL) return stackMove(s, button, repeat)
         if (button == NxButton.UP || button == NxButton.DOWN) return true
         val sel = _selection.value
-        val next = rowStep(sel.index, sel.count, button)
-        if (next == null) { if (s.isMainMenu && !repeat) host.switchTab(if (button == NxButton.RIGHT) 1 else -1); return true }
-        _selection.value = sel.copy(index = next)
-        host.refreshResume()
+        val next = rowStep(sel.index, sel.count, button, fresh = !repeat)
+        if (next != sel.index) { _selection.value = sel.copy(index = next); host.refreshResume() }
         return true
     }
 

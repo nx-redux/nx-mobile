@@ -12,9 +12,9 @@ class HomeUnitNavTest {
     private val bare = homeNavShape(widths, strip = emptyList(), u = nova)
 
     @Test fun rightAlongRow() = assertEquals(HomeMove.To(2), homeGridStep(1, shape, NxButton.RIGHT))
-    @Test fun rightPastEndSwitchesTab() {
-        assertEquals(HomeMove.SwitchTab(1), homeGridStep(2, shape, NxButton.RIGHT))
-        assertEquals(HomeMove.SwitchTab(-1), homeGridStep(0, shape, NxButton.LEFT))
+    @Test fun pastARowsEndsStays() {
+        assertEquals(HomeMove.Stay, homeGridStep(2, shape, NxButton.RIGHT))
+        assertEquals(HomeMove.Stay, homeGridStep(0, shape, NxButton.LEFT))
     }
     @Test fun downFromContinueGoesUnderIt() = assertEquals(HomeMove.To(3), homeGridStep(0, shape, NxButton.DOWN))
     @Test fun upFromFirstRowWrapsToStrip() = assertEquals(HomeMove.To(13), homeGridStep(2, shape, NxButton.UP))
@@ -24,8 +24,8 @@ class HomeUnitNavTest {
     @Test fun upFromStripGoesToLastRow() = assertEquals(HomeMove.To(4), homeGridStep(13, shape, NxButton.UP))
     @Test fun stripLeftRight() {
         assertEquals(HomeMove.To(7), homeGridStep(8, shape, NxButton.LEFT))
-        assertEquals(HomeMove.SwitchTab(-1), homeGridStep(7, shape, NxButton.LEFT))
-        assertEquals(HomeMove.SwitchTab(1), homeGridStep(13, shape, NxButton.RIGHT))
+        assertEquals(HomeMove.Stay, homeGridStep(7, shape, NxButton.LEFT))
+        assertEquals(HomeMove.Stay, homeGridStep(13, shape, NxButton.RIGHT))
     }
     // No pinned tools: the grid wraps on itself, UP from the first row to the last, DOWN from the last to the first.
     @Test fun noStripWrapsTheGrid() {

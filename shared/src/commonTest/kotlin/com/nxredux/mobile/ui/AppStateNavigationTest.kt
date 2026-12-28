@@ -131,7 +131,7 @@ class AppStateNavigationTest : AppStateRig() {
         assertEquals(MenuCategory.CONSOLES, tab())
     }
 
-    @Test fun grid_tab_moves_by_tiles_and_switches_tab_past_the_ends() = runTest {
+    @Test fun grid_tab_moves_by_tiles_and_stops_at_a_rows_start() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
         state.onConsoles()
@@ -139,11 +139,12 @@ class AppStateNavigationTest : AppStateRig() {
         state.onGridLayout(3)
         assertEquals(3, state.selection.value.count)         // NDS, GB, GBA (a still grid, one row of 3)
         state.onButton(NxButton.RIGHT); assertEquals(1, state.selection.value.index); state.onButton(NxButton.LEFT)
-        state.onButton(NxButton.LEFT)                        // past the first console: the previous tab (Games)
-        assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
+        state.onButton(NxButton.LEFT)                        // the first console: stays
+        assertEquals(0, state.selection.value.index)
+        assertEquals(MenuCategory.CONSOLES, state.screen.value.menuTab)
     }
 
-    @Test fun grid_right_past_the_last_tile_switches_to_the_next_tab() = runTest {
+    @Test fun grid_right_on_the_last_tile_stays() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
         state.onConsoles()
@@ -152,8 +153,21 @@ class AppStateNavigationTest : AppStateRig() {
         state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT)
         assertEquals(2, state.selection.value.index)         // the last tile
         assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
-        state.onButton(NxButton.RIGHT)                       // past it: the next tab
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
+        state.onButton(NxButton.RIGHT)
+        assertEquals(2, state.selection.value.index)
+        assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
+    }
+
+    @Test fun grid_left_right_before_it_lays_out_stay_on_the_tab() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
+        state.onConsoles()
+        settings.menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.GRID)
+        for (button in listOf(NxButton.RIGHT, NxButton.LEFT)) {
+            state.onButton(button)
+            assertEquals(0, state.selection.value.index)
+            assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
+        }
     }
 
     @Test fun grid_down_steps_a_row() = runTest {
@@ -208,7 +222,7 @@ class AppStateNavigationTest : AppStateRig() {
         assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
     }
 
-    @Test fun held_right_on_a_grid_stops_at_the_rows_end_then_a_fresh_press_switches() = runTest {
+    @Test fun held_and_fresh_right_on_a_grid_stop_at_the_rows_end() = runTest {
         val settings = MemorySettings(ContentRef("Home"))
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings)
         state.onConsoles()
@@ -220,8 +234,9 @@ class AppStateNavigationTest : AppStateRig() {
             assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
             assertEquals(2, state.selection.value.index)
         }
-        state.onButton(NxButton.RIGHT)                       // a fresh press from the last column: the next tab
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
+        state.onButton(NxButton.RIGHT)                       // a fresh press from the last column: stays too
+        assertEquals(2, state.selection.value.index)
+        assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
     }
 
     @Test fun held_down_repeats_within_a_grid() = runTest {
@@ -325,7 +340,7 @@ class AppStateNavigationTest : AppStateRig() {
         state.onButton(NxButton.DOWN); assertEquals(0, state.selection.value.index)
     }
 
-    @Test fun top_row_dropped_up_never_reaches_the_tabs_and_l1_r1_and_edges_still_switch_tabs() = runTest {
+    @Test fun top_row_dropped_up_never_reaches_the_tabs_and_l1_r1_still_switch_tabs() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply {
             menuTabWords = false; menuTabName = false; menuRecentIcon = false; menuSearchIcon = false
             menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.GRID, MenuCategory.TOOLS to MenuStyle.CAROUSEL)
@@ -342,7 +357,9 @@ class AppStateNavigationTest : AppStateRig() {
         state.onButton(NxButton.UP); assertEquals(at, state.selection.value.index)
         state.onButton(NxButton.L1); assertEquals(MenuCategory.CONSOLES, state.category())
         state.onGridLayout(2)                                            // the Grid reports again
-        state.onButton(NxButton.LEFT); state.onButton(NxButton.LEFT)     // past the Grid's start: the tab before
+        state.onButton(NxButton.LEFT); state.onButton(NxButton.LEFT)     // the Grid's start: stays
+        assertEquals(MenuCategory.CONSOLES, state.category())
+        state.onButton(NxButton.L1)
         assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
         state.onButton(NxButton.L1); assertEquals(MenuCategory.HOME, state.category())
         state.select(0); state.onButton(NxButton.UP)                     // Home's top: stays
@@ -424,7 +441,7 @@ class AppStateNavigationTest : AppStateRig() {
         assertEquals(0, state.selection.value.index)
     }
 
-    @Test fun carousel_left_right_step_and_switch_tab_only_on_a_fresh_press() = runTest {
+    @Test fun carousel_left_right_step_and_go_round_only_on_a_fresh_press() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + mapOf(MenuCategory.CONSOLES to MenuStyle.CAROUSEL) }
         val state = stateWithTools(FakeCheatDbPlatform(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), settings = settings)
         state.onConsoles()
@@ -436,11 +453,12 @@ class AppStateNavigationTest : AppStateRig() {
         state.onButton(NxButton.RIGHT); state.onButton(NxButton.RIGHT, repeat = true)
         assertEquals(2, state.selection.value.index)            // held at the end: stays
         assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
-        state.onButton(NxButton.RIGHT)                          // fresh press past the end: next tab
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
+        state.onButton(NxButton.RIGHT)                          // fresh press past the end: round to the first
+        assertEquals(0, state.selection.value.index)
+        assertEquals(MenuCategory.CONSOLES, assertIs<Screen.Systems>(state.screen.value).category)
     }
 
-    @Test fun backdrop_game_list_stops_at_the_ends() = runTest {
+    @Test fun backdrop_game_list_goes_round_at_the_ends() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { gameListStyle = MenuStyle.CAROUSEL; carouselArt = CarouselArt.WHEEL }
         // The shared fixture has one game per console; a GB home with three games gives the row somewhere to go.
         val state = AppState(AppDeps(settings, gbHome("Dr. Mario.gb", "Tetris.gb", "Zelda.gb"), RecordingRunner(), RecordingPicker(), compute = UnconfinedTestDispatcher(testScheduler)), CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
@@ -450,14 +468,15 @@ class AppStateNavigationTest : AppStateRig() {
         val list = assertIs<Screen.Games>(state.screen.value)
         val count = state.selection.value.count
         assertEquals(3, count)
-        state.onButton(NxButton.LEFT)                           // before the first: stays
-        assertEquals(0, state.selection.value.index)
+        state.onButton(NxButton.LEFT)                           // before the first: round to the last
+        assertEquals(count - 1, state.selection.value.index)
+        state.select(0)
         repeat(count - 1) { state.onButton(NxButton.RIGHT) }
         assertEquals(count - 1, state.selection.value.index)    // the last
         state.onButton(NxButton.UP); state.onButton(NxButton.DOWN)
         assertEquals(count - 1, state.selection.value.index)    // UP/DOWN do nothing in a row (no List wrap)
-        state.onButton(NxButton.RIGHT)                          // past the last: stays, no tab switch
-        assertEquals(count - 1, state.selection.value.index)
+        state.onButton(NxButton.RIGHT)                          // past the last: round to the first, no tab switch
+        assertEquals(0, state.selection.value.index)
         assertSame(list, state.screen.value)
     }
 
@@ -485,7 +504,7 @@ class AppStateNavigationTest : AppStateRig() {
         assertEquals(1, state.selection.value.index)
     }
 
-    @Test fun one_item_carousel_tab_switches_only_on_a_fresh_press() = runTest {
+    @Test fun one_item_carousel_tab_stays_put() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + mapOf(MenuCategory.COLLECTIONS to MenuStyle.CAROUSEL) }
         // The Co-op library gives a Collections tab with exactly one row.
         val state = state(settings, src = twoConsoles(coOp = true)).also { it.load() }
@@ -494,8 +513,9 @@ class AppStateNavigationTest : AppStateRig() {
         state.onButton(NxButton.RIGHT, repeat = true)           // held: stays put
         assertEquals(MenuCategory.COLLECTIONS, assertIs<Screen.Systems>(state.screen.value).category)
         assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.RIGHT)                          // a fresh press: the next tab
-        assertEquals(MenuCategory.TOOLS, assertIs<Screen.Systems>(state.screen.value).category)
+        state.onButton(NxButton.RIGHT)                          // fresh: both ends at once
+        assertEquals(MenuCategory.COLLECTIONS, assertIs<Screen.Systems>(state.screen.value).category)
+        assertEquals(ListSelection(0, 1), state.selection.value)
     }
 
     @Test fun one_game_carousel_game_list_stays_put() = runTest {

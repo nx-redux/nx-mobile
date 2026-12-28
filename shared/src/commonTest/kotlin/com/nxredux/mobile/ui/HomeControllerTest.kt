@@ -141,14 +141,27 @@ class HomeControllerTest {
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
         c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
     }
-    // A held key stops at the ends; LEFT / RIGHT on a name switch tab (fresh presses only), past the strip's ends too.
+    // A held key stops at the ends; LEFT / RIGHT on a name switch tab (fresh presses only), never past the strip's ends.
     @Test fun minimalHeldStopsAtEnd() {
         val host = Host(MenuStyle.MINIMAL)
         val (c, sel) = controller(host, minimalRows)
         c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)
         c.homeMove(NxButton.LEFT, repeat = false); assertEquals(listOf(-1), host.switched)
         c.homeMove(NxButton.UP, repeat = false); c.homeMove(NxButton.LEFT, repeat = false)
-        assertEquals(listOf(-1, -1), host.switched)
+        assertEquals(2, sel.value.index)
+        c.homeMove(NxButton.RIGHT, repeat = false); c.homeMove(NxButton.RIGHT, repeat = false); c.homeMove(NxButton.RIGHT, repeat = false)
+        assertEquals(4, sel.value.index)
+        assertEquals(listOf(-1), host.switched)
+    }
+    // Carousel: a fresh press goes round the cards, never into the strip or another tab; a held one stops at the end.
+    @Test fun carouselGoesRoundItsCards() {
+        val host = Host(MenuStyle.CAROUSEL)
+        val (c, sel) = controller(host, minimalRows)   // cards 0..1, the strip 2..4
+        c.homeMove(NxButton.LEFT, repeat = true); assertEquals(0, sel.value.index)
+        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(1, sel.value.index)
+        c.homeMove(NxButton.RIGHT, repeat = true); assertEquals(1, sel.value.index)
+        c.homeMove(NxButton.RIGHT, repeat = false); assertEquals(0, sel.value.index)
+        assertEquals(emptyList(), host.switched)
     }
     // No tools: the names wrap.
     @Test fun minimalWithoutStripWraps() {

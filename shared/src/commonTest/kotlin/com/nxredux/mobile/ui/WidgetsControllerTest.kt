@@ -169,21 +169,22 @@ class WidgetsControllerTest {
         assertEquals(emptyList(), host.removed)
     }
 
-    @Test fun left_and_right_past_the_edge_change_page() = runTest {
+    @Test fun left_and_right_stop_at_the_edge() = runTest {
         val items = arrayOf(w(1), w(2), w(3, 2))
         val st = state(settingsWith(*items), hostFor(*items))
         st.openPage()
         st.onButton(NxButton.LEFT, repeat = true)
-        st.page()   // a held key's repeat stays
         st.press(NxButton.LEFT)
-        assertEquals(MenuCategory.TOOLS, st.screen.value.menuTab)
-        st.press(NxButton.R1)
+        st.page()
+        assertEquals(0, st.ring())
         st.press(NxButton.RIGHT)
         assertEquals(1, st.ring())
         st.onButton(NxButton.RIGHT, repeat = true)
         assertEquals(1, st.ring())
-        st.page()
         st.press(NxButton.RIGHT)
+        st.page()
+        assertEquals(1, st.ring())
+        st.press(NxButton.R1)
         assertEquals(MenuCategory.HOME, st.screen.value.menuTab)
     }
 

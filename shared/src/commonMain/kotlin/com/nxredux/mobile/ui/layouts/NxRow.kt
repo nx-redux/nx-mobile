@@ -77,9 +77,10 @@ internal fun rememberRowPosition(selectedIndex: () -> Int, count: Int, vararg ke
  * [item] draws item i in the band (BoxScope: the band's); `lit` is whether it is the selection, drawn lit; `at` the shown
  * position (read in layers only); `taps` the row's one [ItemTaps] (with [shownItemTaps]). The items composed are the ones
  * [rowItem] shows and one hidden past each end ([rowComposeWindow]), keyed by recycled slots ([ItemSlots]).
- * [litSelection] non-null (the Carousel): the window spans the selection's too, so an item a slide is heading to is
- * there already, and the selection is lit while it says so; null (Backdrop: the selection shows by its size alone): the
- * window follows the position only and no item is lit, so a step recomposes no item, only the window.
+ * [litSelection] non-null (the Carousel): the items round the selection are composed too ([rowComposeItems]), so
+ * an item a slide is heading to is there already, and the selection is lit while it says so; null (Backdrop: the
+ * selection shows by its size alone): the window follows the position only and no item is lit, so a step recomposes no
+ * item, only the window.
  */
 @Composable
 internal fun NxRow(
@@ -124,12 +125,11 @@ private fun BoxScope.RowItems(
 ) {
     val atPos by remember(at, count, reach) { derivedStateOf { rowComposeWindow(at(), count, reach) } }
     var sel = -1
-    var window = atPos
+    var window: Iterable<Int> = atPos
     if (litSelection != null) {
         val s = selectedIndex().coerceIn(0, count - 1)
         if (litSelection()) sel = s
-        val atTarget = rowComposeWindow(s.toFloat(), count, reach)
-        window = minOf(atPos.first, atTarget.first)..maxOf(atPos.last, atTarget.last)
+        window = rowComposeItems(atPos, rowComposeWindow(s.toFloat(), count, reach))
     }
     val slots = remember { ItemSlots() }.of(window)
     for (i in window) {
@@ -139,7 +139,7 @@ private fun BoxScope.RowItems(
 
 /**
  * An item's taps through the row's or stack's [taps], taken only while [shown] says the item is drawn: a composition a
- * frame behind the position (or a window that spans a slide's target) must not let a hidden item take a touch. [shown]
+ * frame behind the position (or an item composed for a slide's target) must not let a hidden item take a touch. [shown]
  * is read when the touch lands, so it reads the position and geometry through updated state.
  */
 internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolean, shown: () -> Boolean): Modifier =

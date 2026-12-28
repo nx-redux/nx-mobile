@@ -20,12 +20,11 @@ internal fun homeNavShape(widths: List<Int>, strip: List<Int>, u: HomeUnits): Ho
 /** What a d-pad press does on Home. */
 sealed interface HomeMove {
     data class To(val index: Int) : HomeMove
-    data class SwitchTab(val step: Int) : HomeMove
     data object Stay : HomeMove
 }
 
 /**
- * The d-pad on Home's grid. LEFT / RIGHT walk a grid row or the strip, and past either end switch tab. UP / DOWN go to
+ * The d-pad on Home's grid. LEFT / RIGHT walk a grid row or the strip and stop at its ends. UP / DOWN go to
  * the next grid row's item nearest in x (a tie to the left one). The strip sits under the last row and wraps: UP from
  * the first row and DOWN from the last reach it, DOWN from it returns to the first row and UP to the last. With no
  * strip (no pinned tools) the grid wraps on itself: UP from the first row to the last, DOWN from the last to the first.
@@ -44,8 +43,8 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): Ho
     if (slot >= 0) {
         val x = shape.stripX[slot]
         return when (button) {
-            NxButton.LEFT -> if (slot > 0) HomeMove.To(shape.strip[slot - 1]) else HomeMove.SwitchTab(-1)
-            NxButton.RIGHT -> if (slot < shape.strip.lastIndex) HomeMove.To(shape.strip[slot + 1]) else HomeMove.SwitchTab(1)
+            NxButton.LEFT -> if (slot > 0) HomeMove.To(shape.strip[slot - 1]) else HomeMove.Stay
+            NxButton.RIGHT -> if (slot < shape.strip.lastIndex) HomeMove.To(shape.strip[slot + 1]) else HomeMove.Stay
             NxButton.UP -> inRow(lastRow, x)
             NxButton.DOWN -> inRow(0, x)
             else -> HomeMove.Stay
@@ -55,8 +54,8 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton): Ho
     val x = shape.centres[shape.cells.indexOf(c)]
     val row = shape.cells.filter { it.row == c.row }
     return when (button) {
-        NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(-1)
-        NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.SwitchTab(1)
+        NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.Stay
+        NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.Stay
         NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else if (shape.strip.isEmpty()) inRow(lastRow, x) else inStrip(x)
         NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else if (shape.strip.isEmpty()) inRow(0, x) else inStrip(x)
         else -> HomeMove.Stay

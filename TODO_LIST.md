@@ -25,6 +25,9 @@ Changed:
 - The home folder is always NXRedux on the phone's storage or an SD card. Settings → Library → Home folder switches
   between them and moves nothing: move the old folder's content yourself. A home in another folder keeps working.
 - Held L2 / R2 keeps jumping letters.
+- With a controller, scrolling with Left / Right never leaves the tab: a Horizontal Carousel or Backdrop goes round to
+  its other end on a fresh press (a held one stops), a Grid's row, Home's tools and the Widgets page stop. L1 / R1 switch
+  tabs, and Left / Right still do in List, Minimal and a Vertical Carousel.
 - Smoother menus: fades, a faster game open, swipes that follow the finger; tidier text sizes, buttons and tags.
 - In-game pop-ups match the menu, and so does the notice after a save from the menu.
 - START on search results opens the search again, over every game.
@@ -178,6 +181,13 @@ PCSX-ReARMed and SwanStation, and a move, a folder merge and Device Sync take it
       check. None at hand: the reporter of #439 can confirm.
 - [ ] Docs: PlayStation page, one line: keep the `.sbi` beside the disc under the disc's name (not read from inside a zip).
 - [ ] After the release: answer #439.
+
+## Left / Right at a tab's end, issue #350 (fix/pad-end-of-row): checks owed
+
+- [ ] A phone with a controller: a Backdrop of a few hundred games goes round smoothly (the Carousel's slide was fine on
+      the Nova, 2026-12-28); a finger's swipe past a Carousel's last card still goes to the next tab.
+- [ ] The handheld (nx-redux) switches tab at a row's ends too: `gridview.c`, `home_input.c` and `rowview.c` get the same rule.
+- [ ] Reply on #350 once it ships.
 
 ## Resume point with an older save: the game asks (fix/resume-older-save): checks and docs owed
 

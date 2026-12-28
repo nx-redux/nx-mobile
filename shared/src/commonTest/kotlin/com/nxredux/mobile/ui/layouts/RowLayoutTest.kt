@@ -9,19 +9,29 @@ import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RowLayoutTest {
-    @Test fun stepsOneItemAndSignalsTheEnds() {
-        assertEquals(1, rowStep(0, 3, NxButton.RIGHT))
-        assertEquals(1, rowStep(2, 3, NxButton.LEFT))
-        assertNull(rowStep(0, 3, NxButton.LEFT))
-        assertNull(rowStep(2, 3, NxButton.RIGHT))
-        assertEquals(1, rowStep(1, 3, NxButton.UP))      // UP/DOWN do nothing
-        assertEquals(1, rowStep(1, 3, NxButton.DOWN))
-        assertNull(rowStep(0, 1, NxButton.RIGHT))        // one item: both ends at once
-        assertEquals(0, rowStep(0, 0, NxButton.RIGHT))   // empty: stays
+    @Test fun stepsOneItemAndGoesRoundOnAFreshPress() {
+        for (fresh in listOf(true, false)) {
+            assertEquals(1, rowStep(0, 3, NxButton.RIGHT, fresh))
+            assertEquals(1, rowStep(2, 3, NxButton.LEFT, fresh))
+            assertEquals(1, rowStep(1, 3, NxButton.UP, fresh))      // UP/DOWN do nothing
+            assertEquals(1, rowStep(1, 3, NxButton.DOWN, fresh))
+            assertEquals(0, rowStep(0, 1, NxButton.RIGHT, fresh))   // one item: both ends at once
+            assertEquals(0, rowStep(0, 0, NxButton.RIGHT, fresh))   // empty: stays
+            assertEquals(0, rowStep(0, 0, NxButton.LEFT, fresh))
+        }
+        assertEquals(2, rowStep(0, 3, NxButton.LEFT, fresh = true))
+        assertEquals(0, rowStep(2, 3, NxButton.RIGHT, fresh = true))
+        assertEquals(0, rowStep(0, 3, NxButton.LEFT, fresh = false))   // held: stops at the end
+        assertEquals(2, rowStep(2, 3, NxButton.RIGHT, fresh = false))
+    }
+
+    // Going round a long list composes the items at both ends, never the hundreds between them.
+    @Test fun aFarSlideComposesOnlyItsTwoEnds() {
+        assertEquals((0..3) + (496..499), rowComposeItems(496..499, 0..3))
+        assertEquals((2..9).toList(), rowComposeItems(2..8, 3..9))
     }
 
     // One size, the landscape spec, in every orientation; shrunk only so the tile and its caption fit the body's height.

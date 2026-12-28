@@ -145,9 +145,9 @@ internal class WidgetsController(
     }
 
     /**
-     * A press on the page [s]; false when the menu's own handling is to have it (L1 / R1, LEFT / RIGHT past the edge,
-     * the global buttons). In Edit every press is the page's, so nothing slides it away. Outside Edit with no widget
-     * selected, the d-pad and A select the first one and do nothing more.
+     * A press on the page [s]; false when the menu's own handling is to have it (L1 / R1, the global
+     * buttons). In Edit every press is the page's, so nothing slides it away. Outside Edit with no widget selected, the
+     * d-pad and A select the first one and do nothing more.
      */
     fun onButton(s: Screen.Widgets, button: NxButton, repeat: Boolean): Boolean {
         val at = selection.value.index
@@ -159,8 +159,7 @@ internal class WidgetsController(
         when (val edit = s.edit) {
             null -> when (button) {
                 NxButton.UP, NxButton.DOWN, NxButton.LEFT, NxButton.RIGHT -> {
-                    val next = step(s, button)
-                        ?: return button == NxButton.UP || button == NxButton.DOWN
+                    val next = step(s, button) ?: return true
                     selection.value = selection.value.copy(index = next)
                 }
                 NxButton.A -> s.items.getOrNull(at).let { w -> if (w == null) onAdd() else host.appOf(w.provider)?.let { launcher?.launch(it) } }

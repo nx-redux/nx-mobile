@@ -191,7 +191,9 @@ The rules are in three layers, each adding to the one above:
   left in it (no word, no icon the device draws, no Kids Mode lock; on a console's list no title name or count either)
   the row is dropped as an empty bottom row is: the content starts 12 under the screen's edge ([HOME_EMPTY_ROW_EDGE]).
   Settings decide this, never the selection, so moving never makes the content jump. The tab row keeps no pad focus: L1 / R1 switch
-  tabs.
+  tabs. LEFT / RIGHT switch them too only where they scroll nothing (List, Minimal, a Vertical Carousel): scrolling
+  never leaves the tab. A Horizontal Carousel or Backdrop row goes round past its ends on a fresh press and stops there
+  on a held one, as UP / DOWN do in a list; a Grid's row, Home's tools and the Widgets page stop at their ends.
 - Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
   left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for

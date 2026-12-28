@@ -108,7 +108,7 @@ internal fun GlideCaptionHeight(glide: CaptionGlide, drawn: Float) {
  * items by slot, so a step moves a slot from the item leaving at one end to the item coming in at the other: that item
  * recomposes with its new data instead of a whole item being disposed and another built (for scrolling at 120 Hz).
  */
-internal fun itemSlots(previous: Map<Int, Int>, window: IntRange): Map<Int, Int> {
+internal fun itemSlots(previous: Map<Int, Int>, window: Iterable<Int>): Map<Int, Int> {
     val out = HashMap<Int, Int>()
     for ((i, slot) in previous) if (i in window) out[i] = slot
     val free = previous.values.filter { it !in out.values }.sorted().toMutableList()
@@ -120,5 +120,5 @@ internal fun itemSlots(previous: Map<Int, Int>, window: IntRange): Map<Int, Int>
 /** A row's [itemSlots], kept across compositions. */
 internal class ItemSlots {
     private var slots: Map<Int, Int> = emptyMap()
-    fun of(window: IntRange): Map<Int, Int> = itemSlots(slots, window).also { slots = it }
+    fun of(window: Iterable<Int>): Map<Int, Int> = itemSlots(slots, window).also { slots = it }
 }

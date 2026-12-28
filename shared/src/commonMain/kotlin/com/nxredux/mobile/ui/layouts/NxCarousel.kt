@@ -302,7 +302,7 @@ private fun BoxScope.CarouselItem(
                 scaleY = r.scale
                 alpha = if (r.visible) r.alpha.coerceIn(0f, 1f) else 0f
             }
-            // The window spans the target too: during a slide an item rowItem hides must not take a touch.
+            // The items round the target are composed too: during a slide an item rowItem hides must not take a touch.
             .shownItemTaps(i, taps, hasLongPress) { left?.visible(i - shownAt()) ?: rowItem(RowStyle.CAROUSEL, i - shownAt(), geometry, reach).visible },
     ) {
         if (override != null) override()
