@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
@@ -83,50 +84,30 @@ internal fun Modifier.homeTaps(i: Int, selection: () -> Int, onSelect: (Int) -> 
     }
 }
 
-/** One square of the tools strip or the dock: a pinned tool's icon or "+N", [size] across. */
+/** One square of the tools' group, the dock or the Pinned tools sheet: a pinned tool's icon or "+N", [size] across and [height] tall. */
 @Composable
-internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, modifier: Modifier = Modifier, radius: Dp = NX_TILE_RADIUS, ringGround: Color = Color.Black, bare: Boolean = false) {
+internal fun HomeStripSquare(row: MainRow, selected: Boolean, size: Dp, modifier: Modifier = Modifier, height: Dp = size, ringGround: Color = Color.Black) {
     val colors = LocalNxColors.current
-    // [bare]: no hairline, the icon nearly the square's size, so it reads on its own; the ring still marks the selection.
-    val share = if (bare) 0.9f else 0.46f
+    val side = min(size, height)
     when (row) {
-        is MainRow.PinnedTool -> Box(modifier.size(size).nxTileFrame(selected, radius, ringGround, bare), contentAlignment = Alignment.Center) {
+        is MainRow.PinnedTool -> Box(modifier.size(size, height).nxTileFrame(selected, ringGround = ringGround), contentAlignment = Alignment.Center) {
             val tool = row.row
             val app = rememberAppIcon(tool.appId)
             // An Android app keeps its own colours; a tool's glyph is in the ink.
-            if (app != null) Image(app, tool.label, Modifier.size(size * share), contentScale = ContentScale.Fit)
-            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(size * (share - 0.03f)))
+            if (app != null) Image(app, tool.label, Modifier.size(side * TOOL_ICON_SHARE), contentScale = ContentScale.Fit)
+            else ToolIcon(toolIcon(tool.kind), tool.appId, colors.listText, Modifier.size(side * TOOL_GLYPH_SHARE))
         }
-        is MainRow.MoreTools -> Box(modifier.size(size).nxTileFrame(selected, radius, ringGround, bare), contentAlignment = Alignment.Center) {
-            // role: the strip's "+N" count
+        is MainRow.MoreTools -> Box(modifier.size(size, height).nxTileFrame(selected, ringGround = ringGround), contentAlignment = Alignment.Center) {
+            // role: the "+N" count
             Text("+${row.count}", color = colors.listText.copy(alpha = 0.7f), fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle().pinned(), maxLines = 1, softWrap = false)
         }
         else -> Unit
     }
 }
 
-/**
- * The pinned tools on the bottom row: [strip]'s rows (row indices into Home's rows) as [homeBarSquare] squares from the
- * page inset ([homeBarX]), centred in the row ([homeStripTop]), in every Home layout. Never greyed.
- */
-@Composable
-internal fun BoxScope.HomeToolsStrip(
-    rows: List<MainRow>, strip: List<Int>, selection: () -> Int, u: HomeUnits,
-    onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-) {
-    if (strip.isEmpty()) return
-    val top = homeStripTop(u, hasTools = true)
-    val size = homeBarSquare(u)
-    strip.forEachIndexed { k, i ->
-        val row = rows.getOrNull(i) ?: return@forEachIndexed
-        HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, size.dp, Modifier.offset(homeBarX(u, k).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress), radius = HOME_BAR_RADIUS, bare = true)
-        }
-    }
-}
-
-/** A bottom-row tool square's corners: a bare icon at most 32 dp across, smaller than a tile, so its ring rounds more tightly than a tile's corner would. */
-private val HOME_BAR_RADIUS = 6.dp
+/** An app's icon and a tool's glyph in their square, of its shorter side. */
+private const val TOOL_ICON_SHARE = 0.46f
+private const val TOOL_GLYPH_SHARE = 0.43f
 
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
 @Composable
@@ -152,8 +133,8 @@ internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: 
  * the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
  */
 @Composable
-internal fun HomeBottomBand(u: HomeUnits, hasTools: Boolean, fade: Boolean = true) {
-    HomeBottomFade(homeViewBottom(u, hasTools), fade = fade)
+internal fun HomeBottomBand(u: HomeUnits, fade: Boolean = true) {
+    HomeBottomFade(homeViewBottom(u), fade = fade)
 }
 
 /**

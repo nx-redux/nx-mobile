@@ -54,7 +54,7 @@ import com.nxredux.mobile.ui.games.homeTvStats
 import com.nxredux.mobile.ui.games.rememberBadgedTitle
 import com.nxredux.mobile.ui.games.tilePictures
 import com.nxredux.mobile.ui.games.word
-import com.nxredux.mobile.ui.homeItemUnits
+import com.nxredux.mobile.ui.homeCardUnits
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.theme.LocalNxColors
@@ -83,12 +83,13 @@ internal fun HomeGridScreen(
         val u = ctx.u
         val tv = ctx.tv
         val grid = ctx.items
-        val cells = remember(grid, u.cols, tv, u.landscape) { homePack(grid.map { homeItemUnits(it, tv, u.landscape) }, u.cols) }
+        val cards = remember(rows, tv) { homeCards(rows, tv) }
+        val cells = remember(grid, cards, u.cols, tv, u.landscape) { homePack(homeCardUnits(grid, cards, tv, u.landscape), u.cols) }
         val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
-        val g = homeGridGeometry(u, ctx.hasTools)
+        val g = homeGridGeometry(u)
         val tileH = u.span(2)
         val pitch = tileH + u.gap
-        val focusRow by remember(cells) { derivedStateOf { cells.getOrNull(selection())?.row } }
+        val focusRow by remember(cells, cards) { derivedStateOf { cells.getOrNull(cards.cardOf(selection()))?.row } }
         val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
         UnitGridViewport(
@@ -99,14 +100,18 @@ internal fun HomeGridScreen(
             solidTop = tv,
             bottomFade = { more ->
                 if (tv) HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
-                else HomeBottomBand(u, hasTools = ctx.hasTools, fade = more)
+                else HomeBottomBand(u, fade = more)
             },
         ) {
             cells.forEach { c ->
-                val i = c.index
+                val place = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
+                if (c.index == cards.groupCard) {
+                    HomeToolsGroup(rows, cards.group, selection, onSelect, onOpen, onLongPress, place)
+                    return@forEach
+                }
+                val i = cards.rowOf(c.index)
                 val row = grid[i]
-                val at = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
-                    .homeTaps(i, selection, onSelect, onOpen, onLongPress)
+                val at = place.homeTaps(i, selection, onSelect, onOpen, onLongPress)
                 HomeLitSquare(i, selection) { lit ->
                     val tint = homeArtTint(mode, lit, focusRow == c.row)
                     when (row) {

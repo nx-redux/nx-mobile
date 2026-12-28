@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.components.FollowSelection
@@ -165,6 +166,7 @@ private fun StackItem(
     val geometry by rememberUpdatedState(g)
     val shownAt by rememberUpdatedState(at)
     val distance = remember(i) { { i - shownAt() } }
+    val whole = LocalCarouselWhole.current
     Box(
         Modifier
             .offset { IntOffset((g.centreX - g.slotW / 2).dp.roundToPx(), (g.centreY - g.slotH / 2).dp.roundToPx()) }
@@ -174,7 +176,7 @@ private fun StackItem(
                 translationY = (if (reach != null) stackReachDy(i, at(), count, g, reach) else r.dx).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
-                val a = sideAlpha?.invoke(i - at()) ?: if (style == RowStyle.BACKDROP) backdropFocusAlpha(r.alpha, focus()) else r.alpha
+                val a = if (whole(i)) 1f else sideAlpha?.invoke(i - at()) ?: if (style == RowStyle.BACKDROP) backdropFocusAlpha(r.alpha, focus()) else r.alpha
                 alpha = if (r.visible) a.coerceIn(0f, 1f) else 0f
                 compositingStrategy = itemCompositing(marks)
             }

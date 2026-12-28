@@ -44,7 +44,7 @@ class HomeControllerTest {
         assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows))
     }
 
-    // A tool still pinned but now behind the strip's +N (a narrower frame) lands on +N.
+    // A tool still pinned but now behind +N lands on +N.
     @Test fun aToolBehindMoreLandsOnIt() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.MoreTools(2))
         assertEquals(2, homeToolIn(MainRow.PinnedTool(t2), rows, pinned = listOf(t1, t2)))
@@ -74,13 +74,15 @@ class HomeControllerTest {
         override fun switchTab(step: Int) { switched += step }
         override fun openPinnedTool(row: ToolRow) { opened += row }
     }
+    private val PHONE = HomeFrame(844f, 346f, false, insetStart = 38f, insetEnd = 38f)   // five a sheet row
+    private val TABLET = HomeFrame(1316f, 779f, false, insetStart = 38f, insetEnd = 38f)   // its tools are in the dock
     private var lastScreen = MutableStateFlow<Screen>(Screen.Loading)
     private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", null, "app.$it") }
-    private fun controller(host: Host, rows: List<MainRow> = emptyList(), sel: Int = 0): Pair<HomeController, MutableStateFlow<ListSelection>> {
+    private fun controller(host: Host, rows: List<MainRow> = emptyList(), sel: Int = 0, frame: HomeFrame = PHONE): Pair<HomeController, MutableStateFlow<ListSelection>> {
         val selection = MutableStateFlow(ListSelection(sel, rows.size))
         val screen = MutableStateFlow<Screen>(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, rows)))).also { lastScreen = it }
         val c = HomeController(CoroutineScope(Dispatchers.Unconfined), screen, selection, FixedOffsetCalendar(), null, null, Dispatchers.Unconfined, host)
-        c.homeFrame = HomeFrame(844f, 346f, false, insetStart = 38f, insetEnd = 38f)   // a phone: five a sheet row
+        c.homeFrame = frame
         return c to selection
     }
 
@@ -98,8 +100,8 @@ class HomeControllerTest {
         assertEquals(false, c.sheetButton(NxButton.B))   // closed: the button is not the sheet's
     }
 
-    // +N gone after a rotation: the selection stays at its place in the strip.
-    @Test fun moreToolsGoneKeepsTheStripPlace() {
+    // +N gone (a tool unpinned): the selection stays at its place among the tools.
+    @Test fun moreToolsGoneKeepsItsPlace() {
         val cont = MainRow.Continue(g1, ResumeInfo.NONE)
         val from = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.MoreTools(2))
         val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t1.copy(label = "x")))
@@ -116,86 +118,83 @@ class HomeControllerTest {
         assertEquals(1, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))))
     }
 
-    // The grid's d-pad: UP from Continue wraps to the strip.
-    @Test fun gridMoveUsesUnitNav() {
-        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.MonthCard, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
-        val (c, sel) = controller(Host(), rows)
+    // The grid's d-pad: UP from Continue wraps to a tablet's dock, or on a phone round to the last row.
+    @Test fun gridMoveWrapsOnAFreshPressOnly() {
+        val dock = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
+        val (c, sel) = controller(Host(), dock, frame = TABLET)
         c.homeMove(NxButton.UP, repeat = false)
-        assertEquals(4, sel.value.index)                  // the strip square nearest Continue's centre
-        c.homeMove(NxButton.DOWN, repeat = true)   // held: no wrap back
-        assertEquals(4, sel.value.index)
+        assertEquals(3, sel.value.index)                  // the dock's square nearest Continue's centre
+        c.homeMove(NxButton.DOWN, repeat = true)          // held: no wrap back
+        assertEquals(3, sel.value.index)
+
+        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.MonthCard, MainRow.PinnedTool(t1), MainRow.PinnedTool(t3), MainRow.Pin(g2))
+        val (p, at) = controller(Host(), rows, frame = HomeFrame(400f, 700f, true))   // four units: Continue / the month, the tools / the pin
+        p.homeMove(NxButton.UP, repeat = true); assertEquals(0, at.value.index)
+        p.homeMove(NxButton.UP, repeat = false); assertEquals(4, at.value.index)
+        p.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, at.value.index)
     }
 
-    private val minimalRows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
+    // Minimal and List: the tools are names among the rest.
+    private val names = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
 
-    // Minimal: UP on the first name reaches the strip's first square; DOWN in the strip wraps back to the first name.
-    @Test fun minimalUpFromFirstGoesToStrip() {
-        val (c, sel) = controller(Host(MenuStyle.MINIMAL), minimalRows)
+    @Test fun namesStepThroughTheToolsAndWrapOnAFreshPress() {
+        for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST)) {
+            val host = Host(style)
+            val (c, sel) = controller(host, names, sel = 1)
+            c.homeMove(NxButton.DOWN, repeat = true); assertEquals(2, sel.value.index)
+            c.homeMove(NxButton.RIGHT, repeat = false); assertEquals(listOf(1), host.switched)   // on a tool as on a game
+            c.homeMove(NxButton.DOWN, repeat = true); c.homeMove(NxButton.DOWN, repeat = true); c.homeMove(NxButton.DOWN, repeat = true)
+            assertEquals(4, sel.value.index)
+            c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
+            c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)
+            c.homeMove(NxButton.UP, repeat = false); assertEquals(4, sel.value.index)
+        }
+    }
+    // A tablet: past either end of the names is the dock, LEFT / RIGHT walk it, and it never switches tab.
+    @Test fun aTabletsNamesWrapThroughTheDock() {
+        val host = Host(MenuStyle.MINIMAL)
+        val (c, sel) = controller(host, names, frame = TABLET)
+        c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)
         c.homeMove(NxButton.UP, repeat = false); assertEquals(2, sel.value.index)
-        c.homeMove(NxButton.RIGHT, repeat = false); assertEquals(3, sel.value.index)
+        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(2, sel.value.index)
+        repeat(3) { c.homeMove(NxButton.RIGHT, repeat = false) }; assertEquals(4, sel.value.index)
+        assertEquals(emptyList(), host.switched)
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
     }
-    // DOWN on the last name reaches the strip; UP from the strip goes back to the last name.
-    @Test fun minimalDownFromLastGoesToStripAndBack() {
-        val (c, sel) = controller(Host(MenuStyle.MINIMAL), minimalRows, sel = 1)
-        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
-        c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
-    }
-    // A held key stops at the ends; LEFT / RIGHT on a name switch tab (fresh presses only), never past the strip's ends.
-    @Test fun minimalHeldStopsAtEnd() {
-        val host = Host(MenuStyle.MINIMAL)
-        val (c, sel) = controller(host, minimalRows)
-        c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)
-        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(listOf(-1), host.switched)
-        c.homeMove(NxButton.UP, repeat = false); c.homeMove(NxButton.LEFT, repeat = false)
-        assertEquals(2, sel.value.index)
-        c.homeMove(NxButton.RIGHT, repeat = false); c.homeMove(NxButton.RIGHT, repeat = false); c.homeMove(NxButton.RIGHT, repeat = false)
-        assertEquals(4, sel.value.index)
-        assertEquals(listOf(-1), host.switched)
-    }
-    // Carousel: a fresh press goes round the cards, never into the strip or another tab; a held one stops at the end.
+
+    // Carousel: a fresh press goes round the cards, never to another tab; a held one stops at the end.
     @Test fun carouselGoesRoundItsCards() {
         val host = Host(MenuStyle.CAROUSEL)
-        val (c, sel) = controller(host, minimalRows)   // cards 0..1, the strip 2..4
-        c.homeMove(NxButton.LEFT, repeat = true); assertEquals(0, sel.value.index)
-        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(1, sel.value.index)
-        c.homeMove(NxButton.RIGHT, repeat = true); assertEquals(1, sel.value.index)
+        val (c, sel) = controller(host, listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2)), sel = 2)
+        c.homeMove(NxButton.LEFT, repeat = true); assertEquals(1, sel.value.index)
+        c.homeMove(NxButton.LEFT, repeat = true); c.homeMove(NxButton.LEFT, repeat = true); assertEquals(0, sel.value.index)
+        c.homeMove(NxButton.LEFT, repeat = false); assertEquals(3, sel.value.index)
+        c.homeMove(NxButton.RIGHT, repeat = true); assertEquals(3, sel.value.index)
         c.homeMove(NxButton.RIGHT, repeat = false); assertEquals(0, sel.value.index)
         assertEquals(emptyList(), host.switched)
     }
-    // No tools: the names wrap.
-    @Test fun minimalWithoutStripWraps() {
-        val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))
-        val (c, sel) = controller(Host(MenuStyle.MINIMAL), rows)
-        c.homeMove(NxButton.UP, repeat = false); assertEquals(1, sel.value.index)
-    }
 
-    // List Home's d-pad is Minimal's: past the list's ends a fresh press reaches the strip.
-    @Test fun listUpFromFirstGoesToStrip() {
-        val (c, sel) = controller(Host(MenuStyle.LIST), minimalRows)
-        assertEquals(true, c.homeMove(NxButton.UP, repeat = false)); assertEquals(2, sel.value.index)
+    // A tablet's Carousel: UP from a card reaches the dock's middle square; DOWN goes back to the card it left.
+    @Test fun carouselUpGoesToTheDockAndBack() {
+        val rows = listOf(MainRow.Pin(g2), MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
+        val (c, sel) = controller(Host(MenuStyle.CAROUSEL), rows, sel = 0, frame = TABLET)
+        c.homeMove(NxButton.UP, repeat = true); assertEquals(0, sel.value.index)   // held: never crosses
+        c.homeMove(NxButton.UP, repeat = false); assertEquals(3, sel.value.index)
+        c.homeMove(NxButton.DOWN, repeat = true); assertEquals(3, sel.value.index)
         c.homeMove(NxButton.DOWN, repeat = false); assertEquals(0, sel.value.index)
     }
 
-    // Carousel: UP from a card reaches the strip's middle square; DOWN goes back to the card it left.
-    @Test fun carouselUpGoesToStripAndBack() {
-        val rows = listOf(MainRow.AllGames, MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t2), MainRow.PinnedTool(t3))
-        val (c, sel) = controller(Host(MenuStyle.CAROUSEL), rows, sel = 2)
-        c.homeMove(NxButton.UP, repeat = true); assertEquals(2, sel.value.index)   // held: never crosses
-        c.homeMove(NxButton.UP, repeat = false); assertEquals(4, sel.value.index)
-        c.homeMove(NxButton.DOWN, repeat = true); assertEquals(4, sel.value.index)
-        c.homeMove(NxButton.DOWN, repeat = false); assertEquals(2, sel.value.index)
-    }
-
-    // The stat cards arriving while the strip holds the selection: UP still goes back to the card it left.
-    @Test fun carouselStripGoesBackToItsCardAfterARebuild() {
-        val strip = listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2))
+    // A game arriving while the dock holds the selection: UP still goes back to the card it left.
+    @Test fun carouselDockGoesBackToItsCardAfterARebuild() {
+        val dock = listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t2))
         for (card in listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2))) {
-            val from = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2)) + strip
-            val to = listOf(MainRow.AllGames, MainRow.MonthCard) + from
-            val (c, sel) = controller(Host(MenuStyle.CAROUSEL), from, sel = from.indexOf(card))
+            val from = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.Pin(g2)) + dock
+            val to = listOf(MainRow.Shelf(g2, shelf)) + from
+            val (c, sel) = controller(Host(MenuStyle.CAROUSEL), from, sel = from.indexOf(card), frame = TABLET)
             c.homeMove(NxButton.UP, repeat = false); assertEquals(true, sel.value.index >= 2)
-            sel.value = ListSelection(sel.value.index + 2, to.size)
+            sel.value = ListSelection(sel.value.index + 1, to.size)
             lastScreen.value = Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))
             c.homeMove(NxButton.UP, repeat = false); assertEquals(to.indexOf(card), sel.value.index)
         }
@@ -211,16 +210,26 @@ class HomeControllerTest {
         assertEquals(2, c.rememberedRow(ListSelection(0, from.size), to).index)
     }
 
-    // The last card unpinned: the selection stays among the cards (the one before it), never jumping into the strip.
-    @Test fun removedLastCardStaysInTheRow() {
-        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL)) {
-            val cont = MainRow.Continue(g1, ResumeInfo.NONE)
-            val from = listOf(cont, MainRow.Pin(g2), MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
-            val to = listOf(cont, MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
-            val (c, _) = controller(Host(style), from, sel = 1)
-            assertEquals(0, c.keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to)))), "$style")
+    // The last game before the tools unpinned: the selection stays among the games and cards, never jumping onto a tool.
+    @Test fun aGameGoneNeverHandsTheSelectionToATool() {
+        val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+        val tools = listOf(MainRow.PinnedTool(t1), MainRow.PinnedTool(t3))
+        for ((style, frame) in listOf(MenuStyle.LIST to PHONE, MenuStyle.GRID to TABLET, MenuStyle.CAROUSEL to TABLET)) {
+            val (c, _) = controller(Host(style), listOf(cont, MainRow.Pin(g2)) + tools, sel = 1, frame = frame)
+            assertEquals(0, c.kept(listOf(cont, MainRow.Pin(g2)) + tools, listOf(cont) + tools), "$style")
         }
+        // Grid: the games follow the tools, so the last one gone leaves only cards before them.
+        val (c, _) = controller(Host(), listOf(cont) + tools + MainRow.Pin(g2), sel = 3)
+        assertEquals(0, c.kept(listOf(cont) + tools + MainRow.Pin(g2), listOf(cont) + tools))
     }
+    // The last tool unpinned while selected: the row now at its place.
+    @Test fun theLastToolGoneLeavesTheRowInItsPlace() {
+        val cont = MainRow.Continue(g1, ResumeInfo.NONE)
+        val (c, _) = controller(Host(), listOf(cont, MainRow.PinnedTool(t1), MainRow.Pin(g2)), sel = 1)
+        assertEquals(1, c.kept(listOf(cont, MainRow.PinnedTool(t1), MainRow.Pin(g2)), listOf(cont, MainRow.Pin(g2))))
+    }
+    private fun HomeController.kept(from: List<MainRow>, to: List<MainRow>) =
+        keptIndex(Screen.Systems(listOf(MenuTab(MenuCategory.HOME, from))), Screen.Systems(listOf(MenuTab(MenuCategory.HOME, to))))
 
     // The sheet belongs to Home: off Home it closes and takes no button.
     @Test fun theSheetClosesOffHome() {
@@ -232,7 +241,7 @@ class HomeControllerTest {
         assertNull(c.toolsSheet.value)
     }
 
-    // A tool unpinned (not behind +N) keeps its place in the strip, not +N.
+    // A tool unpinned (not behind +N) keeps its place among the tools, not +N.
     @Test fun anUnpinnedToolKeepsItsPlaceNotMore() {
         val cont = MainRow.Continue(g1, ResumeInfo.NONE)
         val tA = ToolRow(ToolKind.APP, "A", null, "a"); val tB = ToolRow(ToolKind.APP, "B", null, "b"); val tC = ToolRow(ToolKind.APP, "C", null, "c")

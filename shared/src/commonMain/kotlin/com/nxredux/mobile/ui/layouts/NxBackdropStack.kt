@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
@@ -77,6 +78,7 @@ fun NxBackdropStack(
     val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
     val grey = unselectedGreys(LocalUnselectedArt.current, focused)
     val focus = nxLitness(focused)
+    val whole = LocalCarouselWhole.current
     val window = LocalWindowSize.current
     // The geometry is laid out for the left and mirrored for the right: the deeper side's inset, so it clears the camera either way.
     val gutter = nxPageInset().let { maxOf(it.start, it.end).value }
@@ -129,7 +131,7 @@ fun NxBackdropStack(
                         }
                         return@NxStack
                     }
-                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(distance(), focus()) else 1f }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey && !whole(i)) backdropFocusSaturation(distance(), focus()) else 1f }, contentAlignment = Alignment.Center) {
                         if (override != null) Box(Modifier.fillMaxHeight().aspectRatio(1f)) { override() } else BoxArt(games[i]) { onAspect(i, it) }
                     }
                 },

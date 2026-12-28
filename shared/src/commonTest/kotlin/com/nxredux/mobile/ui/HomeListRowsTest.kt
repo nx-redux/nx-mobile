@@ -29,7 +29,7 @@ class HomeListRowsTest {
             MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NOT_STARTED),
             MainRow.Shelf(c, HomeShelf.PICK_UP), MainRow.PinnedTool(t1), MainRow.PickAGame,
         ))
-        assertEquals(listOf("Continue", null, "New", "2h", "Not started", null, null, null), rows.map { it.tag })
+        assertEquals(listOf("Continue", null, "New", "2h", "Not started", null, "App", null), rows.map { it.tag })
         assertEquals(cont.entry.game.shownName, rows[0].label)
         assertEquals(t1.label, rows[6].label)
         assertNull(rows[2].secondary)

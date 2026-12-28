@@ -86,7 +86,7 @@ The rules are in three layers, each adding to the one above:
   slots, the Artwork key card):
   - one corner, 8 ([NX_TILE_RADIUS]), whatever the tile's size;
   - unlit, one hairline over the tile: 1 of the ink at 14% ([NX_TILE_HAIRLINE], [NX_TILE_HAIRLINE_ALPHA]). The
-    selected tile drops it, so no faint line shows inside its ring. A bare tile (a bottom-row tool, a widget outside
+    selected tile drops it, so no faint line shows inside its ring. A bare tile (a widget outside
     Edit) has none;
   - selected, the ring outside the tile: 3 of the ground's colour (black; a panel's own colour on a panel), then 2 of
     the accent ([NX_TILE_RING_GAP], [NX_TILE_RING_WIDTH], [HOME_RING_OUT] = 5). Nothing is scaled, filled or drawn
@@ -96,7 +96,7 @@ The rules are in three layers, each adding to the one above:
     card) stays on the page's black.
 - Not tiles, each keeping its own frame: a Carousel card (14 corners, a black plate, a 2 edge of the ink at 8%, no
   ring: its place and size are the selection, [NxMenuTile]) and List Home's Pick a game card drawn like it; Carousel
-  Home's stat cards (the hairline, no ring, below); the bottom row's bare tools (6 corners, the ring only); a Layouts
+  Home's stat cards (the hairline, no ring, below); a Layouts
   picture; the Game Switcher's picture; the in-game menu's save slot card; a list row's round picture; the game
   panel's shortcut buttons.
 - The word's capitals are centred in the pill ([NX_TAG_CAP_HEIGHT]), not its line box, so a word of capitals and
@@ -106,7 +106,7 @@ The rules are in three layers, each adding to the one above:
 - The unselected art setting (Row focus / Full colour / Greyscale) greys game art only. It never greys tools, text cards
   or the stats' text. It holds on the grids and on every Carousel (cards and cut-outs, Home's and the game lists'):
   Full colour never greys the side items, Greyscale always does, Row focus only while the row does not hold the
-  selection (Home's bottom row does) ([unselectedGreys]).
+  selection (a tablet's dock does) ([unselectedGreys]).
 
 **Waits and empties.**
 - A wait (something is on its way, how long is not known) shows the spinner over its words; an empty state (there is
@@ -193,7 +193,7 @@ The rules are in three layers, each adding to the one above:
   Settings decide this, never the selection, so moving never makes the content jump. The tab row keeps no pad focus: L1 / R1 switch
   tabs. LEFT / RIGHT switch them too only where they scroll nothing (List, Minimal, a Vertical Carousel): scrolling
   never leaves the tab. A Horizontal Carousel or Backdrop row goes round past its ends on a fresh press and stops there
-  on a held one, as UP / DOWN do in a list; a Grid's row, Home's tools and the Widgets page stop at their ends.
+  on a held one, as UP / DOWN do in a list; a Grid's row, a tablet's dock and the Widgets page stop at their ends.
 - Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
   left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for
@@ -205,14 +205,13 @@ The rules are in three layers, each adding to the one above:
   cells, 2 apart.
 
 **Bottom row** (the hints row, 44, [MENU_TAB_ROW_HEIGHT]), on every page of the app:
-- 44 tall whenever it shows (tools, hints or both); the content ends on its top. Holding nothing (no tools, Button
-  hints off or a touch-only screen) it is dropped and the content runs to 12 above the bottom (2.3).
+- 44 tall whenever it shows; the content ends on its top. With no hints (Button hints off or a touch-only screen) it
+  is dropped and the content runs to 12 above the bottom (2.3).
 - The hints sit at the start side's margin, in line with the tab words above, on every main menu tab, the Games tab
-  and the game lists; only beside Home's pinned tools do they sit at the end. One on a phone held upright, two sideways.
+  and the game lists; only under a tablet's dock with tools do they sit at the end, one on it upright, two sideways.
 - A console, collection or tool row says A Open first, then its other hints.
-- A row of hints alone shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
-  Netplay, then Recent and Search), drawn in pad order; beside Home's pinned tools, the
-  first one (upright) or two.
+- The row shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
+  Netplay, then Recent and Search), drawn in pad order.
 - The Games tab picks its hints by priority.
 - The Game Switcher's Full screen bottom row ([SwitcherInfoRow]): the selected game's stats on one line at the start
   side's margin, the hints at the end, 24 at least between them ([SWITCHER_INFO_GAP]). The stats show only where the
@@ -313,7 +312,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
 | Gap | 10 ([HOME_NAME_GAP]) | nothing; the selection ring fits in it |
 | Content | the rest | the grid, list or carousel |
 | Bottom fade | 20 ([HOME_FADE]), the content area's last 20 | the content fading into black |
-| Bottom row | 44 when it shows; none when empty | pinned tools and button hints |
+| Bottom row | 44 when it shows; none when empty | button hints |
 | Bottom edge | 12 touch-only, 0 framed; 12 on every device when the bottom row is dropped ([HOME_EMPTY_ROW_EDGE]) | nothing |
 
 - The top row and the bottom row both stand on black at 90% ([MENU_TOP_ROW_ALPHA]), from the screen's edge to the
@@ -325,14 +324,13 @@ Every Home layout and the Games tab share one frame, top to bottom:
   down it. They end sharply at the content area's edges; a list runs on to its end. Both use the grid's two overlay
   fades ([HomeTopFade] from the top row's foot, the bottom row's [HomeBottomBand] fade), over the names and the
   picture alike, each only while rows lie beyond that edge; the names draw no fades of their own. A list that fits starts at the top, never dropped to the bottom. A tablet keeps its own layout.
-- With no name line, a selected pinned tool shows as its icon only; nothing names it.
-- List's order: Continue, the pinned games, then the shelves Most played, New, Not started (and Pick up again). Each
-  row's tag after its name (the tag pill, 1.1) says why it is there: Continue, New, Not started; a Most played game
+- List's order: Continue, the pinned games, the pinned tools, then the shelves Most played, New, Not started (and Pick up again). Each
+  row's tag after its name (the tag pill, 1.1) says why it is there: Continue, New, Not started; a pinned tool's says App; a Most played game
   its play time, a Pick up again game when it was last played (e.g. "3 weeks ago"). A pinned game's row shows its
   badge (Hack, MSU-1) when it has one. Every shelf has a Show / Hide in Layouts → Home, Pick up again too.
 - Minimal's names carry the same tags as List's, the same tag pill after the name, centred on the name's x-height;
   the selected name's tag is in the accent as the name is, crossing over with it as the selection moves (grey while
-  Home's tools strip holds the selection), and does not grow with the name.
+  a tablet's dock holds the selection), and does not grow with the name.
   A game list's Minimal names carry the game's badge the same way, as its List rows do (1.2).
 - List's picture is the page's background, the lowest layer, drawn as the Games tab's List draws it, by Home's own
   List art ([AppSettings.homeListArt], Layouts → Home and Home's Layout panel, apart from the game lists'):
@@ -424,35 +422,47 @@ Every Home layout and the Games tab share one frame, top to bottom:
   Home's own Art type and Backdrop ([AppSettings.homeCarouselArt], [AppSettings.homeCarouselBackdrop]; Home's
   Layout panel and Layouts → Home), and its Orientation as the game lists' (Horizontal, Vertical left or right,
   [AppSettings.homeCarouselAlignment]; Vertical: the game lists' stacks; UP / DOWN
-  along the stack, DOWN past its end to the bottom row, LEFT / RIGHT switch tab). All games, Most played and This
-  month stay Home's own cards, before Continue. Before the first play there is no All games card: the welcome card in
+  along the stack, LEFT / RIGHT switch tab). All games, Most played and This
+  month stay Home's own cards, then the pinned tools' group (2.4), before Continue. Before the first play there is no All games card: the welcome card in
   Continue's place has the same count, and the reason line says "Pick a game".
   Under the selection the game lists' caption: the console in grey, the name (up to two lines beside a small screen's
-  card), then the reason on one line. Its box is the content area; the tools in the bottom row.
+  card), then the reason on one line. Its box is the content area.
 - The small-screen row is centred in its box, from under the tab words ([carouselBox]) to the bottom row: as far from
   the tab words as from the hints.
 - On a small screen the Games tab shows only the badge and the name.
 
-## 2.3 Bottom row: three states (every page)
+## 2.3 Bottom row: two states (every page)
 
-**Tools pinned.** The row is 44 tall ([MENU_TAB_ROW_HEIGHT]).
-- The tools sit from the start side's margin: bare icons, no square border, the icon 0.9 of a 32 square
-  ([HOME_BAR_SQUARE]), 8 apart.
-- The selected tool's ring stays inside the row, even on the screen's edge.
-- As many tools as fit beside the hints' room (200 sideways, 110 upright). Past that, the last place shows "+N", which
-  opens the Pinned tools sheet.
-- The hints, when on, sit at the end side's margin, the tools holding the start. The tools never push them.
+The row holds the hints alone. Home's pinned tools are in its content (2.4), on a tablet in the dock.
 
-**No tools, hints showing.**
-- The hints sit at the start side's margin, in line with the tab words above, as on every tab.
+**Hints showing.**
+- The hints sit at the start side's margin, in line with the tab words above, as on every tab; on a tablet's Home, at
+  the end side's under a dock with tools.
 - They stay centred on the same 44 line as on every other tab, so they never jump between tabs.
-- The row is 44 tall as with tools: the content ends on its top, where every other page's content ends.
+- The row is 44 tall ([MENU_TAB_ROW_HEIGHT]), 35 with a controller or a skin ([MENU_FRAMED_ROW_HEIGHT]): the content
+  ends on its top, where every other page's content ends.
 
-**No tools, no hints.**
+**No hints.**
 - The bottom row is dropped.
 - The content (and its 20 fade) ends 12 above the screen's bottom on every device, controller or not
   ([HOME_EMPTY_ROW_EDGE]).
 - To the eye, this gap matches the space above the tab words.
+
+## 2.4 Home's pinned tools
+
+- **Grid and Carousel: one group**, a 2×2 of tool squares filling one card's place ([HomeToolsGroup]), 12 apart, each
+  with the tile's hairline and corners, the icon 0.46 of its shorter side. On a 640-wide screen the Grid's squares are
+  about 64, so a finger hits them.
+  - Grid: after Continue, This month and Most played, before the pinned games; with Landscape games it is as wide as a game.
+  - Carousel: the card right before Continue, so one LEFT (or UP in a vertical stack) reaches it. Under it the caption is
+    the selected tool's name.
+  - Four places. Fewer tools leave the rest empty; more put "+N" in the last, which opens the Pinned apps sheet.
+  - The selected tool wears the ring, in the Carousel too. The first tap selects a tool, the second opens it.
+  - The d-pad goes from square to square, then out past the group's sides to the next card. It enters at the side it
+    comes from: LEFT the right-hand square, DOWN a top one, UP a bottom one, the nearer of the two. An empty place is
+    never landed on. In a vertical stack LEFT / RIGHT switch tab only past the group's sides.
+- **List and Minimal: rows** like the games', with the tag "App", every tool, after the pinned games and before the shelves.
+- **Tablet: the dock**, in every layout.
 
 ---
 
@@ -494,8 +504,8 @@ Adds to Parts 1 and 2.
   top (the screen's bottom less 12 when the bottom row is dropped). So the centred place follows the bottom row's
   state; the rows, tiles and start do not.
 - The last row stops with its ring clear of the bottom fade.
-- The d-pad: UP from the first row and DOWN from the last reach the bottom row's tools; with no tools pinned the grid
-  wraps on itself, UP from the first row to the last and DOWN from the last to the first.
+- The d-pad: the grid wraps on itself, UP from the first row to the last and DOWN from the last to the first; on a
+  tablet through the dock.
 
 ## 3.4 Fades
 
@@ -511,7 +521,6 @@ Adds to Parts 1 and 2.
 
 # Still open
 
-- Tablet: the dock band for the This month and Most played chips; only the tools moved to the bottom row.
 - Tablet (TV face) Home Grid: the selection's name in the accent, wrapping to 2 lines; a game's synopsis, its first
   paragraph, under its genre line, 3 lines at most (5 on a tablet 900 or taller, whose grid starts 40 lower), 2 fewer
   under a 2-line name; the name and synopsis 60% of the width held sideways, 80% upright. Its rows run on under the 20 dp bottom

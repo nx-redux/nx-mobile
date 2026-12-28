@@ -48,14 +48,12 @@ class LeftCarouselPlaceTest {
             )
             for (f in chromes) {
                 val u = homeUnits(f)
-                val area = homeViewBottom(u, hasTools = false) - homeUntitledTop(u)
-                assertEquals(box(h), area - homeCarouselBoxSlack(u, hasTools = false), 1e-3f, "$f")
-                assertEquals(left, carouselLeftAnchored(area, homeCarouselBoxSlack(u, hasTools = false)), "$f")
+                val area = homeViewBottom(u) - homeUntitledTop(u)
+                assertEquals(box(h), area - homeCarouselBoxSlack(u), 1e-3f, "$f")
+                assertEquals(left, carouselLeftAnchored(area, homeCarouselBoxSlack(u)), "$f")
             }
         }
-        val touch = homeUnits(HomeFrame(smallW, 320f, false, edge = SCREEN_EDGE, hints = false))
-        assertEquals(0f, homeCarouselBoxSlack(homeUnits(HomeFrame(smallW, 320f, false)), hasTools = false), 1e-3f)
-        assertTrue(homeCarouselBoxSlack(touch, hasTools = true) < homeCarouselBoxSlack(touch, hasTools = false))   // tools keep the row
+        assertEquals(0f, homeCarouselBoxSlack(homeUnits(HomeFrame(smallW, 320f, false))), 1e-3f)
     }
 
     // The selected card fills the box less its margins (held to half the width, then centred), at the

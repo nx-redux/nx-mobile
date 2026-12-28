@@ -133,9 +133,12 @@ internal fun homeFacts(
     MainRow.AllGames -> HomeFacts(null, extra = listOf(gamesLabel(games), consolesLabel(consoles)))
     MainRow.PickAGame -> HomeFacts(null, extra = listOf(homeWelcomeTitle(games)))
     is MainRow.PinnedTool -> HomeFacts(null, extra = listOf(if (row.row.appId != null) "Android app" else "App"))
-    is MainRow.MoreTools -> HomeFacts(null, extra = listOf("${row.count} more"))
+    is MainRow.MoreTools -> HomeFacts(null, extra = listOf(homeMoreLabel(row.count)))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null)
 }
+
+/** What "+N" stands for: the [count] pinned tools past the last place. */
+internal fun homeMoreLabel(count: Int): String = "$count more"
 
 private fun gameTime(info: GameInfo?): String? = info?.totalMs?.takeIf { it > 0L }?.let(GameTimeFormat::duration)
 

@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
@@ -945,6 +946,7 @@ private fun BoxScope.BackdropRowItem(
     val g = look.g
     val current by rememberUpdatedState(look)
     val shownAt by rememberUpdatedState(at)
+    val whole = LocalCarouselWhole.current
     Box(
         Modifier.align(Alignment.Center).size(g.itemW.dp, g.itemH.dp)
             .graphicsLayer {
@@ -956,17 +958,17 @@ private fun BoxScope.BackdropRowItem(
                 translationY = (top - look.bandTop - (look.bandH - look.rowH) / 2).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
-                val a = if (look.fadeFurther) mainMenuSideAlpha(i - at()) else backdropFocusAlpha(r.alpha, focus())
+                val a = if (whole(i)) 1f else if (look.fadeFurther) mainMenuSideAlpha(i - at()) else backdropFocusAlpha(r.alpha, focus())
                 alpha = if (r.visible) a.coerceIn(0f, 1f) else 0f
                 compositingStrategy = itemCompositing(look.marks)
             },
         contentAlignment = Alignment.Center,
     ) {
         // An overridden item (Home's stat card) in its shape ([statCardAspect]) fitted to the slot, greyed with the boxes
-        // (no ring to keep room for: [LocalHomeRing]).
+        // (no ring to keep room for: [LocalHomeRing]; one with its own draws in full: [LocalCarouselWhole]).
         if (override != null) {
             val (cw, ch) = cardInRoom(g.itemW, g.itemH, statCardAspect(game?.art))
-            Box(Modifier.size(cw.dp, ch.dp).nxSaturation(0.dp) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) { override() }
+            Box(Modifier.size(cw.dp, ch.dp).nxSaturation(0.dp) { if (grey && !whole(i)) backdropFocusSaturation(i - at(), focus()) else 1f }) { override() }
         }
         // A game list's unselected boxes in greyscale, the colour coming back as one slides into the selection.
         else if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) { BoxArt(game, logoOnFloor = true) { onAspect(i, it) } }
@@ -1048,6 +1050,7 @@ private fun BoxScope.LeftCutOutRow(
     val meanW by remember(sizes) { derivedStateOf { sizes.value.widths.average().toFloat() } }
     val swipeG = place.swipeGeometry().copy(itemW = meanW)
     val hasLongPress = onLongPress != null
+    val whole = LocalCarouselWhole.current
 
     Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.cutOutMoreBefore(pos.value, widths()) }) { place.cutOutMoreAfter(pos.value, widths()) }) {
         NxRow(count, selectedIndex, pos, swipeG, place.selTop, place.selH, onSelect, onOpen, onLongPress, reach = reach) { i, _, at, taps ->
@@ -1064,11 +1067,11 @@ private fun BoxScope.LeftCutOutRow(
                         translationY = (place.cutOutTop(d, h) - h * (1f - s) / 2 - place.selTop).dp.toPx()
                         scaleX = s
                         scaleY = s
-                        alpha = if (place.cutOutVisible(i, at(), widths())) backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus()) else 0f
+                        alpha = if (!place.cutOutVisible(i, at(), widths())) 0f else if (whole(i)) 1f else backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus())
                     }
                     .shownItemTaps(i, taps, hasLongPress) { place.cutOutVisible(i, shownAt(), widths()) },
             ) {
-                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) {
+                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey && !whole(i)) backdropFocusSaturation(i - at(), focus()) else 1f }) {
                     val override = itemOverride?.invoke(i)
                     if (override != null) override() else BoxArt(games[i]) { onAspect(i, it) }
                 }

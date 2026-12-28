@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.NxColors
@@ -47,6 +46,13 @@ internal const val HOME_RING_OUT = NX_TILE_RING_GAP + NX_TILE_RING_WIDTH
 val LocalHomeRing = staticCompositionLocalOf { true }
 
 /**
+ * Whether a Carousel's item i draws in full as soon as it is selected, not only once it has slid to the centre: one with
+ * a ring of its own (Home's tools' group), which the sides' fade and greyscale would show late and, drawing the item in
+ * a layer of its bounds, cut. Read at draw time.
+ */
+internal val LocalCarouselWhole = staticCompositionLocalOf<(Int) -> Boolean> { { false } }
+
+/**
  * What a selected tile [width] × [height] px asks its scroll to show ([androidx.compose.foundation.relocation.BringIntoViewRequester]):
  * itself with its ring and the scroll fade ([fadePx]) above and below, so the scroll's clip never cuts the ring and the
  * fade never dims it.
@@ -73,17 +79,16 @@ internal fun nxTileGroundColor(colors: NxColors): Color = colors.modalPanel
 /**
  * A tile's frame: [selected], the selection ring outside the tile (3 dp of [ringGround], then 2 dp accent) and no
  * hairline, so no faint line shows inside the ring; else the hairline over the content, none when [bare] (a mark on
- * the page with no square of its own). [radius] is [NX_TILE_RADIUS] for every tile; only a bare bottom-row tool, far
- * smaller than a tile, passes its own.
+ * the page with no square of its own).
  */
 @Composable
-internal fun Modifier.nxTileFrame(selected: Boolean, radius: Dp = NX_TILE_RADIUS, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
+internal fun Modifier.nxTileFrame(selected: Boolean, ringGround: Color = Color.Black, bare: Boolean = false): Modifier {
     val accent = LocalNxColors.current.accent
     val ink = LocalNxColors.current.listText.copy(alpha = NX_TILE_HAIRLINE_ALPHA)   // role: an unlit tile's hairline
     val mark = nxTileMark(selected, LocalHomeRing.current, bare)
     return drawWithContent {
         drawContent()
-        val r = radius.toPx()
+        val r = NX_TILE_RADIUS.toPx()
         if (mark == NxTileMark.RING) {
             val gap = NX_TILE_RING_GAP.dp.toPx()
             val w = NX_TILE_RING_WIDTH.dp.toPx()

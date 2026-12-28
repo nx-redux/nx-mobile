@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.layouts
 
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
+import com.nxredux.mobile.ui.components.LocalNxTapOpens
+import com.nxredux.mobile.ui.homeStripRow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +35,7 @@ import com.nxredux.mobile.ui.games.HomeMonthCard
 import com.nxredux.mobile.ui.games.HomeMostPlayedCard
 import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.gamePictures
+import com.nxredux.mobile.ui.games.homeMoreLabel
 import com.nxredux.mobile.ui.games.homeReason
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
@@ -109,7 +113,7 @@ internal fun TabCarouselScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { homeUnits(frame) }
-        val m = carouselBox(u, hasTools = false)
+        val m = carouselBox(u)
         if (vertical) NxBackdropStack(
             null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
@@ -117,7 +121,7 @@ internal fun TabCarouselScreen(
             null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
         )
-        CarouselGrounds(u, hasTools = false, vertical, selection, tiles.size)
+        CarouselGrounds(u, vertical, selection, tiles.size)
     }
 }
 
@@ -147,27 +151,32 @@ internal fun HomeCarouselScreen(
         val tv = ctx.tv
         val items = ctx.items
         if (items.isEmpty()) {
-            if (!tv) HomeBottomBand(u, hasTools = ctx.hasTools)
+            if (!tv) HomeBottomBand(u)
             return@HomePageShell
         }
         val stack = !tv && vertical
         val focus = ctx.parkedSelection
+        val cards = remember(rows, tv) { homeCards(rows, tv) }
+        val card = remember(cards, focus) { { cards.cardOf(focus()) } }
+        val whole = remember(cards, card) { { c: Int -> c == cards.groupCard && card() == c } }
         val stats = ctx.stats
         val mode = LocalUnselectedArt.current
         val portrait = ctx.frame.portrait
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
-        val pinned = remember(rows, ctx.end, tv, selection) { { homeCarouselPinned(rows, selection(), ctx.end, tv) } }
-        val title = remember(items, stats, pinned) { { (pinned() ?: items.getOrNull(focus()))?.let { homeTopName(it, stats) } } }
-        val console = remember(items, view.top, pinned) {
+        val onTool = remember(items) { { items.getOrNull(focus())?.let(::homeStripRow) == true } }
+        val title = remember(items, stats) { { items.getOrNull(focus())?.let { homeTopName(it, stats) } } }
+        val console = remember(items, view.top) {
             {
-                if (pinned() != null) PINNED_APP_LABEL
-                else items.getOrNull(focus())?.let { r -> r.listed()?.system?.displayName ?: view.top?.system?.displayName.takeIf { r == MainRow.MostPlayedCard } }
+                when (val r = items.getOrNull(focus())) {
+                    is MainRow.PinnedTool -> PINNED_APP_LABEL
+                    is MainRow.MoreTools -> homeMoreLabel(r.count)
+                    MainRow.MostPlayedCard -> view.top?.system?.displayName
+                    else -> r?.listed()?.system?.displayName
+                }
             }
         }
-        val badge = remember(items, view.top, pinned) {
-            { if (pinned() != null) null else items.getOrNull(focus())?.let { homeTopBadge(it, view) } }
-        }
+        val badge = remember(items, view.top) { { items.getOrNull(focus())?.takeUnless(::homeStripRow)?.let { homeTopBadge(it, view) } } }
         // Read through states, not keys: the caller's lambdas change with every refresh of the game info or the clock, and
         // a key would rebuild every lambda below with them; this way only what shows the line reads it again.
         val latestGameInfo by rememberUpdatedState(gameInfo)
@@ -184,11 +193,23 @@ internal fun HomeCarouselScreen(
             }
         }
         val gameInfoLines = remember(allInfo, shown) { { shownInfo(allInfo(), shown) } }
-        val reason = remember(gameReason, pinned) { { if (pinned() != null) emptyList() else gameReason() } }
-        val info = remember(gameInfoLines, pinned) { { if (pinned() != null) emptyList() else gameInfoLines() } }
-        val override: (Int) -> (@Composable () -> Unit)? = remember(items, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode) {
-            { i ->
-                when (items.getOrNull(i)) {
+        val reason = remember(gameReason, onTool) { { if (onTool()) emptyList() else gameReason() } }
+        val info = remember(gameInfoLines, onTool) { { if (onTool()) emptyList() else gameInfoLines() } }
+        val tapOpens = LocalNxTapOpens.current
+        val cardOpens = remember(cards, tapOpens) { { c: Int -> tapOpens(cards.rowOf(c)) } }
+        // The group's squares take their own taps: a swipe onto it selects its first tool, a tap between them opens none.
+        val selectCard = remember(cards, focus, onSelect) { { c: Int -> if (c != cards.groupCard || focus() !in cards.group) onSelect(cards.rowOf(c)) } }
+        val openCard = remember(cards, onOpen) { { c: Int -> if (c != cards.groupCard) onOpen(cards.rowOf(c)) } }
+        val pressCard = longPress?.let { lp -> remember(cards, lp) { { c: Int -> if (c != cards.groupCard) lp(cards.rowOf(c)) } } }
+        val override: (Int) -> (@Composable () -> Unit)? = remember(items, cards, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode, tapOpens, onSelect, onOpen, longPress) {
+            { c ->
+                val i = cards.rowOf(c)
+                if (c == cards.groupCard) (@Composable {
+                    // Its squares ring and tap as rows, not as the row's cards do.
+                    CompositionLocalProvider(LocalHomeRing provides true, LocalNxTapOpens provides tapOpens) {
+                        HomeToolsGroup(items, cards.group, selection, onSelect, onOpen, longPress, Modifier.fillMaxSize())
+                    }
+                }) else when (items.getOrNull(i)) {
                     MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> (@Composable {
                         HomeLitSquare(i, selection) { lit ->
                             val tint = homeArtTint(mode, lit, selection() < ctx.end)
@@ -206,35 +227,42 @@ internal fun HomeCarouselScreen(
             }
         }
         val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-        val caption = remember(console, synopsis, tv, shown, gameInfoLines, homeTitle, pinned) {
+        val caption = remember(console, synopsis, tv, shown, gameInfoLines, homeTitle, onTool) {
             GameCaption(
                 console.takeIf { homeTitle.console }, oneRow = false,
-                synopsis = { if (pinned() != null) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
+                synopsis = { if (onTool()) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
                 synopsisShown = shown.description, layoutInfo = gameInfoLines, nameShown = homeTitle.name,
             )
         }
-        val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u, ctx.hasTools)
+        val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u)
         val rowFocused = { selection() < ctx.end }
-        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u, ctx.hasTools)) {
+        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalCarouselWhole provides whole, LocalNxTapOpens provides cardOpens, LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u)) {
             GameCarouselRow(
                 cardArt = art.card,
                 vertical = stack,
-                tiles = { remember(items, art) { items.map { r -> r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Collection("") } } },
-                games = { remember(items, art) { items.map { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) } } },
-                selection = focus,
-                onSelect = onSelect, onOpen = onOpen, onLongPress = longPress,
+                tiles = {
+                    remember(items, cards, art) {
+                        cards.map(items) { r ->
+                            // The tools' group as a game's card: beside the selection the row dims every other card, which over a Backdrop would show as a slab between its squares.
+                            r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: if (homeStripRow(r)) GridTile.Game(null, "") else GridTile.Collection("")
+                        }
+                    }
+                },
+                games = { remember(items, cards, art) { cards.map(items) { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) } } },
+                selection = card,
+                onSelect = selectCard, onOpen = openCard, onLongPress = pressCard,
                 captionTitle = title, captionInfo = info, captionLine = reason, captionBadge = badge,
                 modifier = box, layoutKey = layoutKey, alignment = alignment,
                 cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             )
         }
-        if (!tv) CarouselGrounds(u, hasTools = ctx.hasTools, stack, focus, items.size)
+        if (!tv) CarouselGrounds(u, stack, card, cards.count)
     }
 }
 
 /** Tablet Carousel box under the details area: ends at the dock margin when [hasDock], else the content bottom. */
 internal fun tvCarouselBox(u: HomeUnits, hasDock: Boolean): Modifier {
-    val bottom = if (hasDock) homeDockTop(u) - HOME_STRIP_MARGIN else homeViewBottom(u, hasTools = false)
+    val bottom = if (hasDock) homeDockTop(u) - HOME_STRIP_MARGIN else homeViewBottom(u)
     return Modifier.fillMaxWidth().padding(top = homeTvGridTop(u).dp).height((bottom - homeTvGridTop(u)).dp)
 }
 
@@ -245,27 +273,24 @@ internal fun homeCarouselMenu(row: MainRow?, tabMenu: Boolean = false): Boolean 
  * Extra height in dp vs the controller-chrome baseline (no edge, top row + hints shown) so
  * [carouselLeftAnchored] stays stable when chrome toggles change.
  */
-internal fun homeCarouselBoxSlack(u: HomeUnits, hasTools: Boolean): Float {
+internal fun homeCarouselBoxSlack(u: HomeUnits): Float {
     val ref = u.copy(edge = 0f, hints = true, topRow = true)
-    return (homeViewBottom(u, hasTools) - homeUntitledTop(u)) - (homeViewBottom(ref, hasTools) - homeUntitledTop(ref))
+    return (homeViewBottom(u) - homeUntitledTop(u)) - (homeViewBottom(ref) - homeUntitledTop(ref))
 }
 
 val LocalCarouselBoxSlack = compositionLocalOf { 0f }
 
-internal fun carouselBox(u: HomeUnits, hasTools: Boolean): Modifier =
-    Modifier.fillMaxSize().liftedBy(homeTopRowRoom(u).dp).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u, hasTools)).dp)
+internal fun carouselBox(u: HomeUnits): Modifier =
+    Modifier.fillMaxSize().liftedBy(homeTopRowRoom(u).dp).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u)).dp)
 
 @Composable
-internal fun CarouselGrounds(u: HomeUnits, hasTools: Boolean, vertical: Boolean, index: () -> Int, count: Int) {
+internal fun CarouselGrounds(u: HomeUnits, vertical: Boolean, index: () -> Int, count: Int) {
     val i = index()
     if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
-    HomeBottomBand(u, hasTools, fade = vertical && i < count - 1)
+    HomeBottomBand(u, fade = vertical && i < count - 1)
 }
 
 internal const val PINNED_APP_LABEL = "Pinned App"
-
-internal fun homeCarouselPinned(rows: List<MainRow>, selection: Int, end: Int, tv: Boolean): MainRow? =
-    if (!tv && selection >= end) rows.getOrNull(selection) else null
 
 internal fun homeReasonHasTime(row: MainRow?): Boolean =
     row is MainRow.Shelf && (row.shelf == HomeShelf.MOST_PLAYED || row.shelf == HomeShelf.PICK_UP)

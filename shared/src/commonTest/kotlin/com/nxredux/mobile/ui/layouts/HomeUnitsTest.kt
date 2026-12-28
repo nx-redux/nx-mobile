@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.layouts
 
-import com.nxredux.mobile.ui.components.HOME_RING_OUT
 import com.nxredux.mobile.ui.components.MENU_FRAMED_ROW_HEIGHT
 import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
 import kotlin.test.Test
@@ -49,19 +48,11 @@ class HomeUnitsTest {
     )
     @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
 
-    // The tools' 32 dp squares centred in the 44 dp bottom row (436 − 22 − 16); the content area ends on the row's top
-    // (436 − 44) with the tools or the hints alone; with neither the row is dropped, 12 above the bottom.
-    @Test fun stripTopNova() {
+    // The content area ends on the hints' row's top (436 − 44); with no hints the row is dropped, 12 above the bottom.
+    @Test fun viewBottomFollowsTheHints() {
         val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(398f, homeStripTop(u, hasTools = true), 0.01f); assertEquals(436f, homeStripTop(u, hasTools = false), 0.01f)
-        assertEquals(392f, homeViewBottom(u, hasTools = true), 0.01f); assertEquals(392f, homeViewBottom(u, hasTools = false), 0.01f)
-        assertEquals(424f, homeViewBottom(u.copy(hints = false), hasTools = false), 0.01f)
-    }
-    // As many 32 dp squares, 8 apart, as fit beside the hints' room: the same however wide the hints draw.
-    @Test fun toolsFitBesideTheHints() = assertEquals(9, homeToolsFit(homeUnits(frame(640f, 436f, 38f))))
-    @Test fun barSquaresStepFromTheInset() {
-        val u = homeUnits(frame(640f, 436f, 38f))
-        assertEquals(32f, homeBarSquare(u)); assertEquals(38f + 2 * 40f, homeBarX(u, 2), 0.01f)
+        assertEquals(392f, homeViewBottom(u), 0.01f)
+        assertEquals(424f, homeViewBottom(u.copy(hints = false)), 0.01f)
     }
     @Test fun dockFitTablet() {
         val u = homeUnits(frame(1316f, 779f, 38f))
@@ -84,12 +75,6 @@ class HomeUnitsTest {
         assertEquals(0f, homeGridClipTop(dropped))
         assertEquals(-MENU_TAB_ROW_HEIGHT.value, homeGridClipTop(shown))
         assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))
-    }
-
-    @Test fun a_lower_rows_squares_keep_their_ring_inside() {
-        val framed = homeUnits(HomeFrame(400f, 800f, true, edge = 5f, row = MENU_FRAMED_ROW_HEIGHT.value))
-        assertEquals(24f, homeBarSquare(framed))
-        assertTrue(homeBarSquare(framed) / 2 + HOME_RING_OUT < framed.row / 2)
     }
 
     @Test fun lower_rows_give_the_content_their_room() {

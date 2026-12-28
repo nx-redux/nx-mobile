@@ -63,7 +63,11 @@ import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
 import com.nxredux.mobile.ui.layouts.LocalRowEdges
 import com.nxredux.mobile.ui.layouts.LocalTopRow
 import com.nxredux.mobile.ui.layouts.MinimalSelected
+import com.nxredux.mobile.ui.layouts.HomeCards
+import com.nxredux.mobile.ui.layouts.HomeFace
 import com.nxredux.mobile.ui.layouts.PinnedToolsSheet
+import com.nxredux.mobile.ui.layouts.homeCards
+import com.nxredux.mobile.ui.layouts.homeUnits
 import com.nxredux.mobile.ui.layouts.TabCarouselScreen
 import com.nxredux.mobile.ui.layouts.TabGridScreen
 import com.nxredux.mobile.ui.layouts.TitleShown
@@ -120,7 +124,7 @@ fun MainMenuScreen(
     orientation: MenuOrientation = MenuOrientation.HORIZONTAL,
     onGridLayout: (Int) -> Unit = {},
     layoutKey: Any? = null,
-    onHomeLayout: (HomeFrame) -> Unit = {}, homeTablet: () -> Boolean = { false },
+    onHomeLayout: (HomeFrame) -> Unit = {},
     homeView: HomeView = HomeView(null, 0, 0),
     raSignedIn: Boolean = false,
     controllerArt: Boolean = false,
@@ -165,10 +169,13 @@ fun MainMenuScreen(
     )
     val minimalSelected = remember { MinimalSelected() }
     CompositionLocalProvider(LocalLauncherChrome provides chrome, LocalFooterMode provides FooterMode.BUTTONS, LocalTopRow provides topRow) {
+        // The frame Home's rows were built for: only a tablet's tools are in a dock.
+        val dock = remember(home, homeView.frame) { home && homeView.frame?.let { homeUnits(it).face } == HomeFace.TV }
+        val cards = remember(rows, home, dock) { if (home) homeCards(rows, tv = dock) else HomeCards(rows.size) }
         val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
             enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
-            style = style, orientation = orientation, selection = selection,
-            itemCount = { if (home) homeGridEnd(rows, homeTablet()) else rows.size },
+            style = style, orientation = orientation, selection = { cards.cardOf(selection()) },
+            itemCount = { cards.count },
             onTabSwipe = onTabSwipe, allowVerticalSwipe = !home,
         )
         Box(swipeModifier) {
@@ -184,7 +191,7 @@ fun MainMenuScreen(
             val title = mainMenuTitle(screen)
             val hasTopIcons = topIconsCoverHints(touchscreen, topIcons)
             val homeHints = menuRowHintsShown(shown.buttonHints, shown.noBar, screen)
-            val homeTools = home && rows.any { it is MainRow.PinnedTool || it is MainRow.MoreTools }
+            val dockTools = dock && rows.any(::homeStripRow)
             Column(Modifier.fillMaxSize().padding(top = menuTopRowRoom())) {
                 val tapOpens = remember(rows) { { i: Int -> !mainRowTakesTwoTaps(rows.getOrNull(i)) } }
                 CompositionLocalProvider(LocalNxTapOpens provides tapOpens, LocalBottomHints provides homeHints) {
@@ -262,7 +269,7 @@ fun MainMenuScreen(
             MenuHintsRow(
                 onHint, showHints = homeHints,
                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = menuEdge()),
-                alone = !(home && homeTools),
+                alone = !dockTools,
             ) {
                 val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }

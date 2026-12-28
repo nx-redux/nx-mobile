@@ -33,10 +33,12 @@ import com.nxredux.mobile.ui.theme.LocalNxColors
 
 /** List Home's Continue row tag, drawn after the game's name ([MainListBody]), as a shelf game's New or Not started. */
 private const val CONTINUE_TAG = "Continue"
+/** A pinned tool's tag there, so it reads apart from the games round it. */
+private const val TOOL_TAG = "App"
 
 /**
- * List Home's rows for Home's games ([rows], in Home's order: Continue or Pick a game, the pinned games, then Most
- * played, New, Not started and Pick up again): a game wears why it is on Home as its [NxRow.tag], Continue, New or Not
+ * List and Minimal Home's rows for [rows] (in Home's order: Continue or Pick a game, the pinned games, the pinned tools,
+ * then Most played, New, Not started and Pick up again): a tool wears [TOOL_TAG]; a game wears why it is on Home as its [NxRow.tag], Continue, New or Not
  * started, a Most played game its play time, a Pick up again game when it was last played; a pinned game its name alone.
  */
 internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { r ->
@@ -48,7 +50,7 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
             HomeShelf.NEW, HomeShelf.NOT_STARTED -> r.shelf.label
             HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP -> r.tag   // its play time, or when it was last played, so each shelf reads apart
         })
-        is MainRow.PinnedTool -> NxRow(r.row.label)
+        is MainRow.PinnedTool -> NxRow(r.row.label, tag = TOOL_TAG)
         is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
         MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> null
     }
@@ -67,7 +69,7 @@ internal fun HomeListScreen(
         val tv = ctx.tv
         val games = ctx.items
         var more by remember { mutableStateOf(false to false) }
-        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u, ctx.hasTools)
+        val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u)
         if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         if (games == listOf(MainRow.PickAGame)) {
             val inset = nxPageInset()
@@ -81,27 +83,27 @@ internal fun HomeListScreen(
             if (tv) MainListBody(
                 names, ctx.parkedSelection, iconsRoom, onSelect, onOpen, onLongPress,
                 Modifier.fillMaxSize().padding(bottom = bottom.dp), lit = { selection() in games.indices }, endRoom = endRoom,
-            ) else FramedListBody(u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, hasTools = ctx.hasTools, lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
+            ) else FramedListBody(u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
         }
-        if (!tv) FramedListFades(u, more, hasTools = ctx.hasTools)
+        if (!tv) FramedListFades(u, more)
     }
 }
 
 @Composable
 internal fun FramedListBody(
     u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    hasTools: Boolean, lit: () -> Boolean = { true }, endRoom: Dp = 0.dp, onPageRows: ((Int) -> Unit)? = null,
+    lit: () -> Boolean = { true }, endRoom: Dp = 0.dp, onPageRows: ((Int) -> Unit)? = null,
     onMore: (Pair<Boolean, Boolean>) -> Unit,
 ) = MainListBody(
     names, selection, homeUntitledTop(u).dp, onSelect, onOpen, onLongPress,
-    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(homeTopRowRoom(u).dp),
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u)).dp).liftedBy(homeTopRowRoom(u).dp),
     lit = lit, contentArea = true, onMore = { a, b -> onMore(a to b) }, endRoom = endRoom, onPageRows = onPageRows,
 )
 
 @Composable
-internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>, hasTools: Boolean) {
+internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>) {
     if (more.first) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
-    HomeBottomBand(u, hasTools = hasTools, fade = more.second)
+    HomeBottomBand(u, fade = more.second)
 }
 
 /** Shared List body for Games, game lists, and Consoles/Collections/Apps tabs. */
@@ -116,8 +118,8 @@ internal fun FramedListScreen(
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
-        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, hasTools = false, endRoom = endRoom, onPageRows = onPageRows) { more = it }
-        FramedListFades(u, more, hasTools = false)
+        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, endRoom = endRoom, onPageRows = onPageRows) { more = it }
+        FramedListFades(u, more)
     }
 }
 

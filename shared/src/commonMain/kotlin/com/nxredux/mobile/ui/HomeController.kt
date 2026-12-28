@@ -19,9 +19,11 @@ import com.nxredux.mobile.ui.layouts.HomeUnits
 import com.nxredux.mobile.ui.layouts.homeCarouselStep
 import com.nxredux.mobile.ui.layouts.homeDockCentres
 import com.nxredux.mobile.ui.layouts.homeDockFit
-import com.nxredux.mobile.ui.layouts.homeGridStep
 import com.nxredux.mobile.ui.layouts.homeNavShape
-import com.nxredux.mobile.ui.layouts.homeToolsFit
+import com.nxredux.mobile.ui.layouts.HomeCards
+import com.nxredux.mobile.ui.layouts.homeCards
+import com.nxredux.mobile.ui.layouts.homeCardsStep
+import com.nxredux.mobile.ui.layouts.homeGridRowStep
 import com.nxredux.mobile.ui.layouts.homeUnits
 import com.nxredux.mobile.ui.layouts.pinnedSheetCols
 import com.nxredux.mobile.ui.pad.NxButton
@@ -156,8 +158,8 @@ internal class HomeController(
     }
 
     /**
-     * The Home tab's rows for [built] in Home's layout. The Calm grid: its unit grid, then the tools strip with as many
-     * places as the frame's grid has columns ([homeToolsFit]); the stats cards follow Layouts → Home stats.
+     * The Home tab's rows for [built] in Home's layout; on a tablet the tools take as many places as its dock has
+     * ([homeDockFit]). The stats cards follow Layouts → Home stats.
      */
     fun homeRows(built: Home): List<MainRow> {
         val style = host.homeStyle()
@@ -165,7 +167,7 @@ internal class HomeController(
         val tv = u.face == HomeFace.TV
         // The cards are the tablet dock's chips, every style there (its Carousel sits in the Grid's frame).
         val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP)
-        return homeRows(built, style, if (tv) homeDockFit(u, chips) else homeToolsFit(u), host.homeCards(), tv)
+        return homeRows(built, style, host.homeCards(), tv, dockFit = if (tv) homeDockFit(u, chips) else 0)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
@@ -307,7 +309,7 @@ internal class HomeController(
      * The row to keep when Home [from] is rebuilt as [to] ([AppState]'s keptIndex on Home): a shelf game follows itself,
      * or its pin when it was just pinned ([homeFind]); a tool itself, or +N where it went behind it; Continue (or Pick a
      * game) stays on Continue; any other row still there, itself. A row gone keeps its index within its own part, the
-     * games or the strip, so a card unpinned last never hands the selection to the strip.
+     * games or the tools, so a game unpinned last never hands the selection to a tool.
      */
     fun keptIndex(from: Screen.Systems, to: Screen.Systems): Int {
         val at = selection.value.index
@@ -317,16 +319,14 @@ internal class HomeController(
         if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
         homeFind(prev, to.rows)?.let { return it }
         val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
-        val end = homeGridEnd(to.rows, tv)
-        val wasGame = at < homeGridEnd(from.rows, tv)
-        return when {
-            wasGame || end >= to.rows.size -> at.coerceIn(0, (end - 1).coerceAtLeast(0))
-            else -> at.coerceIn(end, to.rows.lastIndex)
-        }
+        val tools = homeToolsPart(to.rows, tv)
+        if (at in homeToolsPart(from.rows, tv) && !tools.isEmpty()) return at.coerceIn(tools)
+        val kept = at.coerceIn(0, to.rows.lastIndex.coerceAtLeast(0))
+        return if (kept in tools) (if (tools.first > 0) tools.first - 1 else (tools.last + 1).coerceAtMost(to.rows.lastIndex)) else kept
     }
 
     /**
-     * The d-pad on the Home tab. The Calm grid: [homeGridStep] over its grid and tools strip; a held key's
+     * The d-pad on the Home tab. The Calm grid: [homeGridRowStep]; a held key's
      * [repeat] never wraps. False off Home (or with a menu open).
      */
     fun homeMove(button: NxButton, repeat: Boolean): Boolean {
@@ -338,12 +338,13 @@ internal class HomeController(
             MenuStyle.GRID -> Unit
         }
         _homeHeld.value = repeat
-        val shape = homeGridShape(s.rows, homeUnits(homeFrameNow()))
+        val u = homeUnits(homeFrameNow())
+        val shape = homeGridShape(s.rows, u)
         val sel = selection.value
-        when (val m = homeGridStep(sel.index, shape, button)) {
+        when (val m = homeGridRowStep(sel.index, homeCards(s.rows, u.face == HomeFace.TV), shape, button)) {
             is HomeMove.To -> {
-                // A held key stops at the grid's edge: only a fresh press wraps, between the grid and the strip or
-                // round from its top to its bottom.
+                // A held key stops at the grid's edge: only a fresh press wraps, between the grid and a tablet's
+                // dock or round from its top to its bottom.
                 if (repeat && ((m.index in shape.strip) != (sel.index in shape.strip) || wrapped(button, sel.index, m.index))) return true
                 if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
             }
@@ -401,10 +402,10 @@ internal class HomeController(
     }
 
     /**
-     * The d-pad on Minimal and List Home: UP / DOWN step one name. Past either end a fresh press goes to the tools strip (UP from
-     * the first name, DOWN from the last), and from the strip UP returns to the last name, DOWN to the first; with no
-     * strip the names wrap. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the strip and stop at its ends;
-     * on a name, which they do not scroll, a fresh press switches tab. False for any other button.
+     * The d-pad on Minimal and List Home: UP / DOWN step one name, the tools among them, and past either end a fresh
+     * press wraps. A tablet's dock is past its ends instead (UP from the first name, DOWN from the last), and from it UP
+     * returns to the last name, DOWN to the first. A held key's [repeat] stops at the ends. LEFT / RIGHT walk the dock
+     * and stop at its ends; on a name, which they do not scroll, a fresh press switches tab. False for any other button.
      */
     private fun homeNamesMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         refreshStatsOnNewDay()
@@ -439,10 +440,10 @@ internal class HomeController(
         return true
     }
 
-    /** The Carousel card the strip was entered from: UP or DOWN in the strip goes back to it, wherever a rebuild put it. */
+    /** The Carousel card a tablet's dock was entered from: UP or DOWN in the dock goes back to it, wherever a rebuild put it. */
     private var carouselBack: MainRow? = null
 
-    /** The d-pad on Carousel Home ([homeCarouselStep]): the row, then the strip under it; a held key stops at the row's ends. */
+    /** The d-pad on Carousel Home ([homeCardsStep]), on a tablet the row and the dock under it ([homeCarouselStep]); a held key stops at the row's ends. */
     private fun homeCarouselMove(s: Screen.Systems, button: NxButton, repeat: Boolean): Boolean {
         _homeHeld.value = repeat
         val sel = selection.value
@@ -451,10 +452,10 @@ internal class HomeController(
         val cards = homeGridEnd(s.rows, tv)
         val strip = cards until s.rows.size
         if (sel.index < cards) carouselBack = s.rows.getOrNull(sel.index)
-        val vertical = host.homeVertical() && !tv
         val back = homeRowIn(carouselBack, s.rows) ?: homeInitialIndex(s.rows)
-        val m = homeCarouselStep(sel.index, cards, button, fresh = !repeat, strip, back, vertical)
-        // A held key never crosses to or from the strip.
+        val m = if (tv) homeCarouselStep(sel.index, cards, button, fresh = !repeat, strip, back)
+            else homeCardsStep(sel.index, homeCards(s.rows, tv = false), button, fresh = !repeat, host.homeVertical())
+        // A held key never crosses to or from the dock.
         if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
         when (m) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
@@ -466,7 +467,7 @@ internal class HomeController(
 }
 
 /**
- * [prev], a strip square, in [rows]: the same tool; a tool still [pinned] but past the strip's places, its +N; +N itself
+ * [prev], a tool's square, in [rows]: the same tool; a tool still [pinned] but past the places, its +N; +N itself
  * where it still is. Null: gone (an unpinned tool keeps its place by index).
  */
 internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow>): Int? {
@@ -479,32 +480,40 @@ internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow
     }
 }
 
-/** Whether [row] is one of the tools strip's squares. */
+/** Whether [row] is a pinned tool or the "+N" after them. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools
 
 /**
  * A grid item's width in units: Continue (or Welcome) 4, every other 2; with [landscape] games every game and the
- * stat cards 4 too; on the tablet every game 2, six across, or with [landscape] games 4, three across.
+ * stat cards and the tools' group 4 too; on the tablet every game 2, six across, or with [landscape] games 4, three across.
  */
 internal fun homeItemUnits(row: MainRow, tv: Boolean = false, landscape: Boolean = false): Int = when {
     tv -> if (landscape) 4 else 2
     row is MainRow.Continue || row == MainRow.PickAGame -> 4
-    landscape && (row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
+    landscape && (homeStripRow(row) || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
     else -> 2
 }
 
-/** Where Home's grid items end in [rows]: the first strip square, or on the tablet ([tv]) the first dock chip. */
+/** Where Home's content ends in [rows]: on the tablet ([tv]) the dock's first tool or chip; elsewhere every row is content. */
 internal fun homeGridEnd(rows: List<MainRow>, tv: Boolean): Int =
-    rows.indexOfFirst { homeStripRow(it) || tv && (it == MainRow.MonthCard || it == MainRow.MostPlayedCard) }.takeIf { it >= 0 } ?: rows.size
+    rows.indexOfFirst { tv && (homeStripRow(it) || it == MainRow.MonthCard || it == MainRow.MostPlayedCard) }.takeIf { it >= 0 } ?: rows.size
 
-/** The Calm grid's d-pad shape for Home's [rows] on [u]: the grid items, then the strip (the dock on the tablet). */
+/** The rows in [rows] apart from the games and cards: the pinned tools, or the tablet's ([tv]) whole dock. */
+private fun homeToolsPart(rows: List<MainRow>, tv: Boolean): IntRange =
+    if (tv) homeGridEnd(rows, tv = true) until rows.size else homeCards(rows, tv = false).group
+
+/** The Calm grid's d-pad shape for Home's [rows] on [u]: its cards ([homeCards]), then the tablet's dock. */
 internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
     val tv = u.face == HomeFace.TV
-    val end = homeGridEnd(rows, tv)
-    val strip = (end until rows.size).toList()
-    val shape = homeNavShape(rows.take(end).map { homeItemUnits(it, tv, u.landscape) }, strip, u)
-    return if (tv) shape.copy(stripX = homeDockCentres(rows.drop(end), u)) else shape
+    val widths = homeCardUnits(rows, homeCards(rows, tv), tv, u.landscape)
+    if (!tv) return homeNavShape(widths, u)
+    val end = homeGridEnd(rows, tv = true)
+    return homeNavShape(widths, u, (end until rows.size).toList(), homeDockCentres(rows.drop(end), u))
 }
+
+/** Each of [cards]' width on the grid ([homeItemUnits]). */
+internal fun homeCardUnits(rows: List<MainRow>, cards: HomeCards, tv: Boolean, landscape: Boolean): List<Int> =
+    List(cards.count) { homeItemUnits(rows[cards.rowOf(it)], tv, landscape) }
 
 /** Whether UP from [from] to [to] went down the list, or DOWN went up it: a wrap round its ends. */
 internal fun wrapped(button: NxButton, from: Int, to: Int): Boolean =
