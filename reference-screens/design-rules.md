@@ -363,7 +363,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   the lines under a page's title are the page's, 16 sp ([NxTextSizes.pageText]). In the
   Layout panel the name is 13 ([NxTextSizes.settingNameCompact]): at 16 the longest name touches its arrow.
 - A card's and a tile's words are text roles by what they are ([NxTextSizes], "Cards and tiles"), the same on every
-  layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game, a collection, the tablet
+  layout: a card's main line in words 16 ([NxTextSizes.cardTitle]: the most played game (only with Page title's Name off: the page says the name otherwise, and the card shows the time as a figure, [homeMostPlayedCardName]), a collection, the tablet
   dock's chips), a figure that is the point 24 ([NxTextSizes.cardFigure]: the month's time, the library's count, a
   tablet's stats); 14 and 18 on a narrow card (under 150 dp) or a landscape one, whose lines share a low box with the
   label and the day grid (the RetroAchievements profile's sums, side by side, are 18 too). One line across a whole

@@ -179,6 +179,13 @@ internal fun homeCaptionLine(row: MainRow, info: GameInfo?, stats: HomeStats, no
 }
 
 /**
+ * The name on Most played's card: none where the page says it (the name line, the caption, a tablet's top area ([tv]),
+ * which shows it whatever the settings), so only with Page title's Name off ([nameShown]).
+ */
+internal fun homeMostPlayedCardName(stats: HomeStats, tv: Boolean, nameShown: Boolean): String? =
+    if (tv || nameShown) null else homeTopName(MainRow.MostPlayedCard, stats)
+
+/**
  * Why a game is on a vertical Carousel Home, without a time (the play time's row has it); null for Most played, whose
  * card says it, and for a card with no game, which has its own under the name.
  */

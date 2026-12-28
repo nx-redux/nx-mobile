@@ -36,6 +36,7 @@ import com.nxredux.mobile.ui.games.HomeMostPlayedCard
 import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.homeMoreLabel
+import com.nxredux.mobile.ui.games.homeMostPlayedCardName
 import com.nxredux.mobile.ui.games.homeCaptionLine
 import com.nxredux.mobile.ui.games.homeStackInfo
 import com.nxredux.mobile.ui.games.homeStackReason
@@ -210,7 +211,8 @@ internal fun HomeCarouselScreen(
         val selectCard = remember(cards, focus, onSelect) { { c: Int -> if (c != cards.groupCard || focus() !in cards.group) onSelect(cards.rowOf(c)) } }
         val openCard = remember(cards, onOpen) { { c: Int -> if (c != cards.groupCard) onOpen(cards.rowOf(c)) } }
         val pressCard = longPress?.let { lp -> remember(cards, lp) { { c: Int -> if (c != cards.groupCard) lp(cards.rowOf(c)) } } }
-        val override: (Int) -> (@Composable () -> Unit)? = remember(items, cards, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode, tapOpens, onSelect, onOpen, longPress) {
+        val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
+        val override: (Int) -> (@Composable () -> Unit)? = remember(items, cards, homeTitle, tv, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode, tapOpens, onSelect, onOpen, longPress) {
             { c ->
                 val i = cards.rowOf(c)
                 if (c == cards.groupCard) (@Composable {
@@ -225,7 +227,7 @@ internal fun HomeCarouselScreen(
                             val at = Modifier.fillMaxSize()
                             when (val row = items[i]) {
                                 MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)
-                                MainRow.MostPlayedCard -> HomeMostPlayedCard(homeTopName(row, stats), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at)
+                                MainRow.MostPlayedCard -> HomeMostPlayedCard(homeMostPlayedCardName(stats, tv, homeTitle.name), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at)
                                 MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                                 else -> HomeWelcomeCard(view.libraryGames, lit, at)
                             }
@@ -235,7 +237,6 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
         val reason = remember(items, stats) { { items.getOrNull(focus())?.let { homeStackReason(it, stats, latestNow()) } } }
         val caption = remember(console, reason, synopsis, tv, shown, homeTitle, onTool) {
             GameCaption(

@@ -28,12 +28,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
+import com.nxredux.mobile.ui.games.homeMostPlayedCardName
 import com.nxredux.mobile.ui.games.HomeDetailsLine
 import com.nxredux.mobile.ui.games.HomeGameTile
 import com.nxredux.mobile.ui.games.HomeKindBadge
@@ -92,6 +94,7 @@ internal fun HomeGridScreen(
         val focusRow by remember(cells, cards) { derivedStateOf { cells.getOrNull(cards.cardOf(selection()))?.row } }
         val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
+        val nameShown = LocalLauncherChrome.current.toggles.title(TitlePage.HOME).name
         UnitGridViewport(
             gridRows = gridRows, u = u, g = g, focusRow = focusRow, selected = selection, layoutKey = layoutKey,
             clipTop = if (tv) 0f else homeGridClipTop(u),
@@ -122,7 +125,7 @@ internal fun HomeGridScreen(
                         MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                         MainRow.MostPlayedCard -> HomeMostPlayedCard(
-                            homeTopName(row, ctx.stats), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
+                            homeMostPlayedCardName(ctx.stats, tv, nameShown), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
                         )
                         else -> Unit
                     }
@@ -223,7 +226,7 @@ internal fun HomeTopDetails(
     val topConsole = view.top?.system?.displayName
     val details = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole)
     val small = smallScreen()
-    val title = LocalLauncherChrome.current.toggles.title(com.nxredux.mobile.settings.TitlePage.HOME)
+    val title = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
     val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)
     val badge = homeTopBadge(row, view)
     Box(
