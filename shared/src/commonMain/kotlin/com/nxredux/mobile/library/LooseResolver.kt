@@ -137,15 +137,15 @@ class LooseResolver internal constructor(
     }
 }
 
-/** What a disc probe reads: disc images and the sheets that name them. */
-private val DISC_EXTENSIONS = setOf("iso", "bin", "img", "cue", "gdi", "chd", "m3u")
+/** What a disc probe reads: disc images, the sheets that name them, and `.pbp`. */
+private val DISC_EXTENSIONS = setOf("iso", "bin", "img", "cue", "gdi", "chd", "m3u", "pbp")
 
 /**
  * A scan's disc probes, each file's answer reused from [previous] while its size and modified time (and a sheet's data
- * file's) are unchanged, and, for a nothing-recognised answer, while [DiscSignatures.VERSION] is too; every readable
- * answer this scan used is in [used], for the next index. An answer from a failed read (or a sheet whose data file is
- * missing) is not kept, so the next scan asks again; neither is one for a file (or data file) whose provider reports no
- * modified time, as in [HeadReads].
+ * file's) are unchanged, and, for a nothing-recognised answer or one of [DiscSignatures.RECHECKED], while
+ * [DiscSignatures.VERSION] is too; every readable answer this scan used is in [used], for the next index. An answer from
+ * a failed read (or a sheet whose data file is missing) is not kept, so the next scan asks again; neither is one for a
+ * file (or data file) whose provider reports no modified time, as in [HeadReads].
  */
 internal class DiscProbes(private val probe: com.nxredux.mobile.library.disc.DiscProbe, previous: List<IndexedProbe>) {
     private val before = previous.associateBy { it.ref }
@@ -157,7 +157,7 @@ internal class DiscProbes(private val probe: com.nxredux.mobile.library.disc.Dis
         val modified = file.lastModified
         val known = before[file.ref.value]?.takeIf { p ->
             modified != null && p.size == file.sizeBytes && p.modified == modified && dataUnchanged(p, siblings) &&
-                (p.console != null || p.signatures == DiscSignatures.VERSION)
+                (p.signatures == DiscSignatures.VERSION || (p.console != null && p.console !in DiscSignatures.RECHECKED))
         }
         if (known != null) { kept[known.ref] = known; return known.console }
         val r = probe.probe(file, siblings)

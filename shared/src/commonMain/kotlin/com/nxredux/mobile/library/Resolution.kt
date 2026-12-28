@@ -7,10 +7,10 @@ import com.nxredux.mobile.runner.CoreRegistry
  * Which tag a loose file runs as. Candidates in order: the sidecar tag, the nearest `(TAG)` ancestor (as its
  * console's default tag), the nearest ancestor whose name contains a console alias (as the console's default tag),
  * then the one console owning the extension (a zip by its first entry's extension; a 7z has no cheap peek, so it is
- * placed only by the earlier steps). A candidate tag takes any archive (it is unpacked at launch, where the inner file
- * is checked against the core). A candidate whose core cannot run a bare file's extension falls back to the first tag
- * of the same console whose core can, else is skipped, so a `.gba` inside "Game Boy (GB)" still resolves to GBA. Null
- * means unassigned.
+ * placed only by the earlier steps; a bare `.pbp` is left to the disc probe, as it may hold a PS1 game). A candidate
+ * tag takes any archive (it is unpacked at launch, where the inner file is checked against the core). A candidate whose
+ * core cannot run a bare file's extension falls back to the first tag of the same console whose core can, else is
+ * skipped, so a `.gba` inside "Game Boy (GB)" still resolves to GBA. Null means unassigned.
  */
 object Resolution {
     fun isCandidate(fileName: String): Boolean {
@@ -60,6 +60,7 @@ object Resolution {
     /** The one console owning the extension (a zip's by [zipInner]; a 7z has none), as its default tag. */
     fun byExtension(fileName: String, zipInner: String?, defaultTag: (Console) -> String): String? {
         val ext = Names.extensionOf(fileName)
+        if (ext == "pbp") return null
         val archive = ext in Names.ARCHIVE_EXTENSIONS
         val inferred = when {
             ext == "zip" -> zipInner?.let(Names::extensionOf)

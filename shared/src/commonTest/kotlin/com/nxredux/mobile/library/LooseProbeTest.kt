@@ -2,6 +2,9 @@ package com.nxredux.mobile.library
 
 import com.nxredux.mobile.library.disc.DiscProbe
 import com.nxredux.mobile.library.disc.DiscSignatures
+import com.nxredux.mobile.library.disc.chdBytes
+import com.nxredux.mobile.library.disc.discIso
+import com.nxredux.mobile.library.disc.pbpBytes
 import com.nxredux.mobile.library.disc.ps1BinBytes
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.settings.ExtraFolder
@@ -64,7 +67,37 @@ class LooseProbeTest {
         assertTrue(src.calls.none { it.startsWith("readRange:") }, "${src.calls}")
     }
 
-    // A recognised answer stays good under newer signatures: only nothing-recognised ones are probed again.
+    // PS1, PS2 and PSP discs were once told apart less well: an older ps or psp answer is probed again.
+    @Test fun an_older_ps_or_psp_answer_is_probed_again() = runTest {
+        val fake = FakeRomsSource(mapOf("x" to listOf("G.iso", "D.chd")), bytes = mapOf("x/G.iso" to discIso("PLAYSTATION", "BOOT2 = cdrom0:\\S;1"), "x/D.chd" to chdBytes("DVD ")))
+            .apply { stamps["x/G.iso"] = 1_000L; stamps["x/D.chd"] = 1_000L }
+        val dir = fake.listChildren(ContentRef("x"))
+        val g = dir.first { it.name == "G.iso" }
+        val d = dir.first { it.name == "D.chd" }
+        val ps2 = discIso("PLAYSTATION")
+        val probe = DiscProbe(fake) { _, wanted -> wanted.map { ps2.copyOfRange(it * 2048, (it + 1) * 2048) } }
+        val probes = DiscProbes(probe, listOf(IndexedProbe(g.ref.value, g.sizeBytes, 1_000L, "ps", signatures = 2), IndexedProbe(d.ref.value, d.sizeBytes, 1_000L, "psp", signatures = 2)))
+        assertEquals("ps2", probes.consoleOf(g, dir))
+        assertEquals("ps2", probes.consoleOf(d, dir))
+        assertEquals(listOf(DiscSignatures.VERSION, DiscSignatures.VERSION), probes.used.map { it.signatures })
+    }
+
+    // A loose .pbp is listed by its header; a console folder's is left where the folder says, unread.
+    @Test fun a_pbp_is_placed_by_its_header_unless_a_folder_places_it() = runTest {
+        val ps1 = pbpBytes("ME", "PSISOIMG0000")
+        val fake = FakeRomsSource(
+            mapOf("H" to listOf("Roms"), "H/Roms" to emptyList(), "x" to listOf("Crash.pbp", "Patapon.pbp", "FF7 (Disc 1).pbp", "FF7 (Disc 2).pbp", "PSP"), "x/PSP" to listOf("Tekken 3.pbp")),
+            bytes = mapOf("x/Crash.pbp" to ps1, "x/Patapon.pbp" to pbpBytes("EG", "NPUMDIMG"), "x/FF7 (Disc 1).pbp" to ps1, "x/FF7 (Disc 2).pbp" to ps1, "x/PSP/Tekken 3.pbp" to ps1),
+        )
+        val src = CountingRomsSource(fake)
+        val index = LibraryScanner(src, Sidecars(src, MemorySidecarStore()) { ContentRef("H") }).scan(ContentRef("H"), listOf(ExtraFolder("x-1", ContentRef("x"))), emptyMap())
+        fun games(tag: String) = index.systems.first { it.tag == tag }.games.map { it.file }.toSet()
+        assertEquals(setOf("Crash.pbp", "FF7.m3u"), games("PS"))
+        assertEquals(setOf("Patapon.pbp", "Tekken 3.pbp"), games("PSP"))
+        assertTrue(src.calls.none { it.startsWith("readRange:x/PSP/") }, "${src.calls}")
+    }
+
+    // Any other recognised answer stays good under newer signatures.
     @Test fun a_recognised_answer_from_older_signatures_is_kept() = runTest {
         val sat = ByteArray(2048 * 17).also { "SEGA SEGASATURN ".encodeToByteArray().copyInto(it, 0) }
         val fake = FakeRomsSource(mapOf("x" to listOf("S.iso")), bytes = mapOf("x/S.iso" to sat)).apply { stamps["x/S.iso"] = 1_000L }

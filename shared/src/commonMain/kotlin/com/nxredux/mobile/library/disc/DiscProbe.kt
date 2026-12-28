@@ -9,8 +9,8 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.tryOrAny
 
 /**
- * A CD CHD's first data track, read through the platform's CHD decoder: [sectors] (relative to the track's start) as 2048
- * bytes of user data each (null: unreadable), or null when [file] cannot be opened as a CHD.
+ * A CD CHD's first data track, or a DVD CHD, read through the platform's CHD decoder: [sectors] (relative to its start) as
+ * 2048 bytes of user data each (null: unreadable), or null when [file] cannot be opened as a CHD.
  */
 fun interface ChdSectors {
     suspend fun read(file: ContentRef, sectors: List<Int>): List<ByteArray?>?
@@ -23,9 +23,9 @@ fun interface ChdSectors {
 data class ProbeResult(val console: String?, val read: Boolean, val data: Entry? = null)
 
 /**
- * Which console a disc image is, by its own bytes ([DiscSignatures]): a console id, or null when nothing is recognised
- * (a PS2 DVD is left to its folder). Reads a few sectors through [RomsSource.readRange]; a CD CHD
- * needs [chd] (without it only a GD or DVD CHD is placed, by its metadata). Never throws.
+ * Which console a disc image or a `.pbp` is, by its own bytes ([DiscSignatures], [Pbp]): a console id, or null when nothing
+ * is recognised. Reads a few sectors through [RomsSource.readRange]; a CD or DVD CHD needs [chd] (without it only a GD CHD
+ * is placed for good, by its metadata). Never throws.
  */
 class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = null) {
     /**
@@ -45,6 +45,8 @@ class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = n
         "cue" -> sheet(file, dir, at) { DiscImages.cueTrack(it) }
         "gdi" -> sheet(file, dir, at) { DiscImages.gdiTrack(it) }
         "chd" -> chdResult(file.ref)
+        "pbp" -> Pbp.isPs1 { at, length -> source.readRange(file.ref, at, length) }
+            .let { ps1 -> ProbeResult((if (ps1 == true) DiscKind.PS else DiscKind.PSP).consoleId, read = ps1 != null) }
         "m3u" -> {
             val text = if (followM3u) DiscSheet.readSheet(source, file.ref) ?: return UNREAD else return ProbeResult(null, read = true)
             val path = DiscSheet.references(file.name, text).firstOrNull() ?: return UNREAD
@@ -66,11 +68,15 @@ class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = n
         val head = source.readHead(ref, CHD_HEAD) ?: return UNREAD
         return when (ChdHeader.media(head)) {
             ChdMedia.GD -> ProbeResult(DiscKind.DC.consoleId, read = true)
-            ChdMedia.DVD -> ProbeResult(DiscKind.PSP.consoleId, read = true)
+            ChdMedia.DVD -> {
+                // PSP when nothing says PS2 or it cannot be read, so it is never left unassigned.
+                val pvd = chd?.read(ref, listOf(16))?.firstOrNull()
+                ProbeResult((if (DiscSignatures.isPlaystation(pvd)) DiscKind.PS2 else DiscKind.PSP).consoleId, read = pvd != null)
+            }
             ChdMedia.CD -> {
                 val reader = chd ?: return UNREAD   // no decoder here: ask again where there is one
                 val s = reader.read(ref, listOf(0, 1, 16)) ?: return UNREAD
-                ProbeResult(DiscSignatures.identify(DataSectors(s.getOrNull(0), s.getOrNull(1), s.getOrNull(2)))?.consoleId, read = true)
+                kindOf(DataSectors(s.getOrNull(0), s.getOrNull(1), s.getOrNull(2)), null) { n -> reader.read(ref, listOf(n.toInt()))?.firstOrNull() }
             }
             else -> ProbeResult(null, read = true)
         }
@@ -78,14 +84,25 @@ class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = n
 
     /** Sectors 0, 1 and 16 of [t] in [ref]; a sector past the end reads as missing, a failed open as unread. */
     private suspend fun sectorsOf(ref: ContentRef, t: DataTrack, data: Entry?): ProbeResult {
+        suspend fun read(n: Long): ByteArray? = source.readRange(ref, t.start + n * t.sectorSize + t.dataOffset, 2048)
+        val head = listOf(0L, 1L, 16L).map { read(it) }
+        val s = head.map { b -> b?.takeIf { it.size == 2048 } }
+        val r = kindOf(DataSectors(s[0], s[1], s[2]), data, ::read)
+        return if (r.console == null && head.any { it == null }) UNREAD.copy(data = data) else r
+    }
+
+    /**
+     * The console of a disc with [d]'s sectors; a PlayStation one's SYSTEM.CNF is read through [sector] (null: a failed
+     * read, short: past the end). Not [ProbeResult.read] when that failed: PS1 is then only a guess.
+     */
+    private suspend fun kindOf(d: DataSectors, data: Entry?, sector: suspend (Long) -> ByteArray?): ProbeResult {
+        val pvd = d.s16
+        if (pvd == null || !DiscSignatures.isPlaystation(pvd)) return ProbeResult(DiscSignatures.identify(d)?.consoleId, read = true, data = data)
         var failed = false
-        suspend fun sector(n: Int): ByteArray? {
-            val b = source.readRange(ref, t.start + n.toLong() * t.sectorSize + t.dataOffset, 2048)
-            if (b == null) failed = true
-            return b?.takeIf { it.size == 2048 }
+        val cnf = if (DiscSignatures.isDvd(pvd)) null else Iso9660.rootFileHead(pvd, "SYSTEM.CNF") { n ->
+            sector(n).also { if (it == null) failed = true }
         }
-        val kind = DiscSignatures.identify(DataSectors(sector(0), sector(1), sector(16)))
-        return if (failed && kind == null) UNREAD.copy(data = data) else ProbeResult(kind?.consoleId, read = true, data = data)
+        return ProbeResult(DiscSignatures.playstation(pvd, cnf).consoleId, read = !failed, data = data)
     }
 
     /**

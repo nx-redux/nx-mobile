@@ -73,6 +73,9 @@ Fixed:
 - Small screens: long lists, the Kids Mode PIN and Apps pages and the save slot card fit whole; Change art keeps its Use hint.
 - Artwork and achievements progress: a long game name no longer pushes its status off the row.
 - The largest system font no longer cuts words in the Layout pop-up or a first-launch tip.
+- PS1, PS2 and PSP games in a folder that names no console are told apart by the file itself: a PS1 `.pbp` or a PS2 `.chd`
+  no longer lists as PSP, a PS2 CD no longer as PS1, and a PS2 `.iso` is no longer Unassigned. Rescan (Settings → Library)
+  after the update; a folder named after a console still decides for the games in it (#366).
 - What a game has to say as it starts (a missing Dreamcast BIOS, a damaged save) shows whole, no longer cut to two lines.
 - DS with the screens in a skin's two frames: no thin line of the other screen along the touch screen's top edge.
 - In-game menu: closing the Patches tab's Reset game question goes back to its row; Achievements' Y hint says Show all
@@ -719,6 +722,16 @@ Home captions and second-screen panel (#128):
 
 RetroAchievements user agent (#226, handheld #352):
 - [ ] Brick: ratools and in-game RA.
+
+PS1, PS2 and PSP told apart by the file (#366):
+- [x] Emulator (2026-12-28, made-up discs, a real PS1 `.chd`, PPSSPP's sample PSP files): PS1, PS2 and PSP `.pbp`,
+      `.chd` and `.iso` list under their console after a Rescan. On both PS1 emulators a two-disc `.pbp` changes disc from
+      the Disc row, and a save state and the resume point made on disc 2 come back on it.
+- [ ] A phone, with real games: a multi-disc PS1 `.pbp`, a PS2 DVD `.chd` and a PSP `.chd` in a folder that names no
+      console list under their console and start; the panel's Swap disc changes the `.pbp`'s disc.
+- [ ] A loose PS2 CD as a `.cue` with its `.bin` is Unassigned (it listed as PS1 before): the core takes no `.cue`, and the
+      sheet hides the `.bin`, which the core opens and which lists on its own. Decide whether such a pair lists as its `.bin`.
+- [ ] Docs: the Library page says how a game in a folder that names no console is placed.
 
 ## Sega Saturn
 
