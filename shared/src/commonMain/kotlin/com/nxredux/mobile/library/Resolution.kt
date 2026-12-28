@@ -43,18 +43,16 @@ object Resolution {
             ?: byExtension(fileName, if (Names.extensionOf(fileName) == "zip") zipInner() else null, defaultTag)
 
     /**
-     * The sidecar tag when it is an emulator of the folder's console (its first hint's; [CoreRegistry.tagOn]: GPGX in a
-     * Master System folder is GPGX_SMS) or the folder names no console, else the first of [folder]'s tags that takes the
-     * file. Another console's sidecar tag counts only when none of them does (an Unassigned game the Console menu placed).
+     * The sidecar tag, whatever console the folder names (the Console menu corrects a game its folder misplaces), read as
+     * the folder's console has it ([CoreRegistry.tagOn]: GPGX in a Master System folder is GPGX_SMS); else the first of
+     * [folder]'s tags that takes the file.
      */
     fun byFolder(fileName: String, sidecarTag: String?, folder: FolderHints): String? {
         val ext = Names.extensionOf(fileName)
         val archive = ext in Names.ARCHIVE_EXTENSIONS
         val console = folder.tags.firstNotNullOfOrNull { CoreRegistry.consoleOf(it) }
-        val own = sidecarTag?.let { s -> if (console == null) s else CoreRegistry.tagOn(console, s) }
-        own?.let { accepts(it, ext, archive) }?.let { return it }
-        folder.tags.firstNotNullOfOrNull { accepts(it, ext, archive) }?.let { return it }
-        return if (own == null) sidecarTag?.let { accepts(it, ext, archive) } else null
+        val picked = sidecarTag?.let { s -> CoreRegistry.chosenTag(s) ?: console?.let { CoreRegistry.tagOn(it, s) } ?: s }
+        return picked?.let { accepts(it, ext, archive) } ?: folder.tags.firstNotNullOfOrNull { accepts(it, ext, archive) }
     }
 
     /** The one console owning the extension (a zip's by [zipInner]; a 7z has none), as its default tag. */

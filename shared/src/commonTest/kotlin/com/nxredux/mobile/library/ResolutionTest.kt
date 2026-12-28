@@ -132,11 +132,13 @@ class ResolutionTest {
         assertEquals("A2600", Resolution.resolve("pack.zip", null, listOf("Atari 2600 (A2600)"), "whatever.txt", first))   // checked at launch, not here
     }
 
-    @Test fun a_sidecar_tag_of_another_console_is_ignored_and_the_handhelds_gpgx_maps_to_the_consoles() {
+    @Test fun a_sidecar_tag_of_another_console_beats_the_folder_and_the_handhelds_gpgx_maps_to_the_consoles() {
         assertEquals("GPGX_SMS", Resolution.resolve("x.sms", "GPGX", listOf("Sega Master System (SMS)"), null, first))
         assertEquals("GPGX", Resolution.resolve("x.md", "GPGX", listOf("Sega Genesis"), null, first))
-        assertEquals("SMS", Resolution.resolve("x.sms", "MD", listOf("Sega Master System (SMS)"), null, first))   // Genesis's: ignored
-        // The folder's console takes nothing: the Console menu's pick for an Unassigned game still places it.
+        assertEquals("PS2", Resolution.resolve("x.chd", "PS2", listOf("PlayStation"), null, first))   // the Console menu's pick
+        assertEquals("GPGX", Resolution.resolve("x.md", "GPGX_MD", listOf("Sega Game Gear"), null, first))   // Genesis's own GPGX, picked on the phone
+        assertEquals("PS", Resolution.resolve("x.chd", "GBA", listOf("PlayStation"), null, first))     // its core cannot run the file
+        assertEquals("PS", Resolution.resolve("x.chd", "NOPE", listOf("PlayStation"), null, first))    // a tag this build does not know
         assertEquals("PSP", Resolution.resolve("x.iso", "PSP", listOf("Game Boy (GB)"), null, first))
         assertEquals("MD", Resolution.resolve("x.md", "MD", listOf("ROMs"), null, first))   // no console folder: any known tag
     }

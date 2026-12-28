@@ -13,6 +13,7 @@ import com.nxredux.mobile.runner.CoreRegistry
 import com.nxredux.mobile.settings.AndroidNames
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.MenuCategory
+import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.Shortcut
 import com.nxredux.mobile.storage.Shortcuts
@@ -85,6 +86,9 @@ internal interface ContextMenuHost {
 
     /** A full scan (a stale list after a rename). */
     fun rescan()
+
+    /** A full scan, then the list of the console it placed the game [path] on. */
+    fun rescanTo(path: String)
 
     /** The launcher label of the Android app [id]; null when it is not installed. */
     fun androidLabel(id: String): String? = null
@@ -497,7 +501,7 @@ internal class ContextMenuController(
             ContextKind.RENAME_COLLECTION, ContextKind.DELETE_COLLECTION, ContextKind.OPEN_GAMES, ContextKind.OPEN_CONSOLES, ContextKind.OPEN_COLLECTIONS, ContextKind.OPEN_TOOLS, ContextKind.ACHIEVEMENTS,
             ContextKind.SWAP_SCREENS, ContextKind.MOVE_TOP_APP_DOWN, ContextKind.MOVE_BOTTOM_APP_UP, ContextKind.CLOSE_TOP_APP -> Unit   // handled above
             ContextKind.EMULATOR -> ContextMenus.emulatorMenu(m.game.system)?.let { setMenu(m.copy(sub = it)) } ?: closeContextMenu()
-            ContextKind.CONSOLE -> ContextMenus.consoleMenu(m.game.game.fileName)?.let { setMenu(m.copy(sub = it)) } ?: run {
+            ContextKind.CONSOLE -> if (!m.game.system.unassigned) openConsolePicker(m) else ContextMenus.consoleMenu(m.game.game.fileName)?.let { setMenu(m.copy(sub = it)) } ?: run {
                 closeContextMenu()
                 _error.value = "No bundled emulator runs .${m.game.game.fileName.substringAfterLast('.', "").lowercase()} files"
             }
@@ -651,6 +655,30 @@ internal class ContextMenuController(
         setMenu(m.copy(busy = false, sub = ContextMenus.collectionMenu(collections.names())))
     }
 
+    private fun openConsolePicker(m: ContextMenu) = menuAction(m) {
+        val g = m.game.game
+        val picked = sidecars.read(g.sourceId, g.folder, g.relativeDir)[g.fileName]
+            ?.let { CoreRegistry.consoleTag(CoreRegistry.chosenTag(it) ?: it) == CoreRegistry.consoleTag(m.game.system.tag) } == true
+        ContextMenus.consoleMenu(g.fileName, m.game.system, picked)?.let { setMenu(m.copy(busy = false, sub = it)) } ?: closeContextMenu()
+    }
+
+    private fun chooseConsole(m: ContextMenu, sub: SubMenu, value: String) {
+        if (sub.index == sub.current) { closeContextMenu(); return }
+        if (value == ContextMenus.AUTO_CONSOLE) { clearConsole(m); return }
+        val console = CoreRegistry.consoles.firstOrNull { it.id == value } ?: return
+        val system = m.game.system
+        // The console it is on already: its emulator stays.
+        applyTag(m, if (system.tag in console.tags) system.tag else console.defaultTagFor(settings.defaultTags[console.id]))
+    }
+
+    /** Console's Auto: the choice is dropped, and a scan places the game, since only it reads the file and its folder. */
+    private fun clearConsole(m: ContextMenu) = menuAction(m.copy(sub = null)) {
+        val g = m.game.game
+        if (!sidecars.clear(g.sourceId, g.relativeDir, g.fileName)) { fail("Could not save the console choice"); return@menuAction }
+        closeContextMenu()
+        host.rescanTo(g.path)
+    }
+
     private fun addToCollection(m: ContextMenu, name: String) = menuAction(m.copy(sub = null, prompt = null)) {
         when (collections.add(name, m.game.game.path)) {
             CollectionWrite.ADDED -> host.showNotice("Added to $name")
@@ -672,7 +700,7 @@ internal class ContextMenuController(
         val value = sub.values.getOrNull(sub.index) ?: return
         when (m.items[m.index].kind) {
             ContextKind.EMULATOR -> if (value == m.game.system.tag) closeContextMenu() else applyTag(m, value)
-            ContextKind.CONSOLE -> CoreRegistry.consoles.firstOrNull { it.id == value }?.let { c -> applyTag(m, c.defaultTagFor(settings.defaultTags[c.id])) }
+            ContextKind.CONSOLE -> chooseConsole(m, sub, value)
             ContextKind.ADD_TO_COLLECTION -> if (value.isEmpty()) setMenu(m.copy(sub = null, prompt = MenuPrompt.NewCollection(), promptFocus = -1)) else addToCollection(m, value)
             ContextKind.PIN, ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME,
             ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART, ContextKind.CHANGE_ART,
@@ -736,9 +764,9 @@ internal class ContextMenuController(
     }
 
     /**
-     * Writes the game's sidecar entry, then moves the game in the index. In a console's own list the game follows its tag
-     * to the new console's list; a list of many consoles (the Games tab, a search, a collection) still holds it, so that
-     * list is rebuilt on it.
+     * Writes the game's sidecar entry, then moves the game in the index when its tag changed. In a console's own
+     * list the game follows its tag to the new console's list; a list of many consoles (the Games tab, a search, a
+     * collection) still holds it, so that list is rebuilt on it.
      */
     private fun applyTag(m: ContextMenu, tag: String) {
         val from = m.game.system
@@ -747,8 +775,10 @@ internal class ContextMenuController(
         setMenu(m.copy(busy = true))
         scope.launch {
             // A provider can throw here (a revoked grant on a non-external-storage provider); the scope has no handler.
-            val ok = tryOr({ false }) { sidecars.set(game.sourceId, game.folder, game.relativeDir, game.fileName, tag) }
+            val line = if (game.sourceId == GamePath.HOME) tag else CoreRegistry.choiceLine(tag)
+            val ok = tryOr({ false }) { sidecars.set(game.sourceId, game.folder, game.relativeDir, game.fileName, line) }
             if (!ok) { _error.value = "Could not save the emulator choice"; closeContextMenu(); return@launch }
+            if (tag == from.tag) { closeContextMenu(); return@launch }
             if (follow) { host.finishSwitch(game, from, tag); return@launch }
             // A stale list (the move changed nothing): the scan shows the game under the tag its sidecar now names.
             if (!host.moveInIndex(game, from, tag)) { closeContextMenu(); host.rescan(); return@launch }

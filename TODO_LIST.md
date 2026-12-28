@@ -9,6 +9,8 @@ New:
 - Widgets: an optional page of Android widgets beside Home, off by default (Layouts → Widgets).
 - A game's own icon on the phone's home screen, started in one tap; the app icon's menu lists the last games played.
 - Touch Controls: Show or Hide per console and per game.
+- A game in an added ROM folder that lists under the wrong console: its menu's Console picks the right one, and Auto goes
+  back to what the app finds. The file is not moved.
 - N64: C-Up and C-Right can be given a button in Button Mapping; the right stick still plays all four C buttons.
 - NES and Famicom Disk System: TA / TB Turbo.
 - NX Redux is listed in Android's Default home app setting from install (Android 10 and later).
@@ -732,6 +734,16 @@ PS1, PS2 and PSP told apart by the file (#366):
 - [ ] A loose PS2 CD as a `.cue` with its `.bin` is Unassigned (it listed as PS1 before): the core takes no `.cue`, and the
       sheet hides the `.bin`, which the core opens and which lists on its own. Decide whether such a pair lists as its `.bin`.
 - [ ] Docs: the Library page says how a game in a folder that names no console is placed.
+
+Console in a placed game's menu (added ROM folders):
+- [x] Emulator (2026-12-28): a PS1 `.pbp` listed as PSP and a PS2 `.chd` in a PlayStation folder change console, stay after a
+      Rescan, and Auto takes the `.pbp` back; nothing is written in the added folder.
+      An `.rvz` under Wii goes to GameCube; a `.bin` in a Game Gear folder goes to Genesis on GPGX and stays after a Rescan.
+- [ ] PSP: a PS1 `.pbp` started there crashes PPSSPP (null pointer in `MIPSState::RunLoopUntil`, right after its "PS1 games need
+      the PS1 emulator in the PSP's firmware" message); seen on the emulator, 2026-12-28. It should say so and close.
+- [ ] A phone, with real games: change a game's console, start it, then Auto.
+- [ ] Docs: the Library page's Console part covers games that already have a console, and says saves, states, play time
+      and fetched art stay with the console they were made on (Fetch art gets the new console's).
 
 ## Sega Saturn
 

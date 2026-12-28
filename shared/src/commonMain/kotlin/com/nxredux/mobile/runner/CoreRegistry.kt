@@ -785,6 +785,7 @@ object CoreRegistry {
     }
 
     private const val GPGX_PREFIX = "GPGX_"
+    private const val GENESIS_GPGX = "GPGX_MD"
 
     /**
      * The handheld's tag for this phone's [tag] (uppercase): a game's tag also names its console here, so Genesis Plus GX
@@ -804,6 +805,13 @@ object CoreRegistry {
      */
     fun tagOn(console: Console, tag: String): String? =
         tag.trim().uppercase().let { t -> t.takeIf { it in console.tags } ?: phoneTag(console, t) }
+
+    /**
+     * [tag] as the app writes it for an extra folder's game, and [chosenTag] back: Genesis's GPGX is GPGX_MD there, since a
+     * plain GPGX is the handheld's and means the folder's own console ([tagOn]).
+     */
+    fun choiceLine(tag: String): String = if (tag == "GPGX") GENESIS_GPGX else tag
+    fun chosenTag(line: String): String? = if (line.trim().uppercase() == GENESIS_GPGX) "GPGX" else null
 
     /**
      * The tag whose console-specific behaviour [tag] shares: a GPGX_<X> tag is <X>'s (Master System's pad, Sega CD's

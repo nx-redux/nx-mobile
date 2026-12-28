@@ -220,4 +220,33 @@ class SidecarsTest {
         assertEquals(listOf("RPGs.txt", "Racing.txt"), store.list("home", "Collections"))
         assertEquals(emptyList<String>(), store.list("home", "Nope"))
     }
+
+    @Test fun clear_drops_the_choice_from_the_home_copy_and_the_store_and_keeps_the_others() = runTest {
+        val src = source(withCopy = true)
+        val store = MemorySidecarStore().apply { map["e1||systems.txt"] = "c.chd\tPSP\nd.chd\tPS\n" }
+        val sidecars = Sidecars(src, store) { home }
+        assertTrue(sidecars.clear("e1", "", "c.chd"))
+        assertEquals(mapOf("a.chd" to "MD", "b.chd" to "MD", "c.chd" to "MD", "d.chd" to "PS"), sidecars.read("e1", loose, ""))   // the folder's own line is left
+        assertTrue(src.written.none { it.startsWith("sd/") })
+    }
+
+    @Test fun clear_with_no_choice_writes_nothing() = runTest {
+        val src = source()
+        assertTrue(Sidecars(src, MemorySidecarStore()) { home }.clear("e1", "b", "d.chd"))
+        assertEquals(emptyList<String>(), src.written.toList())
+    }
+
+    @Test fun clear_fails_when_the_home_copy_holds_the_choice_and_cannot_be_written() = runTest {
+        val store = MemorySidecarStore().apply { map["e1||systems.txt"] = "c.chd\tPSP\n" }
+        val sidecars = Sidecars(source(readOnly = setOf("Home"), withCopy = true), store) { home }
+        assertFalse(sidecars.clear("e1", "", "c.chd"))
+        assertEquals("PSP", sidecars.read("e1", loose, "")["c.chd"])   // still the newest choice, not the copy's older one
+    }
+
+    @Test fun clear_with_the_choice_only_in_the_store_needs_no_home_write() = runTest {
+        val store = MemorySidecarStore().apply { map["e1|b|systems.txt"] = "d.chd\tPS\n" }
+        val sidecars = Sidecars(source(readOnly = setOf("Home")), store) { home }
+        assertTrue(sidecars.clear("e1", "b", "d.chd"))
+        assertNull(sidecars.read("e1", looseB, "b")["d.chd"])
+    }
 }

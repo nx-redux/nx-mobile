@@ -3612,6 +3612,9 @@ class AppState(
             override fun uninstallApp(id: String): Boolean = deps.launcher?.uninstall(id) == true
             override fun openAppInfo(id: String): Boolean = deps.launcher?.openAppInfo(id) == true
             override fun rescan() = this@AppState.rescan()
+            override fun rescanTo(path: String) = this@AppState.rescan { systems ->
+                systems.firstOrNull { s -> s.games.any { it.path == path } }?.let { openSystem(it, select = path) }
+            }
             override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
             override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
