@@ -264,6 +264,7 @@ class AppState(
     val notice: StateFlow<String?> = _notice.asStateFlow()   // one line, dismissed by the next button or after [NOTICE_MILLIS]
     private var noticeJob: Job? = null   // the pending auto-clear of the notice
     private var romsPending = false          // ROMs arrived while not [menuFree]: the library rescans once it is
+    private var mountCheck: Job? = null      // [onStorageMounted] waiting for the main menu; a later mount takes its place
     private var noticeSticky = false     // the notice is a transfer's progress: it stays until the result replaces it
     private var systemsCache: List<SystemFolder> = emptyList()
     private var reindexJob: Job? = null   // [removeExtra]'s background re-index
@@ -2198,8 +2199,27 @@ class AppState(
         // index no longer fits); any other page leaves it to the next load. A load in flight converts first itself. The
         // same when the home itself changed with the access (the saved one back, or the media one in its place).
         if (_screen.value is Screen.Loading) return
+        recheckHome()
+    }
+
+    /**
+     * A storage was mounted while the app runs: a home on a card that was not ready at start-up (NX Redux as the phone's
+     * home app starts before the card is mounted) is back. Waits for the main menu ([menuFree]): a load in flight ends
+     * first, as it may have read the media home, and an open page stays until it is left.
+     */
+    fun onStorageMounted() {
+        if (deps.allFilesAccess == null) return
+        mountCheck?.cancel()
+        mountCheck = scope.launch {
+            combine(_screen, _panelOpen) { s, _ -> s }.first { menuFree(it) }
+            recheckHome()
+        }
+    }
+
+    /** Reloads when SAF folders became paths, or when the home is no longer the one the index was built for. */
+    private fun recheckHome() {
         scope.launch {
-            val converted = deps.allFilesAccess.granted() && convertToFiles()
+            val converted = deps.allFilesAccess?.granted() == true && convertToFiles()
             val switched = libraryIndex.snapshot?.let { it.home != home()?.value } == true
             if (!converted && !switched) return@launch
             val now = _screen.value

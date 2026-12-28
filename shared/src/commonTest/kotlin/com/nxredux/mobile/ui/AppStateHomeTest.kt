@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -250,6 +251,51 @@ class AppStateHomeTest {
         val st = state(MemorySettings(fileHome), Listing(media.value), Homes(media, media), allFiles = FakeAllFilesAccess(isGranted = true))
         st.load()
         assertEquals("Your home folder can't be found. Using Android/media/com.nxredux.mobile.dev/ until it's back. Saves made there stay there.", st.notice.value)
+    }
+
+    @Test fun aCardMountedAfterTheStartBringsTheSavedHomeBack() = runTest {
+        val source = Listing(media.value, fileHome.value)
+        val homes = Homes(media, media)                            // the card is not mounted yet: the media home stands in
+        val st = state(MemorySettings(fileHome), source, homes, allFiles = FakeAllFilesAccess(isGranted = true))
+        st.load()
+        assertTrue(source.listed.none { it.startsWith(fileHome.value) })
+        homes.now = fileHome
+        st.onStorageMounted()
+        assertIs<Screen.Systems>(st.screen.value)
+        assertTrue(source.listed.any { it.startsWith(fileHome.value) })
+    }
+
+    @Test fun aCardMountedUnderAPageBringsTheSavedHomeBackOnTheMenu() = runTest {
+        val source = Listing(media.value, fileHome.value)
+        val homes = Homes(media, media)
+        val st = state(MemorySettings(fileHome), source, homes, allFiles = FakeAllFilesAccess(isGranted = true))
+        st.load()
+        st.openSettingsMenu()
+        st.openSettings(SettingsSection.APPEARANCE)
+        homes.now = fileHome
+        st.onStorageMounted()
+        assertIs<Screen.Settings>(st.screen.value)                 // the page stays open
+        assertTrue(source.listed.none { it.startsWith(fileHome.value) })
+        st.back()
+        assertIs<Screen.SettingsMenu>(st.screen.value)
+        st.back()
+        assertIs<Screen.Systems>(st.screen.value)
+        assertTrue(source.listed.any { it.startsWith(fileHome.value) })
+    }
+
+    @Test fun aCardMountedUnderTheLayoutPanelBringsTheSavedHomeBackOnceItCloses() = runTest {
+        val source = Listing(media.value, fileHome.value)
+        val homes = Homes(media, media)
+        val st = state(MemorySettings(fileHome), source, homes, allFiles = FakeAllFilesAccess(isGranted = true))
+        st.load()
+        st.toggleLayoutMenu()
+        homes.now = fileHome
+        st.onStorageMounted()
+        assertNotNull(assertIs<Screen.Systems>(st.screen.value).layoutMenu)
+        assertTrue(source.listed.none { it.startsWith(fileHome.value) })
+        st.onButton(NxButton.B)
+        assertNull(assertIs<Screen.Systems>(st.screen.value).layoutMenu)
+        assertTrue(source.listed.any { it.startsWith(fileHome.value) })
     }
 
     @Test fun aRestartOnTheMediaHomeStillSkipsThePicker() = runTest {
