@@ -72,7 +72,7 @@ object PspSerial {
             if (key != name) continue
             val len = Bytes.le32(sfo, e + 4).toInt()
             val at = data + Bytes.le32(sfo, e + 12).toInt()
-            if (at < 0 || len <= 0 || at + len > sfo.size) return null
+            if (at < 0 || len <= 0 || len > sfo.size - at) return null
             return sfo.decodeToString(at, at + len).trimEnd('\u0000')
         }
         return null

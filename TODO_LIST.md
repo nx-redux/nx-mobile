@@ -715,8 +715,8 @@ PS1, PS2 and PSP told apart by the file (#366):
       the Disc row, and a save state and the resume point made on disc 2 come back on it.
 - [ ] A phone, with real games: a multi-disc PS1 `.pbp`, a PS2 DVD `.chd` and a PSP `.chd` in a folder that names no
       console list under their console and start; the panel's Swap disc changes the `.pbp`'s disc.
-- [ ] A loose PS2 CD as `.cue`/`.bin` is Unassigned (it listed as PS1 before): the PS2 console takes neither type in any
-      folder. The core opens a `.bin`; decide whether to add it.
+- [ ] A loose PS2 CD as a `.cue` with its `.bin` is Unassigned (it listed as PS1 before): the core takes no `.cue`, and the
+      sheet hides the `.bin`, which the core opens and which lists on its own. Decide whether such a pair lists as its `.bin`.
 - [ ] Docs: the Library page says how a game in a folder that names no console is placed.
 
 ## Sega Saturn

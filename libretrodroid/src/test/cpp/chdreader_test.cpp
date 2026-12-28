@@ -2,7 +2,7 @@
 //   cpp=libretrodroid/src/main/cpp; out=$(mktemp -d) && cmake -S $cpp/libchdr -B "$out/chdr" -DBUILD_SHARED_LIBS=OFF -DCHDR_WANT_TESTS=OFF \
 //     -DCMAKE_BUILD_TYPE=Release > "$out/log" 2>&1 && cmake --build "$out/chdr" -j 8 --target chdr-static >> "$out/log" 2>&1 || { cat "$out/log"; exit 1; }; \
 //     clang++ -std=c++17 -I$cpp/achievements -I$cpp/rcheevos/include libretrodroid/src/test/cpp/chdreader_test.cpp $cpp/achievements/chdreader.cpp \
-//     $(find "$out/chdr" -name '*.a') -lm -o "$out/chdreader_test" && "$out/chdreader_test"
+//     "$out/chdr/libchdr-static.a" $(find "$out/chdr" -name '*.a' ! -name libchdr-static.a) -lm -o "$out/chdreader_test" && "$out/chdreader_test"
 #include "chdreader.h"
 
 #include <cstdio>

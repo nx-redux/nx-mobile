@@ -9,8 +9,8 @@ import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.tryOrAny
 
 /**
- * A CD CHD's first data track, or a DVD CHD, read through the platform's CHD decoder: [sectors] (relative to its start) as 2048
- * bytes of user data each (null: unreadable), or null when [file] cannot be opened as a CHD.
+ * A CD CHD's first data track, or a DVD CHD, read through the platform's CHD decoder: [sectors] (relative to its start) as
+ * 2048 bytes of user data each (null: unreadable), or null when [file] cannot be opened as a CHD.
  */
 fun interface ChdSectors {
     suspend fun read(file: ContentRef, sectors: List<Int>): List<ByteArray?>?
@@ -70,13 +70,13 @@ class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = n
             ChdMedia.GD -> ProbeResult(DiscKind.DC.consoleId, read = true)
             ChdMedia.DVD -> {
                 // PSP when nothing says PS2 or it cannot be read, so it is never left unassigned.
-                val s = chd?.read(ref, listOf(16)) ?: return ProbeResult(DiscKind.PSP.consoleId, read = false)
-                ProbeResult((if (DiscSignatures.isPlaystation(s.firstOrNull())) DiscKind.PS2 else DiscKind.PSP).consoleId, read = true)
+                val pvd = chd?.read(ref, listOf(16))?.firstOrNull()
+                ProbeResult((if (DiscSignatures.isPlaystation(pvd)) DiscKind.PS2 else DiscKind.PSP).consoleId, read = pvd != null)
             }
             ChdMedia.CD -> {
                 val reader = chd ?: return UNREAD   // no decoder here: ask again where there is one
                 val s = reader.read(ref, listOf(0, 1, 16)) ?: return UNREAD
-                kindOf(DataSectors(s.getOrNull(0), s.getOrNull(1), s.getOrNull(2)), null) { n -> reader.read(ref, listOf(n.toInt()))?.let { it.firstOrNull() ?: MISSING } }
+                kindOf(DataSectors(s.getOrNull(0), s.getOrNull(1), s.getOrNull(2)), null) { n -> reader.read(ref, listOf(n.toInt()))?.firstOrNull() }
             }
             else -> ProbeResult(null, read = true)
         }
@@ -148,6 +148,5 @@ class DiscProbe(private val source: RomsSource, private val chd: ChdSectors? = n
         /** A CHD's header and the metadata chained from it (chdman writes it right after the 124-byte header). */
         const val CHD_HEAD = 64 * 1024
         val UNREAD = ProbeResult(null, read = false)
-        val MISSING = ByteArray(0)
     }
 }

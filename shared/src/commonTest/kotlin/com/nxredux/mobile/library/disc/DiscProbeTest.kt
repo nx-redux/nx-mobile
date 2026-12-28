@@ -88,6 +88,11 @@ class DiscProbeTest {
         assertEquals(ProbeResult("psp", read = false), DiscProbe(src).probe(dir.single(), dir))
     }
 
+    @Test fun a_pbp_with_a_broken_category_is_psp() = runTest {
+        val bytes = pbpBytes("ME", "NOT A PS1 DISC..").also { it.putLe32(0x28 + 24, Int.MAX_VALUE) }   // the entry's length
+        assertEquals(ProbeResult("psp", read = true), probeOne("G.pbp", bytes))
+    }
+
     @Test fun ps1_and_ps2_discs_by_system_cnf() = runTest {
         assertEquals("ps", probeOne("G.iso", discIso("PLAYSTATION", "BOOT = cdrom:\\SLUS_005.94;1\r\n")).console)
         assertEquals("ps2", probeOne("G.iso", discIso("PLAYSTATION", "BOOT2 = cdrom0:\\SLUS_200.62;1\r\nVER = 1.00\r\n")).console)
@@ -109,6 +114,8 @@ class DiscProbeTest {
         val whole = sectorsOf(image)
         val r = probeOne("G.chd", chdBytes("CHT2")) { f, wanted -> if (19 in wanted) null else whole.read(f, wanted) }
         assertEquals(ProbeResult("ps", read = false), r)
+        val damaged = probeOne("G.chd", chdBytes("CHT2")) { f, wanted -> if (19 in wanted) listOf(null) else whole.read(f, wanted) }
+        assertEquals(ProbeResult("ps", read = false), damaged)   // the CHD opens, that sector does not
     }
 
     @Test fun a_dvd_chd_tells_psp_from_ps2() = runTest {
@@ -117,6 +124,7 @@ class DiscProbeTest {
         assertEquals(ProbeResult("psp", read = true), probeOne("G.chd", dvd, sectorsOf(discIso("PSP GAME"))))
         assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd))              // no CHD reader
         assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd) { _, _ -> null })   // it would not open
+        assertEquals(ProbeResult("psp", read = false), probeOne("G.chd", dvd) { _, _ -> listOf(null) })   // sector 16 is damaged
     }
 
     @Test fun a_ps1_bin_and_its_cue() = runTest {
