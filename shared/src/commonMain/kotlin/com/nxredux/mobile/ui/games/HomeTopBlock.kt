@@ -178,6 +178,27 @@ internal fun homeCaptionLine(row: MainRow, info: GameInfo?, stats: HomeStats, no
     }
 }
 
+/**
+ * A vertical Carousel Home's line over the name: the [console], then why the game is here, without a time (the play
+ * time's row has it). Most played's card says its reason itself; a card with no game has its own under the name.
+ */
+internal fun homeStackOver(row: MainRow, console: String?, stats: HomeStats, now: Long): String? {
+    val reason = if (row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf) homeReason(row, null, stats, now) else null
+    return listOfNotNull(console, reason).joinToString(INFO_SEPARATOR).ifEmpty { null }
+}
+
+/**
+ * A vertical Carousel Home's rows under the name: a game's [facts], or the reason of a card with no game. Most played's
+ * card has the month's time, so its play time row says only when.
+ */
+internal fun homeStackInfo(row: MainRow, facts: List<InfoLine>, info: GameInfo?, stats: HomeStats, now: Long): List<InfoLine> = when (row) {
+    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> facts
+    MainRow.MostPlayedCard -> facts.mapNotNull { l ->
+        if (l.kind != InfoKind.TIME) l else info?.lastPlayedAt?.let { l.copy(text = "Last played " + whenText(now, it).lowerFirst()) }
+    }
+    else -> homeReason(row, info, stats, now)?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty()
+}
+
 private fun String.lowerFirst(): String = replaceFirstChar { it.lowercase() }
 
 internal fun homeShownGame(info: GameInfo?, shown: InfoShown): GameInfo? = info?.let {

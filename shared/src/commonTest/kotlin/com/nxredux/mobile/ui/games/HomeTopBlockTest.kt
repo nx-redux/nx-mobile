@@ -1,5 +1,8 @@
 package com.nxredux.mobile.ui.games
 
+import com.nxredux.mobile.ui.gameInfoLines
+import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.layouts.leftCaptionLine
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.achievements.RaProgress
@@ -106,6 +109,26 @@ class HomeTopBlockTest {
         assertEquals("Not started yet", line(MainRow.Shelf(aw, HomeShelf.NOT_STARTED), of = null))
         // Beside a small screen's cover the reason stands alone.
         assertEquals(listOf("Continue playing"), leftCaptionLine(homeCaptionLine(resume, played, stats, now)).map { it.text })
+    }
+
+    // A vertical Carousel's: the reason beside the console, without a time; Most played's card and the stat cards say theirs.
+    @Test fun the_stacks_reason_joins_the_console() {
+        fun over(row: MainRow, console: String? = "GBA") = homeStackOver(row, console, stats, 0L)
+        assertEquals("GBA · Continue playing", over(MainRow.Continue(aw, ResumeInfo(1, null))))
+        assertEquals("GBA · Pick up again", over(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
+        assertEquals("GBA · Most played", over(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
+        assertEquals("Pinned", over(MainRow.Pin(aw), console = null))
+        assertEquals("GBA", over(MainRow.MostPlayedCard))
+        assertEquals(null, over(MainRow.MonthCard, console = null))
+    }
+
+    @Test fun the_stacks_rows_leave_the_reason_to_the_line_over_the_name() {
+        val now = 22 * 86_400_000L
+        val played = GameInfo(lastPlayedAt = now - 3 * 86_400_000L, totalMs = 212 * min, ra = null)
+        val facts = gameInfoLines(played, now, full = true)
+        assertEquals(facts, homeStackInfo(MainRow.Pin(aw), facts, played, stats, now))
+        assertEquals(listOf(InfoLine(InfoKind.TIME, "Last played 3 days ago")), homeStackInfo(MainRow.MostPlayedCard, facts, played, stats, now))
+        assertEquals(listOf(homeReason(MainRow.MonthCard, null, stats, now)), homeStackInfo(MainRow.MonthCard, emptyList(), null, stats, now).map { it.text })
     }
 
     @Test fun a_continue_reason_shows_whatever_the_toggles() {

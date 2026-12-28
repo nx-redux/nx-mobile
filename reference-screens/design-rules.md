@@ -235,11 +235,12 @@ height, not the Landscape card's height, and the box art and Mix slots take that
 one width there; sideways a box keeps its slot (as tall as the cards, never wider than 30% of the body) and Mix takes
 the cards' width ([backdropStackGeometry]); a Wheel stack's stat cards are Landscape cards as wide as the slot (a horizontal Wheel row's fill its slot's height).
 Carousel Home's stat cards never take the selection ring, the centre card being the selection: each keeps its grey
-hairline ([LocalHomeRing]). Its caption shows every info row,
-one a row, never the horizontal caption's one row: the details (genre, year, publisher) under the name, then on a
-game list held upright the selected game's synopsis, then the trophies with the next goal and the play time last;
-the synopsis is its first paragraph in grey at the rows'
-size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none) and 10 at most
+hairline ([LocalHomeRing]). Its caption is three groups, 14 apart, not the horizontal caption's three lines: what the
+game is (the console, on Home with why the game is there: Game Boy Advance · Continue playing, [homeStackOver]; the name; genre · year · publisher on
+one row), its synopsis, then the play (the trophies with the next goal, the play time last; Home's Most played says only when,
+its card having the time). A column under 240 wide gives the console, the reason, the genre and the release a row each.
+The synopsis is its first paragraph in grey at the rows'
+size, as many lines as the block keeps 36 clear of the body's edges, 3 at least (else none: a small screen) and at most 10 upright, 5 sideways
 ([CaptionSynopsis], the page's Description on). A horizontal Carousel has no overlay fades, nothing passing under the rows.
 
 **Carousel on the game lists** (the Games tab and a console's list, cards or Backdrop cut-outs, every orientation) is

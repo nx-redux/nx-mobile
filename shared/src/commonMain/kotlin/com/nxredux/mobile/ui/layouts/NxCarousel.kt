@@ -375,8 +375,8 @@ internal fun captionLines(caption: GameCaption?, title: String?): CaptionLines =
 
 /** [GameCaption.over]'s line, as a caption draws it over the name. */
 @Composable
-internal fun CaptionOverLine(text: String, style: TextStyle, modifier: Modifier = Modifier) {
-    Text(text, color = LocalNxColors.current.hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(fontWeight = FontWeight.SemiBold), modifier = modifier)
+internal fun CaptionOverLine(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 1) {
+    Text(text, color = LocalNxColors.current.hint, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style.copy(fontWeight = FontWeight.SemiBold), modifier = modifier)
 }
 
 /**

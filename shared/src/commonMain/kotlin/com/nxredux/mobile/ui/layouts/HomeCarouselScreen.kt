@@ -37,7 +37,8 @@ import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.homeMoreLabel
 import com.nxredux.mobile.ui.games.homeCaptionLine
-import com.nxredux.mobile.ui.games.homeReason
+import com.nxredux.mobile.ui.games.homeStackInfo
+import com.nxredux.mobile.ui.games.homeStackOver
 import com.nxredux.mobile.ui.games.homeShownGame
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
@@ -182,28 +183,27 @@ internal fun HomeCarouselScreen(
         // a key would rebuild every lambda below with them; this way only what shows the line reads it again.
         val latestGameInfo by rememberUpdatedState(gameInfo)
         val latestNow by rememberUpdatedState(now)
-        val gameReason = remember(items, stats) {
-            { items.getOrNull(focus())?.let { r -> if (r == MainRow.PickAGame) PICK_A_GAME else homeReason(r, latestGameInfo(r), stats, latestNow()) }?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty() }
-        }
         val shown = LocalLauncherChrome.current.toggles.home
-        val allInfo = remember(items, stats, gameReason, facts) {
+        val pick = remember { listOf(InfoLine(InfoKind.COUNT, PICK_A_GAME)) }
+        // A vertical stack's rows under the name; a horizontal row's one line.
+        val info = remember(items, stats, facts, shown) {
             {
-                val r = items.getOrNull(focus())
-                val more = r?.let(facts).orEmpty().filterNot { it.kind == InfoKind.TIME && homeReasonHasTime(r) }
-                gameReason() + more
+                when (val r = items.getOrNull(focus())) {
+                    null -> emptyList()
+                    MainRow.PickAGame -> pick
+                    else -> if (homeStripRow(r)) emptyList() else shownInfo(homeStackInfo(r, facts(r), latestGameInfo(r), stats, latestNow()), shown)
+                }
             }
         }
-        val gameInfoLines = remember(allInfo, shown) { { shownInfo(allInfo(), shown) } }
         val line = remember(items, stats, shown) {
             {
                 when (val r = items.getOrNull(focus())) {
                     null -> emptyList()
-                    MainRow.PickAGame -> listOf(InfoLine(InfoKind.COUNT, PICK_A_GAME))
+                    MainRow.PickAGame -> pick
                     else -> if (homeStripRow(r)) emptyList() else homeCaptionLine(r, homeShownGame(latestGameInfo(r), shown), stats, latestNow())
                 }
             }
         }
-        val info = remember(gameInfoLines, onTool) { { if (onTool()) emptyList() else gameInfoLines() } }
         val tapOpens = LocalNxTapOpens.current
         val cardOpens = remember(cards, tapOpens) { { c: Int -> tapOpens(cards.rowOf(c)) } }
         // The group's squares take their own taps: a swipe onto it selects its first tool, a tap between them opens none.
@@ -236,11 +236,15 @@ internal fun HomeCarouselScreen(
             }
         }
         val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-        val caption = remember(console, synopsis, tv, shown, gameInfoLines, homeTitle, onTool) {
+        // A vertical stack's line over the name says why the game is here too; hidden, the reason stands alone.
+        val stackOver = remember(items, console, stats, homeTitle) {
+            { items.getOrNull(focus())?.let { homeStackOver(it, if (homeTitle.console) console() else null, stats, latestNow()) } }
+        }
+        val caption = remember(console, stackOver, stack, synopsis, tv, shown, homeTitle, onTool) {
             GameCaption(
-                console.takeIf { homeTitle.console },
+                if (stack) stackOver else console.takeIf { homeTitle.console },
                 synopsis = { if (onTool()) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
-                synopsisShown = shown.description, layoutInfo = gameInfoLines, nameShown = homeTitle.name,
+                synopsisShown = shown.description, nameShown = homeTitle.name,
             )
         }
         val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u)
@@ -300,6 +304,3 @@ internal fun CarouselGrounds(u: HomeUnits, vertical: Boolean, index: () -> Int, 
 }
 
 internal const val PINNED_APP_LABEL = "Pinned App"
-
-internal fun homeReasonHasTime(row: MainRow?): Boolean =
-    row is MainRow.Shelf && (row.shelf == HomeShelf.MOST_PLAYED || row.shelf == HomeShelf.PICK_UP)
