@@ -6,6 +6,7 @@ import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.ExtraFolder
 import com.nxredux.mobile.storage.GamePath
 import com.nxredux.mobile.storage.GameRef
+import com.nxredux.mobile.storage.Recents
 import kotlinx.serialization.Serializable
 
 /**
@@ -17,7 +18,8 @@ import kotlinx.serialization.Serializable
  * but none of their games are, and a start that finds one mounted again scans. [lateMount] is the subset whose volume
  * was mounted yet still did not list (the provider can lag the mount): kept for one more scan, then dropped.
  * [scannedAt]: when the scan that built it finished (epoch ms), for Settings -> Library; null on a platform with no
- * clock. Not part of the fit.
+ * clock. Not part of the fit. [away]: while the app's media home stands in for a saved home that cannot be read, that
+ * home's last index, for the scan that finds it back ([lastOf]).
  */
 @Serializable
 data class LibraryIndex(
@@ -33,6 +35,7 @@ data class LibraryIndex(
     val probes: List<IndexedProbe> = emptyList(),
     /** What each disc sheet named and each peeked zip held at scan time ([HeadReads]), so an unchanged one is not opened again. */
     val heads: List<IndexedHead> = emptyList(),
+    val away: LibraryIndex? = null,
 ) {
     companion object {
         /**
@@ -184,8 +187,9 @@ fun LibraryIndex.toSystems(hidden: Set<String> = emptySet()): List<SystemFolder>
 /**
  * This index with each game's [IndexedGame.firstSeen] settled after a scan: the date [previous] held for the same
  * (source, dir, file); for a game [previous] lacks, [now] (a copy keeps its file's old date, so a game just copied in
- * would never be New); else the scan's own (the file's date: the first scan, with no [previous], and a game [previous]
- * lists undated), else [now]. [now] null (no clock) leaves a missing one null.
+ * would never be New); else the scan's own (the file's date: the first scan, with no [previous], a game [previous]
+ * lists undated, and one it could not have listed: another home's, or in an extra then offline), else [now]. [now]
+ * null (no clock) leaves a missing one null.
  */
 fun LibraryIndex.withFirstSeen(previous: LibraryIndex?, now: Long?): LibraryIndex {
     val known = HashMap<Triple<String, String, String>, Long?>()
@@ -193,11 +197,23 @@ fun LibraryIndex.withFirstSeen(previous: LibraryIndex?, now: Long?): LibraryInde
     return copy(systems = systems.map { s ->
         s.copy(games = s.games.map { g ->
             val key = Triple(g.source, g.dir, g.file)
-            val unknown = previous != null && key !in known
+            val looked = previous != null && if (g.source == Recents.HOME) previous.home == home else g.source !in previous.offline
+            val unknown = looked && key !in known
             g.copy(firstSeen = known[key] ?: (if (unknown) now else null) ?: g.firstSeen ?: now)
         })
     })
 }
+
+/**
+ * What a scan of [root] starts from: this index, or the one it keeps for [root] ([LibraryIndex.away]) with this one's
+ * offline extras, as this scan was the last to look for them.
+ */
+fun LibraryIndex.lastOf(root: ContentRef): LibraryIndex =
+    away?.takeIf { it.home == root.value }?.copy(offline = offline, lateMount = lateMount) ?: this
+
+/** This index, or the one it keeps, when it is [home]'s: what the index of a home standing in for it keeps as [LibraryIndex.away]. */
+fun LibraryIndex.keptFor(home: ContentRef): LibraryIndex? =
+    if (this.home == home.value) copy(away = null) else away?.takeIf { it.home == home.value }
 
 /** As the handheld: empty consoles (hidden games included) and coreless ones are hidden; Unassigned shows whenever the index has a visible game in it. */
 fun LibraryIndex.playableSystems(hidden: Set<String> = emptySet()): List<SystemFolder> =

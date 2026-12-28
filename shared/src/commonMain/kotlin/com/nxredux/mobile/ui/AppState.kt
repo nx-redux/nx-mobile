@@ -37,6 +37,8 @@ import com.nxredux.mobile.library.Skeleton
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.fits
 import com.nxredux.mobile.library.folderSummary
+import com.nxredux.mobile.library.keptFor
+import com.nxredux.mobile.library.lastOf
 import com.nxredux.mobile.library.move
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.library.playableSystems
@@ -1940,7 +1942,9 @@ class AppState(
     /**
      * Scans every tree into a new index and makes it the library ([LibraryIndexHolder.rebuild]: the scan holds no lock),
      * then [refresh] as [mutateIndex]. The index it starts from tells which extras were offline (one just mounted gets a
-     * retry): the one in memory, else the stored copy. [onExtraError]: an extra that failed to list.
+     * retry): the one in memory, else the stored copy. The media home's index keeps the saved home's it stands in for,
+     * whose games would otherwise all be new, and its discs read again, once it is back. [onExtraError]: an extra that
+     * failed to list.
      */
     private suspend fun scanIndex(
         root: ContentRef,
@@ -1948,10 +1952,12 @@ class AppState(
         onExtraError: suspend (ExtraFolder, Throwable) -> Unit = { _, _ -> },
     ): LibraryIndex {
         val fresh = libraryIndex.rebuild { current ->
-            val previous = current ?: libraryIndex.readStored()
+            val last = current ?: libraryIndex.readStored()
+            val previous = last?.lastOf(root)
             playlistMigrator.retryPending()
             val index = scanner.scan(root, deps.settings.extraFolders, deps.settings.defaultTags, previous, onExtraError)
-            stamped(index, previous?.withPlaylists(playlistMigrator.made()))
+            val away = deps.settings.treeRef?.takeIf { it != root && root == deps.homes?.media }?.let { last?.keptFor(it) }
+            stamped(index, previous?.withPlaylists(playlistMigrator.made())).copy(away = away)
         }!!   // a scan is always a new index
         lateMountHere = fresh.lateMount
         refresh?.let { afterIndexChange(fresh, it) }
