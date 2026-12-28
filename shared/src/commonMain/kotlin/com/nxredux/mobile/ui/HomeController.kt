@@ -83,6 +83,8 @@ internal interface HomeHost {
     fun clockNow(): Long
     /** Signed in to RetroAchievements, for the stats strip. */
     fun raSignedIn(): Boolean
+    /** The home folder the library shown was scanned from; play time is kept in it. */
+    fun libraryHome(): String? = null
     /** [path] against the library (no SAF call): the most played game's name. */
     fun resolveOne(path: String): Listed?
     /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
@@ -132,6 +134,7 @@ internal class HomeController(
     /** Home's stats strip: the last result, kept while a newer one computes; "…" until the first (no achievements signed out). */
     private var homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), top = null, computed = false)
     private var homeStatsDay = Long.MIN_VALUE   // the local day (its midnight) the last stats computation was asked on
+    private var homeStatsHome: String? = null   // the library's home when they were last asked for
     private var homeStatsJob: Job? = null
     private var homeStatsDirty = false   // a refresh was asked for while one ran: it runs once more
     private var homeStatsAsked = false   // the first menu show asked for them
@@ -210,6 +213,7 @@ internal class HomeController(
      */
     private fun refreshHomeStats() {
         homeStatsDay = calendar.dayStart(host.clockNow())
+        homeStatsHome = host.libraryHome()
         if (homeStatsJob?.isActive == true) { homeStatsDirty = true; return }
         homeStatsJob = scope.launch {
             do {
@@ -263,11 +267,12 @@ internal class HomeController(
 
     /**
      * The main menu showed [category]: its first show computes Home's stats (then only a foreground does: a tab switch
-     * never does), and Home showing again after a sign-in or sign-out (in a tool) does too, so the strip's achievements
-     * follow it. The flag is not flipped here: signed in, the strip needs the count, not a "0".
+     * never does), as does the first show of a library from another home. Home showing again after a sign-in or sign-out
+     * (in a tool) does too, so the strip's achievements follow it. The flag is not flipped here: signed in, the strip
+     * needs the count, not a "0".
      */
     fun menuShown(category: MenuCategory?) {
-        if (!homeStatsAsked) { homeStatsAsked = true; refreshHomeStats() }
+        if (!homeStatsAsked || host.libraryHome() != homeStatsHome) { homeStatsAsked = true; refreshHomeStats() }
         else if (category == MenuCategory.HOME && host.raSignedIn() != homeStats.signedIn) refreshHomeStats()
     }
 

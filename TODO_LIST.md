@@ -104,9 +104,22 @@ Fixed:
   the skin does not draw has no picture. Button Mapping uses the same names.
 - A resume point older than the game's own save no longer replaces that save unseen (Game Boy, NES, SNES, PC Engine,
   WonderSwan and a few more): the game asks which of the two to use before it starts.
+- With the home folder on an SD card and NX Redux as the phone's home app, the library was empty after a restart until
+  the screen went off and on: it comes back as soon as the card is ready. Games in a ROM folder on a card do too.
+- Home's This month and Most played cards follow a change of home folder at once.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
+
+## A card mounted while the menu is up (#451, fix/card-mounted-follow-up): checks owed
+
+Unit-tested; the library's return after a restart was checked by #451's author on their own device.
+
+- [ ] Home on a card, NX Redux as the home app, a restart: the This month and Most played cards show the card's play time
+      without the screen going off (perf build: a debug one starts too slowly).
+- [ ] Home on the phone, a ROM folder on a card: Rescan with the card out, then put it in on the main menu, and again with
+      a game list open.
+- [ ] After a start without the card every game counts as new on Home: the media home's scan replaces the stored index.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 
