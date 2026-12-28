@@ -25,10 +25,23 @@ object DiscSideFiles {
 
     /** [companions]' files under their names in [folder], for [tag]'s emulator: what a move or a sync of the game takes along. */
     suspend fun loadedNames(source: RomsSource, folder: ContentRef, fileName: String, tag: String?): List<String> {
-        val core = tag?.let(CoreRegistry::forTag)?.takeIf { it.discSideFiles.isNotEmpty() } ?: return emptyList()
+        val core = reader(tag) ?: return emptyList()
         val set = DiscSets.discsOf(source, folder, fileName, tag).orEmpty().map { it.name }
         return found(source, folder, fileName, core, set).map { it.second }
     }
+
+    /**
+     * The side files in [folder]'s subfolders that its playlists among [names] reach (`.disk/<disc>.sbi`), under their
+     * names as listed: what a move of the whole folder takes beside its own files.
+     */
+    suspend fun subfolderNames(source: RomsSource, folder: ContentRef, names: List<String>, tag: String?): List<String> {
+        val core = reader(tag) ?: return emptyList()
+        return names.filter { Names.extensionOf(it) == "m3u" }.flatMap { n -> found(source, folder, n, core, emptyList()).map { it.second } }
+            .filter { '/' in it }.distinctBy { it.lowercase() }
+    }
+
+    /** [tag]'s emulator when it reads side files. */
+    private fun reader(tag: String?): CoreDescriptor? = tag?.let(CoreRegistry::forTag)?.takeIf { it.discSideFiles.isNotEmpty() }
 
     /** Each side file there is: the name the emulator asks for, its path as [folder] lists it, and its entry. */
     private suspend fun found(source: RomsSource, folder: ContentRef, fileName: String, core: CoreDescriptor?, set: List<String>): List<Triple<String, String, Entry>> {

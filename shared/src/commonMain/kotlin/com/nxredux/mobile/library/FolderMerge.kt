@@ -70,7 +70,7 @@ class FolderMerge(private val source: RomsSource, private val home: ContentRef) 
                     folders[disc.lowercase()] ?: run {
                         val dir = source.child(from, disc)?.ref ?: return@run null
                         val top = source.listChildren(dir).filter { !it.isDirectory }.map { it.name }
-                        MoveItem(dir, top + DiscSheet.subfolderNames(source, dir, top), split.main, subdir = disc, fromParent = from)
+                        MoveItem(dir, top + DiscSheet.subfolderNames(source, dir, top) + DiscSideFiles.subfolderNames(source, dir, top, tag), split.main, subdir = disc, fromParent = from)
                             .also { folders[disc.lowercase()] = it; items += it }
                     } ?: continue
                 } else {

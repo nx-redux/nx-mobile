@@ -161,15 +161,16 @@ old one named; one storage: the notice).
 - [ ] The app's own Layouts pictures (`onboarding_*`), Landscape Grid and square cards included, with a played library;
       the three Consoles `*_background` ones need a console with a `bg.png`.
 
-## PlayStation `.sbi` beside a disc, issue #439 (fix/sbi-side-files): check and docs owed
+## PlayStation `.sbi` beside a disc, issue #439 (fix/sbi-side-files): docs owed
 
 A launch handed the emulator only the files a `.cue` or `.m3u` names, so the `.sbi` a LibCrypt-protected PAL game needs
 was never seen and the game said "LibCrypt protected game with missing SBI detected". Now a PlayStation disc takes
 `<disc>.sbi` from beside it (each disc of a playlist or a loose set; `<disc>_<n>.sbi` for a multi-disc `.pbp`), on
-PCSX-ReARMed and SwanStation, and a move, a folder merge and Device Sync take it along. Covered by unit tests only.
+PCSX-ReARMed and SwanStation, and a move, a folder merge and Device Sync take it along. Checked on the Nova with a test
+`.sbi`: both emulators read it beside a `.cue` and a `.chd`, and PCSX-ReARMed for each disc of a playlist.
 
-- [ ] On a phone: a LibCrypt game (Dino Crisis (Spain)) as `.cue` + `.bin` + `.sbi` and as `.chd` + `.sbi`, on both
-      emulators: no missing-SBI notice, and the game gets past its check.
+- [ ] A real LibCrypt game (Dino Crisis (Spain)) with its `.sbi`: no missing-SBI notice, and the game gets past its
+      check. None at hand: the reporter of #439 can confirm.
 - [ ] Docs: PlayStation page, one line: keep the `.sbi` beside the disc under the disc's name (not read from inside a zip).
 - [ ] After the release: answer #439.
 

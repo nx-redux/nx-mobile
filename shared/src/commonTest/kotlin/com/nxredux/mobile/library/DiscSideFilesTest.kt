@@ -56,6 +56,29 @@ class DiscSideFilesTest {
         assertEquals(listOf("FF8 (Disc 1).sbi", ".disk/FF8 (Disc 3).sbi"), DiscSideFiles.loadedNames(src, folder, "FF8.m3u", "PS"))
     }
 
+    @Test fun a_side_file_goes_to_the_emulator_as_asked_and_moves_as_listed() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf("H/PS" to listOf("FF8.m3u", "FF8 (Disc 1).chd", "FF8 (Disc 1).sbi")),
+            texts = mapOf("H/PS/FF8.m3u" to "ff8 (disc 1).chd\n"),
+        )
+        // A device's storage finds a name in any case.
+        val anyCase = object : RomsSource by src {
+            override suspend fun child(dir: ContentRef, name: String): Entry? = src.listChildren(dir).firstOrNull { it.name.equals(name, ignoreCase = true) }
+        }
+        assertEquals(listOf(sbi("ff8 (disc 1).sbi", "H/PS/FF8 (Disc 1).sbi")), DiscSideFiles.companions(anyCase, folder, "FF8.m3u", ps))
+        assertEquals(listOf("FF8 (Disc 1).sbi"), DiscSideFiles.loadedNames(anyCase, folder, "FF8.m3u", "PS"))
+    }
+
+    @Test fun a_folders_playlists_reach_the_side_files_in_its_subfolders() = runTest {
+        val src = FakeRomsSource(
+            dirs = mapOf("H/PS" to listOf("FF8.m3u", "FF8.cue", "FF8.sbi", ".disk"), "H/PS/.disk" to listOf("FF8 (Disc 1).chd", "FF8 (Disc 1).sbi", "Other.sbi")),
+            texts = mapOf("H/PS/FF8.m3u" to ".disk/FF8 (Disc 1).chd\n"),
+        )
+        val top = listOf("FF8.m3u", "FF8.cue", "FF8.sbi")
+        assertEquals(listOf(".disk/FF8 (Disc 1).sbi"), DiscSideFiles.subfolderNames(src, folder, top, "PS"))
+        assertEquals(emptyList(), DiscSideFiles.subfolderNames(src, folder, top, "DC"))
+    }
+
     @Test fun a_loose_sets_lead_takes_every_discs_sbi() = runTest {
         val src = FakeRomsSource(dirs = mapOf("H/PS" to listOf("FF8 (Disc 1).chd", "FF8 (Disc 2).chd", "FF8 (Disc 1).sbi", "FF8 (Disc 2).sbi")))
         val set = listOf("FF8 (Disc 1).chd", "FF8 (Disc 2).chd")
