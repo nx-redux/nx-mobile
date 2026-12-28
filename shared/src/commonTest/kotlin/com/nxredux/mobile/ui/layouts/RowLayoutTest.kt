@@ -1,8 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.games.fitCaptionRows
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.min
@@ -197,49 +195,11 @@ class RowLayoutTest {
         }
     }
 
-    // A game list's horizontal Carousel: the game's details under the name (its stats are in the picture), one line a
-    // row as the vertical stack's caption, the genre's pill last so the centred lines narrow down.
-    @Test fun aGameListCarouselsCaptionHasTheStacksRows() {
-        val genre = InfoLine(InfoKind.GENRE, "Platform")
-        val release = InfoLine(InfoKind.RELEASE, "1991 · Sega")
-        val time = InfoLine(InfoKind.TIME, "4m 6s · Today")
-        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release)))
-        assertEquals(listOf(listOf(time), listOf(release), listOf(genre)), carouselCaptionRows("Name", listOf(genre, release, time)))
-        assertEquals(emptyList(), carouselCaptionRows(null, listOf(genre, release)))
-        assertEquals(emptyList(), carouselCaptionRows("Name", emptyList()))
-    }
-
-    // The horizontal caption takes no Art type, so cards and cut-outs alike read name, release, then the genre's pills last.
-    @Test fun everyArtTypesCaptionIsThePyramid() {
-        val genre = InfoLine(InfoKind.GENRE, "Racing / Driving")
-        val release = InfoLine(InfoKind.RELEASE, "2001 · Nintendo")
-        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(genre, release)))
-        assertEquals(listOf(listOf(release), listOf(genre)), carouselCaptionRows("Mario Kart", listOf(release, genre)))
-    }
-
-    // Whole info rows, in order, while the name and the rows (each with the gap before it) fit; the name always shows.
-    @Test fun captionRowsAreCutToWhatFits() {
-        val rows = listOf(16f, 16f, 32f)
-        assertEquals(3, captionRowsWithin(40f, rows, 3f, 1000f))
-        assertEquals(3, captionRowsWithin(40f, rows, 3f, 40f + 19f + 19f + 35f))
-        assertEquals(2, captionRowsWithin(40f, rows, 3f, 40f + 19f + 19f + 34f))
-        assertEquals(1, captionRowsWithin(40f, rows, 3f, 60f))
-        assertEquals(0, captionRowsWithin(40f, rows, 3f, 50f))
-        assertEquals(0, captionRowsWithin(80f, rows, 3f, 50f))   // a name taller than the room: still no rows
-        assertEquals(0, captionRowsWithin(40f, emptyList(), 3f, 1000f))
-        // The drawn height of what is kept: the name, then each row with its gap.
-        assertEquals(40f + 19f + 19f, captionDrawnHeight(40f, rows.take(2), 3f), 0.01f)
-        assertEquals(40f, captionDrawnHeight(40f, emptyList(), 3f), 0.01f)
-    }
-
     // Layouts → Extra info hidden: the selected game's info is empty, so the Carousel's and Backdrop's
     // captions have no info rows (none fitted, none measured): the drawn caption is the name alone, and the selected
     // tile sits half the info lines lower than with them, centred on what is drawn. Home's captions (Continue, a pin)
     // likewise keep no info room, so a name may take the second line.
     @Test fun noExtraInfoLeavesTheCaptionTheNameAlone() {
-        val info = listOf(InfoLine(InfoKind.ACHIEVEMENTS, "3 of 10"), InfoLine(InfoKind.NEXT, "Next: First"), InfoLine(InfoKind.TIME, "1h"))
-        assertEquals(2, backdropCaptionRows(info).size)
-        assertEquals(emptyList(), backdropCaptionRows(emptyList()))
         assertEquals(emptyList(), fitCaptionRows(emptyList(), emptyList(), 300f, spareLines = 3))
         val e = 0.01f
         val name = 21f; val infoLine = 18f
@@ -386,19 +346,6 @@ class RowLayoutTest {
         // No width: the band as grown; a body wide enough keeps it.
         val free = backdropRowPlace(BackdropSlot.BOX, true, 620f, 60f).g
         assertEquals(free, backdropRowPlace(BackdropSlot.BOX, true, 620f, 60f, bodyW = 10_000f).g)
-    }
-
-    // A caption placed by other lines than it draws ([captionDrawLimit]): with the same lines (default settings) it
-    // keeps exactly the rows it keeps alone; with more, only those that fit the room under the card.
-    @Test fun aCaptionPlacedByItsOwnLinesKeepsItsRows() {
-        val rows = listOf(19f, 19f, 35f)
-        val all = captionDrawnHeight(40f, rows, 3f)
-        for (room in listOf(Float.POSITIVE_INFINITY, 0f, all, all - 10f, 500f))
-            assertEquals(3, captionRowsWithin(40f, rows, 3f, captionDrawLimit(all, room)), "room=$room")
-        // Placed by one row, three drawn: those that fit the room under the card.
-        val one = captionDrawnHeight(40f, rows.take(1), 3f)
-        assertEquals(2, captionRowsWithin(40f, rows, 3f, captionDrawLimit(one, 40f + 22f + 22f)))
-        assertEquals(1, captionRowsWithin(40f, rows, 3f, captionDrawLimit(one, 0f)))
     }
 
     // A small screen's Consoles row: the selected console (logo, controller, count) and its row at [SMALL_CONSOLE_SCALE],

@@ -103,7 +103,7 @@ sealed interface MainRow {
     data object MostPlayedCard : MainRow
     /** Carousel Home: the whole library's card; A opens the Games tab. */
     data object AllGames : MainRow
-    /** Home's tools strip: the [count] pinned tools past its last place; A opens the Pinned tools sheet. */
+    /** Home's tools' group or a tablet's dock: the [count] pinned tools past its last place; A opens the Pinned tools sheet. */
     data class MoreTools(val count: Int) : MainRow
 }
 

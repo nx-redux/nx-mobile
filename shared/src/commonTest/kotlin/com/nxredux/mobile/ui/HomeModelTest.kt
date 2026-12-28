@@ -58,7 +58,7 @@ class HomeModelTest {
 
     @Test fun viewCounts() {
         val h = buildHome(cont, listOf(g1, g2, g3), listOf(t1, t2, t3, t4, t5), stats)
-        assertEquals(HomeView(homeStrip(stats), tools = 5, games = 3), homeView(h, homeRows(h, MenuStyle.GRID, toolsFit = 5, cards = false)))
+        assertEquals(HomeView(homeStrip(stats), tools = 3, games = 3), homeView(h, homeRows(h, MenuStyle.GRID, cards = false)))
     }
 
     @Test fun lastGameWithoutResumeStateIsStillContinue() {

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.VerticalListAlignment
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
@@ -69,7 +70,7 @@ fun NxBackdropStack(
     onPageRows: ((Int) -> Unit)? = null,   // the items one screen shows (a game list's LEFT / RIGHT page)
     // Home's: an item drawn in its own way (a stat card) in a square of the slot in place of its box art; null, the box art.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the stack holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the stack holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     val portrait = LocalPortrait.current
@@ -77,6 +78,7 @@ fun NxBackdropStack(
     val focused by remember(rowFocused) { derivedStateOf(rowFocused) }
     val grey = unselectedGreys(LocalUnselectedArt.current, focused)
     val focus = nxLitness(focused)
+    val whole = LocalCarouselWhole.current
     val window = LocalWindowSize.current
     // The geometry is laid out for the left and mirrored for the right: the deeper side's inset, so it clears the camera either way.
     val gutter = nxPageInset().let { maxOf(it.start, it.end).value }
@@ -129,7 +131,7 @@ fun NxBackdropStack(
                         }
                         return@NxStack
                     }
-                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(distance(), focus()) else 1f }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey && !whole(i)) backdropFocusSaturation(distance(), focus()) else 1f }, contentAlignment = Alignment.Center) {
                         if (override != null) Box(Modifier.fillMaxHeight().aspectRatio(1f)) { override() } else BoxArt(games[i]) { onAspect(i, it) }
                     }
                 },

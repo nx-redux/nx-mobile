@@ -127,7 +127,7 @@ internal fun GamesGridScreen(
         val tv = tablet != null && u.face == HomeFace.TV
         val g = remember(u, tv) {
             if (tv) homeTvListGeometry(u)
-            else homeHandheldGeometry(u, homeViewBottom(u, hasTools = false))
+            else homeHandheldGeometry(u, homeViewBottom(u))
         }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
@@ -180,7 +180,7 @@ internal fun TabGridScreen(
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
         val g = remember(u, square, tiles.size, across) {
-            homeHandheldGeometry(u, homeViewBottom(u, hasTools = false)).let { if (square) toolsCentred(it, u, tiles.size, across) else it }
+            homeHandheldGeometry(u, homeViewBottom(u)).let { if (square) toolsCentred(it, u, tiles.size, across) else it }
         }
         UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
@@ -194,7 +194,7 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
     val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, TOOLS_TAB_TILE)
     val tile = TOOLS_TAB_TILE
-    val geometry = homeHandheldGeometry(home, homeViewBottom(home, hasTools = false))
+    val geometry = homeHandheldGeometry(home, homeViewBottom(home))
     val rowsFit = toolsRowsFit(geometry.viewBottom - geometry.top, tile)
     val columns = toolsColumns(count, g.columns, rowsFit)
     val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP

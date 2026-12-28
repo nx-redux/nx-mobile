@@ -18,6 +18,11 @@ New:
 Changed:
 
 - The Tools tab is now Apps, and All Apps is App Drawer.
+- Pinned apps and tools sit with your games on Home, large enough to tap: a group of four in the Grid and beside
+  Continue in the Carousel, rows in List and Minimal; past four, the last square opens the rest. Tablets keep their dock.
+- Carousel: a game's text is shorter and in order. Horizontal, three lines: console, name, and when you played or why it
+  is there. Vertical: the game, its description, then your play; a small screen leaves the description out.
+- Home's Most played card shows the play time large and leaves the name to the page.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
 - Saves that v0.3.0 and earlier kept inside the app are no longer moved into the home folder: update through v0.4.0
@@ -102,6 +107,19 @@ Fixed:
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
+
+## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
+
+Unit-tested; looked at on emulators the size of the Nova, a 3.3" 4:3 handheld and an upright phone, and on the Nova up
+to the vertical Carousel's text (not the small-screen rows or the Most played card).
+
+- [ ] A tablet: the dock unchanged, no pinned group in the Grid or Carousel, the Most played card without the name, and a
+      vertical Carousel's text on the game lists.
+- [ ] Two screens: Home as a Grid and a Carousel with pinned tools; the Most played card beside the top screen's details.
+- [ ] A game with achievements in a vertical Carousel (the count and the next goal over the play time), and a pinned game
+      in both directions.
+- [ ] The group's ring while the Carousel slides, with Wheel, Mix and Square art and on a short, wide screen.
+- [ ] Docs: Home's page (pinned tools, the Carousel's text, the Most played card) and the Layouts pictures.
 
 ## Folders by console and emulator (feat/state-folders-per-console): checks, docs and the handheld owed
 
@@ -771,7 +789,7 @@ Checks of many merged branches, done together per device.
 - [ ] Fold, the menu (cover, inner screen both ways up, half-folded; with the pad skin and with a controller):
       - every page in every layout and art type (Home, Games, Consoles, a console's list, Apps, the Layout panel on each
         tab) against `reference-screens/`; nothing clipped;
-      - the 35 dp rows with a pad or the skin: tab words, hints and a pinned tool's ring whole;
+      - the 35 dp rows with a pad or the skin: tab words and hints whole;
       - unfolded with the two-screen skin upright: the Layout icon alone, Recent and Search through SELECT and START;
       - the Info groups, title parts, Recent / Search icons and the Carousel end swipe (Home, a tab, the Games tab);
       - Page title, Button hints, the Info groups and Home stats switched on and off never move the layout or the

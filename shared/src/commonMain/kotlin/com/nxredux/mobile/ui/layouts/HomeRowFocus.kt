@@ -27,7 +27,7 @@ val LocalUnselectedArt = compositionLocalOf { UnselectedArt.DEFAULT }
 
 /**
  * Whether a carousel's side items go grey by Appearance → Unselected art ([mode]): Full colour never, Greyscale always,
- * Row focus while the row does not hold the selection ([rowFocused] false: Home's bottom row has it).
+ * Row focus while the row does not hold the selection ([rowFocused] false: a tablet Home's dock has it).
  */
 internal fun unselectedGreys(mode: UnselectedArt, rowFocused: Boolean): Boolean = when (mode) {
     UnselectedArt.FULL_COLOUR -> false

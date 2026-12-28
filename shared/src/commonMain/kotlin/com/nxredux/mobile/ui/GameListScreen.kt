@@ -325,8 +325,7 @@ internal fun GameListFrame(
                         val tiles = if (cardArt) remember(dataKey) { gridTiles() } else emptyList()
                         val games = if (!cardArt) remember(dataKey) { backdropGames() } else emptyList()
                         val count = if (cardArt) tiles.size else games.size
-                        val statsLine = headerInfo ?: info
-                        val captionLine = headerInfo ?: NoCaptionLine
+                        val captionLine = headerInfo ?: { gameListHeaderLine(info()) }
                         val vertical = orientation == MenuOrientation.VERTICAL
                         FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, vertical, selectedIndex, count) { m ->
                             GameCarouselRow(
@@ -336,7 +335,7 @@ internal fun GameListFrame(
                                 games = { games },
                                 selection = selectedIndex,
                                 onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
-                                captionTitle = captionTitle, captionInfo = info, horizontalCaptionInfo = statsLine,
+                                captionTitle = captionTitle, captionInfo = info,
                                 captionBadge = captionBadge, captionLine = captionLine, captionLayoutInfo = captionLayoutInfo,
                                 modifier = m, layoutKey = layoutKey, alignment = alignment,
                                 cardAspect = cardAspect, onPageRows = onPageRows,
@@ -402,8 +401,6 @@ internal fun gameListTitleIcons(
     onSearch = onSearch, extraIcons = if (touch && onHint != null) hints.touchIcons(onHint) else emptyList(),
 )
 
-private val NoCaptionLine: () -> List<InfoLine> = { emptyList() }
-
 @Composable
 private fun BoxScope.TitleIcons(titleIcons: State<List<TopIconAction>>) = MenuTopIcons(titleIcons.value)
 
@@ -448,12 +445,12 @@ private fun ColumnScope.FramedRow(
         val u = remember(frame) { homeUnits(frame) }
         val tv = tablet != null && u.face == HomeFace.TV
         CompositionLocalProvider(
-            LocalGameCaption provides GameCaption(over, oneRow = false, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty),
-            LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u, hasTools = false),
+            LocalGameCaption provides GameCaption(over, synopsis = synopsis, hidden = tv, synopsisShown = synopsisShown, layoutInfo = layoutInfo, nameShown = nameShown, empty = empty),
+            LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u),
         ) {
-            body(if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u, hasTools = false))
+            body(if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u))
         }
-        CarouselGrounds(u, hasTools = false, vertical && !tv, index, count)
+        CarouselGrounds(u, vertical && !tv, index, count)
         if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet, u) }
     }
 }

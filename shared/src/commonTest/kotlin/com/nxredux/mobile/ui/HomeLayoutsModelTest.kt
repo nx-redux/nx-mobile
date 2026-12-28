@@ -9,7 +9,6 @@ import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.ui.layouts.HomeShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class HomeLayoutsModelTest {
     private val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
@@ -23,71 +22,75 @@ class HomeLayoutsModelTest {
 
     private fun tools(n: Int) = (1..n).map { ToolRow(ToolKind.APP, "App $it", "app.$it") }
 
-    @Test fun gridRowsOrderCardsAfterContinue() {
-        val home = buildHome(cont, listOf(a, b), tools(6), stats)
-        val rows = homeRows(home, MenuStyle.GRID, toolsFit = 8)
+    @Test fun gridRowsAreTheCardsTheToolsThenTheGames() {
+        val home = buildHome(cont, listOf(a, b), tools(3), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
+        val rows = homeRows(home, MenuStyle.GRID)
         assertEquals(listOf(cont, MainRow.MonthCard, MainRow.MostPlayedCard), rows.take(3))
-        assertEquals(listOf(a, b), rows.subList(3, 5).map { (it as MainRow.Pin).entry })
-        assertEquals(6, rows.subList(5, 11).count { it is MainRow.PinnedTool })
-        assertIs<MainRow.PinnedTool>(rows.last())   // room left over stays empty: no add square
-        assertEquals(11, rows.size)
+        assertEquals(tools(3).map { MainRow.PinnedTool(it) }, rows.subList(3, 6))
+        assertEquals(listOf<MainRow>(MainRow.Pin(a), MainRow.Pin(b), MainRow.Shelf(c, HomeShelf.NEW)), rows.drop(6))
     }
-    @Test fun stripOverflowBecomesMoreTools() {
-        val rows = homeRows(buildHome(cont, emptyList(), tools(13), stats), MenuStyle.GRID, toolsFit = 8)
+    // The group holds four: a fifth tool goes behind "+N" in its last place.
+    @Test fun moreToolsThanTheGroupHoldsGoBehindMore() {
+        for (style in listOf(MenuStyle.GRID, MenuStyle.CAROUSEL, MenuStyle.BACKDROP)) {
+            val rows = homeRows(buildHome(cont, listOf(a), tools(5), stats), style)
+            assertEquals(tools(3).map { MainRow.PinnedTool(it) } + MainRow.MoreTools(2), rows.filter(::homeStripRow), "$style")
+            val exact = homeRows(buildHome(cont, listOf(a), tools(4), stats), style)
+            assertEquals(tools(4).map { MainRow.PinnedTool(it) }, exact.filter(::homeStripRow), "$style")
+        }
+    }
+    @Test fun aTabletsDockHoldsAsManyToolsAsItsPlaces() {
+        val rows = homeRows(buildHome(cont, emptyList(), tools(13), stats), MenuStyle.GRID, tv = true, dockFit = 8)
         assertEquals(7, rows.count { it is MainRow.PinnedTool })
-        assertEquals(MainRow.MoreTools(6), rows.last())
-        val exact = homeRows(buildHome(cont, emptyList(), tools(8), stats), MenuStyle.GRID, toolsFit = 8)
+        assertEquals(MainRow.MoreTools(6), rows.last(::homeStripRow))
+        val exact = homeRows(buildHome(cont, emptyList(), tools(8), stats), MenuStyle.GRID, tv = true, dockFit = 8)
         assertEquals(8, exact.count { it is MainRow.PinnedTool })
         assertEquals(false, exact.any { it is MainRow.MoreTools })
     }
-    @Test fun noToolsNoStrip() {
-        val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID, toolsFit = 8)
+    @Test fun noToolsNoGroup() {
+        val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID)
         assertEquals(false, rows.any { it is MainRow.MoreTools || it is MainRow.PinnedTool })
     }
     @Test fun carouselRowOrder() {
         val home = buildHome(cont, listOf(a), listOf(t1), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
-        val rows = homeRows(home, MenuStyle.CAROUSEL, toolsFit = 8)
-        assertEquals(listOf(MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, cont), rows.take(4))
-        assertEquals(a, (rows[4] as MainRow.Pin).entry)
-        assertEquals(c, (rows[5] as MainRow.Shelf).entry)
-        assertEquals(listOf<MainRow>(MainRow.PinnedTool(t1)), rows.drop(6))
-        assertEquals(3, homeInitialIndex(rows))
+        val rows = homeRows(home, MenuStyle.CAROUSEL)
+        assertEquals(listOf(MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PinnedTool(t1), cont), rows.take(5))
+        assertEquals(listOf<MainRow>(MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW)), rows.drop(5))
+        assertEquals(4, homeInitialIndex(rows))
     }
-    @Test fun minimalAndListHaveNoCards() {
-        val home = buildHome(cont, listOf(a), listOf(t1), stats)
-        for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST)) {
-            val rows = homeRows(home, style, toolsFit = 8)
-            assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1)), rows)
-        }
+    // List and Minimal: no cards, and every tool a row between the pinned games and the shelves.
+    @Test fun minimalAndListPutEveryToolAfterThePinnedGames() {
+        val home = buildHome(cont, listOf(a), tools(6), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
+        for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST))
+            assertEquals(listOf(cont, MainRow.Pin(a)) + tools(6).map { MainRow.PinnedTool(it) } + MainRow.Shelf(c, HomeShelf.NEW), homeRows(home, style))
     }
     @Test fun freshInstallHasNoCards() {
         val home = buildHome(null, emptyList(), emptyList(), stats, shelves = listOf(HomeShelf.NEW to listOf(c)))
-        assertEquals(listOf(MainRow.PickAGame, MainRow.Shelf(c, HomeShelf.NEW)), homeRows(home, MenuStyle.GRID, toolsFit = 8))
-        val carousel = homeRows(home, MenuStyle.CAROUSEL, toolsFit = 8)
+        assertEquals(listOf(MainRow.PickAGame, MainRow.Shelf(c, HomeShelf.NEW)), homeRows(home, MenuStyle.GRID))
+        val carousel = homeRows(home, MenuStyle.CAROUSEL)
         assertEquals(listOf(MainRow.PickAGame, MainRow.Shelf(c, HomeShelf.NEW)), carousel)
     }
     @Test fun statsOffHasNoCards() {
-        val rows = homeRows(buildHome(cont, emptyList(), emptyList(), stats), MenuStyle.GRID, toolsFit = 8, cards = false)
+        val rows = homeRows(buildHome(cont, emptyList(), emptyList(), stats), MenuStyle.GRID, cards = false)
         assertEquals(listOf<MainRow>(cont), rows)
     }
     @Test fun nothingPlayedThisMonthKeepsMonthCardOnly() {
         val idle = stats.copy(playedMs = 0, top = null)
-        val rows = homeRows(buildHome(cont, emptyList(), emptyList(), idle), MenuStyle.GRID, toolsFit = 8)
+        val rows = homeRows(buildHome(cont, emptyList(), emptyList(), idle), MenuStyle.GRID)
         assertEquals(listOf(cont, MainRow.MonthCard), rows)
     }
     // Stats still computing: This month waits with "…"; Most played comes only with a game, so no card is taken away.
     @Test fun pendingStatsHaveNoMostPlayedCard() {
         val pending = stats.copy(computed = false)
-        assertEquals(listOf(cont, MainRow.MonthCard), homeRows(buildHome(cont, emptyList(), emptyList(), pending), MenuStyle.GRID, toolsFit = 8))
+        assertEquals(listOf(cont, MainRow.MonthCard), homeRows(buildHome(cont, emptyList(), emptyList(), pending), MenuStyle.GRID))
     }
     // The tablet: the stats cards leave the grid for the dock, after the tools.
     @Test fun tvRowsPutCardsInTheDock() {
-        val rows = homeRows(buildHome(cont, listOf(a), listOf(t1), stats), MenuStyle.GRID, toolsFit = 9, tv = true)
+        val rows = homeRows(buildHome(cont, listOf(a), listOf(t1), stats), MenuStyle.GRID, tv = true, dockFit = 9)
         assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.MonthCard, MainRow.MostPlayedCard), rows)
         assertEquals(2, homeGridEnd(rows, tv = true))
     }
     @Test fun tvWithoutToolsStartsTheDockOnTheCards() {
-        val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID, toolsFit = 9, tv = true)
+        val rows = homeRows(buildHome(cont, listOf(a), emptyList(), stats), MenuStyle.GRID, tv = true, dockFit = 9)
         assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.MonthCard, MainRow.MostPlayedCard), rows)
         assertEquals(2, homeGridEnd(rows, tv = true))
         assertEquals(4, homeGridEnd(rows, tv = false))   // handheld: the cards are grid items
@@ -97,14 +100,14 @@ class HomeLayoutsModelTest {
         val home = buildHome(cont, listOf(a), listOf(t1), stats)
         for (style in listOf(MenuStyle.MINIMAL, MenuStyle.LIST))
             assertEquals(listOf<MainRow>(cont, MainRow.Pin(a), MainRow.PinnedTool(t1), MainRow.MonthCard, MainRow.MostPlayedCard),
-                homeRows(home, style, toolsFit = 9, tv = true))
+                homeRows(home, style, tv = true, dockFit = 9))
     }
     // The Carousel on a tablet sits in the Grid's frame: its games in the row, the cards the dock's chips after the tools.
     @Test fun tvCarouselRowsAsTheGrids() {
         val home = buildHome(cont, listOf(a), listOf(t1), stats)
         for (style in listOf(MenuStyle.CAROUSEL, MenuStyle.BACKDROP))
-            assertEquals(homeRows(home, MenuStyle.GRID, toolsFit = 9, tv = true), homeRows(home, style, toolsFit = 9, tv = true))   // one game: nothing to balance
-        assertEquals(MainRow.AllGames, homeRows(home, MenuStyle.CAROUSEL, toolsFit = 9).first())   // a handheld keeps All games first
+            assertEquals(homeRows(home, MenuStyle.GRID, tv = true, dockFit = 9), homeRows(home, style, tv = true, dockFit = 9))   // one game: nothing to balance
+        assertEquals(MainRow.AllGames, homeRows(home, MenuStyle.CAROUSEL).first())   // a handheld keeps All games first
     }
     // The games either side of the first row: 1st right, 2nd left, 3rd right, ...
     @Test fun balancedRowsAlternateSides() {

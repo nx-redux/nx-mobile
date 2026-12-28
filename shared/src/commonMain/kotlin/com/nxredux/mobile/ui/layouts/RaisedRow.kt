@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.components.FollowSelection
 import com.nxredux.mobile.ui.components.ItemSlots
 import com.nxredux.mobile.ui.components.SWIPE_FLING_S
@@ -111,6 +112,7 @@ internal fun RaisedRow(
     val window by remember(at, count, reach) { derivedStateOf { rowComposeWindow(at(), count, reach) } }
     val slots = remember { ItemSlots() }.of(window)
     val sel = selectedIndex().coerceIn(0, count - 1)
+    val whole = LocalCarouselWhole.current
     // A drag across moves the strip a pitch an item; on release it settles on the nearest, carrying the finger's speed.
     Box(
         Modifier.fillMaxSize().horizontalSwipe(
@@ -136,7 +138,7 @@ internal fun RaisedRow(
                         translationY = (y - g.bigH / 2).dp.toPx()
                         scaleX = s
                         scaleY = s
-                        alpha = if (abs(d) >= reach) 0f else backdropFocusAlpha(1f + (RAISED_STRIP_ALPHA - 1f) * min(1f, abs(d)), focus(), RAISED_STRIP_ALPHA)
+                        alpha = if (abs(d) >= reach) 0f else if (whole(i)) 1f else backdropFocusAlpha(1f + (RAISED_STRIP_ALPHA - 1f) * min(1f, abs(d)), focus(), RAISED_STRIP_ALPHA)
                     }
                     .shownItemTaps(i, taps, hasLongPress) { abs(i - at()) < reach },
             ) {

@@ -97,7 +97,7 @@ internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -u.row else 0f
  */
 internal fun homeUntitledTop(u: HomeUnits): Float = if (u.topRow) u.edge + u.row else HOME_EMPTY_ROW_EDGE
 
-/** Solid black between the bottom fade and the tools strip. */
+/** Solid black between the bottom fade and a tablet's dock. */
 internal const val HOME_STRIP_MARGIN = 8f
 /** The standard scroll fade ([NX_SCROLL_FADE]). */
 internal val HOME_FADE: Float = NX_SCROLL_FADE.value
@@ -112,13 +112,13 @@ private fun unitFor(w: Float, n: Int): Float = (w - (n - 1) * HOME_GAP) / n
 /** The least a short body's unit gets for the first row to fit ([homeUnits]). */
 private const val HOME_SHORT_MIN_UNIT = 40f
 
-/** The height the first screen needs with a [unit]: the top block, one row of games, the strip's margin and the strip. */
+/** The height the first screen needs with a [unit]: the top block, one row of games and a unit's room under it. */
 private fun homeFirstScreen(unit: Float): Float = HOME_GRID_TOP + 2 * unit + HOME_GAP + HOME_STRIP_MARGIN + unit
 
 /**
  * [f]'s unit grid. The TV face: no skin, the body at least 800 dp on its longer side and 600 on its shorter, 12 units.
  * Otherwise the largest even column count (4 at least) whose unit is still [HOME_MIN_UNIT] or more, and on a body too
- * short for a row and the strip under the top block, two more at a time ([homeFirstScreen]).
+ * short for that under the top block, two more at a time ([homeFirstScreen]).
  */
 internal fun homeUnits(f: HomeFrame): HomeUnits {
     val start = homeInsetStart(f)
@@ -128,7 +128,7 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
     val cols = if (tv) HOME_TV_COLS else {
         var n = 4
         while (unitFor(w, n + 2) >= HOME_MIN_UNIT) n += 2
-        // A short body: more columns until a whole row and the tools strip fit under the top block.
+        // A short body: more columns until a whole row and the room under it fit below the top block.
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
@@ -164,36 +164,12 @@ internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
     }
 }
 
-/** A pinned tool's square on the bottom row at most, dp ([homeBarSquare]). */
-internal const val HOME_BAR_SQUARE = 32f
-internal const val HOME_BAR_GAP = 8f
-
 /**
- * The bottom row's room kept for the hints at its right, so the tools never push them however wide they draw: two
- * hints sideways, one on a page taller than wide ([HOME_BAR_HINTS_ROOM_UPRIGHT]).
+ * The bottom of the content's visible room: the bottom row's top, so its fade ends clear of the hints in it.
+ * A row with no hints is dropped: the content ends [HOME_EMPTY_ROW_EDGE] above the screen's bottom.
  */
-internal const val HOME_BAR_HINTS_ROOM = 200f
-internal const val HOME_BAR_HINTS_ROOM_UPRIGHT = 110f
-
-/**
- * The tools' square on [u]'s bottom row: [HOME_BAR_SQUARE], smaller in a lower row ([HomeUnits.row]), so its selection
- * ring ([HOME_RING_OUT] outside it) stays inside the row it is centred in, clear of the screen's frame.
- */
-internal fun homeBarSquare(u: HomeUnits): Float = min(HOME_BAR_SQUARE, u.row - 2 * HOME_RING_OUT - 1f)
-
-/** The left edge of the [k]th tool on [u]'s bottom row, from the page inset. */
-internal fun homeBarX(u: HomeUnits, k: Int): Float = u.insetStart + k * (homeBarSquare(u) + HOME_BAR_GAP)
-
-/** The tools' top: centred in the bottom row, the last [HomeUnits.row] of Home's page; with no tools, the page's end. */
-internal fun homeStripTop(u: HomeUnits, hasTools: Boolean): Float =
-    if (hasTools) u.h - u.edge - u.row / 2 - homeBarSquare(u) / 2 else u.h
-
-/**
- * The bottom of the content's visible room: the bottom row's top, so its fade ends clear of the tools centred in it.
- * An empty row (no tools, no hints) is dropped: the content ends [HOME_EMPTY_ROW_EDGE] above the screen's bottom.
- */
-internal fun homeViewBottom(u: HomeUnits, hasTools: Boolean): Float =
-    if (!hasTools && !u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - u.row
+internal fun homeViewBottom(u: HomeUnits): Float =
+    if (!u.hints) u.h - HOME_EMPTY_ROW_EDGE else u.h - u.edge - u.row
 
 /** Under the content with the bottom row dropped, dp: past the fade it looks as far off as the top row's words. */
 internal const val HOME_EMPTY_ROW_EDGE = 12f
@@ -201,10 +177,6 @@ internal const val HOME_EMPTY_ROW_EDGE = 12f
 /** A handheld grid on [u], its visible room ending at [viewBottom]. */
 internal fun homeHandheldGeometry(u: HomeUnits, viewBottom: Float): HomeGridGeometry =
     HomeGridGeometry(homeGridTop(u), homeNameFoot(u), viewBottom)
-
-/** The tools' places on a handheld's bottom row: as many squares as fit beside the hints' room ([HOME_BAR_HINTS_ROOM]); one at least, the rest behind "+N". */
-internal fun homeToolsFit(u: HomeUnits): Int =
-    max(1, ((u.w - u.insetStart - u.insetEnd - (if (u.w < u.h) HOME_BAR_HINTS_ROOM_UPRIGHT else HOME_BAR_HINTS_ROOM) + HOME_BAR_GAP) / (homeBarSquare(u) + HOME_BAR_GAP)).toInt())
 
 /**
  * The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page); one at least,

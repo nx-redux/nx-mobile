@@ -2,6 +2,8 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
+import com.nxredux.mobile.ui.layouts.HOME_GROUP_MAX
 
 /**
  * A main menu tab: its category and its items. The Games tab has no [rows]: its body is a game list of [games]
@@ -23,7 +25,7 @@ data class TabBar(val categories: List<MenuCategory>, val index: Int, val pushed
 internal fun buildMenuTabs(
     home: Home, games: List<Listed>, consoles: List<MainRow.System>, collections: List<MainRow.Collection>, tools: List<ToolRow>,
     homeStyle: MenuStyle = MenuStyle.GRID,
-    homeRows: List<MainRow> = homeRows(home, homeStyle, toolsFit = home.tools.size, cards = false),
+    homeRows: List<MainRow> = homeRows(home, homeStyle, cards = false),
 ): List<MenuTab> = buildList {
     add(MenuTab(MenuCategory.HOME, homeRows))
     if (games.isNotEmpty()) add(MenuTab(MenuCategory.GAMES, emptyList(), games))
@@ -33,14 +35,16 @@ internal fun buildMenuTabs(
 }
 
 /**
- * Home's rows in [style]: the games (Grid and Carousel with the stats cards), then the tools strip ([homeStripRows]).
- * Grid: Continue or Pick a game, This month and Most played, the pinned games, the shelves. List and Minimal: the same
- * without the cards. Carousel: All games, Most played and This month to the left of Continue, then the games; no All
- * games beside Pick a game, whose card has the same count. Most played and This month need a last game (no stats before
- * the first play) and [cards] (Layouts → Home stats); Most played also needs its time.
- * [tv]: a tablet, whose cards are chips in the dock after the tools (List and Minimal show them only there).
+ * Home's rows in [style]: the games (Grid and Carousel with the stats cards) and the pinned tools.
+ * Grid: Continue or Pick a game, This month and Most played, the tools' group ([HOME_GROUP_MAX]), the pinned games, the
+ * shelves. List and Minimal: Continue, the pinned games, every tool as a row, the shelves. Carousel: All games, Most
+ * played, This month and the tools' group to the left of Continue, then the games; no All games beside Pick a game,
+ * whose card has the same count. Most played and This month need a last game (no stats before the first play) and
+ * [cards] (Layouts → Home stats); Most played also needs its time.
+ * [tv]: a tablet, whose tools are in the dock's [dockFit] places after the games, its cards chips after them (List and
+ * Minimal show them only there).
  */
-internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolean = true, tv: Boolean = false): List<MainRow> {
+internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: Boolean = false, dockFit: Int = 0): List<MainRow> {
     val top = home.top.filterNot { it is MainRow.PinnedTool }
     val tools = home.tools + home.top.filterIsInstance<MainRow.PinnedTool>()
     val stats = home.strip?.takeIf { cards && top.firstOrNull() is MainRow.Continue }
@@ -49,14 +53,16 @@ internal fun homeRows(home: Home, style: MenuStyle, toolsFit: Int, cards: Boolea
     val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most?.time != null })
     val games = home.pins + home.shelves
     val allGames = listOfNotNull(MainRow.AllGames.takeIf { top.firstOrNull() != MainRow.PickAGame })
-    val strip = homeStripRows(tools, toolsFit)
+    if (tv) {
+        // The tablet's Carousel sits in the Grid's frame, its games either side of Continue ([homeBalanced]), so the row
+        // opens balanced. The cards are the dock's chips, after its tools.
+        val row = if (MenuStyles.isCarousel(style)) homeBalanced(top + games) else top + games
+        return row + homeStripRows(tools, dockFit) + month + most
+    }
     return when (style) {
-        // The tablet: the cards are the dock's chips, after its tools.
-        MenuStyle.GRID -> if (tv) top + games + strip + month + most else top + month + most + games + strip
-        // The tablet's Carousel sits in the Grid's frame: its games in the row, the cards the dock's chips after its tools.
-        // On it the games sit either side of Continue ([homeBalanced]), so the row opens balanced.
-        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> if (tv) homeBalanced(top + games) + strip + month + most else allGames + most + month + top + games + strip
-        MenuStyle.LIST, MenuStyle.MINIMAL -> if (tv) top + games + strip + month + most else top + games + strip
+        MenuStyle.GRID -> top + month + most + homeStripRows(tools, HOME_GROUP_MAX) + games
+        MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> allGames + most + month + homeStripRows(tools, HOME_GROUP_MAX) + top + games
+        MenuStyle.LIST, MenuStyle.MINIMAL -> top + home.pins + tools + home.shelves
     }
 }
 
@@ -74,8 +80,8 @@ internal fun homeBalanced(rows: List<MainRow>): List<MainRow> {
 }
 
 /**
- * The tools strip's rows for [tools] in a strip of [fit] places: every tool that fits (spare places stay empty); more
- * tools than places: the first fit − 1 and [MainRow.MoreTools] for the rest. No tools, no strip.
+ * The rows for [tools] in [fit] places (the group's, the tablet dock's): every tool that fits (spare places stay empty); more
+ * tools than places: the first fit − 1 and [MainRow.MoreTools] for the rest. No tools, no rows.
  */
 internal fun homeStripRows(tools: List<MainRow>, fit: Int): List<MainRow> = when {
     tools.isEmpty() || fit <= 0 -> emptyList()

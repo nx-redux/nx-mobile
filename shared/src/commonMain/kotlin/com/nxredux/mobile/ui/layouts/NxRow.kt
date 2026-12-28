@@ -151,55 +151,41 @@ internal fun Modifier.shownItemTaps(i: Int, taps: ItemTaps, hasLongPress: Boolea
     }
 
 /**
- * A row's caption, centred under the selected item: [captionTitle] (up to [nameLines] lines) and its info rows, one line
- * each, [rowGap] apart, [below] dp under the selected item's top ([selTop]). Measured as drawn so the row is placed right
- * on the first frame ([GlideCaptionHeight] glides [glide] to it); too long for the width, "Next: <name>" takes the room
- * under the reserve, down to the body's bottom less a margin ([spare]). [layoutInfo]: the lines the row is placed by
- * instead of those drawn ([com.nxredux.mobile.ui.captionLayoutInfo]), so the selected game's missing facts and the screen count never move the
- * selected item; past their height the caption draws only the rows that fit the [roomUnder] the item placed for it
- * ([captionDrawLimit]). Reads the caption itself, so a selection step recomposes only this and the items.
- * [captionLine] and [maxRows]: the rows are cut to what the screen keeps room for ([gameCaptionRows]).
+ * A row's caption, centred under the selected item: three lines at most, the console ([GameCaption.over]), [captionTitle]
+ * (up to [nameLines] lines) and [captionInfo] on one row, [rowGap] apart, [below] dp under the selected item's top
+ * ([selTop]). Measured as drawn so the row is placed right on the first frame ([GlideCaptionHeight] glides [glide] to
+ * it). [layoutInfo]: what the settings show for any game ([com.nxredux.mobile.ui.captionLayoutInfo]): the info row's
+ * room is kept while it has something, so a game missing its facts never moves the selected item. Reads the caption
+ * itself, so a selection step recomposes only this and the items.
  */
 @Composable
 internal fun RowCaption(
     captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, glide: CaptionGlide,
-    nameStyle: TextStyle, nameLines: Int, infoStyle: TextStyle, inset: PageInset, avail: Dp, availPx: Int, spare: Float,
+    nameStyle: TextStyle, nameLines: Int, infoStyle: TextStyle, inset: PageInset, avail: Dp, availPx: Int,
     selTop: () -> Float, below: Float, textColor: Color,
     rowGap: Dp = STACK_CAPTION_GAP,
     captionBadge: () -> String? = { null },   // a pill after the name (the game's badge, [com.nxredux.mobile.library.GameEntry.badge])
     layoutInfo: (() -> List<InfoLine>)? = null,
-    roomUnder: (Float) -> Float = { Float.POSITIVE_INFINITY },
-    captionLine: (() -> List<InfoLine>)? = null,
-    maxRows: Int = Int.MAX_VALUE,
     alignStart: Boolean = false,   // left-aligned from [inset]'s start instead of centred
     bottomAnchored: Boolean = false,   // [selTop] + [below] is where the caption ends, not where it starts
     synopsisLines: Int = 0,   // the synopsis lines the box keeps room for ([gameSynopsisLines]); 0, none
 ) {
     val title = captionTitle()
-    val oneRow = captionOneRow()
-    fun rowsOf(info: List<InfoLine>): List<List<InfoLine>> {
-        if (oneRow) return listOf(info).filter { title != null && it.isNotEmpty() }   // the Grid name line's one row
-        val rows = carouselCaptionRows(title, info)
-        return if (title != null && captionLine != null) gameCaptionRows(rows, captionLine(), maxRows) else rows
-    }
+    fun rowOf(info: List<InfoLine>): List<List<InfoLine>> = listOf(info).filter { title != null && it.isNotEmpty() }
     val badged = rememberBadgedTitle(title, captionBadge(), nameStyle, nameLines, availPx)
-    val infoRows = if (title != null) rowsOf(captionInfo()) else emptyList()
-    val allFitted = rememberFittedCaptionRows(infoRows, infoStyle, 12.dp, avail, spare.dp)
-    val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, allFitted, infoStyle, availPx, badged)
+    val infoRow = rowOf(captionInfo())
+    val fitted = rememberFittedCaptionRows(infoRow, infoStyle, 12.dp, avail, 0.dp)
+    val (nameOnlyH, rowHs) = rememberCaptionHeights(title, nameStyle, nameLines, fitted, infoStyle, availPx, badged)
     // The console line over the name ([LocalGameCaption]) and the name, counted only where the settings show them.
     val caption = LocalGameCaption.current
     val overShown = captionOverReserved(caption, title)
     val overLineH = rememberCaptionLineHeights(nameStyle, infoStyle).second
     val nameH = captionHeadH(listOfNotNull(overLineH.takeIf { overShown }, nameOnlyH.takeIf { caption?.nameShown != false }), rowGap.value)
-    // The height the row is placed by: the caption's own, or as drawn with [layoutInfo]'s lines, measured the same way.
+    // The height the row is placed by: the caption's own, with the info row's where only this game has none.
     val placedBy = layoutInfo ?: caption?.layoutInfo
-    val laidRows = if (title != null && placedBy != null) rowsOf(placedBy()) else infoRows
-    val laidFitted = rememberFittedCaptionRows(laidRows, infoStyle, 12.dp, avail, spare.dp)
-    val laidHs = rememberCaptionHeights(title, nameStyle, nameLines, laidFitted, infoStyle, availPx, badged).second
+    val laidHs = rowHs.ifEmpty { rowOf(placedBy?.invoke().orEmpty()).map { overLineH } }
     val laid = if (title == null) 0f else captionDrawnHeight(nameH, laidHs, rowGap.value).coerceAtLeast(0f)
-    val keep = captionRowsWithin(nameH, rowHs, rowGap.value, captionDrawLimit(laid, roomUnder(laid)))
-    val fitted = if (keep < allFitted.size) allFitted.take(keep) else allFitted
-    // The synopsis where the box keeps room: under the details, the trophies and play time after it, its lines as the
+    // The synopsis where the box keeps room: under the info row, or over it for the trophies or play time, its lines as the
     // text runs (up to the room) and counted in the height the row centres on.
     val synopsis = caption?.synopsis?.takeIf { synopsisLines > 0 && title != null && caption.synopsisShown }?.invoke()
     val synopsisStyle = infoStyle.copy(color = LocalNxColors.current.hint, lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize))
@@ -246,28 +232,6 @@ internal fun RowCaption(
         }
     }
 }
-
-/**
- * How many of a caption's info rows ([rowHs], dp, in order) show under its name ([nameH] dp) within [maxH] dp, each row
- * with [gap] dp before it: whole rows from the first while they fit, the name always drawn.
- */
-internal fun captionRowsWithin(nameH: Float, rowHs: List<Float>, gap: Float, maxH: Float): Int {
-    var h = nameH
-    var n = 0
-    for (r in rowHs) {
-        h += gap + r
-        if (h > maxH) break
-        n++
-    }
-    return n
-}
-
-/**
- * The most a caption placed by a caption [laid] dp tall ([RowCaption]'s layoutInfo) may draw, dp: past [laid] only the
- * [room] left under the item placed for it. Half a dp over [laid], so rows whose heights add up to it are never cut by a
- * rounding.
- */
-internal fun captionDrawLimit(laid: Float, room: Float): Float = max(laid + 0.5f, room)
 
 /**
  * The height of a caption's head, dp: its console line and name as drawn ([parts]), [gap] between; with neither, minus

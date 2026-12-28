@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.layouts
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.InfoKind
@@ -158,44 +157,33 @@ class BackdropRowTest {
         assertEquals("u", backdropPictureTarget(true, "u")); assertNull(backdropPictureTarget(false, "u")); assertNull(backdropPictureTarget(true, null))
     }
 
-    // A vertical stack's narrow caption: what Game info picks first (the trophy count with the next goal, or the details
-    // a row each), the play time last on its own.
-    @Test fun a_vertical_stacks_caption_puts_the_play_time_last() {
-        val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
-        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
-        assertEquals(listOf(listOf(ach, next), listOf(time)), stackCaptionRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), stackCaptionRows(listOf(genre, release, time)))
-        assertEquals(listOf(listOf(time)), stackCaptionRows(listOf(time)))
-        assertEquals(emptyList(), stackCaptionRows(emptyList()))
+    // A small screen's: a row each, the play time before the reason before the trophies.
+    @Test fun a_small_screens_stack_caption_keeps_a_row_each() {
+        val genre = InfoLine(InfoKind.GENRE, "Shoot'em Up, Vertical")
+        val release = InfoLine(InfoKind.RELEASE, "2017 · Enrique Ruiz")
+        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "3 of 22")
+        val time = InfoLine(InfoKind.TIME, "2h 54m · 3 days ago")
+        val facts = listOf(listOf(InfoLine(InfoKind.GENRE, "Shoot'em Up"), InfoLine(InfoKind.RELEASE, "2017")))
+        assertEquals(facts to listOf(listOf(time)), smallStackCaptionParts(listOf(ach, InfoLine(InfoKind.NEXT, "Next: Ace"), genre, release, time), "Pinned", narrow = false))
+        assertEquals(facts to listOf(listOf(InfoLine(InfoKind.COUNT, "Pinned"))), smallStackCaptionParts(listOf(ach, genre, release), "Pinned", narrow = false))
+        assertEquals(facts to listOf(listOf(ach)), smallStackCaptionParts(listOf(ach, genre, release), null, narrow = false))
+        val card = InfoLine(InfoKind.COUNT, "Played on 2 of 29 days")
+        assertEquals(listOf(listOf(card)) to emptyList(), smallStackCaptionParts(listOf(card), null, narrow = true))
+        // Beside a wide card.
+        assertEquals(
+            listOf(facts[0].take(1)) to listOf(listOf(InfoLine(InfoKind.TIME, "2h 54m"))),
+            smallStackCaptionParts(listOf(genre, release, time), "Pinned", narrow = true),
+        )
     }
 
-    // Its two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
+    // A vertical stack's caption in two groups: the details under the name; the trophies with the next goal, then the play time, under the synopsis.
     @Test fun a_vertical_stacks_caption_puts_trophies_and_time_after_the_details() {
         val time = InfoLine(InfoKind.TIME, "10m 14s"); val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 12"); val next = InfoLine(InfoKind.NEXT, "Next: Seven Lucky Paddles")
         val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
-        assertEquals(listOf(listOf(genre), listOf(release)) to listOf(listOf(ach, next), listOf(time)), stackCaptionParts(listOf(ach, next, genre, release, time)))
-        assertEquals(emptyList<List<InfoLine>>() to listOf(listOf(time)), stackCaptionParts(listOf(time)))
-        assertEquals(listOf(listOf(genre)) to emptyList<List<InfoLine>>(), stackCaptionParts(listOf(genre)))
-    }
-
-    // The rows: the trophies with the next goal, or the genre (the release on a row of its own), as Game info picks;
-    // then the play time last.
-    @Test fun captionRowsAreWhatGameInfoPicksThenThePlayTime() {
-        val time = InfoLine(InfoKind.TIME, "1m 31s")
-        val ach = InfoLine(InfoKind.ACHIEVEMENTS, "0 of 35")
-        val next = InfoLine(InfoKind.NEXT, "Next: That Was Easy")
-        val genre = InfoLine(InfoKind.GENRE, "Action"); val release = InfoLine(InfoKind.RELEASE, "1989 · Nintendo")
-        assertEquals(listOf(listOf(ach, next), listOf(time)), backdropCaptionRows(listOf(ach, next, time)))
-        assertEquals(listOf(listOf(genre), listOf(release), listOf(time)), backdropCaptionRows(listOf(genre, release, time)))
-        assertEquals(listOf(listOf(ach, next)), backdropCaptionRows(listOf(ach, next)))   // no time
-        assertEquals(listOf(listOf(next)), backdropCaptionRows(listOf(next)))             // the next goal alone
-        assertEquals(listOf(listOf(time)), backdropCaptionRows(listOf(time)))             // nothing else
-        assertEquals(listOf(listOf(ach)), backdropCaptionRows(listOf(ach)))               // all unlocked: no next goal
-        assertEquals(emptyList(), backdropCaptionRows(emptyList()))
-        val count = InfoLine(InfoKind.COUNT, "12 games")
-        assertEquals(listOf(listOf(count)), backdropCaptionRows(listOf(count)))           // a console: one row
-        // Each row is one infoText: the achievements row joins with the separator, after the trophy.
-        assertEquals("[trophy]0 of 35 · Next: That Was Easy", infoAnnotatedString(listOf(ach, next)).text)
+        assertEquals(listOf(listOf(genre, release)) to listOf(listOf(ach, next), listOf(time)), stackCaptionParts(listOf(ach, next, genre, release, time), wide = true))
+        assertEquals(listOf(listOf(genre), listOf(release)) to listOf(listOf(ach, next), listOf(time)), stackCaptionParts(listOf(ach, next, genre, release, time), wide = false))
+        assertEquals(emptyList<List<InfoLine>>() to listOf(listOf(time)), stackCaptionParts(listOf(time), wide = true))
+        assertEquals(listOf(listOf(genre)) to emptyList<List<InfoLine>>(), stackCaptionParts(listOf(genre), wide = true))
     }
 
     // The next goal is no brighter than the line it is on: no span, the whole line in the Text's own colour (the title

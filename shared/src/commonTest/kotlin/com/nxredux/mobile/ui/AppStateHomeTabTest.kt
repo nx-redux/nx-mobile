@@ -21,6 +21,8 @@ import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.Shortcut
 import com.nxredux.mobile.storage.ToolPins
 import com.nxredux.mobile.storage.UserDataStore
+import com.nxredux.mobile.ui.layouts.homeCards
+import com.nxredux.mobile.ui.layouts.HOME_GROUP_MAX
 import com.nxredux.mobile.ui.components.flipped
 import com.nxredux.mobile.ui.layouts.HomeFrame
 import com.nxredux.mobile.ui.layouts.HomeShelf
@@ -60,14 +62,15 @@ class AppStateHomeTabTest : AppStateRig() {
         return AppState(deps(files), scope).also { it.load(); advanceUntilIdle() }
     }
 
-    @Test fun home_list_rows_put_the_tools_last_and_show_every_tool() = runTest {
+    @Test fun home_list_rows_put_every_tool_after_the_pinned_games() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) }
         val state = homeFixture(settings)
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
-        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool in the strip, after the games
-        assertIs<MainRow.PinnedTool>(rows.last())
+        assertTrue(state.toolPins.isNotEmpty())
+        assertTrue(rows.subList(2, 2 + state.toolPins.size).all { it is MainRow.PinnedTool }, "$rows")
+        assertTrue(rows.drop(2 + state.toolPins.size).all { it is MainRow.Shelf }, "$rows")
     }
 
     private fun gridHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.GRID) }
@@ -88,30 +91,17 @@ class AppStateHomeTabTest : AppStateRig() {
         assertTrue(MainRow.MonthCard !in assertIs<Screen.Systems>(state.screen.value).rows)
     }
 
-    // Calm grid: Continue, This month, the pinned games, then the tools strip (no add square in its spare room).
-    @Test fun grid_home_rows_are_the_unit_grid_then_the_strip() = runTest {
+    // Calm grid: Continue, This month, the tools' group, then the pinned games.
+    @Test fun grid_home_rows_are_the_cards_the_tools_then_the_games() = runTest {
         val state = homeFixture(gridHome())
         state.onHomeLayout(novaHome); advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertEquals(MainRow.MonthCard, rows[1])
-        assertIs<MainRow.Pin>(rows[2])
         val tools = state.toolPins.size
-        assertTrue(tools in 1..7, "fixture tools: $tools")
-        assertEquals(tools, rows.count { it is MainRow.PinnedTool })
-        assertIs<MainRow.PinnedTool>(rows.last())
-    }
-
-    // UP from the first row wraps to the strip; DOWN from the strip wraps back to the first row.
-    @Test fun grid_home_up_from_the_first_row_reaches_the_strip_and_down_wraps_back() = runTest {
-        val state = homeFixture(gridHome())
-        state.onHomeLayout(novaHome); advanceUntilIdle()
-        val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        state.select(0)
-        state.onButton(NxButton.UP)
-        assertIs<MainRow.PinnedTool>(rows[state.selection.value.index])
-        state.onButton(NxButton.DOWN)
-        assertEquals(0, state.selection.value.index)
+        assertTrue(tools in 1..HOME_GROUP_MAX, "fixture tools: $tools")
+        assertTrue(rows.subList(2, 2 + tools).all { it is MainRow.PinnedTool }, "$rows")
+        assertIs<MainRow.Pin>(rows[2 + tools])
     }
 
     // A on This month opens Game Tracker.
@@ -147,30 +137,26 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)
     }
 
-    // Minimal Home: the games as names, then the tools strip. UP from the first name and DOWN from the last reach the
-    // strip on a fresh press (a held key's repeat stops at the ends); from the strip DOWN wraps to the first name.
-    @Test fun minimal_home_reaches_the_strip_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {
+    // Minimal Home: the tools are names among the games. A held key's repeat goes through them and stops at the ends; a
+    // fresh press wraps.
+    @Test fun minimal_home_wraps_on_a_fresh_press_and_a_held_key_stops_at_the_ends() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.MINIMAL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
-        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })   // every tool in the strip
-        val names = rows.indexOfFirst(::homeStripRow)
-        state.select(names - 1)
-        state.onButton(NxButton.DOWN, repeat = true)
-        assertEquals(names - 1, state.selection.value.index)       // held: stops on the last name
+        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })
+        repeat(rows.size + 1) { state.onButton(NxButton.DOWN, repeat = true) }
+        assertEquals(rows.lastIndex, state.selection.value.index)
         state.onButton(NxButton.DOWN)
-        assertEquals(names, state.selection.value.index)           // fresh: the strip's first square
-        state.onButton(NxButton.DOWN)
-        assertEquals(0, state.selection.value.index)               // from the strip: the first name
+        assertEquals(0, state.selection.value.index)
         state.onButton(NxButton.UP, repeat = true)
-        assertEquals(0, state.selection.value.index)               // held: stops on the first
+        assertEquals(0, state.selection.value.index)
         state.onButton(NxButton.UP)
-        assertEquals(names, state.selection.value.index)           // fresh: the strip
+        assertEquals(rows.lastIndex, state.selection.value.index)
     }
 
     @Test fun switching_home_layout_keeps_the_focused_game() = runTest {
-        // A pinned game, and a pinned tool: a top square on Grid, a row after the games and shelves on List, so its
-        // index differs between the two and only finding it by row (homeFind) keeps it.
+        // A pinned game's index differs between Grid and List, so only finding it by row (homeFind) keeps it; a pinned
+        // tool's happens to match here ([a_tool_behind_more_hands_its_focus_to_it] has one that moves).
         for (focus in listOf<(MainRow) -> Boolean>({ it is MainRow.Pin }, { it is MainRow.PinnedTool })) {
             val settings = MemorySettings(ContentRef("Home"))
             val state = homeFixture(settings)
@@ -183,7 +169,7 @@ class AppStateHomeTabTest : AppStateRig() {
             state.onButton(NxButton.B); state.onButton(NxButton.B); state.onButton(NxButton.B)                // back to Home
             val now = assertIs<Screen.Systems>(state.screen.value)
             assertEquals(MenuStyle.LIST, state.styleOf(now))
-            if (focused is MainRow.PinnedTool) assertNotEquals(at, now.rows.indexOf(focused))   // the index moved
+            if (focused is MainRow.Pin) assertNotEquals(at, now.rows.indexOf(focused))   // the index moved
             assertEquals(focused, now.rows[state.selection.value.index])
         }
     }
@@ -202,29 +188,28 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(0, state.selection.value.index)
     }
 
-    // A held key never switches tab nor crosses to the strip; a fresh UP reaches it.
-    @Test fun carousel_home_held_keys_never_switch_tabs_and_a_fresh_up_reaches_the_strip() = runTest {
-        val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
-        state.onButton(NxButton.LEFT, repeat = true); assertEquals(MenuCategory.HOME, state.category())
-        val at = state.selection.value.index
-        state.onButton(NxButton.UP, repeat = true); assertEquals(at, state.selection.value.index)
-        state.onButton(NxButton.UP)
-        assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
-        assertEquals(MenuCategory.HOME, state.category())
+    // A held key never switches tab; UP and DOWN stay on a card of the row.
+    @Test fun carousel_home_never_switches_tab_from_the_row() = runTest {
+        val state = homeFixture(carouselHome())
+        repeat(20) { state.onButton(NxButton.LEFT, repeat = true) }
+        assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.HOME, state.category())
+        state.onButton(NxButton.UP); state.onButton(NxButton.DOWN)
+        assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.HOME, state.category())
     }
 
-    // Carousel Home opens on Continue; LEFT reaches the stats card left of it; the tools are in the strip, DOWN reaches it.
-    @Test fun carousel_home_starts_on_continue_and_left_reaches_the_stats_card() = runTest {
+    // Carousel Home opens on Continue; LEFT goes through the tools' group beside it to the stats card.
+    @Test fun carousel_home_starts_on_continue_and_left_goes_through_the_tools() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertEquals(MainRow.AllGames, rows[0])
-        assertEquals(state.toolPins.size, rows.count { it is MainRow.PinnedTool })
         val contIdx = rows.indexOfFirst { it is MainRow.Continue }
         assertEquals(contIdx, state.selection.value.index)
-        state.onButton(NxButton.LEFT)
-        assertEquals(MainRow.MonthCard, rows[state.selection.value.index])
-        state.onButton(NxButton.DOWN)
-        assertTrue(homeStripRow(rows[state.selection.value.index]))
+        assertEquals(2, state.toolPins.size)
+        val first = contIdx - 2
+        state.onButton(NxButton.LEFT); assertEquals(first + 1, state.selection.value.index)   // the group's right-hand square
+        assertTrue(homeStripRow(state.homeFocus()))
+        state.onButton(NxButton.LEFT); assertEquals(first, state.selection.value.index)
+        state.onButton(NxButton.LEFT); assertEquals(MainRow.MonthCard, state.homeFocus())
     }
 
     @Test fun list_and_carousel_home_taps_select_then_open_a_pinned_game() = runTest {
@@ -242,11 +227,11 @@ class AppStateHomeTabTest : AppStateRig() {
         }
     }
 
-    @Test fun list_home_up_from_the_top_reaches_the_strip() = runTest {
+    @Test fun list_home_up_from_the_top_wraps_to_the_last_row() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         state.onButton(NxButton.UP)
-        assertEquals(rows.indexOfFirst(::homeStripRow), state.selection.value.index)   // the strip's first square
+        assertEquals(rows.lastIndex, state.selection.value.index)
         state.select(0)
         state.onButton(NxButton.RIGHT); assertEquals(MenuCategory.GAMES, state.screen.value.menuTab)   // the next tab
     }
@@ -286,13 +271,13 @@ class AppStateHomeTabTest : AppStateRig() {
         advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertTrue(rows.none { it is MainRow.Shelf }, "$rows")
-        val last = homeGridEnd(rows, tv = false) - 1   // the row's last card (the strip follows it)
+        val last = rows.lastIndex
         assertEquals(mk, assertIs<MainRow.Pin>(rows[last]).entry.game.path)
         state.select(last)
         choose(state, ContextKind.UNPIN); advanceUntilIdle()
         val now = assertIs<Screen.Systems>(state.screen.value).rows
         assertTrue(now.none { it is MainRow.Pin && it.entry.game.path == mk })
-        assertEquals(homeGridEnd(now, tv = false) - 1, state.selection.value.index)   // the card before it, not the strip
+        assertEquals(now.lastIndex, state.selection.value.index)
     }
 
     @Test fun list_and_carousel_home_pinning_a_shelf_game_follows_it_to_its_pin() = runTest {
@@ -326,15 +311,15 @@ class AppStateHomeTabTest : AppStateRig() {
         }
     }
 
-    // UP from the first row wraps to the tools strip (a held key stays); a row's start stays on Home.
-    @Test fun home_up_from_the_top_reaches_the_strip_and_a_rows_start_stays() = runTest {
+    // UP from the first row wraps to the last (a held key stays); a row's start stays on Home.
+    @Test fun home_up_from_the_top_wraps_and_a_rows_start_stays() = runTest {
         val state = threeGamesTwoTools(); state.load(); advanceUntilIdle()
         state.onHomeLayout(PORT); advanceUntilIdle()
         state.select(0)
         state.onButton(NxButton.UP, repeat = true)           // held: stays
         assertEquals(0, state.selection.value.index)
-        state.onButton(NxButton.UP)                          // fresh: the strip
-        assertTrue(homeStripRow(state.homeFocus()), "focus: ${state.homeFocus()}")
+        state.onButton(NxButton.UP)                          // fresh: the last row
+        assertNotEquals(0, state.selection.value.index)
         state.onButton(NxButton.DOWN)                        // back to the first row
         assertEquals(0, state.selection.value.index)
         state.onButton(NxButton.LEFT)                        // the row's start
@@ -665,8 +650,8 @@ class AppStateHomeTabTest : AppStateRig() {
         assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
         state.onHomeLayout(PORT); advanceUntilIdle()                     // rebuilt behind the menu: held back
         assertEquals(rows, state.screen.value.homeRows)
+        assertEquals(LAND, state.homeView.value.frame)
         state.closeContextMenu(); advanceUntilIdle()
-        assertTrue(rows != state.screen.value.homeRows)                  // the portrait frame's strip (fewer places) swapped in
         assertEquals(PORT, state.homeView.value.frame)
         assertTrue(state.shelfRows.isNotEmpty())
     }
@@ -968,11 +953,11 @@ class AppStateHomeTabTest : AppStateRig() {
         else -> r::class.simpleName.orEmpty()
     }
 
-    // Every pin is on Home whatever the frame, in the same order: every pinned game first, then the pinned tools.
+    // Every pin is on Home whatever the frame, in the same order: the pinned tools, then every pinned game.
     @Test fun every_pin_is_on_home_whatever_the_frame() = runTest {
         val state = threeGamesTwoTools(); state.load(); advanceUntilIdle()
         fun pins() = state.screen.value.homeRows.mapNotNull { (it as? MainRow.Pin)?.entry?.game?.shownName ?: (it as? MainRow.PinnedTool)?.row?.kind?.name }
-        val expected = listOf("Tetris", "Mario", "Mario Kart DS", "CHEAT_DB", "SETTINGS")
+        val expected = listOf("CHEAT_DB", "SETTINGS", "Tetris", "Mario", "Mario Kart DS")
         assertEquals(expected, pins())                                   // before Home reports its frame: the landscape stand-in
         state.onHomeLayout(LAND); assertEquals(expected, pins())
         state.onHomeLayout(PORT); assertEquals(expected, pins())
@@ -1013,14 +998,16 @@ class AppStateHomeTabTest : AppStateRig() {
 
 
 
-    @Test fun tall_window_puts_the_pinned_tools_in_the_strip_after_the_games() = runTest {
+    @Test fun every_frame_has_the_same_group_of_tools() = runTest {
         val state = b2Home(games = 1, tools = 7); state.load(); advanceUntilIdle()
-        state.onHomeLayout(TALL); advanceUntilIdle()
-        val rows = state.screen.value.homeRows
-        assertEquals(MainRow.PickAGame, rows[0])
-        assertIs<MainRow.Pin>(rows[1])
-        val strip = rows.takeLastWhile(::homeStripRow)
-        assertTrue(strip.last() is MainRow.MoreTools, "strip: $strip")   // seven tools: more than a tall window's places
+        for (f in listOf(TALL, PORT, LAND, FOLD)) {
+            state.onHomeLayout(f); advanceUntilIdle()
+            val rows = state.screen.value.homeRows
+            assertEquals(MainRow.PickAGame, rows[0])
+            assertEquals(MainRow.MoreTools(4), rows[HOME_GROUP_MAX], "$f")
+            assertEquals(1..HOME_GROUP_MAX, homeCards(rows, tv = false).group, "$f")
+            assertIs<MainRow.Pin>(rows[HOME_GROUP_MAX + 1])
+        }
         assertEquals(7, state.homeSheetTools().size)
     }
 
@@ -1053,7 +1040,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(PORT, state.homeView.value.frame)
     }
 
-    // A pinned tool sits in the tools strip after the grid: A opens the tool.
+    // A on a pinned tool opens it.
     @Test fun a_pinned_tool_tile_opens_its_tool() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val files = MemoryPrivateFiles().apply { this.files[ToolPins.FILE] = "GAME_TIME" }   // Game Tracker pinned on Home
@@ -1062,7 +1049,6 @@ class AppStateHomeTabTest : AppStateRig() {
         state.load(); advanceUntilIdle()
         state.onHomeLayout(LAND); advanceUntilIdle()
         val at = state.screen.value.homeRows.indexOfFirst { it is MainRow.PinnedTool }
-        assertTrue(state.screen.value.homeRows.take(at).none(::homeStripRow))   // the strip's first square
         state.select(at); state.onButton(NxButton.A); advanceUntilIdle()
         assertIs<Screen.GameTime>(state.screen.value)
     }
@@ -1072,16 +1058,15 @@ class AppStateHomeTabTest : AppStateRig() {
         val state = b2Home(games = 3, tools = 7); state.load(); advanceUntilIdle()
         val g1 = MainRow.Pin(state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().first { it.entry.game.path == b2Path(1) }.entry)
         state.onHomeLayout(TALL); advanceUntilIdle()
-        assertEquals(1, state.screen.value.homeRows.indexOf(g1))
-        state.select(1)
+        val at = state.screen.value.homeRows.indexOf(g1)
+        state.select(at)
         state.onHomeLayout(PORT); advanceUntilIdle()
-        assertEquals(1, state.screen.value.homeRows.indexOf(g1))
         assertEquals(g1, state.homeFocus())
         state.onButton(NxButton.R1)                                      // away from Home, rotated there, back
         state.onHomeLayout(LAND); advanceUntilIdle()
         state.onButton(NxButton.L1)
         assertEquals(g1, state.homeFocus())
-        assertEquals(1, state.selection.value.index)
+        assertEquals(at, state.selection.value.index)
     }
 
     // Before Home's first report the rows are built on a stand-in frame; a move made then survives the
@@ -1098,28 +1083,28 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
 
-    // A rotation keeps the focus on the same tool; one that moves behind the strip's +N lands on +N.
-    @Test fun a_rotation_keeps_focus_on_the_same_tool() = runTest {
-        val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
-        state.onHomeLayout(LAND); advanceUntilIdle()                     // twelve places: every tool
-        val delta = state.screen.value.homeRows.indexOfFirst { (it as? MainRow.PinnedTool)?.row?.label == "Delta" }
-        assertTrue(delta >= 0)
-        state.select(delta)
-        state.onHomeLayout(FOLD); advanceUntilIdle()
-        assertEquals("Delta", assertIs<MainRow.PinnedTool>(state.homeFocus()).row.label)
-        state.onHomeLayout(TALL); advanceUntilIdle()                     // four places: Delta is behind +N
-        assertIs<MainRow.MoreTools>(state.homeFocus())
+    // List (every tool a row) to Grid (four places): the focus stays on the tool, or goes to the +N it went behind.
+    @Test fun a_tool_behind_more_hands_its_focus_to_it() = runTest {
+        for ((tool, lands) in listOf("Alpha" to null, "Extra 5" to MainRow.MoreTools(9))) {
+            val state = b2Home(games = 6, tools = 12, style = MenuStyle.LIST); state.load(); advanceUntilIdle()
+            assertEquals(12, state.screen.value.homeRows.count { it is MainRow.PinnedTool })
+            state.selectHome { (it as? MainRow.PinnedTool)?.row?.label == tool }
+            val focused = state.homeFocus()
+            state.openSettings(SettingsSection.MAIN_MENU)
+            state.selectLayoutsRow(SettingsKind.MENU_STYLE, MenuCategory.HOME); state.padStep(NxButton.RIGHT)   // Home layout: List -> Grid
+            repeat(4) { if (state.screen.value !is Screen.Systems) state.onButton(NxButton.B) }
+            advanceUntilIdle()
+            assertEquals(MenuStyle.GRID, state.styleOf(assertIs<Screen.Systems>(state.screen.value)))
+            assertEquals(lands ?: focused, state.homeFocus())
+        }
     }
 
-    // Minimal Home: A on the strip's +N opens the Pinned tools sheet at once, no folder fade first.
-    @Test fun minimal_home_opens_more_tools_at_once() = runTest {
-        val state = b2Home(games = 6, tools = 12, style = MenuStyle.MINIMAL); state.load(); advanceUntilIdle()
+    // A on the group's +N opens the Pinned tools sheet.
+    @Test fun more_tools_opens_the_sheet() = runTest {
+        val state = b2Home(games = 6, tools = 12); state.load(); advanceUntilIdle()
         state.onHomeLayout(TALL); advanceUntilIdle()
-        val more = state.screen.value.homeRows.indexOfFirst { it is MainRow.MoreTools }
-        assertTrue(more >= 0)
-        state.select(more)
+        state.selectHome { it is MainRow.MoreTools }
         state.onButton(NxButton.A)
-        assertNull(state.minimalOpening.value)
         assertEquals(0, state.homeToolsSheet.value)
     }
 

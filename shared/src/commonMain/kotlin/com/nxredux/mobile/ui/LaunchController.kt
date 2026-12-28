@@ -317,7 +317,7 @@ internal class LaunchController(
     }
 
     /**
-     * A on a Minimal page (a tab, Home's too, or a game list). A game, a tool, the strip's +N or a stats card opens at
+     * A on a Minimal page (a tab, Home's too, or a game list). A game, a tool, the +N after them or a stats card opens at
      * once, as on any other page.
      * A folder (a console, a collection, Home's Pick a game) fades the other names out
      * ([minimalOpening]) and opens as they have ([MINIMAL_LEAVE_MS]) if its page still shows it: a console or collection

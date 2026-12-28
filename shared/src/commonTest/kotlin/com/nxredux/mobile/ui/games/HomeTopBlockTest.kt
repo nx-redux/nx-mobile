@@ -1,5 +1,10 @@
 package com.nxredux.mobile.ui.games
 
+import com.nxredux.mobile.ui.gameInfoLines
+import com.nxredux.mobile.ui.InfoLine
+import com.nxredux.mobile.ui.InfoKind
+import com.nxredux.mobile.ui.layouts.leftCaptionLine
+import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.library.GameEntry
@@ -82,6 +87,53 @@ class HomeTopBlockTest {
         val on = homeShownGame(played, InfoShown.ALL)
         assertEquals("Most played · 3h 32m", homeReason(most, on, stats, now))
         assertEquals("Last played 3 weeks ago", homeReason(pickUp, on, stats, now))
+    }
+
+    // Carousel Home's one line: the reason with when, never what the card says already.
+    @Test fun the_carousels_line_adds_to_the_card() {
+        val now = 22 * 86_400_000L
+        val played = GameInfo(lastPlayedAt = now - 3 * 86_400_000L, totalMs = 212 * min, ra = RaProgress(21, 60, null))
+        fun line(row: MainRow, shown: InfoShown = InfoShown.ALL, of: GameInfo? = played) =
+            homeCaptionLine(row, homeShownGame(of, shown), stats, now).joinToString(INFO_SEPARATOR) { it.text }
+        val resume = MainRow.Continue(aw, ResumeInfo(1, null))
+        val noTime = InfoShown.ALL.copy(playTime = false)
+        assertEquals("Continue playing · 3 days ago", line(resume))
+        assertEquals("Continue playing", line(resume, noTime))
+        assertEquals("3h 32m · 3 days ago", line(MainRow.Pin(aw)))
+        assertEquals("Pinned", line(MainRow.Pin(aw), noTime))
+        assertEquals("Pinned", line(MainRow.Pin(aw), of = null))
+        assertEquals("Last played 3 days ago", line(MainRow.MostPlayedCard))
+        assertEquals("21 of 60", line(MainRow.MostPlayedCard, noTime))
+        assertEquals("Most played this month", line(MainRow.MostPlayedCard, InfoShown.NONE))
+        assertEquals("Last played 3 days ago", line(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
+        assertEquals("Not started yet", line(MainRow.Shelf(aw, HomeShelf.NOT_STARTED), of = null))
+        // Beside a small screen's cover the reason stands alone.
+        assertEquals(listOf("Continue playing"), leftCaptionLine(homeCaptionLine(resume, played, stats, now)).map { it.text })
+    }
+
+    @Test fun most_playeds_card_has_the_name_only_where_the_page_has_none() {
+        assertEquals(null, homeMostPlayedCardName(stats, names = true))
+        assertEquals(homeTopName(MainRow.MostPlayedCard, stats), homeMostPlayedCardName(stats, names = false))
+    }
+
+    // A vertical Carousel's reason, without a time; Most played's card and the stat cards say theirs.
+    @Test fun the_stacks_reason_is_a_games_own() {
+        fun reason(row: MainRow) = homeStackReason(row, stats, 0L)
+        assertEquals("Continue playing", reason(MainRow.Continue(aw, ResumeInfo(1, null))))
+        assertEquals("Pick up again", reason(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
+        assertEquals("Most played", reason(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
+        assertEquals("Pinned", reason(MainRow.Pin(aw)))
+        assertEquals(null, reason(MainRow.MostPlayedCard))
+        assertEquals(null, reason(MainRow.MonthCard))
+    }
+
+    @Test fun the_stacks_rows_leave_the_reason_to_the_line_over_the_name() {
+        val now = 22 * 86_400_000L
+        val played = GameInfo(lastPlayedAt = now - 3 * 86_400_000L, totalMs = 212 * min, ra = null)
+        val facts = gameInfoLines(played, now, full = true)
+        assertEquals(facts, homeStackInfo(MainRow.Pin(aw), facts, played, stats, now))
+        assertEquals(listOf(InfoLine(InfoKind.TIME, "Last played 3 days ago")), homeStackInfo(MainRow.MostPlayedCard, facts, played, stats, now))
+        assertEquals(listOf(homeReason(MainRow.MonthCard, null, stats, now)), homeStackInfo(MainRow.MonthCard, emptyList(), null, stats, now).map { it.text })
     }
 
     @Test fun a_continue_reason_shows_whatever_the_toggles() {

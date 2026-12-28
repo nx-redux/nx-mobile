@@ -39,10 +39,10 @@ internal fun HomeMinimalScreen(
             lit = { selection() in names.indices },
         ) else {
             FramedMinimal(
-                u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = ctx.hasTools,
+                u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected,
                 leaving = leaving, lit = { selection() in names.indices },
             ) { more = it }
-            FramedListFades(u, more, hasTools = ctx.hasTools)
+            FramedListFades(u, more)
         }
     }
 }
@@ -50,12 +50,12 @@ internal fun HomeMinimalScreen(
 @Composable
 internal fun FramedMinimal(
     u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, hasTools: Boolean, layoutKey: Any? = null, leaving: Boolean = false,
+    onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, layoutKey: Any? = null, leaving: Boolean = false,
     lit: () -> Boolean = { true }, onSwipeSelect: ((Int) -> Unit)? = null, tapOpens: ((Int) -> Boolean)? = null,
     onPageRows: ((Int) -> Unit)? = null, onMore: (Pair<Boolean, Boolean>) -> Unit,
 ) = MinimalScreen(
     names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u, hasTools)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
+    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
     toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
     tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> onMore(a to b) },
 )
@@ -74,9 +74,9 @@ internal fun FramedMinimalScreen(
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         FramedMinimal(
-            u, names, selection, onSelect, onOpen, onLongPress, onHint, selected, hasTools = false,
+            u, names, selection, onSelect, onOpen, onLongPress, onHint, selected,
             layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, tapOpens = tapOpens, onPageRows = onPageRows,
         ) { more = it }
-        FramedListFades(u, more, hasTools = false)
+        FramedListFades(u, more)
     }
 }

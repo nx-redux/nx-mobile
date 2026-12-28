@@ -94,7 +94,7 @@ class PicturesDrawnTest {
         }
         val tabRows = rows.getValue(category)
         if (category == MenuCategory.HOME && (style == MenuStyle.GRID || style == MenuStyle.CAROUSEL || style == MenuStyle.BACKDROP)) {
-            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the strip's app icons; the
+            // The Calm grid's and the Carousel's game tiles and cards ([homePictures]), the pinned tools' app icons; the
             // Carousel by Home's own Art type and Backdrop, its cut-outs and the game's picture behind too.
             val art = tabRows.mapNotNull { r ->
                 val pics = if (r is MainRow.Continue) homePictures(r, portrait = false) else tilePictures(r, portrait = false)
@@ -104,7 +104,7 @@ class PicturesDrawnTest {
             return (art + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }
         if (category == MenuCategory.HOME && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) {
-            // List and Minimal Home: the strip's app icons; List Home its page background too, by its List art ([menuBackground]).
+            // List and Minimal Home: the pinned tools' app icons; List Home its page background too, by its List art ([menuBackground]).
             val pictures = if (style == MenuStyle.LIST) tabRows.flatMap { backgroundKinds(menuBackground(style, category, it, consoleArt), listArt) } else emptyList()
             return (pictures + tabRows.mapNotNull { r -> APP_ICON.takeIf { (r as? MainRow.PinnedTool)?.row?.appId != null } }).toSet()
         }
@@ -142,7 +142,7 @@ class PicturesDrawnTest {
         assertEquals(setOf(BOX_ART), layoutDraws(MenuCategory.GAMES, MenuStyle.BACKDROP, ConsoleArt.CONTROLLER, GameListArt.SCREENSHOT, backdrop = false))
     }
 
-    // Minimal shows names alone on every tab but Apps and Home (its strip's app icons) and on the game lists: no picture of
+    // Minimal shows names alone on every tab but Apps and Home (its pinned tools' app icons) and on the game lists: no picture of
     // any kind, whatever the art settings say.
     @Test fun minimal_draws_no_picture_anywhere() {
         for (category in MenuCategory.entries - MenuCategory.APPS - MenuCategory.HOME) for (consoleArt in ConsoleArt.entries) for (listArt in GameListArt.entries) {
@@ -168,7 +168,7 @@ class PicturesDrawnTest {
     @Test fun the_menu_maps_each_tab_by_its_own_style() {
         val m = menu(mapOf(MenuCategory.HOME to MenuStyle.MINIMAL, MenuCategory.CONSOLES to MenuStyle.CAROUSEL), games = MenuStyle.BACKDROP)
         assertEquals(MenuCategory.entries.toSet(), m.keys)
-        assertEquals(setOf(APP_ICON), m.getValue(MenuCategory.HOME))   // Minimal Home: its strip's app icons alone
+        assertEquals(setOf(APP_ICON), m.getValue(MenuCategory.HOME))   // Minimal Home: its pinned tools' app icons alone
         assertEquals(setOf(CONTROLLER), m.getValue(MenuCategory.CONSOLES))
         assertEquals(setOf(BACKGROUND, BOX_ART), m.getValue(MenuCategory.GAMES))
     }

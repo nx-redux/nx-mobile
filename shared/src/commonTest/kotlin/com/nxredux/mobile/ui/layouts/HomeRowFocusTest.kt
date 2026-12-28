@@ -1,14 +1,10 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.settings.UnselectedArt
-import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.ToolKind
-import com.nxredux.mobile.ui.ToolRow
 import com.nxredux.mobile.ui.games.backdropFocusAlpha
 import com.nxredux.mobile.ui.games.backdropFocusSaturation
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class HomeRowFocusTest {
     private val full = ArtTint(1f, 1f)
@@ -38,13 +34,5 @@ class HomeRowFocusTest {
         assertEquals(1f, backdropFocusSaturation(0f, focus = 1f))
         assertEquals(0f, backdropFocusSaturation(0f, focus = 0f))
         assertEquals(0f, backdropFocusSaturation(1f, focus = 1f))
-    }
-
-    @Test fun homeCarouselPinnedResolvesStripItemsOnlyOffTv() {
-        val tool = MainRow.PinnedTool(ToolRow(ToolKind.ARTWORK, "Artwork", null))
-        val rows = listOf(MainRow.AllGames, tool)
-        assertNull(homeCarouselPinned(rows, selection = 0, end = 1, tv = false))
-        assertEquals(tool, homeCarouselPinned(rows, selection = 1, end = 1, tv = false))
-        assertNull(homeCarouselPinned(rows, selection = 1, end = 1, tv = true))
     }
 }

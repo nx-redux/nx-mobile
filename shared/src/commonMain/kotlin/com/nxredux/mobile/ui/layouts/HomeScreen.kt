@@ -97,18 +97,15 @@ internal class HomePageContext(
     val tv: Boolean,
     val end: Int,
     val items: List<MainRow>,
-    val strip: List<Int>,
     val stats: HomeStats,
     val monthCells: List<HomeMonthCell>,
     val mostPictures: HomePictures,
     val parkedSelection: () -> Int,
-) {
-    val hasTools: Boolean get() = strip.isNotEmpty()
-}
+)
 
 /**
- * Shared frame for all Home layouts: measures [HomeFrame], computes units and the items/strip split,
- * parks focus on the last non-strip item while the strip is focused, and draws [HomeDock] or [HomeToolsStrip].
+ * Shared frame for all Home layouts: measures [HomeFrame] and computes units. On a tablet the rows split into the
+ * items and the dock ([HomeDock]), the focus parked on the last item while the dock holds it; elsewhere all are items.
  */
 @Composable
 internal fun HomePageShell(
@@ -127,7 +124,6 @@ internal fun HomePageShell(
         val tv = u.face == HomeFace.TV
         val end = remember(rows, tv) { homeGridEnd(rows, tv) }
         val items = remember(rows, end) { rows.take(end) }
-        val strip = remember(rows, end) { (end until rows.size).toList() }
         val parked = remember { intArrayOf(0) }
         val parkedSelection = remember(items) {
             {
@@ -141,10 +137,9 @@ internal fun HomePageShell(
         val mostPictures = remember(view.top, frame.portrait) {
             view.top?.let { gamePictures(it, null, frame.portrait) } ?: HomePictures(emptyList(), null)
         }
-        val ctx = HomePageContext(frame, u, tv, end, items, strip, stats, monthCells, mostPictures, parkedSelection)
+        val ctx = HomePageContext(frame, u, tv, end, items, stats, monthCells, mostPictures, parkedSelection)
         content(ctx)
         if (tv) HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
-        else HomeToolsStrip(rows, strip, selection, u, onSelect, onOpen, onLongPress)
         overlay(ctx)
     }
 }

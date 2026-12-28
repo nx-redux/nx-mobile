@@ -2,11 +2,11 @@ package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.scraper.MixCompositor
 import com.nxredux.mobile.settings.CarouselArt
+import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.BackdropGame
 import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
-import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
@@ -28,8 +28,6 @@ import com.nxredux.mobile.ui.games.logoAspect
 import com.nxredux.mobile.ui.games.nxLitness
 import com.nxredux.mobile.ui.games.nxSaturation
 import com.nxredux.mobile.ui.gamesLabel
-import com.nxredux.mobile.ui.isStat
-import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.pad.CAROUSEL_PAD_BRIGHTNESS
 import com.nxredux.mobile.ui.pad.CAROUSEL_PAD_DECODE_SHARE
 import com.nxredux.mobile.ui.pad.ConsolePad
@@ -445,24 +443,6 @@ internal fun cutOutExpectedAspect(game: BackdropGame, known: (String) -> Float?)
 internal fun cutOutWidths(g: RowGeometry, games: List<BackdropGame>, aspects: Map<Int, Float>, known: (String) -> Float? = { null }): FloatArray =
     FloatArray(games.size) { i -> cutOutDrawnW(g.itemW, g.itemH, aspects[i] ?: cutOutExpectedAspect(games[i], known)) }
 
-/**
- * A game caption's info rows (gameInfoLines' segments), the Backdrop's and the Carousel's ([carouselCaptionRows]):
- * first the achievement count with the next goal, or the genre (any other segment
- * joins that first row, or is it) with the release on a row of its own ([InfoLine.ownRow]); then the play time, last,
- * on its own row. A row without data is left out. Each row is joined and drawn by [infoText]; a next goal too long for
- * the caption wraps onto the room under it ([fitCaptionRows]).
- */
-internal fun backdropCaptionRows(lines: List<InfoLine>): List<List<InfoLine>> {
-    val (time, rest) = lines.partition { it.kind == InfoKind.TIME }
-    val (stats, other) = rest.partition { it.isStat }
-    val rows = listOf(stats).filter { it.isNotEmpty() }.toMutableList()
-    val (own, beside) = other.partition { it.ownRow }
-    if (beside.isNotEmpty()) if (rows.isEmpty()) rows += beside else rows[0] = rows[0] + beside
-    if (own.isNotEmpty()) rows += own
-    if (time.isNotEmpty()) rows += time
-    return rows
-}
-
 /** The screenshot a Backdrop game list's picture shows: the selected game's [url] while its page is [live]; none (black) on the page sliding out. */
 internal fun backdropPictureTarget(live: Boolean, url: String?): String? = if (live) url else null
 
@@ -683,7 +663,7 @@ val LocalRowEdges = staticCompositionLocalOf { RowEdges() }
  * [games] non-null: a games row of box art cut-outs with a soft drop shadow and a placeholder box for a game without
  * box art. Null: the main menu's plain row of [tiles] on black (white console logos,
  * tool icons with their names, collection names). On a games row (only a games row has a caption block), [captionTitle] (the game's
- * name) and [captionInfo] (its info on two rows, [backdropCaptionRows]) sit under the row, [BACKDROP_ROW_CAPTION_GAP]
+ * name) and [captionInfo] (its info on one row) sit under the row, [BACKDROP_ROW_CAPTION_GAP]
  * × f below it ([backdropPlacement]); the box art slot, grown into the body's spare height ([backdropSlotScale]), and
  * the caption's reserve are centred as one block between the header and the hint bar. The main menu's rows have no
  * caption block and are centred alone: the selected console's "N games" hangs 8 dp under its logo as
@@ -707,11 +687,9 @@ fun NxBackdrop(
     layoutKey: Any? = null,
     // A game list's: the lines the selection is placed by ([RowCaption]'s layoutInfo); null, those drawn.
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
-    // A game list's: the page title's line ([com.nxredux.mobile.ui.gameListHeaderLine]), the caption's last row to stay.
-    captionLine: () -> List<InfoLine> = { emptyList() },
     // Home's: an item drawn in its own way (a stat card) in a square slot in place of its box art; null, the box art.
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
-    // Whether the row holds the selection (Home's: not while its bottom row does), for Appearance → Unselected art.
+    // Whether the row holds the selection (Home's: not while a tablet's dock does), for Appearance → Unselected art.
     rowFocused: () -> Boolean = { true },
 ) {
     val colors = LocalNxColors.current
@@ -746,13 +724,13 @@ fun NxBackdrop(
         }
         if (games != null && carouselLeftAnchored(maxHeight.value, LocalCarouselBoxSlack.current)) {
             LeftCutOutRow(
-                games, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionLine, captionBadge,
+                games, selectedIndex, onSelect, onOpen, onLongPress, captionTitle, captionInfo, captionBadge,
                 layoutKey, maxHeight.value, maxWidth.value, constraints.maxWidth, itemOverride, grey, focus,
             )
             return@BoxWithConstraints
         }
         val slot = backdropSlot(games != null, tiles)
-        // The games caption's styles and its room: the name's one line and two info rows (kept on every tab), as drawn.
+        // The games caption's styles and its room: the name's one line and one info row (two on the main menu's tabs), as drawn.
         // The info rows are the Carousel's ([nxSelectionBlockFacts]); the room, and so the row, follows them.
         val font = LocalNxFont.current
         val shadow = Shadow(colors.background, blurRadius = 6f)
@@ -761,20 +739,16 @@ fun NxBackdrop(
             fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nameSize, textAlign = TextAlign.Center, shadow = shadow,
         )
         val infoStyle = TextStyle(fontFamily = font, fontSize = nxSelectionBlockFacts(), textAlign = TextAlign.Center, shadow = shadow)
-        // A games caption keeps the info rows the game list Carousel keeps on this screen ([gameCaptionRowCount], its
-        // Portrait cards'), so both horizontal drawings read the same; the gap before each row is the Carousel's too.
         val (nameOnlyH, infoRowH) = rememberCaptionLineHeights(nameStyle, infoStyle)
         val nameH = nameOnlyH + captionOverRoom(infoRowH)   // the room kept for the caption holds the line over the name
-        val captionRows = if (games != null && captionOneRow()) 1 else if (games != null) remember(maxHeight, maxWidth, nameH, infoRowH) {
-            gameCaptionRowCount(maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), nameH, infoRowH)
-        } else 2
+        val captionRows = if (games != null) 1 else 2
         // A game list's synopsis where the box keeps room for it (as the Carousel's, its Portrait cards'), in the reserve.
         val synopsisLineH = rememberCaptionLineHeights(nameStyle, infoStyle.copy(lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize))).second
         val hasSynopsis = games != null && LocalGameCaption.current?.synopsis != null
-        val synopsisLines = remember(maxHeight, maxWidth, nameH, infoRowH, captionRows, synopsisLineH, hasSynopsis) {
+        val synopsisLines = remember(maxHeight, maxWidth, nameH, infoRowH, synopsisLineH, hasSynopsis) {
             if (!hasSynopsis) 0 else gameSynopsisLines(
-                maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT), gameCaptionH(nameH, infoRowH, captionRows),
-                gameCaptionH(nameH, infoRowH, 1), synopsisLineH,
+                maxHeight.value, maxWidth.value, carouselCardAspect(CarouselArt.PORTRAIT),
+                gameCaptionH(nameH, infoRowH, CAPTION_SYNOPSIS_ROOM_ROWS), gameCaptionH(nameH, infoRowH, 1), synopsisLineH,
             )
         }
         // On two screens no caption ([captionHidden]): no room kept, the art takes the box.
@@ -811,7 +785,6 @@ fun NxBackdrop(
         val inset = nxPageInset()   // the caption's text inside it
         val avail = maxWidth - inset.start - inset.end
         val availPx = constraints.maxWidth - with(LocalDensity.current) { inset.start.roundToPx() + inset.end.roundToPx() }
-        val spare = (maxHeight.value - place.captionBottom - CAPTION_SPARE_MARGIN).coerceAtLeast(0f)
 
         // The animated position, in items ([rememberRowPosition]: a new screen or a new list snaps). The selection
         // itself is read only by FollowSelection and the caption ([NxRow]), so a step recomposes those, never the row.
@@ -830,9 +803,9 @@ fun NxBackdrop(
         val selTop = remember(glide, captioned, area, rowH, capGap, top) {
             { if (captioned) rowSelectedTop(area, rowH, capGap, glide.value()) + drop else top }
         }
-        // The swipe band: from the highest a selected box goes (its caption's reserve and every spare line) down to the
+        // The swipe band: from the highest a selected box goes (its caption's reserve) down to the
         // neighbours' bottom, so it covers every drawn box; the main menu's, the row itself.
-        val bandTop = if (captioned) min(nbTop, rowSelectedTop(area, rowH, capGap, captionH + spare) + drop) else top
+        val bandTop = if (captioned) min(nbTop, rowSelectedTop(area, rowH, capGap, captionH) + drop) else top
         val bandH = if (captioned) nbTop + rowH - bandTop else rowH
 
         val hasLongPress = onLongPress != null
@@ -886,12 +859,9 @@ fun NxBackdrop(
             }
         }
 
-        // The achievements with the next goal, then the time, under the name's one line.
         if (captioned && !noCaption) RowCaption(
-            captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, spare, selTop, rowH + capGap, colors.accent,   // the name in the accent
-            captionBadge = captionBadge, layoutInfo = captionLayoutInfo,
-            roomUnder = { laid -> area - CAPTION_SPARE_MARGIN - rowSelectedTop(area, rowH, capGap, laid) - drop - rowH - capGap },
-            captionLine = captionLine, maxRows = captionRows, synopsisLines = synopsisLines,
+            captionTitle, captionInfo, glide, nameStyle, 1, infoStyle, inset, avail, availPx, selTop, rowH + capGap, colors.accent,   // the name in the accent
+            captionBadge = captionBadge, layoutInfo = captionLayoutInfo, synopsisLines = synopsisLines,
         )
     }
 }
@@ -945,6 +915,7 @@ private fun BoxScope.BackdropRowItem(
     val g = look.g
     val current by rememberUpdatedState(look)
     val shownAt by rememberUpdatedState(at)
+    val whole = LocalCarouselWhole.current
     Box(
         Modifier.align(Alignment.Center).size(g.itemW.dp, g.itemH.dp)
             .graphicsLayer {
@@ -956,17 +927,17 @@ private fun BoxScope.BackdropRowItem(
                 translationY = (top - look.bandTop - (look.bandH - look.rowH) / 2).dp.toPx()
                 scaleX = r.scale
                 scaleY = r.scale
-                val a = if (look.fadeFurther) mainMenuSideAlpha(i - at()) else backdropFocusAlpha(r.alpha, focus())
+                val a = if (whole(i)) 1f else if (look.fadeFurther) mainMenuSideAlpha(i - at()) else backdropFocusAlpha(r.alpha, focus())
                 alpha = if (r.visible) a.coerceIn(0f, 1f) else 0f
                 compositingStrategy = itemCompositing(look.marks)
             },
         contentAlignment = Alignment.Center,
     ) {
         // An overridden item (Home's stat card) in its shape ([statCardAspect]) fitted to the slot, greyed with the boxes
-        // (no ring to keep room for: [LocalHomeRing]).
+        // (no ring to keep room for: [LocalHomeRing]; one with its own draws in full: [LocalCarouselWhole]).
         if (override != null) {
             val (cw, ch) = cardInRoom(g.itemW, g.itemH, statCardAspect(game?.art))
-            Box(Modifier.size(cw.dp, ch.dp).nxSaturation(0.dp) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) { override() }
+            Box(Modifier.size(cw.dp, ch.dp).nxSaturation(0.dp) { if (grey && !whole(i)) backdropFocusSaturation(i - at(), focus()) else 1f }) { override() }
         }
         // A game list's unselected boxes in greyscale, the colour coming back as one slides into the selection.
         else if (game != null) Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) { BoxArt(game, logoOnFloor = true) { onAspect(i, it) } }
@@ -999,8 +970,7 @@ private fun BackdropItemTouch(i: Int, look: BackdropItemLook, taps: ItemTaps, ha
 private fun BoxScope.LeftCutOutRow(
     games: List<BackdropGame>, selectedIndex: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>,
-    captionBadge: () -> String?, layoutKey: Any?, area: Float, bodyW: Float, maxWidthPx: Int,
+    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionBadge: () -> String?, layoutKey: Any?, area: Float, bodyW: Float, maxWidthPx: Int,
     itemOverride: ((Int) -> (@Composable () -> Unit)?)? = null,
     grey: Boolean = true,   // the side boxes go grey ([unselectedGreys])
     focus: () -> Float = { 1f },
@@ -1048,6 +1018,7 @@ private fun BoxScope.LeftCutOutRow(
     val meanW by remember(sizes) { derivedStateOf { sizes.value.widths.average().toFloat() } }
     val swipeG = place.swipeGeometry().copy(itemW = meanW)
     val hasLongPress = onLongPress != null
+    val whole = LocalCarouselWhole.current
 
     Box(Modifier.fillMaxSize().leftRowEdgeFades(place, screenFrame(), { place.cutOutMoreBefore(pos.value, widths()) }) { place.cutOutMoreAfter(pos.value, widths()) }) {
         NxRow(count, selectedIndex, pos, swipeG, place.selTop, place.selH, onSelect, onOpen, onLongPress, reach = reach) { i, _, at, taps ->
@@ -1064,11 +1035,11 @@ private fun BoxScope.LeftCutOutRow(
                         translationY = (place.cutOutTop(d, h) - h * (1f - s) / 2 - place.selTop).dp.toPx()
                         scaleX = s
                         scaleY = s
-                        alpha = if (place.cutOutVisible(i, at(), widths())) backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus()) else 0f
+                        alpha = if (!place.cutOutVisible(i, at(), widths())) 0f else if (whole(i)) 1f else backdropFocusAlpha(1f - 0.5f * min(abs(d), 1f), focus())
                     }
                     .shownItemTaps(i, taps, hasLongPress) { place.cutOutVisible(i, shownAt(), widths()) },
             ) {
-                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey) backdropFocusSaturation(i - at(), focus()) else 1f }) {
+                Box(Modifier.matchParentSize().nxSaturation(BOX_SHADOW_REACH) { if (grey && !whole(i)) backdropFocusSaturation(i - at(), focus()) else 1f }) {
                     val override = itemOverride?.invoke(i)
                     if (override != null) override() else BoxArt(games[i]) { onAspect(i, it) }
                 }
@@ -1076,7 +1047,7 @@ private fun BoxScope.LeftCutOutRow(
         }
     }
     LeftCutOutCaption(
-        place, widths, selectedIndex, captionTitle, captionInfo, captionLine, captionBadge, glide, nameStyle, infoStyle,
+        place, widths, selectedIndex, captionTitle, captionInfo, captionBadge, glide, nameStyle, infoStyle,
         inset, bodyW, maxWidthPx, colors.accent,
     )
 }
@@ -1094,7 +1065,7 @@ private class CutOutSizes(val widths: FloatArray, val heights: FloatArray) {
 @Composable
 private fun LeftCutOutCaption(
     place: LeftCarouselPlace, widths: () -> FloatArray, selectedIndex: () -> Int,
-    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionLine: () -> List<InfoLine>, captionBadge: () -> String?,
+    captionTitle: () -> String?, captionInfo: () -> List<InfoLine>, captionBadge: () -> String?,
     glide: CaptionGlide, nameStyle: TextStyle, infoStyle: TextStyle, inset: PageInset, bodyW: Float, maxWidthPx: Int, accent: Color,
 ) {
     // Derived: a picture loading beside the selection changes the widths, not where the caption starts.
@@ -1105,10 +1076,9 @@ private fun LeftCutOutCaption(
     val availPx = maxWidthPx - with(LocalDensity.current) { left.dp.roundToPx() + inset.end.roundToPx() }
     val captionAt = remember(place) { { if (place.under) place.captionTop else place.captionBottom } }
     RowCaption(
-        captionTitle, captionInfo, glide, nameStyle, place.nameLines, infoStyle, PageInset(left.dp, inset.end), avail, availPx, 0f,
+        captionTitle, { leftCaptionLine(captionInfo()) }, glide, nameStyle, place.nameLines, infoStyle, PageInset(left.dp, inset.end), avail, availPx,
         captionAt, 0f, accent,
-        captionBadge = captionBadge,
-        captionLine = { leftCaptionLine(captionLine()) }, maxRows = place.captionRows, alignStart = true, bottomAnchored = !place.under,
+        captionBadge = captionBadge, alignStart = true, bottomAnchored = !place.under,
     )
 }
 

@@ -262,7 +262,7 @@ internal fun fitCaptionRows(
         val next = row.filter { it.ownRow }
         val head = row.filter { !it.ownRow }
         val width = widths.getOrElse(i) { 0f }
-        // A next goal on a row of its own ([backdropCaptionRows]) too long for the width wraps onto the room left.
+        // A next goal on a row of its own too long for the width wraps onto the room left.
         if (head.isEmpty() && next.isNotEmpty() && width > avail && spare > 0) {
             val more = minOf(CAPTION_NEXT_LINES - 1, spare)
             spare -= more

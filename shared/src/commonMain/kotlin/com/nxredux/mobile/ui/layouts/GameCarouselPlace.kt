@@ -1,10 +1,7 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.settings.CarouselArt
-import com.nxredux.mobile.ui.InfoKind
-import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
-import com.nxredux.mobile.ui.isStat
 import kotlin.math.max
 import kotlin.math.min
 
@@ -23,8 +20,11 @@ internal const val CAROUSEL_BLOCK_MARGIN = 24f
  */
 internal const val CAROUSEL_BLOCK_DROP = 7f
 
-/** The most info rows a game list caption reserves room for: the stats or the genre, the release, the play time. */
-internal const val GAME_CAPTION_MAX_ROWS = 3
+/**
+ * The info rows a box must have room for before a horizontal caption adds the synopsis to its one row: more than it
+ * draws, so a handheld's caption stays the console, the name and that row.
+ */
+internal const val CAPTION_SYNOPSIS_ROOM_ROWS = 3
 
 /**
  * Where a side card's centre sits below the selected card's centre, as a share of the selected card's height: the
@@ -64,8 +64,8 @@ internal fun gameCaptionH(nameH: Float, rowH: Float, rows: Int): Float = nameH +
 
 /**
  * A game list Carousel's row in its box: the geometry [g], the selected card's [selTop] and the caption's top
- * [captionTop], dp from the box's top, for a caption as tall as its reserve [captionH]. [perGame]: the reserve holds
- * more than one info row, which not every game fills, so the row moves with the caption drawn ([shift]).
+ * [captionTop], dp from the box's top, for a caption as tall as its reserve [captionH]. [perGame]: the caption
+ * drawn can be shorter than its reserve (the name hidden), so the row moves with it ([shift]).
  */
 internal data class GameCarouselPlace(
     val g: RowGeometry, val selTop: Float, val captionTop: Float, val captionH: Float = 0f, val perGame: Boolean = false,
@@ -133,40 +133,6 @@ internal fun captionlessCarouselPlace(areaDp: Float, bodyW: Float, cardAspect: F
     val g = if (grow > 1f) base.scaledBy(grow) else base
     val selTop = (areaDp - g.itemH) / 2
     return GameCarouselPlace(g, selTop, selTop + g.itemH + CAPTION_GAP)
-}
-
-/**
- * How many info rows a game list caption keeps on a screen ([gameCaptionRows]), from its box alone, so no game and no
- * setting changes it: the most, up to [GAME_CAPTION_MAX_ROWS], with which the usual card ([gameCarouselPlace]) still
- * leaves [CAROUSEL_BLOCK_MARGIN] over and under the centred block; else one, the page title's line.
- */
-internal fun gameCaptionRowCount(areaDp: Float, bodyW: Float, cardAspect: Float?, nameH: Float, rowH: Float): Int {
-    val usual = carouselRowPlace(areaDp, CAPTION_GAP + gameCaptionH(nameH, rowH, 1), bodyW, cardAspect = cardAspect).g.itemH
-    for (rows in GAME_CAPTION_MAX_ROWS downTo 2) {
-        if ((areaDp - usual - CAPTION_GAP - gameCaptionH(nameH, rowH, rows)) / 2 >= CAROUSEL_BLOCK_MARGIN + CAROUSEL_BLOCK_DROP - 0.01f) return rows
-    }
-    return 1
-}
-
-/**
- * A game list caption's info rows, at most [max] ([gameCaptionRowCount]): its full [rows] ([stackCaptionRows]) where
- * they fit; else the release, then the genre, go first, the play time and the achievements stay, and the rows sharing a
- * kind with [line] (the page title's line, [com.nxredux.mobile.ui.gameListHeaderLine]) stay last. At one row, [line]
- * itself. Kept rows keep their order. No rows (every Info element off: [line] empty too) or no [line]: what there is.
- */
-internal fun gameCaptionRows(rows: List<List<InfoLine>>, line: List<InfoLine>, max: Int): List<List<InfoLine>> {
-    if (max <= 0) return emptyList()
-    if (line.isNotEmpty() && (max == 1 || rows.isEmpty())) return listOf(line)
-    if (rows.size <= max) return rows
-    val lineKinds = line.map { it.kind }.toSet()
-    fun rank(row: List<InfoLine>) = when {
-        row.any { it.kind in lineKinds } -> 0
-        row.any { it.isStat } -> 1
-        row.any { it.kind == InfoKind.GENRE } -> 2
-        else -> 3
-    }
-    val keep = rows.indices.sortedBy { rank(rows[it]) }.take(max).toSet()
-    return rows.filterIndexed { i, _ -> i in keep }
 }
 
 /** The most steps a Carousel lays out ([carouselReach]), whatever the width. */
@@ -259,7 +225,7 @@ internal fun carouselLeftAnchored(areaDp: Float, slack: Float = 0f): Boolean = a
 /**
  * A left-anchored game list Carousel's places, dp in its box: the selected card [selW] × [selH] at ([left], [selTop]),
  * the side cards [side] of its size running to the right with their bottoms on its bottom, the caption from
- * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and [captionRows] info rows (0 or 1), the body
+ * ([captionLeft], [captionTop]) above them with up to [nameLines] name lines and one info row, the body
  * [bodyW] wide; [under], a wide card's: the caption from [captionTop] down, under the row at its left. The previous game
  * sits as a side card [LEFT_SIDE_GAP] left of the selected card, in the page inset and cut by the body's left edge, so
  * the row reads as balanced with the cut card on the right.
@@ -267,7 +233,7 @@ internal fun carouselLeftAnchored(areaDp: Float, slack: Float = 0f): Boolean = a
  */
 internal data class LeftCarouselPlace(
     val left: Float, val selTop: Float, val selW: Float, val selH: Float, val side: Float,
-    val captionLeft: Float, val captionTop: Float, val captionRows: Int, val bodyW: Float, val nameLines: Int = 1,
+    val captionLeft: Float, val captionTop: Float, val bodyW: Float, val nameLines: Int = 1,
     val under: Boolean = false,   // the caption under the row, from [captionTop] down, instead of beside the card
     val roomW: Float = selW,   // the most a cut-out ([cutOutSize]) may be wide in the selected place
 ) {
@@ -396,11 +362,11 @@ internal fun leftCarouselPlace(
     val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
     if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH + overH, rowH)
-    val (lines, rows) = choice
+    val lines = choice.first
     val captionLeft = insetStart + w + LEFT_FIRST_GAP
-    val side = leftSidePeekScale(sideFor(need(lines, rows) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
+    val side = leftSidePeekScale(sideFor(need(lines, 1) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
-        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, rows, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
+        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
 }
 
@@ -424,7 +390,7 @@ private fun leftUnderPlace(
     val selTop = top + spare
     val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
     return LeftCarouselPlace(
-        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, 1, bodyW, 1, under = true, roomW = cardW,
+        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, bodyW, 1, under = true, roomW = cardW,
     )
 }
 

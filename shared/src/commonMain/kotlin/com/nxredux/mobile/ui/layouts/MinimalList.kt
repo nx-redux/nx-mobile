@@ -281,8 +281,8 @@ internal fun MinimalScreen(
     onPageRows: ((Int) -> Unit)? = null,   // the names one screen shows under the selection (a game list's LEFT / RIGHT page)
     barRoom: Dp? = null,   // the hint bar's row, shown or kept ([NxScreenScaffold]'s barRoom); null: the bar's own height
     nameSize: Float? = null,   // the names' size, dp, instead of the band's ([minimalNameSize]): Home on a tablet
-    sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: Home's tools strip never shrinks the names
-    lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (Home's tools strip has it)
+    sizeRoomBelow: Dp = 0.dp,   // room under the box the size still counts as the band's: a tablet's dock never shrinks the names
+    lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (a tablet's dock has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
     fadeAbove: Dp = 0.dp,   // the names show and fade this far over the band's top ([minimalFadeTop]); the line and size keep the band
     onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether names lie past the band's top and bottom; given, the names stop sharp at its edges (Home's overlay fades)
@@ -390,7 +390,7 @@ internal fun minimalFadeTop(bandTop: Float, abovePx: Float): Float = (bandTop - 
 /**
  * The selected name's line (its centre), px down its box: [MINIMAL_ANCHOR_SHARE] of the way from [bandTop] to
  * [bandBottom], never above [halfPitch] below [bandTop] so the selection stays clear of the header on short bands.
- * [roomBelow] under [bandBottom] counts as the band's: Home's tools strip leaves the line where the other tabs' is.
+ * [roomBelow] under [bandBottom] counts as the band's: a tablet's dock leaves the line where the other tabs' is.
  */
 internal fun minimalAnchor(bandTop: Float, bandBottom: Float, halfPitch: Float = 0f, roomBelow: Float = 0f): Float =
     (bandTop + MINIMAL_ANCHOR_SHARE * (bandBottom + roomBelow - bandTop)).coerceAtLeast(bandTop + halfPitch)
