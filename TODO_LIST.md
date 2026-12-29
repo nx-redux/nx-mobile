@@ -18,6 +18,9 @@ New:
 Changed:
 
 - The Tools tab is now Apps, and All Apps is App Drawer.
+- MENU + SELECT in a game opens the Game Switcher, now a row of cards: B goes back to the game, A on another card
+  switches to that one where it was left. A controller's MENU opens the in-game menu as it is let go. The switcher's List
+  layout is gone, and Layouts → Game Switcher with it.
 - Pinned apps and tools sit with your games on Home, large enough to tap: a group of four in the Grid and beside
   Continue in the Carousel, rows in List and Minimal; past four, the last square opens the rest. Tablets keep their dock.
 - Carousel: a game's text is shorter and in order. Horizontal, three lines: console, name, and when you played or why it
@@ -93,7 +96,6 @@ Fixed:
 - Tablet Home as a Grid: covers no longer show through behind the game's details.
 - DS and 3DS held upright with the pad skin off: Adjust buttons shows both screens where the game has them.
 - Change art: L1 / R1 change tabs while the pictures are still loading.
-- Game Switcher with button hints hidden: no empty strip under the picture.
 - PlayStation: a cut-short or damaged save state is refused; it hung or closed the game.
 - PlayStation: a copy-protected (LibCrypt) game uses the `.sbi` file beside its disc; it said the file was missing (#439).
 - The Collections tab shows with the other tabs as the app starts.
@@ -112,7 +114,7 @@ Fixed:
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
 
-## Game Switcher from inside a game (feat/game-switcher-flow): checks, docs and release note owed
+## Game Switcher from inside a game (feat/game-switcher-flow): checks and docs owed
 
 Unit-tested. Checked on the Nova (2026-12-29) with a GBA game: into the switcher and back with B, as the home app and
 not; the card's look and sizes; the grow from a card into a game.
@@ -151,7 +153,8 @@ Nova:
       a slow first start is not taken for one.
 - [ ] A game that will not start (its ROM deleted): the grown card shrinks back under the error.
 - [ ] The touch shortcut button "Switcher" opens it.
-- [ ] MENU + SELECT on a second controller does nothing (player 1 only): a known limit to confirm.
+- [ ] MENU + SELECT on a second controller does not open the switcher (player 1 only): its SELECT reaches the game and a
+      MENU tap opens the in-game menu. A known limit to confirm.
 - [ ] Pad hidden, a console skin other than the menu's (a DS one too) and a non-default scaling: the card does not move
       at the cut, and the grown card lands on the game's picture.
 - [ ] A skin whose glass is smaller than the game's picture: how the grown picture is cut at the menu's edge.
@@ -171,15 +174,13 @@ Small and upright screens:
 - [ ] How much of the next card shows at 60% of the width, and how its edge fade looks.
 - [ ] A narrow upright screen with a pad or skin: the "Saved …" text beside three hints.
 
-Docs and release note:
+Docs:
 
 - [ ] Docs: the Game Switcher page (the carousel, opening it from a game with MENU + SELECT, Playing now / Saved, Back
       to game / Switch, what happens as the home app and not).
 - [ ] Docs: the Shortcuts page (the Game Switcher shortcut; MENU now opens the in-game menu on release).
 - [ ] Docs: the Layouts page (the Game Switcher section is gone).
 - [ ] Docs: screenshots of the new switcher.
-- [ ] Release note: MENU + SELECT in a game opens the Game Switcher, now a row of cards; a controller's MENU opens the
-      in-game menu on release; the List layout and its option are gone.
 
 Later:
 
