@@ -10,7 +10,7 @@ internal val NxMenuEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 /**
  * The app's timings, each named by what moves. A step says how long (ms) and its function gives the whole spec on
- * [NxMenuEasing]; [fade] alone is linear. A drag's release uses a spring, not these.
+ * [NxMenuEasing]; [fade] alone is linear. A drag's release and the Game Switcher's row use a spring, not these.
  *
  * Set apart, each beside its own code: the page slide, a Minimal folder's morph, the Backdrop's crossfade, the wrong
  * PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another.

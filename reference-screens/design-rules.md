@@ -174,7 +174,8 @@ The rules are in three layers, each adding to the one above:
   - **fade, 150, linear:** a scrim or a picture coming or going in place.
 - Set apart: the page slide (250, ease-out cubic, NextUI's), a Minimal folder's morph (280), the Backdrop's crossfade
   (600), the wrong PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another (an
-  empty page's, a Minimal list's names). A drag's release uses a spring.
+  empty page's, a Minimal list's names). A drag's release uses a spring, and so does the
+  Game Switcher's row of cards.
 
 ## 1.2 Every main menu tab (and the Games tab)
 
@@ -220,8 +221,10 @@ The rules are in three layers, each adding to the one above:
   "No preview" sits whole inside it. The neighbours fade out at the sides, the standard 20 fade, only with a card beyond.
   - At the foot, the name with its console and place, and right under it the bottom row ([SwitcherStateRow]): the
     game's state (Playing now, Saved 11 min ago) at the start side's margin, the hints at the end, 24 at least between
-    them ([SWITCHER_STATE_GAP]); no stats. A state that does not fit whole is left out ([switcherStateFits]). The row is
+    them ([SWITCHER_STATE_GAP]); no stats. A state that does not fit whole is left out ([switcherStateRoom]). The row is
     as tall with no state, with Button hints hidden and on touch only. It has no fade and no ground of its own.
+  - LEFT / RIGHT move the row on a spring with no bounce, a swipe's release too, and quick presses carry it on without a
+    stop; the name, the state and hints that differ fade over (150, [NxMotion.fade]).
   - A on a card showing the game's own frame grows it (180, [NxMotion.settle]) to where that game's picture will be,
     uncut and with square corners at the end, all else fading out; the game then opens as a cut. The same way back to
     the running game. A card showing art opens its game at once.

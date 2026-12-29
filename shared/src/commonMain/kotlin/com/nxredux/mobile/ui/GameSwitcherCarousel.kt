@@ -30,7 +30,10 @@ import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxMotion
 import com.nxredux.mobile.ui.theme.NxTextSizes
 import com.nxredux.mobile.ui.theme.nxSelectionName
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -57,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +93,7 @@ import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Scale
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -102,6 +107,13 @@ private val NAME_GAP = 10.dp
 
 /** Between art and the edges of the card it sits in. */
 private val ART_PAD = 12.dp
+
+/**
+ * The row on its way to the card in focus, with no bounce: as a swipe's release settles ([detectStepSwipe]), so a press and a
+ * swipe move it alike. A spring, as it carries on at the speed the row already has when the next press comes.
+ * The threshold is in cards: under a pixel of the widest.
+ */
+private val ROW_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.0005f)
 
 /** What a card shows. */
 private sealed interface CardFace {
@@ -128,11 +140,19 @@ private fun cardFace(entry: SwitcherEntry, frame: ImageBitmap?, failed: Set<Stri
 }
 
 /** Where the row is: [at] the card in focus, sliding from one to the next, and [drag] the finger's shift on top, px. */
-private class RowSlide(index: Int) {
+internal class RowSlide(index: Int) {
     val at = Animatable(index.toFloat())
     val drag = Animatable(0f)
     /** Swipes that asked for a step: the row goes back where the step was not taken. */
     var steps by mutableIntStateOf(0)
+
+    /** Keeps the row moving to the card [index] says. */
+    suspend fun follow(index: () -> Int): Unit = coroutineScope {
+        snapshotFlow { index() to steps }.collect { (to, _) ->
+            // Overtaken by the next move, never cancelled before it: that one takes over the speed, which a cancelled one loses.
+            if (at.targetValue != to.toFloat()) launch(start = CoroutineStart.UNDISPATCHED) { at.animateTo(to.toFloat(), ROW_SPRING) }
+        }
+    }
 }
 
 /** The switcher's area in its window, in the pixels a game's picture has its place in ([switcherGrownBox]). */
@@ -189,9 +209,8 @@ internal fun GameSwitcherFullScreen(
     val paths = screen.entries.map { it.game.path }
     // Other cards or another game's request: the row is on its card at once, with no slide.
     val slide = remember(paths, game) { RowSlide(screen.index) }
-    LaunchedEffect(slide, screen.index, slide.steps) {
-        if (slide.at.value != screen.index.toFloat()) slide.at.animateTo(screen.index.toFloat(), NxMotion.glide())
-    }
+    val index by rememberUpdatedState(screen.index)
+    LaunchedEffect(slide) { slide.follow { index } }
 
     var place by remember { mutableStateOf<AreaInWindow?>(null) }
     BoxWithConstraints(
@@ -229,11 +248,20 @@ internal fun GameSwitcherFullScreen(
             hints.touchIcons(onButton), Modifier.align(Alignment.TopEnd).padding(end = nxPageInset().end - TOP_ICON_INSET).graphicsLayer { alpha = rest() }, scrim = true,
         )
         Column(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = arriving.value * rest() }) {
-            NameRow(entry, screen.index, screen.entries.size)
-            // Hidden: the bar is laid out unseen, so the row keeps its room.
-            SwitcherStateRow(switcherCardState(live, entry.resume.savedAt, now), hintsSeen = hintsShown) {
-                val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
-                NxHintBar(hints, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
+            // Other cards cut, as the row does.
+            key(slide) {
+                NameRow(entry, screen.index, screen.entries.size)
+                val state = switcherCardState(live, entry.resume.savedAt, now)
+                // Equal hints stay as they are; for others the whole row fades, each with the state that fitted beside it.
+                Crossfade(hints, animationSpec = NxMotion.fade(), label = "hints") { shown ->
+                    val own = remember { arrayOf(state) }
+                    if (shown == hints) own[0] = state
+                    SwitcherStateRow(own[0], hintsSeen = hintsShown) {
+                        // Hidden: the bar is laid out unseen, so the row keeps its room.
+                        val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
+                        NxHintBar(shown, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
+                    }
+                }
             }
         }
     }
@@ -371,9 +399,12 @@ private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Un
     onState = { if (it is AsyncImagePainter.State.Error) onFailed(url) },
 )
 
+/** What [NameRow] says: the [name], then the console and place, [whole] or by the console's [short] tag. */
+private data class NameLine(val name: String, val whole: String, val short: String)
+
 /**
- * The selected game's name with its console and place after it ([switcherSubtitle]). Where they do not all fit whole the
- * console goes by its short tag, then the name is cut short.
+ * The selected game's name with its console and place after it ([switcherSubtitle]), fading over to the next one's. Where
+ * they do not all fit whole the console goes by its short tag, then the name is cut short.
  */
 @Composable
 private fun NameRow(entry: SwitcherEntry, index: Int, count: Int) {
@@ -384,17 +415,18 @@ private fun NameRow(entry: SwitcherEntry, index: Int, count: Int) {
     val nameStyle = base.merge(TextStyle(color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName()))
     val factStyle = base.merge(TextStyle(color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts()))
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = inset.start, end = inset.end)) {
-        val name = entry.game.shownName
-        val whole = switcherSubtitle(entry.system.displayName, index, count)
-        fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
-        val fits = width(name, nameStyle) + with(LocalDensity.current) { NAME_GAP.roundToPx() } + width(whole, factStyle) <= constraints.maxWidth
-        Row(Modifier.fillMaxWidth()) {
-            Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                if (fits) whole else switcherSubtitle(entry.system.tag, index, count), Modifier.padding(start = NAME_GAP).alignByBaseline(),
-                style = factStyle, maxLines = 1, softWrap = false,
-            )
+    val line = NameLine(entry.game.shownName, switcherSubtitle(entry.system.displayName, index, count), switcherSubtitle(entry.system.tag, index, count))
+    Crossfade(line, animationSpec = NxMotion.fade(), label = "name") { shown ->
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = inset.start, end = inset.end)) {
+            fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
+            val fits = width(shown.name, nameStyle) + with(LocalDensity.current) { NAME_GAP.roundToPx() } + width(shown.whole, factStyle) <= constraints.maxWidth
+            Row(Modifier.fillMaxWidth()) {
+                Text(shown.name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (fits) shown.whole else shown.short, Modifier.padding(start = NAME_GAP).alignByBaseline(),
+                    style = factStyle, maxLines = 1, softWrap = false,
+                )
+            }
         }
     }
 }

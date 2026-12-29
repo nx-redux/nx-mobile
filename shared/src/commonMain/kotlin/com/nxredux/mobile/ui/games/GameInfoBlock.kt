@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.games
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -57,6 +59,7 @@ import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.genresThatFit
 import com.nxredux.mobile.ui.menuEdge
 import com.nxredux.mobile.ui.ownRow
+import com.nxredux.mobile.ui.theme.NxMotion
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxTextSizes
@@ -364,13 +367,9 @@ internal const val TOP_BAND_POWER = 3.5f
 /** The least room between the Game Switcher's state and its first hint ([SwitcherStateRow]). */
 internal val SWITCHER_STATE_GAP = 24.dp
 
-/**
- * Whether the Game Switcher's state is shown in its row ([SwitcherStateRow]), px: its one-line [stateWidth] fits
- * [rowWidth] less [hintsWidth] and the [gap] before them (no gap with no hints). It is never cut or wrapped: a line
- * that does not fit whole is left out.
- */
-internal fun switcherStateFits(stateWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Boolean =
-    stateWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f
+/** The room for the Game Switcher's state in its row ([SwitcherStateRow]), px: [rowWidth] less [hintsWidth] and the [gap] before them (no gap with no hints). */
+internal fun switcherStateRoom(hintsWidth: Int, rowWidth: Int, gap: Int): Int =
+    (rowWidth - if (hintsWidth > 0) hintsWidth + gap else 0).coerceAtLeast(0)
 
 private const val SWITCHER_ROW_HINTS = "hints"
 private const val SWITCHER_ROW_STATE = "state"
@@ -378,8 +377,8 @@ private const val SWITCHER_ROW_STATE = "state"
 /**
  * The Game Switcher's Full screen bottom row, on the page's black: the selected game's [state] ([switcherCardState]) on
  * the page inset's start ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at
- * the end, [SWITCHER_STATE_GAP] at least between. The state shows only where it fits whole ([switcherStateFits]); the
- * row is as tall without it, so the name over the row never moves. Touch only, with no bar, the row stays clear of the
+ * the end, [SWITCHER_STATE_GAP] at least between. The state is never cut or wrapped: it shows only where it fits whole ([switcherStateRoom]); the
+ * row is as tall without it, so the name over the row never moves. A new state fades in over the last. Touch only, with no bar, the row stays clear of the
  * screen's black edge ([menuEdge]). With [hintsSeen] off (Button hints hidden) the state has the whole row.
  */
 @Composable
@@ -388,7 +387,17 @@ internal fun SwitcherStateRow(state: String?, hintsSeen: Boolean = true, hints: 
     val edge = menuEdge()
     Layout(
         content = {
-            Text(state.orEmpty(), Modifier.layoutId(SWITCHER_ROW_STATE), color = LocalNxColors.current.hint, style = infoStyle(), maxLines = 1, softWrap = false)
+            Crossfade(state.orEmpty(), Modifier.layoutId(SWITCHER_ROW_STATE), animationSpec = NxMotion.fade(), label = "state") { shown ->
+                // Each by its own width: the one leaving never hides the one arriving.
+                Text(
+                    shown, Modifier.layout { text, room ->
+                        val line = text.measure(Constraints())
+                        val fits = line.width <= room.maxWidth
+                        layout(if (fits) line.width else 0, line.height) { if (fits) line.placeRelative(0, 0) }
+                    },
+                    color = LocalNxColors.current.hint, style = infoStyle(), maxLines = 1, softWrap = false,
+                )
+            }
             // The state holds the row's start, so the hints keep its end.
             Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { CompositionLocalProvider(LocalNxHintBarAlignEnd provides true) { hints() } }
         },
@@ -401,13 +410,13 @@ internal fun SwitcherStateRow(state: String?, hintsSeen: Boolean = true, hints: 
         // The bar's natural width is its hints' and its side padding (the page inset); touch only it is empty.
         val hintsW = if (hintsSeen) (barM.maxIntrinsicWidth(Constraints.Infinity) - (width - row)).coerceIn(0, row) else 0
         val bar = barM.measure(Constraints.fixedWidth(width))
-        val line = measurables.first { it.layoutId == SWITCHER_ROW_STATE }.measure(Constraints())
-        val fits = switcherStateFits(line.width.toFloat(), hintsW.toFloat(), row.toFloat(), SWITCHER_STATE_GAP.toPx())
+        val room = switcherStateRoom(hintsW, row, SWITCHER_STATE_GAP.roundToPx())
+        val line = measurables.first { it.layoutId == SWITCHER_ROW_STATE }.measure(Constraints(maxWidth = room))
         val below = if (bar.height == 0) edge.roundToPx() else 0
         val height = maxOf(bar.height, line.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below)
         layout(width, height) {
             bar.placeRelative(0, height - bar.height)
-            if (fits) line.placeRelative(start, (height - below - line.height) / 2)
+            line.placeRelative(start, (height - below - line.height) / 2)
         }
     }
 }
