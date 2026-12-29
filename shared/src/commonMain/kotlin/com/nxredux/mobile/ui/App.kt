@@ -970,6 +970,7 @@ internal fun PageContent(
                     headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, GameMeta(storedMeta.value, shown = true), toggles.switcher) },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
                     backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
+                    onGrown = state::onSwitcherGrown,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.

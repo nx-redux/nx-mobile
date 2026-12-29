@@ -537,7 +537,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             if (leave != null || !TopScreenHost.reclaim(this)) syncMenuScreen()
             leave
         }
-        runner.launchFailed = { launching = false; leaveAfterGame = false; state.endLaunchCover(); syncMenuScreen() }   // no game after all: the menu's second screen comes back
+        runner.launchFailed = { launching = false; leaveAfterGame = false; state.endLaunchCover(); state.onGameNotShown(); syncMenuScreen() }   // no game after all: the menu's second screen comes back
         val indexStore = AndroidLibraryIndexStore(this)
         val glesVersion = getSystemService(ActivityManager::class.java).deviceConfigurationInfo.reqGlEsVersion
         // An import refuses while a sync runs; a sync refuses while an import runs (both write saves).
@@ -968,7 +968,11 @@ class MainActivity : ComponentActivity(), FolderPicker {
         restoredConfigs.execute { com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(app) }
         recordStartedLaunches()   // games that started while the menu was gone (or its process was)
         applyKeepScreenOn()
-        if (launching) { launching = false; syncMenuScreen() }   // back from the game (or a launch that never left)
+        if (launching) {   // back from the game (or a launch that never left)
+            launching = false
+            syncMenuScreen()
+            state.onGameNotShown()
+        }
         settleGpuDriverCrash()
         TopScreenHost.recheck(this)   // an app on the top screen whose host is gone without a word
         // Back from Android's All files access page (or a revoke meanwhile): setup moves on, the row and the refs follow.

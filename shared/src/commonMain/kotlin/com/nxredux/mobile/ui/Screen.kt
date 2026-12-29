@@ -145,12 +145,14 @@ sealed interface Screen {
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
      * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT. [live]: the running
      * game it was opened from, whose card goes back to it; null for any other opening, and once that game is gone.
-     * [grown]: the live card's picture fills the game's place, not the card's. [held]: the live game as a launch took it
-     * out of [live]: its card stays as it was until the game covers the menu.
+     * [grown]: the card at [index] grows to where its game's picture will be, and stays there until the game covers the
+     * menu. [launched]: that game's launch reached the runner, so the row is back at once after it; without it the card is
+     * seen to shrink back. [held]: the live game as a launch took it out of [live]: its card stays as it was until the
+     * game covers the menu.
      */
     data class Switcher(
         val entries: List<SwitcherEntry>, val index: Int, val confirmRemove: Boolean = false, val list: Boolean = false,
-        val live: SwitcherLive? = null, val grown: Boolean = false, val held: SwitcherLive? = null,
+        val live: SwitcherLive? = null, val grown: Boolean = false, val launched: Boolean = false, val held: SwitcherLive? = null,
     ) : Screen
     /**
      * [confirmRemove]: the "remove this ROM folder?" dialog is open for that extra. [details]: the lines above the rows

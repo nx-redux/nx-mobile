@@ -67,16 +67,17 @@ internal fun switcherListRows(entries: List<SwitcherEntry>): List<NxRow> {
  * recent games ([GameSwitcherListScreen]), else Full screen. The List's [info]: the selected game's (kept to
  * its Info group); [headerInfo]: its line under the title ([gameListHeaderFor]). [dual]: the menu is on the second display.
  * [backdropArt]: Layouts → Art type, the kind a Full screen card's box shows first ([boxShown]).
- * [now]: the clock the cards' save times are told by.
+ * [now]: the clock the cards' save times are told by. [onGrown]: a Full screen card has reached its game's place
+ * ([Screen.Switcher.grown]).
  */
 @Composable
 fun GameSwitcherScreen(
     screen: Screen.Switcher, onButton: (NxButton) -> Unit, now: Long, modifier: Modifier = Modifier, info: () -> List<InfoLine> = { emptyList() },
     headerInfo: () -> List<InfoLine> = { emptyList() }, onSelect: (Int) -> Unit = {}, onOpen: (Int) -> Unit = {},
-    backdropArt: BackdropArt = BackdropArt.BOX3D, dual: Boolean = false,
+    backdropArt: BackdropArt = BackdropArt.BOX3D, dual: Boolean = false, onGrown: () -> Unit = {},
 ) {
     if (screen.list && screen.entries.isNotEmpty()) GameSwitcherListScreen(screen, onButton, onSelect, onOpen, modifier, info, headerInfo, dual)
-    else GameSwitcherFullScreen(screen, onButton, now, modifier, backdropArt)
+    else GameSwitcherFullScreen(screen, onButton, onGrown, now, modifier, backdropArt)
 }
 
 /**

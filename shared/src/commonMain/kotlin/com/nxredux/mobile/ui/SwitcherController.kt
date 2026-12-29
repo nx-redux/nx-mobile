@@ -74,6 +74,7 @@ internal class SwitcherController(
     private var beforeSwitcher: Pair<Screen, ListSelection>? = null
     private var switcherJob: Job? = null   // switcher entries loading
     private var switcherRemoval: Job? = null   // the switcher's last Y Remove write (chained after the one before)
+    private var growing: String? = null   // the game whose launch waits for its card's grow ([onSwitcherGrown])
     private var liveCheck: Job? = null   // the live card's game being looked for ([watchLive])
     private var switcherReturn = false   // a game resumed from the switcher is running: the menu's next foreground reopens it
 
@@ -194,7 +195,7 @@ internal class SwitcherController(
     override fun onRunnerCalled(fromSwitcher: Boolean) {
         switcherReturn = fromSwitcher
         liveCheck?.cancel()
-        (screen.value as? Screen.Switcher)?.takeIf { it.live != null }?.let { screen.value = it.copy(live = null, held = it.live) }
+        (screen.value as? Screen.Switcher)?.let { screen.value = it.copy(live = null, held = it.live ?: it.held, launched = it.grown) }
     }
 
     /**
@@ -202,9 +203,16 @@ internal class SwitcherController(
      * by the caller once its other returns are done); else null. The flag is used up either way.
      */
     fun onForeground(): (() -> Unit)? {
+        endGrow()
         val back = switcherUnderGame && screen.value is Screen.Switcher
         switcherUnderGame = false
         return if (back) ::backUnderGame else null
+    }
+
+    /** The menu is in front again, or its game never covered it: the grown card is back in its row, and a launch still waiting on it is dropped. */
+    fun endGrow() {
+        growing = null
+        (screen.value as? Screen.Switcher)?.takeIf { it.grown }?.let { screen.value = it.copy(grown = false, launched = false) }
     }
 
     /**
@@ -224,18 +232,56 @@ internal class SwitcherController(
     }
 
     /**
-     * A from the switcher: the game opens over the switcher, which stays ([switcherUnderGame]). A launch that never reaches the runner
-     * (the game gone, a transfer running: [launch]'s refusals) closes it, so B and the error land on its page. The live
-     * card never starts fresh, whatever A resumes says: that would replace the game it goes back to.
+     * A on card [index]: a card whose picture is the game's own frame grows to the game's place first ([onSwitcherGrown]
+     * launches it then); any other launches now.
+     */
+    private fun open(s: Screen.Switcher, index: Int) {
+        val entry = s.entries.getOrNull(index) ?: return
+        if (host.launching()) return   // a second A is the same launch, not a refused one that closes the switcher
+        val at = s.copy(index = index)
+        if (grows(at, entry)) {
+            growing = entry.game.path
+            screen.value = at.copy(grown = true)
+        } else {
+            screen.value = at
+            launchFromSwitcher(at, entry)
+        }
+    }
+
+    /** [entry]'s card shows what its game opens on: the running game's frame, or that of the save it resumes. The List has no cards. */
+    private fun grows(s: Screen.Switcher, entry: SwitcherEntry): Boolean =
+        !s.list && (isLive(s, entry) && s.live?.frame != null || entry.resume.canResume && entry.resume.previewPath != null)
+
+    /** The grown card is at its game's place: the launch it waited for, once. */
+    fun onSwitcherGrown() {
+        val path = growing ?: return
+        growing = null
+        val s = (screen.value as? Screen.Switcher)?.takeIf { it.grown } ?: return
+        // The live game may have gone meanwhile, and its frame with it.
+        val entry = s.entries.getOrNull(s.index)?.takeIf { it.game.path == path && grows(s, it) }
+        if (entry == null || host.launching()) endGrow() else launchFromSwitcher(s, entry)
+    }
+
+    /**
+     * The game opens over the switcher, which stays ([switcherUnderGame]). A launch that never reaches the runner (the
+     * game gone, a transfer running: [launch]'s refusals) is [refused]. The live card never starts fresh, whatever A
+     * resumes says: that would replace the game it goes back to.
      */
     private fun launchFromSwitcher(s: Screen.Switcher, entry: SwitcherEntry) {
-        if (host.launching()) return   // a second A is the same launch, not a refused one that closes the switcher
         switcherUnderGame = true
-        val job = host.launch(Listed(entry.system, entry.game), entry.resume.slot, fromSwitcher = true, fresh = !settings.aResumes && !isLive(s, entry)) ?: run { closeSwitcher(); return }
+        switcherReturn = false   // an earlier game's, that never took the menu away: this launch's own is set at the runner's call
+        val job = host.launch(Listed(entry.system, entry.game), entry.resume.slot, fromSwitcher = true, fresh = !settings.aResumes && !isLive(s, entry)) ?: return refused()
         scope.launch {
             job.join()
-            if (switcherUnderGame && !switcherReturn) closeSwitcher()   // refused: [switcherReturn] is set only at the runner's call
+            if (switcherUnderGame && !switcherReturn) refused()   // it never reached the runner
         }
+    }
+
+    /** A grown card shrinks back into its row, the error over it. Otherwise the switcher closes, so B and the error land on its page. */
+    private fun refused() {
+        if ((screen.value as? Screen.Switcher)?.grown != true) return closeSwitcher()
+        switcherUnderGame = false
+        endGrow()
     }
 
     /**
@@ -258,6 +304,7 @@ internal class SwitcherController(
         val (back, backSelection) = beforeSwitcher ?: host.menuWithItsRow()
         beforeSwitcher = null
         switcherUnderGame = false
+        growing = null
         liveCheck?.cancel()
         if (slide) host.navStep(NavMotion.SWITCHER_CLOSE)
         screen.value = back
@@ -276,6 +323,7 @@ internal class SwitcherController(
     }
 
     fun onSwitcherButton(s: Screen.Switcher, button: NxButton, repeat: Boolean = false) {
+        if (s.grown) return   // its game is on the way
         if (s.confirmRemove) {
             when (button) {
                 NxButton.A -> removeFromSwitcher(s)
@@ -292,10 +340,10 @@ internal class SwitcherController(
             NxButton.LEFT -> if (!s.list) screen.value = s.copy(index = at.up(wrap = false).index)
             NxButton.RIGHT -> if (!s.list) screen.value = s.copy(index = at.down(wrap = false).index)
             // The switcher stays up while the game opens over it (no slide back to the menu first) and through the game.
-            NxButton.A -> s.entries.getOrNull(s.index)?.let { launchFromSwitcher(s, it) }
+            NxButton.A -> open(s, s.index)
             NxButton.Y -> if (s.entries.getOrNull(s.index)?.let { !isLive(s, it) } == true) screen.value = s.copy(confirmRemove = true)
             // Opened from a running game: back is that game, whichever card is selected.
-            NxButton.B, NxButton.SELECT -> s.entries.firstOrNull { isLive(s, it) }?.let { launchFromSwitcher(s, it) } ?: closeSwitcher()
+            NxButton.B, NxButton.SELECT -> s.entries.indexOfFirst { isLive(s, it) }.let { live -> if (live >= 0) open(s, live) else closeSwitcher() }
             else -> Unit
         }
     }

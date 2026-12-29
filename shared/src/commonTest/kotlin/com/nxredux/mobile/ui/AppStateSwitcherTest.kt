@@ -251,6 +251,7 @@ class AppStateSwitcherTest : AppStateRig() {
             assertEquals("file:///mk.2.bmp", entry.resume.previewPath)    // its picture stays either way
             assertEquals(if (aResumes) "Resume" else "Start", switcherHints(entry).single { it.button == NxButton.A }.label)
             state.onButton(NxButton.A)
+            if (aResumes) state.onSwitcherGrown()                         // its frame grows first
             val launched = runner.launched.single()
             assertEquals(if (aResumes) 2 else null, launched.resumeSlot)
             assertEquals(!aResumes, launched.fresh)
@@ -789,7 +790,7 @@ class AppStateSwitcherTest : AppStateRig() {
             state.load(); advanceUntilIdle()
             if (fromList) { state.openConsole("NDS"); advanceUntilIdle() }   // the switcher over a game list
             state.onButton(NxButton.SELECT); advanceUntilIdle()
-            state.onButton(NxButton.A); advanceUntilIdle()               // resumes Tetris
+            state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()   // resumes Tetris
             assertEquals(9, runner.launched.single().resumeSlot)
             resumable[("GB" to "Tetris.gb")] = ResumeInfo(9, "file:///Tetris.gb.9.bmp?v=2")   // a newer resume point
             state.onForeground(); advanceUntilIdle()                     // back from the game: the switcher again
@@ -801,6 +802,197 @@ class AppStateSwitcherTest : AppStateRig() {
             val cont = assertIs<MainRow.Continue>(state.screen.value.homeRows[0])
             assertEquals("file:///Tetris.gb.9.bmp?v=2", cont.resume.previewPath, "fromList=$fromList")
         }
+    }
+
+    // --- The card grows before the launch ---
+
+    /** Tetris (a saved frame) and Mario Kart DS (its art) as the switcher's cards. */
+    private fun frameAndArt() = FakeUserData(
+        recents = listOf(Recent(tetris), Recent(mk)),
+        resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9, "file:///p.bmp"), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(2)),
+    )
+
+    private fun TestScope.menuSwitcher(runner: RecordingRunner, data: FakeUserData = frameAndArt(), settings: MemorySettings = MemorySettings(ContentRef("Home"))): AppState {
+        val state = state(settings, data = data, runner = runner)
+        state.load(); advanceUntilIdle()
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        assertIs<Screen.Switcher>(state.screen.value)
+        return state
+    }
+
+    @Test fun a_on_a_frame_card_grows_first_and_launches_when_grown() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A)
+        assertTrue(state.switcher().grown)
+        assertTrue(runner.launched.isEmpty())
+        state.onSwitcherGrown()
+        assertEquals(9, runner.launched.single().resumeSlot)
+        assertTrue(runner.launched.single().fromSwitcher)
+        assertTrue(state.switcher().grown)                               // holds until the game covers the menu
+    }
+
+    @Test fun an_art_card_launches_at_once() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)
+        assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
+        assertFalse(state.switcher().grown)
+    }
+
+    // Started fresh, the game opens on its boot, not on the picture.
+    @Test fun a_frame_card_started_fresh_launches_at_once() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner, settings = MemorySettings(ContentRef("Home")).apply { aResumes = false })
+        state.onButton(NxButton.A)
+        assertTrue(runner.launched.single().fresh)
+        assertFalse(state.switcher().grown)
+    }
+
+    @Test fun the_list_launches_at_once() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner, settings = MemorySettings(ContentRef("Home")).apply { switcherLayout = SwitcherLayout.LIST })
+        state.onButton(NxButton.A)
+        assertEquals(1, runner.launched.size)
+        assertFalse(state.switcher().grown)
+    }
+
+    @Test fun a_grown_card_takes_no_buttons_and_launches_once() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A)
+        val grown = state.switcher()
+        for (b in listOf(NxButton.A, NxButton.B, NxButton.SELECT, NxButton.LEFT, NxButton.RIGHT, NxButton.Y)) state.onButton(b)
+        assertTrue(state.back())
+        assertEquals(grown, state.switcher())
+        assertTrue(runner.launched.isEmpty())
+        state.onSwitcherGrown(); state.onSwitcherGrown()
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        assertEquals(1, runner.launched.size)
+    }
+
+    @Test fun a_grow_ending_after_the_switcher_closed_or_with_none_asked_launches_nothing() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onSwitcherGrown()                                          // nothing grew
+        assertTrue(runner.launched.isEmpty())
+        state.onButton(NxButton.A)
+        state.goHome(); advanceUntilIdle()
+        state.onSwitcherGrown()
+        assertIs<Screen.Systems>(state.screen.value)
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        state.onSwitcherGrown()                                          // a new switcher: not grown
+        assertTrue(runner.launched.isEmpty())
+    }
+
+    // The player left in the middle of it (Home): the launch goes with the grow.
+    @Test fun a_grow_cut_short_by_leaving_the_app_is_dropped() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A)
+        state.onBackground(); state.onForeground(); advanceUntilIdle()
+        assertFalse(state.switcher().grown)
+        state.onSwitcherGrown()
+        assertTrue(runner.launched.isEmpty())
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        assertEquals(1, runner.launched.size)
+    }
+
+    @Test fun a_refused_launch_lets_the_card_shrink_back() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings, gbHome("Gone.gb", "Tetris.gb"))))
+        val data = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/Gone.gb")), resumable = mapOf(("GB" to "Gone.gb") to ResumeInfo(9, "file:///p.bmp")))
+        val runner = RecordingRunner()
+        val state = state(settings, gbHome("Tetris.gb"), runner = runner, data = data, store = store)
+        state.load(); advanceUntilIdle()
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        assertEquals(goneError, state.error.value)
+        assertFalse(state.switcher().grown)
+        assertFalse(state.switcher().launched)                           // so the card is seen to shrink
+        assertTrue(runner.launched.isEmpty())
+        state.dismissError()
+        state.onButton(NxButton.B); advanceUntilIdle()                   // and its buttons are back
+        assertIs<Screen.Systems>(state.screen.value)
+        state.onForeground(); advanceUntilIdle()                         // the refused launch armed no return
+        assertIs<Screen.Systems>(state.screen.value)
+    }
+
+    @Test fun back_from_the_game_the_row_is_there_again() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        assertTrue(state.switcher().launched)
+        state.onBackground(); state.onForeground()
+        assertFalse(state.switcher().grown || state.switcher().launched)
+        advanceUntilIdle()
+        assertFalse(state.switcher().grown)
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        assertEquals(2, runner.launched.size)
+    }
+
+    // The game's screen went before it had covered the menu, which never left the foreground.
+    @Test fun a_game_that_never_covered_the_menu_gives_the_row_back() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        state.onGameNotShown()
+        assertFalse(state.switcher().grown || state.switcher().launched)
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        assertEquals(2, runner.launched.size)
+    }
+
+    // A game that never covered the menu leaves its return armed: the next launch's refusal must still be seen.
+    @Test fun a_launch_refused_after_a_game_that_never_showed_shrinks_back_too() = runTest {
+        val settings = MemorySettings(ContentRef("Home"))
+        val store = MemoryLibraryIndexStore(LibraryIndexCodec.encode(scannedIndex(settings, gbHome("Gone.gb", "Tetris.gb"))))
+        val frame = ResumeInfo(9, "file:///p.bmp")
+        val data = FakeUserData(recents = listOf(Recent(tetris), Recent("/Roms/Game Boy (GB)/Gone.gb")), resumable = mapOf(("GB" to "Tetris.gb") to frame, ("GB" to "Gone.gb") to frame))
+        val runner = RecordingRunner()
+        val state = state(settings, gbHome("Tetris.gb"), runner = runner, data = data, store = store)
+        state.load(); advanceUntilIdle()
+        state.onButton(NxButton.SELECT); advanceUntilIdle()
+        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        assertEquals(1, runner.launched.size)
+        state.onGameNotShown()
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        assertEquals(goneError, state.error.value)
+        assertFalse(state.switcher().grown)
+    }
+
+    @Test fun back_and_a_grow_the_live_card_whichever_is_selected() = runTest {
+        for (alive in listOf(true, false)) for (press in listOf<(AppState) -> Unit>({ it.back() }, { it.onButton(NxButton.SELECT) }, { it.onButton(NxButton.LEFT); it.onButton(NxButton.A) })) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val state = overSettings(handOver, runner)
+            handOver.requests.value = SwitcherRequest(1, mk, FakeFrame, alive = alive)
+            state.onButton(NxButton.RIGHT)
+            press(state)
+            assertEquals(0, state.switcher().index)
+            assertTrue(state.switcher().grown)
+            assertEquals(mk, state.switcher().live?.gamePath)
+            assertTrue(runner.launched.isEmpty())
+            state.onSwitcherGrown()
+            assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
+            assertEquals(2, runner.launched.single().resumeSlot)
+            assertEquals(mk, state.switcher().held?.gamePath)
+            assertTrue(state.switcher().grown)
+        }
+    }
+
+    // Another game's request while the grown card still holds: that game's card, at rest.
+    @Test fun a_games_request_takes_a_grown_switcher_back_to_its_row() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val state = overSettings(handOver, runner, frameAndArt())
+        handOver.requests.value = SwitcherRequest(1, mk, FakeFrame, alive = true)
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.A); state.onSwitcherGrown()
+        assertEquals("Tetris.gb", runner.launched.single().fileName)
+        handOver.requests.value = SwitcherRequest(2, tetris, FakeFrame, alive = true)
+        assertEquals(tetris, state.switcher().live?.gamePath)
+        assertFalse(state.switcher().grown || state.switcher().launched)
+        state.onSwitcherGrown()
+        assertEquals(1, runner.launched.size)
     }
 
     // --- Opened from a running game ---
@@ -879,7 +1071,7 @@ class AppStateSwitcherTest : AppStateRig() {
         handOver.alive = false
         advanceTimeBy(1_001)
         assertEquals(ResumeInfo(9, "file:///p.bmp"), state.switcher().entries.single().resume)
-        state.onButton(NxButton.A)
+        state.onButton(NxButton.A); state.onSwitcherGrown()
         assertEquals(9, runner.launched.single().resumeSlot)
     }
 

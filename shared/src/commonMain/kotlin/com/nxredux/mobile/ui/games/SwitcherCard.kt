@@ -82,21 +82,31 @@ fun switcherGrowRect(area: PxRect, windowW: Int, windowH: Int, place: PicturePla
 }
 
 /**
+ * A card at [box] in its area, [share] of the way to where its game's picture will be ([switcherGrowRect]). [inWindow]:
+ * the same area in window px, which [place] is written in.
+ */
+fun switcherGrownBox(box: PxRect, inWindow: PxRect, windowW: Int, windowH: Int, place: PicturePlace?, aspect: Float, share: Float): PxRect {
+    if (share <= 0f) return box
+    val to = switcherGrowRect(inWindow, windowW, windowH, place, aspect)
+    fun mix(from: Float, to: Float) = from + (to - from) * share
+    return PxRect(mix(box.x, to.x - inWindow.x), mix(box.y, to.y - inWindow.y), mix(box.width, to.width), mix(box.height, to.height))
+}
+
+/**
  * [painter] filling [card] (px in [modifier]'s box, read as it draws), cut to its shape ([switcherCropRect]), corners
- * rounded by [radius]. Drawn at the exact fractions of a pixel, not laid out: layout rounds to whole ones, and the game's
+ * rounded by [radius] (read as it draws too). Drawn at the exact fractions of a pixel, not laid out: layout rounds to whole ones, and the game's
  * shrinking copy does not.
  */
 @Composable
-internal fun SwitcherCardPicture(painter: Painter, card: () -> PxRect, radius: Dp, modifier: Modifier) {
+internal fun SwitcherCardPicture(painter: Painter, card: () -> PxRect, radius: () -> Dp, modifier: Modifier) {
     Spacer(modifier.drawWithCache {
         val shape = Path()
-        val corner = CornerRadius(radius.toPx())
         onDrawBehind {
             val at = card()
             // An area too small for a card has none.
             if (at.width < 1f || at.height < 1f) return@onDrawBehind
             shape.reset()
-            shape.addRoundRect(RoundRect(at.x, at.y, at.x + at.width, at.y + at.height, corner))
+            shape.addRoundRect(RoundRect(at.x, at.y, at.x + at.width, at.y + at.height, CornerRadius(radius().toPx())))
             // A plain colour has no size of its own.
             val own = painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f && it.height > 0f } ?: Size(at.width, at.height)
             val whole = switcherCropRect(at, own.width, own.height)

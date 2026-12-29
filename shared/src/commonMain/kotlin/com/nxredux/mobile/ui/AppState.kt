@@ -2889,6 +2889,12 @@ class AppState(
 
     fun openSwitcher() = switcher.openSwitcher()
 
+    /** The switcher's card has grown to its game's place ([Screen.Switcher.grown]): its launch goes on. */
+    fun onSwitcherGrown() = switcher.onSwitcherGrown()
+
+    /** A launched game's screen went without covering the menu: no [onForeground] tells of its end. */
+    fun onGameNotShown() = switcher.endGrow()
+
     /** A tap on the switcher List's row [index]. */
     fun selectSwitcherRow(index: Int) = switcher.selectSwitcherRow(index)
 

@@ -222,6 +222,9 @@ The rules are in three layers, each adding to the one above:
     game's state (Playing now, Saved 11 min ago) at the start side's margin, the hints at the end, 24 at least between
     them ([SWITCHER_STATE_GAP]); no stats. A state that does not fit whole is left out ([switcherStateFits]). The row is
     as tall with no state, with Button hints hidden and on touch only. It has no fade and no ground of its own.
+  - A on a card showing the game's own frame grows it (180, [NxMotion.settle]) to where that game's picture will be,
+    uncut and with square corners at the end, all else fading out; the game then opens as a cut. The same way back to
+    the running game. A card showing art opens its game at once.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content

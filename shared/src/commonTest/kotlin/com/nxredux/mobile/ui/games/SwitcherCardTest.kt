@@ -78,6 +78,25 @@ class SwitcherCardTest {
     }
 
     @Test
+    fun a_growing_card_goes_evenly_from_its_box_to_the_place_in_its_own_area() {
+        val inWindow = PxRect(40f, 30f, 1000f, 500f) // the area, moved in its window
+        val card = PxRect(260f, 38f, 480f, 360f)
+        val place = PicturePlace(1200, 600, 140f, 30f, 800f, 500f)
+        fun grown(share: Float) = switcherGrownBox(card, inWindow, 1200, 600, place, 1.6f, share)
+        assertEquals(card, grown(0f))
+        assertRect(100f, 0f, 800f, 500f, grown(1f))
+        assertRect(180f, 19f, 640f, 430f, grown(0.5f))
+        // Its own shape at the end, so nothing of the picture is cut any more.
+        assertRect(100f, 0f, 800f, 500f, switcherCropRect(grown(1f), 640f, 400f))
+    }
+
+    @Test
+    fun a_growing_card_with_no_place_ends_fitted_in_its_area() {
+        val card = PxRect(260f, 38f, 480f, 360f)
+        assertRect(166.67f, 0f, 666.67f, 500f, switcherGrownBox(card, PxRect(40f, 30f, 1000f, 500f), 1200, 600, null, 4f / 3f, 1f))
+    }
+
+    @Test
     fun card_state() {
         val now = 10_000_000_000L
         assertEquals("Playing now", switcherCardState(live = true, savedAt = null, now))

@@ -1,5 +1,7 @@
 package com.nxredux.mobile.ui
 
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.ImageBitmap
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
@@ -42,6 +44,17 @@ internal class FakeHandOver : SwitcherHandOver {
     override fun taken(id: Long) { taken += id }
     override fun gameAlive(gamePath: String) = ++checks < 100 && alive
     override fun menuArea(area: PxRect, windowW: Int, windowH: Int) = Unit
+}
+
+/** A game's frame, never drawn. */
+internal object FakeFrame : ImageBitmap {
+    override val width = 4
+    override val height = 3
+    override val colorSpace = ColorSpaces.Srgb
+    override val hasAlpha = false
+    override val config = ImageBitmapConfig.Argb8888
+    override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+    override fun prepareToDraw() = Unit
 }
 
 /** Counts the folder pickers opened and keeps the grants forgotten. */
