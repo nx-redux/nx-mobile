@@ -90,7 +90,7 @@ internal class LaunchController(
 
     private val _waiting = MutableStateFlow(false)
 
-    /** A launch has been on its way past [LAUNCH_WAIT_MS] (the previous game still ending, slow storage): the loading overlay shows till it ends. */
+    /** A launch has been on its way past [launchWaitMs] (the previous game still ending, slow storage): the loading overlay shows till it ends. */
     val waiting: StateFlow<Boolean> = _waiting.asStateFlow()
 
     private fun listed(game: GameEntry): Listed? = (screen.value as? Screen.Games)?.entries?.firstOrNull { it.game == game }
@@ -226,7 +226,7 @@ internal class LaunchController(
         }
         launchJob = job
         // Made before the completion handler is set: a job already over cancels it there.
-        val wait = if (launchShowsWait(fromShortcut, netplay != null)) scope.launch { delay(LAUNCH_WAIT_MS); _waiting.value = true } else null
+        val wait = if (launchShowsWait(fromShortcut, netplay != null)) scope.launch { delay(launchWaitMs(fromSwitcher)); _waiting.value = true } else null
         job.invokeOnCompletion {
             if (launchJob === job) launchJob = null
             wait?.cancel()
@@ -371,8 +371,11 @@ internal class LaunchController(
 /** A Minimal folder open clears this long after its list opened ([MINIMAL_LEAVE_MS]). */
 private const val MINIMAL_CLEAR_MS = 1_000L
 
-/** A launch still on its way after this long says so ([LaunchController.waiting]); a quicker one shows nothing. */
+/** A launch still on its way after this long says so ([LaunchController.waiting]); a quicker one shows nothing. Not from the Game Switcher. */
 private const val LAUNCH_WAIT_MS = 300L
+
+/** The same from the Game Switcher: the card's picture stands for the wait until then. */
+private const val LAUNCH_WAIT_SWITCHER_MS = 3_000L
 
 /** The loading overlay's line for a launch on its way. */
 internal const val LAUNCH_WAIT_TEXT = "Starting…"
@@ -382,6 +385,9 @@ internal const val LAUNCH_WAIT_TEXT = "Starting…"
  * cover ([LaunchCover]) or the Netplay sheet's starting page.
  */
 internal fun launchShowsWait(fromShortcut: Boolean, netplay: Boolean): Boolean = !fromShortcut && !netplay
+
+/** How long a launch is on its way before it says so. */
+internal fun launchWaitMs(fromSwitcher: Boolean): Long = if (fromSwitcher) LAUNCH_WAIT_SWITCHER_MS else LAUNCH_WAIT_MS
 
 /** The launch error for a game whose file [fileName] is not where the library has it. */
 internal fun goneText(fileName: String): String = "Could not find $fileName. If it was moved or deleted, use Rescan in Settings → Library."

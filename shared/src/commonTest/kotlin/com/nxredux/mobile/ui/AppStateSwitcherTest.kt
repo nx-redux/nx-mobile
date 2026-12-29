@@ -913,6 +913,23 @@ class AppStateSwitcherTest : AppStateRig() {
         assertEquals(2, runner.launched.size)
     }
 
+    // The card's picture is on screen, so only a start that drags says so.
+    @Test fun a_switcher_launch_says_it_waits_only_after_three_seconds() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        val gate = CompletableDeferred<Unit>().also { runner.gate = it }
+        state.onButton(NxButton.A); state.onSwitcherGrown(); runCurrent()
+        assertEquals(1, runner.launched.size)
+        advanceTimeBy(300); runCurrent()
+        assertFalse(state.launchWaiting.value)
+        advanceTimeBy(2_699); runCurrent()
+        assertFalse(state.launchWaiting.value)
+        advanceTimeBy(1); runCurrent()
+        assertTrue(state.launchWaiting.value)
+        gate.complete(Unit); runCurrent()
+        assertFalse(state.launchWaiting.value)
+    }
+
     // It opened on another display, or Android dropped it: neither a stop nor a resume of the menu tells.
     @Test fun a_grown_card_whose_game_never_covers_the_menu_lets_go() = runTest {
         val runner = RecordingRunner()
