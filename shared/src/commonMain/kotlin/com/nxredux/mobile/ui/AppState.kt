@@ -939,6 +939,7 @@ class AppState(
      * left to a debounce a kill would lose.
      */
     fun onBackground() {
+        switcher.onBackground()
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
         if ((_screen.value as? Screen.Settings)?.section in BIND_PAGES) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }

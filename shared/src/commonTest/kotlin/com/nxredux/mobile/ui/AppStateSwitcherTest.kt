@@ -26,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -940,6 +941,49 @@ class AppStateSwitcherTest : AppStateRig() {
         assertFalse(state.switcher().grown || state.switcher().launched)
         state.onButton(NxButton.A); state.onSwitcherGrown()
         assertEquals(2, runner.launched.size)
+    }
+
+    // It opened on another display, or Android dropped it: neither a stop nor a resume of the menu tells.
+    @Test fun a_grown_card_whose_game_never_covers_the_menu_lets_go() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        runner.gate = CompletableDeferred()                              // the game before it takes its time to end
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        advanceTimeBy(60_000)
+        assertTrue(state.switcher().grown)                               // still on its way
+        runner.gate!!.complete(Unit); runCurrent()
+        advanceTimeBy(GAME_STALL_MS - 1)
+        assertTrue(state.switcher().grown)
+        advanceTimeBy(2)
+        assertFalse(state.switcher().grown || state.switcher().launched)
+        state.onButton(NxButton.B); advanceUntilIdle()
+        assertIs<Screen.Systems>(state.screen.value)
+    }
+
+    @Test fun a_grown_card_behind_its_game_stays_as_it_is() = runTest {
+        val runner = RecordingRunner()
+        for (stopsFirst in listOf(true, false)) {                        // the game brought back may cover the menu before its launch ends
+            val state = menuSwitcher(runner)
+            val gate = CompletableDeferred<Unit>().also { runner.gate = it }
+            state.onButton(NxButton.A); state.onSwitcherGrown()
+            if (stopsFirst) { state.onBackground(); gate.complete(Unit) } else { gate.complete(Unit); runCurrent(); state.onBackground() }
+            advanceTimeBy(2 * GAME_STALL_MS)
+            assertTrue(state.switcher().grown, "stopsFirst=$stopsFirst")
+        }
+    }
+
+    // The wait is its own launch's: one begun since is not cut short by it.
+    @Test fun a_later_launch_has_its_whole_wait() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner)
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        advanceTimeBy(GAME_STALL_MS - 1_000)
+        state.onGameNotShown()
+        state.onButton(NxButton.A); state.onSwitcherGrown()
+        advanceTimeBy(2_000)
+        assertTrue(state.switcher().grown)
+        advanceTimeBy(GAME_STALL_MS)
+        assertFalse(state.switcher().grown)
     }
 
     // A game that never covered the menu leaves its return armed: the next launch's refusal must still be seen.

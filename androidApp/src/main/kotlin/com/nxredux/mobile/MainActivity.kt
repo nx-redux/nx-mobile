@@ -140,6 +140,7 @@ import com.nxredux.mobile.ui.App
 import com.nxredux.mobile.ui.AppDeps
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.FilePickMode
+import com.nxredux.mobile.ui.GAME_STALL_MS
 import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
 import com.nxredux.mobile.ui.LaunchCover
 import com.nxredux.mobile.ui.LaunchCoverLayer
@@ -626,7 +627,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             state.launchCover.collectLatest { cover ->
                 if (cover?.launched != true) return@collectLatest
                 val then = stops
-                delay(COVER_STALL_MS)
+                delay(GAME_STALL_MS)
                 if (stops == then) state.endLaunchCover()
             }
         }
@@ -1149,8 +1150,6 @@ class MainActivity : ComponentActivity(), FolderPicker {
         private const val KIDS_TICK_MS = 5_000L
         /** A session touched this recently may belong to a game still starting up (its live record not written yet): left open. */
         private const val DEAD_SESSION_GRACE_MS = 10_000L
-        /** A game takes the screen within a second or two; past this the menu was never covered and shows again. */
-        private const val COVER_STALL_MS = 10_000L
         // Process-lifetime, unlike [scope]: a game reports its start from GameActivity, maybe after this activity was
         // destroyed ("Don't keep activities", OEM reaping during a long unpack), and its recent must still be written.
         private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

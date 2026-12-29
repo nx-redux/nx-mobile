@@ -53,6 +53,9 @@ internal interface LaunchSwitcher {
     fun onRunnerCalled(fromSwitcher: Boolean)
 }
 
+/** A game takes the screen within a second or two of its launch; past this it never covered the menu, which shows again. */
+const val GAME_STALL_MS = 10_000L
+
 /** How often a live card's game is looked for: it may be ended behind the menu at any time. */
 private const val LIVE_CHECK_MS = 1_000L
 
@@ -75,6 +78,8 @@ internal class SwitcherController(
     private var switcherJob: Job? = null   // switcher entries loading
     private var switcherRemoval: Job? = null   // the switcher's last Y Remove write (chained after the one before)
     private var growing: String? = null   // the game whose launch waits for its card's grow ([onSwitcherGrown])
+    private var covered = false   // the menu left the screen since the switcher's last launch
+    private var stall: Job? = null   // the wait for that ([letGoUncovered])
     private var liveCheck: Job? = null   // the live card's game being looked for ([watchLive])
     private var switcherReturn = false   // a game resumed from the switcher is running: the menu's next foreground reopens it
 
@@ -134,6 +139,7 @@ internal class SwitcherController(
             if (host.kidsLocked()) return@launch   // locked during the read
             val live = first?.let { SwitcherLive(it.game.path, request.frame, reload = !request.alive, place = request.place) }
             if (screen.value !is Screen.Switcher) beforeSwitcher = screen.value to selection.value
+            stall?.cancel()   // the last launch's card is gone
             screen.value = Screen.Switcher(
                 listOfNotNull(first) + entries.filter { it.game.path != first?.game?.path }, 0,
                 list = settings.switcherLayout == SwitcherLayout.LIST, live = live,
@@ -212,6 +218,7 @@ internal class SwitcherController(
     /** The menu is in front again, or its game never covered it: the grown card is back in its row, and a launch still waiting on it is dropped. */
     fun endGrow() {
         growing = null
+        stall?.cancel()
         (screen.value as? Screen.Switcher)?.takeIf { it.grown }?.let { screen.value = it.copy(grown = false, launched = false) }
     }
 
@@ -269,13 +276,32 @@ internal class SwitcherController(
      */
     private fun launchFromSwitcher(s: Screen.Switcher, entry: SwitcherEntry) {
         switcherUnderGame = true
+        covered = false
+        stall?.cancel()
         switcherReturn = false   // an earlier game's, that never took the menu away: this launch's own is set at the runner's call
         val job = host.launch(Listed(entry.system, entry.game), entry.resume.slot, fromSwitcher = true, fresh = !settings.aResumes && !isLive(s, entry)) ?: return refused()
         scope.launch {
             job.join()
             if (switcherUnderGame && !switcherReturn) refused()   // it never reached the runner
+            else letGoUncovered()
         }
     }
+
+    /**
+     * The launch is over: a card still grown [GAME_STALL_MS] later with the menu never covered is let go. Its game opened
+     * on another display, or never came forward, and nothing else would tell. From the launch's end, as the game before
+     * it may take a minute to end.
+     */
+    private fun letGoUncovered() {
+        if (covered || (screen.value as? Screen.Switcher)?.launched != true) return
+        stall = scope.launch {
+            delay(GAME_STALL_MS)
+            if (!covered) endGrow()
+        }
+    }
+
+    /** The menu left the screen: under its game, if one was launched. */
+    fun onBackground() { covered = true }
 
     /** A grown card shrinks back into its row, the error over it. Otherwise the switcher closes, so B and the error land on its page. */
     private fun refused() {
@@ -305,6 +331,7 @@ internal class SwitcherController(
         beforeSwitcher = null
         switcherUnderGame = false
         growing = null
+        stall?.cancel()
         liveCheck?.cancel()
         if (slide) host.navStep(NavMotion.SWITCHER_CLOSE)
         screen.value = back
