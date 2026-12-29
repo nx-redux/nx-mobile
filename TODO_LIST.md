@@ -186,6 +186,17 @@ Later:
 
 - [ ] The handheld (nx-redux) gets the same card look and "back to game".
 - [ ] `androidApp/src/main/baseline-prof.txt` still names removed classes: record it again.
+- [ ] A second display, A resumes off: a running game brought back on the other display never covers the menu, so its
+      card reads "Saved" after 10 seconds, and A on it then ends the game and starts it from the beginning. A card whose
+      game is still alive must never start fresh.
+- [ ] A Wii U local online game is not counted as a netplay session: MENU + SELECT pauses it (or closes it, not as the
+      home app) for the other player. Refuse the combo there, as in netplay.
+- [ ] As the home app, a switch to another game still closes the old one when its save could not be written, as
+      picking another game from a list does. Keep it open and say so, as the exit does when not the home app.
+- [ ] After a game that never covered the menu: A on another card in the same 10 seconds can be dropped as the wait
+      ends (a second press works), and a card removed with Y just before can come back until its write lands.
+- [ ] `SwitcherExit`'s steps (the held finish, giving up, a second press) have no host test: move its flags into a
+      small state holder, as `SwitcherHold`, and test them.
 
 ## A card mounted while the menu is up (#451, #453, fix/first-seen-after-card-away): checks owed
 
