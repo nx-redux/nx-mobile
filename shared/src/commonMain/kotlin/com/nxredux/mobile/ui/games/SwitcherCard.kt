@@ -20,6 +20,7 @@ import com.nxredux.mobile.runner.PicturePlace
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** The Game Switcher's card's width, as a share of the area's: the rest is for the cards beside it to show in. */
 const val SWITCHER_CARD_WIDTH = 0.6f
@@ -39,7 +40,7 @@ const val SWITCHER_CARD_TOP_DP = 12f
 /** The card's corners, as a Carousel card's. */
 const val SWITCHER_CARD_CORNER_DP = NX_CARD_CORNER
 
-/** Room under the card for the name row and the info / hints row. */
+/** Room under the card for the name row and the state / hints row. */
 const val SWITCHER_CARD_ROWS_DP = 76f
 
 /** Between two cards in the row. */
@@ -161,8 +162,12 @@ internal class SwitcherRow(private val area: PxRect, private val count: Int, den
         x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
     }
 
-    /** The cards in view and one more each way, so a card's picture is there before the card is. */
+    /**
+     * The cards in view and one more each way, so a card's picture is there before the card is; where there is no room
+     * for a card, the one in focus alone.
+     */
     fun near(at: Float): IntRange {
+        if (slot.width < 1f) return at.roundToInt().coerceIn(0, count - 1).let { it..it }
         val first = (0 until count).firstOrNull { right(it, at) > 0f } ?: (count - 1)
         val last = (0 until count).lastOrNull { box(it, at).x < area.width } ?: 0
         return (first - 1).coerceAtLeast(0)..(last + 1).coerceAtMost(count - 1)

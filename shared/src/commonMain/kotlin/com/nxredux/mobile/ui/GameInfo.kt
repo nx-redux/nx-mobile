@@ -134,7 +134,7 @@ internal fun consoleDownloadPlay(row: MainRow.System): String? = when {
 /** A selection's place in the list it is in ("3 / 15"); none for an empty list. */
 internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null else "${index + 1} / $count"
 
-/** The Game Switcher's line under the title: the game's system, then its place among the recents ("Super Nintendo ES   2 / 6"). */
+/** The Game Switcher's text after the game's name: its system, then its place among the recents ("Super Nintendo ES   2 / 6"). */
 internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String =
     placeLabel(index, count)?.let { "$systemName   $it" } ?: systemName
 

@@ -241,7 +241,7 @@ val LocalNxHintBarKeepHeight = staticCompositionLocalOf { false }
 
 /**
  * Whether hint bars below put their hints at their end ([hintBarStartX]): only where something else holds the row's
- * start (the Game Switcher's info, setup's buttons). Every other bar starts at its start edge.
+ * start (the Game Switcher's state, setup's buttons). Every other bar starts at its start edge.
  */
 val LocalNxHintBarAlignEnd = staticCompositionLocalOf { false }
 
@@ -260,8 +260,8 @@ internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean):
  */
 internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
 
-/** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), the menus' top band's edge ([com.nxredux.mobile.ui.games.nxTopBandFade]). */
-val NX_SWITCHER_BAR_ALPHA: Float = NxDefaults.colors.scrimSwitcher.alpha
+/** The menus' top band's share of the ground at its edge ([NxColors.scrimTopBand]'s alpha, [com.nxredux.mobile.ui.games.nxTopBandFade]). */
+val NX_TOP_BAND_ALPHA: Float = NxDefaults.colors.scrimTopBand.alpha
 
 /** The hint bar's room above and below its row ([NxHintBar]); a page's top line keeps the same off the screen's top edge. */
 val NX_HINT_BAR_PAD = 6.dp

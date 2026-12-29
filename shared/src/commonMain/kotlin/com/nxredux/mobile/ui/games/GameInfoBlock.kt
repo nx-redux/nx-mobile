@@ -46,7 +46,7 @@ import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.ToolKind
 import com.nxredux.mobile.ui.components.LocalNxHintBarAlignEnd
 import com.nxredux.mobile.ui.components.NX_HINT_BAR_PAD
-import com.nxredux.mobile.ui.components.NX_SWITCHER_BAR_ALPHA
+import com.nxredux.mobile.ui.components.NX_TOP_BAND_ALPHA
 import com.nxredux.mobile.ui.components.NxTagKind
 import com.nxredux.mobile.ui.components.NxTagPill
 import com.nxredux.mobile.ui.components.nxPageInset
@@ -357,10 +357,10 @@ private const val EASE_TAIL = 3f
 internal val NX_TOP_BAND_REACH: Dp = 48.dp
 
 /**
- * A top band's ground (the main menu's tab row): [ground] at [NX_SWITCHER_BAR_ALPHA] at the top
+ * A top band's ground (the main menu's tab row): [ground] at [NX_TOP_BAND_ALPHA] at the top
  * edge, eased ([nxEasedFade], power 3.5, dark across two lines) to clear at the bottom.
  */
-internal fun Modifier.nxTopBandFade(ground: Color): Modifier = nxEasedFade(ground, NX_SWITCHER_BAR_ALPHA, fromTop = true, power = TOP_BAND_POWER)
+internal fun Modifier.nxTopBandFade(ground: Color): Modifier = nxEasedFade(ground, NX_TOP_BAND_ALPHA, fromTop = true, power = TOP_BAND_POWER)
 
 internal const val TOP_BAND_POWER = 3.5f
 

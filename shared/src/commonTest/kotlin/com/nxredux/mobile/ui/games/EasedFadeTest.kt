@@ -1,13 +1,13 @@
 package com.nxredux.mobile.ui.games
 
 import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
-import com.nxredux.mobile.ui.components.NX_SWITCHER_BAR_ALPHA
+import com.nxredux.mobile.ui.components.NX_TOP_BAND_ALPHA
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class EasedFadeTest {
-    private val edge = NX_SWITCHER_BAR_ALPHA
+    private val edge = NX_TOP_BAND_ALPHA
 
     @Test fun runsFromTheEdgeToNothing() {
         assertEquals(edge, easedFadeAlpha(edge, 0f, 2f))

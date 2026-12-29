@@ -92,10 +92,10 @@ data class NxColors(
      */
     val scrimHints: Color = Color(0xCC000000)
     /**
-     * A bar over a picture that can be light, darker than [scrimHints]. Its alpha is [NX_SWITCHER_BAR_ALPHA], where the
-     * tab row's top band fades from.
+     * The menus' top band over a picture that can be light, darker than [scrimHints]: its alpha ([NX_TOP_BAND_ALPHA]) is
+     * where the band fades from.
      */
-    val scrimSwitcher: Color = Color(0xE6000000)
+    val scrimTopBand: Color = Color(0xE6000000)
     /** The in-game menu's wash over the paused frame behind its pages (InGameMenu): the game shows only faintly. */
     val scrimMenuWash: Color = Color(0xF5000000)
     /** The paused picture's display while the menu is in the dual-screen panel (PausedPictureCover): the game still seen. */

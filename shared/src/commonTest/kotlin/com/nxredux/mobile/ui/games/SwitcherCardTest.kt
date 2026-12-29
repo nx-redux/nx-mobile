@@ -196,6 +196,16 @@ class SwitcherCardTest {
     }
 
     @Test
+    fun with_no_room_for_a_card_only_the_one_in_focus_is_kept() {
+        val r = SwitcherRow(PxRect(0f, 0f, 1000f, 80f), 9, density = 1f)
+        assertTrue(r.slot.width < 1f)
+        assertEquals(4..4, r.near(4f))
+        assertEquals(5..5, r.near(4.6f))
+        assertEquals(0..0, r.near(-0.7f))
+        assertEquals(8..8, r.near(8.7f))
+    }
+
+    @Test
     fun an_edge_fades_only_with_a_card_beyond_it_and_never_into_the_focused_card() {
         val r = row(3)
         assertTrue(r.startRoom(at = 0f, inset = 12f) <= 12f)

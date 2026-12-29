@@ -804,6 +804,21 @@ class AppStateSwitcherTest : AppStateRig() {
         assertFalse(state.switcher().grown)
     }
 
+    @Test fun back_does_not_close_the_switcher_under_a_game_on_its_way() = runTest {
+        val runner = RecordingRunner()
+        for (press in listOf<(AppState) -> Unit>({ it.back() }, { it.onButton(NxButton.B) }, { it.onButton(NxButton.SELECT) })) {
+            val state = menuSwitcher(runner)
+            val gate = CompletableDeferred<Unit>().also { runner.gate = it }
+            state.onButton(NxButton.RIGHT); state.onButton(NxButton.A)   // an art card: nothing grows
+            press(state)
+            assertEquals(1, state.switcher().index)
+            gate.complete(Unit); runCurrent()
+            state.onBackground(); state.onForeground(); advanceUntilIdle()
+            press(state)                                                 // back from the game it closes as ever
+            assertIs<Screen.Systems>(state.screen.value)
+        }
+    }
+
     // Started fresh, the game opens on its boot, not on the picture.
     @Test fun a_frame_card_started_fresh_launches_at_once() = runTest {
         val runner = RecordingRunner()
@@ -891,7 +906,7 @@ class AppStateSwitcherTest : AppStateRig() {
     @Test fun a_game_that_never_covered_the_menu_gives_the_row_back() = runTest {
         val runner = RecordingRunner()
         val state = menuSwitcher(runner)
-        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        state.onButton(NxButton.A); state.onSwitcherGrown(); runCurrent()
         state.onGameNotShown()
         assertFalse(state.switcher().grown || state.switcher().launched)
         state.onButton(NxButton.A); state.onSwitcherGrown()
