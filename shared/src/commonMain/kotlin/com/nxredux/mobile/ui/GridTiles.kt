@@ -105,10 +105,10 @@ internal fun abstractArtFor(e: Listed): String =
 internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.resume.previewPath
 
 /**
- * Home's Continue card pictures, in fallback order (the next shows when one fails to load): the [resumeFrame] (its hidden save state's frame, else the resume slot's: [continueFrame]), the
- * screenshot, and last the game's abstract picture ([abstractArtFor]); empty only for a game with none, which the card
- * draws as a title card. Wide art in the screenshot's place ([shotArt]) is left out when [portrait], as on every
- * portrait background ([backgroundArt]).
+ * Home's Continue card pictures, in fallback order (the next shows when one fails to load): the [resumeFrame] (its hidden
+ * save state's frame, else the resume slot's: [continueFrame]), the screenshot, and last the game's abstract picture
+ * ([abstractArtFor]); empty only for a game with none, which the card draws as a title card. Wide art in the
+ * screenshot's place ([shotArt]) is left out when [portrait], as on every portrait background ([backgroundArt]).
  */
 internal fun continuePictures(resumeFrame: String?, e: Listed, portrait: Boolean = false): List<String> =
     listOfNotNull(resumeFrame, gameShotBackground(e, portrait), abstractArtFor(e)).distinct()
