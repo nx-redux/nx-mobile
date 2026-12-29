@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Looper
 import android.widget.FrameLayout
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nxredux.mobile.R
 import com.nxredux.mobile.launcher.bringHomeTaskToFront
@@ -64,7 +65,8 @@ internal class SwitcherExit(
     private val shrink by lazy { SwitcherShrink(activity, root) }
     private val ownTask get() = activity.intent.getBooleanExtra(GameActivity.EXTRA_OWN_TASK, false)
 
-    private var opening = false      // from the press until the game is off the screen, or plays on
+    private val hold = SwitcherHold()
+    private val opening get() = hold.opening
     private var leaving = false      // [opening] in the shared task: the quit under way is this exit's
     private var shrunk = false       // the copy is on its card (or there is none)
     private var answered = false     // the menu's call is over, with an answer or not
@@ -73,13 +75,13 @@ internal class SwitcherExit(
     private var finish: (() -> Unit)? = null   // the quit's finish, kept until the two are in ([holdFinish])
     private var steps: Job? = null    // the call to the menu, then the wait to be hidden
     private var uncover: Job? = null
+    private var saveFailed = false   // to be said once the game plays on
     private var savingWait: Job? = null
     private var dropSaving: (() -> Unit)? = null   // the saving notice is up
     private var turns = 0   // a capture or a save that ends after a stop belongs to no later press
 
     /** The core is held for the switcher: also behind the menu, until the game is back on screen. */
-    var holding = false
-        private set
+    val holding: Boolean get() = hold.holding
 
     /** The finish now is a cut: the menu under this screen has the switcher up, its card where the copy is. */
     val cutsToMenu: Boolean get() = leaving && menuUp
@@ -101,8 +103,8 @@ internal class SwitcherExit(
             return
         }
         val turn = ++turns
-        opening = true
-        holding = true
+        hold.begin()
+        saveFailed = false
         shrunk = false
         answered = false
         menuUp = false
@@ -143,8 +145,8 @@ internal class SwitcherExit(
                 askForSwitcher(gamePath, frame, from, alive = false)
             }
             SwitcherSaveStep.STAY -> {
+                saveFailed = true
                 giveUp()
-                host.toast("Could not save resume point")
             }
             SwitcherSaveStep.NOTHING -> Unit
         }
@@ -206,8 +208,12 @@ internal class SwitcherExit(
         }
     }
 
-    /** No switcher after all: the copy goes; the game plays on, or its quit ends as a plain Save & Quit. */
+    /**
+     * No switcher after all: the copy goes and the game plays on, or its quit ends as a plain Save & Quit. A game not
+     * resumed (a menu slow to start is still coming over it) stays held under its card until [onResume].
+     */
     private fun giveUp() {
+        if (!leaving && !host.quitting && !hold.giveUp(host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))) return endSavingNotice()
         shrink.remove()
         shrunk = true
         if (leaving) runFinish() else if (!host.quitting) playOn()
@@ -236,19 +242,24 @@ internal class SwitcherExit(
         uncover?.cancel()
         endSavingNotice()
         if (holding) shrink.restore() else shrink.remove()
-        opening = false
+        hold.stop()
         leaving = false
         runFinish()
     }
 
     /** Back on screen, not only paused for a moment on the way out: the game plays on. */
-    fun onResume() { if (holding && !opening && !host.quitting) playOn() }
+    fun onResume() {
+        if (!hold.resume(host.quitting)) return
+        shrink.restore()   // still on its card when the game was only paused
+        playOn()
+    }
 
+    /** The hold is off ([hold]) and the screen resumed, or resuming. */
     private fun playOn() {
         endSavingNotice()
-        holding = false
-        opening = false
         host.playOnAfterSwitcher()
+        if (saveFailed) host.toast("Could not save resume point")
+        saveFailed = false
         if (!shrink.shown) return
         val view = host.retroView ?: return shrink.remove()
         uncover = host.lifecycleScope.launch {
