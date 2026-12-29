@@ -12,29 +12,34 @@ fun endGameAction(context: Context): String = context.packageName + ".END_GAME"
 /** Extra on the END_GAME broadcast: Kids Mode locks the game; it quits without its auto state (battery save still written). */
 const val EXTRA_KIDS_LOCK = "kids_lock"
 
-/** What an END_GAME broadcast carries; plain data so it is testable without an Intent. */
-data class EndGameSpec(val action: String, val packageName: String, val kidsLock: Boolean)
+/** Extra on the END_GAME broadcast: the player left the game for another in the Game Switcher, so it resumes from here, as after Save & Quit. */
+const val EXTRA_MOVE_RESUME = "move_resume"
 
-fun endGameSpec(packageName: String, kidsLock: Boolean) = EndGameSpec("$packageName.END_GAME", packageName, kidsLock)
+/** What an END_GAME broadcast carries; plain data so it is testable without an Intent. */
+data class EndGameSpec(val action: String, val packageName: String, val kidsLock: Boolean, val moveResume: Boolean)
+
+fun endGameSpec(packageName: String, kidsLock: Boolean, moveResume: Boolean = false) =
+    EndGameSpec("$packageName.END_GAME", packageName, kidsLock, moveResume)
+
+private fun endGameIntent(spec: EndGameSpec): Intent =
+    Intent(spec.action).setPackage(spec.packageName).putExtra(EXTRA_KIDS_LOCK, spec.kidsLock).putExtra(EXTRA_MOVE_RESUME, spec.moveResume)
 
 /** The Kids Mode lock's end request: the game process quits, writes its battery save, and skips the auto state. */
-fun kidsLockIntent(context: Context): Intent {
-    val spec = endGameSpec(context.packageName, kidsLock = true)
-    return Intent(spec.action).setPackage(spec.packageName).putExtra(EXTRA_KIDS_LOCK, spec.kidsLock)
-}
+fun kidsLockIntent(context: Context): Intent = endGameIntent(endGameSpec(context.packageName, kidsLock = true))
 
 /**
  * The menu's side of the game process, before every launch: at most one game runs, and a new one never starts beside
  * (or inside) the old one's process. The game still paused in the background is brought back when it is the very one
  * picked ([canBringBack]); any other is asked to quit ([sendEnd]: it writes its auto state and saves, then its process
- * ends). A slow quit (a PS2 or GameCube memory card on a weak device) is never cut short while it shows life: the ending
- * game beats its [heartbeat] ([GameHeartbeat]), and it is killed only once that has not moved for [STALL_MS], or after
- * [CAP_MS] in all. Gone means Android has also handled its death ([gameProcessListed]), so the next launch never lands in
- * the dying process. Blocking: never on the main thread.
+ * ends), its resume point moving to where the player left it when the pick was made in the Game Switcher. A slow quit
+ * (a PS2 or GameCube memory card on a weak device) is never cut short while it shows life: the ending game beats its
+ * [heartbeat] ([GameHeartbeat]), and it is killed only once that has not moved for [STALL_MS], or after [CAP_MS] in all.
+ * Gone means Android has also handled its death ([gameProcessListed]), so the next launch never lands in the dying
+ * process. Blocking: never on the main thread.
  */
 class GameProcessControl(
     private val store: LiveGameStore,
-    private val sendEnd: () -> Unit,
+    private val sendEnd: (moveResume: Boolean) -> Unit,
     private val killPid: (Int) -> Unit,
     private val bringToFront: () -> Boolean,
     private val sleep: (Long) -> Unit,
@@ -47,7 +52,7 @@ class GameProcessControl(
         val live = store.current() ?: return Decision.START
         if (live.canBringBack(session) && bringToFront()) return Decision.BROUGHT_BACK
         NxLog.i(TAG_LOG, "ending the game process ${live.pid} before the next launch")
-        sendEnd()
+        sendEnd(session.fromSwitcher)
         if (!awaitEnd(live.pid)) {
             killPid(live.pid)
             awaitGone(live.pid, KILL_WAIT_MS)   // a kill is asynchronous: its memory should be back before the next core loads
@@ -106,7 +111,9 @@ class GameProcessControl(
             return GameProcessControl(
                 store,
                 // Foreground: a background broadcast can wait in the queue for many seconds, all of it counted as a stall.
-                sendEnd = { app.sendBroadcast(Intent(endGameAction(app)).setPackage(app.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) },
+                sendEnd = { moveResume ->
+                    app.sendBroadcast(endGameIntent(endGameSpec(app.packageName, kidsLock = false, moveResume)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+                },
                 killPid = { android.os.Process.killProcess(it) },
                 bringToFront = { store.current()?.let { bringGameToFront(app, it.launchId) } == true },
                 sleep = { Thread.sleep(it) },

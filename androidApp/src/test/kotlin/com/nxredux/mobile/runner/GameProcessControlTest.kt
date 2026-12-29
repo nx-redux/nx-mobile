@@ -1,6 +1,7 @@
 package com.nxredux.mobile.runner
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -13,6 +14,8 @@ class GameProcessControlTest {
     private val alive = HashSet<Int>()
     private val store by lazy { LiveGameStore(File(tmp.root, "game-process/live")) { it in alive } }
     private var ends = 0
+    /** What the last end request said of the ending game's resume point. */
+    private var movesResume: Boolean? = null
     private val killed = ArrayList<Int>()
     private var slept = 0L
     private var brings = 0
@@ -27,7 +30,7 @@ class GameProcessControlTest {
     private val control by lazy {
         GameProcessControl(
             store,
-            sendEnd = { ends++ },
+            sendEnd = { moveResume -> ends++; movesResume = moveResume },
             killPid = { killed += it; alive -= it },
             bringToFront = { brings++; bringResult },
             sleep = { slept += it; onSleep(slept) },
@@ -36,9 +39,9 @@ class GameProcessControlTest {
         )
     }
 
-    private fun session(path: String? = "Roms/GBA/Zelda.gba", slot: Int? = null): GameSession {
+    private fun session(path: String? = "Roms/GBA/Zelda.gba", slot: Int? = null, fromSwitcher: Boolean = false): GameSession {
         val ref = ContentRef("/x/Zelda.gba")
-        return GameSession("GBA", "Zelda", CoreDescriptor("mgba", "libmgba.so", setOf("gba")), ref, ref, "Zelda.gba", resumeSlot = slot, gamePath = path)
+        return GameSession("GBA", "Zelda", CoreDescriptor("mgba", "libmgba.so", setOf("gba")), ref, ref, "Zelda.gba", resumeSlot = slot, gamePath = path, fromSwitcher = fromSwitcher)
     }
 
     private fun live(pid: Int = 42, path: String = "Roms/GBA/Zelda.gba", closing: Boolean = false) {
@@ -80,6 +83,21 @@ class GameProcessControlTest {
         assertEquals(1, ends)
         assertEquals(300L, slept)
         assertTrue(killed.isEmpty())
+    }
+
+    @Test fun endingForASwitcherLaunchMovesTheResumePoint() {
+        for (fromSwitcher in listOf(true, false)) {
+            live(path = "Roms/GBA/Metroid.gba")
+            onSleep = { alive -= 42 }
+            control.prepare(session(fromSwitcher = fromSwitcher))
+            assertEquals(fromSwitcher, movesResume)
+        }
+    }
+
+    @Test fun endGameSpecCarriesMoveResume() {
+        assertTrue(endGameSpec("p", kidsLock = false, moveResume = true).moveResume)
+        assertFalse(endGameSpec("p", kidsLock = false).moveResume)
+        assertFalse(endGameSpec("p", kidsLock = true).moveResume)
     }
 
     @Test fun stalledHeartbeatIsKilledAfterFiveSeconds() {

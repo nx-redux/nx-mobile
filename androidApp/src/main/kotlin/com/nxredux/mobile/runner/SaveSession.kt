@@ -481,7 +481,7 @@ internal class SaveSession(
      * on a handoff this runs inside the new screen's onCreate, which it never blocks (the new game waits for this
      * screen's release). The core is read first (state, then SRAM, back to back under [coreLock]), and only then comes
      * the wait (a queued Home write), so a destroy during the wait never finds the serialize still ahead of it. [chosen]:
-     * the player picked Quit, so the slot file points at the auto state as minarch does; a quit nobody chose (a newer game
+     * the player picked Quit, or another game in the Game Switcher, so the slot file points at the auto state as minarch does; a quit nobody chose (a newer game
      * screen took the session) leaves the player's manual slot pointer alone, as leaving via Home does
      * ([writeAutoStateOnStop]). The game must be running ([view] up, its first frame drawn). [release] runs off the main
      * thread once the core is read (true), or with the core already destroyed (false): what else takes the core's lock

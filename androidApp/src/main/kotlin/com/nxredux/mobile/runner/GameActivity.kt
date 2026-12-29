@@ -201,11 +201,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         /**
          * [EndGameReceiver]: the menu starts another game, so this process's game quits as a handoff does (battery save,
          * auto state, then finish; its teardown ends the process). True while a screen is alive here (one already
-         * closing included); false: none, nothing will end the process. Main thread.
+         * closing included); false: none, nothing will end the process. [moveResume]: its next resume is from here, also
+         * after a manual save. Main thread.
          */
-        internal fun endForHandoff(): Boolean {
+        internal fun endForHandoff(moveResume: Boolean): Boolean {
             if (screens == 0) return false
-            latest?.get()?.takeIf { !it.isFinishing }?.onSessionHandedOff()
+            latest?.get()?.takeIf { !it.isFinishing }?.onSessionHandedOff(moveResume)
             return true
         }
 
@@ -511,7 +512,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         screenShownInProcess = true
         // A netplay session launches cold: no saved or requested resume slot.
         saves.startFrom(SaveSession.startSlot(afterKill, savedSlot, launchSlot, settings.saveOnQuit, netplay != null))
-        val claim = sessions.claim(::onSessionHandedOff).also { sessionClaim = it }
+        val claim = sessions.claim { onSessionHandedOff(moveResume = false) }.also { sessionClaim = it }
         // From the claim to the final release: the menu reads this as "a game screen is alive" (playing, suspended, closing).
         // Not written (storage full): the game still starts, and the menu reads it as it reads a dead process's.
         runCatching {
@@ -566,12 +567,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * A newer game screen claimed the native session, or the menu starts another game ([endForHandoff]): leave through
      * the normal quit (battery save, auto state, RA stop, then finish; onDestroy's native destroy releases the session,
      * and in the game process ends it). Usually stopped here: the auto state is serialized off the GL thread as onStop
-     * does, and the thumbnail is skipped when the stopped surface cannot be copied.
+     * does, and the thumbnail is skipped when the stopped surface cannot be copied. [moveResume]: the slot file points at
+     * the auto state, as after a Quit the player picked.
      */
-    private fun onSessionHandedOff() {
+    private fun onSessionHandedOff(moveResume: Boolean) {
         if (isDestroyed) return
         NxLog.i(TAG_LOG, "another game takes over: quitting $intentTitle")
-        quitWithAutoState(chosen = false)
+        quitWithAutoState(chosen = moveResume)
     }
 
     internal val kids = GameKidsMode(this, dual)
@@ -1388,8 +1390,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     /**
-     * Quit: single-shot, then the quit's saves ([SaveSession.writeOnQuit]) and finish. [chosen]: the player picked Quit
-     * (the slot file then points at the auto state); [autoState] false keeps the resume point as is.
+     * Quit: single-shot, then the quit's saves ([SaveSession.writeOnQuit]) and finish. [chosen]: the player picked Quit,
+     * or another game in the Game Switcher (the slot file then points at the auto state); [autoState] false keeps the resume point as is.
      */
     internal fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
