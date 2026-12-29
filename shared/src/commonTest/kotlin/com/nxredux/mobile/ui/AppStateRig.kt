@@ -26,6 +26,7 @@ import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.SwitcherHandOver
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
@@ -213,8 +214,8 @@ abstract class AppStateRig {
         return s.rows[0].label.substringBefore(" · ")
     }
 
-    internal fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope) =
-        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+    internal fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope, handOver: SwitcherHandOver? = null) =
+        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!, switcherHandOver = handOver), scope)
 
     internal fun ndsList(settings: MemorySettings, runner: RecordingRunner, scope: CoroutineScope, save: Boolean = true, slot: Int = 9): AppState {
         val fake = FakeUserData(resumable = if (save) mapOf(("NDS" to "Mario Kart DS.nds") to ResumeInfo(slot, "file:///p.bmp")) else emptyMap())

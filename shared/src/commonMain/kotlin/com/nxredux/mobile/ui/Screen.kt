@@ -10,6 +10,7 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.MoveResult
 import com.nxredux.mobile.options.EmulatorPage
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.SwitcherLive
 import com.nxredux.mobile.scraper.ArtSlot
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.ExtraFolder
@@ -142,9 +143,14 @@ sealed interface Screen {
     data class WidgetPicker(val apps: List<WidgetApp>, val open: Int? = null) : Screen
     /**
      * [confirmRemove]: the "remove from recents?" dialog is open over the entry at [index]. [list]: Layouts → Game
-     * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT.
+     * Switcher layout is List (read on opening): a game list's List, UP/DOWN in place of LEFT/RIGHT. [live]: the running
+     * game it was opened from, whose card goes back to it; null for any other opening, and once that game is gone.
+     * [grown]: the live card's picture fills the game's place, not the card's.
      */
-    data class Switcher(val entries: List<SwitcherEntry>, val index: Int, val confirmRemove: Boolean = false, val list: Boolean = false) : Screen
+    data class Switcher(
+        val entries: List<SwitcherEntry>, val index: Int, val confirmRemove: Boolean = false, val list: Boolean = false,
+        val live: SwitcherLive? = null, val grown: Boolean = false,
+    ) : Screen
     /**
      * [confirmRemove]: the "remove this ROM folder?" dialog is open for that extra. [details]: the lines above the rows
      * (Library: games and consoles, last scan; Default emulators: its explanation); empty elsewhere.

@@ -14,6 +14,7 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.EmulatorRunner
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.KidsMemorySettings
 import com.nxredux.mobile.settings.MenuCategory
@@ -84,9 +85,9 @@ class AppStateKidsTest {
         settings: AppSettings, kids: KidsController?, launcher: AppLauncher? = null,
         roms: com.nxredux.mobile.library.RomsSource = source, runner: EmulatorRunner = RecordingRunner(),
         phone: com.nxredux.mobile.launcher.PhoneShortcuts? = null, userData: com.nxredux.mobile.storage.UserDataStore = com.nxredux.mobile.storage.NoUserData,
-        netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null,
+        netplay: com.nxredux.mobile.netplay.NetplayPlatform? = null, handOver: com.nxredux.mobile.runner.SwitcherHandOver? = null,
     ) = AppState(
-        AppDeps(settings, roms, runner, NoopFolderPicker, userData, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, phoneShortcuts = phone, netplay = netplay),
+        AppDeps(settings, roms, runner, NoopFolderPicker, userData, compute = UnconfinedTestDispatcher(testScheduler), launcher = launcher, phoneShortcuts = phone, netplay = netplay, switcherHandOver = handOver),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         kids,
     )
@@ -610,6 +611,16 @@ class AppStateKidsTest {
     }
 
     private fun AppState.typePin(pin: String) { pin.forEach { kidsPinDigit(it.digitToInt()) }; kidsPinEnter() }
+
+    /** A game still running when the lock came asks for the Game Switcher: refused, and told so. */
+    @Test fun lockedRefusesAGamesSwitcherRequest() = runTest {
+        val handOver = FakeHandOver()
+        val st = state(MemorySettings(), KidsController(MemorySettings(), Platform(MON, 10 * 60)), handOver = handOver)
+        st.load()
+        handOver.requests.value = SwitcherRequest(1, "/Roms/Game Boy (GB)/Tetris.gb", frame = null, alive = true)
+        assertSame(Screen.KidsHome, st.screen.value)
+        assertEquals(listOf(1L), handOver.taken)
+    }
 
     @Test fun lockButtonOpensPin() = runTest {
         val (st) = lockedState()

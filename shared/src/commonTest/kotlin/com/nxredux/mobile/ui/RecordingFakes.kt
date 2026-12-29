@@ -6,10 +6,14 @@ import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.EmulatorRunner
 import com.nxredux.mobile.runner.GameSession
+import com.nxredux.mobile.runner.SwitcherHandOver
+import com.nxredux.mobile.runner.SwitcherRequest
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.settings.FolderPicker
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.RecentsRecorder
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** [starts] false: the runner refuses every game (never reports a start); [started] holds the recents of games that did. */
 internal class RecordingRunner(private val starts: Boolean = true) : EmulatorRunner {
@@ -24,6 +28,20 @@ internal class RecordingRunner(private val starts: Boolean = true) : EmulatorRun
         if (starts) { started += recent; menu?.record(recent) }
         gate?.await()
     }
+}
+
+/**
+ * A game's requests for the switcher, set by the test; [alive]: the game still runs behind the menu; [checks]: how often
+ * that was asked. The game is gone after 100 checks: runTest runs what is left once a test ends, a live card's check too.
+ */
+internal class FakeHandOver : SwitcherHandOver {
+    override val requests = MutableStateFlow<SwitcherRequest?>(null)
+    val taken = ArrayList<Long>()
+    var alive = true
+    var checks = 0
+    override fun taken(id: Long) { taken += id }
+    override fun gameAlive(gamePath: String) = ++checks < 100 && alive
+    override fun menuArea(area: PxRect, windowW: Int, windowH: Int) = Unit
 }
 
 /** Counts the folder pickers opened and keeps the grants forgotten. */

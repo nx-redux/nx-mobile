@@ -678,7 +678,7 @@ class AppState(
     private var lastRa: Map<String, RaProgress> = emptyMap()      // likewise RetroAchievements progress
     /** The Game Switcher: its cards, its return after a game resumed from it, and Y Remove. */
     private val switcher: SwitcherController = SwitcherController(
-        scope, _screen, _selection, deps.settings, deps.userData, deps.switcherReturns,
+        scope, _screen, _selection, deps.settings, deps.userData, deps.switcherReturns, deps.switcherHandOver,
         host = object : SwitcherHost {
             override fun kidsLocked(): Boolean = kidsUi.kidsLocked
             override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
@@ -4350,7 +4350,7 @@ class AppState(
                 true
             }
             is Screen.Switcher -> {
-                if (s.confirmRemove) _screen.value = s.copy(confirmRemove = false) else switcher.closeSwitcher()   // back dismisses the confirm first
+                switcher.onSwitcherButton(s, NxButton.B)   // dismisses the confirm first
                 true
             }
             is Screen.CheatDb -> { onCheatDbButton(s, NxButton.B); true }
@@ -4589,6 +4589,7 @@ class AppState(
         // Last in the class: the scope may run a collector up to its first suspension right here, during construction, so
         // every property the collectors below read is set by now.
         switcher.restoreReturn()
+        deps.switcherHandOver?.let { games -> scope.launch { games.requests.collect { it?.let(switcher::openFromGame) } } }
         updates.start()
         scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the

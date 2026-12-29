@@ -9,6 +9,9 @@ import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.PicturePlace
+import com.nxredux.mobile.runner.SwitcherLive
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.storage.AutoSlotGate
@@ -27,7 +30,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CoroutineScope
@@ -795,5 +801,220 @@ class AppStateSwitcherTest : AppStateRig() {
             val cont = assertIs<MainRow.Continue>(state.screen.value.homeRows[0])
             assertEquals("file:///Tetris.gb.9.bmp?v=2", cont.resume.previewPath, "fromList=$fromList")
         }
+    }
+
+    // --- Opened from a running game ---
+
+    /** The library loaded, with Tetris then Mario Kart DS played and resumable, and Settings open over the menu. */
+    private fun TestScope.overSettings(handOver: FakeHandOver, runner: RecordingRunner = RecordingRunner(), data: FakeUserData = twoRecents()): AppState {
+        val state = stateWith(data, runner, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), handOver)
+        state.load(); advanceUntilIdle()
+        state.openSettings(SettingsSection.LIBRARY); advanceUntilIdle()
+        assertIs<Screen.Settings>(state.screen.value)
+        return state
+    }
+
+    private fun AppState.switcher() = assertIs<Screen.Switcher>(screen.value)
+
+    @Test fun a_request_from_a_game_opens_the_switcher_over_any_page_with_the_game_first() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val state = overSettings(handOver, runner)
+        val nav = state.nav.value
+        val place = PicturePlace(1920, 1080, 240f, 0f, 1440f, 1080f)
+        handOver.requests.value = SwitcherRequest(1, mk, frame = null, alive = true, place = place)
+        val s = state.switcher()
+        assertEquals(listOf(mk, tetris), s.entries.map { it.game.path })
+        assertEquals(0, s.index)
+        assertEquals(SwitcherLive(mk, null, reload = false, place = place), s.live)
+        assertEquals(nav, state.nav.value)                               // a cut
+        assertEquals(listOf(1L), handOver.taken)
+        state.onButton(NxButton.RIGHT)
+        assertEquals(1, state.switcher().index)
+        state.onButton(NxButton.B)                                       // from another card too
+        assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
+        assertNull(state.switcher().live)                                // up under the game, as after A
+    }
+
+    @Test fun back_and_select_go_back_to_the_game_too() = runTest {
+        for (press in listOf<(AppState) -> Unit>({ it.back() }, { it.onButton(NxButton.SELECT) }, { it.onButton(NxButton.A) })) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val state = overSettings(handOver, runner)
+            handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+            press(state)
+            assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
+        }
+    }
+
+    @Test fun b_closes_to_the_page_under_it_once_the_game_is_gone() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val state = overSettings(handOver, runner)
+        val page = state.screen.value
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        advanceTimeBy(5_001)
+        assertEquals(mk, state.switcher().live?.gamePath)                // alive: still its card
+        handOver.alive = false
+        advanceTimeBy(1_000)
+        assertNull(state.switcher().live)
+        state.onButton(NxButton.B)
+        assertEquals(page, state.screen.value)
+        assertTrue(runner.launched.isEmpty())
+    }
+
+    // A game first saved after it asked: its card resumes that save once the game is gone.
+    @Test fun a_gone_games_card_reads_its_resume_point_again() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val resumable = HashMap<Pair<String, String>, ResumeInfo>()
+        val state = overSettings(handOver, runner, FakeUserData(resumable = resumable))
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        assertFalse(state.switcher().entries.single().resume.canResume)
+        resumable["NDS" to "Mario Kart DS.nds"] = ResumeInfo(9, "file:///p.bmp")
+        handOver.alive = false
+        advanceTimeBy(1_001)
+        assertEquals(ResumeInfo(9, "file:///p.bmp"), state.switcher().entries.single().resume)
+        state.onButton(NxButton.A)
+        assertEquals(9, runner.launched.single().resumeSlot)
+    }
+
+    @Test fun the_alive_check_ends_with_the_switcher_or_the_launch() = runTest {
+        for (leave in listOf<(AppState) -> Unit>({ it.goHome() }, { it.onButton(NxButton.B) })) {
+            val handOver = FakeHandOver()
+            val state = overSettings(handOver)
+            handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+            advanceTimeBy(1_001)
+            assertEquals(1, handOver.checks)
+            leave(state)
+            advanceUntilIdle()                                           // returns: nothing re-arms
+            assertEquals(1, handOver.checks)
+        }
+    }
+
+    @Test fun a_new_game_with_no_resume_point_and_no_recents_is_the_one_card() = runTest {
+        val handOver = FakeHandOver()
+        val state = overSettings(handOver, data = FakeUserData())
+        handOver.requests.value = SwitcherRequest(1, mario, null, alive = true)
+        assertEquals(listOf(mario), state.switcher().entries.map { it.game.path })
+        assertEquals(mario, state.switcher().live?.gamePath)
+    }
+
+    @Test fun y_does_nothing_on_the_live_card() = runTest {
+        val handOver = FakeHandOver()
+        val state = overSettings(handOver)
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        state.onButton(NxButton.Y)
+        assertFalse(state.switcher().confirmRemove)
+        state.onButton(NxButton.RIGHT); state.onButton(NxButton.Y)
+        assertTrue(state.switcher().confirmRemove)                       // another card's Remove as ever
+    }
+
+    @Test fun a_closed_game_is_still_the_live_card_and_b_reloads_it() = runTest {
+        val handOver = FakeHandOver().apply { alive = false }
+        val runner = RecordingRunner()
+        val state = overSettings(handOver, runner, FakeUserData(recents = listOf(Recent(mk)), resumable = mapOf(("NDS" to "Mario Kart DS.nds") to ResumeInfo(9))))
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = false)
+        advanceTimeBy(5_001)
+        assertEquals(true, state.switcher().live?.reload)
+        assertEquals(0, handOver.checks)
+        state.onButton(NxButton.B)
+        assertEquals(9, runner.launched.single().resumeSlot)
+    }
+
+    // A resumes off starts games fresh, which would replace the running game: going back to it is never a fresh start.
+    @Test fun going_back_to_the_game_is_no_fresh_start_with_a_resumes_off() = runTest {
+        for (alive in listOf(true, false)) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val state = overSettings(handOver, runner)
+            state.settings.aResumes = false
+            handOver.requests.value = SwitcherRequest(1, mk, null, alive = alive)
+            state.onButton(NxButton.B)
+            val launched = runner.launched.single()
+            assertFalse(launched.fresh)
+            assertEquals(2, launched.resumeSlot)
+        }
+    }
+
+    @Test fun a_path_the_library_does_not_know_opens_the_switcher_without_a_live_card() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val state = overSettings(handOver, runner)
+        val page = state.screen.value
+        handOver.requests.value = SwitcherRequest(1, "/Roms/Game Boy (GB)/Unknown.gb", null, alive = true)
+        assertNull(state.switcher().live)
+        assertEquals(listOf(tetris, mk), state.switcher().entries.map { it.game.path })
+        assertEquals(listOf(1L), handOver.taken)
+        state.onButton(NxButton.B)
+        assertEquals(page, state.screen.value)
+        assertTrue(runner.launched.isEmpty())
+    }
+
+    @Test fun a_later_request_replaces_the_live_card_and_keeps_the_page_under_it() = runTest {
+        val handOver = FakeHandOver()
+        val state = overSettings(handOver)
+        val page = state.screen.value
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        handOver.requests.value = SwitcherRequest(2, tetris, null, alive = true)
+        assertEquals(tetris, state.switcher().live?.gamePath)
+        assertEquals(listOf(tetris, mk), state.switcher().entries.map { it.game.path })
+        assertEquals(listOf(1L, 2L), handOver.taken)
+        advanceTimeBy(1_001)
+        assertEquals(1, handOver.checks)                                 // the first game's check is over
+        handOver.alive = false
+        advanceTimeBy(1_000)
+        state.onButton(NxButton.B)
+        assertEquals(page, state.screen.value)
+    }
+
+    @Test fun a_request_before_the_library_is_loaded_waits_for_the_first_screen() = runTest {
+        val handOver = FakeHandOver()
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        val state = stateWith(twoRecents(), RecordingRunner(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), handOver)
+        assertIs<Screen.Loading>(state.screen.value)
+        assertTrue(handOver.taken.isEmpty())
+        state.load(); runCurrent()
+        assertEquals(mk, state.switcher().live?.gamePath)
+        assertEquals(listOf(1L), handOver.taken)
+        state.goHome()
+        assertIs<Screen.Systems>(state.screen.value)
+    }
+
+    // The game was opened from the switcher, which stayed up under it: its request may come before or after the menu's
+    // own return to the front, and the switcher keeps the game's card live either way.
+    @Test fun a_request_and_the_menus_return_come_in_either_order() = runTest {
+        for (requestFirst in listOf(true, false)) {
+            val handOver = FakeHandOver()
+            val state = stateWith(twoRecents(), RecordingRunner(), CoroutineScope(UnconfinedTestDispatcher(testScheduler)), handOver)
+            state.load(); advanceUntilIdle()
+            state.openConsole("GB"); advanceUntilIdle()
+            state.onButton(NxButton.SELECT); state.onButton(NxButton.A); advanceUntilIdle()
+            val request = SwitcherRequest(1, tetris, null, alive = true)
+            if (requestFirst) { handOver.requests.value = request; state.onForeground() } else { state.onForeground(); handOver.requests.value = request }
+            runCurrent()
+            assertEquals(tetris, state.switcher().live?.gamePath, "requestFirst=$requestFirst")
+            handOver.alive = false
+            advanceTimeBy(1_001)
+            state.onButton(NxButton.B); advanceUntilIdle()
+            assertIs<Screen.Games>(state.screen.value)
+            state.onForeground(); advanceUntilIdle()                     // the return was used up
+            assertIs<Screen.Games>(state.screen.value)
+        }
+    }
+
+    // B while its cards are being read drops the request, and the game is told.
+    @Test fun a_request_dropped_while_its_cards_load_is_taken() = runTest {
+        val handOver = FakeHandOver()
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val data = SlowUserData(recents = listOf(Recent(mk)))
+        val state = AppState(AppDeps(MemorySettings(ContentRef("Home")), source, RecordingRunner(), RecordingPicker(), data, compute = UnconfinedTestDispatcher(testScheduler), switcherHandOver = handOver), scope)
+        state.load(); advanceUntilIdle()
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        assertTrue(handOver.taken.isEmpty())
+        state.back()
+        assertEquals(listOf(1L), handOver.taken)
+        advanceUntilIdle()
+        assertIs<Screen.Systems>(state.screen.value)
     }
 }

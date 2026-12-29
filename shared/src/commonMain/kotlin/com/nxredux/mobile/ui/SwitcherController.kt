@@ -3,6 +3,9 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.library.GameEntry
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
+import com.nxredux.mobile.runner.SwitcherHandOver
+import com.nxredux.mobile.runner.SwitcherLive
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.runner.SwitcherReturnMark
 import com.nxredux.mobile.settings.AppSettings
 import com.nxredux.mobile.settings.SwitcherLayout
@@ -13,6 +16,7 @@ import com.nxredux.mobile.ui.components.ListSelection
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -49,10 +53,13 @@ internal interface LaunchSwitcher {
     fun onRunnerCalled(fromSwitcher: Boolean)
 }
 
+/** How often a live card's game is looked for: it may be ended behind the menu at any time. */
+private const val LIVE_CHECK_MS = 1_000L
+
 /**
- * The Game Switcher (SELECT on the menu or a list): the resumable recents as cards, a game opened over it (it stays up under
- * the game and comes back after), Y Remove, and reopening it after a game resumed from it ([returns], kept on disk so a
- * menu process started later reopens it too).
+ * The Game Switcher (SELECT on the menu or a list, or a running game's request, [openFromGame]): the resumable recents as
+ * cards, a game opened over it (it stays up under the game and comes back after), Y Remove, and reopening it after a game
+ * resumed from it ([returns], kept on disk so a menu process started later reopens it too).
  */
 internal class SwitcherController(
     private val scope: CoroutineScope,
@@ -61,11 +68,13 @@ internal class SwitcherController(
     private val settings: AppSettings,
     private val userData: UserDataStore,
     private val returns: SwitcherReturnMark?,
+    private val handOver: SwitcherHandOver?,
     private val host: SwitcherHost,
 ) : LaunchSwitcher {
     private var beforeSwitcher: Pair<Screen, ListSelection>? = null
     private var switcherJob: Job? = null   // switcher entries loading
     private var switcherRemoval: Job? = null   // the switcher's last Y Remove write (chained after the one before)
+    private var liveCheck: Job? = null   // the live card's game being looked for ([watchLive])
     private var switcherReturn = false   // a game resumed from the switcher is running: the menu's next foreground reopens it
 
     /** [switcherReturn] came from disk (this menu started while, or after, such a game ran): it waits for the first loaded screen. */
@@ -101,14 +110,76 @@ internal class SwitcherController(
         }
     }
 
+    /**
+     * A running game asked for the switcher: it opens over whatever page is up, that game's card first and live
+     * ([Screen.Switcher.live]). A cut, as the game's own picture is what moves. A switcher that stayed up under the game
+     * is refreshed in place, over the page it already had.
+     */
+    fun openFromGame(request: SwitcherRequest) {
+        if (host.kidsLocked()) { handOver?.taken(request.id); return }   // Kids Mode: no game while Locked
+        // The menu's return to the front, before or after this, must neither reload these cards nor open the switcher again.
+        switcherUnderGame = false
+        dropSwitcherReturn()
+        switcherJob?.cancel()
+        val job = scope.launch {
+            var first: SwitcherEntry?
+            var entries: List<SwitcherEntry>
+            do {   // a rescan begun during the read: its library is the one to read
+                screen.first { it !is Screen.Loading }
+                first = host.resolveOne(request.gamePath)?.takeUnless { it.system.android }
+                    ?.let { SwitcherEntry(it.system, it.game, userData.resumeInfo(it.system.tag, it.game.fileName)) }
+                entries = switcherEntries()
+            } while (screen.value is Screen.Loading)
+            if (host.kidsLocked()) return@launch   // locked during the read
+            val live = first?.let { SwitcherLive(it.game.path, request.frame, reload = !request.alive, place = request.place) }
+            if (screen.value !is Screen.Switcher) beforeSwitcher = screen.value to selection.value
+            screen.value = Screen.Switcher(
+                listOfNotNull(first) + entries.filter { it.game.path != first?.game?.path }, 0,
+                list = settings.switcherLayout == SwitcherLayout.LIST, live = live,
+            )
+            watchLive(live)
+            rebuildRowsBehind()
+        }
+        switcherJob = job
+        job.invokeOnCompletion { handOver?.taken(request.id) }   // up, or dropped: the game must not wait on either
+    }
+
+    /** [entry] is the game the switcher was opened from, still there to go back to. */
+    fun isLive(s: Screen.Switcher, entry: SwitcherEntry): Boolean = s.live?.gamePath == entry.game.path
+
+    /** The switcher on screen, while [live] is its live card. */
+    private fun switcherWith(live: SwitcherLive): Screen.Switcher? = (screen.value as? Screen.Switcher)?.takeIf { it.live === live }
+
+    /**
+     * Looks for [live]'s game while its card is up; once it is gone the card is a recent like the others, with the resume
+     * point the game left. A game that closed at the combo is not looked for.
+     */
+    private fun watchLive(live: SwitcherLive?) {
+        liveCheck?.cancel()
+        if (live == null || live.reload || handOver == null) return
+        liveCheck = scope.launch {
+            do {
+                delay(LIVE_CHECK_MS)
+                if (switcherWith(live) == null) return@launch   // another page took over
+            } while (handOver.gameAlive(live.gamePath))
+            val card = switcherWith(live)?.let { s -> s.entries.firstOrNull { isLive(s, it) } }
+            val left = card?.let { it.copy(resume = shownResume(userData.resumeInfo(it.system.tag, it.game.fileName))) }
+            val s = switcherWith(live) ?: return@launch
+            screen.value = s.copy(entries = s.entries.map { if (left != null && isLive(s, it)) left else it }, live = null)
+            rebuildRowsBehind()
+        }
+    }
+
+    /** [info] as a card holds it: with A resumes off, A starts every game fresh, so the slot goes and its picture stays. */
+    private fun shownResume(info: ResumeInfo): ResumeInfo = if (settings.aResumes) info else info.copy(slot = null)
+
     /** Each recent resolved against the index by [matches], with no SAF call. A recent not in the index is hidden, not dropped from recent.txt. */
     private suspend fun switcherEntries(): List<SwitcherEntry> =
         userData.readRecents().mapNotNull { recent ->
             val e = host.resolveOne(recent.path)?.takeUnless { it.system.android } ?: return@mapNotNull null   // never one (not recorded): kept out anyway
             val info = userData.resumeInfo(e.system.tag, e.game.fileName)
-            // Without Save on quit no game keeps a hidden state: every recent stays, and A starts it fresh. With A resumes
-            // off, A starts every game fresh: the slot goes, its picture stays.
-            if (info.canResume || !settings.saveOnQuit) SwitcherEntry(e.system, e.game, if (settings.aResumes) info else info.copy(slot = null)) else null
+            // Without Save on quit no game keeps a hidden state: every recent stays, and A starts it fresh.
+            if (info.canResume || !settings.saveOnQuit) SwitcherEntry(e.system, e.game, shownResume(info)) else null
         }.distinctBy { it.game.path }   // a hidden copy's line and its home game's are one game
 
     /**
@@ -120,7 +191,11 @@ internal class SwitcherController(
     /** Home's rows were rebuilt after a game the switcher stayed up over: its close swaps them in ([closeSwitcher]). */
     private var switcherRowsRebuilt = false
 
-    override fun onRunnerCalled(fromSwitcher: Boolean) { switcherReturn = fromSwitcher }
+    override fun onRunnerCalled(fromSwitcher: Boolean) {
+        switcherReturn = fromSwitcher
+        liveCheck?.cancel()
+        (screen.value as? Screen.Switcher)?.takeIf { it.live != null }?.let { screen.value = it.copy(live = null) }
+    }
 
     /**
      * Back in the foreground: when the switcher stayed up over the game, the action that takes it back (read now, run
@@ -138,19 +213,25 @@ internal class SwitcherController(
      */
     private fun backUnderGame() {
         dropSwitcherReturn()
+        rebuildRowsBehind()
+        refreshSwitcher()
+    }
+
+    /** Home's rows follow the game just played, behind the switcher: swapped in at its close. */
+    private fun rebuildRowsBehind() {
         switcherRowsRebuilt = true
         scope.launch { host.rebuildMainRows() }
-        refreshSwitcher()
     }
 
     /**
      * A from the switcher: the game opens over the switcher, which stays ([switcherUnderGame]). A launch that never reaches the runner
-     * (the game gone, a transfer running: [launch]'s refusals) closes it, so B and the error land on its page.
+     * (the game gone, a transfer running: [launch]'s refusals) closes it, so B and the error land on its page. The live
+     * card never starts fresh, whatever A resumes says: that would replace the game it goes back to.
      */
-    private fun launchFromSwitcher(entry: Listed, resumeSlot: Int?) {
+    private fun launchFromSwitcher(s: Screen.Switcher, entry: SwitcherEntry) {
         if (host.launching()) return   // a second A is the same launch, not a refused one that closes the switcher
         switcherUnderGame = true
-        val job = host.launch(entry, resumeSlot, fromSwitcher = true, fresh = !settings.aResumes) ?: run { closeSwitcher(); return }
+        val job = host.launch(Listed(entry.system, entry.game), entry.resume.slot, fromSwitcher = true, fresh = !settings.aResumes && !isLive(s, entry)) ?: run { closeSwitcher(); return }
         scope.launch {
             job.join()
             if (switcherUnderGame && !switcherReturn) closeSwitcher()   // refused: [switcherReturn] is set only at the runner's call
@@ -177,6 +258,7 @@ internal class SwitcherController(
         val (back, backSelection) = beforeSwitcher ?: host.menuWithItsRow()
         beforeSwitcher = null
         switcherUnderGame = false
+        liveCheck?.cancel()
         if (slide) host.navStep(NavMotion.SWITCHER_CLOSE)
         screen.value = back
         host.publishHomeView()   // the restored Home rows' own view, not one built while the switcher was up
@@ -210,9 +292,10 @@ internal class SwitcherController(
             NxButton.LEFT -> if (!s.list) screen.value = s.copy(index = at.up(wrap = false).index)
             NxButton.RIGHT -> if (!s.list) screen.value = s.copy(index = at.down(wrap = false).index)
             // The switcher stays up while the game opens over it (no slide back to the menu first) and through the game.
-            NxButton.A -> s.entries.getOrNull(s.index)?.let { e -> launchFromSwitcher(Listed(e.system, e.game), e.resume.slot) }
-            NxButton.Y -> if (s.entries.getOrNull(s.index) != null) screen.value = s.copy(confirmRemove = true)
-            NxButton.B, NxButton.SELECT -> closeSwitcher()
+            NxButton.A -> s.entries.getOrNull(s.index)?.let { launchFromSwitcher(s, it) }
+            NxButton.Y -> if (s.entries.getOrNull(s.index)?.let { !isLive(s, it) } == true) screen.value = s.copy(confirmRemove = true)
+            // Opened from a running game: back is that game, whichever card is selected.
+            NxButton.B, NxButton.SELECT -> s.entries.firstOrNull { isLive(s, it) }?.let { launchFromSwitcher(s, it) } ?: closeSwitcher()
             else -> Unit
         }
     }
