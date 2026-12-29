@@ -930,6 +930,22 @@ class AppStateSwitcherTest : AppStateRig() {
         assertFalse(state.launchWaiting.value)
     }
 
+    // An art card does not grow, so the row is still there to press while its game is on the way.
+    @Test fun the_row_takes_no_buttons_while_a_game_is_on_its_way() = runTest {
+        val runner = RecordingRunner()
+        val state = menuSwitcher(runner, data = FakeUserData(recents = listOf(Recent(mk), Recent(tetris)), resumable = frameAndArt().resumable))
+        val gate = CompletableDeferred<Unit>().also { runner.gate = it }
+        state.onButton(NxButton.A)
+        val pressed = state.switcher()
+        for (b in listOf(NxButton.RIGHT, NxButton.Y, NxButton.A, NxButton.B, NxButton.SELECT)) state.onButton(b)
+        assertTrue(state.back())
+        assertEquals(pressed, state.switcher())
+        assertEquals(1, runner.launched.size)
+        gate.complete(Unit); runCurrent()
+        state.onButton(NxButton.RIGHT)
+        assertEquals(1, state.switcher().index)
+    }
+
     // It opened on another display, or Android dropped it: neither a stop nor a resume of the menu tells.
     @Test fun a_grown_card_whose_game_never_covers_the_menu_lets_go() = runTest {
         val runner = RecordingRunner()

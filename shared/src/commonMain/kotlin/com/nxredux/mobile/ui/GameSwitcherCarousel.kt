@@ -178,7 +178,7 @@ private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) 
  */
 @Composable
 internal fun GameSwitcherCarousel(
-    screen: Screen.Switcher, onButton: (NxButton) -> Unit, onGrown: () -> Unit, now: Long, backdropArt: BackdropArt,
+    screen: Screen.Switcher, onButton: (NxButton) -> Unit, busy: () -> Boolean, onGrown: () -> Unit, now: Long, backdropArt: BackdropArt,
 ) = Box(Modifier.fillMaxSize().background(Color.Black)) {
     val hintsShown = !LocalLauncherChrome.current.emptyBarRoom
     val entry = screen.entries.getOrNull(screen.index)
@@ -234,7 +234,7 @@ internal fun GameSwitcherCarousel(
             switcherGrownBox(box, here.area, here.windowW, here.windowH, picturePlace, aspect, grow.value)
         }
 
-        CardRow(screen, row, slide, rest, onButton) { i, at ->
+        CardRow(screen, row, slide, rest, onButton, busy) { i, at ->
             val isGame = paths[i] == game?.gamePath
             val focused = i == screen.index
             SwitcherCard(
@@ -274,7 +274,7 @@ internal fun GameSwitcherCarousel(
  * the taps and the edge fades, which are there as far as [rest] says: none over a grown card.
  */
 @Composable
-private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, rest: () -> Float, onButton: (NxButton) -> Unit, card: @Composable (Int, at: () -> Float) -> Unit) {
+private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, rest: () -> Float, onButton: (NxButton) -> Unit, busy: () -> Boolean, card: @Composable (Int, at: () -> Float) -> Unit) {
     val scope = rememberCoroutineScope()
     // Read at the finger's release, which can come many moves after the gesture's handler was built.
     val shown by rememberUpdatedState(screen)
@@ -291,9 +291,9 @@ private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, 
             .pointerInput(slide) {
                 detectStepSwipe(
                     slide.drag, scope, SWIPE_THRESHOLD,
-                    // No game to move to while Remove asks or a card has grown: LEFT and RIGHT do nothing then.
-                    hasPrevious = { !shown.confirmRemove && !shown.grown && shown.index > 0 },
-                    hasNext = { !shown.confirmRemove && !shown.grown && shown.index < shown.entries.lastIndex },
+                    // No game to move to while Remove asks, a card has grown or a game is on its way: LEFT and RIGHT do nothing then.
+                    hasPrevious = { !shown.confirmRemove && !shown.grown && !busy() && shown.index > 0 },
+                    hasNext = { !shown.confirmRemove && !shown.grown && !busy() && shown.index < shown.entries.lastIndex },
                     arrive = { step -> slide.drag.value + (shown.index + step - slide.at.value) * cards.step },
                 ) { step ->
                     // With the drag moved by as much, so nothing on screen jumps.

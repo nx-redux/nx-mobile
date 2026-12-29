@@ -2894,6 +2894,9 @@ class AppState(
     /** The switcher's card has grown to its game's place ([Screen.Switcher.grown]): its launch goes on. */
     fun onSwitcherGrown() = switcher.onSwitcherGrown()
 
+    /** A launch is on its way: the Game Switcher's row holds still under a swipe ([LaunchController.inFlight]). */
+    fun launchInFlight(): Boolean = launches.inFlight
+
     /** A launched game's screen went without covering the menu: no [onForeground] tells of its end. */
     fun onGameNotShown() = switcher.onGameNotShown()
 

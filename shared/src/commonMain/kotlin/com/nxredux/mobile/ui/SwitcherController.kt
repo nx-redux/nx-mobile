@@ -260,7 +260,6 @@ internal class SwitcherController(
      */
     private fun open(s: Screen.Switcher, index: Int) {
         val entry = s.entries.getOrNull(index) ?: return
-        if (host.launching()) return   // a second A is the same launch, not a refused one that closes the switcher
         val at = s.copy(index = index)
         if (grows(at, entry)) {
             growing = entry.game.path
@@ -384,7 +383,7 @@ internal class SwitcherController(
     }
 
     fun onSwitcherButton(s: Screen.Switcher, button: NxButton) {
-        if (s.grown) return   // its game is on the way
+        if (s.grown || host.launching()) return   // its game is on the way
         if (s.confirmRemove) {
             when (button) {
                 NxButton.A -> removeFromSwitcher(s)
@@ -400,8 +399,8 @@ internal class SwitcherController(
             // The switcher stays up while the game opens over it (no slide back to the menu first) and through the game.
             NxButton.A -> open(s, s.index)
             NxButton.Y -> if (s.entries.getOrNull(s.index)?.let { !isLive(s, it) } == true) screen.value = s.copy(confirmRemove = true)
-            // Opened from a running game: back is that game, whichever card is selected. Never under a game on its way.
-            NxButton.B, NxButton.SELECT -> if (!host.launching()) s.entries.indexOfFirst { isLive(s, it) }.let { live -> if (live >= 0) open(s, live) else closeSwitcher() }
+            // Opened from a running game: back is that game, whichever card is selected.
+            NxButton.B, NxButton.SELECT -> s.entries.indexOfFirst { isLive(s, it) }.let { live -> if (live >= 0) open(s, live) else closeSwitcher() }
             else -> Unit
         }
     }
