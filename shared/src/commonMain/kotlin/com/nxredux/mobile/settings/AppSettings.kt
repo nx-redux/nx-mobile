@@ -227,7 +227,7 @@ enum class GridArt(val label: String) {
 }
 
 /**
- * Layouts → Game Switcher layout: FULL (the default), one game's resume frame at a time; LIST, the
+ * Layouts → Game Switcher layout: FULL (the default), the recent games as a row of cards; LIST, the
  * recent games as a game list's List, the selected one's resume frame behind it.
  */
 enum class SwitcherLayout(val label: String) {

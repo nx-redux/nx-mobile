@@ -266,8 +266,8 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         else -> SettingText("")
     }
     SettingsKind.SWITCHER_LAYOUT -> quiet(
-        "One game at a time full screen, or a list of recent games",
-        "Full screen: one game at a time, its picture filling the screen; LEFT / RIGHT move between games. List: the " +
+        "Recent games as a row of cards, or as a list",
+        "Full screen: the games as a row of cards, the selected one in the middle; LEFT / RIGHT move between games. List: the " +
             "games as a List-style game list titled Recent; UP / DOWN move between games.",
     )
     // Controls.

@@ -273,7 +273,7 @@ class AppStateAppearanceTest : AppStateRig() {
             page(SettingsSection.LAYOUT_TOP_ROW),
         )
         assertEquals(listOf("Button hints" to "Show"), page(SettingsSection.LAYOUT_BUTTON_HINTS))
-        assertEquals(listOf("Layout" to "Full screen", "Info" to null, "Details" to "Show", "Achievements" to "Show", "Play time" to "Show"), page(SettingsSection.LAYOUT_SWITCHER))
+        assertEquals(listOf("Layout" to "Full screen"), page(SettingsSection.LAYOUT_SWITCHER))
         assertLayoutsAtDefaults(settings)
     }
 

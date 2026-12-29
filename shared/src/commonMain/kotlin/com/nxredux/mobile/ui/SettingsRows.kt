@@ -202,7 +202,9 @@ internal class SettingsRows(
         )
         SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
         SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
-        SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label)) + group("Info", infoRows(InfoPage.SWITCHER))
+        SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label)) +
+            // Full screen shows no game info.
+            if (deps.settings.switcherLayout == SwitcherLayout.LIST) group("Info", infoRows(InfoPage.SWITCHER)) else emptyList()
         // The on-screen pad's press tick, then a core's rumble.
         SettingsSection.CONTROLS -> listOf(
             SettingsRow(SettingsKind.PAD_VIBRATION, "Pad vibration", deps.settings.padVibration.label),
