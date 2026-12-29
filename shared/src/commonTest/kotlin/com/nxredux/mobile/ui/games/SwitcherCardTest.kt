@@ -107,46 +107,82 @@ class SwitcherCardTest {
     private fun row(count: Int) = SwitcherRow(area, count, density = 1f)
 
     @Test
-    fun the_card_in_focus_is_exactly_on_its_rectangle() {
+    fun the_card_in_focus_is_exactly_the_slot() {
         val r = row(4)
-        for (i in 0..3) assertEquals(0f, r.shift(i, i.toFloat()))
-        assertEquals(switcherCardSlot(area, 1f), r.slot)
+        for (i in 0..3) assertEquals(switcherCardSlot(area, 1f), r.box(i, r.position(i.toFloat(), drag = 0f)))
     }
 
     @Test
-    fun cards_lie_one_slot_and_a_gap_apart() {
+    fun the_cards_beside_it_are_smaller_and_centred_on_its_line_one_gap_apart() { // slot 480 x 360 at (260, 38)
         val r = row(4)
-        val step = switcherCardSlot(area, 1f).width + SWITCHER_CARD_GAP.value
-        for (at in listOf(0f, 0.4f, 2f, 3f)) for (i in 0..2) assertEquals(step, r.shift(i + 1, at) - r.shift(i, at), 0.01f)
+        assertRect(748f, 56f, 432f, 324f, r.box(2, 1f))
+        assertRect(1188f, 56f, 432f, 324f, r.box(3, 1f))
+        assertRect(-180f, 56f, 432f, 324f, r.box(0, 1f))
     }
 
     @Test
-    fun a_tap_finds_the_card_under_it() {
-        val r = row(3) // slots 480 wide, from 260; the next from 748
-        assertEquals(1, r.cardAt(500f, 200f, at = 1f, drag = 0f))
-        assertEquals(2, r.cardAt(900f, 200f, 1f, 0f))
-        assertEquals(0, r.cardAt(100f, 200f, 1f, 0f))
-        assertNull(r.cardAt(744f, 200f, 1f, 0f)) // the gap
-        assertNull(r.cardAt(500f, 450f, 1f, 0f)) // under the card
-        assertNull(r.cardAt(100f, 200f, 0f, 0f)) // nothing before the first
-        assertEquals(1, r.cardAt(900f, 200f, 1f, 300f)) // dragged along
+    fun halfway_through_a_step_the_two_cards_are_equal_and_symmetric() {
+        val r = row(4)
+        assertRect(40f, 47f, 456f, 342f, r.box(1, 1.5f))
+        assertRect(504f, 47f, 456f, 342f, r.box(2, 1.5f))
+    }
+
+    @Test
+    fun the_gap_holds_and_nothing_jumps_all_through_a_step() {
+        val r = row(5)
+        var before = (0..4).map { r.box(it, 1f) }
+        for (k in 1..200) {
+            val now = (0..4).map { r.box(it, 1f + k / 100f) }
+            for (i in 0..3) assertEquals(SWITCHER_CARD_GAP.value, now[i + 1].x - now[i].x - now[i].width, 0.01f)
+            for (i in 0..4) {
+                assertEquals(before[i].x, now[i].x, 5f) // a hundredth of a step
+                assertEquals(before[i].width, now[i].width, 0.5f)
+            }
+            before = now
+        }
+    }
+
+    @Test
+    fun a_swipe_carries_the_card_with_the_finger_and_its_step_moves_nothing() {
+        val r = row(4)
+        val dragged = r.box(1, r.position(1f, drag = -200f))
+        assertEquals(500f - 200f, dragged.x + dragged.width / 2f, 0.01f)
+        for (i in 0..3) {
+            val after = r.box(i, r.position(2f, drag = r.step - 200f)) // the index one on, the drag moved by as much
+            val same = r.box(i, r.position(1f, drag = -200f))
+            assertRect(same.x, same.y, same.width, same.height, after)
+        }
+    }
+
+    @Test
+    fun a_tap_finds_the_card_drawn_under_it() {
+        val r = row(3)
+        assertEquals(1, r.cardAt(500f, 200f, at = 1f))
+        assertEquals(2, r.cardAt(900f, 200f, 1f))
+        assertEquals(0, r.cardAt(100f, 200f, 1f))
+        assertEquals(1, r.cardAt(500f, 45f, 1f))
+        assertNull(r.cardAt(900f, 45f, 1f)) // over a smaller card
+        assertNull(r.cardAt(744f, 200f, 1f)) // the gap
+        assertNull(r.cardAt(500f, 450f, 1f)) // under the card
+        assertNull(r.cardAt(100f, 200f, 0f)) // nothing before the first
+        assertEquals(1, r.cardAt(900f, 200f, r.position(1f, drag = 300f))) // dragged along
     }
 
     @Test
     fun the_cards_in_view_and_one_more_each_way_are_kept() {
         val r = row(9)
-        assertEquals(0..2, r.near(at = 0f, drag = 0f))
-        assertEquals(2..6, r.near(4f, 0f))
-        assertEquals(6..8, r.near(8f, 0f))
+        assertEquals(0..2, r.near(0f))
+        assertEquals(2..6, r.near(4f))
+        assertEquals(6..8, r.near(8f))
     }
 
     @Test
     fun an_edge_fades_only_with_a_card_beyond_it_and_never_into_the_focused_card() {
         val r = row(3)
-        assertTrue(r.startRoom(at = 0f, drag = 0f, inset = 12f) <= 12f)
-        assertEquals(260f, r.endRoom(0f, 0f, 12f), 0.01f)
-        assertEquals(252f, r.startRoom(1f, 0f, 12f), 0.01f) // the first card runs 240 under the frame
-        assertTrue(r.endRoom(2f, 0f, 12f) <= 12f)
-        assertTrue(row(1).endRoom(0f, 0f, 12f) <= 12f)
+        assertTrue(r.startRoom(at = 0f, inset = 12f) <= 12f)
+        assertEquals(260f, r.endRoom(0f, 12f), 0.01f)
+        assertEquals(204f, r.startRoom(1f, 12f), 0.01f) // the first card runs 192 under the frame
+        assertTrue(r.endRoom(2f, 12f) <= 12f)
+        assertTrue(row(1).endRoom(0f, 12f) <= 12f)
     }
 }

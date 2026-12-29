@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -25,6 +26,9 @@ const val SWITCHER_CARD_WIDTH = 0.6f
 
 /** The widest the card gets, so it does not fill a large screen. */
 const val SWITCHER_CARD_MAX_WIDTH_DP = 480f
+
+/** The size of a card beside the one in focus, as a share of its. */
+const val SWITCHER_CARD_SIDE_SCALE = 0.9f
 
 /** The card's shape, whatever its picture's. */
 private const val SWITCHER_CARD_ASPECT = 4f / 3f
@@ -42,8 +46,8 @@ const val SWITCHER_CARD_ROWS_DP = 76f
 internal val SWITCHER_CARD_GAP = 8.dp
 
 /**
- * The Game Switcher's card in [area], in the same pixel space: a 4:3 box in the middle of the room over the rows, the
- * same for every game so the cards line up evenly. As wide as [SWITCHER_CARD_WIDTH] of the area, unless
+ * The Game Switcher's card in focus in [area], in the same pixel space: a 4:3 box in the middle of the room over the
+ * rows, the same for every game. As wide as [SWITCHER_CARD_WIDTH] of the area, unless
  * [SWITCHER_CARD_MAX_WIDTH_DP] or the room's height allows less; empty where there is no room. The game's process and
  * the menu's both take it from here, so the shrinking picture lands on the menu's card.
  */
@@ -78,21 +82,24 @@ fun switcherGrowRect(area: PxRect, windowW: Int, windowH: Int, place: PicturePla
 }
 
 /**
- * [painter] filling [card] (px in [modifier]'s box), cut to its shape ([switcherCropRect]), corners rounded by [radius].
- * Drawn at the exact fractions of a pixel, not laid out: layout rounds to whole ones, and the game's shrinking copy does not.
+ * [painter] filling [card] (px in [modifier]'s box, read as it draws), cut to its shape ([switcherCropRect]), corners
+ * rounded by [radius]. Drawn at the exact fractions of a pixel, not laid out: layout rounds to whole ones, and the game's
+ * shrinking copy does not.
  */
 @Composable
-internal fun SwitcherCardPicture(painter: Painter, card: PxRect, radius: Dp, modifier: Modifier) {
+internal fun SwitcherCardPicture(painter: Painter, card: () -> PxRect, radius: Dp, modifier: Modifier) {
     Spacer(modifier.drawWithCache {
-        val shape = Path().apply {
-            addRoundRect(RoundRect(card.x, card.y, card.x + card.width, card.y + card.height, CornerRadius(radius.toPx())))
-        }
+        val shape = Path()
+        val corner = CornerRadius(radius.toPx())
         onDrawBehind {
+            val at = card()
             // An area too small for a card has none.
-            if (card.width < 1f || card.height < 1f) return@onDrawBehind
+            if (at.width < 1f || at.height < 1f) return@onDrawBehind
+            shape.reset()
+            shape.addRoundRect(RoundRect(at.x, at.y, at.x + at.width, at.y + at.height, corner))
             // A plain colour has no size of its own.
-            val own = painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f && it.height > 0f } ?: Size(card.width, card.height)
-            val whole = switcherCropRect(card, own.width, own.height)
+            val own = painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f && it.height > 0f } ?: Size(at.width, at.height)
+            val whole = switcherCropRect(at, own.width, own.height)
             // Scaled by the canvas: a bitmap's painter rounds the size it is given to whole pixels.
             clipPath(shape) {
                 withTransform({ translate(whole.x, whole.y); scale(whole.width / own.width, whole.height / own.height, Offset.Zero) }) {
@@ -107,28 +114,47 @@ private fun shapeOf(aspect: Float, area: PxRect): Float =
     if (aspect.isFinite() && aspect > 0f) aspect else area.width / area.height
 
 /**
- * The Full screen switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] apart: each the same
- * [switcherCardSlot] shifted sideways. `at`: the card in focus, a fraction between
- * two; `drag`: the finger's shift on top, px.
+ * The Full screen switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] between their edges: the
+ * one in focus on [switcherCardSlot], the others [SWITCHER_CARD_SIDE_SCALE] of it, on its middle line. `at`: the card in
+ * the middle, a fraction between two ([position]); a card's size and place follow from its distance to it alone, so
+ * nothing jumps as the row moves.
  */
 internal class SwitcherRow(private val area: PxRect, private val count: Int, density: Float) {
-    /** A card while it is in focus. */
+    /** The card in focus. */
     val slot: PxRect = switcherCardSlot(area, density)
 
-    /** From one card to the next. */
-    val step: Float = slot.width + SWITCHER_CARD_GAP.value * density
+    private val gap = SWITCHER_CARD_GAP.value * density
 
-    /** How far card [i] is from its place in focus: exactly 0 for the card there. */
-    fun shift(i: Int, at: Float): Float = (i - at) * step
+    /** From the middle of the card in focus to the next one's. */
+    val step: Float = slot.width * (1f + SWITCHER_CARD_SIDE_SCALE) / 2f + gap
 
-    fun cardAt(x: Float, y: Float, at: Float, drag: Float): Int? =
-        if (y < slot.y || y >= slot.y + slot.height) null
-        else (0 until count).firstOrNull { x >= left(it, at, drag) && x < right(it, at, drag) }
+    /** From one card beside it to the one after. */
+    private val sideStep = slot.width * SWITCHER_CARD_SIDE_SCALE + gap
+
+    /** What is in the middle with the row on card [index] (a fraction as it slides) and [drag] px of the finger's on top. */
+    fun position(index: Float, drag: Float): Float = index - drag / step
+
+    /** Card [i]'s size, as a share of the one in focus. */
+    fun scale(i: Int, at: Float): Float = 1f - (1f - SWITCHER_CARD_SIDE_SCALE) * min(abs(i - at), 1f)
+
+    /** Where card [i] is drawn: exactly [slot] for the one in focus. */
+    fun box(i: Int, at: Float): PxRect {
+        val away = i - at
+        val width = slot.width * scale(i, at)
+        val height = slot.height * scale(i, at)
+        val shift = away.coerceIn(-1f, 1f) * step + (away - away.coerceIn(-1f, 1f)) * sideStep
+        return PxRect(slot.x + (slot.width - width) / 2f + shift, slot.y + (slot.height - height) / 2f, width, height)
+    }
+
+    fun cardAt(x: Float, y: Float, at: Float): Int? = (0 until count).firstOrNull {
+        val box = box(it, at)
+        x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
+    }
 
     /** The cards in view and one more each way, so a card's picture is there before the card is. */
-    fun near(at: Float, drag: Float): IntRange {
-        val first = (0 until count).firstOrNull { right(it, at, drag) > 0f } ?: count - 1
-        val last = (0 until count).lastOrNull { left(it, at, drag) < area.width } ?: 0
+    fun near(at: Float): IntRange {
+        val first = (0 until count).firstOrNull { right(it, at) > 0f } ?: (count - 1)
+        val last = (0 until count).lastOrNull { box(it, at).x < area.width } ?: 0
         return (first - 1).coerceAtLeast(0)..(last + 1).coerceAtMost(count - 1)
     }
 
@@ -136,15 +162,12 @@ internal class SwitcherRow(private val area: PxRect, private val count: Int, den
      * How far from the area's start a fade may reach, for a frame of [inset] there: up to the card in focus, and past
      * the frame only as far as the first card has gone under it.
      */
-    fun startRoom(at: Float, drag: Float, inset: Float): Float = min(slot.x, inset + (inset - left(0, at, drag)).coerceAtLeast(0f))
+    fun startRoom(at: Float, inset: Float): Float = min(slot.x, inset + (inset - box(0, at).x).coerceAtLeast(0f))
 
     /** [startRoom] at the area's end, for the last card. */
-    fun endRoom(at: Float, drag: Float, inset: Float): Float =
-        min(slot.x, inset + (right(count - 1, at, drag) - (area.width - inset)).coerceAtLeast(0f))
+    fun endRoom(at: Float, inset: Float): Float = min(slot.x, inset + (right(count - 1, at) - (area.width - inset)).coerceAtLeast(0f))
 
-    private fun left(i: Int, at: Float, drag: Float) = slot.x + shift(i, at) + drag
-
-    private fun right(i: Int, at: Float, drag: Float) = left(i, at, drag) + slot.width
+    private fun right(i: Int, at: Float) = box(i, at).let { it.x + it.width }
 }
 
 private const val MINUTE_MS = 60_000L

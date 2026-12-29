@@ -213,8 +213,9 @@ The rules are in three layers, each adding to the one above:
 - The row shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
   Netplay, then Recent and Search), drawn in pad order.
 - The Games tab picks its hints by priority.
-- The Game Switcher's Full screen: a row of cards of one size ([switcherCardSlot]), each a 4:3 box 60% of the width
-  ([SWITCHER_CARD_WIDTH]), 480 at most, 8 apart, in the middle of the room between 12 from the top and the two rows at
+- The Game Switcher's Full screen: a row of 4:3 cards, the selected one ([switcherCardSlot]) 60% of the width
+  ([SWITCHER_CARD_WIDTH]), 480 at most, those beside it 90% of its size ([SWITCHER_CARD_SIDE_SCALE]) on its middle line,
+  growing and shrinking as the row slides; 8 between edges, corners 14 at either size, in the middle of the room between 12 from the top and the two rows at
   the foot (76, [SWITCHER_CARD_ROWS_DP]). A picture of the game's screen fills its card, cut evenly; box art, a wheel or
   "No preview" sits whole inside it. The neighbours fade out at the sides, the standard 20 fade, only with a card beyond.
   - At the foot, the name with its console and place, and right under it the bottom row ([SwitcherStateRow]): the
