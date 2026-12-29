@@ -19,8 +19,11 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
-/** The widest the Game Switcher's card gets, as a share of the area's width. */
-const val SWITCHER_CARD_MAX_WIDTH = 0.93f
+/**
+ * The least room at each side of the Game Switcher's card, on any window: the card beside it must show there past the
+ * gap between them and the app's black frame, under the edge fade.
+ */
+const val SWITCHER_CARD_SIDE_DP = 56f
 
 /** The gap above the card. */
 const val SWITCHER_CARD_TOP_DP = 12f
@@ -39,12 +42,15 @@ internal const val SWITCHER_ART_ASPECT = 4f / 3f
 
 /**
  * The Game Switcher's card in [area], in the same pixel space, for a picture of [aspect] (width / height). The game's
- * process and the menu's both take it from here, so the shrinking picture lands on the menu's card.
+ * process and the menu's both take it from here, so the shrinking picture lands on the menu's card. As large as the
+ * rows under it and [SWITCHER_CARD_SIDE_DP] beside it, for its neighbours to show in, leave room for; empty where they
+ * leave no width.
  */
 fun switcherCardRect(area: PxRect, aspect: Float, density: Float): PxRect {
     val shape = shapeOf(aspect, area)
     val room = area.height - (SWITCHER_CARD_TOP_DP + SWITCHER_CARD_ROWS_DP) * density
-    val width = min(area.width * SWITCHER_CARD_MAX_WIDTH, room * shape)
+    val between = (area.width - 2 * SWITCHER_CARD_SIDE_DP * density).coerceAtLeast(0f)
+    val width = min(between, room * shape)
     return PxRect(area.x + (area.width - width) / 2f, area.y + SWITCHER_CARD_TOP_DP * density, width, width / shape)
 }
 

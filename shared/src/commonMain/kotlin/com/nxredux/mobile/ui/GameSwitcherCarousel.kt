@@ -17,8 +17,8 @@ import com.nxredux.mobile.ui.components.touchIcons
 import com.nxredux.mobile.ui.components.touchOnly
 import com.nxredux.mobile.ui.games.SWITCHER_ART_ASPECT
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
-import com.nxredux.mobile.ui.games.SWITCHER_CARD_MAX_WIDTH
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_ROWS_DP
+import com.nxredux.mobile.ui.games.SWITCHER_CARD_SIDE_DP
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_TOP_DP
 import com.nxredux.mobile.ui.games.SWITCHER_INFO_GAP
 import com.nxredux.mobile.ui.games.SwitcherCardPicture
@@ -283,7 +283,7 @@ private fun SwitcherCard(
             val density = LocalDensity.current.density
             // Decoded for the largest card of this area, whatever the picture's shape turns out to be.
             val request = remember(shown, context, area, density) {
-                val width = (area.width * SWITCHER_CARD_MAX_WIDTH).roundToInt().coerceAtLeast(1)
+                val width = (area.width - 2 * SWITCHER_CARD_SIDE_DP * density).roundToInt().coerceAtLeast(1)
                 val height = (area.height - (SWITCHER_CARD_TOP_DP + SWITCHER_CARD_ROWS_DP) * density).roundToInt().coerceAtLeast(1)
                 ImageRequest.Builder(context).data(shown).size(CoilSize(width, height)).precision(Precision.INEXACT)
                     .apply { if (shown == resumeFrame) transformations(homeCoverTrim()) }.build()

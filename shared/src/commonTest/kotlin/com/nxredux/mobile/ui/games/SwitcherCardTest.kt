@@ -20,17 +20,18 @@ class SwitcherCardTest {
     }
 
     @Test
-    fun a_wide_picture_stops_at_93_percent_of_the_width() {
+    fun a_wide_picture_leaves_room_for_the_cards_beside_it() {
         val r = switcherCardRect(area, 3f, density = 1f)
-        assertEquals(930f, r.width, 0.01f)
-        assertEquals(310f, r.height, 0.01f)
-        assertEquals(35f, r.x, 0.01f)
+        assertEquals(888f, r.width, 0.01f)
+        assertEquals(296f, r.height, 0.01f)
+        assertEquals(56f, r.x, 0.01f)
     }
 
     @Test
     fun the_area_offset_and_density_carry_through() {
         val r = switcherCardRect(PxRect(100f, 50f, 1000f, 500f), 3f, density = 2f) // top 24, rows 152
-        assertEquals(135f, r.x, 0.01f)
+        assertEquals(776f, r.width, 0.01f)
+        assertEquals(212f, r.x, 0.01f)
         assertEquals(74f, r.y, 0.01f)
     }
 
@@ -39,6 +40,14 @@ class SwitcherCardTest {
         val r = switcherCardRect(PxRect(0f, 0f, 1000f, 324f), 4f / 3f, density = 2f) // room: 324 - 24 - 152 = 148 high
         assertEquals(148f, r.height, 0.01f)
         assertEquals(197.33f, r.width, 0.01f)
+    }
+
+    @Test
+    fun an_area_narrower_than_the_side_room_has_an_empty_card() {
+        val r = switcherCardRect(PxRect(0f, 0f, 100f, 500f), 4f / 3f, density = 1f)
+        assertEquals(0f, r.width)
+        assertEquals(0f, r.height)
+        assertEquals(50f, r.x, 0.01f)
     }
 
     @Test
@@ -143,17 +152,17 @@ class SwitcherCardTest {
         assertEquals(225.33f, r.endRoom(0f, 0f, 12f), 0.01f)
         assertEquals(225.33f, r.startRoom(1f, 0f, 12f), 0.01f)
         assertTrue(r.endRoom(2f, 0f, 12f) <= 12f)
-        val wide = row(3f, 3f) // from 35 to 965
-        assertEquals(35f, wide.endRoom(0f, 0f, 12f), 0.01f)
+        val wide = row(3f, 3f) // from 56 to 944
+        assertEquals(56f, wide.endRoom(0f, 0f, 12f), 0.01f)
         assertTrue(row(3f).endRoom(0f, 0f, 12f) <= 12f)
     }
 
     @Test
     fun the_name_is_under_the_card_upright_and_over_the_rows_sideways() {
         assertEquals(424f, row(4f / 3f, 3f).nameTop(1f), 0.01f)
-        val upright = SwitcherRow(PxRect(0f, 0f, 500f, 1000f), listOf(1f, 3f), 1f) // 465 wide
-        assertEquals(477f, upright.nameTop(0f), 0.01f)
-        assertEquals(167f, upright.nameTop(1f), 0.01f)
-        assertEquals(322f, upright.nameTop(0.5f), 0.01f)
+        val upright = SwitcherRow(PxRect(0f, 0f, 500f, 1000f), listOf(1f, 3f), 1f) // 388 wide
+        assertEquals(400f, upright.nameTop(0f), 0.01f)
+        assertEquals(141.33f, upright.nameTop(1f), 0.01f)
+        assertEquals(270.67f, upright.nameTop(0.5f), 0.01f)
     }
 }

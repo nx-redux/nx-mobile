@@ -218,7 +218,7 @@ The rules are in three layers, each adding to the one above:
   whole line fits ([switcherInfoFits]); a line that does not fit is left out, never cut short and never wrapped onto
   a second line, so the hints' row never grows for them. Button hints hidden: the row keeps its room and the stats
   have its whole width. Touch only (no hint bar): the row is the stats' own, and there is none when they are left out.
-  The eased fade over the row (64, [NX_EASED_FADE_REACH]) is drawn only while the stats show.
+  The row has no fade and no ground of its own: it lies on the page's black, no card reaching under it.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
