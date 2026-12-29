@@ -365,10 +365,10 @@ internal fun screenFrame(): Dp = menuEdge()
 
 /** Solid background frame with rounded inner cutout so scrolling/backdrop content stays inside the screen margin. */
 @Composable
-internal fun ScreenEdges() {
+internal fun ScreenEdges(modifier: Modifier = Modifier) {
     val edge = screenFrame()
     val ground = LocalNxColors.current.background
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize()) {
         val e = edge.toPx()
         val frame = Path().apply {
             fillType = PathFillType.EvenOdd

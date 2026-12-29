@@ -580,6 +580,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
     private val cacheHolds = java.util.concurrent.ConcurrentLinkedQueue<String>()
     @Volatile private var cacheHoldsDrained = false   // set in onDestroy; a hold kept later (an unpack/copy that outlived us) is released at once
     private var resumeCover: ResumeCover? = null   // the resume's screenshot over the game until its frame shows (main thread only)
+    private var noCover = false   // this launch shows none: nothing to resume, no screenshot, or it ended first
+
+    /** A resume's screenshot is on its way and not on screen yet. Main thread only. */
+    val coverDue: Boolean get() = !noCover && host.saves.resumePending && resumeCover?.visible != true
 
     suspend fun start() {
         try {
@@ -593,6 +597,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             // The caller's scope has no handler: uncaught, this would end the game's process with nothing said.
             NxLog.e(TAG_LOG, "launch failed", e)
             host.fail("${host.intentTitle ?: "The game"} could not start: ${e.javaClass.simpleName}")
+        } finally {
+            noCover = true
         }
     }
 
@@ -1670,10 +1676,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
      */
     private fun showResumeCover(tag: String) {
         val saves = host.saves
-        val slot = saves.resumeSlot?.takeIf { saves.resumePending && it != 8 } ?: return   // slot 8 has no screenshot in minarch's scheme
+        val slot = saves.resumeSlot?.takeIf { saves.resumePending && it != 8 } ?: run { noCover = true; return }   // slot 8 has no screenshot in minarch's scheme
         val file = File(host.dataRoot, host.paths.thumb(slot))
         host.lifecycleScope.launch {
-            val bmp = withContext(Dispatchers.IO) { ResumeCover.decode(file) } ?: return@launch
+            val bmp = withContext(Dispatchers.IO) { ResumeCover.decode(file) } ?: run { noCover = true; return@launch }
             if (!saves.resumePending || host.activity.isFinishing) return@launch
             host.renderer.resumeShot = bmp.width to bmp.height
             // Where the picture is drawn, or will be; else (before the game view, or a DS / 3DS before its first frame) the pad skin's glass for the picture the screenshot holds.

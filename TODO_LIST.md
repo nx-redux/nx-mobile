@@ -137,6 +137,8 @@ Nova:
 - [ ] The same game started again from the switcher keeps its own resume point.
 - [ ] A and B on the "Playing now" card, as the home app and not; B from the third card or further: the card flies in.
 - [ ] No slide, black, main menu or flash of the row on the way in, back, or from a grown card into the game.
+- [ ] Resume a DS or 3DS game and a heavy console (PS2, Wii) from Home and from the switcher: the menu stays until the
+      saved picture is up, never frozen for up to its 2 s limit, and no black before the picture.
 - [ ] Back from a switched-to game after Save & Quit: the row is there at once. MENU + SELECT in a game opened by a
       grow: the card rests on the shrunk picture.
 - [ ] A key held through the shrink (SELECT or another) is not stuck after coming back.

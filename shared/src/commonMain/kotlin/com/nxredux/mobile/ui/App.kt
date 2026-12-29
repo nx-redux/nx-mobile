@@ -117,6 +117,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import androidx.compose.runtime.withFrameNanos
 import coil3.request.addLastModifiedToFileCacheKey
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -347,7 +348,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 // The page sliding out takes no taps: they would act on the page sliding in.
                                 if (!live) Box(Modifier.fillMaxSize().inert())
                             }
-                            ScreenEdges()
+                            // A grown card is the game's whole picture, which the game shows with no frame over it.
+                            val framed = animateFloatAsState(if ((screen as? Screen.Switcher)?.grown == true) 0f else 1f, NxMotion.fade(), label = "frame")
+                            ScreenEdges(Modifier.graphicsLayer { alpha = framed.value })
                             // The Netplay side panel over the game list it was opened on; kept mounted so SlidePanel animates out.
                             NetplayOverlay(state, netplayPage?.value)
                             // Kept for its fade once the load is over ([NxOverlayExit]), the last message with it. The wait for a

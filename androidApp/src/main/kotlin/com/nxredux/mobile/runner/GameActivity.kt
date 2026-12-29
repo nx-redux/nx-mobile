@@ -151,6 +151,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_LAUNCH_ID = "launch_id"      // Long: the launcher's launch record (LaunchRecords), marked started once the game runs
         const val EXTRA_GAME_PATH = "game_path"      // the library path (GamePath): game time's identity; absent = not recorded
         const val EXTRA_ART_PATH = "art_path"        // the game's box art (GameSession.artPath): the game panel's header; absent = the console logo
+        private const val OPENING_HOLD_MS = 2_000L   // the menu stays on screen at most this long for a resume's picture ([OpeningHold])
         private const val FINISH_WHEN_HIDDEN_MS = 1_500L   // a quit still on screen this long after asking for the menu finishes anyway
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
         const val EXTRA_NO_OPEN_ANIMATION = "no_open_animation"   // Boolean: opens as a cut (opensWithNoAnimation)
@@ -1025,15 +1026,17 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /**
      * The window opens translucent from Android 11 (Theme.NxMobile.Game, values-v30), the menu showing through until
-     * this screen's first frame is up; a frame after it, it turns opaque on black, so the menu behind can stop.
+     * this screen's first frame is up, which waits for a resume's picture ([OpeningHold]); a frame after it, it turns
+     * opaque on black, so the menu behind can stop.
      */
     private fun opaqueAfterFirstFrame() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val hold = OpeningHold(OPENING_HOLD_MS)
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
+                if (hold.holds(launchPipeline.coverDue, SystemClock.uptimeMillis())) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
-                decor.postOnAnimation {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) decor.postOnAnimation {
                     decor.postOnAnimation {
                         if (isDestroyed) return@postOnAnimation
                         window.setBackgroundDrawable(android.graphics.Color.BLACK.toDrawable())
