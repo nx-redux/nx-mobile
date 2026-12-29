@@ -101,6 +101,7 @@ import com.nxredux.mobile.runner.ScreenCare
 import com.nxredux.mobile.runner.SecondScreenPresentation
 import com.nxredux.mobile.runner.SecondScreens
 import com.nxredux.mobile.runner.Shaders
+import com.nxredux.mobile.runner.SwitcherHandOverHub
 import com.nxredux.mobile.runner.SystemButtonKeys
 import com.nxredux.mobile.runner.SystemFiles
 import com.nxredux.mobile.runner.goImmersive
@@ -607,6 +608,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 connectedPads = { SystemButtonKeys.connected(this) },
                 homes = AndroidHomeLocator(this),
                 switcherReturns = LaunchRecords.of(this),
+                switcherHandOver = SwitcherHandOverHub,
                 ownKeyboard = true,
                 pasteText = { AndroidDeviceInfo.clipboardText(applicationContext) },
                 promptOnSecondDisplay = { promptOnSecond },
@@ -918,7 +920,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
             hang?.let(state::showError)
             gpuDriverNoticeShown = false
             // Taken now, not when the checks below end: a game launched meanwhile arms its own return.
-            val leave = leaveAfterGame.also { leaveAfterGame = false }
+            // A game that left for the Game Switcher leaves the player here, whatever started it.
+            val leave = leaveAfterGame.also { leaveAfterGame = false } && !switcherAsked()
             // Read now: a cover a shortcut tap puts up meanwhile (onNewIntent comes after onStart) is for its own game.
             val cover = state.launchCover.value?.takeIf { ShortcutReturn.coverEnds(back = stoppedSinceShown, launched = it.launched) }
                 ?.let { state.launchCoverReturned() }   // its game is back: nothing is starting under it now
@@ -987,6 +990,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** The game running was started by a phone shortcut: its end sends the menu to the back ([onStart]). */
     private var leaveAfterGame = false
     private var leavingCover: LaunchCover? = null   // over the menu until it has left for the phone's home ([onStop])
+
+    /** A running game asked for the Game Switcher: the menu has it up, or is still to open it. */
+    private fun switcherAsked(): Boolean = SwitcherHandOverHub.requests.value != null || (state.screen.value as? Screen.Switcher)?.live != null
 
     /**
      * The menu gives way to the phone's home. A menu that was the home screen still sits in Android's home task: moved

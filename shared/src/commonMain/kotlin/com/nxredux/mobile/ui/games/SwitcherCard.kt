@@ -10,6 +10,9 @@ const val SWITCHER_CARD_MAX_WIDTH = 0.93f
 /** The gap above the card. */
 const val SWITCHER_CARD_TOP_DP = 12f
 
+/** The card's corners, as a Carousel card's. */
+const val SWITCHER_CARD_CORNER_DP = NX_CARD_CORNER
+
 /** Room under the card for the name row and the info / hints row. */
 const val SWITCHER_CARD_ROWS_DP = 76f
 

@@ -115,7 +115,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameDialogsHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameDialogsHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost, SwitcherExitHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -288,6 +288,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override var focusPaused = false
         private set
     private val saves = SaveSession(this, renderer, menu, dual)
+    internal val switcher = SwitcherExit(this, saves, renderer, padLayout)
     /** The phone's motion sensors, which a Wii, 3DS or Wii U game's controller feeds from. */
     private val motion = PhoneMotion(this)
     private val wii = WiiDolphinController(this, input, saves, motion)
@@ -357,7 +358,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override var canRewind = false
         private set
     /** The core saves states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]); set when the launch resolves the core. */
-    internal var canSaveStates = true
+    override var canSaveStates = true
         private set
     /**
      * Fast forward and rewind on the view; the shortcuts drive it ([onShortcut]), the speed rows configure it ([applyFrontend]).
@@ -602,6 +603,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun onResume() {
         super.onResume()
+        switcher.onResume()   // first: what follows asks whether the core is held
         // The core runs again only with the menu closed (closeMenu resumes it then); a quit never does. Focus held
         // elsewhere: focusResume does, once this window is the top one again.
         if (!corePaused()) {
@@ -660,7 +662,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (roomKept) wireless.recheckDownloadPlayHost()
         else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
-        if (menuOpen || saveChoiceOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (corePaused() || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
     }
 
@@ -731,7 +733,21 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!saveChoiceOpen) releaseCore()
     }
 
-    override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen
+    override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen || switcher.holding
+
+    override fun holdForSwitcher() {
+        input.releaseAllGameInput()
+        holdCore()
+        syncKeepScreenOn()
+        syncMotionSensors()
+    }
+
+    override fun playOnAfterSwitcher() {
+        input.releaseAllGameInput()   // pressed during the shrink, let go in the menu
+        syncKeepScreenOn()
+        syncMotionSensors()
+        if (!corePaused() && !quitting) releaseCore()
+    }
 
     // The resume's save question is up ([SaveSession]): the game stays held under it, whatever gives the focus back
     // or closes the menu meanwhile, until the chosen save is in place.
@@ -831,6 +847,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         dual.onStop()
         super.onStop()
         finishIfWaiting()   // a quit behind the menu now ([finish])
+        switcher.onStop()
     }
 
     /** After a process kill the system recreates this activity with its original intent: what it resumes travels here. */
@@ -857,6 +874,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun finish() {
         if (!relaunching) markClosing()
+        if (switcher.holdFinish(::finish)) return   // a quit into the Game Switcher: again once the menu is ready under it
         // Launcher mode, quit on screen (not a handoff behind the menu, not the GLES relaunch): back to NX Redux's
         // home.
         if (intent.getBooleanExtra(EXTRA_OWN_TASK, false) && !relaunching && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -869,9 +887,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
                 return
             }
         }
+        val cut = switcher.cutsToMenu
+        if (cut && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
         super.finish()
         // The fade to black over 150 ms back to the menu; from Android 14 onCreate sets it as the close override.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) @Suppress("DEPRECATION") overridePendingTransition(0, R.anim.launch_return_out)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) @Suppress("DEPRECATION") overridePendingTransition(0, if (cut) 0 else R.anim.launch_return_out)
     }
 
     /**
@@ -1390,13 +1410,20 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         lifecycleScope.launch {
             withContext(NonCancellable) {
                 val keep = SaveSession.readFresh(QUIT_SETTINGS_REFRESH_MS, refresh = { CoroutineScope(Dispatchers.IO).async { Prefs.refreshGame() }.await() }) { settings.saveOnQuit }
-                // A large state takes seconds to write: past the wait the frozen menu says so. Stopped at the finish, so it
-                // never comes up over a screen already leaving; one already up stays to the end.
-                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
-                val saving = wait?.let { lifecycleScope.launch { delay(it); menu.showQuitSaving() } }
+                // A large state takes seconds to write: past the wait the frozen menu says so, or a notice over the Game
+                // Switcher's card. Stopped at the finish, so it never comes up over a screen already leaving; one already
+                // up stays to the end.
+                val wait = quitSavingWaitMs(chosen, menuOpen || switcher.quitsToSwitcher, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
+                val saving = wait?.let { lifecycleScope.launch { delay(it); showQuitSaving() } }
                 saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = { saving?.cancel(); finish() })
             }
         }
+    }
+
+    private fun showQuitSaving() {
+        if (menuOpen) return menu.showQuitSaving()
+        notifications.push("Saving…", null, QUIT_WRITE_WAIT_MS, SystemClock.elapsedRealtime())
+        publishNotifications()
     }
 
     internal fun refreshSlots(onLast: ((Int) -> Unit)? = null) = saves.refreshSlots(onLast)
@@ -1526,9 +1553,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
 
-    override fun openSwitcher() {
-        NxLog.i(TAG_LOG, "Game Switcher asked for")
-    }
+    override fun openSwitcher() = switcher.open()
 
     /**
      * The second-screen panel's All options: the in-game menu on its Options page (opened for it when closed). Not while
@@ -1752,11 +1777,12 @@ internal fun dsHeldInRoom(menuOpen: Boolean, focusPaused: Boolean, quitting: Boo
     (menuOpen || focusPaused) && !quitting && inRoom
 
 /**
- * How long from now until a quit's frozen menu says it is saving, [sinceChosenMs] after the quit began; null: never
- * (not the player's own quit from the open menu, or no save state is written). A wait already over is 0.
+ * How long from now until a quit says it is saving, [sinceChosenMs] after the quit began; null: never (not the player's
+ * own quit, no save state is written, or nothing [held] on screen to say it over: the open menu, the Game Switcher's
+ * card). A wait already over is 0.
  */
-internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
-    if (chosen && menuOpen && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
+internal fun quitSavingWaitMs(chosen: Boolean, held: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
+    if (chosen && held && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
 
 /**
  * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the screen is

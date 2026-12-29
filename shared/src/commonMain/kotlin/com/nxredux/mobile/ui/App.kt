@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.library.path
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.GameListArt
@@ -183,7 +184,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -304,7 +308,11 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                         Box(m) {
                         Column(Modifier.fillMaxSize()) {
                         if (kidsMode == KidsMode.Parent) KidsParentBar(state::kidsEndParent)
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {
+                            val at = it.positionInWindow()
+                            val window = it.findRootCoordinates().size
+                            state.onContentArea(PxRect(at.x, at.y, it.size.width.toFloat(), it.size.height.toFloat()), window.width, window.height)
+                        }) {
                             // The window decides whether Settings splits; AppState needs it for RIGHT on a category.
                             val split = settingsSplit(splitWindow())
                             LaunchedEffect(split) { state.onSettingsSplit(split) }

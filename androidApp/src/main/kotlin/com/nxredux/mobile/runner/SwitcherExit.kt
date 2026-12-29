@@ -1,0 +1,274 @@
+package com.nxredux.mobile.runner
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Looper
+import android.widget.FrameLayout
+import androidx.lifecycle.lifecycleScope
+import com.nxredux.mobile.R
+import com.nxredux.mobile.launcher.bringHomeTaskToFront
+import com.nxredux.mobile.netplay.NetplaySession
+import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.settings.AndroidAppSettings
+import com.nxredux.mobile.settings.PrefsProvider
+import com.nxredux.mobile.skin.GlassScreen
+import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
+import com.nxredux.mobile.ui.games.switcherCardRect
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.LibretroNetplay
+import com.swordfish.libretrodroid.NxLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import kotlin.math.abs
+
+/** What [SwitcherExit] needs from [GameActivity]: what refuses the switcher, and holding, playing on and quitting. */
+internal interface SwitcherExitHost : GameScreenHost {
+    val settings: AndroidAppSettings
+    val gameReady: Boolean
+    val menuOpen: Boolean
+    val canSaveStates: Boolean
+    val netplayNow: NetplaySession?
+    val dualMode: DualMode
+    /** Stops the core and lets go of the game's held input, as the menu does. */
+    fun holdForSwitcher()
+    /** Plays on, unless something else holds the game too. */
+    fun playOnAfterSwitcher()
+    fun quitGame(chosen: Boolean, autoState: Boolean)
+}
+
+/**
+ * The running game's way into the menu's Game Switcher. The game is held and a copy of its picture shrinks to the
+ * switcher's card while the menu's process puts the switcher up with this game as its first card; then the game leaves
+ * the screen with no animation, the card on the same pixels. In launcher mode it stays alive behind the menu; sharing
+ * the menu's task it saves and quits, the menu being what lies under it. Main thread only.
+ */
+internal class SwitcherExit(
+    private val host: SwitcherExitHost,
+    private val saves: SaveSession,
+    private val renderer: FrontendRenderer,
+    private val padLayout: PadLayoutController,
+) {
+    private val activity get() = host.activity
+    private val root: FrameLayout by lazy { activity.findViewById(R.id.root) }
+    private val shrink by lazy { SwitcherShrink(activity, root) }
+    private val ownTask get() = activity.intent.getBooleanExtra(GameActivity.EXTRA_OWN_TASK, false)
+
+    private var opening = false      // from the press until the game is off the screen, or plays on
+    private var leaving = false      // [opening] in the shared task: the quit under way is this exit's
+    private var shrunk = false       // the copy is on its card (or there is none)
+    private var answered = false     // the menu's call is over, with an answer or not
+    private var menuUp = false       // it came with one
+    private var card: PxRect? = null
+    private var finish: (() -> Unit)? = null   // the quit's finish, kept until the two are in ([holdFinish])
+    private var steps: Job? = null    // the call to the menu, then the wait to be hidden
+    private var uncover: Job? = null
+    private var turns = 0   // a capture that lands after a stop belongs to no later press
+
+    /** The core is held for the switcher: also behind the menu, until the game is back on screen. */
+    var holding = false
+        private set
+
+    /** The quit under way is a shared-task switcher exit's. */
+    val quitsToSwitcher: Boolean get() = leaving
+
+    /** The finish now is a cut: the menu under this screen has the switcher up, its card where the copy is. */
+    val cutsToMenu: Boolean get() = leaving && menuUp
+
+    fun open() {
+        // Without a library path (the DS menu, a Download Play row) the switcher has no card for this game.
+        val gamePath = activity.intent.getStringExtra(GameActivity.EXTRA_GAME_PATH) ?: return
+        // A game that was a netplay session's may have no states to save, whatever its core can do.
+        val canSaveStates = host.canSaveStates && saves.saveStates != null
+        val refusal = switcherRefusal(
+            netplay = host.netplayNow != null, inRoom = LibretroNetplay.dsInRoom(), ready = host.gameReady, resumePending = saves.resumePending,
+            quitting = host.quitting, opening = opening, menuOpen = host.menuOpen, ownTask = ownTask,
+            saveOnQuit = host.settings.saveOnQuit, canSaveStates = canSaveStates,
+        )
+        if (refusal != null) {
+            if (refusal == SwitcherRefusal.NO_RESUME_POINT) {
+                host.toast(if (canSaveStates) "Turn on Save on quit to use the Game Switcher" else "The Game Switcher needs save states")
+            }
+            return
+        }
+        opening = true
+        holding = true
+        shrunk = false
+        answered = false
+        menuUp = false
+        card = null
+        uncover?.cancel()
+        shrink.remove()
+        host.holdForSwitcher()
+        // With a second display in use the picture and the menu may be on different screens: a plain cut.
+        val from = if (host.dualMode == DualMode.OFF) pictureInRoot() else null
+        if (from == null) return depart(gamePath, null, null)
+        val turn = ++turns
+        saves.captureThumbnail(fullSize = true) { frame ->
+            if (opening && turn == turns && !host.quitting) depart(gamePath, frame, from.takeIf { frame != null })
+        }
+    }
+
+    private fun depart(gamePath: String, frame: Bitmap?, from: PxRect?) {
+        val first = if (frame != null && from != null) cardIn(cardArea(), frame) else null
+        if (frame != null && from != null && first != null) {
+            shrink.show(frame, from, gameArea())
+            shrinkTo(first)
+        } else shrunk = true
+        if (!ownTask) {
+            leaving = true
+            host.quitGame(chosen = true, autoState = true)
+        }
+        val place = from?.let { PicturePlace(root.width, root.height, it.x, it.y, it.width, it.height) }
+        val alive = ownTask
+        steps = host.lifecycleScope.launch {
+            val answer = askMenu(gamePath, frame, alive, place)
+            answered = true
+            menuUp = answer != null
+            if (answer == null) return@launch giveUp()
+            // The menu's own area (its skin may not be the game's), once it is known for this very window.
+            val area = answer.area?.takeIf { answer.windowW == root.width && answer.windowH == root.height }
+            if (area != null && frame != null && shrink.shown) cardIn(area, frame)?.takeUnless { it.sameAs(card) }?.let(::shrinkTo)
+            leaveWhenReady()
+        }
+    }
+
+    /** Null when the call failed or gave no answer in [ANSWER_WAIT_MS]; the call blocks, so it runs apart from the wait. */
+    private suspend fun askMenu(gamePath: String, frame: Bitmap?, alive: Boolean, place: PicturePlace?): SwitcherAnswer? {
+        val app = activity.applicationContext
+        return withTimeoutOrNull(ANSWER_WAIT_MS) {
+            CoroutineScope(Dispatchers.IO).async {
+                PrefsProvider.switcherOpen(app, gamePath, frame?.let { writeFrame(File(app.cacheDir, FRAME_FILE), it) }, alive, place)
+            }.await()
+        }
+    }
+
+    private fun writeFrame(file: File, frame: Bitmap): String? = runCatching {
+        file.parentFile?.mkdirs()
+        check(file.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, FRAME_QUALITY, it) }) { "not encoded" }
+        file.absolutePath
+    }.onFailure { NxLog.w(TAG_LOG, "could not write the switcher's frame", it) }.getOrNull()
+
+    private fun shrinkTo(to: PxRect) {
+        card = to
+        shrunk = false
+        shrink.shrinkTo(to, SWITCHER_CARD_CORNER_DP * density) {
+            shrunk = true
+            leaveWhenReady()
+        }
+    }
+
+    private fun leaveWhenReady() {
+        if (!opening || !shrunk || !answered) return
+        if (leaving) return runFinish()
+        if (host.quitting) return   // its finish leaves the screen
+        activity.bringHomeTaskToFront()
+        steps = host.lifecycleScope.launch {
+            delay(HIDDEN_WAIT_MS)
+            giveUp()   // still on screen: the menu never covered the game
+        }
+    }
+
+    /** No switcher after all: the copy goes; the game plays on, or its quit ends as a plain Save & Quit. */
+    private fun giveUp() {
+        shrink.remove()
+        shrunk = true
+        if (leaving) runFinish() else if (!host.quitting) playOn()
+    }
+
+    /**
+     * True while a shared-task exit still waits for the shrink or the menu: [run] is kept and called once both are in.
+     * Never off the main thread: a hung core's finish ([GameActivity.finish]) comes with the main thread stuck.
+     */
+    fun holdFinish(run: () -> Unit): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) return false
+        if (!leaving || (shrunk && answered)) return false
+        finish = run
+        return true
+    }
+
+    private fun runFinish() {
+        val run = finish ?: return
+        finish = null
+        run()
+    }
+
+    /** Off the screen: behind the menu, or the player left some other way in the middle of it. */
+    fun onStop() {
+        steps?.cancel()
+        uncover?.cancel()
+        if (holding) shrink.restore() else shrink.remove()
+        opening = false
+        leaving = false
+        runFinish()
+    }
+
+    /** Back on screen, not only paused for a moment on the way out: the game plays on. */
+    fun onResume() { if (holding && !opening && !host.quitting) playOn() }
+
+    private fun playOn() {
+        holding = false
+        opening = false
+        host.playOnAfterSwitcher()
+        if (!shrink.shown) return
+        val view = host.retroView ?: return shrink.remove()
+        uncover = host.lifecycleScope.launch {
+            val settle = CoverSettle(ResumeCover.SETTLE_FRAMES, ResumeCover.SETTLE_MAX_FRAMES)
+            withTimeoutOrNull(UNCOVER_WAIT_MS) {
+                view.getGLRetroEvents().filter { it is GLRetroView.GLRetroEvents.FrameRendered }
+                    .first { settle.frame(view.getGameGeometry().toList()) }
+            }
+            shrink.fadeOut()
+        }
+    }
+
+    private val density get() = activity.resources.displayMetrics.density
+
+    /** Where the frame a full-size capture keeps is drawn: the picture, cut to the game view as the copy is. */
+    private fun pictureInRoot(): PxRect? {
+        val view = host.retroView?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+        val crop = thumbnailCrop(renderer.thumbnailSource().picture, view.width, view.height)
+        val at = crop?.let { Rect(it.x, it.y, it.x + it.width, it.y + it.height) } ?: Rect(0, 0, view.width, view.height)
+        root.offsetDescendantRectToMyCoords(view, at)
+        return at.toPxRect()
+    }
+
+    private fun gameArea(): PxRect {
+        val game = activity.findViewById<FrameLayout>(R.id.gameContainer)
+        return Rect(game.left, game.top, game.right, game.bottom).toPxRect()
+    }
+
+    /** The menu's area as far as this screen can tell: its skin's screen, else the game's whole area. */
+    private fun cardArea(): PxRect {
+        val skin = padLayout.takeIf { it.skinShown }?.skinPlacement() ?: return gameArea()
+        return CARD_GLASSES.firstNotNullOfOrNull { skin.glass(it)?.rect } ?: gameArea()
+    }
+
+    /** Null in an area too small for a card. */
+    private fun cardIn(area: PxRect, frame: Bitmap): PxRect? =
+        switcherCardRect(area, frame.width.toFloat() / frame.height, density).takeIf { it.width >= 1f && it.height >= 1f }
+
+    private companion object {
+        const val FRAME_FILE = "switcher/live.jpg"
+        const val FRAME_QUALITY = 95
+        /** The menu's process may have to start first. */
+        const val ANSWER_WAIT_MS = 3_000L
+        /** A game still on screen this long after asking for the menu plays on. */
+        const val HIDDEN_WAIT_MS = 1_500L
+        /** The copy goes even when no frame comes (the game held by something else). */
+        const val UNCOVER_WAIT_MS = 1_000L
+        val CARD_GLASSES = listOf(GlassScreen.PICTURE, GlassScreen.TOP, GlassScreen.STACK)
+
+        fun Rect.toPxRect() = PxRect(left.toFloat(), top.toFloat(), width().toFloat(), height().toFloat())
+
+        fun PxRect.sameAs(other: PxRect?): Boolean =
+            other != null && abs(x - other.x) < 1f && abs(y - other.y) < 1f && abs(width - other.width) < 1f && abs(height - other.height) < 1f
+    }
+}

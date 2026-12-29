@@ -50,11 +50,13 @@ import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.options.EmulatorPage
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.Console
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.DsMenu
 import com.nxredux.mobile.runner.N3dsDownloadPlay
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.runner.withConsole
 import com.nxredux.mobile.runner.withEntry
 import com.nxredux.mobile.scraper.ArtSlot
@@ -1476,6 +1478,15 @@ class AppState(
 
     /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
     fun endLaunchCover() { _launchCover.value = null }
+
+    /** A running game asks for the switcher: its own launch cover, still up under it, would hide the switcher. */
+    private fun openSwitcherFromGame(request: SwitcherRequest) {
+        if (_launchCover.value?.launched == true) endLaunchCover()
+        switcher.openFromGame(request)
+    }
+
+    /** Where the pages are drawn, in window px: a game leaving for the switcher shrinks to the card of this area. */
+    fun onContentArea(area: PxRect, windowW: Int, windowH: Int) { deps.switcherHandOver?.menuArea(area, windowW, windowH) }
 
     /** The cover's game is back: the cover stays, black alone, until the menu takes it down. The cover as it is now. */
     fun launchCoverReturned(): LaunchCover? {
@@ -4599,7 +4610,7 @@ class AppState(
         // Last in the class: the scope may run a collector up to its first suspension right here, during construction, so
         // every property the collectors below read is set by now.
         switcher.restoreReturn()
-        deps.switcherHandOver?.let { games -> scope.launch { games.requests.collect { it?.let(switcher::openFromGame) } } }
+        deps.switcherHandOver?.let { games -> scope.launch { games.requests.collect { it?.let(::openSwitcherFromGame) } } }
         updates.start()
         scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the
