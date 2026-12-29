@@ -189,13 +189,13 @@ internal class SwitcherExit(
         val app = activity.applicationContext
         return withTimeoutOrNull(ANSWER_WAIT_MS) {
             CoroutineScope(Dispatchers.IO).async {
-                PrefsProvider.switcherOpen(app, gamePath, frame?.let { writeFrame(File(app.cacheDir, FRAME_FILE), it) }, alive, place)
+                PrefsProvider.switcherOpen(app, gamePath, frame?.let { writeFrame(File(app.cacheDir, FRAME_DIR), it) }, alive, place)
             }.await()
         }
     }
 
-    private fun writeFrame(file: File, frame: Bitmap): String? = runCatching {
-        file.parentFile?.mkdirs()
+    private fun writeFrame(dir: File, frame: Bitmap): String? = runCatching {
+        val file = nextFrameFile(dir)
         check(file.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, FRAME_QUALITY, it) }) { "not encoded" }
         file.absolutePath
     }.onFailure { NxLog.w(TAG_LOG, "could not write the switcher's frame", it) }.getOrNull()
@@ -311,7 +311,7 @@ internal class SwitcherExit(
         switcherCardSlot(area, density).takeIf { it.width >= 1f && it.height >= 1f }
 
     private companion object {
-        const val FRAME_FILE = "switcher/live.jpg"
+        const val FRAME_DIR = "switcher"
         const val FRAME_QUALITY = 95
         /** A capture that has not answered by then goes without its picture: a plain cut. */
         const val FRAME_WAIT_MS = 1_000L
@@ -330,4 +330,14 @@ internal class SwitcherExit(
         fun PxRect.sameAs(other: PxRect?): Boolean =
             other != null && abs(x - other.x) < 1f && abs(y - other.y) < 1f && abs(width - other.width) < 1f && abs(height - other.height) < 1f
     }
+}
+
+/**
+ * A new file in [dir] for a frame on its way to the menu. A call given up on may still be reading its own, so no file is
+ * written twice and the newest one stays; the ones before it go.
+ */
+internal fun nextFrameFile(dir: File): File {
+    dir.mkdirs()
+    dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(1).forEach { it.delete() }
+    return File.createTempFile("live", ".jpg", dir)
 }
