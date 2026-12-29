@@ -5,8 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QuitSavingWaitTest {
-    private fun wait(chosen: Boolean = true, held: Boolean = true, stateWritten: Boolean = true, since: Long = 0L) =
-        quitSavingWaitMs(chosen, held, stateWritten, sinceChosenMs = since, noticeAfterMs = 300L)
+    private fun wait(chosen: Boolean = true, menuOpen: Boolean = true, stateWritten: Boolean = true, since: Long = 0L) =
+        quitSavingWaitMs(chosen, menuOpen, stateWritten, sinceChosenMs = since, noticeAfterMs = 300L)
 
     @Test fun aChosenSaveAndQuitWaitsTheWholeTime() = assertEquals(300L, wait())
 
@@ -19,7 +19,7 @@ class QuitSavingWaitTest {
 
     @Test fun aQuitNobodyChoseShowsNothing() = assertNull(wait(chosen = false))
 
-    @Test fun aQuitWithNothingHeldOnScreenShowsNothing() = assertNull(wait(held = false))
+    @Test fun aQuitWithNoMenuOpenShowsNothing() = assertNull(wait(menuOpen = false))
 
     @Test fun aQuitThatWritesNoStateShowsNothing() = assertNull(wait(stateWritten = false))
 }

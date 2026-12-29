@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -440,6 +441,36 @@ internal class SaveSession(
                     onSaved()
                 }.onFailure { NxLog.w(TAG_LOG, "resume point before Wii HOME failed", it) }
                 withContext(Dispatchers.Main) { done() }
+            }.also { trackSlotJob(it) }
+        }
+    }
+
+    /**
+     * The resume point (slot 9, its thumb and the pointer) of a game about to close for the Game Switcher, written before
+     * any of its quit, which then keeps it as it is ([writeOnQuit] without autoState). The game must be held, so the
+     * battery save the quit writes is still the state's. [done] on main: true only once state and pointer are on disk.
+     * Tracked as a slot job, as [writeHomeResumePoint].
+     */
+    fun writeBeforeSwitcher(done: (written: Boolean) -> Unit) {
+        val view = host.retroView ?: return done(false)
+        val ss = saveStates ?: return done(false)
+        captureThumbnail { bmp ->
+            val running = slotJobs.toList()   // taken now: this one joins the list too
+            host.lifecycleScope.launch(Dispatchers.IO) {
+                val written = runCatching {
+                    running.joinAll()   // a manual Load still running would replace the state just written
+                    val bytes = host.speed.aroundState { withLiveCore { view.serializeState() } }
+                    check(bytes != null && bytes.isNotEmpty()) { "core returned no state" }
+                    autoWriter.submit {
+                        ss.writeAuto(bytes)
+                        lastResumePoint = NxPaths.AUTO_SLOT
+                        // After the state: a failed write leaves the last resume point with its own picture.
+                        if (bmp != null) runCatching { ss.writeAutoThumb(bmp) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb failed", it) }
+                        ss.markAuto(onlyIfNotManual = false)
+                        lastSlotCache = ss.lastSlot()
+                    }.get()
+                }.onFailure { NxLog.e(TAG_LOG, "resume point before the Game Switcher failed", it) }.isSuccess
+                withContext(Dispatchers.Main) { done(written) }
             }.also { trackSlotJob(it) }
         }
     }

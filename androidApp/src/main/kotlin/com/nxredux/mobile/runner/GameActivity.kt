@@ -749,6 +749,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!corePaused() && !quitting) releaseCore()
     }
 
+    override fun showSwitcherSaving(): () -> Unit {
+        val id = notifications.push("Saving…", null, QUIT_WRITE_WAIT_MS, SystemClock.elapsedRealtime())
+        publishNotifications()
+        return { notifications.dismiss(id); publishNotifications() }
+    }
+
     // The resume's save question is up ([SaveSession]): the game stays held under it, whatever gives the focus back
     // or closes the menu meanwhile, until the chosen save is in place.
     private var saveChoiceOpen = false
@@ -1410,27 +1416,21 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         lifecycleScope.launch {
             withContext(NonCancellable) {
                 val keep = SaveSession.readFresh(QUIT_SETTINGS_REFRESH_MS, refresh = { CoroutineScope(Dispatchers.IO).async { Prefs.refreshGame() }.await() }) { settings.saveOnQuit }
-                // A large state takes seconds to write: past the wait the frozen menu says so, or a notice over the Game
-                // Switcher's card. Stopped at the finish, so it never comes up over a screen already leaving; one already
-                // up stays to the end.
-                val wait = quitSavingWaitMs(chosen, menuOpen || switcher.quitsToSwitcher, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
-                val saving = wait?.let { lifecycleScope.launch { delay(it); showQuitSaving() } }
+                // A large state takes seconds to write: past the wait the frozen menu says so. Stopped at the finish, so it
+                // never comes up over a screen already leaving; one already up stays to the end.
+                val wait = quitSavingWaitMs(chosen, menuOpen, stateWritten = keep && canSaveStates && !saves.resumePending, sinceChosenMs = SystemClock.elapsedRealtime() - chosenAt, noticeAfterMs = QUIT_SAVING_NOTICE_MS)
+                val saving = wait?.let { lifecycleScope.launch { delay(it); menu.showQuitSaving() } }
                 saves.writeOnQuit(view, chosen, keep, release = { live -> ach?.stop(native = live) }, finish = { saving?.cancel(); finish() })
             }
         }
     }
 
-    private fun showQuitSaving() {
-        if (menuOpen) return menu.showQuitSaving()
-        notifications.push("Saving…", null, QUIT_WRITE_WAIT_MS, SystemClock.elapsedRealtime())
-        publishNotifications()
-    }
-
     internal fun refreshSlots(onLast: ((Int) -> Unit)? = null) = saves.refreshSlots(onLast)
 
-    override fun saveToSlot(slot: Int) = saves.saveToSlot(slot)
+    // Held for the Game Switcher, its resume point may be being written: no slot moves under it, as under a quit.
+    override fun saveToSlot(slot: Int) { if (!switcher.holding) saves.saveToSlot(slot) }
 
-    override fun loadFromSlot(slot: Int) = saves.loadFromSlot(slot)
+    override fun loadFromSlot(slot: Int) { if (!switcher.holding) saves.loadFromSlot(slot) }
 
     // ------------------------------------------------------------------ netplay
 
@@ -1777,12 +1777,11 @@ internal fun dsHeldInRoom(menuOpen: Boolean, focusPaused: Boolean, quitting: Boo
     (menuOpen || focusPaused) && !quitting && inRoom
 
 /**
- * How long from now until a quit says it is saving, [sinceChosenMs] after the quit began; null: never (not the player's
- * own quit, no save state is written, or nothing [held] on screen to say it over: the open menu, the Game Switcher's
- * card). A wait already over is 0.
+ * How long from now until a quit's frozen menu says it is saving, [sinceChosenMs] after the quit began; null: never
+ * (not the player's own quit from the open menu, or no save state is written). A wait already over is 0.
  */
-internal fun quitSavingWaitMs(chosen: Boolean, held: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
-    if (chosen && held && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
+internal fun quitSavingWaitMs(chosen: Boolean, menuOpen: Boolean, stateWritten: Boolean, sinceChosenMs: Long, noticeAfterMs: Long): Long? =
+    if (chosen && menuOpen && stateWritten) (noticeAfterMs - sinceChosenMs).coerceAtLeast(0L) else null
 
 /**
  * A brief notice goes on the in-game overlay only where it will be seen: the overlay exists ([overlayUp]), the screen is

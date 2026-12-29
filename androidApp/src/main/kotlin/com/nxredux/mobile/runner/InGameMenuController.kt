@@ -452,7 +452,8 @@ internal class InGameMenuController(
     }
 
     fun handle(effect: MenuEffect?) {
-        if (host.quitting) return   // a quit is in flight: nothing may resume, save or re-quit before finish()
+        // A quit is in flight, or the game is held on its way to the Game Switcher: nothing may resume, save or re-quit.
+        if (host.quitting || host.switcher.holding) return
         when (effect) {
             null -> Unit
             MenuEffect.Close -> closeMenu()

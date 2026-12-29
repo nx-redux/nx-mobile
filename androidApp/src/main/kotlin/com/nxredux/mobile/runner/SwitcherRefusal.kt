@@ -16,3 +16,16 @@ fun switcherRefusal(
     !ownTask && (!saveOnQuit || !canSaveStates) -> SwitcherRefusal.NO_RESUME_POINT
     else -> null
 }
+
+/** What a shared-task exit does once its resume save has ended. */
+enum class SwitcherSaveStep { CLOSE, STAY, NOTHING }
+
+/**
+ * The game closes for the switcher only on a resume save that was [written]; else it stays and plays on. Nothing when the
+ * exit is over already: the player left another way (not [opening]), or a quit of its own has begun ([quitting]).
+ */
+fun afterSwitcherSave(written: Boolean, opening: Boolean, quitting: Boolean): SwitcherSaveStep = when {
+    !opening || quitting -> SwitcherSaveStep.NOTHING
+    written -> SwitcherSaveStep.CLOSE
+    else -> SwitcherSaveStep.STAY
+}

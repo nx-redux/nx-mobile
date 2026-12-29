@@ -42,13 +42,16 @@ internal interface SwitcherExitHost : GameScreenHost {
     /** Plays on, unless something else holds the game too. */
     fun playOnAfterSwitcher()
     fun quitGame(chosen: Boolean, autoState: Boolean)
+    /** Says over the card that the game is saving; the result takes the notice away. */
+    fun showSwitcherSaving(): () -> Unit
 }
 
 /**
  * The running game's way into the menu's Game Switcher. The game is held and a copy of its picture shrinks to the
  * switcher's card while the menu's process puts the switcher up with this game as its first card; then the game leaves
- * the screen with no animation, the card on the same pixels. In launcher mode it stays alive behind the menu; sharing
- * the menu's task it saves and quits, the menu being what lies under it. Main thread only.
+ * the screen with no animation, the card on the same pixels. In launcher mode it stays alive behind the menu. Sharing
+ * the menu's task it writes its resume point first, the card holding meanwhile, and only once that is on disk asks the
+ * menu and quits, the menu being what lies under it; a game whose save failed plays on. Main thread only.
  */
 internal class SwitcherExit(
     private val host: SwitcherExitHost,
@@ -70,14 +73,13 @@ internal class SwitcherExit(
     private var finish: (() -> Unit)? = null   // the quit's finish, kept until the two are in ([holdFinish])
     private var steps: Job? = null    // the call to the menu, then the wait to be hidden
     private var uncover: Job? = null
-    private var turns = 0   // a capture that lands after a stop belongs to no later press
+    private var savingWait: Job? = null
+    private var dropSaving: (() -> Unit)? = null   // the saving notice is up
+    private var turns = 0   // a capture or a save that ends after a stop belongs to no later press
 
     /** The core is held for the switcher: also behind the menu, until the game is back on screen. */
     var holding = false
         private set
-
-    /** The quit under way is a shared-task switcher exit's. */
-    val quitsToSwitcher: Boolean get() = leaving
 
     /** The finish now is a cut: the menu under this screen has the switcher up, its card where the copy is. */
     val cutsToMenu: Boolean get() = leaving && menuUp
@@ -98,6 +100,7 @@ internal class SwitcherExit(
             }
             return
         }
+        val turn = ++turns
         opening = true
         holding = true
         shrunk = false
@@ -110,7 +113,6 @@ internal class SwitcherExit(
         // With a second display in use the picture and the menu may be on different screens: a plain cut.
         val from = if (host.dualMode == DualMode.OFF) pictureInRoot() else null
         if (from == null) return depart(gamePath, null, null)
-        val turn = ++turns
         saves.captureThumbnail(fullSize = true) { frame ->
             if (opening && turn == turns && !host.quitting) depart(gamePath, frame, from.takeIf { frame != null })
         }
@@ -122,12 +124,40 @@ internal class SwitcherExit(
             shrink.show(frame, from, gameArea())
             shrinkTo(first)
         } else shrunk = true
-        if (!ownTask) {
-            leaving = true
-            host.quitGame(chosen = true, autoState = true)
+        if (ownTask) return askForSwitcher(gamePath, frame, from, alive = true)
+        val turn = turns
+        savingWait = host.lifecycleScope.launch {
+            delay(SAVING_NOTICE_MS)
+            dropSaving = host.showSwitcherSaving()
         }
+        saves.writeBeforeSwitcher { written -> if (turn == turns) afterSave(written, gamePath, frame, from) }
+    }
+
+    /** Nothing of the quit has begun until here, nor has the menu heard of it: a failed save has only the hold to undo. */
+    private fun afterSave(written: Boolean, gamePath: String, frame: Bitmap?, from: PxRect?) {
+        when (afterSwitcherSave(written, opening, host.quitting)) {
+            SwitcherSaveStep.CLOSE -> {
+                savingWait?.cancel()   // a notice already up stays until the screen goes
+                leaving = true
+                host.quitGame(chosen = true, autoState = false)   // the resume point just written is kept
+                askForSwitcher(gamePath, frame, from, alive = false)
+            }
+            SwitcherSaveStep.STAY -> {
+                giveUp()
+                host.toast("Could not save resume point")
+            }
+            SwitcherSaveStep.NOTHING -> Unit
+        }
+    }
+
+    private fun endSavingNotice() {
+        savingWait?.cancel()
+        dropSaving?.invoke()
+        dropSaving = null
+    }
+
+    private fun askForSwitcher(gamePath: String, frame: Bitmap?, from: PxRect?, alive: Boolean) {
         val place = from?.let { PicturePlace(root.width, root.height, it.x, it.y, it.width, it.height) }
-        val alive = ownTask
         steps = host.lifecycleScope.launch {
             val answer = askMenu(gamePath, frame, alive, place)
             answered = true
@@ -204,6 +234,7 @@ internal class SwitcherExit(
     fun onStop() {
         steps?.cancel()
         uncover?.cancel()
+        endSavingNotice()
         if (holding) shrink.restore() else shrink.remove()
         opening = false
         leaving = false
@@ -214,6 +245,7 @@ internal class SwitcherExit(
     fun onResume() { if (holding && !opening && !host.quitting) playOn() }
 
     private fun playOn() {
+        endSavingNotice()
         holding = false
         opening = false
         host.playOnAfterSwitcher()
@@ -258,6 +290,8 @@ internal class SwitcherExit(
     private companion object {
         const val FRAME_FILE = "switcher/live.jpg"
         const val FRAME_QUALITY = 95
+        /** How long the save may take before a notice says so: a quick one shows nothing. */
+        const val SAVING_NOTICE_MS = 300L
         /** The menu's process may have to start first. */
         const val ANSWER_WAIT_MS = 3_000L
         /** A game still on screen this long after asking for the menu plays on. */
