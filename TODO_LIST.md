@@ -112,6 +112,80 @@ Fixed:
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
 
+## Game Switcher from inside a game (feat/game-switcher-flow): checks, docs and release note owed
+
+Unit-tested. Checked on the Nova (2026-12-29) with a GBA game: into the switcher and back with B, as the home app and
+not; the card's look and sizes; the grow from a card into a game.
+
+Nova:
+
+- [ ] A PS2 or Wii game, not as the home app: "Saving…" over the shrunk card, the shrink stays smooth, how long the cut
+      takes, one state write in the log.
+- [ ] Save on quit off, and a console without save states, not as the home app: the one-line message and the game plays
+      on. As the home app the switcher opens.
+- [ ] A resume save that fails, not as the home app (full storage or a read-only state folder): the game plays on with
+      sound and input and "Could not save resume point", MENU and Back work, play time and achievements still count, no
+      switcher in the menu. With the storage freed the combo works and Save & Quit resumes.
+- [ ] Kids Mode Locked: MENU + SELECT, back to the game, and a switch to another game.
+- [ ] A game Android killed while paused under the switcher: its card turns to "Saved …" and A starts it again.
+- [ ] As the home app, the menu's process closed by Android, a game rumbling at the combo: no vibration or sound behind
+      the menu, the card stays until the switcher shows, and coming back is covered.
+- [ ] A game started from a phone home-screen shortcut: the switcher opens, not the phone's home.
+- [ ] Switching between two games: the first resumes where it was left, also when its last save was a manual slot.
+- [ ] The same game started again from the switcher keeps its own resume point.
+- [ ] A and B on the "Playing now" card, as the home app and not; B from the third card or further: the card flies in.
+- [ ] No slide, black, main menu or flash of the row on the way in, back, or from a grown card into the game.
+- [ ] Back from a switched-to game after Save & Quit: the row is there at once. MENU + SELECT in a game opened by a
+      grow: the card rests on the shrunk picture.
+- [ ] A key held through the shrink (SELECT or another) is not stuck after coming back.
+- [ ] After coming back, Recents shows one game entry and MENU + SELECT works again.
+- [ ] After a switcher exit, a game with a battery save resumes without the "which save" question.
+- [ ] Start a game not as the home app, then make NX Redux the home app, press Home and pick the same game: it comes
+      back, with no second game screen and no "No content given".
+- [ ] SELECT on the main menu, then A on a game with a resume point opens it as a cut; one without still fades.
+- [ ] A swipe's release and a held Left / Right along the row; neighbouring pictures' first load.
+- [ ] DS, 3DS and Wii U: one screen shrinks, the other fades; the grow lands on that screen.
+- [ ] With the second screen: a plain cut into the switcher, as the home app and not, with the menu on either screen; a
+      game brought back returns on the screen it was on; unplugging the screen while the switcher is up.
+- [ ] A game on the second screen that never covers the menu: the grown card lets go after 10 seconds and the pad works;
+      a slow first start is not taken for one.
+- [ ] A game that will not start (its ROM deleted): the grown card shrinks back under the error.
+- [ ] The touch shortcut button "Switcher" opens it.
+- [ ] MENU + SELECT on a second controller does nothing (player 1 only): a known limit to confirm.
+- [ ] Pad hidden, a console skin other than the menu's (a DS one too) and a non-default scaling: the card does not move
+      at the cut, and the grown card lands on the game's picture.
+- [ ] A skin whose glass is smaller than the game's picture: how the grown picture is cut at the menu's edge.
+- [ ] A save picture brought by Device Sync: it shows without black bars, and the grow is not placed by this phone's old
+      picture position.
+- [ ] Android's "Remove animations": the shrink, the grow and the row are cuts and nothing hangs.
+- [ ] An update over a build with the List layout chosen: the switcher opens as the carousel.
+
+Fold:
+
+- [ ] MENU + SELECT and back with B, as the home app and not, on the cover and inner screens: no slide or black frame,
+      and the card does not move at the cut (with the pad, a skin and full screen).
+- [ ] The card's look and size on the cover and inner screens, and the grow from a card into a game.
+
+Small and upright screens:
+
+- [ ] How much of the next card shows at 60% of the width, and how its edge fade looks.
+- [ ] A narrow upright screen with a pad or skin: the "Saved …" text beside three hints.
+
+Docs and release note:
+
+- [ ] Docs: the Game Switcher page (the carousel, opening it from a game with MENU + SELECT, Playing now / Saved, Back
+      to game / Switch, what happens as the home app and not).
+- [ ] Docs: the Shortcuts page (the Game Switcher shortcut; MENU now opens the in-game menu on release).
+- [ ] Docs: the Layouts page (the Game Switcher section is gone).
+- [ ] Docs: screenshots of the new switcher.
+- [ ] Release note: MENU + SELECT in a game opens the Game Switcher, now a row of cards; a controller's MENU opens the
+      in-game menu on release; the List layout and its option are gone.
+
+Later:
+
+- [ ] The handheld (nx-redux) gets the same card look and "back to game".
+- [ ] `androidApp/src/main/baseline-prof.txt` still names removed classes: record it again.
+
 ## A card mounted while the menu is up (#451, #453, fix/first-seen-after-card-away): checks owed
 
 Unit-tested; the library's return after a restart was checked by #451's author on their own device.
