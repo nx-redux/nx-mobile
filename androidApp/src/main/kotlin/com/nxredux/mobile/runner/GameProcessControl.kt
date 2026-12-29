@@ -102,12 +102,13 @@ class GameProcessControl(
 
         fun of(context: Context): GameProcessControl {
             val app = context.applicationContext
+            val store = LiveGameStore.of(app)
             return GameProcessControl(
-                LiveGameStore.of(app),
+                store,
                 // Foreground: a background broadcast can wait in the queue for many seconds, all of it counted as a stall.
                 sendEnd = { app.sendBroadcast(Intent(endGameAction(app)).setPackage(app.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) },
                 killPid = { android.os.Process.killProcess(it) },
-                bringToFront = { bringGameToFront(app) },
+                bringToFront = { store.current()?.let { bringGameToFront(app, it.launchId) } == true },
                 sleep = { Thread.sleep(it) },
                 heartbeat = GameHeartbeat.reader(app),
                 gameProcessListed = { gameProcessListed(app) },
@@ -123,8 +124,11 @@ class GameProcessControl(
         /**
          * The game's own task (launcher mode) to the front, its process and screen as they were. False when there is
          * none: outside launcher mode the game shares the menu's task, which the menu itself is on top of now.
+         * By a start with NO_ANIMATION, the one switch Android honours on a task change (AppTask.moveToFront slides, so it
+         * is only the fallback). The start is the task's own root intent again, so Android brings that task forward and
+         * never adds a second screen; [launchId] is the living screen's, which then ignores it ([GameActivity.onNewIntent]).
          */
-        private fun bringGameToFront(context: Context): Boolean {
+        private fun bringGameToFront(context: Context, launchId: Long): Boolean {
             val game = GameActivity::class.java.name
             val tasks = runCatching { context.getSystemService(ActivityManager::class.java).appTasks }.getOrNull() ?: return false
             val task = tasks.firstOrNull { t ->
@@ -134,6 +138,11 @@ class GameProcessControl(
                     base == game || info.topActivity?.className == game
                 }.getOrDefault(false)
             } ?: return false
+            // No action, data or package: with any, Android would not take it for the root intent ([LibretroRunner]'s).
+            val back = Intent(context, GameActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .putExtra(GameActivity.EXTRA_LAUNCH_ID, launchId)
+            if (runCatching { context.startActivity(back) }.onFailure { NxLog.w(TAG_LOG, "could not start the game's task again", it) }.isSuccess) return true
             return runCatching { task.moveToFront() }.onFailure { NxLog.w(TAG_LOG, "could not bring the game back", it) }.isSuccess
         }
     }

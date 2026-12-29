@@ -1,6 +1,8 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.MergedLabels
+import com.nxredux.mobile.library.path
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.shared.res.Res
@@ -26,9 +28,12 @@ import com.nxredux.mobile.ui.components.swallowTaps
 import com.nxredux.mobile.ui.components.touchIcons
 import com.nxredux.mobile.ui.components.touchOnly
 import com.nxredux.mobile.ui.games.NX_EASED_FADE_REACH
+import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
+import com.nxredux.mobile.ui.games.SwitcherCardPicture
 import com.nxredux.mobile.ui.games.SwitcherInfoRow
 import com.nxredux.mobile.ui.games.homeCoverTrim
 import com.nxredux.mobile.ui.games.nxTopBandFade
+import com.nxredux.mobile.ui.games.switcherCardRect
 import com.nxredux.mobile.ui.layouts.BoxCover
 import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
 import com.nxredux.mobile.ui.pad.LocalPortrait
@@ -60,9 +65,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -170,6 +178,17 @@ private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Un
     onState = { if (it is AsyncImagePainter.State.Error) onFailed(url) },
 )
 
+/**
+ * [frame] as the switcher's card, on the pixels its game shrank its copy to: the same [switcherCardRect] of the same area,
+ * this box being the content area the menu reports ([AppState.onContentArea]). Already decoded, so the first frame has it.
+ */
+@Composable
+private fun LiveCard(frame: ImageBitmap) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val area = PxRect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+    val rect = switcherCardRect(area, frame.width.toFloat() / frame.height, LocalDensity.current.density)
+    SwitcherCardPicture(remember(frame) { BitmapPainter(frame) }, rect, SWITCHER_CARD_CORNER_DP.dp, Modifier.fillMaxSize())
+}
+
 @Composable
 private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = NxDialog(
     "Remove", "Remove \"${entry.game.shownName}\" from recents?",
@@ -184,6 +203,7 @@ private fun RemoveDialog(entry: SwitcherEntry, onButton: (NxButton) -> Unit) = N
  * fling moves too, the game arriving in a short slide from the side the finger was heading for.
  * Y asks for confirmation first ([Screen.Switcher.confirmRemove]). The info line follows its Info group
  * (the caller's [info]), and with Button hints hidden (where they can be) it has the bar's whole row, over its scrim.
+ * The game the switcher was opened from is a card instead ([LiveCard]), where that game left its own picture.
  */
 @Composable
 private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton) -> Unit, modifier: Modifier, info: List<InfoLine>, backdropArt: BackdropArt) {
@@ -227,9 +247,16 @@ private fun GameSwitcherFullScreen(screen: Screen.Switcher, onButton: (NxButton)
             val preview = switcherCardPicture(entry.resume.previewPath, g.shotArt.url, failed)
             val box = boxShown(backdropArt, g.boxartRef?.value, g.box2dRef?.value, g.wheelRef?.value, failed, g.portraitRef?.value)
             val androidShot = g.androidShot?.takeIf { it !in failed }
+            // The running game's own frame. Kept once shown: going back to the game takes [Screen.Switcher.live] away while this
+            // screen is still up, and another picture would load in the card's place before the game covers it.
+            val liveFrame = screen.live?.takeIf { it.gamePath == g.path }?.frame
+            val keptFrame = remember(entry) { arrayOfNulls<ImageBitmap>(1) }
+            if (liveFrame != null) keptFrame[0] = liveFrame
+            val frame = keptFrame[0]
             // The picture alone follows the finger: the title above and the bar below stay put.
             Box(Modifier.fillMaxSize().graphicsLayer { translationX = offset.value }) {
                 when {
+                    frame != null -> LiveCard(frame)
                     preview != null -> KeepUntilLoaded(preview) { shown, done ->
                         AsyncImage(
                             model = shown, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),

@@ -153,6 +153,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_ART_PATH = "art_path"        // the game's box art (GameSession.artPath): the game panel's header; absent = the console logo
         private const val FINISH_WHEN_HIDDEN_MS = 1_500L   // a quit still on screen this long after asking for the menu finishes anyway
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
+        const val EXTRA_NO_OPEN_ANIMATION = "no_open_animation"   // Boolean: opens as a cut (opensWithNoAnimation)
         const val EXTRA_FORCE_GLES = "force_gles"    // Boolean: the relaunch after Vulkan could not start (VulkanFallback)
         const val EXTRA_FORCE_SYSTEM_DRIVER = "force_system_driver"   // Boolean: the relaunch after a custom driver could not start
         /** The failure dialog's title unless a caller names another. */
@@ -447,11 +448,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // The game fades in over the menu instead of the default slide-from-right, the menu holding still under it:
         // the bottom pad is identical and in the same position in both screens, so only the top (game) area changes
         // (LibretroRunner gives the same with the start: the :game process starts too late for this alone). Back to
-        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
+        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]). A resume from the Game Switcher
+        // opens with neither ([opensWithNoAnimation]).
         // Only while the game shares the menu's task (launcher mode off); in launcher mode it has its own task, where
         // Android ignores these overrides, and opens with no animation at all (LibretroRunner's gameLaunchFlags).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.game_open_in, R.anim.game_open_out)
+            val still = intent.getBooleanExtra(EXTRA_NO_OPEN_ANIMATION, false)
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, if (still) 0 else R.anim.game_open_in, if (still) 0 else R.anim.game_open_out)
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, R.anim.launch_return_out)
         }
         // The game's own Recents entry (launcher mode) carries its title; sharing the menu's task, the entry stays the app's.
@@ -581,8 +584,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /**
      * singleTop. In launcher mode launches clear the game task (CLEAR_TASK); sharing the menu's task, the menu (the
-     * only launcher) sits under this screen. So this only guards a launch that does reach this running game: it is
-     * ignored, and its launch record is dropped, not leaked.
+     * only launcher) sits under this screen. What does reach this running game is the menu bringing it back, under its
+     * own launch id ([GameProcessControl]): nothing to do. Any other launch is ignored, and its launch record is dropped,
+     * not leaked.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
