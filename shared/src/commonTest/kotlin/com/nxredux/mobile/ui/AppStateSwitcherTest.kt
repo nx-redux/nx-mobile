@@ -1077,6 +1077,22 @@ class AppStateSwitcherTest : AppStateRig() {
         assertFalse(runner.launched.single().fresh)
     }
 
+    // The frame is a whole window's picture: not kept while the game plays over the menu.
+    @Test fun the_live_games_frame_goes_once_the_menu_is_covered() = runTest {
+        for (coveredFirst in listOf(true, false)) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val state = overSettings(handOver, runner)
+            handOver.requests.value = SwitcherRequest(1, mk, FakeFrame, alive = true)
+            state.onButton(NxButton.A)
+            if (coveredFirst) { val grown = state.switcher(); state.onBackground(); assertEquals(grown, state.switcher()) }   // left before the launch: the live card's still
+            state.onSwitcherGrown(); runCurrent()
+            if (!coveredFirst) { assertEquals(FakeFrame, state.switcher().held?.frame); state.onBackground() }
+            assertNull(state.switcher().live ?: state.switcher().held, "coveredFirst=$coveredFirst")
+            assertTrue(state.switcher().grown && state.switcher().launched)   // the card stays where its game is
+        }
+    }
+
     // --- Opened from a running game ---
 
     /** The library loaded, with Tetris then Mario Kart DS played and resumable, and Settings open over the menu. */
@@ -1168,6 +1184,38 @@ class AppStateSwitcherTest : AppStateRig() {
             advanceUntilIdle()                                           // returns: nothing re-arms
             assertEquals(1, handOver.checks)
         }
+    }
+
+    // Back at the game through Android's Recents, the menu keeps its live card but looks for nothing.
+    @Test fun the_alive_check_rests_while_the_menu_is_in_the_background() = runTest {
+        val handOver = FakeHandOver()
+        val state = overSettings(handOver)
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        advanceTimeBy(1_001)
+        assertEquals(1, handOver.checks)
+        state.onBackground()
+        advanceTimeBy(10_000)
+        assertEquals(1, handOver.checks)
+        assertEquals(mk, state.switcher().live?.gamePath)
+        state.onForeground()
+        advanceTimeBy(1_001)
+        assertEquals(2, handOver.checks)
+        handOver.alive = false
+        advanceTimeBy(1_000)
+        assertNull(state.switcher().live)
+    }
+
+    // Asked for behind the game still on screen: the check begins as the menu comes forward.
+    @Test fun a_switcher_put_up_in_the_background_checks_once_in_front() = runTest {
+        val handOver = FakeHandOver()
+        val state = overSettings(handOver)
+        state.onBackground()
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        advanceTimeBy(5_000)
+        assertEquals(0, handOver.checks)
+        state.onForeground()
+        advanceTimeBy(1_001)
+        assertEquals(1, handOver.checks)
     }
 
     @Test fun a_new_game_with_no_resume_point_and_no_recents_is_the_one_card() = runTest {

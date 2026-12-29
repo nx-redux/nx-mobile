@@ -696,6 +696,7 @@ class AppState(
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override val recentsLock: Mutex get() = this@AppState.recentsLock
         },
+        compute = deps.compute,
     )
     /** Game launches, resume and a Minimal page's open. */
     private val launches: LaunchController = LaunchController(

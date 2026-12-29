@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /** What the Game Switcher needs from [AppState]: launches, the main menu to fall back on, its rows, and the recents' lock. */
 internal interface SwitcherHost {
@@ -72,11 +74,13 @@ internal class SwitcherController(
     private val returns: SwitcherReturnMark?,
     private val handOver: SwitcherHandOver?,
     private val host: SwitcherHost,
+    private val compute: CoroutineContext,
 ) : LaunchSwitcher {
     private var beforeSwitcher: Pair<Screen, ListSelection>? = null
     private var switcherJob: Job? = null   // switcher entries loading
     private var switcherRemoval: Job? = null   // the switcher's last Y Remove write (chained after the one before)
     private var growing: String? = null   // the game whose launch waits for its card's grow ([onSwitcherGrown])
+    private var inFront = true   // the menu is on screen ([onForeground], [onBackground])
     private var covered = false   // the menu left the screen since the switcher's last launch
     private var stall: Job? = null   // the wait for that ([letGoUncovered])
     private var liveCheck: Job? = null   // the live card's game being looked for ([watchLive])
@@ -155,16 +159,17 @@ internal class SwitcherController(
 
     /**
      * Looks for [live]'s game while its card is up; once it is gone the card is a recent like the others, with the resume
-     * point the game left. A game that closed at the combo is not looked for.
+     * point the game left. A game that closed at the combo is not looked for, nor any while the menu is in the background
+     * ([onForeground] looks again). The look reads a file and asks Android for its processes: off the main thread.
      */
     private fun watchLive(live: SwitcherLive?) {
         liveCheck?.cancel()
-        if (live == null || live.reload || handOver == null) return
+        if (live == null || live.reload || handOver == null || !inFront) return
         liveCheck = scope.launch {
             do {
                 delay(LIVE_CHECK_MS)
                 if (switcherWith(live) == null) return@launch   // another page took over
-            } while (handOver.gameAlive(live.gamePath))
+            } while (withContext(compute) { handOver.gameAlive(live.gamePath) })
             val card = switcherWith(live)?.let { s -> s.entries.firstOrNull { isLive(s, it) } }
             val left = card?.let { it.copy(resume = shownResume(userData.resumeInfo(it.system.tag, it.game.fileName))) }
             val s = switcherWith(live) ?: return@launch
@@ -197,7 +202,7 @@ internal class SwitcherController(
     override fun onRunnerCalled(fromSwitcher: Boolean) {
         switcherReturn = fromSwitcher
         liveCheck?.cancel()
-        (screen.value as? Screen.Switcher)?.let { screen.value = it.copy(live = null, held = it.live ?: it.held, launched = it.grown) }
+        (screen.value as? Screen.Switcher)?.let { screen.value = it.copy(live = null, held = (it.live ?: it.held).takeIf { inFront }, launched = it.grown) }
     }
 
     /**
@@ -205,7 +210,9 @@ internal class SwitcherController(
      * by the caller once its other returns are done); else null. The flag is used up either way.
      */
     fun onForeground(): (() -> Unit)? {
+        inFront = true
         endGrow()
+        watchLive((screen.value as? Screen.Switcher)?.live)
         val back = switcherUnderGame && screen.value is Screen.Switcher
         switcherUnderGame = false
         return if (back) ::backUnderGame else null
@@ -316,8 +323,16 @@ internal class SwitcherController(
         }
     }
 
-    /** The menu left the screen: under its game, if one was launched. */
-    fun onBackground() { covered = true }
+    /**
+     * The menu left the screen: under its game, if one was launched. A held card's frame, a whole window's picture, would
+     * stay in memory for that game's whole session.
+     */
+    fun onBackground() {
+        inFront = false
+        covered = true
+        liveCheck?.cancel()
+        (screen.value as? Screen.Switcher)?.takeIf { it.held != null }?.let { screen.value = it.copy(held = null) }
+    }
 
     /** A grown card shrinks back into its row, the error over it. Otherwise the switcher closes, so B and the error land on its page. */
     private fun refused() {
