@@ -2,6 +2,7 @@ package com.nxredux.mobile.runner
 
 import com.nxredux.mobile.options.PxRect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlin.concurrent.thread
@@ -18,26 +19,27 @@ class SwitcherHandOverHubTest {
     @Test fun aTakenRequestIsGoneAndAnswersWithTheMenusArea() {
         hub.menuArea(PxRect(0f, 10f, 1080f, 900f), 1080, 2400)
         var answer: SwitcherAnswer? = null
-        val game = thread { answer = hub.open("/Roms/GBA/a.gba", null, alive = true, place = null) }
+        val game = thread { answer = hub.open("/Roms/GBA/a.gba", null, alive = true, place = null, waitMs = 60_000) }
         val request = awaitRequest()
         assertEquals("/Roms/GBA/a.gba", request.gamePath)
         hub.taken(request.id)
         assertNull(hub.requests.value)
-        game.join()
-        assertEquals(SwitcherAnswer(PxRect(0f, 10f, 1080f, 900f), 1080, 2400), answer)
+        game.join(10_000)   // well before its own wait ends: the menu's word released it
+        assertEquals(SwitcherAnswer(PxRect(0f, 10f, 1080f, 900f), 1080, 2400, taken = true), answer)
     }
 
     @Test fun aRequestNobodyTookStaysForAMenuThatIsStarting() {
-        hub.open("/Roms/GBA/a.gba", null, alive = false, place = null)
+        val answer = hub.open("/Roms/GBA/a.gba", null, alive = false, place = null, waitMs = 1)
+        assertFalse(answer.taken)
         val request = hub.requests.value!!
         assertEquals("/Roms/GBA/a.gba", request.gamePath)
         hub.taken(request.id)
     }
 
     @Test fun anOldRequestTakenLateLeavesTheNewOne() {
-        hub.open("/Roms/GBA/a.gba", null, alive = true, place = null)
+        hub.open("/Roms/GBA/a.gba", null, alive = true, place = null, waitMs = 1)
         val old = hub.requests.value!!.id
-        hub.open("/Roms/GBA/b.gba", null, alive = true, place = null)
+        hub.open("/Roms/GBA/b.gba", null, alive = true, place = null, waitMs = 1)
         hub.taken(old)
         val request = hub.requests.value!!
         assertEquals("/Roms/GBA/b.gba", request.gamePath)

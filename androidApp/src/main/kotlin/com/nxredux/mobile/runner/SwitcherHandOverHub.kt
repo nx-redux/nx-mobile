@@ -11,8 +11,11 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/** The menu's content area as last laid out, px of its [windowW] x [windowH] window; [area] null: it has not been yet. */
-data class SwitcherAnswer(val area: PxRect?, val windowW: Int, val windowH: Int)
+/**
+ * The menu's content area as last laid out, px of its [windowW] x [windowH] window; [area] null: it has not been yet.
+ * [taken]: the menu took the request in time; else it still shows the page it had.
+ */
+data class SwitcherAnswer(val area: PxRect?, val windowW: Int, val windowH: Int, val taken: Boolean = false)
 
 /**
  * The menu process's end of a game's way into the Game Switcher: the game's call ([open], through
@@ -35,16 +38,16 @@ object SwitcherHandOverHub : SwitcherHandOver {
     fun attach(context: Context) { liveGame = LiveGameStore.of(context) }
 
     /**
-     * Asks the menu for the switcher and waits for it, at most [TAKEN_WAIT_MS]. A request nobody took by then stays: a
+     * Asks the menu for the switcher and waits for it, at most [waitMs]. A request nobody took by then stays: a
      * menu that is only starting takes it once its first screen has loaded. Blocking (a Binder thread).
      */
-    fun open(gamePath: String, framePath: String?, alive: Boolean, place: PicturePlace?): SwitcherAnswer {
+    fun open(gamePath: String, framePath: String?, alive: Boolean, place: PicturePlace?, waitMs: Long = TAKEN_WAIT_MS): SwitcherAnswer {
         val frame = framePath?.let { ResumeCover.decode(File(it)) }?.asImageBitmap()
         val wait = Waiting(ids.incrementAndGet(), CountDownLatch(1))
         waiting = wait
         asked.value = SwitcherRequest(wait.id, gamePath, frame, alive, place)
-        wait.up.await(TAKEN_WAIT_MS, TimeUnit.MILLISECONDS)
-        return menu
+        val taken = wait.up.await(waitMs, TimeUnit.MILLISECONDS)
+        return menu.copy(taken = taken)
     }
 
     /** The request goes with it, or a menu created again later would open the switcher for it once more. */

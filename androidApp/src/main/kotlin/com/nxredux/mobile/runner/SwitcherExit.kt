@@ -70,7 +70,7 @@ internal class SwitcherExit(
     private var leaving = false      // [opening] in the shared task: the quit under way is this exit's
     private var shrunk = false       // the copy is on its card (or there is none)
     private var answered = false     // the menu's call is over, with an answer or not
-    private var menuUp = false       // it came with one
+    private var menuUp = false       // it took the request: the switcher is up
     private var card: PxRect? = null
     private var finish: (() -> Unit)? = null   // the quit's finish, kept until the two are in ([holdFinish])
     private var steps: Job? = null    // the call to the menu, then the wait to be hidden
@@ -175,7 +175,7 @@ internal class SwitcherExit(
         steps = host.lifecycleScope.launch {
             val answer = askMenu(gamePath, frame, alive, place)
             answered = true
-            menuUp = answer != null
+            menuUp = answer?.taken == true
             if (answer == null) return@launch giveUp()
             // The menu's own area (its skin may not be the game's), once it is known for this very window.
             val area = answer.area?.takeIf { answer.windowW == root.width && answer.windowH == root.height }

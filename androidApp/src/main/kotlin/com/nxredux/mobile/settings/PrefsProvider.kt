@@ -50,7 +50,7 @@ class PrefsProvider : ContentProvider() {
                 val place = (args[ARG_PLACE] as? String)?.let(PicturePlace::decode)
                 val menu = SwitcherHandOverHub.open(gamePath, args[ARG_FRAME_PATH] as? String, alive = args[ARG_ALIVE] == true, place)
                 val area = menu.area?.let { mapOf(RESULT_X to it.x, RESULT_Y to it.y, RESULT_W to it.width, RESULT_H to it.height) }
-                return encode(mapOf(RESULT_WINDOW_W to menu.windowW, RESULT_WINDOW_H to menu.windowH) + area.orEmpty())
+                return encode(mapOf(RESULT_WINDOW_W to menu.windowW, RESULT_WINDOW_H to menu.windowH, RESULT_TAKEN to menu.taken) + area.orEmpty())
             }
             METHOD_USB_CABLE_STOP_IF -> {
                 (decode(extras ?: Bundle())[ARG_TOKEN] as? Long)?.let { UsbCables.get(context).stopIf(it) }
@@ -133,14 +133,16 @@ class PrefsProvider : ContentProvider() {
         /**
          * The game at [ARG_GAME_PATH] asks for the Game Switcher with itself as the first card: its picture's file
          * ([ARG_FRAME_PATH]) and place ([ARG_PLACE], a [PicturePlace]), when it has them, and whether it stays paused
-         * behind the menu ([ARG_ALIVE]). Results: the menu's window ([RESULT_WINDOW_W], [RESULT_WINDOW_H]) and content
-         * area ([RESULT_X], [RESULT_Y], [RESULT_W], [RESULT_H]; none before its first layout). The `arg` name is unused.
+         * behind the menu ([ARG_ALIVE]). Results: whether the menu took it in time ([RESULT_TAKEN]), its window
+         * ([RESULT_WINDOW_W], [RESULT_WINDOW_H]) and content area ([RESULT_X], [RESULT_Y], [RESULT_W], [RESULT_H]; none
+         * before its first layout). The `arg` name is unused.
          */
         const val METHOD_SWITCHER_OPEN = "switcherOpen"
         const val ARG_GAME_PATH = "gamePath"
         const val ARG_FRAME_PATH = "framePath"
         const val ARG_ALIVE = "alive"
         const val ARG_PLACE = "place"
+        const val RESULT_TAKEN = "taken"
         const val RESULT_WINDOW_W = "windowW"
         const val RESULT_WINDOW_H = "windowH"
         const val RESULT_X = "x"
@@ -161,7 +163,7 @@ class PrefsProvider : ContentProvider() {
             val args = mapOf(ARG_GAME_PATH to gamePath, ARG_FRAME_PATH to framePath, ARG_ALIVE to alive, ARG_PLACE to place?.encode())
             val r = channel(context).call(METHOD_SWITCHER_OPEN, "", args)
             val area = (r[RESULT_X] as? Float)?.let { PxRect(it, r[RESULT_Y] as Float, r[RESULT_W] as Float, r[RESULT_H] as Float) }
-            SwitcherAnswer(area, r[RESULT_WINDOW_W] as Int, r[RESULT_WINDOW_H] as Int)
+            SwitcherAnswer(area, r[RESULT_WINDOW_W] as Int, r[RESULT_WINDOW_H] as Int, taken = r[RESULT_TAKEN] == true)
         }.onFailure { NxLog.w("NXAPP", "the menu did not answer for the Game Switcher", it) }.getOrNull()
 
         /** From the game process: [UsbCables]'s `stopIf(token)` in the main process, where the cable runs. Blocking. */
