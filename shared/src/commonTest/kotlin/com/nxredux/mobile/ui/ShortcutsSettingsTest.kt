@@ -219,6 +219,14 @@ class ShortcutsSettingsTest {
         assertFalse("Save & Quit" in s.page().choices[s.selection.value.index]!!.labels)
     }
 
+    @Test fun the_game_switcher_is_offered_by_every_core_to_a_button_and_a_touch_button() = runTest {
+        assertTrue(ShortcutAction.GAME_SWITCHER.offered(canRewind = false, canMic = false, canSaveStates = false))
+        val s = state()
+        s.openShortcuts()
+        assertEquals(ShortcutAction.GAME_SWITCHER, s.row("Game Switcher").shortcut)
+        assertTrue("Game Switcher" in s.page().choices[s.page().rows.indexOfFirst { it.label == "Touch button 1" }]!!.labels)
+    }
+
     @Test fun micRowNotesDsOnlyAndTouchSkipsIt() = runTest {
         val s = state()
         s.openShortcuts()

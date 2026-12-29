@@ -3279,6 +3279,7 @@ class InGameMenuModelTest {
         assertFalse("Save State" in choices)
         assertFalse("Load State" in choices)
         assertTrue("Reset Game" in choices)
+        assertTrue("Game Switcher" in labels && "Game Switcher" in choices)
     }
 
     @Test fun inheritedShowsDefault() {

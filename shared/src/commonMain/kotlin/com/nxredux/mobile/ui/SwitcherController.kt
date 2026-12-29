@@ -251,9 +251,15 @@ internal class SwitcherController(
         }
     }
 
-    /** [entry]'s card shows what its game opens on: the running game's frame, or that of the save it resumes. */
-    private fun grows(s: Screen.Switcher, entry: SwitcherEntry): Boolean =
-        isLive(s, entry) && s.live?.frame != null || entry.resume.canResume && entry.resume.previewPath != null
+    /**
+     * [entry]'s card shows what its game opens on: the running game's frame, or that of the save it resumes. A game still
+     * running that came with no frame (a second display in use) shows an older save's, so it opens at once.
+     */
+    private fun grows(s: Screen.Switcher, entry: SwitcherEntry): Boolean {
+        val live = s.live?.takeIf { isLive(s, entry) }
+        if (live != null && !live.reload) return live.frame != null
+        return live?.frame != null || entry.resume.canResume && entry.resume.previewPath != null
+    }
 
     /** The grown card is at its game's place: the launch it waited for, once. */
     fun onSwitcherGrown() {

@@ -979,6 +979,23 @@ class AppStateSwitcherTest : AppStateRig() {
         }
     }
 
+    // With a second display in use no frame comes with the request. A game still running opens where it is, not on its
+    // last save's picture; one that closed has just written that save.
+    @Test fun a_live_card_without_its_frame_grows_only_where_the_game_resumes_its_picture() = runTest {
+        for (alive in listOf(true, false)) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val state = overSettings(handOver, runner, frameAndArt())
+            handOver.requests.value = SwitcherRequest(1, tetris, null, alive = alive)
+            state.onButton(NxButton.B)
+            assertEquals(!alive, state.switcher().grown, "alive=$alive")
+            state.onSwitcherGrown()
+            assertEquals("Tetris.gb", runner.launched.single().fileName, "alive=$alive")
+            state.onBackground(); state.onForeground(); advanceUntilIdle()
+            assertFalse(state.switcher().grown, "alive=$alive")
+        }
+    }
+
     // Another game's request while the grown card still holds: that game's card, at rest.
     @Test fun a_games_request_takes_a_grown_switcher_back_to_its_row() = runTest {
         val handOver = FakeHandOver()
