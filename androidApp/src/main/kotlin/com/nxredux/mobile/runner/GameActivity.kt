@@ -741,6 +741,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen || switcher.holding
 
+    override val switcherHolds: Boolean get() = switcher.holding
+
     override fun holdForSwitcher() {
         input.releaseAllGameInput()
         holdCore()
