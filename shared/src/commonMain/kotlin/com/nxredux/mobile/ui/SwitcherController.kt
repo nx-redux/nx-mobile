@@ -334,6 +334,9 @@ internal class SwitcherController(
 
     override fun cancelLoad() { switcherJob?.cancel() }
 
+    /** The page the switcher is up over; null when it is not up, or has no snapshot (it closes to the main menu). */
+    val pageUnder: Screen? get() = if (screen.value is Screen.Switcher) beforeSwitcher?.first else null
+
     /** The page under the switcher was a hidden tab pushed over the menu, now dropped: the snapshot goes with it. */
     fun dropPushedSnapshot() {
         if (beforeSwitcher?.first?.menuPushed == true) beforeSwitcher = null

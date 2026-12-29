@@ -2892,24 +2892,34 @@ class AppState(
 
     /**
      * Home pressed while this app is the launcher: the main menu on its first tab (Home). First setup and a rescan stay
-     * put. The switcher closes as B closes it (a Y Remove applies); a page under Library leaves as B would, reloading a
-     * stale library ([libraryStale], which also covers Default emulators' changed default) before landing.
+     * put. The switcher closes as B with no game to go back to closes it (a Y Remove applies), then the page it was over
+     * goes by these rules too; a page under Library leaves as B would, reloading a stale library ([libraryStale], which
+     * also covers Default emulators' changed default) before landing.
      */
     fun goHome() {
-        // Onboarding (and its embedded Device Sync) stays put, as first setup does.
-        if (_screen.value is Screen.Onboarding || (_screen.value == Screen.DeviceSync && onboardingUi.onboardingSync)) return
-        when (_screen.value) { Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker -> return; else -> Unit }
+        val under = switcher.pageUnder
+        if (homeStaysPut(under ?: _screen.value)) {
+            if (under != null) { switcher.cancelLoad(); switcher.dropSwitcherReturn(); switcher.closeSwitcher() }
+            return
+        }
         switcher.cancelLoad()
         loader.cancel()
         if (loader.active) return   // a non-cancellable load (the library rescan) runs on and lands by itself
         val first = menuTabs.firstOrNull { it.category != MenuCategory.WIDGETS }?.category ?: return   // never the Widgets page
         switcher.dropSwitcherReturn()   // Home over a game resumed from the switcher: Home, not the switcher, when it ends
+        if (_screen.value is Screen.Switcher) switcher.closeSwitcher()
         val s = _screen.value
-        if (s is Screen.Switcher) switcher.closeSwitcher()
         pushedTab = null   // Home lands on the menu's own first tab (shown just below: the screen follows)
         if (underLibrary(s) && libraryStale()) { load { showSystemsNow(first) }; return }
         rememberMenuSelection()
         showSystemsNow(first)
+    }
+
+    /** Home does not leave [s]: a load under way, first setup's steps, onboarding (and its embedded Device Sync), a file picker. */
+    private fun homeStaysPut(s: Screen): Boolean = when (s) {
+        Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker, is Screen.Onboarding -> true
+        Screen.DeviceSync -> onboardingUi.onboardingSync
+        else -> false
     }
 
     /** Library, Emulators, their sub-pages and Emulator Settings (not a game's Game Settings modal): leaving them may reload. */

@@ -1003,6 +1003,44 @@ class AppStateSwitcherTest : AppStateRig() {
         }
     }
 
+    /** An AppState over [src] and [settings] whose games can ask for the switcher; not loaded. */
+    private fun TestScope.asking(handOver: FakeHandOver, settings: MemorySettings, src: RomsSource = source) = AppState(
+        AppDeps(settings, src, RecordingRunner(), RecordingPicker(), twoRecents(), compute = UnconfinedTestDispatcher(testScheduler), switcherHandOver = handOver),
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+    )
+
+    // Home over a requested switcher is Home from the page under it: a changed library is read again, as B there would.
+    @Test fun home_from_a_switcher_over_a_changed_library_page_rescans() = runTest {
+        for (changed in listOf(true, false)) {
+            val handOver = FakeHandOver()
+            val counting = CountingRomsSource(source)
+            val state = asking(handOver, MemorySettings(ContentRef("Home")), counting)
+            state.load(); advanceUntilIdle()
+            state.openSettings(SettingsSection.DEFAULT_EMULATORS)
+            if (changed) state.cycleDefaultTag("gba")                    // the index no longer fits
+            handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+            assertEquals(mk, state.switcher().live?.gamePath)
+            counting.calls.clear()
+            state.goHome(); advanceUntilIdle()
+            assertEquals(changed, "listChildren:Home/Roms" in counting.calls, "changed=$changed")
+            assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
+        }
+    }
+
+    // A setup step Home never leaves is not left through a switcher over it either.
+    @Test fun home_from_a_switcher_over_a_setup_step_lands_back_on_it() = runTest {
+        val handOver = FakeHandOver()
+        val state = asking(handOver, MemorySettings(null))
+        state.load(); advanceUntilIdle()
+        val step = assertIs<Screen.PickFolder>(state.screen.value)
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        state.switcher()
+        state.goHome(); advanceUntilIdle()
+        assertEquals(step, state.screen.value)
+        state.goHome(); advanceUntilIdle()
+        assertEquals(step, state.screen.value)
+    }
+
     // B while its cards are being read drops the request, and the game is told.
     @Test fun a_request_dropped_while_its_cards_load_is_taken() = runTest {
         val handOver = FakeHandOver()
