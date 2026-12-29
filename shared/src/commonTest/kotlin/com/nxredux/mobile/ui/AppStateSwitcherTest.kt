@@ -922,7 +922,7 @@ class AppStateSwitcherTest : AppStateRig() {
     @Test fun back_from_the_game_the_row_is_there_again() = runTest {
         val runner = RecordingRunner()
         val state = menuSwitcher(runner)
-        state.onButton(NxButton.A); state.onSwitcherGrown(); advanceUntilIdle()
+        state.onButton(NxButton.A); state.onSwitcherGrown(); runCurrent()
         assertTrue(state.switcher().launched)
         state.onBackground(); state.onForeground()
         assertFalse(state.switcher().grown || state.switcher().launched)
