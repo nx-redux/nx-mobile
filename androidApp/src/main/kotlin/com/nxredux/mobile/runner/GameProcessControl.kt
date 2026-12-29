@@ -31,7 +31,7 @@ fun kidsLockIntent(context: Context): Intent = endGameIntent(endGameSpec(context
  * The menu's side of the game process, before every launch: at most one game runs, and a new one never starts beside
  * (or inside) the old one's process. The game still paused in the background is brought back when it is the very one
  * picked ([canBringBack]); any other is asked to quit ([sendEnd]: it writes its auto state and saves, then its process
- * ends), its resume point moving to where the player left it when the pick was made in the Game Switcher. A slow quit
+ * ends), its resume point moving to where the player left it when another game was picked in the Game Switcher. A slow quit
  * (a PS2 or GameCube memory card on a weak device) is never cut short while it shows life: the ending game beats its
  * [heartbeat] ([GameHeartbeat]), and it is killed only once that has not moved for [STALL_MS], or after [CAP_MS] in all.
  * Gone means Android has also handled its death ([gameProcessListed]), so the next launch never lands in the dying
@@ -52,7 +52,8 @@ class GameProcessControl(
         val live = store.current() ?: return Decision.START
         if (live.canBringBack(session) && bringToFront()) return Decision.BROUGHT_BACK
         NxLog.i(TAG_LOG, "ending the game process ${live.pid} before the next launch")
-        sendEnd(session.fromSwitcher)
+        val another = live.gamePath == null || live.gamePath != session.gamePath
+        sendEnd(session.fromSwitcher && another)
         if (!awaitEnd(live.pid)) {
             killPid(live.pid)
             awaitGone(live.pid, KILL_WAIT_MS)   // a kill is asynchronous: its memory should be back before the next core loads

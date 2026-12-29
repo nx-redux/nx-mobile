@@ -44,7 +44,7 @@ class GameProcessControlTest {
         return GameSession("GBA", "Zelda", CoreDescriptor("mgba", "libmgba.so", setOf("gba")), ref, ref, "Zelda.gba", resumeSlot = slot, gamePath = path, fromSwitcher = fromSwitcher)
     }
 
-    private fun live(pid: Int = 42, path: String = "Roms/GBA/Zelda.gba", closing: Boolean = false) {
+    private fun live(pid: Int = 42, path: String? = "Roms/GBA/Zelda.gba", closing: Boolean = false) {
         alive += pid
         store.write(LiveGame(pid, 7L, path, "mgba", "GBA", null, false, closing))
     }
@@ -91,6 +91,24 @@ class GameProcessControlTest {
             onSleep = { alive -= 42 }
             control.prepare(session(fromSwitcher = fromSwitcher))
             assertEquals(fromSwitcher, movesResume)
+        }
+    }
+
+    // Not left for another game: started fresh, or not brought back.
+    @Test fun theSameGameStartedAgainKeepsItsResumePoint() {
+        live()
+        bringResult = false
+        onSleep = { alive -= 42 }
+        control.prepare(session(fromSwitcher = true))
+        assertEquals(false, movesResume)
+    }
+
+    @Test fun aGameWithNoKnownPathCountsAsAnother() {
+        for ((running, picked) in listOf(null to "Roms/GBA/Zelda.gba", "Roms/GBA/Zelda.gba" to null, null to null)) {
+            live(path = running)
+            onSleep = { alive -= 42 }
+            control.prepare(session(path = picked, fromSwitcher = true))
+            assertEquals(true, movesResume)
         }
     }
 
