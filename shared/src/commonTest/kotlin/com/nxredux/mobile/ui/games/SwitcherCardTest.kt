@@ -36,8 +36,8 @@ class SwitcherCardTest {
     }
 
     @Test
-    fun a_narrow_areas_slot_is_80_percent_wide_and_centred_in_its_room() = // room: 12 to 924
-        assertRect(50f, 318f, 400f, 300f, switcherCardSlot(PxRect(0f, 0f, 500f, 1000f), density = 1f))
+    fun a_narrow_areas_slot_is_60_percent_wide_and_centred_in_its_room() = // room: 12 to 924
+        assertRect(100f, 355.5f, 300f, 225f, switcherCardSlot(PxRect(0f, 0f, 500f, 1000f), density = 1f))
 
     @Test
     fun a_large_areas_slot_is_capped_and_centred_in_its_room_at_any_density() {
@@ -48,7 +48,7 @@ class SwitcherCardTest {
 
     @Test
     fun the_area_offset_carries_through() =
-        assertRect(150f, 368f, 400f, 300f, switcherCardSlot(PxRect(100f, 50f, 500f, 1000f), density = 1f))
+        assertRect(200f, 405.5f, 300f, 225f, switcherCardSlot(PxRect(100f, 50f, 500f, 1000f), density = 1f))
 
     @Test
     fun the_rows_room_scales_with_density() = // room: 324 - 24 - 152 = 148 high

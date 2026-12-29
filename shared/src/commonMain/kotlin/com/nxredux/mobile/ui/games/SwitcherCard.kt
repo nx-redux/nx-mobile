@@ -21,7 +21,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** The Game Switcher's card's width, as a share of the area's: the rest is for the cards beside it to show in. */
-const val SWITCHER_CARD_WIDTH = 0.8f
+const val SWITCHER_CARD_WIDTH = 0.6f
 
 /** The widest the card gets, so it does not fill a large screen. */
 const val SWITCHER_CARD_MAX_WIDTH_DP = 480f
