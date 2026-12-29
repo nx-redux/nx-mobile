@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
+import com.nxredux.mobile.ui.components.SWIPE_FLING_S
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -127,7 +128,7 @@ private fun shapeOf(aspect: Float, area: PxRect): Float =
 /**
  * The switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] between their edges: the
  * one in focus on [switcherCardSlot], the others [SWITCHER_CARD_SIDE_SCALE] of it, on its middle line. `at`: the card in
- * the middle, a fraction between two ([position]); a card's size and place follow from its distance to it alone, so
+ * the middle, a fraction between two; a card's size and place follow from its distance to it alone, so
  * nothing jumps as the row moves.
  */
 internal class SwitcherRow(private val area: PxRect, private val count: Int, density: Float) {
@@ -142,8 +143,32 @@ internal class SwitcherRow(private val area: PxRect, private val count: Int, den
     /** From one card beside it to the one after. */
     private val sideStep = slot.width * SWITCHER_CARD_SIDE_SCALE + gap
 
-    /** What is in the middle with the row on card [index] (a fraction as it slides) and [drag] px of the finger's on top. */
-    fun position(index: Float, drag: Float): Float = index - drag / step
+    /** How far a finger's [drag] (px, right positive) moves the row, in cards: the one in the middle stays under the finger. */
+    fun swipeMove(drag: Float): Float {
+        if (slot.width < 1f) return 0f
+        val d = abs(drag)
+        val cards = if (d <= step) d / step else 1f + (d - step) / sideStep
+        return if (drag > 0f) -cards else cards
+    }
+
+    /** [swipeMove]'s rate at [drag], cards per px. */
+    fun swipeSlope(drag: Float): Float = if (slot.width < 1f) 0f else -1f / (if (abs(drag) <= step) step else sideStep)
+
+    /**
+     * The card a swipe from [start] comes to rest on, let go [drag] px along at [velocity] px/s: the nearest to where it
+     * carries on to ([SWIPE_FLING_S]). At [flick] px/s or faster the drag's own way it is the next card at least: the
+     * cards are wide, so a short flick would otherwise fall back.
+     */
+    fun swipeTarget(start: Float, drag: Float, velocity: Float, flick: Float): Int {
+        val rest = (start + swipeMove(drag + velocity * SWIPE_FLING_S)).roundToInt()
+        val from = start.roundToInt()
+        val to = when {
+            drag < 0f && velocity <= -flick -> maxOf(rest, from + 1)
+            drag > 0f && velocity >= flick -> minOf(rest, from - 1)
+            else -> rest
+        }
+        return to.coerceIn(0, count - 1)
+    }
 
     /** Card [i]'s size, as a share of the one in focus. */
     fun scale(i: Int, at: Float): Float = 1f - (1f - SWITCHER_CARD_SIDE_SCALE) * min(abs(i - at), 1f)

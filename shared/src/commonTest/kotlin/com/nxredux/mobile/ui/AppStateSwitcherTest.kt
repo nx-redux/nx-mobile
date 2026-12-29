@@ -205,6 +205,11 @@ class AppStateSwitcherTest : AppStateRig() {
         assertEquals(1, assertIs<Screen.Switcher>(state.screen.value).index)
         state.onButton(NxButton.RIGHT)   // no wrap
         assertEquals(1, assertIs<Screen.Switcher>(state.screen.value).index)
+        state.onSwitcherSelect(0)        // a swipe's or a tap's pick
+        assertEquals(0, assertIs<Screen.Switcher>(state.screen.value).index)
+        state.onSwitcherSelect(2)        // no such card
+        assertEquals(0, assertIs<Screen.Switcher>(state.screen.value).index)
+        state.onSwitcherSelect(1)
         state.onButton(NxButton.A)
         assertEquals(2, runner.launched.single().resumeSlot)
         assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
@@ -540,6 +545,7 @@ class AppStateSwitcherTest : AppStateRig() {
         assertEquals(2, sw.entries.size)                    // nothing removed yet
         state.onButton(NxButton.LEFT)                       // ignored while confirming
         state.onButton(NxButton.X)
+        state.onSwitcherSelect(0)
         assertEquals(1, assertIs<Screen.Switcher>(state.screen.value).index)
         state.onButton(NxButton.B)
         sw = assertIs<Screen.Switcher>(state.screen.value)
@@ -834,6 +840,7 @@ class AppStateSwitcherTest : AppStateRig() {
         state.onButton(NxButton.A)
         val grown = state.switcher()
         for (b in listOf(NxButton.A, NxButton.B, NxButton.SELECT, NxButton.LEFT, NxButton.RIGHT, NxButton.Y)) state.onButton(b)
+        state.onSwitcherSelect(1)
         assertTrue(state.back())
         assertEquals(grown, state.switcher())
         assertTrue(runner.launched.isEmpty())

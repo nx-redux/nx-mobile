@@ -978,7 +978,7 @@ internal fun PageContent(
                     WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetFirstSize, state::select, { state.openSelected() }, onColumns, state::onButton) }
                 }
                 is Screen.Switcher -> GameSwitcherCarousel(
-                    s, state::onButton, busy = state::launchInFlight, onGrown = state::onSwitcherGrown, now = now, backdropArt = state.artLayout.collectAsState().value.backdrop,
+                    s, state::onButton, onSelect = state::onSwitcherSelect, busy = state::launchInFlight, onGrown = state::onSwitcherGrown, now = now, backdropArt = state.artLayout.collectAsState().value.backdrop,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.

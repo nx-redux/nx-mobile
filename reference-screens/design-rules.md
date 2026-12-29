@@ -226,8 +226,9 @@ The rules are in three layers, each adding to the one above:
     the end, 24 at least between them ([SWITCHER_STATE_GAP]); no stats. Where it does not fit whole the console goes by
     its short tag, then "Saved" goes (NDS · 11 min ago), then the console ([switcherLines], [switcherStateRoom]). With hints the name reaches 8 into the row's room,
     closer to its line. The row is as tall with no state, with Button hints hidden and on touch only. It has no fade and no ground of its own.
-  - LEFT / RIGHT move the row on a spring with no bounce, a swipe's release too, and quick presses carry it on without a
-    stop; the name, the line and hints that differ fade over (150, [NxMotion.fade]).
+  - LEFT / RIGHT move the row on a spring with no bounce, and quick presses carry it on without a stop. A swipe keeps the
+    card under the finger and, let go, glides on at its speed as a Carousel's does, a hard one past several cards, a
+    short flick to the next at least ([SwitcherRow.swipeTarget]); the name, the line and hints that differ fade over (150, [NxMotion.fade]).
   - A on a card showing the game's own frame grows it (180, [NxMotion.settle]) to where that game's picture will be,
     uncut and with square corners at the end, all else fading out; the game then opens as a cut. The same way back to
     the running game. A card showing art opens its game at once.

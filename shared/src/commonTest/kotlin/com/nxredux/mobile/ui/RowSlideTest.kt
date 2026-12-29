@@ -5,8 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import com.nxredux.mobile.options.PxRect
-import com.nxredux.mobile.ui.games.SwitcherRow
+import com.nxredux.mobile.ui.components.swipeSettleSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -60,27 +59,23 @@ class RowSlideTest {
         assertEquals(2f, after.last())
     }
 
-    @Test fun a_swipes_step_that_was_not_taken_comes_back() = runTest {
+    /** The release is heading for the card already: the selection's own move must not restart it from rest. */
+    @Test fun a_swipes_release_keeps_its_speed_as_the_selection_follows() = runTest {
         val slide = RowSlide(0)
         following(slide)
-        backgroundScope.launch(clock) { slide.at.snapTo(1f) }
-        runCurrent()
-        slide.steps++
-        Snapshot.sendApplyNotifications(); runCurrent()
-        assertEquals(0f, frames(slide, 60).last())
+        backgroundScope.launch(clock) { slide.at.animateTo(3f, swipeSettleSpec(8f, 0.0005f), 12f) }
+        val before = frames(slide, 4)
+        go(3)
+        val after = frames(slide, 120)
+        assertTrue(after[0] - before[3] > (before[3] - before[2]) * 0.8f)
+        assertEquals(after.sorted(), after)
+        assertEquals(3f, after.last())
     }
 
-    /** A swipe either way, from a row at rest and from one still sliding. */
-    @Test fun a_swipes_step_moves_nothing_on_screen() = runTest {
-        val row = SwitcherRow(PxRect(0f, 0f, 1000f, 500f), 4, density = 1f)
-        for ((from, drag, to) in listOf(Triple(1f, -200f, 2), Triple(1f, 200f, 0), Triple(1.4f, -90f, 3), Triple(1.6f, 90f, 1))) {
-            val slide = RowSlide(1)
-            slide.at.snapTo(from)
-            slide.drag.snapTo(drag)
-            val before = row.position(slide.at.value, slide.drag.value)
-            slide.drag.snapTo(slide.dragOn(to, row.step))
-            slide.at.snapTo(to.toFloat())
-            assertEquals(before, row.position(slide.at.value, slide.drag.value), 0.001f)
-        }
+    @Test fun a_held_row_shows_where_the_finger_has_it() {
+        val slide = RowSlide(2)
+        assertEquals(2f, slide.shown())
+        slide.held.floatValue = 1.4f
+        assertEquals(1.4f, slide.shown())
     }
 }

@@ -10,7 +10,8 @@ import com.nxredux.mobile.ui.components.NxEmptyState
 import com.nxredux.mobile.ui.components.NxHintBar
 import com.nxredux.mobile.ui.components.NxTopIcons
 import com.nxredux.mobile.ui.components.TOP_ICON_INSET
-import com.nxredux.mobile.ui.components.detectStepSwipe
+import com.nxredux.mobile.ui.components.TAB_SWIPE_FLING_DP
+import com.nxredux.mobile.ui.components.horizontalSwipe
 import com.nxredux.mobile.ui.components.nxEdgeFades
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.touchIcons
@@ -54,10 +55,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -98,8 +97,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import coil3.size.Size as CoilSize
 
-/** How far a horizontal swipe travels before it moves to the next or previous game. */
-private val SWIPE_THRESHOLD = 24.dp
+/** How far a drag past the first or last card can pull the row, in cards. */
+private const val SWIPE_EDGE_GIVE = 0.15f
 
 /** Between a card's name and its place. */
 private val NAME_GAP = 10.dp
@@ -111,8 +110,7 @@ private val NAME_DOWN = 8.dp
 private val ART_PAD = 12.dp
 
 /**
- * The row on its way to the card in focus, with no bounce: as a swipe's release settles ([detectStepSwipe]), so a press and a
- * swipe move it alike. A spring, as it carries on at the speed the row already has when the next press comes.
+ * The row on its way to the card a press picked, with no bounce, as a swipe's release settles ([horizontalSwipe]). A spring, as it carries on at the speed the row already has when the next press comes.
  * The threshold is in cards: under a pixel of the widest.
  */
 private val ROW_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.0005f)
@@ -141,19 +139,17 @@ private fun cardFace(entry: SwitcherEntry, frame: ImageBitmap?, failed: Set<Stri
     return g.androidShot?.takeIf { it !in failed }?.let { CardFace.Shot(it) } ?: CardFace.None
 }
 
-/** Where the row is: [at] the card in focus, sliding from one to the next, and [drag] the finger's shift on top, px. */
+/** Where the row is: [at] the card in focus, sliding from one to the next; while a finger has the row, [held] instead (else NaN). */
 internal class RowSlide(index: Int) {
     val at = Animatable(index.toFloat())
-    val drag = Animatable(0f)
-    /** Swipes that asked for a step: the row goes back where the step was not taken. */
-    var steps by mutableIntStateOf(0)
+    val held = mutableFloatStateOf(Float.NaN)
 
-    /** What [drag] is with the row on card [to] and nothing on screen moved, for cards [step] px apart. */
-    fun dragOn(to: Int, step: Float): Float = drag.value + (to - at.value) * step
+    /** The card in the middle, a fraction between two. */
+    fun shown(): Float = held.floatValue.takeUnless { it.isNaN() } ?: at.value
 
-    /** Keeps the row moving to the card [index] says. */
+    /** Keeps the row moving to the card [index] says. A swipe's release is on its way there already, at the finger's speed. */
     suspend fun follow(index: () -> Int): Unit = coroutineScope {
-        snapshotFlow { index() to steps }.collect { (to, _) ->
+        snapshotFlow { index() }.collect { to ->
             // Overtaken by the next move, never cancelled before it: that one takes over the speed, which a cancelled one loses.
             if (at.targetValue != to.toFloat()) launch(start = CoroutineStart.UNDISPATCHED) { at.animateTo(to.toFloat(), ROW_SPRING) }
         }
@@ -172,7 +168,8 @@ private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) 
  * one in focus and its neighbours, a little smaller, showing at its sides, fading out at the screen's edges. At the
  * screen's foot the game's name and place, and right under them its console and state ([switcherLines]) beside the
  * hints ([SwitcherStateRow]). LEFT / RIGHT slide the row by a card; a swipe carries it with the finger (resisted past its
- * ends). A tap on the selected card is A, on another a step towards it. Y asks for confirmation first
+ * ends) and, let go, on at its speed to the card it comes to rest on ([onSelect]). A tap on the selected card is A, on
+ * another selects it. Y asks for confirmation first
  * ([Screen.Switcher.confirmRemove]).
  *
  * Opened from a running game, that game's card is there from the first frame, on the pixels the game shrank its own
@@ -183,7 +180,7 @@ private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) 
  */
 @Composable
 internal fun GameSwitcherCarousel(
-    screen: Screen.Switcher, onButton: (NxButton) -> Unit, busy: () -> Boolean, onGrown: () -> Unit, now: Long, backdropArt: BackdropArt,
+    screen: Screen.Switcher, onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit, busy: () -> Boolean, onGrown: () -> Unit, now: Long, backdropArt: BackdropArt,
 ) = Box(Modifier.fillMaxSize().background(Color.Black)) {
     val hintsShown = !LocalLauncherChrome.current.emptyBarRoom
     val entry = screen.entries.getOrNull(screen.index)
@@ -239,7 +236,7 @@ internal fun GameSwitcherCarousel(
             switcherGrownBox(box, here.area, here.windowW, here.windowH, picturePlace, aspect, grow.value)
         }
 
-        CardRow(screen, row, slide, rest, onButton, busy) { i, at ->
+        CardRow(screen, row, slide, rest, onButton, onSelect, busy) { i, at ->
             val isGame = paths[i] == game?.gamePath
             val focused = i == screen.index
             SwitcherCard(
@@ -279,38 +276,43 @@ internal fun GameSwitcherCarousel(
  * the taps and the edge fades, which are there as far as [rest] says: none over a grown card.
  */
 @Composable
-private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, rest: () -> Float, onButton: (NxButton) -> Unit, busy: () -> Boolean, card: @Composable (Int, at: () -> Float) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun CardRow(
+    screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, rest: () -> Float,
+    onButton: (NxButton) -> Unit, onSelect: (Int) -> Unit, busy: () -> Boolean, card: @Composable (Int, at: () -> Float) -> Unit,
+) {
     // Read at the finger's release, which can come many moves after the gesture's handler was built.
     val shown by rememberUpdatedState(screen)
     val cards by rememberUpdatedState(row)
     val press by rememberUpdatedState(onButton)
+    val select by rememberUpdatedState(onSelect)
+    val density = LocalDensity.current.density
+    // No game to move to while Remove asks, a card has grown or a game is on its way: LEFT and RIGHT do nothing then.
+    val still = screen.confirmRemove || screen.grown
+    val stays = { shown.confirmRemove || shown.grown || busy() }
     val frame = screenFrame()
     val inset = with(LocalDensity.current) { frame.toPx() }
-    val at = { row.position(slide.at.value, slide.drag.value) }
+    val at = { slide.shown() }
     val startRoom = { row.startRoom(at(), inset) * rest() }
     val endRoom = { row.endRoom(at(), inset) * rest() }
-    val near by remember(row, slide) { derivedStateOf(structuralEqualityPolicy()) { row.near(row.position(slide.at.value, slide.drag.value)) } }
+    val near by remember(row, slide) { derivedStateOf(structuralEqualityPolicy()) { row.near(slide.shown()) } }
     Box(
         Modifier.fillMaxSize()
-            .pointerInput(slide) {
-                detectStepSwipe(
-                    slide.drag, scope, SWIPE_THRESHOLD,
-                    // No game to move to while Remove asks, a card has grown or a game is on its way: LEFT and RIGHT do nothing then.
-                    hasPrevious = { !shown.confirmRemove && !shown.grown && !busy() && shown.index > 0 },
-                    hasNext = { !shown.confirmRemove && !shown.grown && !busy() && shown.index < shown.entries.lastIndex },
-                    arrive = { step -> slide.dragOn(shown.index + step, cards.step) },
-                ) { step ->
-                    // With the drag moved by as much, so nothing on screen jumps.
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.at.snapTo((shown.index + step).toFloat()) }
-                    press(if (step > 0) NxButton.RIGHT else NxButton.LEFT)
-                    slide.steps++
-                }
-            }
+            // A held row's drag, if one is under way, ends as it becomes so.
+            .horizontalSwipe(
+                key = listOf(slide, still), value = slide.at, live = slide.held, perDp = -density / row.step,
+                lo = 0f, hi = shown.entries.lastIndex.toFloat(), give = SWIPE_EDGE_GIVE,
+                target = { start, drag, velocity ->
+                    val to = if (stays()) shown.index else row.swipeTarget(start, drag * density, velocity * density, TAB_SWIPE_FLING_DP * density)
+                    to to to.toFloat()
+                },
+                onSelect = { if (it != shown.index) select(it) },
+                toValue = { if (stays()) 0f else row.swipeMove(it * density) },
+                slope = { if (stays()) 0f else row.swipeSlope(it * density) * density },
+            )
             .pointerInput(slide) {
                 detectTapGestures { p ->
-                    val tapped = cards.cardAt(p.x, p.y, cards.position(slide.at.value, slide.drag.value)) ?: return@detectTapGestures
-                    press(if (tapped < shown.index) NxButton.LEFT else if (tapped > shown.index) NxButton.RIGHT else NxButton.A)
+                    val tapped = cards.cardAt(p.x, p.y, slide.shown()) ?: return@detectTapGestures
+                    if (tapped == shown.index) press(NxButton.A) else select(tapped)
                 }
             }
             .nxEdgeFades(
@@ -319,7 +321,9 @@ private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, 
             ),
     ) {
         // B can pick the running game's card from far along the row: it is there from the start of its grow.
-        for (i in if (screen.index in near) near else near + screen.index) key(screen.entries[i].game.path) {
+        // The cards a long glide ends on are there from its start too, so their pictures are loaded as they come in.
+        val ahead = (screen.index - 1).coerceAtLeast(0)..(screen.index + 1).coerceAtMost(screen.entries.lastIndex)
+        for (i in near union ahead) key(screen.entries[i].game.path) {
             card(i, at)
         }
     }

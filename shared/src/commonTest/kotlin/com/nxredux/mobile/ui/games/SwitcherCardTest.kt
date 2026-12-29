@@ -128,7 +128,7 @@ class SwitcherCardTest {
     @Test
     fun the_card_in_focus_is_exactly_the_slot() {
         val r = row(4)
-        for (i in 0..3) assertEquals(switcherCardSlot(area, 1f), r.box(i, r.position(i.toFloat(), drag = 0f)))
+        for (i in 0..3) assertEquals(switcherCardSlot(area, 1f), r.box(i, i.toFloat()))
     }
 
     @Test
@@ -162,15 +162,26 @@ class SwitcherCardTest {
     }
 
     @Test
-    fun a_swipe_carries_the_card_with_the_finger_and_its_step_moves_nothing() {
-        val r = row(4)
-        val dragged = r.box(1, r.position(1f, drag = -200f))
-        assertEquals(500f - 200f, dragged.x + dragged.width / 2f, 0.01f)
-        for (i in 0..3) {
-            val after = r.box(i, r.position(2f, drag = r.step - 200f)) // the index one on, the drag moved by as much
-            val same = r.box(i, r.position(1f, drag = -200f))
-            assertRect(same.x, same.y, same.width, same.height, after)
+    fun a_swipe_keeps_the_card_under_the_finger_past_its_neighbours_too() {
+        val r = row(6)
+        for (drag in listOf(-200f, -700f, -1300f)) {
+            val b = r.box(1, 1f + r.swipeMove(drag))
+            assertEquals(500f + drag, b.x + b.width / 2f, 0.01f)
         }
+        assertEquals(-r.swipeMove(-700f), r.swipeMove(700f))
+    }
+
+    @Test
+    fun a_swipe_let_go_carries_on_and_rests_on_a_card() { // a card and its gap: 464 px, then 440
+        val r = row(8)
+        assertEquals(2, r.swipeTarget(2f, -100f, 0f, flick = 500f))      // let go near its own card
+        assertEquals(3, r.swipeTarget(2f, -300f, 0f, flick = 500f))
+        assertEquals(3, r.swipeTarget(2f, -30f, -600f, flick = 500f))    // a short flick is a card
+        assertEquals(1, r.swipeTarget(2f, 30f, 600f, flick = 500f))
+        assertEquals(5, r.swipeTarget(2f, -200f, -4500f, flick = 500f))  // a hard one several
+        assertEquals(7, r.swipeTarget(2f, -200f, -20000f, flick = 500f)) // up to the last
+        assertEquals(0, r.swipeTarget(2f, 200f, 20000f, flick = 500f))
+        assertEquals(2, r.swipeTarget(2f, -100f, 600f, flick = 500f))    // flicked back the other way
     }
 
     @Test
@@ -184,7 +195,7 @@ class SwitcherCardTest {
         assertNull(r.cardAt(744f, 200f, 1f)) // the gap
         assertNull(r.cardAt(500f, 450f, 1f)) // under the card
         assertNull(r.cardAt(100f, 200f, 0f)) // nothing before the first
-        assertEquals(1, r.cardAt(900f, 200f, r.position(1f, drag = 300f))) // dragged along
+        assertEquals(1, r.cardAt(900f, 200f, 1f + r.swipeMove(300f))) // dragged along
     }
 
     @Test

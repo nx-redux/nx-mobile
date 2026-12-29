@@ -382,6 +382,13 @@ internal class SwitcherController(
         }
     }
 
+    /** A swipe or a tap picked card [index]; nothing moves where LEFT and RIGHT do nothing ([onSwitcherButton]). */
+    fun selectCard(index: Int) {
+        val s = screen.value as? Screen.Switcher ?: return
+        if (s.grown || s.confirmRemove || host.launching() || index !in s.entries.indices) return
+        screen.value = s.copy(index = index)
+    }
+
     fun onSwitcherButton(s: Screen.Switcher, button: NxButton) {
         if (s.grown || host.launching()) return   // its game is on the way
         if (s.confirmRemove) {

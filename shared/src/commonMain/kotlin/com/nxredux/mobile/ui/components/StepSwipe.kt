@@ -57,12 +57,11 @@ internal fun stepSwipeDragFor(shift: Float, hasPrevious: Boolean, hasNext: Boole
  * [hasNext]); released past [threshold] of this finger's own travel, or flung, [onStep] moves (1 the next, the finger
  * went left) and the new item arrives in a short slide from the side the finger was heading for; else the item springs
  * back, without bounce, at the finger's speed. A finger landing on a settling item takes it from where it is.
- * [scope] runs the settles, so they outlive the gesture. [arrive]: where [offset] starts from after a step (px), for a
- * row whose next item is on screen already: the row carries on from under the finger, at its speed.
+ * [scope] runs the settles, so they outlive the gesture.
  */
 internal suspend fun PointerInputScope.detectStepSwipe(
     offset: Animatable<Float, AnimationVector1D>, scope: CoroutineScope, threshold: Dp,
-    hasPrevious: () -> Boolean, hasNext: () -> Boolean, arrive: ((step: Int) -> Float)? = null, onStep: (Int) -> Unit,
+    hasPrevious: () -> Boolean, hasNext: () -> Boolean, onStep: (Int) -> Unit,
 ) {
     var dx = 0f
     // This finger's own travel: the release is judged on it, not on where a settling item was caught.
@@ -70,7 +69,7 @@ internal suspend fun PointerInputScope.detectStepSwipe(
     val swipe = threshold.toPx()   // the same finger travel on every screen density
     val fling = TAB_SWIPE_FLING_DP.dp.toPx()
     val give = STEP_SWIPE_EDGE_GIVE.toPx()
-    val shortSlide = STEP_SWIPE_ARRIVE.toPx()
+    val arrive = STEP_SWIPE_ARRIVE.toPx()
     val tracker = VelocityTracker()
     val settle = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = TAB_SWIPE_VISIBILITY_PX)
     // Back to rest from where the item is, at the speed it was moving, held so it cannot pass rest.
@@ -98,10 +97,9 @@ internal suspend fun PointerInputScope.detectStepSwipe(
                 } else scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     // Undispatched: the offset and the item change in the same frame, so the new item is never
                     // drawn where the old one was dragged to.
-                    val from = arrive?.invoke(step) ?: (step * shortSlide)
-                    offset.snapTo(from)
+                    offset.snapTo(step * arrive)
                     onStep(step)
-                    offset.animateTo(0f, settle, if (arrive == null) 0f else swipeSettleVelocity(from, 0f, velocity, STEP_SWIPE_SETTLE_OMEGA))
+                    offset.animateTo(0f, settle)
                 }
             },
             onDragCancel = { rest(0f) },

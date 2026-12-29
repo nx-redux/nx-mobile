@@ -2891,6 +2891,8 @@ class AppState(
 
     fun openSwitcher() = switcher.openSwitcher()
 
+    fun onSwitcherSelect(index: Int) = switcher.selectCard(index)
+
     /** The switcher's card has grown to its game's place ([Screen.Switcher.grown]): its launch goes on. */
     fun onSwitcherGrown() = switcher.onSwitcherGrown()
 
