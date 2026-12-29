@@ -115,8 +115,20 @@ internal class SwitcherExit(
         // With a second display in use the picture and the menu may be on different screens: a plain cut.
         val from = if (host.dualMode == DualMode.OFF) pictureInRoot() else null
         if (from == null) return depart(gamePath, null, null)
+        var gone = false
+        val go = { frame: Bitmap? ->
+            if (!gone && opening && turn == turns && !host.quitting) {
+                gone = true
+                depart(gamePath, frame, from.takeIf { frame != null })
+            }
+        }
+        val noFrame = host.lifecycleScope.launch {
+            delay(FRAME_WAIT_MS)
+            go(null)
+        }
         saves.captureThumbnail(fullSize = true) { frame ->
-            if (opening && turn == turns && !host.quitting) depart(gamePath, frame, from.takeIf { frame != null })
+            noFrame.cancel()
+            go(frame)
         }
     }
 
@@ -301,6 +313,8 @@ internal class SwitcherExit(
     private companion object {
         const val FRAME_FILE = "switcher/live.jpg"
         const val FRAME_QUALITY = 95
+        /** A capture that has not answered by then goes without its picture: a plain cut. */
+        const val FRAME_WAIT_MS = 1_000L
         /** How long the save may take before a notice says so: a quick one shows nothing. */
         const val SAVING_NOTICE_MS = 300L
         /** The menu's process may have to start first. */
