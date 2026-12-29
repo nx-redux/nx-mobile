@@ -31,7 +31,6 @@ import com.nxredux.mobile.settings.PadVibration
 import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.SecondaryAccent
 import com.nxredux.mobile.settings.Sources
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.TitleKey
 import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.UnselectedArt
@@ -202,9 +201,6 @@ internal class SettingsRows(
         )
         SettingsSection.LAYOUT_TOP_ROW -> layoutTopRowRows()
         SettingsSection.LAYOUT_BUTTON_HINTS -> layoutButtonHintRows(deps.settings.menuButtonHints, host.netplayAvailable(), deps.settings.showNetplayHint)
-        SettingsSection.LAYOUT_SWITCHER -> listOf(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", deps.settings.switcherLayout.label)) +
-            // Full screen shows no game info.
-            if (deps.settings.switcherLayout == SwitcherLayout.LIST) group("Info", infoRows(InfoPage.SWITCHER)) else emptyList()
         // The on-screen pad's press tick, then a core's rumble.
         SettingsSection.CONTROLS -> listOf(
             SettingsRow(SettingsKind.PAD_VIBRATION, "Pad vibration", deps.settings.padVibration.label),
@@ -400,7 +396,6 @@ internal class SettingsRows(
             SettingsKind.CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.carouselArt), s.carouselArt, { it.label }) { s.carouselArt = it }
             SettingsKind.GRID_ART -> cycle(GridArt.entries, s.gameListGridArt, { it.label }) { s.gameListGridArt = it }
             SettingsKind.GAME_LIST_BACKDROP -> flip(s.gameListBackdrop) { s.gameListBackdrop = it }
-            SettingsKind.SWITCHER_LAYOUT -> cycle(SwitcherLayout.entries, s.switcherLayout, { it.label }) { s.switcherLayout = it }   // Full screen / List
             // Home follows the row: hidden, what it kept goes; any tab's change may bring it back as the only one left.
             SettingsKind.TAB_SHOWN -> row.category?.let { c ->
                 flip(tabSetting(c), show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { on ->
@@ -610,9 +605,9 @@ internal class SettingsRows(
     }
 
     /**
-     * Layouts: the tabs' pages and the Widgets page's under Tabs, then under Every page the top row's, the hints' and the
-     * Game Switcher's, each with what it is now (a shown tab its layout, a hidden one Hidden; Widgets Hidden, Locked or
-     * Shown), then Reset to defaults.
+     * Layouts: the tabs' pages and the Widgets page's under Tabs, then under Every page the top row's and the hints',
+     * each with what it is now (a shown tab its layout, a hidden one Hidden; Widgets Hidden, Locked or Shown), then
+     * Reset to defaults.
      */
     private fun layoutsRows(): List<SettingsRow> {
         val s = deps.settings
@@ -640,7 +635,6 @@ internal class SettingsRows(
             SettingsRow(SettingsKind.SECTION, "Every page"),
             SettingsRow(SettingsKind.LAYOUT_TOP_ROW, SettingsSection.LAYOUT_TOP_ROW.label, topSummary),
             SettingsRow(SettingsKind.LAYOUT_BUTTON_HINTS, SettingsSection.LAYOUT_BUTTON_HINTS.label, showHide(s.menuButtonHints)),
-            SettingsRow(SettingsKind.LAYOUT_SWITCHER, SettingsSection.LAYOUT_SWITCHER.label, s.switcherLayout.label),
             SettingsRow(SettingsKind.RESET_DEFAULTS, RESET_DEFAULTS_LABEL),
         )
     }

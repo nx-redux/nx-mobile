@@ -233,10 +233,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
 
     override var gameListBackdrop: Boolean by bool(KEY_GAME_LIST_BACKDROP, true)
     override val backdropArt: BackdropArt get() = BackdropArt.fromStored(prefs.getString(KEY_BACKDROP_ART, null))
-    override var switcherLayout: SwitcherLayout
-        get() = SwitcherLayout.fromStored(prefs.getString(KEY_SWITCHER_LAYOUT, null))
-        set(value) = prefs.edit { putString(KEY_SWITCHER_LAYOUT, value.name) }
-
 
     override var menuButtonHints: Boolean by bool(KEY_MENU_BUTTON_HINTS, MenuStyles.DEFAULT_BUTTON_HINTS)
 
@@ -421,7 +417,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         internal fun dropRetiredKeys(prefs: SharedPreferences) {
             if (RETIRED_KEYS.any(prefs::contains)) prefs.edit { RETIRED_KEYS.forEach(::remove) }
         }
-        private val RETIRED_KEYS = listOf("tgdb_api_key", "option_text_size")
+        private val RETIRED_KEYS = listOf("tgdb_api_key", "option_text_size", "switcher_layout")
 
         /**
          * Once each, while not stored yet: the old Extra info and Game info become every page's Info toggles, the old Page title every
@@ -536,7 +532,6 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_CAROUSEL_ART = "carousel_art"
         private const val KEY_GAME_LIST_GRID_ART = "game_list_grid_art"
         private const val KEY_GAME_LIST_BACKDROP = "game_list_backdrop"
-        private const val KEY_SWITCHER_LAYOUT = "switcher_layout"
         private const val KEY_MENU_PAGE_TITLE = "menu_page_title"
         private const val KEY_MENU_BUTTON_HINTS = "menu_button_hints"
         private const val KEY_MENU_INFO_ACHIEVEMENTS = "menu_info_achievements"

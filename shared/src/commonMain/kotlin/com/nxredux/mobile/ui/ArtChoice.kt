@@ -11,7 +11,6 @@ import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
 import com.nxredux.mobile.settings.MenuStyles
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.storage.GamePath
 
 /**
@@ -200,13 +199,10 @@ internal fun browseArtChains(screen: Screen, settings: AppSettings): List<ArtCha
         MenuStyles.styleOf(settings.menuStyles, MenuCategory.HOME), settings.homeListArt, settings.homeGridArt,
         settings.homeCarouselArt, settings.homeCarouselBackdrop,
     )
-    is Screen.Switcher -> when (settings.switcherLayout) {
-        SwitcherLayout.LIST -> listOf(ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO)))
-        SwitcherLayout.FULL -> listOf(
-            boxBrowseChain(settings.boxKind),
-            ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO, ArtSlot.LANDSCAPE)),
-        )
-    }
+    is Screen.Switcher -> listOf(
+        boxBrowseChain(settings.boxKind),
+        ArtChain(listOf(ArtSlot.SCREENSHOT), satisfiedBy = setOf(ArtSlot.HERO, ArtSlot.LANDSCAPE)),
+    )
     else -> emptyList()
 }
 

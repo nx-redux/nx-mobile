@@ -14,7 +14,6 @@ class LayoutTogglesTest {
         val t = layoutToggles(setOf(InfoKey(InfoPage.HOME, InfoElement.DESCRIPTION)), emptySet(), tabWords = true, recentIcon = true, searchIcon = true)
         assertEquals(InfoShown.ALL.copy(description = false), t.home)
         assertEquals(InfoShown.ALL, t.games)
-        assertEquals(InfoShown.ALL, t.switcher)
     }
 
     @Test fun title_parts_hide_per_page() {
@@ -28,7 +27,7 @@ class LayoutTogglesTest {
         val t = layoutToggles(every, emptySet(), tabWords = false, recentIcon = true, searchIcon = true)
         assertEquals(InfoShown.NONE, t.phone(single = true).home)
         val off = t.phone(single = false)
-        assertEquals(listOf(InfoShown.ALL, InfoShown.ALL, InfoShown.ALL), listOf(off.home, off.games, off.switcher))
+        assertEquals(listOf(InfoShown.ALL, InfoShown.ALL), listOf(off.home, off.games))
         assertEquals(false, off.tabWords)
     }
 

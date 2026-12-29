@@ -27,15 +27,14 @@ class InfoTogglesTest {
 
     @Test fun extra_info_hidden_hides_every_toggle() {
         val hidden = InfoToggles.hiddenAfterExtraInfo(false)
-        assertEquals(11, hidden.size)
+        assertEquals(8, hidden.size)
         assertEquals(allKeys.toSet(), hidden)
-        assertTrue(InfoKey(InfoPage.SWITCHER, InfoElement.PLAY_TIME) in hidden)
+        assertTrue(InfoKey(InfoPage.GAMES, InfoElement.PLAY_TIME) in hidden)
     }
 
     @Test fun each_page_lists_its_own_elements() {
         assertEquals(listOf(InfoElement.DETAILS, InfoElement.DESCRIPTION, InfoElement.ACHIEVEMENTS, InfoElement.PLAY_TIME), InfoPage.HOME.elements)
         assertEquals(InfoPage.HOME.elements, InfoPage.GAMES.elements)
-        assertEquals(listOf(InfoElement.DETAILS, InfoElement.ACHIEVEMENTS, InfoElement.PLAY_TIME), InfoPage.SWITCHER.elements)
         assertEquals(listOf("Details", "Description", "Achievements", "Play time"), InfoElement.entries.map { it.label })
     }
 
@@ -43,7 +42,7 @@ class InfoTogglesTest {
         allKeys.forEach { assertEquals(it, InfoKey.fromStored(it.stored)) }
         assertEquals("HOME.DETAILS", InfoKey(InfoPage.HOME, InfoElement.DETAILS).stored)
         assertNull(InfoKey.fromStored("HOME.NOPE"))
-        assertNull(InfoKey.fromStored("SWITCHER.DESCRIPTION"))   // not one of the Switcher's
+        assertNull(InfoKey.fromStored("SWITCHER.DETAILS"))   // a stored set may still hold a page with no Info group
         assertNull(InfoKey.fromStored("garbage"))
     }
 

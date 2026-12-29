@@ -14,7 +14,6 @@ import com.nxredux.mobile.settings.PadTheme
 import com.nxredux.mobile.settings.PadVibration
 import com.nxredux.mobile.settings.PlayerName
 import com.nxredux.mobile.settings.SecondaryAccent
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.settings.UnselectedArt
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.shortcuts.ShortcutAction
@@ -408,7 +407,6 @@ internal class SettingsController(
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true
             s.gameListAchievementsPanel = true
-            s.switcherLayout = SwitcherLayout.DEFAULT
             // As the single rows do: Home's rows follow its style and shelves.
             host.rebuildHomeTab()
         } else if (section == SettingsSection.CONTROLS) {

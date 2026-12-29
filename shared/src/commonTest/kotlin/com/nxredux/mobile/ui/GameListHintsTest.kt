@@ -5,6 +5,7 @@ import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.hintsThatFit
 import com.nxredux.mobile.ui.components.launcherTopActions
 import com.nxredux.mobile.ui.components.prioritisedHints
+import com.nxredux.mobile.ui.layouts.LayoutToggles
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -135,7 +136,7 @@ class GameListHintsTest {
     }
 
     @Test fun theKidsParentIconAloneWithoutATouchscreenKeepsRecentAndSearch() {
-        val parentOnly = launcherTopActions(onHint = {}, canSearch = false, recent = false, onKidsLock = {})
+        val parentOnly = launcherTopActions(onHint = {}, canSearch = false, onKidsLock = {}, toggles = LayoutToggles.ALL.copy(recentIcon = false))
         assertEquals(1, parentOnly.size)
         assertFalse(topIconsCoverHints(touchscreen = false, topIcons = parentOnly))
         assertEquals(

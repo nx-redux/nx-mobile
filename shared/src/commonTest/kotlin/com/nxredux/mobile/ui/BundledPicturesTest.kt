@@ -79,8 +79,7 @@ class BundledPicturesTest {
                 CarouselArt.entries.flatMap { a -> listOf(false, true).flatMap { v -> listOf(false, true).map { r -> LayoutShot.Games(s, v, r && v, carouselArt = a) } } } +
                 GridArt.entries.map { LayoutShot.Games(s, gridArt = it) } + GameListArt.entries.map { LayoutShot.Games(s, listArt = it) }
         }
-        for (shot in shots) referencePictureName(shot)?.let { assertNotNull(Res.allDrawableResources["layout_ref_$it"], it) }
+        for (name in shots.map(::referencePictureName)) assertNotNull(Res.allDrawableResources["layout_ref_$name"], name)
         assertEquals(4f / 3f, onboardingPicture(LayoutShot.Games(MenuStyle.MINIMAL)).second)
-        assertEquals(LAYOUT_PICTURE_AR, onboardingPicture(LayoutShot.Switcher(com.nxredux.mobile.settings.SwitcherLayout.LIST)).second)   // no reference: its capture
     }
 }

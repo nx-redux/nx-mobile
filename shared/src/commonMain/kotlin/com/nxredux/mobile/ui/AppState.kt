@@ -2896,9 +2896,6 @@ class AppState(
     /** A launched game's screen went without covering the menu: no [onForeground] tells of its end. */
     fun onGameNotShown() = switcher.endGrow()
 
-    /** A tap on the switcher List's row [index]. */
-    fun selectSwitcherRow(index: Int) = switcher.selectSwitcherRow(index)
-
     /** The Apps tab, on the tool last opened there. */
     fun openTools() {
         if (!kidsUi.kidsToolsAllowed) return   // Kids Mode: Tools only for a parent
@@ -3220,7 +3217,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -3957,7 +3954,7 @@ class AppState(
     fun onSettingsTablet(tablet: Boolean) {
         if (settingsTablet == tablet) return
         settingsTablet = tablet
-        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_SWITCHER)   // their Info rows come or go
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB)   // their Info rows come or go
     }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
@@ -4115,7 +4112,7 @@ class AppState(
             if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index); return
         }
         if (artworkScreens?.onButton(_screen.value, button) == true) return
-        (_screen.value as? Screen.Switcher)?.let { switcher.onSwitcherButton(it, button, repeat); return }
+        (_screen.value as? Screen.Switcher)?.let { switcher.onSwitcherButton(it, button); return }
         // The summary: its move's confirmation takes every button first; the Move row is a switch, A flips it and LEFT / RIGHT
         // leave it alone (as on every settings page).
         (_screen.value as? Screen.FolderSummary)?.let { fs ->

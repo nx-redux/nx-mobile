@@ -13,7 +13,6 @@ import com.nxredux.mobile.runner.PicturePlace
 import com.nxredux.mobile.runner.SwitcherLive
 import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.settings.MenuCategory
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.storage.AutoSlotGate
 import com.nxredux.mobile.storage.MemoryLibraryIndexStore
 import com.nxredux.mobile.storage.Recent
@@ -441,58 +440,22 @@ class AppStateSwitcherTest : AppStateRig() {
         assertIs<Screen.Games>(state.screen.value)
     }
 
-    @Test fun the_switcher_list_moves_on_up_and_down_wrapping_a_fresh_press_and_ignores_left_and_right() = runTest {
-        val settings = MemorySettings(ContentRef("Home")).apply { switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.LIST }
-        val runner = RecordingRunner()
+    @Test fun up_and_down_do_nothing_in_the_switcher() = runTest {
         val data = FakeUserData(
-            recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb"), Recent("/Roms/Nintendo DS (NDS)/Mario Kart DS.nds")),
+            recents = listOf(Recent(tetris), Recent(mk)),
             resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(2)),
         )
-        val state = state(settings, runner = runner, data = data)
+        val state = state(MemorySettings(ContentRef("Home")), data = data)
         state.load()
         state.onButton(NxButton.SELECT)
-        fun index() = assertIs<Screen.Switcher>(state.screen.value).index
-        assertTrue(assertIs<Screen.Switcher>(state.screen.value).list)
-        state.onButton(NxButton.RIGHT); assertEquals(0, index())   // the List has no LEFT/RIGHT
-        state.onButton(NxButton.UP); assertEquals(1, index())      // a fresh press wraps
-        state.onButton(NxButton.DOWN, repeat = true); assertEquals(1, index())   // a held one stops at the end
-        state.onButton(NxButton.DOWN); assertEquals(0, index())
-        state.selectSwitcherRow(1); assertEquals(1, index())       // a row tap
-        state.onButton(NxButton.A)
-        assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
-    }
-
-    @Test fun the_switcher_list_labels_same_name_games_as_a_merged_list_and_extra_copies_by_folder() {
-        fun e(tag: String, file: String, name: String, subtitle: String? = null) = SwitcherEntry(
-            SystemFolder(tag, tag, null, emptyList()),
-            GameEntry(ContentRef(file), file, name, folder = ContentRef(tag), sourceId = "home", relativeDir = "", subtitle = subtitle), ResumeInfo(1),
-        )
-        val rows = switcherListRows(listOf(
-            e("FC", "Tetris.nes", "Tetris"), e("GB", "Tetris.gb", "Tetris"),          // different files, different tags
-            e("GBA", "Zelda.gba", "Zelda"), e("GBA", "Zelda.gba", "Zelda", subtitle = "Extra"),   // one file twice: its folder tells
-            e("NDS", "Mario.nds", "Mario"),
-        ))
-        assertEquals(listOf("Tetris.nes (FC)", "Tetris.gb (GB)", "Zelda", "Zelda", "Mario"), rows.map { it.label })   // the stems collide: whole file names
-        assertEquals(listOf(null, null, null, "Extra", null), rows.map { it.secondary })
-    }
-
-    @Test fun a_tap_selects_a_switcher_list_row_but_not_a_full_screen_one() = runTest {
-        val data = FakeUserData(
-            recents = listOf(Recent("/Roms/Game Boy (GB)/Tetris.gb"), Recent("/Roms/Nintendo DS (NDS)/Mario Kart DS.nds")),
-            resumable = mapOf(("GB" to "Tetris.gb") to ResumeInfo(9), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(2)),
-        )
-        val settings = MemorySettings(ContentRef("Home"))
-        val state = state(settings, data = data)
-        state.load()
-        state.onButton(NxButton.SELECT)
-        val menuSelection = state.selection.value
-        state.selectSwitcherRow(1); assertEquals(0, assertIs<Screen.Switcher>(state.screen.value).index)   // Full screen: no rows
-        state.onButton(NxButton.B)
-        settings.switcherLayout = com.nxredux.mobile.settings.SwitcherLayout.LIST
-        state.onButton(NxButton.SELECT)
-        state.selectSwitcherRow(1); assertEquals(1, assertIs<Screen.Switcher>(state.screen.value).index)
-        state.selectSwitcherRow(5); assertEquals(1, assertIs<Screen.Switcher>(state.screen.value).index)   // out of range: kept
-        assertEquals(menuSelection, state.selection.value)   // the menu's selection under it is untouched
+        for (at in 0..1) {
+            assertEquals(at, state.switcher().index)
+            for (repeat in listOf(false, true)) for (b in listOf(NxButton.UP, NxButton.DOWN)) {
+                state.onButton(b, repeat)
+                assertEquals(at, state.switcher().index, "$b repeat=$repeat")
+            }
+            state.onButton(NxButton.RIGHT)
+        }
     }
 
     @Test fun switcher_hides_unresolvable_and_non_resumable_recents() = runTest {
@@ -847,14 +810,6 @@ class AppStateSwitcherTest : AppStateRig() {
         val state = menuSwitcher(runner, settings = MemorySettings(ContentRef("Home")).apply { aResumes = false })
         state.onButton(NxButton.A)
         assertTrue(runner.launched.single().fresh)
-        assertFalse(state.switcher().grown)
-    }
-
-    @Test fun the_list_launches_at_once() = runTest {
-        val runner = RecordingRunner()
-        val state = menuSwitcher(runner, settings = MemorySettings(ContentRef("Home")).apply { switcherLayout = SwitcherLayout.LIST })
-        state.onButton(NxButton.A)
-        assertEquals(1, runner.launched.size)
         assertFalse(state.switcher().grown)
     }
 

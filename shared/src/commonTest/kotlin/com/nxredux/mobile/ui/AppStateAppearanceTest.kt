@@ -250,7 +250,7 @@ class AppStateAppearanceTest : AppStateRig() {
         assertEquals(
             listOf(
                 "Tabs" to null, "Home" to "Minimal", "Games" to "Backdrop", "Consoles" to "Carousel", "Collections" to "Minimal", "Apps" to "Grid", "Every page" to null,
-                "Top row" to "Show", "Button hints" to "Show", "Game Switcher" to "Full screen", "Reset to defaults" to null,
+                "Top row" to "Show", "Button hints" to "Show", "Reset to defaults" to null,
             ),
             page(SettingsSection.MAIN_MENU),
         )
@@ -273,7 +273,6 @@ class AppStateAppearanceTest : AppStateRig() {
             page(SettingsSection.LAYOUT_TOP_ROW),
         )
         assertEquals(listOf("Button hints" to "Show"), page(SettingsSection.LAYOUT_BUTTON_HINTS))
-        assertEquals(listOf("Layout" to "Full screen"), page(SettingsSection.LAYOUT_SWITCHER))
         assertLayoutsAtDefaults(settings)
     }
 

@@ -25,7 +25,6 @@ import com.nxredux.mobile.settings.GameListArt
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.allDrawableResources
 import com.nxredux.mobile.shared.res.onboarding_games_backdrop
@@ -37,8 +36,6 @@ import com.nxredux.mobile.shared.res.onboarding_games_carousel_vertical_right
 import com.nxredux.mobile.shared.res.onboarding_games_grid
 import com.nxredux.mobile.shared.res.onboarding_games_list
 import com.nxredux.mobile.shared.res.onboarding_games_minimal
-import com.nxredux.mobile.shared.res.onboarding_switcher_full
-import com.nxredux.mobile.shared.res.onboarding_switcher_list
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_carousel
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_grid
 import com.nxredux.mobile.shared.res.onboarding_tab_collections_list
@@ -182,9 +179,9 @@ private const val REFERENCE_PICTURE_AR = 4f / 3f
 /**
  * [shot]'s reference screen (reference-screens/nx_nova, bundled as layout_ref_<name>): each tab in each layout (Home's
  * Carousel stood on end on either side, Consoles' on end; Collections' and Tools' never turn), a game list by layout,
- * orientation and art type; null where there is none (the Game Switcher).
+ * orientation and art type.
  */
-internal fun referencePictureName(shot: LayoutShot): String? = when (shot) {
+internal fun referencePictureName(shot: LayoutShot): String = when (shot) {
     is LayoutShot.Tab -> {
         val tab = when (shot.category) {
             MenuCategory.HOME -> "home"
@@ -211,7 +208,6 @@ internal fun referencePictureName(shot: LayoutShot): String? = when (shot) {
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP ->
             "game_list_carousel_" + (if (!shot.vertical) "" else if (shot.right) "vertical_right_" else "vertical_left_") + referenceArt(shot.carouselArt)
     }
-    else -> null
 }
 
 private fun referenceArt(art: CarouselArt): String = when (art) {
@@ -235,7 +231,7 @@ private fun referenceArt(art: GameListArt): String = when (art) {
 
 /** Onboarding's picture of [shot] and its width over height: the reference screen where there is one, else its capture. */
 internal fun onboardingPicture(shot: LayoutShot): Pair<DrawableResource, Float> =
-    referencePictureName(shot)?.let { Res.allDrawableResources["layout_ref_$it"] }?.let { it to REFERENCE_PICTURE_AR }
+    Res.allDrawableResources["layout_ref_${referencePictureName(shot)}"]?.let { it to REFERENCE_PICTURE_AR }
         ?: (layoutShotPicture(shot) to LAYOUT_PICTURE_AR)
 
 
@@ -324,7 +320,7 @@ internal fun LayoutPreviewPage(
     }
 }
 
-/** What a Layouts group's picture shows ([Screen.Settings.shot]): a tab in a layout, a game list in one, the title and hints, the Game Switcher. */
+/** What a Layouts group's picture shows ([Screen.Settings.shot]): a tab in a layout, a game list in one. */
 sealed interface LayoutShot {
     /**
      * [stats]: Home's stats strip shown (Layouts → Home stats); the other tabs have none. [vertical]: a Carousel stood on end.
@@ -343,17 +339,10 @@ sealed interface LayoutShot {
         val style: MenuStyle, val vertical: Boolean = false, val right: Boolean = false,
         val carouselArt: CarouselArt = CarouselArt.DEFAULT, val gridArt: GridArt = GridArt.DEFAULT, val listArt: GameListArt = GameListArt.DEFAULT,
     ) : LayoutShot
-    data class Switcher(val layout: SwitcherLayout) : LayoutShot
 }
 
-/**
- * [shot]'s picture: the tab, game list or Game Switcher capture of its layout.
- */
+/** [shot]'s picture: the tab or game list capture of its layout. */
 internal fun layoutShotPicture(shot: LayoutShot): DrawableResource = when (shot) {
     is LayoutShot.Tab -> tabPicture(shot.category, shot.style, shot.stats, shot.vertical, shot.art)
     is LayoutShot.Games -> gamesPicture(shot.style, shot.vertical, shot.right)
-    is LayoutShot.Switcher -> when (shot.layout) {
-        SwitcherLayout.FULL -> Res.drawable.onboarding_switcher_full
-        SwitcherLayout.LIST -> Res.drawable.onboarding_switcher_list
-    }
 }

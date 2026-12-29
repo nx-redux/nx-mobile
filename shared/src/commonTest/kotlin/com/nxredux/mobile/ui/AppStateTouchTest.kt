@@ -281,7 +281,6 @@ class AppStateTouchTest : AppStateRig() {
         assertEquals(SettingChoices(listOf("Off", "On"), 1), choices(SettingsSection.SYSTEM, SettingsKind.PAUSE_UNFOCUSED))
         assertEquals(SettingChoices(listOf("Hide", "Show"), 1), choices(SettingsSection.LAYOUT_TOP_ROW, SettingsKind.RECENT_ICON))
         assertEquals(SettingChoices(listOf("List", "Grid", "Carousel", "Minimal"), 0), choices(SettingsSection.LAYOUT_GAMES_TAB, SettingsKind.GAME_LIST_STYLE))
-        assertEquals(SettingChoices(listOf("Full screen", "List"), 0), choices(SettingsSection.LAYOUT_SWITCHER, SettingsKind.SWITCHER_LAYOUT))
         assertEquals(SettingChoices(listOf("Off", "On"), 1), choices(SettingsSection.SYSTEM, SettingsKind.HOME_SCREEN))   // Android answers it
         assertNull(choices(SettingsSection.APPEARANCE, SettingsKind.BUTTON_LAYOUT))                                          // a page, not a value
         // Default emulators: a console of several tags its emulators; one of a single tag none (dimmed).

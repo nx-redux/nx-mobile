@@ -443,7 +443,7 @@ abstract class AppStateRig {
 
     /**
      * The Layouts page holding [kind]'s row: a tab's group for a tab's rows (of [category]; Consoles background:
-     * Consoles), Home's for the shelves and Home stats, the game lists', the title and hints', the Game Switcher's;
+     * Consoles), Home's for the shelves and Home stats, the game lists', the title and hints';
      * else Layouts itself (its group rows, Reset to defaults).
      */
     internal fun layoutsPageOf(kind: SettingsKind, category: MenuCategory? = null): SettingsSection = when (kind) {
@@ -456,7 +456,6 @@ abstract class AppStateRig {
         SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP -> SettingsSection.LAYOUT_GAMES_TAB
         SettingsKind.TAB_WORDS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_TOP_ROW
         SettingsKind.BUTTON_HINTS, SettingsKind.HINT_SHOWN -> SettingsSection.LAYOUT_BUTTON_HINTS
-        SettingsKind.SWITCHER_LAYOUT -> SettingsSection.LAYOUT_SWITCHER
         else -> SettingsSection.MAIN_MENU
     }
 

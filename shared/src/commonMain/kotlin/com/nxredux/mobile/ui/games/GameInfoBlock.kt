@@ -188,7 +188,7 @@ internal class InfoText(val text: AnnotatedString, val inlineContent: Map<String
  * The info [lines] (gameInfoLines' segments in order) joined by [INFO_SEPARATOR], an icon's segment (achievements, play
  * time) led by its icon ([icon], [tint]) and the 6 dp after it, inline, the next goal in the line's own colour, as the
  * rest: the title above stays the brightest text ([infoAnnotatedString]), a genre as solid tags ([NxTagKind.GENRE]) held to the line's height (its font [size]). One
- * builder for the switcher's info, the game list header and the Carousel and Backdrop captions.
+ * builder for the game list header and the Carousel and Backdrop captions.
  */
 @Composable
 internal fun infoText(lines: List<InfoLine>, tint: Color, size: TextUnit, icon: Dp = ICON): InfoText {
@@ -375,7 +375,7 @@ private const val SWITCHER_ROW_HINTS = "hints"
 private const val SWITCHER_ROW_STATE = "state"
 
 /**
- * The Game Switcher's Full screen bottom row, on the page's black: the selected game's [state] ([switcherCardState]) on
+ * The Game Switcher's bottom row, on the page's black: the selected game's [state] ([switcherCardState]) on
  * the page inset's start ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at
  * the end, [SWITCHER_STATE_GAP] at least between. The state is never cut or wrapped: it shows only where it fits whole ([switcherStateRoom]); the
  * row is as tall without it, so the name over the row never moves. A new state fades in over the last. Touch only, with no bar, the row stays clear of the

@@ -124,7 +124,7 @@ private fun shapeOf(aspect: Float, area: PxRect): Float =
     if (aspect.isFinite() && aspect > 0f) aspect else area.width / area.height
 
 /**
- * The Full screen switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] between their edges: the
+ * The switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] between their edges: the
  * one in focus on [switcherCardSlot], the others [SWITCHER_CARD_SIDE_SCALE] of it, on its middle line. `at`: the card in
  * the middle, a fraction between two ([position]); a card's size and place follow from its distance to it alone, so
  * nothing jumps as the row moves.

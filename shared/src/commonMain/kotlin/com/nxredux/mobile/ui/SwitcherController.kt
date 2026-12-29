@@ -8,7 +8,6 @@ import com.nxredux.mobile.runner.SwitcherLive
 import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.runner.SwitcherReturnMark
 import com.nxredux.mobile.settings.AppSettings
-import com.nxredux.mobile.settings.SwitcherLayout
 import com.nxredux.mobile.storage.Recents
 import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.storage.UserDataStore
@@ -112,7 +111,7 @@ internal class SwitcherController(
             if (screen.value !== here) return@launch   // user navigated or launched meanwhile
             beforeSwitcher = here to sel
             host.navStep(NavMotion.SWITCHER_OPEN)
-            screen.value = Screen.Switcher(entries, 0, list = settings.switcherLayout == SwitcherLayout.LIST)
+            screen.value = Screen.Switcher(entries, 0)
         }
     }
 
@@ -140,10 +139,7 @@ internal class SwitcherController(
             val live = first?.let { SwitcherLive(it.game.path, request.frame, reload = !request.alive, place = request.place) }
             if (screen.value !is Screen.Switcher) beforeSwitcher = screen.value to selection.value
             stall?.cancel()   // the last launch's card is gone
-            screen.value = Screen.Switcher(
-                listOfNotNull(first) + entries.filter { it.game.path != first?.game?.path }, 0,
-                list = settings.switcherLayout == SwitcherLayout.LIST, live = live,
-            )
+            screen.value = Screen.Switcher(listOfNotNull(first) + entries.filter { it.game.path != first?.game?.path }, 0, live = live)
             watchLive(live)
             rebuildRowsBehind()
         }
@@ -255,9 +251,9 @@ internal class SwitcherController(
         }
     }
 
-    /** [entry]'s card shows what its game opens on: the running game's frame, or that of the save it resumes. The List has no cards. */
+    /** [entry]'s card shows what its game opens on: the running game's frame, or that of the save it resumes. */
     private fun grows(s: Screen.Switcher, entry: SwitcherEntry): Boolean =
-        !s.list && (isLive(s, entry) && s.live?.frame != null || entry.resume.canResume && entry.resume.previewPath != null)
+        isLive(s, entry) && s.live?.frame != null || entry.resume.canResume && entry.resume.previewPath != null
 
     /** The grown card is at its game's place: the launch it waited for, once. */
     fun onSwitcherGrown() {
@@ -349,7 +345,7 @@ internal class SwitcherController(
         }
     }
 
-    fun onSwitcherButton(s: Screen.Switcher, button: NxButton, repeat: Boolean = false) {
+    fun onSwitcherButton(s: Screen.Switcher, button: NxButton) {
         if (s.grown) return   // its game is on the way
         if (s.confirmRemove) {
             when (button) {
@@ -359,13 +355,10 @@ internal class SwitcherController(
             }
             return
         }
-        // List: a game list's UP/DOWN, a fresh press wrapping past an end (a held one stops there); LEFT/RIGHT do nothing.
         val at = ListSelection(s.index, s.entries.size)
         when (button) {
-            NxButton.UP -> if (s.list) screen.value = s.copy(index = at.up(wrap = !repeat).index)
-            NxButton.DOWN -> if (s.list) screen.value = s.copy(index = at.down(wrap = !repeat).index)
-            NxButton.LEFT -> if (!s.list) screen.value = s.copy(index = at.up(wrap = false).index)
-            NxButton.RIGHT -> if (!s.list) screen.value = s.copy(index = at.down(wrap = false).index)
+            NxButton.LEFT -> screen.value = s.copy(index = at.up(wrap = false).index)
+            NxButton.RIGHT -> screen.value = s.copy(index = at.down(wrap = false).index)
             // The switcher stays up while the game opens over it (no slide back to the menu first) and through the game.
             NxButton.A -> open(s, s.index)
             NxButton.Y -> if (s.entries.getOrNull(s.index)?.let { !isLive(s, it) } == true) screen.value = s.copy(confirmRemove = true)
@@ -373,12 +366,6 @@ internal class SwitcherController(
             NxButton.B, NxButton.SELECT -> s.entries.indexOfFirst { isLive(s, it) }.let { live -> if (live >= 0) open(s, live) else closeSwitcher() }
             else -> Unit
         }
-    }
-
-    /** A tap on the switcher List's row [index]: the switcher's own index (the menu's selection under it stays as it was). */
-    fun selectSwitcherRow(index: Int) {
-        val s = screen.value as? Screen.Switcher ?: return
-        if (s.list && !s.confirmRemove && index in s.entries.indices) screen.value = s.copy(index = index)
     }
 
     private fun removeFromSwitcher(s: Screen.Switcher) {

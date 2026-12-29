@@ -162,7 +162,7 @@ private data class AreaInWindow(val area: PxRect, val windowW: Int, val windowH:
 private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) -> PxRect)
 
 /**
- * The Game Switcher's Full screen: the recent games as 4:3 cards in a row, in the middle of the room over the rows
+ * The Game Switcher: the recent games as 4:3 cards in a row, in the middle of the room over the rows
  * ([switcherCardSlot][com.nxredux.mobile.ui.games.switcherCardSlot]), each filled by its game's picture, the selected
  * one in focus and its neighbours, a little smaller, showing at its sides, fading out at the screen's edges. At the
  * screen's foot the game's name, console and place, and right under them its state ([switcherCardState]) beside the
@@ -173,12 +173,13 @@ private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) 
  * Opened from a running game, that game's card is there from the first frame, on the pixels the game shrank its own
  * picture to; the rest fades in round it. The way back, or to another game, is the reverse ([Screen.Switcher.grown]): the
  * card grows to where that game's picture will be, uncut and square at the end, as all else fades; then [onGrown], and
- * it stays so until the game covers the menu.
+ * it stays so until the game covers the menu. [backdropArt]: Layouts → Art type, the kind a card's box shows first
+ * ([boxShown]). [now]: the clock the save times are told by.
  */
 @Composable
-internal fun GameSwitcherFullScreen(
-    screen: Screen.Switcher, onButton: (NxButton) -> Unit, onGrown: () -> Unit, now: Long, modifier: Modifier, backdropArt: BackdropArt,
-) = Box(modifier.fillMaxSize().background(Color.Black)) {
+internal fun GameSwitcherCarousel(
+    screen: Screen.Switcher, onButton: (NxButton) -> Unit, onGrown: () -> Unit, now: Long, backdropArt: BackdropArt,
+) = Box(Modifier.fillMaxSize().background(Color.Black)) {
     val hintsShown = !LocalLauncherChrome.current.emptyBarRoom
     val entry = screen.entries.getOrNull(screen.index)
     if (entry == null) {

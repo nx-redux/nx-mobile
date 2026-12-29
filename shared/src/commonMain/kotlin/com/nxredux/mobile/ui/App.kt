@@ -800,7 +800,7 @@ internal fun PageContent(
     info: State<Map<String, GameInfo>>, live: State<Boolean>, ambientBackdrop: Boolean = false,
 ) {
     val allInfo by info
-    val saves = (page as? Screen.Switcher)?.takeUnless { it.list }?.entries.orEmpty().mapNotNull { it.resume.savedAt }
+    val saves = (page as? Screen.Switcher)?.entries.orEmpty().mapNotNull { it.resume.savedAt }
     val now = rememberNow(allInfo, saves)
     // A game's own Game Settings is a modal over the game list it came from: that list is the page drawn here, as it was
     // (the same composition group, so its list state survives the modal), on the selection it had; the modal goes on top.
@@ -962,15 +962,8 @@ internal fun PageContent(
                     val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onWidgetPickerColumns(columns) } }
                     WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetFirstSize, state::select, { state.openSelected() }, onColumns, state::onButton) }
                 }
-                // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
-                // line. List: a row tap selects, a second tap resumes.
-                is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton, now = now,
-                    info = { shownInfo(gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, GameMeta(storedMeta.value, shown = true)), toggles.switcher) },
-                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, GameMeta(storedMeta.value, shown = true), toggles.switcher) },
-                    onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
-                    backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
-                    onGrown = state::onSwitcherGrown,
+                is Screen.Switcher -> GameSwitcherCarousel(
+                    s, state::onButton, onGrown = state::onSwitcherGrown, now = now, backdropArt = state.artLayout.collectAsState().value.backdrop,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.

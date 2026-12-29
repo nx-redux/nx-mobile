@@ -10,7 +10,6 @@ import com.nxredux.mobile.settings.TitlePage
 import com.nxredux.mobile.settings.VerticalListAlignment
 import com.nxredux.mobile.ui.components.CentredNote
 import com.nxredux.mobile.ui.components.Hint
-import com.nxredux.mobile.ui.components.HintTouch
 import com.nxredux.mobile.ui.components.LocalHasTouchscreen
 import com.nxredux.mobile.ui.components.LocalNxHintBarEnd
 import com.nxredux.mobile.ui.components.LocalNxHintBarHeight
@@ -23,8 +22,6 @@ import com.nxredux.mobile.ui.components.TopIconAction
 import com.nxredux.mobile.ui.components.launcherTopActions
 import com.nxredux.mobile.ui.components.menuTitleStyle
 import com.nxredux.mobile.ui.components.nxPageInset
-import com.nxredux.mobile.ui.components.touchIcons
-import com.nxredux.mobile.ui.components.touchOnly
 import com.nxredux.mobile.ui.games.LocalCaptionTap
 import com.nxredux.mobile.ui.layouts.CarouselGrounds
 import com.nxredux.mobile.ui.layouts.FramedListScreen
@@ -253,7 +250,6 @@ internal fun GameListFrame(
     alignment: VerticalListAlignment = VerticalListAlignment.LEFT,
     emptyText: String? = null,
     artBox: Boolean = false,
-    recentIcon: Boolean = true,
     onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     layoutGlyph: LayoutGlyphSpec? = null,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
@@ -280,18 +276,14 @@ internal fun GameListFrame(
     val titleShown = chrome.toggles.listTitle(consoleList)
     val gameTitle = chrome.toggles.title(TitlePage.GAMES)
     val gameNameShown = gameTitle.name
-    val touch = touchOnly()
     val touchscreen = LocalHasTouchscreen.current
     val panelNow = remember(panelOn) { derivedStateOf(structuralEqualityPolicy()) { panelOn() } }
-    val iconHints = remember(hints, touch) {
-        derivedStateOf(structuralEqualityPolicy()) { if (touch) hints.value.filter { it.touch is HintTouch.Icon } else emptyList() }
-    }
     val small = smallScreen()
     val upright = heldUpright()
-    val titleIcons = remember(iconHints, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, upright, chrome.toggles) {
+    val titleIcons = remember(onHint, touchscreen, onSearch, onLayout, layoutOpen, onPanel, panelNow, panelOpen, onKidsLock, layoutGlyph, panelDual, small, upright, chrome.toggles) {
         derivedStateOf {
             gameListTitleIcons(
-                iconHints.value, onHint, recentIcon, touch, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
+                onHint, touchscreen, onSearch, onLayout, layoutOpen, onPanel?.takeIf { panelNow.value }, panelOpen, onKidsLock, layoutGlyph,
                 panelDual = panelDual, layoutOnly = topIconsLayoutOnly(small, upright), toggles = chrome.toggles,
             )
         }
@@ -386,8 +378,7 @@ internal fun GameListFrame(
 }
 
 internal fun gameListTitleIcons(
-    hints: List<Hint>, onHint: ((NxButton) -> Unit)?, recentIcon: Boolean, touch: Boolean,
-    touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
+    onHint: ((NxButton) -> Unit)?, touchscreen: Boolean = false, onSearch: (() -> Unit)? = null, onLayout: (() -> Unit)? = null, layoutOpen: Boolean = false,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false,
     onKidsLock: (() -> Unit)? = null,
     layoutGlyph: LayoutGlyphSpec? = null,
@@ -395,10 +386,10 @@ internal fun gameListTitleIcons(
     layoutOnly: Boolean = false,
     toggles: LayoutToggles = LayoutToggles.ALL,
 ): List<TopIconAction> = launcherTopActions(
-    onHint = onHint, recent = recentIcon, onKidsLock = onKidsLock, onLayout = onLayout, layoutOpen = layoutOpen,
+    onHint = onHint, onKidsLock = onKidsLock, onLayout = onLayout, layoutOpen = layoutOpen,
     layoutGlyph = layoutGlyph, layoutOnly = layoutOnly, onPanel = onPanel, panelOpen = panelOpen,
     panelLabel = panelLabel(panelDual), panelDual = panelDual, toggles = toggles, touchscreen = touchscreen,
-    onSearch = onSearch, extraIcons = if (touch && onHint != null) hints.touchIcons(onHint) else emptyList(),
+    onSearch = onSearch,
 )
 
 @Composable

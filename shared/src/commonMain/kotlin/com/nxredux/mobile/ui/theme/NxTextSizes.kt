@@ -155,7 +155,7 @@ object NxTextSizes {
 
     /**
      * The selection's name on a line of its own or in a caption: Home's and the Grid's name line, the Carousel's and
-     * Backdrop's captions in either orientation, the Game Switcher's full screen name. 18, and 16 on a small screen
+     * Backdrop's captions in either orientation, the Game Switcher's name. 18, and 16 on a small screen
      * ([com.nxredux.mobile.ui.smallScreen]), where the name shares a short box with its card.
      */
     fun selectionName(smallScreen: Boolean): TextUnit = if (smallScreen) 16.sp else 18.sp

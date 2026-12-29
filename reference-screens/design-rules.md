@@ -195,7 +195,7 @@ The rules are in three layers, each adding to the one above:
   tabs. LEFT / RIGHT switch them too only where they scroll nothing (List, Minimal, a Vertical Carousel): scrolling
   never leaves the tab. A Horizontal Carousel or Backdrop row goes round past its ends on a fresh press and stops there
   on a held one, as UP / DOWN do in a list; a Grid's row, a tablet's dock and the Widgets page stop at their ends.
-- Each page's Info group (Home, Games and every game list, the Game Switcher's List) hides game info element by element on a
+- Each page's Info group (Home, Games and every game list) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
   left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for
   what the settings show (title lines, info elements, Description), so the card and its caption centre on that; moving
@@ -214,7 +214,7 @@ The rules are in three layers, each adding to the one above:
 - The row shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
   Netplay, then Recent and Search), drawn in pad order.
 - The Games tab picks its hints by priority.
-- The Game Switcher's Full screen: a row of 4:3 cards, the selected one ([switcherCardSlot]) 60% of the width
+- The Game Switcher: a row of 4:3 cards, the selected one ([switcherCardSlot]) 60% of the width
   ([SWITCHER_CARD_WIDTH]), 480 at most, those beside it 90% of its size ([SWITCHER_CARD_SIDE_SCALE]) on its middle line,
   growing and shrinking as the row slides; 8 between edges, corners 14 at either size, in the middle of the room between 12 from the top and the two rows at
   the foot (76, [SWITCHER_CARD_ROWS_DP]). A picture of the game's screen fills its card, cut evenly; box art, a wheel or
@@ -234,7 +234,7 @@ Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right unde
 area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
 has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
 ground. Home alone adds its pinned tools and its stat cards. A row's tag on Home says why the game is there; a game
-list's and the Game Switcher's List row and Minimal name carry the game's badge; a Consoles List row its folder when
+list's List row and Minimal name carry the game's badge; a Consoles List row its folder when
 two consoles share a name.
 
 **Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
@@ -353,7 +353,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
 - The selection's name is one text role ([NxTextSizes.selectionName] and its steps), always in the accent: 18 sp, 16 on
   a small screen, on a name line, in a caption (Carousel and Backdrop, either orientation, the left-anchored rows) and
-  as the Game Switcher's Full screen name; 38, 30 on a short band or a small screen, where the name is the page
+  as the Game Switcher's name; 38, 30 on a short band or a small screen, where the name is the page
   (Minimal's names, the launch cover: [NxTextSizes.selectionNameLarge]); 40 where it is read from further away (a
   tablet's top block, the top screen's game title: [NxTextSizes.selectionNameDisplay]).
 - The selection's facts are one text role ([NxTextSizes.selectionFacts]), the text that goes with the name: its
