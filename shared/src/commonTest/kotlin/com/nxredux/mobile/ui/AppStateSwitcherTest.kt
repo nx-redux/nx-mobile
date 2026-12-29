@@ -1026,6 +1026,57 @@ class AppStateSwitcherTest : AppStateRig() {
         assertEquals(1, runner.launched.size)
     }
 
+    // The game the switcher was opened from ends as another starts, and saves as it does: with the menu never covered its
+    // card is still a recent like the others, on its new save.
+    @Test fun a_game_that_never_covered_the_menu_leaves_no_card_playing() = runTest {
+        for (frame in listOf("file:///p.bmp", null)) for (gone in listOf<(AppState) -> Unit>({ advanceTimeBy(GAME_STALL_MS + 1) }, { it.onGameNotShown() })) {
+            val handOver = FakeHandOver()
+            val runner = RecordingRunner()
+            val resumable = hashMapOf(("GB" to "Tetris.gb") to ResumeInfo(9, frame), ("NDS" to "Mario Kart DS.nds") to ResumeInfo(2))
+            val state = overSettings(handOver, runner, FakeUserData(listOf(Recent(tetris), Recent(mk)), resumable))
+            handOver.requests.value = SwitcherRequest(1, mk, FakeFrame, alive = true)
+            state.onButton(NxButton.RIGHT); state.onButton(NxButton.A); state.onSwitcherGrown(); runCurrent()
+            assertEquals("Tetris.gb", runner.launched.single().fileName)
+            assertEquals(mk, state.switcher().held?.gamePath)
+            val saved = ResumeInfo(9, "file:///mk.bmp")
+            resumable["NDS" to "Mario Kart DS.nds"] = saved
+            gone(state); runCurrent()
+            val s = state.switcher()
+            assertNull(s.live ?: s.held, "frame=$frame")
+            assertFalse(s.grown || s.launched)
+            assertEquals(tetris, s.entries[s.index].game.path)           // still on the card that was opened
+            val at = s.entries.indexOfFirst { it.game.path == mk }
+            assertEquals(saved, s.entries[at].resume)
+            repeat(at - s.index) { state.onButton(NxButton.RIGHT) }
+            state.onButton(NxButton.A); state.onSwitcherGrown(); runCurrent()
+            assertEquals("Mario Kart DS.nds", runner.launched.last().fileName)
+            assertEquals(9, runner.launched.last().resumeSlot)
+        }
+    }
+
+    // A game may save after its card was read: it opens on the save it has when A is pressed.
+    @Test fun a_card_opens_on_the_save_its_game_has_now() = runTest {
+        val runner = RecordingRunner()
+        val resumable = hashMapOf(("GB" to "Tetris.gb") to ResumeInfo(2))
+        val state = menuSwitcher(runner, FakeUserData(listOf(Recent(tetris)), resumable))
+        resumable["GB" to "Tetris.gb"] = ResumeInfo(9)
+        state.onButton(NxButton.A); runCurrent()
+        assertEquals(9, runner.launched.single().resumeSlot)
+    }
+
+    @Test fun a_live_game_first_saved_after_it_asked_opens_on_that_save() = runTest {
+        val handOver = FakeHandOver()
+        val runner = RecordingRunner()
+        val resumable = HashMap<Pair<String, String>, ResumeInfo>()
+        val state = overSettings(handOver, runner, FakeUserData(resumable = resumable))
+        handOver.requests.value = SwitcherRequest(1, mk, null, alive = true)
+        assertFalse(state.switcher().entries.single().resume.canResume)
+        resumable["NDS" to "Mario Kart DS.nds"] = ResumeInfo(9)
+        state.onButton(NxButton.A); runCurrent()
+        assertEquals(9, runner.launched.single().resumeSlot)
+        assertFalse(runner.launched.single().fresh)
+    }
+
     // --- Opened from a running game ---
 
     /** The library loaded, with Tetris then Mario Kart DS played and resumable, and Settings open over the menu. */

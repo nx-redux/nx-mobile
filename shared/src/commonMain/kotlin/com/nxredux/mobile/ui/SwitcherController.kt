@@ -28,8 +28,8 @@ internal interface SwitcherHost {
     fun navStep(motion: NavMotion)
     /** A recents line resolved against the playable cache; null when hidden, coreless or not indexed. */
     fun resolveOne(path: String): Listed?
-    /** A game started from the switcher ([AppState]'s launch); null when refused before it started. */
-    fun launch(entry: Listed, resumeSlot: Int?, fromSwitcher: Boolean, fresh: Boolean): Job?
+    /** A game started from the switcher ([LaunchController.launchFromSwitcher]); null when refused before it started. */
+    fun launch(entry: Listed, fresh: Boolean): Job?
     /** A launch is already on its way. */
     fun launching(): Boolean
     /** The main menu on its current tab with that tab's remembered row: where a switcher with no snapshot closes to. */
@@ -211,11 +211,24 @@ internal class SwitcherController(
         return if (back) ::backUnderGame else null
     }
 
-    /** The menu is in front again, or its game never covered it: the grown card is back in its row, and a launch still waiting on it is dropped. */
-    fun endGrow() {
+    /**
+     * The menu is in front again, or its game never covered it: the grown card is back in its row, the card of the game
+     * before it is a recent's, and a launch still waiting on the grow is dropped.
+     */
+    private fun endGrow() {
         growing = null
         stall?.cancel()
-        (screen.value as? Screen.Switcher)?.takeIf { it.grown }?.let { screen.value = it.copy(grown = false, launched = false) }
+        (screen.value as? Screen.Switcher)?.takeIf { it.grown || it.held != null }?.let { screen.value = it.copy(grown = false, launched = false, held = null) }
+    }
+
+    /**
+     * A launched game's screen went, or never came, without covering the menu: as [endGrow], and the cards are read again,
+     * as the launch had the game before it save and end. The switcher's return stays: the game may play on another display.
+     */
+    fun onGameNotShown() {
+        val called = switcherUnderGame && switcherReturn
+        endGrow()
+        if (called) refreshSwitcher(stay = true)
     }
 
     /**
@@ -272,16 +285,16 @@ internal class SwitcherController(
     }
 
     /**
-     * The game opens over the switcher, which stays ([switcherUnderGame]). A launch that never reaches the runner (the
-     * game gone, a transfer running: [launch]'s refusals) is [refused]. The live card never starts fresh, whatever A
-     * resumes says: that would replace the game it goes back to.
+     * The game opens over the switcher, which stays ([switcherUnderGame]), on the save it has by then, which may be newer
+     * than its card's. A launch that never reaches the runner (the game gone, a transfer running: its refusals) is
+     * [refused]. The live card never starts fresh, whatever A resumes says: that would replace the game it goes back to.
      */
     private fun launchFromSwitcher(s: Screen.Switcher, entry: SwitcherEntry) {
         switcherUnderGame = true
         covered = false
         stall?.cancel()
         switcherReturn = false   // an earlier game's, that never took the menu away: this launch's own is set at the runner's call
-        val job = host.launch(Listed(entry.system, entry.game), entry.resume.slot, fromSwitcher = true, fresh = !settings.aResumes && !isLive(s, entry)) ?: return refused()
+        val job = host.launch(Listed(entry.system, entry.game), fresh = !settings.aResumes && !isLive(s, entry)) ?: return refused()
         scope.launch {
             job.join()
             if (switcherUnderGame && !switcherReturn) refused()   // it never reached the runner
@@ -290,15 +303,16 @@ internal class SwitcherController(
     }
 
     /**
-     * The launch is over: a card still grown [GAME_STALL_MS] later with the menu never covered is let go. Its game opened
-     * on another display, or never came forward, and nothing else would tell. From the launch's end, as the game before
-     * it may take a minute to end.
+     * The launch is over: a card still grown, or held as the game's before it, is let go [GAME_STALL_MS] later with the
+     * menu never covered. Its game opened on another display, or never came forward, and nothing else would tell. From
+     * the launch's end, as the game before it may take a minute to end.
      */
     private fun letGoUncovered() {
-        if (covered || (screen.value as? Screen.Switcher)?.launched != true) return
+        val s = screen.value as? Screen.Switcher ?: return
+        if (covered || !s.launched && s.held == null) return
         stall = scope.launch {
             delay(GAME_STALL_MS)
-            if (!covered) endGrow()
+            if (!covered) onGameNotShown()
         }
     }
 
@@ -314,16 +328,19 @@ internal class SwitcherController(
 
     /**
      * The switcher back on screen after its game: its cards read again (the game just played first, the latest recent),
-     * in place; none left resumable, it closes.
+     * in place; none left resumable, it closes. [stay]: the menu was in sight all along, so the selection and its question
+     * stay on their game.
      */
-    private fun refreshSwitcher() {
+    private fun refreshSwitcher(stay: Boolean = false) {
         val here = screen.value as? Screen.Switcher ?: return
         switcherJob?.cancel()
         switcherJob = scope.launch {
             val entries = switcherEntries()
             if (screen.value !== here) return@launch   // the user moved on meanwhile
-            if (entries.isEmpty()) closeSwitcher(slide = false)
-            else screen.value = here.copy(entries = entries, index = 0, confirmRemove = false, held = null)
+            if (entries.isEmpty()) return@launch closeSwitcher(slide = false)
+            val selected = here.entries.getOrNull(here.index)?.game?.path
+            val at = if (stay) entries.indexOfFirst { it.game.path == selected } else -1
+            screen.value = here.copy(entries = entries, index = at.coerceAtLeast(0), confirmRemove = here.confirmRemove && at >= 0, held = null)
         }
     }
 

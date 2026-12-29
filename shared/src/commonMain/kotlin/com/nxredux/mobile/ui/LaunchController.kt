@@ -131,6 +131,10 @@ internal class LaunchController(
         return launch(entry, resumeSlot = null, coreOverride = core, netplay = session) != null
     }
 
+    /** A on [entry]'s card in the Game Switcher: from its last save, read as it starts (the card's may be older), or [fresh]. */
+    fun launchFromSwitcher(entry: Listed, fresh: Boolean): Job? =
+        launch(entry, resumeSlot = null, fromSwitcher = true, fresh = fresh, continuing = !fresh)
+
     /** Starts [entry] (see the steps inside); the start's job, or null when none began (an app, no core, one in flight). */
     fun launch(entry: Listed, resumeSlot: Int?, coreOverride: CoreDescriptor? = null, netplay: NetplaySession? = null, fromSwitcher: Boolean = false, fresh: Boolean = false, continuing: Boolean = false, fromShortcut: Boolean = false): Job? {
         if (host.kidsLocked()) return null   // Kids Mode: no game (nor Android game) while Locked
@@ -205,6 +209,7 @@ internal class LaunchController(
                 } ?: run { launchError(gone); return@launch }
                 companions + parent
             } else companions
+            val slot = if (fromSwitcher && !fresh) deps.userData.resumeInfo(listed.tag, game.fileName).slot else resumeSlot
             // The Brick records the shown name on every open (launcher.c Recents_setAlias(self->name)), replacing a stale one.
             val recent = Recent(game.path, game.shownName)
             // Only a game the core actually loaded is recent: the runner can still refuse it (bad archive, BIOS, load error),
@@ -216,7 +221,7 @@ internal class LaunchController(
             host.dropPushedTab()
             switcher.onRunnerCalled(fromSwitcher)   // a refused launch never gets here (the runner keeps the return on disk)
             _runnerCalls.value++
-            deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, resumeSlot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
+            deps.runner.launch(GameSession(sys.tag, game.shownName, core, game.ref, game.folder, game.fileName, slot, all, systemSets = systemSets, discs = discs.map { it.name }, gamePath = game.path,
                 artPath = panelArt(deps.settings.boxKind, game), netplay = netplay, fromSwitcher = fromSwitcher, fromShortcut = fromShortcut, fresh = fresh, continuing = continuing), recent)
         }
         launchJob = job

@@ -685,7 +685,7 @@ class AppState(
             override fun kidsLocked(): Boolean = kidsUi.kidsLocked
             override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
-            override fun launch(entry: Listed, resumeSlot: Int?, fromSwitcher: Boolean, fresh: Boolean): Job? = launches.launch(entry, resumeSlot, fromSwitcher = fromSwitcher, fresh = fresh, continuing = !fresh)
+            override fun launch(entry: Listed, fresh: Boolean): Job? = launches.launchFromSwitcher(entry, fresh)
             override fun launching(): Boolean = launches.inFlight
             override fun menuWithItsRow(): Pair<Screen, ListSelection> =
                 menuScreen().let { m -> m to menuRowOf(m) }
@@ -2894,7 +2894,7 @@ class AppState(
     fun onSwitcherGrown() = switcher.onSwitcherGrown()
 
     /** A launched game's screen went without covering the menu: no [onForeground] tells of its end. */
-    fun onGameNotShown() = switcher.endGrow()
+    fun onGameNotShown() = switcher.onGameNotShown()
 
     /** The Apps tab, on the tool last opened there. */
     fun openTools() {
