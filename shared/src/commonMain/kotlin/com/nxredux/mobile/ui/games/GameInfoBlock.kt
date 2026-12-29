@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
@@ -32,7 +31,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -55,7 +53,6 @@ import com.nxredux.mobile.ui.components.nxTagPlaceholder
 import com.nxredux.mobile.ui.components.nxTagRowHeight
 import com.nxredux.mobile.ui.components.nxTagSize
 import com.nxredux.mobile.ui.components.nxTagWidthPx
-import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.genresThatFit
 import com.nxredux.mobile.ui.menuEdge
@@ -80,26 +77,6 @@ internal val LocalCaptionTap = compositionLocalOf<State<(() -> Unit)?>?> { null 
 internal fun Modifier.captionTap(): Modifier {
     val tap = LocalCaptionTap.current?.value ?: return this
     return nxPlainTap(onTap = tap)
-}
-
-/**
- * The selected item's info on one line (gameInfoLines' segments in order: the achievements with the trophy, the next
- * goal, the time), in grey, joined by [INFO_SEPARATOR], with a shadow so it reads over art (a fade sits behind). One
- * text, its icons inline, so the whole line ellipsizes at its end and no segment overflows another. [alignEnd]:
- * right-aligned.
- */
-@Composable
-private fun GameInfoBlock(lines: List<InfoLine>, alignEnd: Boolean, modifier: Modifier = Modifier, scale: Float = 1f) {
-    if (lines.isEmpty()) return
-    val colors = LocalNxColors.current
-    val base = infoStyle()
-    val style = base.copy(color = colors.hint, shadow = Shadow(color = colors.background, blurRadius = 6f), fontSize = base.fontSize * scale)
-    val shown = remember(lines) { firstGenre(lines) }   // not fitted: the first genre
-    val info = infoText(shown, colors.hint, style.fontSize, icon = ICON * scale)
-    Text(
-        info.text, modifier, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        textAlign = if (alignEnd) TextAlign.End else TextAlign.Start, inlineContent = info.inlineContent,
-    )
 }
 
 internal const val TROPHY = "trophy"   // the inline content id of the achievement segment's icon
@@ -384,38 +361,35 @@ internal fun Modifier.nxTopBandFade(ground: Color): Modifier = nxEasedFade(groun
 
 internal const val TOP_BAND_POWER = 3.5f
 
-/** The least room between the Game Switcher's info and its first hint ([SwitcherInfoRow]). */
-internal val SWITCHER_INFO_GAP = 24.dp
+/** The least room between the Game Switcher's state and its first hint ([SwitcherStateRow]). */
+internal val SWITCHER_STATE_GAP = 24.dp
 
 /**
- * Whether the Game Switcher's info is shown in its row ([SwitcherInfoRow]), px: its one-line [infoWidth] fits
+ * Whether the Game Switcher's state is shown in its row ([SwitcherStateRow]), px: its one-line [stateWidth] fits
  * [rowWidth] less [hintsWidth] and the [gap] before them (no gap with no hints). It is never cut or wrapped: a line
  * that does not fit whole is left out.
  */
-internal fun switcherInfoFits(infoWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Boolean =
-    infoWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f
+internal fun switcherStateFits(stateWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Boolean =
+    stateWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f
 
 private const val SWITCHER_ROW_HINTS = "hints"
-private const val SWITCHER_ROW_INFO = "info"
+private const val SWITCHER_ROW_STATE = "state"
 
 /**
- * The Game Switcher's Full screen bottom row, on the page's black: the selected game's [lines] on one line on the page
- * inset's start ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
- * [SWITCHER_INFO_GAP] at least between. The info shows only where it fits whole ([switcherInfoFits]), so a drawn hint
- * bar's row never grows for it; touch only, with no bar, the row is the info's own, clear of the screen's black edge
- * ([menuEdge]), and there is none without it. With [hintsSeen] off (Button hints hidden) the info has the whole row, at
- * the unseen bar's height; with neither there is no row.
+ * The Game Switcher's Full screen bottom row, on the page's black: the selected game's [state] ([switcherCardState]) on
+ * the page inset's start ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at
+ * the end, [SWITCHER_STATE_GAP] at least between. The state shows only where it fits whole ([switcherStateFits]); the
+ * row is as tall without it, so the name over the row never moves. Touch only, with no bar, the row stays clear of the
+ * screen's black edge ([menuEdge]). With [hintsSeen] off (Button hints hidden) the state has the whole row.
  */
 @Composable
-internal fun SwitcherInfoRow(lines: List<InfoLine>, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
+internal fun SwitcherStateRow(state: String?, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
     val inset = nxPageInset()
     val edge = menuEdge()
     Layout(
         content = {
-            if (lines.isNotEmpty()) {
-                Box(Modifier.layoutId(SWITCHER_ROW_INFO)) { GameInfoBlock(lines, alignEnd = false) }
-            }
-            // The info holds the row's start, so the hints keep its end.
+            Text(state.orEmpty(), Modifier.layoutId(SWITCHER_ROW_STATE), color = LocalNxColors.current.hint, style = infoStyle(), maxLines = 1, softWrap = false)
+            // The state holds the row's start, so the hints keep its end.
             Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { CompositionLocalProvider(LocalNxHintBarAlignEnd provides true) { hints() } }
         },
         modifier = Modifier.fillMaxWidth(),
@@ -424,20 +398,16 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, hintsSeen: Boolean = true, h
         val start = inset.start.roundToPx()
         val row = (width - start - inset.end.roundToPx()).coerceAtLeast(0)
         val barM = measurables.first { it.layoutId == SWITCHER_ROW_HINTS }
-        val infoM = measurables.firstOrNull { it.layoutId == SWITCHER_ROW_INFO }
         // The bar's natural width is its hints' and its side padding (the page inset); touch only it is empty.
         val hintsW = if (hintsSeen) (barM.maxIntrinsicWidth(Constraints.Infinity) - (width - row)).coerceIn(0, row) else 0
         val bar = barM.measure(Constraints.fixedWidth(width))
-        val fits = infoM != null &&
-            switcherInfoFits(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), SWITCHER_INFO_GAP.toPx())
-        val info = if (fits) infoM.measure(Constraints(maxWidth = row)) else null
-        // A touch-only screen has no bar: the info's own row then.
+        val line = measurables.first { it.layoutId == SWITCHER_ROW_STATE }.measure(Constraints())
+        val fits = switcherStateFits(line.width.toFloat(), hintsW.toFloat(), row.toFloat(), SWITCHER_STATE_GAP.toPx())
         val below = if (bar.height == 0) edge.roundToPx() else 0
-        // Nothing seen in it (no hints, and the info doesn't fit): no row.
-        val height = if (!hintsSeen && info == null) 0 else maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below } ?: 0)
+        val height = maxOf(bar.height, line.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below)
         layout(width, height) {
             bar.placeRelative(0, height - bar.height)
-            info?.placeRelative(start, (height - below - info.height) / 2)
+            if (fits) line.placeRelative(start, (height - below - line.height) / 2)
         }
     }
 }

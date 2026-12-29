@@ -14,7 +14,7 @@ import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.PrefsProvider
 import com.nxredux.mobile.skin.GlassScreen
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
-import com.nxredux.mobile.ui.games.switcherCardRect
+import com.nxredux.mobile.ui.games.switcherCardSlot
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroNetplay
 import com.swordfish.libretrodroid.NxLog
@@ -121,7 +121,7 @@ internal class SwitcherExit(
     }
 
     private fun depart(gamePath: String, frame: Bitmap?, from: PxRect?) {
-        val first = if (frame != null && from != null) cardIn(cardArea(), frame) else null
+        val first = if (frame != null && from != null) cardIn(cardArea()) else null
         if (frame != null && from != null && first != null) {
             shrink.show(frame, from, gameArea())
             shrinkTo(first)
@@ -167,7 +167,7 @@ internal class SwitcherExit(
             if (answer == null) return@launch giveUp()
             // The menu's own area (its skin may not be the game's), once it is known for this very window.
             val area = answer.area?.takeIf { answer.windowW == root.width && answer.windowH == root.height }
-            if (area != null && frame != null && shrink.shown) cardIn(area, frame)?.takeUnless { it.sameAs(card) }?.let(::shrinkTo)
+            if (area != null && frame != null && shrink.shown) cardIn(area)?.takeUnless { it.sameAs(card) }?.let(::shrinkTo)
             leaveWhenReady()
         }
     }
@@ -295,8 +295,8 @@ internal class SwitcherExit(
     }
 
     /** Null in an area too small for a card. */
-    private fun cardIn(area: PxRect, frame: Bitmap): PxRect? =
-        switcherCardRect(area, frame.width.toFloat() / frame.height, density).takeIf { it.width >= 1f && it.height >= 1f }
+    private fun cardIn(area: PxRect): PxRect? =
+        switcherCardSlot(area, density).takeIf { it.width >= 1f && it.height >= 1f }
 
     private companion object {
         const val FRAME_FILE = "switcher/live.jpg"

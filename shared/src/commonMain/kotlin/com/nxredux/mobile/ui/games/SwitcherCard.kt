@@ -5,27 +5,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
-import kotlin.math.ceil
-import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 
-/**
- * The least room at each side of the Game Switcher's card, on any window: the card beside it must show there past the
- * gap between them and the app's black frame, under the edge fade.
- */
-const val SWITCHER_CARD_SIDE_DP = 56f
+/** The Game Switcher's card's width, as a share of the area's: the rest is for the cards beside it to show in. */
+const val SWITCHER_CARD_WIDTH = 0.8f
 
-/** The gap above the card. */
+/** The widest the card gets, so it does not fill a large screen. */
+const val SWITCHER_CARD_MAX_WIDTH_DP = 480f
+
+/** The card's shape, whatever its picture's. */
+private const val SWITCHER_CARD_ASPECT = 4f / 3f
+
+/** The least gap above the card. */
 const val SWITCHER_CARD_TOP_DP = 12f
 
 /** The card's corners, as a Carousel card's. */
@@ -37,21 +41,26 @@ const val SWITCHER_CARD_ROWS_DP = 76f
 /** Between two cards in the row. */
 internal val SWITCHER_CARD_GAP = 8.dp
 
-/** The shape of a card with no picture that fills it: art, or none; and of the first card until its picture loads. */
-internal const val SWITCHER_ART_ASPECT = 4f / 3f
+/**
+ * The Game Switcher's card in [area], in the same pixel space: a 4:3 box in the middle of the room over the rows, the
+ * same for every game so the cards line up evenly. As wide as [SWITCHER_CARD_WIDTH] of the area, unless
+ * [SWITCHER_CARD_MAX_WIDTH_DP] or the room's height allows less; empty where there is no room. The game's process and
+ * the menu's both take it from here, so the shrinking picture lands on the menu's card.
+ */
+fun switcherCardSlot(area: PxRect, density: Float): PxRect {
+    val room = (area.height - (SWITCHER_CARD_TOP_DP + SWITCHER_CARD_ROWS_DP) * density).coerceAtLeast(0f)
+    val width = minOf(area.width * SWITCHER_CARD_WIDTH, SWITCHER_CARD_MAX_WIDTH_DP * density, room * SWITCHER_CARD_ASPECT)
+    val height = width / SWITCHER_CARD_ASPECT
+    return PxRect(area.x + (area.width - width) / 2f, area.y + SWITCHER_CARD_TOP_DP * density + (room - height) / 2f, width, height)
+}
 
 /**
- * The Game Switcher's card in [area], in the same pixel space, for a picture of [aspect] (width / height). The game's
- * process and the menu's both take it from here, so the shrinking picture lands on the menu's card. As large as the
- * rows under it and [SWITCHER_CARD_SIDE_DP] beside it, for its neighbours to show in, leave room for; empty where they
- * leave no width.
+ * Where the whole of a [width] x [height] picture lies to fill [card]: evenly scaled and centred, what runs past the card
+ * to be cut off. Both processes crop by it, so the game's copy and the menu's card show the same part.
  */
-fun switcherCardRect(area: PxRect, aspect: Float, density: Float): PxRect {
-    val shape = shapeOf(aspect, area)
-    val room = area.height - (SWITCHER_CARD_TOP_DP + SWITCHER_CARD_ROWS_DP) * density
-    val between = (area.width - 2 * SWITCHER_CARD_SIDE_DP * density).coerceAtLeast(0f)
-    val width = min(between, room * shape)
-    return PxRect(area.x + (area.width - width) / 2f, area.y + SWITCHER_CARD_TOP_DP * density, width, width / shape)
+fun switcherCropRect(card: PxRect, width: Float, height: Float): PxRect {
+    val scale = max(card.width / width, card.height / height)
+    return PxRect(card.x + (card.width - width * scale) / 2f, card.y + (card.height - height * scale) / 2f, width * scale, height * scale)
 }
 
 /**
@@ -69,20 +78,27 @@ fun switcherGrowRect(area: PxRect, windowW: Int, windowH: Int, place: PicturePla
 }
 
 /**
- * [painter] filling [rect] (px in [modifier]'s box), corners rounded by [radius]. Drawn at the exact fractions of a pixel,
- * not laid out: layout rounds to whole ones, and the game's shrinking copy does not.
+ * [painter] filling [card] (px in [modifier]'s box), cut to its shape ([switcherCropRect]), corners rounded by [radius].
+ * Drawn at the exact fractions of a pixel, not laid out: layout rounds to whole ones, and the game's shrinking copy does not.
  */
 @Composable
-internal fun SwitcherCardPicture(painter: Painter, rect: PxRect, radius: Dp, modifier: Modifier) {
+internal fun SwitcherCardPicture(painter: Painter, card: PxRect, radius: Dp, modifier: Modifier) {
     Spacer(modifier.drawWithCache {
-        val card = Path().apply {
-            addRoundRect(RoundRect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height, CornerRadius(radius.toPx())))
+        val shape = Path().apply {
+            addRoundRect(RoundRect(card.x, card.y, card.x + card.width, card.y + card.height, CornerRadius(radius.toPx())))
         }
-        // A bitmap's painter rounds its size to whole pixels: up, or a thin gap could show at the card's edge.
-        val size = Size(ceil(rect.width), ceil(rect.height))
         onDrawBehind {
             // An area too small for a card has none.
-            if (rect.width >= 1f && rect.height >= 1f) clipPath(card) { translate(rect.x, rect.y) { with(painter) { draw(size) } } }
+            if (card.width < 1f || card.height < 1f) return@onDrawBehind
+            // A plain colour has no size of its own.
+            val own = painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f && it.height > 0f } ?: Size(card.width, card.height)
+            val whole = switcherCropRect(card, own.width, own.height)
+            // Scaled by the canvas: a bitmap's painter rounds the size it is given to whole pixels.
+            clipPath(shape) {
+                withTransform({ translate(whole.x, whole.y); scale(whole.width / own.width, whole.height / own.height, Offset.Zero) }) {
+                    with(painter) { draw(own) }
+                }
+            }
         }
     })
 }
@@ -90,72 +106,52 @@ internal fun SwitcherCardPicture(painter: Painter, rect: PxRect, radius: Dp, mod
 private fun shapeOf(aspect: Float, area: PxRect): Float =
     if (aspect.isFinite() && aspect > 0f) aspect else area.width / area.height
 
-/** Each card's shape: its own ([known]), or while that is not known (null) the card's before it. */
-internal fun switcherAspects(known: List<Float?>): List<Float> =
-    known.runningFold(SWITCHER_ART_ASPECT) { before, own -> own ?: before }.drop(1)
-
 /**
- * The Full screen switcher's cards lined up in [area] (px, from 0): each on its own [switcherCardRect], shifted
- * sideways so neighbours lie [SWITCHER_CARD_GAP] apart. `at`: the card in focus, a fraction between two; `drag`: the
- * finger's shift on top, px.
+ * The Full screen switcher's [count] cards lined up in [area] (px, from 0), [SWITCHER_CARD_GAP] apart: each the same
+ * [switcherCardSlot] shifted sideways. `at`: the card in focus, a fraction between
+ * two; `drag`: the finger's shift on top, px.
  */
-internal class SwitcherRow(private val area: PxRect, aspects: List<Float>, private val density: Float) {
-    /** Each card's rectangle while it is in focus. */
-    val cards: List<PxRect> = aspects.map { switcherCardRect(area, it, density) }
+internal class SwitcherRow(private val area: PxRect, private val count: Int, density: Float) {
+    /** A card while it is in focus. */
+    val slot: PxRect = switcherCardSlot(area, density)
 
-    private val centres = FloatArray(cards.size).also {
-        for (i in 1 until cards.size) it[i] = it[i - 1] + (cards[i - 1].width + cards[i].width) / 2f + SWITCHER_CARD_GAP.value * density
-    }
+    /** From one card to the next. */
+    val step: Float = slot.width + SWITCHER_CARD_GAP.value * density
 
-    /** The place along the row that is in the middle of the area. */
-    fun centre(at: Float): Float = between(at) { centres[it] }
-
-    /** How far card [i] is from its own rectangle: exactly 0 for the card in focus. */
-    fun shift(i: Int, at: Float): Float = centres[i] - centre(at)
-
-    /** The name row's top: under the card where the area is upright, else on the rows' room, where no card moves it. */
-    fun nameTop(at: Float): Float =
-        if (area.height > area.width) between(at) { cards[it].y + cards[it].height } else area.height - SWITCHER_CARD_ROWS_DP * density
+    /** How far card [i] is from its place in focus: exactly 0 for the card there. */
+    fun shift(i: Int, at: Float): Float = (i - at) * step
 
     fun cardAt(x: Float, y: Float, at: Float, drag: Float): Int? =
-        cards.indices.firstOrNull { x >= left(it, at, drag) && x < right(it, at, drag) && y >= cards[it].y && y < cards[it].y + cards[it].height }
+        if (y < slot.y || y >= slot.y + slot.height) null
+        else (0 until count).firstOrNull { x >= left(it, at, drag) && x < right(it, at, drag) }
 
     /** The cards in view and one more each way, so a card's picture is there before the card is. */
     fun near(at: Float, drag: Float): IntRange {
-        val first = cards.indices.firstOrNull { right(it, at, drag) > 0f } ?: cards.lastIndex
-        val last = cards.indices.lastOrNull { left(it, at, drag) < area.width } ?: 0
-        return (first - 1).coerceAtLeast(0)..(last + 1).coerceAtMost(cards.lastIndex)
+        val first = (0 until count).firstOrNull { right(it, at, drag) > 0f } ?: count - 1
+        val last = (0 until count).lastOrNull { left(it, at, drag) < area.width } ?: 0
+        return (first - 1).coerceAtLeast(0)..(last + 1).coerceAtMost(count - 1)
     }
 
     /**
      * How far from the area's start a fade may reach, for a frame of [inset] there: up to the card in focus, and past
      * the frame only as far as the first card has gone under it.
      */
-    fun startRoom(at: Float, drag: Float, inset: Float): Float = min(side(at), inset + (inset - left(0, at, drag)).coerceAtLeast(0f))
+    fun startRoom(at: Float, drag: Float, inset: Float): Float = min(slot.x, inset + (inset - left(0, at, drag)).coerceAtLeast(0f))
 
     /** [startRoom] at the area's end, for the last card. */
     fun endRoom(at: Float, drag: Float, inset: Float): Float =
-        min(side(at), inset + (right(cards.lastIndex, at, drag) - (area.width - inset)).coerceAtLeast(0f))
+        min(slot.x, inset + (right(count - 1, at, drag) - (area.width - inset)).coerceAtLeast(0f))
 
-    private fun side(at: Float) = between(at) { cards[it].x }
+    private fun left(i: Int, at: Float, drag: Float) = slot.x + shift(i, at) + drag
 
-    private fun left(i: Int, at: Float, drag: Float) = cards[i].x + shift(i, at) + drag
-
-    private fun right(i: Int, at: Float, drag: Float) = left(i, at, drag) + cards[i].width
-
-    private inline fun between(at: Float, value: (Int) -> Float): Float {
-        val held = at.coerceIn(0f, cards.lastIndex.toFloat())
-        val first = floor(held).toInt()
-        val from = value(first)
-        return if (held == first.toFloat()) from else from + (value(first + 1) - from) * (held - first)
-    }
+    private fun right(i: Int, at: Float, drag: Float) = left(i, at, drag) + slot.width
 }
 
 private const val MINUTE_MS = 60_000L
 private const val HOUR_MS = 60 * MINUTE_MS
 private const val DAY_MS = 24 * HOUR_MS
 
-/** The state at the end of a card's name row: the [live] game's, else when its resume point was saved; null without one. */
+/** The state under the cards, beside the hints: the [live] game's, else when its resume point was saved; null without one. */
 fun switcherCardState(live: Boolean, savedAt: Long?, now: Long): String? {
     if (live) return "Playing now"
     val age = now - (savedAt ?: return null)

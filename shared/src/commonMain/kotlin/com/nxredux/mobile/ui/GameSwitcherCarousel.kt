@@ -5,7 +5,6 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.settings.BackdropArt
 import com.nxredux.mobile.ui.components.KeepUntilLoaded
 import com.nxredux.mobile.ui.components.LocalNxHintBarHidden
-import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.components.NxEmptyState
 import com.nxredux.mobile.ui.components.NxHintBar
 import com.nxredux.mobile.ui.components.NxTopIcons
@@ -15,21 +14,14 @@ import com.nxredux.mobile.ui.components.nxEdgeFades
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.touchIcons
 import com.nxredux.mobile.ui.components.touchOnly
-import com.nxredux.mobile.ui.games.SWITCHER_ART_ASPECT
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
-import com.nxredux.mobile.ui.games.SWITCHER_CARD_ROWS_DP
-import com.nxredux.mobile.ui.games.SWITCHER_CARD_SIDE_DP
-import com.nxredux.mobile.ui.games.SWITCHER_CARD_TOP_DP
-import com.nxredux.mobile.ui.games.SWITCHER_INFO_GAP
 import com.nxredux.mobile.ui.games.SwitcherCardPicture
-import com.nxredux.mobile.ui.games.SwitcherInfoRow
 import com.nxredux.mobile.ui.games.SwitcherRow
+import com.nxredux.mobile.ui.games.SwitcherStateRow
 import com.nxredux.mobile.ui.games.homeCoverTrim
-import com.nxredux.mobile.ui.games.switcherAspects
 import com.nxredux.mobile.ui.games.switcherCardState
 import com.nxredux.mobile.ui.layouts.BoxCover
 import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
-import com.nxredux.mobile.ui.layouts.loadedAspect
 import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
@@ -41,12 +33,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalTextStyle
@@ -58,7 +49,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,8 +79,10 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Precision
+import coil3.size.Scale
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import coil3.size.Size as CoilSize
 
@@ -107,9 +99,9 @@ private val ART_PAD = 12.dp
 private sealed interface CardFace {
     /** The running game's own frame, already decoded. */
     class Live(val frame: ImageBitmap) : CardFace
-    /** A picture the card takes its shape from. */
+    /** A picture of the game's screen, filling the card as the live frame does. */
     class Shot(val url: String) : CardFace
-    /** Box art or a wheel, whole inside a [SWITCHER_ART_ASPECT] card. */
+    /** Box art or a wheel, whole inside the card, on its ground. */
     class Art(val box: BoxShown) : CardFace
     data object None : CardFace
 }
@@ -136,20 +128,20 @@ private class RowSlide(index: Int) {
 }
 
 /**
- * The Game Switcher's Full screen: the recent games as cards in one row, each its picture's shape and held to the top
- * ([switcherCardRect][com.nxredux.mobile.ui.games.switcherCardRect]), the selected one in the middle and its neighbours
- * showing at its sides, fading out at the screen's edges. Under it the game's name, console and place with its state at
- * the end ([switcherCardState]), then its info and the hints ([SwitcherInfoRow]). LEFT / RIGHT slide the row by a card;
- * a swipe carries it with the finger (resisted past its ends). A tap on the selected card is A, on another a step towards
- * it. Y asks for confirmation first ([Screen.Switcher.confirmRemove]). [info] follows its Info group (the caller's), and
- * with Button hints hidden (where they can be) it has the bar's whole row.
+ * The Game Switcher's Full screen: the recent games as cards of one size in a row, in the middle of the room over the
+ * rows ([switcherCardSlot][com.nxredux.mobile.ui.games.switcherCardSlot]), each filled by its game's picture, the
+ * selected one in focus and its neighbours showing at its sides, fading out at the screen's edges. At the screen's foot
+ * the game's name, console and place, and right under them its state ([switcherCardState]) beside the hints
+ * ([SwitcherStateRow]). LEFT / RIGHT slide the row by a card; a swipe carries it with the finger (resisted past its
+ * ends). A tap on the selected card is A, on another a step towards it. Y asks for confirmation first
+ * ([Screen.Switcher.confirmRemove]).
  *
  * Opened from a running game, that game's card is there from the first frame, on the pixels the game shrank its own
  * picture to; the rest fades in round it.
  */
 @Composable
 internal fun GameSwitcherFullScreen(
-    screen: Screen.Switcher, onButton: (NxButton) -> Unit, now: Long, modifier: Modifier, info: List<InfoLine>, backdropArt: BackdropArt,
+    screen: Screen.Switcher, onButton: (NxButton) -> Unit, now: Long, modifier: Modifier, backdropArt: BackdropArt,
 ) = Box(modifier.fillMaxSize().background(Color.Black)) {
     val hintsShown = !LocalLauncherChrome.current.emptyBarRoom
     val entry = screen.entries.getOrNull(screen.index)
@@ -177,41 +169,26 @@ internal fun GameSwitcherFullScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
+        val density = LocalDensity.current.density
         // This box is the content area the menu reports ([AppState.onContentArea]), which the game takes its card from.
         val area = PxRect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val loaded = remember { mutableStateMapOf<String, Float>() }   // each game's last picture's shape
         var failed by remember { mutableStateOf(emptySet<String>()) }
         val faces = screen.entries.map { e -> cardFace(e, game?.takeIf { it.gamePath == e.game.path }?.frame, failed, backdropArt) }
-        val aspects = switcherAspects(faces.mapIndexed { i, face ->
-            when (face) {
-                is CardFace.Live -> face.frame.width.toFloat() / face.frame.height
-                is CardFace.Shot -> loaded[paths[i]]
-                else -> SWITCHER_ART_ASPECT
-            }
-        })
-        val row = remember(area, aspects, density.density) { SwitcherRow(area, aspects, density.density) }
+        val row = remember(area, faces.size, density) { SwitcherRow(area, faces.size, density) }
 
         CardRow(screen, row, slide, onButton) { i, placed ->
-            val face = faces[i]
             val isGame = paths[i] == game?.gamePath
-            // The game's picture may be read from its file later on: its card keeps the frame's shape until then.
-            if (face is CardFace.Live) LaunchedEffect(face.frame) { loaded[paths[i]] = aspects[i] }
             SwitcherCard(
-                face, screen.entries[i].resume.previewPath, row.cards[i], area,
-                placed.graphicsLayer { alpha = if (isGame) 1f else arriving.value },
-                onShape = { loaded[paths[i]] = it }, onFailed = { failed = failed + it },
+                faces[i], screen.entries[i].resume.previewPath, row.slot,
+                placed.graphicsLayer { alpha = if (isGame) 1f else arriving.value }, onFailed = { failed = failed + it },
             )
         }
-        NameRow(
-            entry, screen.index, screen.entries.size, switcherCardState(live, entry.resume.savedAt, now),
-            Modifier.offset { IntOffset(0, row.nameTop(slide.at.value).roundToInt()) }.graphicsLayer { alpha = arriving.value },
-        )
         // Touch only, Remove is a trash icon at the top right.
         if (touchOnly()) NxTopIcons(hints.touchIcons(onButton), Modifier.align(Alignment.TopEnd).padding(end = nxPageInset().end - TOP_ICON_INSET), scrim = true)
-        Box(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = arriving.value }) {
-            // Hidden: the bar is laid out unseen, so an info line that fits keeps its room.
-            SwitcherInfoRow(info, hintsSeen = hintsShown) {
+        Column(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = arriving.value }) {
+            NameRow(entry, screen.index, screen.entries.size)
+            // Hidden: the bar is laid out unseen, so the row keeps its room.
+            SwitcherStateRow(switcherCardState(live, entry.resume.savedAt, now), hintsSeen = hintsShown) {
                 val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
                 NxHintBar(hints, seen, onHint = onButton.takeIf { hintsShown }, scrim = Color.Transparent)
             }
@@ -240,7 +217,7 @@ private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, 
                     slide.drag, scope, SWIPE_THRESHOLD,
                     // No game to move to while Remove asks: LEFT and RIGHT do nothing then.
                     hasPrevious = { !shown.confirmRemove && shown.index > 0 }, hasNext = { !shown.confirmRemove && shown.index < shown.entries.lastIndex },
-                    arrive = { step -> slide.drag.value + cards.centre((shown.index + step).toFloat()) - cards.centre(slide.at.value) },
+                    arrive = { step -> slide.drag.value + (shown.index + step - slide.at.value) * cards.step },
                 ) { step ->
                     // With the drag moved by as much, so nothing on screen jumps.
                     scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.at.snapTo((shown.index + step).toFloat()) }
@@ -266,39 +243,36 @@ private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, 
 }
 
 /**
- * One card: [face] in [rect] (px in [area]), on a plain ground where the picture is not there yet or does not fill it.
- * [resumeFrame]: a copy of the whole game view, so it is trimmed of its letterbox first ([homeCoverTrim]).
+ * One card: [face] in [slot] (px), on a plain ground where the picture is not there yet or is art. [resumeFrame]: a copy
+ * of the whole game view, so it is trimmed of its letterbox first ([homeCoverTrim]).
  */
 @Composable
 private fun SwitcherCard(
-    face: CardFace, resumeFrame: String?, rect: PxRect, area: PxRect, modifier: Modifier, onShape: (Float) -> Unit, onFailed: (String) -> Unit,
+    face: CardFace, resumeFrame: String?, slot: PxRect, modifier: Modifier, onFailed: (String) -> Unit,
 ) = Box(modifier) {
     val corner = SWITCHER_CARD_CORNER_DP.dp
     val colors = LocalNxColors.current
-    if (face !is CardFace.Live) SwitcherCardPicture(remember(colors) { ColorPainter(colors.pictureGround) }, rect, corner, Modifier.fillMaxSize())
+    if (face !is CardFace.Live) SwitcherCardPicture(remember(colors) { ColorPainter(colors.pictureGround) }, slot, corner, Modifier.fillMaxSize())
     when (face) {
-        is CardFace.Live -> SwitcherCardPicture(remember(face.frame) { BitmapPainter(face.frame) }, rect, corner, Modifier.fillMaxSize())
+        is CardFace.Live -> SwitcherCardPicture(remember(face.frame) { BitmapPainter(face.frame) }, slot, corner, Modifier.fillMaxSize())
         is CardFace.Shot -> KeepUntilLoaded(face.url) { shown, done ->
             val context = LocalPlatformContext.current
-            val density = LocalDensity.current.density
-            // Decoded for the largest card of this area, whatever the picture's shape turns out to be.
-            val request = remember(shown, context, area, density) {
-                val width = (area.width - 2 * SWITCHER_CARD_SIDE_DP * density).roundToInt().coerceAtLeast(1)
-                val height = (area.height - (SWITCHER_CARD_TOP_DP + SWITCHER_CARD_ROWS_DP) * density).roundToInt().coerceAtLeast(1)
-                ImageRequest.Builder(context).data(shown).size(CoilSize(width, height)).precision(Precision.INEXACT)
-                    .apply { if (shown == resumeFrame) transformations(homeCoverTrim()) }.build()
+            // Decoded to cover the card; a resume frame whole, as the picture inside its letterbox may be much smaller.
+            val request = remember(shown, context, slot) {
+                val request = ImageRequest.Builder(context).data(shown).precision(Precision.INEXACT)
+                if (shown == resumeFrame) request.size(CoilSize.ORIGINAL).transformations(homeCoverTrim()).build()
+                else request.size(ceil(slot.width).toInt().coerceAtLeast(1), ceil(slot.height).toInt().coerceAtLeast(1)).scale(Scale.FILL).build()
             }
             val painter = rememberAsyncImagePainter(
                 model = request,
                 onState = {
-                    it.loadedAspect()?.let(onShape)
                     if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Error) done()
                     if (it is AsyncImagePainter.State.Error && shown != resumeFrame) onFailed(shown)
                 },
             )
-            SwitcherCardPicture(painter, rect, corner, Modifier.fillMaxSize())
+            SwitcherCardPicture(painter, slot, corner, Modifier.fillMaxSize())
         }
-        is CardFace.Art -> CardInside(rect) {
+        is CardFace.Art -> CardInside(slot) {
             when (val box = face.box) {
                 is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     BoxCover(box.url, maxWidth.value, maxHeight.value, null) { onFailed(box.url) }
@@ -309,7 +283,7 @@ private fun SwitcherCard(
                 BoxShown.Placeholder -> Unit
             }
         }
-        CardFace.None -> CardInside(rect) {
+        CardFace.None -> CardInside(slot) {
             Text("No preview", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.artPlaceholder)
         }
     }
@@ -333,11 +307,11 @@ private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Un
 )
 
 /**
- * The selected game's name with its console and place after it ([switcherSubtitle]) and its [state] at the row's end.
- * Where they do not all fit whole the console goes by its short tag, then the name is cut short.
+ * The selected game's name with its console and place after it ([switcherSubtitle]). Where they do not all fit whole the
+ * console goes by its short tag, then the name is cut short.
  */
 @Composable
-private fun NameRow(entry: SwitcherEntry, index: Int, count: Int, state: String?, modifier: Modifier) {
+private fun NameRow(entry: SwitcherEntry, index: Int, count: Int) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val inset = nxPageInset()
@@ -345,24 +319,17 @@ private fun NameRow(entry: SwitcherEntry, index: Int, count: Int, state: String?
     val nameStyle = base.merge(TextStyle(color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName()))
     val factStyle = base.merge(TextStyle(color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts()))
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(
-        modifier.fillMaxWidth().heightIn(min = SWITCHER_CARD_ROWS_DP.dp - MENU_TAB_ROW_HEIGHT).padding(start = inset.start, end = inset.end),
-        contentAlignment = Alignment.CenterStart,
-    ) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = inset.start, end = inset.end)) {
         val name = entry.game.shownName
         val whole = switcherSubtitle(entry.system.displayName, index, count)
         fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
-        val gaps = with(LocalDensity.current) { NAME_GAP.roundToPx() + if (state != null) SWITCHER_INFO_GAP.roundToPx() else 0 }
-        val fits = width(name, nameStyle) + width(whole, factStyle) + (state?.let { width(it, factStyle) } ?: 0) + gaps <= constraints.maxWidth
+        val fits = width(name, nameStyle) + with(LocalDensity.current) { NAME_GAP.roundToPx() } + width(whole, factStyle) <= constraints.maxWidth
         Row(Modifier.fillMaxWidth()) {
-            Row(Modifier.weight(1f).alignByBaseline()) {
-                Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (fits) whole else switcherSubtitle(entry.system.tag, index, count), Modifier.padding(start = NAME_GAP).alignByBaseline(),
-                    style = factStyle, maxLines = 1, softWrap = false,
-                )
-            }
-            if (state != null) Text(state, Modifier.padding(start = SWITCHER_INFO_GAP).alignByBaseline(), style = factStyle, maxLines = 1, softWrap = false)
+            Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (fits) whole else switcherSubtitle(entry.system.tag, index, count), Modifier.padding(start = NAME_GAP).alignByBaseline(),
+                style = factStyle, maxLines = 1, softWrap = false,
+            )
         }
     }
 }

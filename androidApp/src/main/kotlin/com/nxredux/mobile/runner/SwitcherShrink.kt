@@ -18,13 +18,15 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.nxredux.mobile.R
 import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.ui.games.switcherCropRect
 
 /**
  * The game's picture on its way to the Game Switcher's card: a copy of the frame over the held game, never the game view
- * itself (a surface does not scale with its view). From the first moment black covers the picture under the copy, and
- * over the shrink it covers the rest of the game's area too (the other DS / 3DS screen, a bezel). In [container] (the
- * game screen's root) just above the game's own container, so the pad, the menu and the notices stay over it. Every
- * rect is [container] px. Main thread only.
+ * itself (a surface does not scale with its view). The copy always fills the bounds it is moving through, cut evenly as
+ * they turn from its own shape to the card's ([switcherCropRect]). From the first moment black covers the picture under
+ * the copy, and over the shrink it covers the rest of the game's area too (the other DS / 3DS screen, a bezel). In
+ * [container] (the game screen's root) just above the game's own container, so the pad, the menu and the notices stay
+ * over it. Every rect is [container] px. Main thread only.
  */
 internal class SwitcherShrink(private val context: Context, private val container: FrameLayout) {
     private var layer: Layer? = null
@@ -126,7 +128,7 @@ internal class SwitcherShrink(private val context: Context, private val containe
             canvas.drawRect(picture, black)
             black.alpha = (shade * 255).toInt()
             canvas.drawRect(area, black)
-            fit.setRectToRect(source, at, Matrix.ScaleToFit.FILL)
+            fit.setRectToRect(source, switcherCropRect(at.toPxRect(), source.width(), source.height()).toRectF(), Matrix.ScaleToFit.FILL)
             copy.shader?.setLocalMatrix(fit)
             canvas.drawRoundRect(at, radius, radius, copy)
         }
@@ -139,5 +141,7 @@ internal class SwitcherShrink(private val context: Context, private val containe
         fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
         fun PxRect.toRectF() = RectF(x, y, x + width, y + height)
+
+        fun RectF.toPxRect() = PxRect(left, top, width(), height())
     }
 }

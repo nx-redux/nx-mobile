@@ -194,7 +194,7 @@ The rules are in three layers, each adding to the one above:
   tabs. LEFT / RIGHT switch them too only where they scroll nothing (List, Minimal, a Vertical Carousel): scrolling
   never leaves the tab. A Horizontal Carousel or Backdrop row goes round past its ends on a fresh press and stops there
   on a held one, as UP / DOWN do in a list; a Grid's row, a tablet's dock and the Widgets page stop at their ends.
-- Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
+- Each page's Info group (Home, Games and every game list, the Game Switcher's List) hides game info element by element on a
   phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
   left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for
   what the settings show (title lines, info elements, Description), so the card and its caption centre on that; moving
@@ -213,12 +213,14 @@ The rules are in three layers, each adding to the one above:
 - The row shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
   Netplay, then Recent and Search), drawn in pad order.
 - The Games tab picks its hints by priority.
-- The Game Switcher's Full screen bottom row ([SwitcherInfoRow]): the selected game's stats on one line at the start
-  side's margin, the hints at the end, 24 at least between them ([SWITCHER_INFO_GAP]). The stats show only where the
-  whole line fits ([switcherInfoFits]); a line that does not fit is left out, never cut short and never wrapped onto
-  a second line, so the hints' row never grows for them. Button hints hidden: the row keeps its room and the stats
-  have its whole width. Touch only (no hint bar): the row is the stats' own, and there is none when they are left out.
-  The row has no fade and no ground of its own: it lies on the page's black, no card reaching under it.
+- The Game Switcher's Full screen: a row of cards of one size ([switcherCardSlot]), each a 4:3 box 80% of the width
+  ([SWITCHER_CARD_WIDTH]), 480 at most, 8 apart, in the middle of the room between 12 from the top and the two rows at
+  the foot (76, [SWITCHER_CARD_ROWS_DP]). A picture of the game's screen fills its card, cut evenly; box art, a wheel or
+  "No preview" sits whole inside it. The neighbours fade out at the sides, the standard 20 fade, only with a card beyond.
+  - At the foot, the name with its console and place, and right under it the bottom row ([SwitcherStateRow]): the
+    game's state (Playing now, Saved 11 min ago) at the start side's margin, the hints at the end, 24 at least between
+    them ([SWITCHER_STATE_GAP]); no stats. A state that does not fit whole is left out ([switcherStateFits]). The row is
+    as tall with no state, with Button hints hidden and on touch only. It has no fade and no ground of its own.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
