@@ -14,6 +14,7 @@ class PlaylistMigrationTest {
         assertEquals("FF7.m3u.sav", GameRename.renamed("FF7 (Disc 1).chd.sav", from, to))
         assertEquals("FF7.m3u.st0", GameRename.renamed("FF7 (Disc 1).chd.st0", from, to))
         assertEquals("FF7.m3u.9.bmp", GameRename.renamed("FF7 (Disc 1).chd.9.bmp", from, to))
+        assertEquals("FF7.m3u.9.bmp.place", GameRename.renamed("FF7 (Disc 1).chd.9.bmp.place", from, to))
         assertEquals("FF7.srm", GameRename.renamed("FF7 (Disc 1).srm", from, to))
         assertEquals("FF7.state.auto", GameRename.renamed("FF7 (Disc 1).state.auto", from, to))
         assertEquals("FF7", GameRename.renamed("FF7 (Disc 1)", from, to))   // a core's own folder (PS2's memory card)

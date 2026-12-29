@@ -55,6 +55,21 @@ class AndroidUserDataStoreTest {
         assertEquals(null, store.hiddenStateShot("GBA", "Pac-Man.gba"))
     }
 
+    @Test fun a_resume_frames_place_is_read_from_beside_it() = runBlocking {
+        file(".userdata/shared/GBA-mgba/Pac-Man.gba.txt").writeText("9")
+        val place = file(".userdata/shared/GBA-mgba/Pac-Man.gba.9.bmp.place").apply { writeText("1920 1080 240.0 0.0 1440.0 1080.0") }
+        assertEquals(null, store.resumeInfo("MGBA", "Pac-Man.gba").place)   // no frame, so nothing has a place
+        file(".userdata/shared/GBA-mgba/Pac-Man.gba.9.bmp").writeText("picture")
+        assertEquals(PicturePlace(1920, 1080, 240f, 0f, 1440f, 1080f), store.resumeInfo("MGBA", "Pac-Man.gba").place)
+        for (damaged in listOf("", "1920 1080 240.0", "x".repeat(5000))) {
+            place.writeText(damaged)
+            assertEquals(null, store.resumeInfo("MGBA", "Pac-Man.gba").place)
+        }
+        place.delete()
+        assertEquals(null, store.resumeInfo("MGBA", "Pac-Man.gba").place)
+        assertEquals(9, store.resumeInfo("MGBA", "Pac-Man.gba").slot)
+    }
+
     @Test fun a_list_that_could_not_be_read_is_not_replaced() = runBlocking {
         val pins = unreadable(NxPaths.SHORTCUTS, "/Roms/GBA/A.gba\n/Roms/GBA/B.gba\n")
         val hidden = unreadable(NxPaths.HIDDEN, "/Roms/GBA/C.gba\n")

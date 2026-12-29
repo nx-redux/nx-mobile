@@ -207,4 +207,23 @@ class ThumbnailCropTest {
         assertEquals(CoverSpot(ThumbnailDisplay.MAIN, mainBottom), twoScreenCoverSpot(pending = false, onSecond = false, second = novaTop, main = mainBottom))
         assertEquals(CoverSpot(ThumbnailDisplay.MAIN, null), twoScreenCoverSpot(pending = false, onSecond = false, second = null, main = null))
     }
+
+    private val surface = PxRect(100f, 20f, 1000f, 500f)   // the game view in its window
+
+    @Test fun aPicturesPlaceIsInTheWindow() {
+        val source = ThumbnailSource(ThumbnailDisplay.MAIN, PxRect(150f, 0f, 700f, 500f))
+        assertEquals(PicturePlace(1200, 540, 250f, 20f, 700f, 500f), source.placeIn(1200, 540, surface))
+        // zoomed past the surface: the frame kept is the whole picture, so its place is too
+        val zoomed = ThumbnailSource(ThumbnailDisplay.MAIN, PxRect(0f, -50f, 1000f, 600f))
+        assertEquals(PicturePlace(1200, 540, 100f, -30f, 1000f, 600f), zoomed.placeIn(1200, 540, surface))
+        // no one rect: the whole surface is kept
+        assertEquals(PicturePlace(1200, 540, 100f, 20f, 1000f, 500f), ThumbnailSource(ThumbnailDisplay.MAIN, null).placeIn(1200, 540, surface))
+    }
+
+    @Test fun aPictureElsewhereOrInAnUnknownWindowHasNoPlace() {
+        val picture = PxRect(0f, 0f, 400f, 300f)
+        assertNull(ThumbnailSource(ThumbnailDisplay.SECOND, picture).placeIn(1200, 540, surface))
+        assertNull(ThumbnailSource(ThumbnailDisplay.MAIN, picture).placeIn(0, 0, surface))
+        assertNull(ThumbnailSource(ThumbnailDisplay.MAIN, null).placeIn(1200, 540, PxRect(0f, 0f, 0f, 0f)))
+    }
 }

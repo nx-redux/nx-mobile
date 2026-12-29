@@ -1,11 +1,13 @@
 package com.nxredux.mobile.storage
 
+import com.nxredux.mobile.runner.PicturePlace
+
 /**
  * Whether a game can be resumed and from which save slot (0..7 manual, 9 auto), plus the slot's
- * screenshot as a coil-loadable URI and when it was saved ([savedAt], epoch ms; null without one). Mirrors nextui's
- * `readyResumePath`.
+ * screenshot as a coil-loadable URI, when it was saved ([savedAt], epoch ms; null without one) and where it sat in the
+ * game's window ([place]; null when that is not known). Mirrors nextui's `readyResumePath`.
  */
-data class ResumeInfo(val slot: Int?, val previewPath: String? = null, val savedAt: Long? = null) {
+data class ResumeInfo(val slot: Int?, val previewPath: String? = null, val savedAt: Long? = null, val place: PicturePlace? = null) {
     val canResume: Boolean get() = slot != null
 
     companion object {

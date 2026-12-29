@@ -66,10 +66,10 @@ class NetplaySavesTest {
 
     @Test fun resume_victims_drop_only_the_auto_slot() {
         val p = NxPaths("SFC", "snes9x", "Game.sfc")
-        val all = setOf(p.state(9), p.thumb(9), p.lastSlot, p.state(1))
-        assertEquals(listOf(p.state(9), p.thumb(9), p.lastSlot),
+        val all = setOf(p.state(9), p.thumb(9), p.thumbPlace(9), p.lastSlot, p.state(1), p.thumbPlace(1))
+        assertEquals(listOf(p.state(9), p.thumb(9), p.thumbPlace(9), p.lastSlot),
             NetplaySaves.resumeVictims("SFC", "snes9x", "Game.sfc", markerText = "9", exists = { it in all }))
-        assertEquals(listOf(p.state(9), p.thumb(9)),
+        assertEquals(listOf(p.state(9), p.thumb(9), p.thumbPlace(9)),
             NetplaySaves.resumeVictims("SFC", "snes9x", "Game.sfc", markerText = "1", exists = { it in all }))
     }
 

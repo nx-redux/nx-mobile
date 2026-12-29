@@ -76,6 +76,17 @@ data class ThumbnailSource(val display: ThumbnailDisplay, val picture: PxRect?, 
         ThumbnailDisplay.MAIN -> !mainBlack
         ThumbnailDisplay.SECOND -> secondDrawing
     }
+
+    /**
+     * Where the picture sits in the game's window, for a game [surface] (window px) on main. The whole of it, also what a
+     * zoomed picture has outside the surface: the picture kept has that too. Null on the second display, or with no
+     * window or surface to go by.
+     */
+    fun placeIn(windowW: Int, windowH: Int, surface: PxRect): PicturePlace? {
+        val at = picture ?: PxRect(0f, 0f, surface.width, surface.height)
+        if (display != ThumbnailDisplay.MAIN || windowW <= 0 || windowH <= 0 || at.width <= 0f || at.height <= 0f) return null
+        return PicturePlace(windowW, windowH, surface.x + at.x, surface.y + at.y, at.width, at.height)
+    }
 }
 
 /**
