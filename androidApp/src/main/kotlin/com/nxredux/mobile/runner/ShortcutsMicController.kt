@@ -40,7 +40,7 @@ internal interface ShortcutsMicHost : GameScreenHost {
     val settings: AndroidAppSettings
     val speed: SpeedController
     val menuOpen: Boolean
-    val focusPaused: Boolean
+    fun corePaused(): Boolean
     val canRewind: Boolean
     val saveStates: SaveStates?
     var lastSlotCache: Int?
@@ -377,7 +377,7 @@ internal class ShortcutsMicController(
      */
     fun pushMicSource(foreground: Boolean = host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
         val m = mic ?: return
-        val run = !host.menuOpen && !host.focusPaused && !host.quitting && foreground
+        val run = !host.corePaused() && !host.quitting && foreground
         host.retroView?.microphoneSource = (if (run) m.source else MicSource.SILENCE).native
     }
 

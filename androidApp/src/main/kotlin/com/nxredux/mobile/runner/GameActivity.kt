@@ -777,6 +777,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!saveChoiceOpen) return
         saveChoiceOpen = false
         syncKeepScreenOn()
+        syncMotionSensors()
         if (!menuOpen && !focusPaused && !quitting) releaseCore()
     }
 
