@@ -48,6 +48,7 @@ internal interface ShortcutsMicHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun saveToSlot(slot: Int)
     fun loadFromSlot(slot: Int)
+    fun openSwitcher()
     /** Shows [text] over the picture for [ms]. */
     fun showNotice(text: String, ms: Long)
     /** Presses the game's Hold Turbo Button as turbo while [down]; the release lets go of what the press pressed. */
@@ -180,6 +181,7 @@ internal class ShortcutsMicController(
             SpeedEffect.SaveAndQuit -> host.quitGame(chosen = true, autoState = true)   // the menu's Save & Quit
             SpeedEffect.SaveState -> quickState(save = true)
             SpeedEffect.LoadState -> quickState(save = false)
+            SpeedEffect.GameSwitcher -> host.openSwitcher()
             null -> Unit
         }
     }

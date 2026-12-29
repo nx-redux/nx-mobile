@@ -8,8 +8,6 @@ import com.nxredux.mobile.shortcuts.ShortcutOverrides
 import com.nxredux.mobile.shortcuts.ShortcutSet
 import com.nxredux.mobile.shortcuts.Shortcuts
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShortcutKeysTest {
@@ -88,7 +86,6 @@ class ShortcutKeysTest {
 
     @Test fun menuComboDefersMenu() {
         val k = keys(ShortcutAction.TOGGLE_FF to ShortcutBinding(menu, r1))
-        assertTrue(k.holdsMenu)
         assertEquals(KeyVerdict.Swallow, k.onDown(menu))
         assertEquals(KeyVerdict.Fire(ShortcutAction.TOGGLE_FF, true), k.onDown(r1))
         assertEquals(KeyVerdict.Fire(ShortcutAction.TOGGLE_FF, false), k.onUp(r1))
@@ -113,10 +110,60 @@ class ShortcutKeysTest {
         assertEquals(KeyVerdict.Swallow, k.onUp(menu))
     }
 
-    @Test fun noMenuComboKeepsMenu() {
+    @Test fun noMenuComboStillHoldsMenuBack() {
         val k = keys(ShortcutAction.TOGGLE_FF to ShortcutBinding(null, r1))
-        assertFalse(k.holdsMenu)
-        assertEquals(KeyVerdict.Pass, k.onDown(menu))
+        assertEquals(KeyVerdict.Swallow, k.onDown(menu))
+        assertEquals(KeyVerdict.OpenMenu, k.onUp(menu))
+    }
+
+    @Test fun menuSelectFiresTheSwitcherWithNothingBound() {
+        val k = keys()
+        assertEquals(KeyVerdict.Swallow, k.onDown(menu))
+        assertEquals(KeyVerdict.Fire(ShortcutAction.GAME_SWITCHER, true), k.onDown(select))
+        assertEquals(KeyVerdict.Fire(ShortcutAction.GAME_SWITCHER, false), k.onUp(select))   // SELECT never reaches the game
+        clock = 100
+        assertEquals(KeyVerdict.Swallow, k.onUp(menu))   // a combo fired: no menu
+    }
+
+    @Test fun menuTapStillOpensTheMenuWithNothingBound() {
+        val k = keys()
+        k.onDown(menu)
+        clock = 399
+        assertEquals(KeyVerdict.OpenMenu, k.onUp(menu))
+    }
+
+    @Test fun aLongMenuHoldOpensNothing() {
+        val k = keys()
+        k.onDown(menu)
+        clock = 400
+        assertEquals(KeyVerdict.Swallow, k.onUp(menu))
+    }
+
+    @Test fun selectAloneStillReachesTheGame() {
+        val k = keys()
+        assertEquals(KeyVerdict.Pass, k.onDown(select))
+        assertEquals(KeyVerdict.Pass, k.onUp(select))
+    }
+
+    @Test fun selectHeldBeforeMenuFiresNothingAndItsReleasePasses() {
+        val k = keys()
+        assertEquals(KeyVerdict.Pass, k.onDown(select))
+        k.onDown(menu)
+        assertEquals(KeyVerdict.Pass, k.onDown(select, repeat = true))
+        assertEquals(KeyVerdict.Pass, k.onUp(select))
+    }
+
+    @Test fun aUserMenuComboStillFires() {
+        val k = keys(ShortcutAction.TOGGLE_FF to ShortcutBinding(menu, r1))
+        k.onDown(menu)
+        assertEquals(KeyVerdict.Fire(ShortcutAction.TOGGLE_FF, true), k.onDown(r1))
+    }
+
+    // SELECT+R1 is the 3DS's with R1 bound alone.
+    @Test fun aBuiltInSelectChordStillWorks() {
+        val k = keys(ShortcutAction.TOGGLE_FF to ShortcutBinding(null, r1), tag = "3DS")
+        k.onDown(select)
+        assertEquals(KeyVerdict.Pass, k.onDown(r1))
     }
 
     @Test fun blockedNeverFires() {

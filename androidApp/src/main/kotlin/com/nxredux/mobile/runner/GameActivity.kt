@@ -1526,6 +1526,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
 
+    override fun openSwitcher() {
+        NxLog.i(TAG_LOG, "Game Switcher asked for")
+    }
+
     /**
      * The second-screen panel's All options: the in-game menu on its Options page (opened for it when closed). Not while
      * the DS wireless is on: the reduced menu has no Options, and a menu opened in a room starts the cap.

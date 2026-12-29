@@ -3416,7 +3416,7 @@ class InGameMenuModelTest {
     @Test fun touchRowsCycleAndUseDefault() {
         val m = shortcuts(canRewind = false)
         m.selectRow("Touch button 1")
-        assertEquals(listOf("None", "Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State") + TURBO_LABELS, m.row("Touch button 1").choices)
+        assertEquals(listOf("None", "Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State", "Game Switcher") + TURBO_LABELS, m.row("Touch button 1").choices)
         assertEquals(MenuEffect.ShortcutsChanged(ShortcutOverrides(touch = mapOf(TouchSlot.ONE to ShortcutAction.TOGGLE_FF))), m.stepRow(1))
         assertEquals("Toggle FF", m.row("Touch button 1").valueLabel)
         assertEquals(MenuEffect.ShortcutsChanged(ShortcutOverrides.NONE), m.press(NxButton.Y))
@@ -3425,11 +3425,11 @@ class InGameMenuModelTest {
 
     @Test fun noRewindRowsWithoutRewind() {
         assertEquals(
-            listOf("Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State", "Save & Quit") + TOUCH_LABELS,
+            listOf("Toggle FF", "Hold FF", "Reset Game", "Save State", "Load State", "Save & Quit", "Game Switcher") + TOUCH_LABELS,
             shortcuts(canRewind = false).state.page.rows.map { it.label },
         )
         assertEquals(
-            listOf("Toggle FF", "Hold FF", "Toggle Rewind", "Hold Rewind", "Reset Game", "Save State", "Load State", "Save & Quit") + TOUCH_LABELS,
+            listOf("Toggle FF", "Hold FF", "Toggle Rewind", "Hold Rewind", "Reset Game", "Save State", "Load State", "Save & Quit", "Game Switcher") + TOUCH_LABELS,
             shortcuts(canRewind = true).state.page.rows.map { it.label },
         )
     }

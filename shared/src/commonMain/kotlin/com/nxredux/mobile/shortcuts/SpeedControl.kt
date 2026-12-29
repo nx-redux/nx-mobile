@@ -25,6 +25,9 @@ sealed interface SpeedEffect {
     /** Save state / Load state: the host writes or loads the save-state slot last used. */
     data object SaveState : SpeedEffect
     data object LoadState : SpeedEffect
+
+    /** The host opens the Game Switcher. */
+    data object GameSwitcher : SpeedEffect
 }
 
 /**
@@ -66,6 +69,7 @@ class SpeedControl {
             ShortcutAction.SAVE_AND_QUIT -> return if (down) SpeedEffect.SaveAndQuit else null
             ShortcutAction.SAVE_STATE -> return if (down) SpeedEffect.SaveState else null
             ShortcutAction.LOAD_STATE -> return if (down) SpeedEffect.LoadState else null
+            ShortcutAction.GAME_SWITCHER -> return if (down) SpeedEffect.GameSwitcher else null
             ShortcutAction.TOGGLE_FF -> if (down) {
                 toggleFf = !toggleFf
                 if (toggleFf) toggleRewind = false

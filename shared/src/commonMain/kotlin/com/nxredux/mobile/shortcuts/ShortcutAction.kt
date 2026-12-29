@@ -23,6 +23,8 @@ enum class ShortcutAction(
     LOAD_STATE("Load State", "load_state", false, saveState = true),
     /** The in-game menu's Save & Quit; unbound unless the player binds it (a MENU combo, say: SELECT is never one). */
     SAVE_AND_QUIT("Save & Quit", "save_and_quit", false, touch = false),
+    /** The menu's Game Switcher over the running game; MENU + SELECT always fires it too. */
+    GAME_SWITCHER("Game Switcher", "game_switcher", rewind = false),
     TOGGLE_MIC("Toggle mic", "toggle_mic", rewind = false, mic = true, touch = false),
     // Labels as the handheld's.
     TOGGLE_TURBO_A("Toggle Turbo A", "toggle_turbo_a", false, turbo = NxButton.A),
