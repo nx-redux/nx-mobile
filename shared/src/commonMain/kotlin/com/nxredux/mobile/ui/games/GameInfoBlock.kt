@@ -353,8 +353,7 @@ private val INFO_ICON_GAP = 6.dp   // between a segment's icon (the trophy, the 
  * An eased fade of [ground] from [edgeAlpha] at one edge (the bottom, or the top with [fromTop]) to nothing at the
  * other, with no flat stretch: [easedFadeAlpha] over [EASE_STOPS] stops, enough that the linear pieces don't show. It
  * ends at 0 with zero slope, so on a bright picture there is no line where it runs out; a higher [power] stays dark
- * further from the edge (the switcher's title, two lines tall, keeps about 0.75 of the bar at its subtitle's bottom at
- * 3.5; the switcher's info fade's 2 keeps that at its text's top).
+ * further from the edge.
  */
 internal fun Modifier.nxEasedFade(ground: Color, edgeAlpha: Float, fromTop: Boolean = false, power: Float = 2f): Modifier = background(
     Brush.verticalGradient(*Array(EASE_STOPS) { i ->
@@ -374,15 +373,12 @@ internal fun easedFadeAlpha(edgeAlpha: Float, t: Float, power: Float): Float =
 internal const val EASE_STOPS = 20
 private const val EASE_TAIL = 3f
 
-/** How far the switcher's eased fades reach past their text: above its info line and below its title's subtitle. */
-internal val NX_EASED_FADE_REACH: Dp = 64.dp
-
 /** How far the main menu's top band ([nxTopBandFade]) reaches below its tab row (or a game list's title row). */
 internal val NX_TOP_BAND_REACH: Dp = 48.dp
 
 /**
- * A top band's ground (the switcher's title, the main menu's tab row): [ground] at [NX_SWITCHER_BAR_ALPHA] at the top
- * edge, eased ([nxEasedFade], power 3.5, dark across two lines) to clear at the bottom. One place, so the two match.
+ * A top band's ground (the main menu's tab row): [ground] at [NX_SWITCHER_BAR_ALPHA] at the top
+ * edge, eased ([nxEasedFade], power 3.5, dark across two lines) to clear at the bottom.
  */
 internal fun Modifier.nxTopBandFade(ground: Color): Modifier = nxEasedFade(ground, NX_SWITCHER_BAR_ALPHA, fromTop = true, power = TOP_BAND_POWER)
 
@@ -399,33 +395,26 @@ internal val SWITCHER_INFO_GAP = 24.dp
 internal fun switcherInfoFits(infoWidth: Float, hintsWidth: Float, rowWidth: Float, gap: Float): Boolean =
     infoWidth <= rowWidth - if (hintsWidth > 0f) hintsWidth + gap else 0f
 
-private const val SWITCHER_ROW_FADE = "fade"
-private const val SWITCHER_ROW_GROUND = "ground"
 private const val SWITCHER_ROW_HINTS = "hints"
 private const val SWITCHER_ROW_INFO = "info"
 
 /**
- * The Game Switcher's Full screen bottom row: the selected game's [lines] on one line on the page inset's start
- * ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
- * [SWITCHER_INFO_GAP] at least between, on the switcher's scrim. The info shows only where it fits whole
- * ([switcherInfoFits]), so a drawn hint bar's row never grows for it; touch only, with no bar, the row is the info's
- * own, clear of the screen's black edge ([menuEdge]), and there is none without it. With [hintsSeen] off (Button hints hidden)
- * the info has the whole row, at the unseen bar's height; with neither there is no row. With info shown, an eased fade ([nxEasedFade]) from the scrim's alpha reaches
- * [NX_EASED_FADE_REACH] above the row, so the text reads over a bright picture. [rowModifier]: the row's, not the
- * fade's.
+ * The Game Switcher's Full screen bottom row, on the page's black: the selected game's [lines] on one line on the page
+ * inset's start ([nxPageInset]), centred on the hints' line, [hints] (a hint bar with no ground of its own) at the end,
+ * [SWITCHER_INFO_GAP] at least between. The info shows only where it fits whole ([switcherInfoFits]), so a drawn hint
+ * bar's row never grows for it; touch only, with no bar, the row is the info's own, clear of the screen's black edge
+ * ([menuEdge]), and there is none without it. With [hintsSeen] off (Button hints hidden) the info has the whole row, at
+ * the unseen bar's height; with neither there is no row.
  */
 @Composable
-internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
-    val colors = LocalNxColors.current
+internal fun SwitcherInfoRow(lines: List<InfoLine>, hintsSeen: Boolean = true, hints: @Composable () -> Unit) {
     val inset = nxPageInset()
     val edge = menuEdge()
     Layout(
         content = {
             if (lines.isNotEmpty()) {
-                Box(Modifier.layoutId(SWITCHER_ROW_FADE).nxEasedFade(colors.background, NX_SWITCHER_BAR_ALPHA))
                 Box(Modifier.layoutId(SWITCHER_ROW_INFO)) { GameInfoBlock(lines, alignEnd = false) }
             }
-            Box(rowModifier.layoutId(SWITCHER_ROW_GROUND).background(colors.scrimSwitcher))
             // The info holds the row's start, so the hints keep its end.
             Box(Modifier.layoutId(SWITCHER_ROW_HINTS)) { CompositionLocalProvider(LocalNxHintBarAlignEnd provides true) { hints() } }
         },
@@ -442,18 +431,13 @@ internal fun SwitcherInfoRow(lines: List<InfoLine>, rowModifier: Modifier, hints
         val fits = infoM != null &&
             switcherInfoFits(infoM.maxIntrinsicWidth(Constraints.Infinity).toFloat(), hintsW.toFloat(), row.toFloat(), SWITCHER_INFO_GAP.toPx())
         val info = if (fits) infoM.measure(Constraints(maxWidth = row)) else null
-        val fade = if (fits) measurables.first { it.layoutId == SWITCHER_ROW_FADE }.measure(Constraints.fixed(width, NX_EASED_FADE_REACH.roundToPx())) else null
         // A touch-only screen has no bar: the info's own row then.
         val below = if (bar.height == 0) edge.roundToPx() else 0
-        // Nothing seen in it (no hints, and the info doesn't fit): no strip over the picture.
+        // Nothing seen in it (no hints, and the info doesn't fit): no row.
         val height = if (!hintsSeen && info == null) 0 else maxOf(bar.height, info?.let { it.height + 2 * NX_HINT_BAR_PAD.roundToPx() + below } ?: 0)
-        val ground = measurables.first { it.layoutId == SWITCHER_ROW_GROUND }.measure(Constraints.fixed(width, height))
-        val top = fade?.height ?: 0
-        layout(width, top + height) {
-            fade?.placeRelative(0, 0)
-            ground.placeRelative(0, top)
-            bar.placeRelative(0, top + height - bar.height)
-            info?.placeRelative(start, top + (height - below - info.height) / 2)
+        layout(width, height) {
+            bar.placeRelative(0, height - bar.height)
+            info?.placeRelative(start, (height - below - info.height) / 2)
         }
     }
 }

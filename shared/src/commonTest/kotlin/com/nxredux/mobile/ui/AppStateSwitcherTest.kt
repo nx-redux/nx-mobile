@@ -834,6 +834,9 @@ class AppStateSwitcherTest : AppStateRig() {
         state.onButton(NxButton.B)                                       // from another card too
         assertEquals("Mario Kart DS.nds", runner.launched.single().fileName)
         assertNull(state.switcher().live)                                // up under the game, as after A
+        assertEquals(SwitcherLive(mk, null, reload = false, place = place), state.switcher().held)   // its card as it was until the game covers it
+        state.onForeground(); advanceUntilIdle()
+        assertNull(state.switcher().held)                                // back from the game: a recent like the others
     }
 
     @Test fun back_and_select_go_back_to_the_game_too() = runTest {
@@ -858,6 +861,7 @@ class AppStateSwitcherTest : AppStateRig() {
         handOver.alive = false
         advanceTimeBy(1_000)
         assertNull(state.switcher().live)
+        assertNull(state.switcher().held)                                // its frame is no longer where A goes
         state.onButton(NxButton.B)
         assertEquals(page, state.screen.value)
         assertTrue(runner.launched.isEmpty())

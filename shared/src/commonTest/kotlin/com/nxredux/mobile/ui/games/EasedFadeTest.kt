@@ -32,23 +32,13 @@ class EasedFadeTest {
         }
     }
 
-    @Test fun textZonesStayAsDarkAsBefore() {
-        // Switcher title: 10 dp + the 18 sp title + the 13 sp subtitle (about 52 dp), then the reach: the subtitle's
-        // bottom keeps about 0.73 or more.
-        val title = 52f / (52f + NX_EASED_FADE_REACH.value)
-        assertTrue(easedFadeAlpha(edge, title, TOP_BAND_POWER) >= 0.73f, "subtitle ${easedFadeAlpha(edge, title, TOP_BAND_POWER)}")
-        // The switcher's info row's fade, from the bottom edge: the 2 dp under the text and the 19 dp line, then the reach: the
-        // text's top keeps about 0.75.
-        val info = 21f / (21f + NX_EASED_FADE_REACH.value)
-        val atInfo = easedFadeAlpha(edge, info, 2f)
-        assertTrue(atInfo in 0.73f..0.8f, "info $atInfo")
+    @Test fun tabLabelsStayDark() {
         // The tab row's band: the labels' bottom (about 32 dp into the 44 dp row) keeps about 0.84.
         val labels = 32f / (MENU_TAB_ROW_HEIGHT.value + NX_TOP_BAND_REACH.value)
         assertTrue(easedFadeAlpha(edge, labels, TOP_BAND_POWER) >= 0.82f, "labels ${easedFadeAlpha(edge, labels, TOP_BAND_POWER)}")
     }
 
     @Test fun reachesFurtherThanBefore() {
-        assertEquals(64f, NX_EASED_FADE_REACH.value)
         assertEquals(48f, NX_TOP_BAND_REACH.value)
         assertTrue(EASE_STOPS >= 16)
     }

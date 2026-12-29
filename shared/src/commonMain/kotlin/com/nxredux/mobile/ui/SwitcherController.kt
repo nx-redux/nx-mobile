@@ -194,7 +194,7 @@ internal class SwitcherController(
     override fun onRunnerCalled(fromSwitcher: Boolean) {
         switcherReturn = fromSwitcher
         liveCheck?.cancel()
-        (screen.value as? Screen.Switcher)?.takeIf { it.live != null }?.let { screen.value = it.copy(live = null) }
+        (screen.value as? Screen.Switcher)?.takeIf { it.live != null }?.let { screen.value = it.copy(live = null, held = it.live) }
     }
 
     /**
@@ -249,7 +249,7 @@ internal class SwitcherController(
             val entries = switcherEntries()
             if (screen.value !== here) return@launch   // the user moved on meanwhile
             if (entries.isEmpty()) closeSwitcher(slide = false)
-            else screen.value = here.copy(entries = entries, index = 0, confirmRemove = false)
+            else screen.value = here.copy(entries = entries, index = 0, confirmRemove = false, held = null)
         }
     }
 

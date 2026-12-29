@@ -4,6 +4,8 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SwitcherCardTest {
     private val area = PxRect(0f, 0f, 1000f, 500f)
@@ -33,6 +35,13 @@ class SwitcherCardTest {
     }
 
     @Test
+    fun the_rows_room_scales_with_density() {
+        val r = switcherCardRect(PxRect(0f, 0f, 1000f, 324f), 4f / 3f, density = 2f) // room: 324 - 24 - 152 = 148 high
+        assertEquals(148f, r.height, 0.01f)
+        assertEquals(197.33f, r.width, 0.01f)
+    }
+
+    @Test
     fun a_bad_aspect_takes_the_areas() {
         assertEquals(switcherCardRect(area, 2f, 1f), switcherCardRect(area, 0f, 1f))
         assertEquals(switcherCardRect(area, 2f, 1f), switcherCardRect(area, Float.NaN, 1f))
@@ -55,5 +64,96 @@ class SwitcherCardTest {
             assertEquals(fit.width, r.width, 0.01f)
             assertEquals(fit.height, r.height, 0.01f)
         }
+    }
+
+    @Test
+    fun card_state() {
+        val now = 10_000_000_000L
+        assertEquals("Playing now", switcherCardState(live = true, savedAt = null, now))
+        assertNull(switcherCardState(false, null, now))
+        assertEquals("Saved just now", switcherCardState(false, now - 59_000, now))
+        assertEquals("Saved 1 min ago", switcherCardState(false, now - 60_000, now))
+        assertEquals("Saved 11 min ago", switcherCardState(false, now - 11 * 60_000, now))
+        assertEquals("Saved 2 h ago", switcherCardState(false, now - 2 * 3_600_000, now))
+        assertEquals("Saved 3 d ago", switcherCardState(false, now - 3 * 86_400_000L, now))
+        assertEquals("Saved just now", switcherCardState(false, now + 5_000, now)) // a clock that moved back
+    }
+
+    @Test
+    fun the_saved_label_turns_at_the_next_whole_unit() {
+        val now = 10_000_000_000L
+        fun turns(savedAt: Long) {
+            val next = nextSavedChange(now, listOf(savedAt))!!
+            assertTrue(next > now)
+            assertEquals(switcherCardState(false, savedAt, now), switcherCardState(false, savedAt, next - 1))
+            assertTrue(switcherCardState(false, savedAt, now) != switcherCardState(false, savedAt, next))
+        }
+        for (age in listOf(-5_000L, 0L, 59_999L, 60_000L, 59 * 60_000L, 3_600_000L, 5 * 3_600_000L + 7, 86_400_000L, 3 * 86_400_000L + 1)) turns(now - age)
+        assertEquals(now + 50_000, nextSavedChange(now, listOf(now - 3 * 3_600_000L, now - 10_000))) // the soonest
+        assertNull(nextSavedChange(now, emptyList()))
+    }
+
+    @Test
+    fun a_card_not_loaded_yet_takes_the_shape_before_it() {
+        assertEquals(listOf(4f / 3f, 1.5f, 1.5f, 1f), switcherAspects(listOf(null, 1.5f, null, 1f)))
+    }
+
+    private fun row(vararg aspects: Float) = SwitcherRow(area, aspects.toList(), density = 1f)
+
+    @Test
+    fun the_card_in_focus_is_exactly_on_its_rectangle() {
+        val r = row(1.37f, 1.5f, 3f, 0.7f)
+        for (i in r.cards.indices) assertEquals(0f, r.shift(i, i.toFloat()))
+        assertEquals(switcherCardRect(area, 1.37f, 1f), r.cards[0])
+    }
+
+    @Test
+    fun cards_lie_one_gap_apart_wherever_the_row_is() {
+        val r = row(1.37f, 1.5f, 3f, 0.7f)
+        for (at in listOf(0f, 0.4f, 2f, 3f)) for (i in 0..2) {
+            val end = r.cards[i].x + r.cards[i].width + r.shift(i, at)
+            assertEquals(SWITCHER_CARD_GAP.value, r.cards[i + 1].x + r.shift(i + 1, at) - end, 0.01f)
+        }
+    }
+
+    @Test
+    fun a_tap_finds_the_card_under_it() {
+        val r = row(4f / 3f, 4f / 3f, 4f / 3f) // 549.33 wide, from 225.33; the next from 782.67
+        assertEquals(1, r.cardAt(500f, 200f, at = 1f, drag = 0f))
+        assertEquals(2, r.cardAt(900f, 200f, 1f, 0f))
+        assertEquals(0, r.cardAt(100f, 200f, 1f, 0f))
+        assertNull(r.cardAt(778f, 200f, 1f, 0f)) // the gap
+        assertNull(r.cardAt(500f, 450f, 1f, 0f)) // under the card
+        assertNull(r.cardAt(100f, 200f, 0f, 0f)) // nothing before the first
+        assertEquals(1, r.cardAt(900f, 200f, 1f, 300f)) // dragged along
+    }
+
+    @Test
+    fun the_cards_in_view_and_one_more_each_way_are_kept() {
+        val r = row(*FloatArray(9) { 4f / 3f })
+        assertEquals(0..2, r.near(at = 0f, drag = 0f))
+        assertEquals(2..6, r.near(4f, 0f))
+        assertEquals(6..8, r.near(8f, 0f))
+    }
+
+    @Test
+    fun an_edge_fades_only_with_a_card_beyond_it_and_never_into_the_focused_card() {
+        val r = row(4f / 3f, 4f / 3f, 4f / 3f)
+        assertTrue(r.startRoom(at = 0f, drag = 0f, inset = 12f) <= 12f)
+        assertEquals(225.33f, r.endRoom(0f, 0f, 12f), 0.01f)
+        assertEquals(225.33f, r.startRoom(1f, 0f, 12f), 0.01f)
+        assertTrue(r.endRoom(2f, 0f, 12f) <= 12f)
+        val wide = row(3f, 3f) // from 35 to 965
+        assertEquals(35f, wide.endRoom(0f, 0f, 12f), 0.01f)
+        assertTrue(row(3f).endRoom(0f, 0f, 12f) <= 12f)
+    }
+
+    @Test
+    fun the_name_is_under_the_card_upright_and_over_the_rows_sideways() {
+        assertEquals(424f, row(4f / 3f, 3f).nameTop(1f), 0.01f)
+        val upright = SwitcherRow(PxRect(0f, 0f, 500f, 1000f), listOf(1f, 3f), 1f) // 465 wide
+        assertEquals(477f, upright.nameTop(0f), 0.01f)
+        assertEquals(167f, upright.nameTop(1f), 0.01f)
+        assertEquals(322f, upright.nameTop(0.5f), 0.01f)
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -33,11 +34,13 @@ fun Modifier.nxScrollFade(state: ScrollableState, start: Boolean = true, end: Bo
  * [NX_SCROLL_FADE] at its first edge while [start] says more lies before it, and at its last edge while [end] does.
  * [inset]: both fades begin that far inside the edges, nothing drawn in the margin (a screen's solid frame). [cross]:
  * the band across the other axis the fades are held to (px, from the top or the left), the rest left whole. Dithered,
- * as every fade over art: a fade over a dark picture spans only a few of the screen's shades.
+ * as every fade over art: a fade over a dark picture spans only a few of the screen's shades. [room]: how far from the
+ * first edge (true) or the last the fade may reach, px, read as it draws: with less than its whole length it moves out
+ * past the edge, at the same length, so it never covers what must stay whole there.
  */
 internal fun Modifier.nxEdgeFades(
     vertical: Boolean, start: () -> Boolean, end: () -> Boolean,
-    inset: Dp = 0.dp, cross: (Density.() -> ClosedFloatingPointRange<Float>)? = null,
+    inset: Dp = 0.dp, cross: (Density.() -> ClosedFloatingPointRange<Float>)? = null, room: ((first: Boolean) -> Float)? = null,
 ): Modifier = composed {
     // The masks need the content in a buffer of its own; with neither showing it draws straight, clipped as the buffer clips.
     // The draw masks only once the layer has taken the buffer: a mask drawn without one would erase what is behind the list.
@@ -55,11 +58,12 @@ internal fun Modifier.nxEdgeFades(
             fun along(from: Float, to: Float) = if (vertical) Rect(band.start, from, band.endInclusive, to) else Rect(from, band.start, to, band.endInclusive)
             val first = ditheredEdgeMask(FADE_FROM_START, vertical, margin, margin + fade, along(0f, margin + fade))
             val last = ditheredEdgeMask(FADE_FROM_END, vertical, length - margin - fade, length - margin, along(length - margin - fade, length))
+            fun out(first: Boolean) = if (room == null) 0f else (margin + fade - room(first)).coerceIn(0f, margin + fade)
             onDrawWithContent {
                 drawContent()
                 if (!buffered[0]) return@onDrawWithContent
-                if (start()) first()
-                if (end()) last()
+                if (start()) out(true).let { translate(if (vertical) 0f else -it, if (vertical) -it else 0f) { first() } }
+                if (end()) out(false).let { translate(if (vertical) 0f else it, if (vertical) it else 0f) { last() } }
             }
         }
 }

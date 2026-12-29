@@ -260,7 +260,7 @@ internal fun hintBarDrawn(footer: FooterMode, hidden: Boolean, always: Boolean):
  */
 internal fun hintBarShowsHints(typing: Boolean, always: Boolean): Boolean = !typing || always
 
-/** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), its info row's fade edge too. */
+/** The Game Switcher's bar's share of the ground ([NxColors.scrimSwitcher]'s alpha), the menus' top band's edge ([com.nxredux.mobile.ui.games.nxTopBandFade]). */
 val NX_SWITCHER_BAR_ALPHA: Float = NxDefaults.colors.scrimSwitcher.alpha
 
 /** The hint bar's room above and below its row ([NxHintBar]); a page's top line keeps the same off the screen's top edge. */

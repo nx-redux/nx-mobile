@@ -52,6 +52,7 @@ import com.nxredux.mobile.ui.games.abstractArtFetcher
 import com.nxredux.mobile.ui.games.abstractArtKeyer
 import com.nxredux.mobile.ui.games.fileRefMapper
 import com.nxredux.mobile.ui.games.homeShownGame
+import com.nxredux.mobile.ui.games.nextSavedChange
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
@@ -506,15 +507,15 @@ internal fun NetplayOverlay(state: AppState, page: NetplayPage?) =
  * ([nextWhenChange]), so an idle menu does not keep "Today" a day on. It checks each minute (a coroutine wake, no
  * recomposition) rather than sleeping the whole span, since a suspended device's delay would lag the wall clock. Only
  * while the menu is started: a stopped one (under a game) does not wake; started again, a label that turned meanwhile
- * turns at once.
+ * turns at once. [saves]: the save times a Game Switcher's cards word ("Saved 11 min ago"), whose labels turn it too.
  */
 @Composable
-internal fun rememberNow(gameInfo: Map<String, GameInfo>): Long {
+internal fun rememberNow(gameInfo: Map<String, GameInfo>, saves: List<Long> = emptyList()): Long {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val now by produceState(nowMs(), gameInfo, lifecycle) {
+    val now by produceState(nowMs(), gameInfo, saves, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val next = nextWhenChange(value, gameInfo.values.mapNotNull { it.lastPlayedAt }) ?: break
+                val next = listOfNotNull(nextWhenChange(value, gameInfo.values.mapNotNull { it.lastPlayedAt }), nextSavedChange(value, saves)).minOrNull() ?: break
                 while (nowMs() < next) delay((next - nowMs()).coerceIn(1L, 60_000L))
                 value = nowMs()
             }
@@ -799,7 +800,8 @@ internal fun PageContent(
     info: State<Map<String, GameInfo>>, live: State<Boolean>, ambientBackdrop: Boolean = false,
 ) {
     val allInfo by info
-    val now = rememberNow(allInfo)
+    val saves = (page as? Screen.Switcher)?.takeUnless { it.list }?.entries.orEmpty().mapNotNull { it.resume.savedAt }
+    val now = rememberNow(allInfo, saves)
     // A game's own Game Settings is a modal over the game list it came from: that list is the page drawn here, as it was
     // (the same composition group, so its list state survives the modal), on the selection it had; the modal goes on top.
     val under = if (gameSettingsModal(page)) state.gameSettingsUnder() else null
@@ -963,7 +965,7 @@ internal fun PageContent(
                 // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
                 // line. List: a row tap selects, a second tap resumes.
                 is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton,
+                    s, state::onButton, now = now,
                     info = { shownInfo(gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, GameMeta(storedMeta.value, shown = true)), toggles.switcher) },
                     headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, GameMeta(storedMeta.value, shown = true), toggles.switcher) },
                     onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },

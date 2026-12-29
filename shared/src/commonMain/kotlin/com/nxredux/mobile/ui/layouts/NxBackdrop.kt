@@ -1139,7 +1139,7 @@ internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: 
 }
 
 /** A loaded picture's width over its height; null until it loads. */
-private fun AsyncImagePainter.State.loadedAspect(): Float? =
+internal fun AsyncImagePainter.State.loadedAspect(): Float? =
     (this as? AsyncImagePainter.State.Success)?.painter?.intrinsicSize
         ?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }?.let { it.width / it.height }
 

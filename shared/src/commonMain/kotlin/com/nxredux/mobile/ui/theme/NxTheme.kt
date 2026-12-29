@@ -92,8 +92,8 @@ data class NxColors(
      */
     val scrimHints: Color = Color(0xCC000000)
     /**
-     * The Game Switcher's bar (GameSwitcherScreen's NxHintBar and its hidden bar's shade): darker, as screenshots can be
-     * light. Its alpha is [NX_SWITCHER_BAR_ALPHA], where Full screen's info row fade and the tab row's top band fade from.
+     * A bar over a picture that can be light, darker than [scrimHints]. Its alpha is [NX_SWITCHER_BAR_ALPHA], where the
+     * tab row's top band fades from.
      */
     val scrimSwitcher: Color = Color(0xE6000000)
     /** The in-game menu's wash over the paused frame behind its pages (InGameMenu): the game shows only faintly. */
