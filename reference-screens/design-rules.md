@@ -172,6 +172,8 @@ The rules are in three layers, each adding to the one above:
     a Minimal list's names rising in, a progress bar to its new share (linear);
   - **follow, 300:** the content following the selection in every layout, Minimal's lit name, Home after setup;
   - **fade, 150, linear:** a scrim or a picture coming or going in place.
+- The Game Switcher over a main page, and back: the page lifts a quarter of the height as it fades out, the switcher
+  rises the last quarter as it fades in 50 later (follow, fade); closing is the reverse. From a game it is a cut.
 - Set apart: the page slide (250, ease-out cubic, NextUI's), a Minimal folder's morph (280), the Backdrop's crossfade
   (600), the wrong PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another (an
   empty page's, a Minimal list's names). A drag's release uses a spring, and so does the Game Switcher's row of cards.

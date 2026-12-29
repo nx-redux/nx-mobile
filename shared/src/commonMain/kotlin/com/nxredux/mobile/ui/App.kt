@@ -132,6 +132,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -538,10 +539,15 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
 
 /**
  * NextUI's page slides (nextui.c, GFX_animateSlidePages): 250 ms, ease-out cubic, both pages moving together. A folder
- * pushes left on A and right on B; the game switcher pushes up on open and down on exit. Setup's end is its own: a fade
- * out, then Home's fade in ([NavMotion.SETUP_DONE]).
+ * pushes left on A and right on B. The Game Switcher moves the same way NextUI's does, up on open and down on exit, but
+ * only part of the way ([SWITCHER_LIFT]), one page fading into the other: a whole screen's height in that time jolts.
+ * Setup's end is its own: a fade out, then Home's fade in ([NavMotion.SETUP_DONE]).
  */
 private const val NX_PAGE_SLIDE_MS = 250
+/** How far the page and the Game Switcher move as one gives way to the other: a share of the height, one over this. */
+private const val SWITCHER_LIFT = 4
+/** The page coming in for the Game Switcher's move starts its fade this long after the one leaving, so the two are never both plain to see. */
+private const val SWITCHER_FADE_LAG_MS = 50
 private val NOTICE_RISE = 8.dp
 /** How far Home rises into place as it fades in, once setup's last page has faded away. */
 private val SETUP_DONE_RISE = 8.dp
@@ -551,13 +557,19 @@ private fun pageTransition(motion: NavMotion): ContentTransform {
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
-        NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
-        NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
+        NavMotion.SWITCHER_OPEN -> switcherTransition(up = true)
+        NavMotion.SWITCHER_CLOSE -> switcherTransition(up = false)
         // Home's own fade in comes after it, once the pad is there ([App]).
         NavMotion.SETUP_DONE -> EnterTransition.None togetherWith fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
+}
+
+private fun switcherTransition(up: Boolean): ContentTransform {
+    val from = if (up) 1 else -1
+    return slideInVertically(NxMotion.follow()) { from * it / SWITCHER_LIFT } + fadeIn(tween(NxMotion.FADE, SWITCHER_FADE_LAG_MS, LinearEasing)) togetherWith
+        slideOutVertically(NxMotion.follow()) { -from * it / SWITCHER_LIFT } + fadeOut(NxMotion.fade())
 }
 
 /** A List's game picture (a game list's, List Home's) under a black of this alpha ([ListArtBackground]), so the names read. */
