@@ -371,10 +371,10 @@ internal class LaunchController(
 /** A Minimal folder open clears this long after its list opened ([MINIMAL_LEAVE_MS]). */
 private const val MINIMAL_CLEAR_MS = 1_000L
 
-/** A launch still on its way after this long says so ([LaunchController.waiting]); a quicker one shows nothing. Not from the Game Switcher. */
+/** A launch still on its way after this long says so ([LaunchController.waiting]); a quicker one shows nothing. A launch from the Game Switcher waits [LAUNCH_WAIT_SWITCHER_MS] instead. */
 private const val LAUNCH_WAIT_MS = 300L
 
-/** The same from the Game Switcher: the card's picture stands for the wait until then. */
+/** [LAUNCH_WAIT_MS] for a launch from the Game Switcher: the card's picture stands for the wait until then. */
 private const val LAUNCH_WAIT_SWITCHER_MS = 3_000L
 
 /** The loading overlay's line for a launch on its way. */

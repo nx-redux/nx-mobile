@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.ui.games.SwitcherRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -66,5 +68,19 @@ class RowSlideTest {
         slide.steps++
         Snapshot.sendApplyNotifications(); runCurrent()
         assertEquals(0f, frames(slide, 60).last())
+    }
+
+    /** A swipe either way, from a row at rest and from one still sliding. */
+    @Test fun a_swipes_step_moves_nothing_on_screen() = runTest {
+        val row = SwitcherRow(PxRect(0f, 0f, 1000f, 500f), 4, density = 1f)
+        for ((from, drag, to) in listOf(Triple(1f, -200f, 2), Triple(1f, 200f, 0), Triple(1.4f, -90f, 3), Triple(1.6f, 90f, 1))) {
+            val slide = RowSlide(1)
+            slide.at.snapTo(from)
+            slide.drag.snapTo(drag)
+            val before = row.position(slide.at.value, slide.drag.value)
+            slide.drag.snapTo(slide.dragOn(to, row.step))
+            slide.at.snapTo(to.toFloat())
+            assertEquals(before, row.position(slide.at.value, slide.drag.value), 0.001f)
+        }
     }
 }

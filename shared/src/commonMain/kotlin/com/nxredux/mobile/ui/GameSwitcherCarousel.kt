@@ -146,6 +146,9 @@ internal class RowSlide(index: Int) {
     /** Swipes that asked for a step: the row goes back where the step was not taken. */
     var steps by mutableIntStateOf(0)
 
+    /** What [drag] is with the row on card [to] and nothing on screen moved, for cards [step] px apart. */
+    fun dragOn(to: Int, step: Float): Float = drag.value + (to - at.value) * step
+
     /** Keeps the row moving to the card [index] says. */
     suspend fun follow(index: () -> Int): Unit = coroutineScope {
         snapshotFlow { index() to steps }.collect { (to, _) ->
@@ -294,7 +297,7 @@ private fun CardRow(screen: Screen.Switcher, row: SwitcherRow, slide: RowSlide, 
                     // No game to move to while Remove asks, a card has grown or a game is on its way: LEFT and RIGHT do nothing then.
                     hasPrevious = { !shown.confirmRemove && !shown.grown && !busy() && shown.index > 0 },
                     hasNext = { !shown.confirmRemove && !shown.grown && !busy() && shown.index < shown.entries.lastIndex },
-                    arrive = { step -> slide.drag.value + (shown.index + step - slide.at.value) * cards.step },
+                    arrive = { step -> slide.dragOn(shown.index + step, cards.step) },
                 ) { step ->
                     // With the drag moved by as much, so nothing on screen jumps.
                     scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.at.snapTo((shown.index + step).toFloat()) }
