@@ -122,28 +122,41 @@ class GameProcessControl(
         }
 
         /**
-         * The game's own task (launcher mode) to the front, its process and screen as they were. False when there is
-         * none: outside launcher mode the game shares the menu's task, which the menu itself is on top of now.
-         * By a start with NO_ANIMATION, the one switch Android honours on a task change (AppTask.moveToFront slides, so it
-         * is only the fallback). The start is the task's own root intent again, so Android brings that task forward and
-         * never adds a second screen; [launchId] is the living screen's, which then ignores it ([GameActivity.onNewIntent]).
+         * The living game's task to the front, its process and screen as they were ([gameTaskReturn]). False when there is
+         * none, as when the game shares the menu's task and the menu itself is on top of it now. The game's own task
+         * (launcher mode) by a start with NO_ANIMATION, the one switch Android honours on a task change
+         * (AppTask.moveToFront slides). [launchId] is the living screen's, which then ignores it ([GameActivity.onNewIntent]).
          */
         private fun bringGameToFront(context: Context, launchId: Long): Boolean {
-            val game = GameActivity::class.java.name
             val tasks = runCatching { context.getSystemService(ActivityManager::class.java).appTasks }.getOrNull() ?: return false
-            val task = tasks.firstOrNull { t ->
-                runCatching {
-                    val info = t.taskInfo ?: return@runCatching false
-                    val base = info.baseActivity?.className ?: info.baseIntent.component?.className
-                    base == game || info.topActivity?.className == game
-                }.getOrDefault(false)
-            } ?: return false
-            // No action, data or package: with any, Android would not take it for the root intent ([LibretroRunner]'s).
-            val back = Intent(context, GameActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                .putExtra(GameActivity.EXTRA_LAUNCH_ID, launchId)
-            if (runCatching { context.startActivity(back) }.onFailure { NxLog.w(TAG_LOG, "could not start the game's task again", it) }.isSuccess) return true
+            val (task, how) = tasks.map { it to returnOf(it) }.firstOrNull { it.second != GameTaskReturn.NONE } ?: return false
+            if (how == GameTaskReturn.START) {
+                // No action, data or package: with any, Android would not take it for the root intent ([LibretroRunner]'s).
+                val back = Intent(context, GameActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    .putExtra(GameActivity.EXTRA_LAUNCH_ID, launchId)
+                if (runCatching { context.startActivity(back) }.onFailure { NxLog.w(TAG_LOG, "could not start the game's task again", it) }.isSuccess) return true
+            }
             return runCatching { task.moveToFront() }.onFailure { NxLog.w(TAG_LOG, "could not bring the game back", it) }.isSuccess
         }
+
+        private fun returnOf(task: ActivityManager.AppTask): GameTaskReturn = runCatching {
+            val info = task.taskInfo ?: return@runCatching GameTaskReturn.NONE
+            gameTaskReturn(info.baseActivity?.className ?: info.baseIntent.component?.className, info.topActivity?.className, GameActivity::class.java.name)
+        }.getOrDefault(GameTaskReturn.NONE)
     }
+}
+
+/** How a task comes back to the front with the living game in it; [NONE]: the game is not in it. */
+internal enum class GameTaskReturn { START, MOVE_TO_FRONT, NONE }
+
+/**
+ * For a task with [base] at its root and [top] on top, [game] being the game screen's class. Only the game's own task can
+ * be started again: Android finds a task by its root, so for a game on top of the menu's task (launcher mode turned on
+ * after it started) a start would open a second game screen.
+ */
+internal fun gameTaskReturn(base: String?, top: String?, game: String): GameTaskReturn = when (game) {
+    base -> GameTaskReturn.START
+    top -> GameTaskReturn.MOVE_TO_FRONT
+    else -> GameTaskReturn.NONE
 }
