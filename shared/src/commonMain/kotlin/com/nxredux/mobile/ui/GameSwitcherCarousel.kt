@@ -43,9 +43,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +79,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -102,8 +101,11 @@ import coil3.size.Size as CoilSize
 /** How far a horizontal swipe travels before it moves to the next or previous game. */
 private val SWIPE_THRESHOLD = 24.dp
 
-/** Between a card's name and its console. */
+/** Between a card's name and its place. */
 private val NAME_GAP = 10.dp
+
+/** How far the name reaches into the hint row's room, closer to the line under it. */
+private val NAME_DOWN = 8.dp
 
 /** Between art and the edges of the card it sits in. */
 private val ART_PAD = 12.dp
@@ -168,7 +170,7 @@ private class CardGrow(val share: () -> Float, val box: (PxRect, aspect: Float) 
  * The Game Switcher: the recent games as 4:3 cards in a row, in the middle of the room over the rows
  * ([switcherCardSlot][com.nxredux.mobile.ui.games.switcherCardSlot]), each filled by its game's picture, the selected
  * one in focus and its neighbours, a little smaller, showing at its sides, fading out at the screen's edges. At the
- * screen's foot the game's name, console and place, and right under them its state ([switcherCardState]) beside the
+ * screen's foot the game's name and place, and right under them its console and state ([switcherLines]) beside the
  * hints ([SwitcherStateRow]). LEFT / RIGHT slide the row by a card; a swipe carries it with the finger (resisted past its
  * ends). A tap on the selected card is A, on another a step towards it. Y asks for confirmation first
  * ([Screen.Switcher.confirmRemove]).
@@ -255,11 +257,11 @@ internal fun GameSwitcherCarousel(
             // Other cards cut, as the row does.
             key(slide) {
                 NameRow(entry, screen.index, screen.entries.size)
-                val state = switcherCardState(live, entry.resume.savedAt, now)
-                // Equal hints stay as they are; for others the whole row fades, each with the state that fitted beside it.
+                val lines = switcherLines(entry.system.displayName, entry.system.tag, switcherCardState(live, entry.resume.savedAt, now))
+                // Equal hints stay as they are; for others the whole row fades, each with the line that fitted beside it.
                 Crossfade(hints, animationSpec = NxMotion.fade(), label = "hints") { shown ->
-                    val own = remember { arrayOf(state) }
-                    if (shown == hints) own[0] = state
+                    val own = remember { arrayOf(lines) }
+                    if (shown == hints) own[0] = lines
                     SwitcherStateRow(own[0], hintsSeen = hintsShown) {
                         // Hidden: the bar is laid out unseen, so the row keeps its room.
                         val seen = if (hintsShown) Modifier else Modifier.alpha(0f)   // role: laid out unseen, the shown bar's room exactly
@@ -403,34 +405,20 @@ private fun FitPicture(url: String, modifier: Modifier, onFailed: (String) -> Un
     onState = { if (it is AsyncImagePainter.State.Error) onFailed(url) },
 )
 
-/** What [NameRow] says: the [name], then the console and place, [whole] or by the console's [short] tag. */
-private data class NameLine(val name: String, val whole: String, val short: String)
-
-/**
- * The selected game's name with its console and place after it ([switcherSubtitle]), fading over to the next one's. Where
- * they do not all fit whole the console goes by its short tag, then the name is cut short.
- */
+/** The selected game's name with its place among the recents after it ([placeLabel]), fading over to the next one's. The name is cut short where they do not both fit. */
 @Composable
 private fun NameRow(entry: SwitcherEntry, index: Int, count: Int) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     val inset = nxPageInset()
-    val base = LocalTextStyle.current
-    val nameStyle = base.merge(TextStyle(color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName()))
-    val factStyle = base.merge(TextStyle(color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts()))
-    val measurer = rememberTextMeasurer()
-    val line = NameLine(entry.game.shownName, switcherSubtitle(entry.system.displayName, index, count), switcherSubtitle(entry.system.tag, index, count))
-    Crossfade(line, animationSpec = NxMotion.fade(), label = "name") { shown ->
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = inset.start, end = inset.end)) {
-            fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
-            val fits = width(shown.name, nameStyle) + with(LocalDensity.current) { NAME_GAP.roundToPx() } + width(shown.whole, factStyle) <= constraints.maxWidth
-            Row(Modifier.fillMaxWidth()) {
-                Text(shown.name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (fits) shown.whole else shown.short, Modifier.padding(start = NAME_GAP).alignByBaseline(),
-                    style = factStyle, maxLines = 1, softWrap = false,
-                )
-            }
+    val nameStyle = TextStyle(color = colors.accent, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = nxSelectionName())
+    val placeStyle = TextStyle(color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionFacts())
+    // A bar's glyphs are taller than the line beside them, which leaves that much more under the name.
+    val down = if (touchOnly()) 0.dp else NAME_DOWN
+    Crossfade(entry.game.shownName to placeLabel(index, count).orEmpty(), Modifier.offset(y = down), animationSpec = NxMotion.fade(), label = "name") { (name, place) ->
+        Row(Modifier.fillMaxWidth().padding(start = inset.start, end = inset.end)) {
+            Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(place, Modifier.padding(start = NAME_GAP).alignByBaseline(), style = placeStyle, maxLines = 1, softWrap = false)
         }
     }
 }
