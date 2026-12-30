@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.games
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -10,6 +11,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
@@ -17,7 +19,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
+import com.nxredux.mobile.ui.components.NX_TILE_HAIRLINE
+import com.nxredux.mobile.ui.components.NX_TILE_HAIRLINE_ALPHA
 import com.nxredux.mobile.ui.components.SWIPE_FLING_S
+import com.nxredux.mobile.ui.theme.LocalNxColors
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -119,6 +124,24 @@ internal fun SwitcherCardPicture(painter: Painter, card: () -> PxRect, radius: (
                 }
             }
         }
+    })
+}
+
+/**
+ * The hairline of the app's tiles ([NX_TILE_HAIRLINE]) inside [card]'s edge, over its picture, so a dark one keeps its
+ * shape on the black page. [radius] and [alpha] are read as it draws.
+ */
+@Composable
+internal fun SwitcherCardEdge(card: () -> PxRect, radius: () -> Dp, alpha: () -> Float, modifier: Modifier) {
+    val ink = LocalNxColors.current.listText.copy(alpha = NX_TILE_HAIRLINE_ALPHA)   // role: a card's hairline
+    Spacer(modifier.drawBehind {
+        val at = card()
+        val w = NX_TILE_HAIRLINE.toPx()
+        if (at.width < 2 * w || at.height < 2 * w) return@drawBehind
+        drawRoundRect(
+            ink, Offset(at.x + w / 2, at.y + w / 2), Size(at.width - w, at.height - w),
+            CornerRadius((radius().toPx() - w / 2).coerceAtLeast(0f)), style = Stroke(w), alpha = alpha(),
+        )
     })
 }
 

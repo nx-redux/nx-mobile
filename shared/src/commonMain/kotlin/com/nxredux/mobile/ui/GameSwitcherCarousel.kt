@@ -17,6 +17,7 @@ import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.touchIcons
 import com.nxredux.mobile.ui.components.touchOnly
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
+import com.nxredux.mobile.ui.games.SwitcherCardEdge
 import com.nxredux.mobile.ui.games.SwitcherCardPicture
 import com.nxredux.mobile.ui.games.SwitcherRow
 import com.nxredux.mobile.ui.games.SwitcherStateRow
@@ -241,6 +242,8 @@ internal fun GameSwitcherCarousel(
             val focused = i == screen.index
             SwitcherCard(
                 faces[i], screen.entries[i].resume, row, i, at, toGame.takeIf { focused },
+                // The game's own copy of its picture has no edge, so there is none as one takes over from the other.
+                edge = { if (isGame) arriving.value else 1f },
                 Modifier.fillMaxSize().zIndex(if (focused) 1f else 0f)
                     .graphicsLayer { alpha = (if (isGame) 1f else arriving.value) * (if (focused) 1f else rest()) },
                 onFailed = { failed = failed + it },
@@ -333,10 +336,11 @@ private fun CardRow(
  * Card [i] of [row] with the row at [at]: [face], on a plain ground where the picture is not there yet or is art.
  * [resume]'s frame may be a copy of the whole game view, so it is trimmed of its letterbox first ([homeCoverTrim]); one
  * with a place is the picture alone, and shown whole there. [grow]: the card is the one in focus, which may be growing.
+ * [edge]: how much of its hairline is there ([SwitcherCardEdge]); it goes as the card grows.
  */
 @Composable
 private fun SwitcherCard(
-    face: CardFace, resume: ResumeInfo, row: SwitcherRow, i: Int, at: () -> Float, grow: CardGrow?, modifier: Modifier, onFailed: (String) -> Unit,
+    face: CardFace, resume: ResumeInfo, row: SwitcherRow, i: Int, at: () -> Float, grow: CardGrow?, edge: () -> Float, modifier: Modifier, onFailed: (String) -> Unit,
 ) = Box(modifier) {
     val resumeFrame = resume.previewPath
     val whole = resume.place != null
@@ -384,6 +388,7 @@ private fun SwitcherCard(
             Text("No preview", color = colors.hint, fontFamily = LocalNxFont.current, fontSize = NxTextSizes.artPlaceholder)
         }
     }
+    SwitcherCardEdge(box, corner, { edge() * (1f - (grow?.share?.invoke() ?: 0f)) }, Modifier.fillMaxSize())
 }
 
 /** [content] centred in card [i] of [row], clear of its edges: laid out in the card in focus, and moved and scaled to its own place. */

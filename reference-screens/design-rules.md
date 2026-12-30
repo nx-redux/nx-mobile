@@ -217,7 +217,8 @@ The rules are in three layers, each adding to the one above:
 - The Games tab picks its hints by priority.
 - The Game Switcher: a row of 4:3 cards, the selected one ([switcherCardSlot]) 60% of the width ([SWITCHER_CARD_WIDTH]),
   480 at most, those beside it 90% of its size ([SWITCHER_CARD_SIDE_SCALE]) on its middle line, growing and shrinking as
-  the row slides; 8 between edges, corners 14 at either size, in the middle of the room between 12 from the top and the
+  the row slides; 8 between edges, corners 14 at either size, the tiles' hairline over each, so a dark picture keeps
+  its shape (none where the game's own picture takes over from the card or gives way to it), in the middle of the room between 12 from the top and the
   two rows at the foot (76, [SWITCHER_CARD_ROWS_DP]). A picture of the game's screen fills its card, cut evenly; box
   art, a wheel or "No preview" sits whole inside it. The neighbours fade out at the sides, the standard 20 fade, only
   with a card beyond.
