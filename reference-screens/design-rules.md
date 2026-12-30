@@ -55,6 +55,7 @@ The rules are in three layers, each adding to the one above:
 - A layout has only two fades, top and bottom: the standard 20 dp gradient, each shown only while more content lies
   beyond that edge. A fade runs from clear to the rows' ground (black at 90%, 50% over a Backdrop), so it meets the top or bottom row's
   ground without a step. Content that fits shows neither; its ends are sharp. Rows are never dimmed instead.
+  Home Grid alone differs: its tiles dim as they leave the page, under longer fades of its own (3.0).
 - Every fade over art is dithered ([drawDitheredVerticalGradient]): a 20 dp fade over a dark picture spans only a few
   of the screen's shades, which a plain gradient shows as bands. The scroll fade, the grid's fades and the stat cards'
   fades all draw this way.
@@ -177,6 +178,7 @@ The rules are in three layers, each adding to the one above:
 - Set apart: the page slide (250, ease-out cubic, NextUI's), a Minimal folder's morph (280), the Backdrop's crossfade
   (600), the wrong PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another (an
   empty page's, a Minimal list's names). A drag's release uses a spring, and so does the Game Switcher's row of cards.
+  Home Grid's drag let go inside the grid takes follow to its row; past an end, a spring.
 
 ## 1.2 Every main menu tab (and the Games tab)
 
@@ -321,7 +323,7 @@ foot to the bottom row's top (12 above the screen's bottom when the bottom row i
 20 fade. Each layout has a fixed place where its content starts and fixed sizes, worked out from the screen alone; only
 the content area's end follows the bottom row's state.
 
-Every Home layout and the Games tab share one frame, top to bottom:
+Every Home layout but the Grid, and the Games tab, share one frame, top to bottom (Home Grid's own: 2.2, 3.0):
 
 | Band | Size | Holds |
 |---|---|---|
@@ -428,7 +430,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   takes past its 20, so the facts and the tails of their letters are drawn whole. On a small screen it adds 16
   ([HOME_FACTS_H_SMALL]), as Home's reason line does.
 
-## 2.2 Name line (Grid and Carousel)
+## 2.2 Name lines: Home Grid, Carousel Home
 
 - Home Grid has no tab names and no top row: two lines at the start, on the top icons' line, the selected item's name (its
   badge after it) over its console, why it is on Home and its play time ([homeGridFacts]): Continue "Continue playing", a
