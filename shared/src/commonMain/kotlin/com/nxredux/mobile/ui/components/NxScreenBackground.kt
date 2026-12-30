@@ -23,7 +23,6 @@ import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import coil3.annotation.ExperimentalCoilApi
-import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.compose.rememberAsyncImagePainter
@@ -134,16 +133,12 @@ fun NxScreenBackground(
     modifier: Modifier = Modifier,
     centred: Boolean = false,
     markShift: Float = 0f,   // moves the picture right by this share of the width (the two-pane Settings' mark)
-    request: Any? = null,   // what loads in place of [url] (an ImageRequest with transformations: a trimmed resume frame)
-    onFailed: (() -> Unit)? = null,   // [url] would not load (the caller moves on to its next picture)
-    onLoaded: (() -> Unit)? = null,   // [url] is drawn (a picture kept under it until then can go)
     decodeShare: Float = 1f,   // [url] decoded at this share of the area (a picture under a dim that reads the same enlarged)
     tallWide: Boolean = false,   // [url] is wide art on a tall screen ([backdropFit])
 ) {
     // A page out of view ([pageInView]) loads nothing; its picture comes as the page does.
     val inView = pageInView()
     val shownUrl = url.takeIf { inView }
-    val shownRequest = request.takeIf { inView }
     val shownFallback = fallback.takeIf { inView }
     val colors = LocalNxColors.current
     val context = LocalPlatformContext.current
@@ -156,13 +151,13 @@ fun NxScreenBackground(
         // under 1, enlarged by its inverse on purpose. Only the area changing (a rotation, a fold, a resized window)
         // keeps the picture shown while the new size loads; another game's picture never stands in for this one.
         val requested = remember { RequestedUrl() }
-        val sized = remember(shownUrl, shownRequest, screenW, screenH, decodeShare, context) {
+        val sized = remember(shownUrl, screenW, screenH, decodeShare, context) {
             val size = backgroundRequestSize(screenW, screenH, decodeShare)
-            if (shownUrl == null || shownRequest != null || size == null) null
+            if (shownUrl == null || size == null) null
             else ImageRequest.Builder(context).data(shownUrl).size(size.width, size.height).scale(Scale.FILL)
                 .useExistingImageAsPlaceholder(requested.url == shownUrl).build()
         }
-        SideEffect { requested.url = shownUrl.takeIf { shownRequest == null } }
+        SideEffect { requested.url = shownUrl }
         // The bundled mark through the image loader ([com.nxredux.mobile.ui.BundledPictureFetcher]): the resource
         // library would keep its full-size software decode for the life of the process. Every caller of the mark draws
         // it centred, at [DEFAULT_MARK_ALPHA], so it decodes as a dimmed picture, enlarged by the draw. A new area keeps
@@ -174,13 +169,7 @@ fun NxScreenBackground(
                 .useExistingImageAsPlaceholder(true).build()
         }
         val painter: Painter? = when {
-            shownUrl != null -> rememberAsyncImagePainter(
-                model = shownRequest ?: sized ?: shownUrl,
-                onState = {
-                    if (it is AsyncImagePainter.State.Error) onFailed?.invoke()
-                    if (it is AsyncImagePainter.State.Success) onLoaded?.invoke()
-                },
-            )
+            shownUrl != null -> rememberAsyncImagePainter(model = sized ?: shownUrl)
             mark != null -> rememberAsyncImagePainter(mark)
             else -> null
         }
@@ -230,5 +219,5 @@ internal fun backgroundRequestSize(maxW: Int, maxH: Int, share: Float): IntSize?
 /** [px] at [share], at least one pixel. */
 internal fun sharePx(px: Int, share: Float): Int = (px * share).roundToInt().coerceAtLeast(1)
 
-/** The url [NxScreenBackground] last composed (without a caller's request), so a new request can tell a size change from a new picture. */
+/** The url [NxScreenBackground] last composed, so a new request can tell a size change from a new picture. */
 private class RequestedUrl { var url: String? = null }

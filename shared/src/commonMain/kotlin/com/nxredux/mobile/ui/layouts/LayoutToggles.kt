@@ -26,7 +26,7 @@ data class TitleShown(val name: Boolean, val count: Boolean, val console: Boolea
  * reads none of them.
  */
 data class LayoutToggles(
-    val home: InfoShown = InfoShown.ALL, val games: InfoShown = InfoShown.ALL, val switcher: InfoShown = InfoShown.ALL,
+    val home: InfoShown = InfoShown.ALL, val games: InfoShown = InfoShown.ALL,
     val titles: Map<TitlePage, TitleShown> = emptyMap(),
     val tabWords: Boolean = true, val recentIcon: Boolean = true, val searchIcon: Boolean = true,
     val tabName: Boolean = true, val layoutIcon: Boolean = true, val detailsIcon: Boolean = true,
@@ -34,7 +34,7 @@ data class LayoutToggles(
     fun title(page: TitlePage): TitleShown = titles[page] ?: TitleShown.ALL
 
     /** The Info groups apply on a phone's [single] screen only: on a tablet or two screens everything shows. */
-    fun phone(single: Boolean): LayoutToggles = if (single) this else copy(home = InfoShown.ALL, games = InfoShown.ALL, switcher = InfoShown.ALL)
+    fun phone(single: Boolean): LayoutToggles = if (single) this else copy(home = InfoShown.ALL, games = InfoShown.ALL)
 
     /**
      * Whether the top row stays: anything in it shows, a word ([words]: the tabs, the tab's name, a list's title), an
@@ -70,5 +70,5 @@ fun layoutToggles(
         fun on(e: TitleElement) = TitleKey(p, e) !in titleHidden
         TitleShown(on(TitleElement.NAME), on(TitleElement.COUNT), on(TitleElement.CONSOLE))
     }
-    return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), info(InfoPage.SWITCHER), titles, tabWords, recentIcon, searchIcon, tabName, layoutIcon, detailsIcon)
+    return LayoutToggles(info(InfoPage.HOME), info(InfoPage.GAMES), titles, tabWords, recentIcon, searchIcon, tabName, layoutIcon, detailsIcon)
 }

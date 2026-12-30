@@ -135,7 +135,7 @@ internal class InGameMenuController(
     /** Back (the key's press, the gesture): the open in-game menu reads it as B, else it opens. */
     fun backPressed() { if (host.menuOpen) onMenuPress(NxButton.B) else toggleMenu() }
 
-    fun toggleMenu() { if (host.quitting) return; if (host.menuOpen) closeMenu() else openMenu() }
+    fun toggleMenu() { if (host.quitting || host.switcher.holding) return; if (host.menuOpen) closeMenu() else openMenu() }
 
     /** The frozen menu shows "Saving…" until the screen goes ([GameActivity.quitWithAutoState]); nothing with no menu open. */
     fun showQuitSaving() { quitSaving.value = true }
@@ -452,7 +452,8 @@ internal class InGameMenuController(
     }
 
     fun handle(effect: MenuEffect?) {
-        if (host.quitting) return   // a quit is in flight: nothing may resume, save or re-quit before finish()
+        // A quit is in flight, or the game is held on its way to the Game Switcher: nothing may resume, save or re-quit.
+        if (host.quitting || host.switcher.holding) return
         when (effect) {
             null -> Unit
             MenuEffect.Close -> closeMenu()

@@ -140,7 +140,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     SettingsKind.RESET_DEFAULTS -> resetText(section)
     // Layouts' group rows: no text on the row (their pages' rows say what each group holds).
     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER -> SettingText("")
+    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS -> SettingText("")
     SettingsKind.TAB_SHOWN -> quiet(
         "The ${row.category?.label ?: "tab"} tab in the tab row",
         "Hide takes the tab out of the tab row. A hidden tab is still one press away: MENU on any main menu item offers " +
@@ -265,11 +265,6 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         NxButton.Y -> quiet("Y's Netplay hint; hidden, Netplay leads a game's menu")
         else -> SettingText("")
     }
-    SettingsKind.SWITCHER_LAYOUT -> quiet(
-        "One game at a time full screen, or a list of recent games",
-        "Full screen: one game at a time, its picture filling the screen; LEFT / RIGHT move between games. List: the " +
-            "games as a List-style game list titled Recent; UP / DOWN move between games.",
-    )
     // Controls.
     SettingsKind.PAD_VIBRATION -> quiet(
         "A short tick when you press the on-screen pad",

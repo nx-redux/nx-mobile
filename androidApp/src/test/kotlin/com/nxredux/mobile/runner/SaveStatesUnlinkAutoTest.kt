@@ -22,12 +22,14 @@ class SaveStatesUnlinkAutoTest {
     @Test fun a_pointer_on_the_hidden_slot_is_dropped_with_its_frame_and_the_state_stays() {
         val pointer = put(paths.lastSlot, "9")
         val frame = put(paths.thumb(NxPaths.AUTO_SLOT), "png")
+        val place = put(paths.thumbPlace(NxPaths.AUTO_SLOT), "place")
         val state = put(paths.state(NxPaths.AUTO_SLOT), "state")
 
         states.unlinkAuto()
 
         assertFalse(pointer.exists())
         assertFalse(frame.exists())
+        assertFalse(place.exists())
         assertTrue(state.exists())
     }
 

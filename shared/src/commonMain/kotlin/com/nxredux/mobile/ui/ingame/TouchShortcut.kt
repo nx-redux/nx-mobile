@@ -19,6 +19,7 @@ fun touchShortcutLabel(a: ShortcutAction): String = when (a) {
     ShortcutAction.SAVE_STATE -> "Save"
     ShortcutAction.LOAD_STATE -> "Load"
     ShortcutAction.SAVE_AND_QUIT -> "Quit"   // never a touch button ([ShortcutAction.touch]); named for completeness
+    ShortcutAction.GAME_SWITCHER -> "Switcher"
     ShortcutAction.TOGGLE_MIC -> "Mic"   // never drawn: not offered for the touch slots
     ShortcutAction.TOGGLE_TURBO_A, ShortcutAction.TOGGLE_TURBO_B, ShortcutAction.TOGGLE_TURBO_X, ShortcutAction.TOGGLE_TURBO_Y,
     ShortcutAction.TOGGLE_TURBO_L, ShortcutAction.TOGGLE_TURBO_L2, ShortcutAction.TOGGLE_TURBO_R, ShortcutAction.TOGGLE_TURBO_R2,

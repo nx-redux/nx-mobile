@@ -134,9 +134,14 @@ internal fun consoleDownloadPlay(row: MainRow.System): String? = when {
 /** A selection's place in the list it is in ("3 / 15"); none for an empty list. */
 internal fun placeLabel(index: Int, count: Int): String? = if (count <= 0) null else "${index + 1} / $count"
 
-/** The Game Switcher's line under the title: the game's system, then its place among the recents ("Super Nintendo ES   2 / 6"). */
-internal fun switcherSubtitle(systemName: String, index: Int, count: Int): String =
-    placeLabel(index, count)?.let { "$systemName   $it" } ?: systemName
+/**
+ * The Game Switcher's line under the game's name, the fullest first, for the first that fits: its [console] and [state]
+ * ("Super Nintendo ES · Saved 3 d ago"), the console by its short [tag], then a save's time without its
+ * "Saved", then the state alone.
+ */
+internal fun switcherLines(console: String, tag: String, state: String?): List<String> =
+    if (state == null) listOf(console, tag).distinct()
+    else listOf(console + INFO_SEPARATOR + state, tag + INFO_SEPARATOR + state, tag + INFO_SEPARATOR + state.removePrefix("Saved ").replaceFirstChar { it.uppercase() }, state).distinct()
 
 /** A game's info segments ([gameInfoLines]) from [gameInfo] and [meta] at [now]; none for no game. [full] false: a grid tile's. */
 internal fun gameInfoFor(gameInfo: Map<String, GameInfo>, now: Long, game: GameEntry?, full: Boolean, meta: GameMeta = GameMeta.NONE): List<InfoLine> =

@@ -105,7 +105,6 @@ private fun TopIcon(action: TopIconAction) {
 fun launcherTopActions(
     onHint: ((NxButton) -> Unit)?,
     canSearch: Boolean = false,
-    recent: Boolean = true,
     onKidsLock: (() -> Unit)? = null,
     onLayout: (() -> Unit)? = null,
     layoutOpen: Boolean = false,
@@ -118,12 +117,11 @@ fun launcherTopActions(
     toggles: LayoutToggles = LayoutToggles.ALL,
     touchscreen: Boolean = true,
     onSearch: (() -> Unit)? = if (canSearch && onHint != null) ({ onHint(NxButton.START) }) else null,
-    extraIcons: List<TopIconAction> = emptyList(),
 ): List<TopIconAction> {
     val hint = onHint ?: return emptyList()
     return buildList {
         if (touchscreen) {
-            if (recent && toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
+            if (toggles.recentIcon && !layoutOnly) add(TopIconAction(Res.drawable.nav_icon_recent, "Recent") { hint(NxButton.SELECT) })
             if (!layoutOnly && toggles.searchIcon) onSearch?.let { add(TopIconAction(Res.drawable.nav_icon_search, "Search", onClick = it)) }
             onLayout?.let { add(TopIconAction(Res.drawable.nav_icon_layout, "Layout", lit = layoutOpen, glyph = layoutGlyph, onClick = it)) }
             onPanel?.let {
@@ -132,7 +130,6 @@ fun launcherTopActions(
             }
         }
         onKidsLock?.let { add(TopIconAction(Res.drawable.menu_icon_lock, "Parent", onClick = it)) }
-        addAll(extraIcons)
     }
 }
 

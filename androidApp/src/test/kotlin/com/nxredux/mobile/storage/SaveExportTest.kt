@@ -35,6 +35,7 @@ class SaveExportTest {
         file(root, "Saves/PSP/SAVEDATA/ULUS1/DATA.BIN", "psp")
         file(root, ".userdata/shared/GBA-gpsp/Game.state.auto", "state")
         file(root, ".userdata/shared/GBA-gpsp/Game.gba.txt", "9")
+        file(root, ".userdata/shared/GBA-gpsp/Game.gba.9.bmp.place", "this screen's")
         file(root, ".userdata/android/recent.txt", "r")
         file(root, ".userdata/shared/game_time.db", "db")
         file(root, ".userdata/android/ra/cache/login.json", "token")

@@ -101,6 +101,7 @@ import com.nxredux.mobile.runner.ScreenCare
 import com.nxredux.mobile.runner.SecondScreenPresentation
 import com.nxredux.mobile.runner.SecondScreens
 import com.nxredux.mobile.runner.Shaders
+import com.nxredux.mobile.runner.SwitcherHandOverHub
 import com.nxredux.mobile.runner.SystemButtonKeys
 import com.nxredux.mobile.runner.SystemFiles
 import com.nxredux.mobile.runner.goImmersive
@@ -139,6 +140,7 @@ import com.nxredux.mobile.ui.App
 import com.nxredux.mobile.ui.AppDeps
 import com.nxredux.mobile.ui.AppState
 import com.nxredux.mobile.ui.FilePickMode
+import com.nxredux.mobile.ui.GAME_STALL_MS
 import com.nxredux.mobile.ui.HOME_NOT_WRITABLE
 import com.nxredux.mobile.ui.LaunchCover
 import com.nxredux.mobile.ui.LaunchCoverLayer
@@ -536,7 +538,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             if (leave != null || !TopScreenHost.reclaim(this)) syncMenuScreen()
             leave
         }
-        runner.launchFailed = { launching = false; leaveAfterGame = false; state.endLaunchCover(); syncMenuScreen() }   // no game after all: the menu's second screen comes back
+        runner.launchFailed = { launching = false; leaveAfterGame = false; state.endLaunchCover(); state.onGameNotShown(); syncMenuScreen() }   // no game after all: the menu's second screen comes back
         val indexStore = AndroidLibraryIndexStore(this)
         val glesVersion = getSystemService(ActivityManager::class.java).deviceConfigurationInfo.reqGlEsVersion
         // An import refuses while a sync runs; a sync refuses while an import runs (both write saves).
@@ -607,6 +609,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
                 connectedPads = { SystemButtonKeys.connected(this) },
                 homes = AndroidHomeLocator(this),
                 switcherReturns = LaunchRecords.of(this),
+                switcherHandOver = SwitcherHandOverHub,
                 ownKeyboard = true,
                 pasteText = { AndroidDeviceInfo.clipboardText(applicationContext) },
                 promptOnSecondDisplay = { promptOnSecond },
@@ -624,7 +627,7 @@ class MainActivity : ComponentActivity(), FolderPicker {
             state.launchCover.collectLatest { cover ->
                 if (cover?.launched != true) return@collectLatest
                 val then = stops
-                delay(COVER_STALL_MS)
+                delay(GAME_STALL_MS)
                 if (stops == then) state.endLaunchCover()
             }
         }
@@ -918,7 +921,8 @@ class MainActivity : ComponentActivity(), FolderPicker {
             hang?.let(state::showError)
             gpuDriverNoticeShown = false
             // Taken now, not when the checks below end: a game launched meanwhile arms its own return.
-            val leave = leaveAfterGame.also { leaveAfterGame = false }
+            // A game that left for the Game Switcher leaves the player here, whatever started it.
+            val leave = leaveAfterGame.also { leaveAfterGame = false } && !switcherAsked()
             // Read now: a cover a shortcut tap puts up meanwhile (onNewIntent comes after onStart) is for its own game.
             val cover = state.launchCover.value?.takeIf { ShortcutReturn.coverEnds(back = stoppedSinceShown, launched = it.launched) }
                 ?.let { state.launchCoverReturned() }   // its game is back: nothing is starting under it now
@@ -965,7 +969,11 @@ class MainActivity : ComponentActivity(), FolderPicker {
         restoredConfigs.execute { com.nxredux.mobile.backup.RestoredConfigs.putBackIfDue(app) }
         recordStartedLaunches()   // games that started while the menu was gone (or its process was)
         applyKeepScreenOn()
-        if (launching) { launching = false; syncMenuScreen() }   // back from the game (or a launch that never left)
+        if (launching) {   // back from the game (or a launch that never left)
+            launching = false
+            syncMenuScreen()
+            state.onGameNotShown()
+        }
         settleGpuDriverCrash()
         TopScreenHost.recheck(this)   // an app on the top screen whose host is gone without a word
         // Back from Android's All files access page (or a revoke meanwhile): setup moves on, the row and the refs follow.
@@ -987,6 +995,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
     /** The game running was started by a phone shortcut: its end sends the menu to the back ([onStart]). */
     private var leaveAfterGame = false
     private var leavingCover: LaunchCover? = null   // over the menu until it has left for the phone's home ([onStop])
+
+    /** A running game asked for the Game Switcher: the menu has it up, or is still to open it. */
+    private fun switcherAsked(): Boolean = SwitcherHandOverHub.requests.value != null || (state.screen.value as? Screen.Switcher)?.live != null
 
     /**
      * The menu gives way to the phone's home. A menu that was the home screen still sits in Android's home task: moved
@@ -1139,8 +1150,6 @@ class MainActivity : ComponentActivity(), FolderPicker {
         private const val KIDS_TICK_MS = 5_000L
         /** A session touched this recently may belong to a game still starting up (its live record not written yet): left open. */
         private const val DEAD_SESSION_GRACE_MS = 10_000L
-        /** A game takes the screen within a second or two; past this the menu was never covered and shows again. */
-        private const val COVER_STALL_MS = 10_000L
         // Process-lifetime, unlike [scope]: a game reports its start from GameActivity, maybe after this activity was
         // destroyed ("Don't keep activities", OEM reaping during a long unpack), and its recent must still be written.
         private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

@@ -26,6 +26,7 @@ import com.nxredux.mobile.library.RomsSource
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.SwitcherHandOver
 import com.nxredux.mobile.settings.AccentPreset
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.ConsoleArt
@@ -213,8 +214,8 @@ abstract class AppStateRig {
         return s.rows[0].label.substringBefore(" · ")
     }
 
-    internal fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope) =
-        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!), scope)
+    internal fun stateWith(userData: FakeUserData, runner: RecordingRunner, scope: CoroutineScope, handOver: SwitcherHandOver? = null) =
+        AppState(AppDeps(MemorySettings(ContentRef("Home")), source, runner, RecordingPicker(), userData, recents = RecentsRecorder(userData, scope).also { runner.menu = it }, compute = scope.coroutineContext[ContinuationInterceptor]!!, switcherHandOver = handOver), scope)
 
     internal fun ndsList(settings: MemorySettings, runner: RecordingRunner, scope: CoroutineScope, save: Boolean = true, slot: Int = 9): AppState {
         val fake = FakeUserData(resumable = if (save) mapOf(("NDS" to "Mario Kart DS.nds") to ResumeInfo(slot, "file:///p.bmp")) else emptyMap())
@@ -442,7 +443,7 @@ abstract class AppStateRig {
 
     /**
      * The Layouts page holding [kind]'s row: a tab's group for a tab's rows (of [category]; Consoles background:
-     * Consoles), Home's for the shelves and Home stats, the game lists', the title and hints', the Game Switcher's;
+     * Consoles), Home's for the shelves and Home stats, the game lists', the title and hints';
      * else Layouts itself (its group rows, Reset to defaults).
      */
     internal fun layoutsPageOf(kind: SettingsKind, category: MenuCategory? = null): SettingsSection = when (kind) {
@@ -455,7 +456,6 @@ abstract class AppStateRig {
         SettingsKind.CAROUSEL_ART, SettingsKind.GRID_ART, SettingsKind.GAME_LIST_BACKDROP -> SettingsSection.LAYOUT_GAMES_TAB
         SettingsKind.TAB_WORDS, SettingsKind.LAYOUT_OPTIONS, SettingsKind.ACHIEVEMENTS_PANEL -> SettingsSection.LAYOUT_TOP_ROW
         SettingsKind.BUTTON_HINTS, SettingsKind.HINT_SHOWN -> SettingsSection.LAYOUT_BUTTON_HINTS
-        SettingsKind.SWITCHER_LAYOUT -> SettingsSection.LAYOUT_SWITCHER
         else -> SettingsSection.MAIN_MENU
     }
 

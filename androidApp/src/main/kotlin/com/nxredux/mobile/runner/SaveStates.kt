@@ -54,7 +54,6 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     private fun decode(raw: ByteArray): ByteArray? = Rzip.decode(raw)?.let(StateBytes::stripRaStateHeader)
 
     fun stateFile(slot: Int) = File(root, paths.state(slot - 1))   // where a save writes
-    fun thumbFile(slot: Int) = File(root, paths.thumb(slot - 1))
 
     fun slots(): List<Slot> = (1..SLOT_COUNT).map { i -> slot(i, i - 1) }
 
@@ -78,7 +77,26 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
 
     fun readState(slot: Int): ByteArray? = readFirst(slot - 1)
 
-    fun writeThumb(slot: Int, bitmap: Bitmap) = thumbFile(slot).writeAtomically(pngBytes(bitmap))
+    fun writeThumb(slot: Int, bitmap: Bitmap, place: PicturePlace?) = writePicture(slot - 1, pngBytes(bitmap), place)
+
+    /** Leaves [slot] without a picture. */
+    fun dropThumb(slot: Int) = dropPicture(slot - 1)
+
+    /**
+     * Disk [diskSlot]'s picture, with [place] beside it: where it sat in the game's window. The last picture's place goes
+     * first, so none is ever read with another picture; the picture counts as written without its own.
+     */
+    internal fun writePicture(diskSlot: Int, png: ByteArray, place: PicturePlace?) {
+        val beside = File(root, paths.thumbPlace(diskSlot))
+        beside.delete()
+        File(root, paths.thumb(diskSlot)).writeAtomically(png)
+        if (place != null) runCatching { beside.writeAtomically(place.encode().encodeToByteArray()) }
+    }
+
+    private fun dropPicture(diskSlot: Int) {
+        File(root, paths.thumb(diskSlot)).delete()
+        File(root, paths.thumbPlace(diskSlot)).delete()
+    }
 
     /** The state for a disk slot (0..7 manual, [NxPaths.AUTO_SLOT] = auto-resume), or null if absent. */
     fun readSlotState(diskSlot: Int): ByteArray? =
@@ -106,13 +124,13 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
         autoRefused = false
     }
 
-    fun writeAutoThumb(bitmap: Bitmap) = File(root, paths.thumb(NxPaths.AUTO_SLOT)).writeAtomically(pngBytes(bitmap))
+    fun writeAutoThumb(bitmap: Bitmap, place: PicturePlace?) = writePicture(NxPaths.AUTO_SLOT, pngBytes(bitmap), place)
 
     /** Deletes the auto resume state and its thumbnail: a launch with the pointer on it then boots fresh. */
     fun dropAuto() {
         keepRefusedAuto()
         paths.stateCandidates(NxPaths.AUTO_SLOT).forEach { File(root, it).delete() }
-        File(root, paths.thumb(NxPaths.AUTO_SLOT)).delete()
+        dropPicture(NxPaths.AUTO_SLOT)
     }
 
     /**
@@ -124,7 +142,7 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
         val file = File(root, paths.lastSlot)
         val current = runCatching { file.takeIf { it.exists() }?.readSmallText()?.trim()?.toIntOrNull() }.getOrNull()
         if (current == NxPaths.AUTO_SLOT) file.delete()
-        File(root, paths.thumb(NxPaths.AUTO_SLOT)).delete()
+        dropPicture(NxPaths.AUTO_SLOT)
     }
 
     /**

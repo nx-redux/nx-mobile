@@ -3,6 +3,7 @@ package com.nxredux.mobile.ui.components
 import com.nxredux.mobile.shared.res.Res
 import com.nxredux.mobile.shared.res.nav_icon_delete
 import com.nxredux.mobile.shared.res.nav_icon_filter
+import com.nxredux.mobile.ui.layouts.LayoutToggles
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +42,7 @@ class HintTouchTest {
     @Test fun launcher_icons_are_always_there() {
         assertEquals(listOf("Recent", "Search"), launcherTopActions({}, canSearch = true).map { it.description })
         assertEquals(listOf("Recent"), launcherTopActions({}, canSearch = false).map { it.description })
-        assertEquals(listOf("Search"), launcherTopActions({}, canSearch = true, recent = false).map { it.description })
+        assertEquals(listOf("Search"), launcherTopActions({}, canSearch = true, toggles = LayoutToggles.ALL.copy(recentIcon = false)).map { it.description })
         assertEquals(emptyList(), launcherTopActions(null, canSearch = true))
         var layout = 0
         val withLayout = launcherTopActions({}, canSearch = true, onKidsLock = {}, onLayout = { layout++ }, layoutOpen = true)

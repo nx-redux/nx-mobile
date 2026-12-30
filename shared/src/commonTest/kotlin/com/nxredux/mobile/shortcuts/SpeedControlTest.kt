@@ -30,6 +30,14 @@ class SpeedControlTest {
         assertEquals(before, c.output)
     }
 
+    @Test fun gameSwitcherIsTheHostsOnThePress() {
+        val c = control()
+        assertEquals(SpeedEffect.GameSwitcher, c.onAction(ShortcutAction.GAME_SWITCHER, true))
+        assertNull(c.onAction(ShortcutAction.GAME_SWITCHER, false))
+        c.setSession(netplay = true)
+        assertNull(c.onAction(ShortcutAction.GAME_SWITCHER, true))
+    }
+
     @Test fun holdFf() {
         val c = control()
         c.onAction(ShortcutAction.HOLD_FF, true)

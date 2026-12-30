@@ -17,21 +17,19 @@ sealed interface KeyVerdict {
 /**
  * The game's shortcut bindings over raw key codes (as press-to-bind captured them). A key that triggers a binding, alone
  * or with MENU held, fires it and never reaches the core, its release included, even when MENU let go first
- * (MENU+Y must not also zoom the N64 camera). MENU is the only combo modifier ([ShortcutBinding.MODIFIERS]); SELECT is
- * the game's. MENU still opens the menu, except that with a MENU combo bound ([holdsMenu]) MENU waits for its release
- * and opens the menu only on a tap: released within [MENU_TAP_MS] ([now]) with no combo fired while it was held. Built-in
- * hotkeys never match: [EffectiveShortcuts.bindings] leaves them out ([EffectiveShortcuts.blocked]), and a key bound
- * alone stays the console's while its built-in chord's modifier is held ([claimed]: SELECT+R1 still toggles the 3DS
- * stylus with R1 bound alone). A fired key's repeats are swallowed, never fired again.
+ * (MENU+Y must not also zoom the N64 camera). MENU is the only combo modifier ([ShortcutBinding.MODIFIERS]); SELECT
+ * alone is the game's. MENU + SELECT always fires the Game Switcher, ahead of every binding, so MENU is held back until
+ * its release and opens the menu only on a tap: released within [MENU_TAP_MS] ([now]) with no combo fired while it was
+ * held. Bindings a console's built-in hotkeys claim never match: [EffectiveShortcuts.bindings] leaves them out
+ * ([EffectiveShortcuts.blocked]), and a key bound alone stays the console's while its built-in chord's modifier is held
+ * ([claimed]: SELECT+R1 still toggles the 3DS stylus with R1 bound alone). A fired key's repeats are swallowed, never
+ * fired again.
  */
 class ShortcutKeys(private val effective: EffectiveShortcuts, claimed: List<ClaimedInput>, private val now: () -> Long) {
     /** The built-in chords (`ConsoleHotkeys.claimed`), which a key bound alone must not take from the console. */
     private val chords: Set<ShortcutBinding> = claimed.mapNotNullTo(HashSet()) { c -> c.binding.takeIf { it.modifier != null } }
     /** Those chords' modifiers (SELECT): tracked while held, though they pass and make no combo of their own. */
     private val chordModifiers: Set<Int> = chords.mapNotNullTo(HashSet()) { it.modifier }
-
-    /** A MENU combo is bound: MENU is held back until its release ([KeyVerdict.OpenMenu]). */
-    val holdsMenu: Boolean = effective.bindings.values.any { it.modifier == KeyCodes.BUTTON_MODE }
 
     private val held = HashSet<Int>()                       // modifiers and chord modifiers down now
     private val fired = HashMap<Int, ShortcutAction>()     // trigger keys down now, and what their release ends
@@ -42,10 +40,16 @@ class ShortcutKeys(private val effective: EffectiveShortcuts, claimed: List<Clai
     /** [repeat]: a key repeat, which fires nothing of its own (a key held before MENU went down stays the game's). */
     fun onDown(keyCode: Int, repeat: Boolean = false): KeyVerdict {
         if (keyCode in fired) return KeyVerdict.Swallow
-        if (repeat) return if (keyCode == KeyCodes.BUTTON_MODE && holdsMenu) KeyVerdict.Swallow else KeyVerdict.Pass
-        if (keyCode == KeyCodes.BUTTON_MODE && holdsMenu) {
+        if (repeat) return if (keyCode == KeyCodes.BUTTON_MODE) KeyVerdict.Swallow else KeyVerdict.Pass
+        if (keyCode == KeyCodes.BUTTON_MODE) {
             if (!menuDown) { menuDown = true; menuComboFired = false; menuDownAt = now() }
             return KeyVerdict.Swallow
+        }
+        // Before the chord modifiers: SELECT is one on some consoles.
+        if (keyCode == KeyCodes.BUTTON_SELECT && menuDown) {
+            fired[keyCode] = ShortcutAction.GAME_SWITCHER
+            menuComboFired = true
+            return KeyVerdict.Fire(ShortcutAction.GAME_SWITCHER, true)
         }
         if (keyCode in ShortcutBinding.MODIFIERS || keyCode in chordModifiers) { held += keyCode; return KeyVerdict.Pass }
         // A combo with MENU held wins over the same key bound alone.
@@ -60,7 +64,7 @@ class ShortcutKeys(private val effective: EffectiveShortcuts, claimed: List<Clai
 
     fun onUp(keyCode: Int): KeyVerdict {
         fired.remove(keyCode)?.let { return KeyVerdict.Fire(it, false) }
-        if (keyCode == KeyCodes.BUTTON_MODE && holdsMenu) {
+        if (keyCode == KeyCodes.BUTTON_MODE) {
             val tap = menuDown && !menuComboFired && now() - menuDownAt < MENU_TAP_MS
             menuDown = false
             return if (tap) KeyVerdict.OpenMenu else KeyVerdict.Swallow
@@ -83,7 +87,7 @@ class ShortcutKeys(private val effective: EffectiveShortcuts, claimed: List<Clai
     private fun comboHeld(m: Int): Boolean = m in ShortcutBinding.MODIFIERS && modifierHeld(m)
 
     companion object {
-        /** The longest MENU press that still opens the menu with a MENU combo bound: a longer hold opens nothing. */
+        /** The longest MENU press that still opens the menu: a longer hold opens nothing. */
         const val MENU_TAP_MS = 400L
     }
 }

@@ -573,6 +573,21 @@ class SaveImportTest {
         assertFalse(File(sd, ".userdata/android/.import-staging").exists())
     }
 
+    @Test fun an_imported_picture_has_no_place_on_this_screen() {
+        val sd = tmp.newFolder("sd")
+        file(sd, "$states/X.gba.0.bmp", "left behind")
+        file(sd, "$states/X.gba.0.bmp.place", "1920 1080 240.0 0.0 1440.0 1080.0")
+        val zip = zipOf(
+            Triple("$states/X.gba.0.bmp", "its picture", t0),
+            Triple("$states/X.gba.0.bmp.place", "800 480 0.0 0.0 800.0 480.0", t0),
+            Triple("$states/X.state", "incoming", t0),
+        )
+        val summary = SaveImporter(sd, now = { t0 }).run(ZipImportFiles { ByteArrayInputStream(zip) })
+        assertEquals("its picture", File(sd, "$states/X.gba.0.bmp").readText())
+        assertFalse(File(sd, "$states/X.gba.0.bmp.place").exists())
+        assertEquals(ImportSummary(states = 1, markers = 1, ignored = 1, stateEmulators = setOf("mGBA")), summary)
+    }
+
     @Test fun a_nextui_state_keeps_its_own_format_when_it_moves() {
         val sd = tmp.newFolder("sd")
         file(sd, "$states/X.gba.st2", "mine")

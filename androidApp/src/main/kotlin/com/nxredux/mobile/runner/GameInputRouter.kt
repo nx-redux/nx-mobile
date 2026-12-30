@@ -1074,14 +1074,14 @@ internal class GameInputRouter(private val host: GameActivity) {
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) { if (down && !repeat) host.backPressed(); return true }
-        // Any pad can pause, before the slot lookup: with a MENU combo bound, MENU opens on release if no combo fired.
+        // Any pad can pause, before the slot lookup: with shortcut keys, MENU opens on release if no combo fired.
         if (button == NxButton.MENU) {
             val keys = host.shortcuts.shortcutKeys
             if (down) {
-                if (keys?.holdsMenu == true) keys.onDown(keyCode, repeat = repeat) else if (!repeat) host.menu.toggleMenu()
+                if (keys != null) keys.onDown(keyCode, repeat = repeat) else if (!repeat) host.menu.toggleMenu()
                 return true
             }
-            keys?.takeIf { it.holdsMenu }?.let { shortcut(it.onUp(keyCode)); return true }
+            keys?.let { shortcut(it.onUp(keyCode)); return true }
         }
         val port = portFor(event.device, claim = down) ?: return true   // no slot: dropped
         val mapped = mappedKey(buttonMap, keyCode, isPhysical(event))

@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -149,7 +150,7 @@ internal class SaveSession(
     private val stopSerializes = java.util.concurrent.atomic.AtomicInteger()
     // Home screenshot for the switcher (main thread only): onPause starts a PixelCopy; its bitmap is written as
     // the slot-9 thumb once onStop has queued the auto state. [homeThumbGen] drops callbacks from an older pause.
-    private var homeThumb: Bitmap? = null
+    private var homeThumb: SavedPicture? = null
     private var homeThumbGen = 0
     private var homeThumbStarted = false   // the leave hint started this stop's screenshot
     private var autoWriteOk: AtomicBoolean? = null   // this stop's queued auto-state write succeeded (set on autoWriter)
@@ -195,7 +196,7 @@ internal class SaveSession(
             val gen = ++homeThumbGen
             homeThumb = null
             homeThumbStarted = true
-            captureThumbnail { bmp -> if (gen == homeThumbGen && bmp != null) onHomeThumb(bmp) }
+            capturePicture { picture -> if (gen == homeThumbGen && picture != null) onHomeThumb(picture) }
         }
     }
 
@@ -210,16 +211,16 @@ internal class SaveSession(
     }
 
     /** Main thread. Before onStop's auto state: keep it for onStop. After it: queue it behind that state. */
-    private fun onHomeThumb(bmp: Bitmap) {
-        if (autoWrittenOnStop) queueHomeThumb(bmp) else homeThumb = bmp
+    private fun onHomeThumb(picture: SavedPicture) {
+        if (autoWrittenOnStop) queueHomeThumb(picture) else homeThumb = picture
     }
 
     /** Writes the slot-9 thumb after this stop's auto state, and only if that write succeeded (they must match). */
-    private fun queueHomeThumb(bmp: Bitmap) {
+    private fun queueHomeThumb(picture: SavedPicture) {
         val ss = saveStates ?: return
         val ok = autoWriteOk ?: return
         autoWriter.execute {
-            if (ok.get()) runCatching { ss.writeAutoThumb(bmp) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb on stop failed", it) }
+            if (ok.get()) runCatching { ss.writeAutoThumb(picture.bitmap, picture.place) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb on stop failed", it) }
         }
     }
 
@@ -324,7 +325,7 @@ internal class SaveSession(
         if (!homeThumbStarted) {
             homeThumbStarted = true
             val gen = ++homeThumbGen
-            captureThumbnail(readWaitMs = 2 * AUTO_SERIALIZE_WAIT_MS) { bmp -> if (gen == homeThumbGen && bmp != null) onHomeThumb(bmp) }
+            capturePicture(readWaitMs = 2 * AUTO_SERIALIZE_WAIT_MS) { picture -> if (gen == homeThumbGen && picture != null) onHomeThumb(picture) }
         }
     }
 
@@ -426,13 +427,13 @@ internal class SaveSession(
      * it is on disk; [done] on main, saved or not. Tracked as a slot job: Quit waits for it.
      */
     fun writeHomeResumePoint(view: GLRetroView, ss: SaveStates, onSaved: () -> Unit, done: () -> Unit) {
-        captureThumbnail { bmp ->
+        capturePicture { picture ->
             host.lifecycleScope.launch(Dispatchers.IO) {
                 runCatching {
                     val bytes = host.speed.aroundState { view.serializeState() }
                     check(bytes.isNotEmpty()) { "core returned no state" }
                     autoWriter.submit {
-                        if (bmp != null) ss.writeAutoThumb(bmp)
+                        if (picture != null) ss.writeAutoThumb(picture.bitmap, picture.place)
                         ss.writeAuto(bytes)
                         ss.markAuto(onlyIfNotManual = false)
                         lastResumePoint = NxPaths.AUTO_SLOT
@@ -445,12 +446,42 @@ internal class SaveSession(
     }
 
     /**
+     * The resume point (slot 9, its thumb and the pointer) of a game about to close for the Game Switcher, written before
+     * any of its quit, which then keeps it as it is ([writeOnQuit] without autoState). The game must be held, so the
+     * battery save the quit writes is still the state's. [done] on main: true only once state and pointer are on disk.
+     * Tracked as a slot job, as [writeHomeResumePoint].
+     */
+    fun writeBeforeSwitcher(done: (written: Boolean) -> Unit) {
+        val view = host.retroView ?: return done(false)
+        val ss = saveStates ?: return done(false)
+        capturePicture { picture ->
+            val running = slotJobs.toList()   // taken now: this one joins the list too
+            host.lifecycleScope.launch(Dispatchers.IO) {
+                val written = runCatching {
+                    running.joinAll()   // a manual Load still running would replace the state just written
+                    val bytes = host.speed.aroundState { withLiveCore { view.serializeState() } }
+                    check(bytes != null && bytes.isNotEmpty()) { "core returned no state" }
+                    autoWriter.submit {
+                        ss.writeAuto(bytes)
+                        lastResumePoint = NxPaths.AUTO_SLOT
+                        // After the state: a failed write leaves the last resume point with its own picture.
+                        if (picture != null) runCatching { ss.writeAutoThumb(picture.bitmap, picture.place) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb failed", it) }
+                        ss.markAuto(onlyIfNotManual = false)
+                        lastSlotCache = ss.lastSlot()
+                    }.get()
+                }.onFailure { NxLog.e(TAG_LOG, "resume point before the Game Switcher failed", it) }.isSuccess
+                withContext(Dispatchers.Main) { done(written) }
+            }.also { trackSlotJob(it) }
+        }
+    }
+
+    /**
      * The quit's saves, minarch's Menu_autosaveQuit: screenshot + slot 9 + point the slot file at it, then [finish]. The
      * battery save is written once, off the main thread, before [finish] (so the write lands before the native destroy);
      * on a handoff this runs inside the new screen's onCreate, which it never blocks (the new game waits for this
      * screen's release). The core is read first (state, then SRAM, back to back under [coreLock]), and only then comes
      * the wait (a queued Home write), so a destroy during the wait never finds the serialize still ahead of it. [chosen]:
-     * the player picked Quit, so the slot file points at the auto state as minarch does; a quit nobody chose (a newer game
+     * the player picked Quit, or another game in the Game Switcher, so the slot file points at the auto state as minarch does; a quit nobody chose (a newer game
      * screen took the session) leaves the player's manual slot pointer alone, as leaving via Home does
      * ([writeAutoStateOnStop]). The game must be running ([view] up, its first frame drawn). [release] runs off the main
      * thread once the core is read (true), or with the core already destroyed (false): what else takes the core's lock
@@ -475,7 +506,7 @@ internal class SaveSession(
             }.invokeOnCompletion { quitWritten.countDown() }
             return
         }
-        captureThumbnail { bmp ->
+        capturePicture { picture ->
             quitScope.launch {   // as above: a destroy mid-quit must not drop the resume point
                 // A manual Save/Load still running must finish before the state is serialized.
                 joinSlotJobs(slotJobs)
@@ -501,7 +532,7 @@ internal class SaveSession(
                             // On [autoWriter], as every slot-9 write: behind a queued Home write (older, same files), and
                             // nothing queued later can land between the thumb, the state and the pointer.
                             autoWriter.submit {
-                                if (bmp != null) ss.writeAutoThumb(bmp)
+                                if (picture != null) ss.writeAutoThumb(picture.bitmap, picture.place)
                                 ss.writeAuto(bytes.getOrThrow())
                                 ss.markAuto(onlyIfNotManual = !chosen)
                             }.get()
@@ -610,7 +641,7 @@ internal class SaveSession(
         val view = host.retroView ?: return
         val ss = saveStates ?: return
         if (slotsBusy()) return
-        captureThumbnail { bmp ->
+        capturePicture { picture ->
             trackSlotJob(host.lifecycleScope.launch(Dispatchers.IO) {
                 val ok = runCatching {
                     // Empty = the core refused (or is gone): keep the slot's old state and report the failure.
@@ -618,9 +649,9 @@ internal class SaveSession(
                     check(bytes.isNotEmpty()) { "core returned no state" }
                     ss.writeState(slot, bytes)
                     // The state is saved either way; without its picture the slot shows none, not the state before's.
-                    val drawn = bmp != null && runCatching { ss.writeThumb(slot, bmp) }
+                    val drawn = picture != null && runCatching { ss.writeThumb(slot, picture.bitmap, picture.place) }
                         .onFailure { NxLog.w(TAG_LOG, "slot $slot saved without its picture", it) }.isSuccess
-                    if (!drawn) ss.thumbFile(slot).delete()
+                    if (!drawn) ss.dropThumb(slot)
                 }.isSuccess
                 withContext(Dispatchers.Main) {
                     if (ok) { lastSlotCache = slot; refreshSlots(); host.toast("Saved to slot $slot") } else host.toast("Save failed")
@@ -660,6 +691,24 @@ internal class SaveSession(
     private fun trackSlotJob(job: Job) {
         slotJobs.removeAll { !it.isActive }
         slotJobs += job
+    }
+
+    /** A save state's picture and its place in the window as it was taken; null: not on this display. */
+    private class SavedPicture(val bitmap: Bitmap, val place: PicturePlace?)
+
+    /** [captureThumbnail] for a save state, with its place: read now, as the layout the picture is taken in may go before [cb]. */
+    private fun capturePicture(readWaitMs: Long = FRAME_READ_WAIT_MS, cb: (SavedPicture?) -> Unit) {
+        val place = picturePlace()
+        captureThumbnail(readWaitMs = readWaitMs) { bmp -> cb(bmp?.let { SavedPicture(it, place) }) }
+    }
+
+    private fun picturePlace(): PicturePlace? {
+        val view = host.retroView ?: return null
+        val root = host.activity.findViewById<ViewGroup>(R.id.root)
+        val at = Rect(0, 0, view.width, view.height)
+        root.offsetDescendantRectToMyCoords(view, at)
+        val surface = PxRect(at.left.toFloat(), at.top.toFloat(), at.width().toFloat(), at.height().toFloat())
+        return renderer.thumbnailSource().placeIn(root.width, root.height, surface)
     }
 
     /**

@@ -11,4 +11,11 @@ class SwitcherCardPictureTest {
         assertNull(switcherCardPicture(null, "s", setOf("s")))   // failed to load: the box chain follows
         assertNull(switcherCardPicture(null, null, emptySet()))
     }
+
+    @Test fun hints_per_card() {
+        val entry = switcherEntryForTest()
+        assertEquals(listOf("Back", "Back to game"), switcherHints(entry, live = true, gameBehind = true).map { it.label })
+        assertEquals(listOf("Back", "Remove", "Switch"), switcherHints(entry, live = false, gameBehind = true).map { it.label })
+        assertEquals(listOf("Back", "Remove", "Resume"), switcherHints(entry).map { it.label })
+    }
 }

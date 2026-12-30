@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Whether one tap on item `index` that is not highlighted also opens it (acts as A on it). What launches a game takes
- * two taps (a tap highlights, a tap on the highlighted item plays): a game list's and the game switcher's rows
+ * two taps (a tap highlights, a tap on the highlighted item plays): a game list's rows
  * ([NxTapNeverOpens]) and Home's Continue, pinned games and pinned tools ([com.nxredux.mobile.ui.mainRowTakesTwoTaps]).
  * The in-game menu has its own ([inGameRowTakesTwoTaps]). Everything else opens on one tap. The d-pad is unaffected
  * either way (move, then A).

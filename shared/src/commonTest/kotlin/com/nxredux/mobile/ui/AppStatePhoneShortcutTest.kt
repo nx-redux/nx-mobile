@@ -4,6 +4,7 @@ import com.nxredux.mobile.launcher.PhoneShortcut
 import com.nxredux.mobile.launcher.PhoneShortcuts
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.settings.MemoryAppSettings
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
@@ -66,12 +67,12 @@ class AppStatePhoneShortcutTest {
 
     private class Rig(val settings: MemorySettings, val state: AppState, val runner: RecordingRunner, val data: FakeUserData, val phone: FakePhone?, val recorder: com.nxredux.mobile.storage.RecentsRecorder)
 
-    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true, tree: ContentRef? = ContentRef("Home")): Rig {
+    private fun TestScope.rig(phone: FakePhone? = FakePhone(), load: Boolean = true, onboarded: Boolean = true, tree: ContentRef? = ContentRef("Home"), handOver: FakeHandOver? = null): Rig {
         val runner = RecordingRunner()
         val data = FakeUserData(recents = listOf(Recent(tetris)))
         val settings = MemorySettings(tree, onboarded)
         val recorder = com.nxredux.mobile.storage.RecentsRecorder(data, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
-        val deps = AppDeps(settings, source, runner, NoopFolderPicker, data, phoneShortcuts = phone, recents = recorder,
+        val deps = AppDeps(settings, source, runner, NoopFolderPicker, data, phoneShortcuts = phone, recents = recorder, switcherHandOver = handOver,
             now = { testScheduler.currentTime }, compute = UnconfinedTestDispatcher(testScheduler))
         val state = AppState(deps, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         if (load) { state.load(); advanceUntilIdle() }
@@ -287,6 +288,16 @@ class AppStatePhoneShortcutTest {
         r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
         r.state.endLaunchCover()
         assertNull(r.state.launchCover.value)
+    }
+
+    @Test fun theGamesSwitcherRequestTakesItsCoverDown() = runTest {
+        val games = FakeHandOver()
+        val r = rig(handOver = games)
+        r.state.launchFromShortcut(tetris, "Tetris", null); advanceUntilIdle()
+        assertEquals(LaunchCover("Tetris", null, launched = true), r.state.launchCover.value)
+        games.requests.value = SwitcherRequest(1, tetris, frame = null, alive = false); runCurrent()
+        assertNull(r.state.launchCover.value)
+        assertIs<Screen.Switcher>(r.state.screen.value)
     }
 
     @Test fun aReturnedCoverKeepsOnlyTheBlack() = runTest {

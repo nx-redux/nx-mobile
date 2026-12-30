@@ -11,16 +11,25 @@ import com.nxredux.mobile.netplay.usb.UsbAutoLink
 import com.nxredux.mobile.netplay.usb.UsbAutoStatus
 import com.nxredux.mobile.netplay.usb.UsbCables
 import com.nxredux.mobile.netplay.usb.UsbPeer
+import com.nxredux.mobile.options.PxRect
+import com.nxredux.mobile.runner.PicturePlace
+import com.nxredux.mobile.runner.SwitcherAnswer
+import com.nxredux.mobile.runner.SwitcherHandOverHub
 import com.nxredux.mobile.storage.DataRoot
+import com.swordfish.libretrodroid.NxLog
 
 /**
  * The game process's calls into the main process: its settings writes and refreshes ([ProviderPreferences]; reads come
- * from its own copy of the file), the data root and USB cable the main process owns ([DataRoot], [UsbCables]), and
- * Kids Mode's in-memory state ([com.nxredux.mobile.kids.AndroidKids]). The provider has no `process` attribute, so it
- * always runs where the real [android.content.SharedPreferences] live. Not exported.
+ * from its own copy of the file), the data root and USB cable the main process owns ([DataRoot], [UsbCables]),
+ * Kids Mode's in-memory state ([com.nxredux.mobile.kids.AndroidKids]), and the Game Switcher's hand-over
+ * ([SwitcherHandOverHub]). The provider has no `process` attribute, so it always runs where the real
+ * [android.content.SharedPreferences] live. Not exported.
  */
 class PrefsProvider : ContentProvider() {
-    override fun onCreate() = true
+    override fun onCreate(): Boolean {
+        context?.let(SwitcherHandOverHub::attach)
+        return true
+    }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val context = context ?: return null
@@ -34,6 +43,14 @@ class PrefsProvider : ContentProvider() {
                 cable.autoSeen()
                 val token = if (decode(extras ?: Bundle())[ARG_START] == true) cable.startAuto() else null
                 return encode(mapOf(RESULT_PEER to cable.peer().name, RESULT_LINK to cable.autoLink().name, RESULT_TOKEN to (token ?: NO_TOKEN)))
+            }
+            METHOD_SWITCHER_OPEN -> {
+                val args = decode(extras ?: Bundle())
+                val gamePath = args[ARG_GAME_PATH] as? String ?: return null
+                val place = (args[ARG_PLACE] as? String)?.let(PicturePlace::decode)
+                val menu = SwitcherHandOverHub.open(gamePath, args[ARG_FRAME_PATH] as? String, alive = args[ARG_ALIVE] == true, place)
+                val area = menu.area?.let { mapOf(RESULT_X to it.x, RESULT_Y to it.y, RESULT_W to it.width, RESULT_H to it.height) }
+                return encode(mapOf(RESULT_WINDOW_W to menu.windowW, RESULT_WINDOW_H to menu.windowH, RESULT_TAKEN to menu.taken) + area.orEmpty())
             }
             METHOD_USB_CABLE_STOP_IF -> {
                 (decode(extras ?: Bundle())[ARG_TOKEN] as? Long)?.let { UsbCables.get(context).stopIf(it) }
@@ -113,6 +130,26 @@ class PrefsProvider : ContentProvider() {
         const val METHOD_KIDS_PARENT = "kidsParent"
         const val METHOD_KIDS_SETTINGS_HIDDEN = "kidsSettingsHidden"
 
+        /**
+         * The game at [ARG_GAME_PATH] asks for the Game Switcher with itself as the first card: its picture's file
+         * ([ARG_FRAME_PATH]) and place ([ARG_PLACE], a [PicturePlace]), when it has them, and whether it stays paused
+         * behind the menu ([ARG_ALIVE]). Results: whether the menu took it in time ([RESULT_TAKEN]), its window
+         * ([RESULT_WINDOW_W], [RESULT_WINDOW_H]) and content area ([RESULT_X], [RESULT_Y], [RESULT_W], [RESULT_H]; none
+         * before its first layout). The `arg` name is unused.
+         */
+        const val METHOD_SWITCHER_OPEN = "switcherOpen"
+        const val ARG_GAME_PATH = "gamePath"
+        const val ARG_FRAME_PATH = "framePath"
+        const val ARG_ALIVE = "alive"
+        const val ARG_PLACE = "place"
+        const val RESULT_TAKEN = "taken"
+        const val RESULT_WINDOW_W = "windowW"
+        const val RESULT_WINDOW_H = "windowH"
+        const val RESULT_X = "x"
+        const val RESULT_Y = "y"
+        const val RESULT_W = "w"
+        const val RESULT_H = "h"
+
         fun authority(context: Context) = context.packageName + ".prefs"
 
         /** From the game process: the main process holds Kids Mode's Parent mode. Blocking (a Binder call): off the main thread. */
@@ -120,6 +157,14 @@ class PrefsProvider : ContentProvider() {
 
         /** From the game process: Kids Mode hides the game's settings from a kid (on, and no Parent mode in the main process). Blocking. */
         fun kidsSettingsHidden(context: Context): Boolean = channel(context).call(METHOD_KIDS_SETTINGS_HIDDEN, "", emptyMap())[RESULT_OK] == true
+
+        /** From the game process: the Game Switcher, this game its first card; null when the call failed. Blocking. */
+        fun switcherOpen(context: Context, gamePath: String, framePath: String?, alive: Boolean, place: PicturePlace?): SwitcherAnswer? = runCatching {
+            val args = mapOf(ARG_GAME_PATH to gamePath, ARG_FRAME_PATH to framePath, ARG_ALIVE to alive, ARG_PLACE to place?.encode())
+            val r = channel(context).call(METHOD_SWITCHER_OPEN, "", args)
+            val area = (r[RESULT_X] as? Float)?.let { PxRect(it, r[RESULT_Y] as Float, r[RESULT_W] as Float, r[RESULT_H] as Float) }
+            SwitcherAnswer(area, r[RESULT_WINDOW_W] as Int, r[RESULT_WINDOW_H] as Int, taken = r[RESULT_TAKEN] == true)
+        }.onFailure { NxLog.w("NXAPP", "the menu did not answer for the Game Switcher", it) }.getOrNull()
 
         /** From the game process: [UsbCables]'s `stopIf(token)` in the main process, where the cable runs. Blocking. */
         fun usbCableStopIf(context: Context, token: Long) {

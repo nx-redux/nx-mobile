@@ -120,8 +120,10 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
             }
             .addFlags(gameLaunchFlags(ownTask()))
             .putExtra(GameActivity.EXTRA_OWN_TASK, ownTask())
+        val still = opensWithNoAnimation(session.fromSwitcher, session.resumeSlot)
+        if (still) intent.putExtra(GameActivity.EXTRA_NO_OPEN_ANIMATION, true)
         try {
-            context.startActivity(intent, gameOpenAnimation())
+            context.startActivity(intent, gameOpenAnimation(still))
         } catch (e: Throwable) {
             LaunchRecords.of(context).drop(launchId)
             launchFailed()
@@ -132,12 +134,19 @@ class LibretroRunner(private val context: Context, private val ownTask: () -> Bo
     /**
      * The game's open animation, given with the start: the game runs in its own process ([GameActivity] in `:game`), so
      * the system picks the animation while that process is still starting, before GameActivity.onCreate could override
-     * it, and falls back to the default slide. The game fades in over the menu, which holds still under it; null in
-     * launcher mode: Android ignores an app's animation for a task change.
+     * it, and falls back to the default slide. The game fades in over the menu, which holds still under it, or with
+     * [still] is there at once ([opensWithNoAnimation]); null in launcher mode: Android ignores an app's animation for a
+     * task change.
      */
-    private fun gameOpenAnimation(): android.os.Bundle? =
-        if (ownTask()) null else ActivityOptions.makeCustomAnimation(context, R.anim.game_open_in, R.anim.game_open_out).toBundle()
+    private fun gameOpenAnimation(still: Boolean): android.os.Bundle? = when {
+        ownTask() -> null
+        still -> ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+        else -> ActivityOptions.makeCustomAnimation(context, R.anim.game_open_in, R.anim.game_open_out).toBundle()
+    }
 }
+
+/** A game resumed from the Game Switcher opens as a cut: its card and the resume's cover are the same picture, so a fade would only dip it. */
+internal fun opensWithNoAnimation(fromSwitcher: Boolean, resumeSlot: Int?): Boolean = fromSwitcher && resumeSlot != null
 
 /**
  * The game's own task only in launcher mode. There Home brings the home task forward and leaves the game

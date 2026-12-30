@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.view.isVisible
 import com.nxredux.mobile.options.PxRect
 import java.io.File
 import kotlin.math.abs
@@ -35,6 +36,9 @@ internal class ResumeCover(
     private var bitmap: Bitmap? = null
     private var game: View? = null   // the game view once it exists: the cover takes its bounds; before, the container's
     private var second: ImageView? = null   // the cover in the second display's window while its spot is there
+
+    /** On a display now, not waiting for its spot. */
+    val visible: Boolean get() = bitmap != null && (image.isVisible || second != null)
 
     /** Shows [bmp] over [container] (no game view yet: the cover fills it). */
     fun show(bmp: Bitmap) {

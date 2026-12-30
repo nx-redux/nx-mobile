@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.kids.KidsMode
 import com.nxredux.mobile.library.path
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.settings.AppIconStyle
 import com.nxredux.mobile.settings.ConsoleArt
 import com.nxredux.mobile.settings.GameListArt
@@ -51,6 +52,7 @@ import com.nxredux.mobile.ui.games.abstractArtFetcher
 import com.nxredux.mobile.ui.games.abstractArtKeyer
 import com.nxredux.mobile.ui.games.fileRefMapper
 import com.nxredux.mobile.ui.games.homeShownGame
+import com.nxredux.mobile.ui.games.nextSavedChange
 import com.nxredux.mobile.ui.keyboard.LocalPromptKeyboard
 import com.nxredux.mobile.ui.keyboard.NxKeyboardBar
 import com.nxredux.mobile.ui.keyboard.PromptKeyboard
@@ -115,6 +117,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import androidx.compose.runtime.withFrameNanos
 import coil3.request.addLastModifiedToFileCacheKey
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -129,6 +132,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -183,7 +187,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -304,7 +311,11 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                         Box(m) {
                         Column(Modifier.fillMaxSize()) {
                         if (kidsMode == KidsMode.Parent) KidsParentBar(state::kidsEndParent)
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {
+                            val at = it.positionInWindow()
+                            val window = it.findRootCoordinates().size
+                            state.onContentArea(PxRect(at.x, at.y, it.size.width.toFloat(), it.size.height.toFloat()), window.width, window.height)
+                        }) {
                             // The window decides whether Settings splits; AppState needs it for RIGHT on a category.
                             val split = settingsSplit(splitWindow())
                             LaunchedEffect(split) { state.onSettingsSplit(split) }
@@ -338,7 +349,9 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                                 // The page sliding out takes no taps: they would act on the page sliding in.
                                 if (!live) Box(Modifier.fillMaxSize().inert())
                             }
-                            ScreenEdges()
+                            // A grown card is the game's whole picture, which the game shows with no frame over it.
+                            val framed = animateFloatAsState(if ((screen as? Screen.Switcher)?.grown == true) 0f else 1f, NxMotion.fade(), label = "frame")
+                            ScreenEdges(Modifier.graphicsLayer { alpha = framed.value })
                             // The Netplay side panel over the game list it was opened on; kept mounted so SlidePanel animates out.
                             NetplayOverlay(state, netplayPage?.value)
                             // Kept for its fade once the load is over ([NxOverlayExit]), the last message with it. The wait for a
@@ -498,15 +511,15 @@ internal fun NetplayOverlay(state: AppState, page: NetplayPage?) =
  * ([nextWhenChange]), so an idle menu does not keep "Today" a day on. It checks each minute (a coroutine wake, no
  * recomposition) rather than sleeping the whole span, since a suspended device's delay would lag the wall clock. Only
  * while the menu is started: a stopped one (under a game) does not wake; started again, a label that turned meanwhile
- * turns at once.
+ * turns at once. [saves]: the save times a Game Switcher's cards word ("Saved 11 min ago"), whose labels turn it too.
  */
 @Composable
-internal fun rememberNow(gameInfo: Map<String, GameInfo>): Long {
+internal fun rememberNow(gameInfo: Map<String, GameInfo>, saves: List<Long> = emptyList()): Long {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val now by produceState(nowMs(), gameInfo, lifecycle) {
+    val now by produceState(nowMs(), gameInfo, saves, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val next = nextWhenChange(value, gameInfo.values.mapNotNull { it.lastPlayedAt }) ?: break
+                val next = listOfNotNull(nextWhenChange(value, gameInfo.values.mapNotNull { it.lastPlayedAt }), nextSavedChange(value, saves)).minOrNull() ?: break
                 while (nowMs() < next) delay((next - nowMs()).coerceIn(1L, 60_000L))
                 value = nowMs()
             }
@@ -526,10 +539,15 @@ internal fun <T> liveOrLast(live: State<Boolean>, source: State<T>): State<T> {
 
 /**
  * NextUI's page slides (nextui.c, GFX_animateSlidePages): 250 ms, ease-out cubic, both pages moving together. A folder
- * pushes left on A and right on B; the game switcher pushes up on open and down on exit. Setup's end is its own: a fade
- * out, then Home's fade in ([NavMotion.SETUP_DONE]).
+ * pushes left on A and right on B. The Game Switcher moves the same way NextUI's does, up on open and down on exit, but
+ * only part of the way ([SWITCHER_LIFT]), one page fading into the other: a whole screen's height in that time jolts.
+ * Setup's end is its own: a fade out, then Home's fade in ([NavMotion.SETUP_DONE]).
  */
 private const val NX_PAGE_SLIDE_MS = 250
+/** How far the page and the Game Switcher move as one gives way to the other: a share of the height, one over this. */
+private const val SWITCHER_LIFT = 4
+/** The page coming in for the Game Switcher's move starts its fade this long after the one leaving, so the two are never both plain to see. */
+private const val SWITCHER_FADE_LAG_MS = 50
 private val NOTICE_RISE = 8.dp
 /** How far Home rises into place as it fades in, once setup's last page has faded away. */
 private val SETUP_DONE_RISE = 8.dp
@@ -539,13 +557,19 @@ private fun pageTransition(motion: NavMotion): ContentTransform {
     return when (motion) {
         NavMotion.FORWARD -> slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
         NavMotion.BACK -> slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
-        NavMotion.SWITCHER_OPEN -> slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
-        NavMotion.SWITCHER_CLOSE -> slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
+        NavMotion.SWITCHER_OPEN -> switcherTransition(up = true)
+        NavMotion.SWITCHER_CLOSE -> switcherTransition(up = false)
         // Home's own fade in comes after it, once the pad is there ([App]).
         NavMotion.SETUP_DONE -> EnterTransition.None togetherWith fadeOut(NxMotion.fade())
         // A Minimal morph: the pages swap at once, the new one drawing the name's flight ([MinimalFlight]).
         NavMotion.NONE, NavMotion.MINIMAL_FORWARD, NavMotion.MINIMAL_BACK -> EnterTransition.None togetherWith ExitTransition.None
     }
+}
+
+private fun switcherTransition(up: Boolean): ContentTransform {
+    val from = if (up) 1 else -1
+    return slideInVertically(NxMotion.follow()) { from * it / SWITCHER_LIFT } + fadeIn(tween(NxMotion.FADE, SWITCHER_FADE_LAG_MS, LinearEasing)) togetherWith
+        slideOutVertically(NxMotion.follow()) { -from * it / SWITCHER_LIFT } + fadeOut(NxMotion.fade())
 }
 
 /** A List's game picture (a game list's, List Home's) under a black of this alpha ([ListArtBackground]), so the names read. */
@@ -791,7 +815,8 @@ internal fun PageContent(
     info: State<Map<String, GameInfo>>, live: State<Boolean>, ambientBackdrop: Boolean = false,
 ) {
     val allInfo by info
-    val now = rememberNow(allInfo)
+    val saves = (page as? Screen.Switcher)?.entries.orEmpty().mapNotNull { it.resume.savedAt }
+    val now = rememberNow(allInfo, saves)
     // A game's own Game Settings is a modal over the game list it came from: that list is the page drawn here, as it was
     // (the same composition group, so its list state survives the modal), on the selection it had; the modal goes on top.
     val under = if (gameSettingsModal(page)) state.gameSettingsUnder() else null
@@ -952,14 +977,8 @@ internal fun PageContent(
                     val onColumns: (Int) -> Unit = remember(s) { { columns -> if (state.screen.value === s) state.onWidgetPickerColumns(columns) } }
                     WithIndex(selection) { WidgetPickerScreen(s, it, state.widgetHost, state::widgetFirstSize, state::select, { state.openSelected() }, onColumns, state::onButton) }
                 }
-                // Its info follows its own Info group, read where it is drawn; the List's header takes a console list's
-                // line. List: a row tap selects, a second tap resumes.
-                is Screen.Switcher -> GameSwitcherScreen(
-                    s, state::onButton,
-                    info = { shownInfo(gameInfoFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, full = true, GameMeta(storedMeta.value, shown = true)), toggles.switcher) },
-                    headerInfo = { gameListHeaderFor(gameInfo, now, s.entries.getOrNull(s.index)?.game, GameMeta(storedMeta.value, shown = true), toggles.switcher) },
-                    onSelect = state::selectSwitcherRow, onOpen = { state.selectSwitcherRow(it); state.openSelected() },
-                    backdropArt = state.artLayout.collectAsState().value.backdrop, dual = state.dualMenu.collectAsState().value,
+                is Screen.Switcher -> GameSwitcherCarousel(
+                    s, state::onButton, onSelect = state::onSwitcherSelect, busy = state::launchInFlight, onGrown = state::onSwitcherGrown, now = now, backdropArt = state.artLayout.collectAsState().value.backdrop,
                 )
                 // The other screens take the index as a value: [WithIndex] reads it, so only the screen recomposes.
                 // Settings: two panes on a wide landscape window (the root on the left, its pages on the right), else one page.

@@ -12,29 +12,34 @@ fun endGameAction(context: Context): String = context.packageName + ".END_GAME"
 /** Extra on the END_GAME broadcast: Kids Mode locks the game; it quits without its auto state (battery save still written). */
 const val EXTRA_KIDS_LOCK = "kids_lock"
 
-/** What an END_GAME broadcast carries; plain data so it is testable without an Intent. */
-data class EndGameSpec(val action: String, val packageName: String, val kidsLock: Boolean)
+/** Extra on the END_GAME broadcast: the player left the game for another in the Game Switcher, so it resumes from here, as after Save & Quit. */
+const val EXTRA_MOVE_RESUME = "move_resume"
 
-fun endGameSpec(packageName: String, kidsLock: Boolean) = EndGameSpec("$packageName.END_GAME", packageName, kidsLock)
+/** What an END_GAME broadcast carries; plain data so it is testable without an Intent. */
+data class EndGameSpec(val action: String, val packageName: String, val kidsLock: Boolean, val moveResume: Boolean)
+
+fun endGameSpec(packageName: String, kidsLock: Boolean, moveResume: Boolean = false) =
+    EndGameSpec("$packageName.END_GAME", packageName, kidsLock, moveResume)
+
+private fun endGameIntent(spec: EndGameSpec): Intent =
+    Intent(spec.action).setPackage(spec.packageName).putExtra(EXTRA_KIDS_LOCK, spec.kidsLock).putExtra(EXTRA_MOVE_RESUME, spec.moveResume)
 
 /** The Kids Mode lock's end request: the game process quits, writes its battery save, and skips the auto state. */
-fun kidsLockIntent(context: Context): Intent {
-    val spec = endGameSpec(context.packageName, kidsLock = true)
-    return Intent(spec.action).setPackage(spec.packageName).putExtra(EXTRA_KIDS_LOCK, spec.kidsLock)
-}
+fun kidsLockIntent(context: Context): Intent = endGameIntent(endGameSpec(context.packageName, kidsLock = true))
 
 /**
  * The menu's side of the game process, before every launch: at most one game runs, and a new one never starts beside
  * (or inside) the old one's process. The game still paused in the background is brought back when it is the very one
  * picked ([canBringBack]); any other is asked to quit ([sendEnd]: it writes its auto state and saves, then its process
- * ends). A slow quit (a PS2 or GameCube memory card on a weak device) is never cut short while it shows life: the ending
- * game beats its [heartbeat] ([GameHeartbeat]), and it is killed only once that has not moved for [STALL_MS], or after
- * [CAP_MS] in all. Gone means Android has also handled its death ([gameProcessListed]), so the next launch never lands in
- * the dying process. Blocking: never on the main thread.
+ * ends), its resume point moving to where the player left it when another game was picked in the Game Switcher. A slow quit
+ * (a PS2 or GameCube memory card on a weak device) is never cut short while it shows life: the ending game beats its
+ * [heartbeat] ([GameHeartbeat]), and it is killed only once that has not moved for [STALL_MS], or after [CAP_MS] in all.
+ * Gone means Android has also handled its death ([gameProcessListed]), so the next launch never lands in the dying
+ * process. Blocking: never on the main thread.
  */
 class GameProcessControl(
     private val store: LiveGameStore,
-    private val sendEnd: () -> Unit,
+    private val sendEnd: (moveResume: Boolean) -> Unit,
     private val killPid: (Int) -> Unit,
     private val bringToFront: () -> Boolean,
     private val sleep: (Long) -> Unit,
@@ -47,7 +52,8 @@ class GameProcessControl(
         val live = store.current() ?: return Decision.START
         if (live.canBringBack(session) && bringToFront()) return Decision.BROUGHT_BACK
         NxLog.i(TAG_LOG, "ending the game process ${live.pid} before the next launch")
-        sendEnd()
+        val another = live.gamePath == null || live.gamePath != session.gamePath
+        sendEnd(session.fromSwitcher && another)
         if (!awaitEnd(live.pid)) {
             killPid(live.pid)
             awaitGone(live.pid, KILL_WAIT_MS)   // a kill is asynchronous: its memory should be back before the next core loads
@@ -102,12 +108,15 @@ class GameProcessControl(
 
         fun of(context: Context): GameProcessControl {
             val app = context.applicationContext
+            val store = LiveGameStore.of(app)
             return GameProcessControl(
-                LiveGameStore.of(app),
+                store,
                 // Foreground: a background broadcast can wait in the queue for many seconds, all of it counted as a stall.
-                sendEnd = { app.sendBroadcast(Intent(endGameAction(app)).setPackage(app.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) },
+                sendEnd = { moveResume ->
+                    app.sendBroadcast(endGameIntent(endGameSpec(app.packageName, kidsLock = false, moveResume)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+                },
                 killPid = { android.os.Process.killProcess(it) },
-                bringToFront = { bringGameToFront(app) },
+                bringToFront = { store.current()?.let { bringGameToFront(app, it.launchId) } == true },
                 sleep = { Thread.sleep(it) },
                 heartbeat = GameHeartbeat.reader(app),
                 gameProcessListed = { gameProcessListed(app) },
@@ -121,20 +130,41 @@ class GameProcessControl(
         }
 
         /**
-         * The game's own task (launcher mode) to the front, its process and screen as they were. False when there is
-         * none: outside launcher mode the game shares the menu's task, which the menu itself is on top of now.
+         * The living game's task to the front, its process and screen as they were ([gameTaskReturn]). False when there is
+         * none, as when the game shares the menu's task and the menu itself is on top of it now. The game's own task
+         * (launcher mode) by a start with NO_ANIMATION, the one switch Android honours on a task change
+         * (AppTask.moveToFront slides). [launchId] is the living screen's, which then ignores it ([GameActivity.onNewIntent]).
          */
-        private fun bringGameToFront(context: Context): Boolean {
-            val game = GameActivity::class.java.name
+        private fun bringGameToFront(context: Context, launchId: Long): Boolean {
             val tasks = runCatching { context.getSystemService(ActivityManager::class.java).appTasks }.getOrNull() ?: return false
-            val task = tasks.firstOrNull { t ->
-                runCatching {
-                    val info = t.taskInfo ?: return@runCatching false
-                    val base = info.baseActivity?.className ?: info.baseIntent.component?.className
-                    base == game || info.topActivity?.className == game
-                }.getOrDefault(false)
-            } ?: return false
+            val (task, how) = tasks.map { it to returnOf(it) }.firstOrNull { it.second != GameTaskReturn.NONE } ?: return false
+            if (how == GameTaskReturn.START) {
+                // No action, data or package: with any, Android would not take it for the root intent ([LibretroRunner]'s).
+                val back = Intent(context, GameActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    .putExtra(GameActivity.EXTRA_LAUNCH_ID, launchId)
+                if (runCatching { context.startActivity(back) }.onFailure { NxLog.w(TAG_LOG, "could not start the game's task again", it) }.isSuccess) return true
+            }
             return runCatching { task.moveToFront() }.onFailure { NxLog.w(TAG_LOG, "could not bring the game back", it) }.isSuccess
         }
+
+        private fun returnOf(task: ActivityManager.AppTask): GameTaskReturn = runCatching {
+            val info = task.taskInfo ?: return@runCatching GameTaskReturn.NONE
+            gameTaskReturn(info.baseActivity?.className ?: info.baseIntent.component?.className, info.topActivity?.className, GameActivity::class.java.name)
+        }.getOrDefault(GameTaskReturn.NONE)
     }
+}
+
+/** How a task comes back to the front with the living game in it; [NONE]: the game is not in it. */
+internal enum class GameTaskReturn { START, MOVE_TO_FRONT, NONE }
+
+/**
+ * For a task with [base] at its root and [top] on top, [game] being the game screen's class. Only the game's own task can
+ * be started again: Android finds a task by its root, so for a game on top of the menu's task (launcher mode turned on
+ * after it started) a start would open a second game screen.
+ */
+internal fun gameTaskReturn(base: String?, top: String?, game: String): GameTaskReturn = when (game) {
+    base -> GameTaskReturn.START
+    top -> GameTaskReturn.MOVE_TO_FRONT
+    else -> GameTaskReturn.NONE
 }

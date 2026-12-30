@@ -40,7 +40,9 @@ internal interface ShortcutsMicHost : GameScreenHost {
     val settings: AndroidAppSettings
     val speed: SpeedController
     val menuOpen: Boolean
-    val focusPaused: Boolean
+    /** The game is held for the Game Switcher, its picture on a card. */
+    val switcherHolds: Boolean
+    fun corePaused(): Boolean
     val canRewind: Boolean
     val saveStates: SaveStates?
     var lastSlotCache: Int?
@@ -48,6 +50,7 @@ internal interface ShortcutsMicHost : GameScreenHost {
     fun quitGame(chosen: Boolean, autoState: Boolean)
     fun saveToSlot(slot: Int)
     fun loadFromSlot(slot: Int)
+    fun openSwitcher()
     /** Shows [text] over the picture for [ms]. */
     fun showNotice(text: String, ms: Long)
     /** Presses the game's Hold Turbo Button as turbo while [down]; the release lets go of what the press pressed. */
@@ -160,7 +163,9 @@ internal class ShortcutsMicController(
         pushMicSource(foreground = true)
     }
 
+    /** A bound button's or a touch shortcut's press or release: held for the Game Switcher, the game takes no press, as under its menu. */
     fun onShortcut(action: ShortcutAction, down: Boolean) {
+        if (down && host.switcherHolds) return   // a release always goes through: a held action must not stick
         // Hidden, nothing on the pad would show the mic is on: the binding says where to show it instead.
         if (action == ShortcutAction.TOGGLE_MIC) {
             if (down && mic != null) { if (buttonShown()) toggleMic() else host.toast("Show the mic button in Game Settings → Audio or from the Mic tile first") }
@@ -180,6 +185,7 @@ internal class ShortcutsMicController(
             SpeedEffect.SaveAndQuit -> host.quitGame(chosen = true, autoState = true)   // the menu's Save & Quit
             SpeedEffect.SaveState -> quickState(save = true)
             SpeedEffect.LoadState -> quickState(save = false)
+            SpeedEffect.GameSwitcher -> host.openSwitcher()
             null -> Unit
         }
     }
@@ -375,7 +381,7 @@ internal class ShortcutsMicController(
      */
     fun pushMicSource(foreground: Boolean = host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
         val m = mic ?: return
-        val run = !host.menuOpen && !host.focusPaused && !host.quitting && foreground
+        val run = !host.corePaused() && !host.quitting && foreground
         host.retroView?.microphoneSource = (if (run) m.source else MicSource.SILENCE).native
     }
 

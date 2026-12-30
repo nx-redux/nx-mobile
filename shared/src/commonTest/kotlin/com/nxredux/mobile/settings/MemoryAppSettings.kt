@@ -28,7 +28,6 @@ open class MemoryAppSettings(
     override var allFilesAsked = false
     override var onboardingStep: String? = null
     override var onboardingHandheld: Boolean? = null
-    override var switcherLayout = SwitcherLayout.DEFAULT
 }
 
 /**

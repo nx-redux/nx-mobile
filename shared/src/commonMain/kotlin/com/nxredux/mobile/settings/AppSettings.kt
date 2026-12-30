@@ -165,7 +165,7 @@ enum class GameListArt(val label: String) {
 }
 
 /**
- * A box kind: BOX3D (the default), BOX2D or WHEEL. It is what the game panel's header, the Game Switcher's Full screen
+ * A box kind: BOX3D (the default), BOX2D or WHEEL. It is what the game panel's header, the Game Switcher's
  * box and the top screen show first ([AppSettings.boxKind]).
  */
 enum class BackdropArt(val label: String) {
@@ -223,24 +223,6 @@ enum class GridArt(val label: String) {
 
         /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
         fun fromStored(name: String?): GridArt = entries.firstOrNull { it.name == name } ?: DEFAULT
-    }
-}
-
-/**
- * Layouts → Game Switcher layout: FULL (the default), one game's resume frame at a time; LIST, the
- * recent games as a game list's List, the selected one's resume frame behind it.
- */
-enum class SwitcherLayout(val label: String) {
-    FULL("Full screen"), LIST("List");
-
-    /** The value [by] places on, wrapping (LEFT -1, RIGHT and A +1). */
-    fun step(by: Int): SwitcherLayout = entries.stepFrom(this, by)
-
-    companion object {
-        val DEFAULT = FULL
-
-        /** The value stored as [name]; missing or unknown reads as [DEFAULT]. */
-        fun fromStored(name: String?): SwitcherLayout = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
 
@@ -430,12 +412,8 @@ interface AppSettings {
      * type, so a Carousel player's choice for the panel header and the Game Switcher survives.
      */
     val backdropArt: BackdropArt
-    /** The box kind the game panel's header, the Game Switcher's Full screen box and the top screen show: Art type's when it is a box kind, else [backdropArt]. */
+    /** The box kind the game panel's header, the Game Switcher's box and the top screen show: Art type's when it is a box kind, else [backdropArt]. */
     val boxKind: BackdropArt get() = carouselArt.boxKind ?: backdropArt
-    /** Layouts → Game Switcher layout ([SwitcherLayout.DEFAULT] Full screen). */
-    var switcherLayout: SwitcherLayout
-        get() = SwitcherLayout.DEFAULT
-        set(value) {}
     /**
      * Layouts → Button hints: the main menu's and game lists' hints (default on); hidden only where buttons exist,
      * their room kept.

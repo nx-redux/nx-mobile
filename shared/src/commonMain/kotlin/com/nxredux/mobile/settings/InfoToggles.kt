@@ -9,7 +9,6 @@ enum class InfoElement(val label: String) {
 enum class InfoPage(val elements: List<InfoElement>) {
     HOME(listOf(InfoElement.DETAILS, InfoElement.DESCRIPTION, InfoElement.ACHIEVEMENTS, InfoElement.PLAY_TIME)),
     GAMES(listOf(InfoElement.DETAILS, InfoElement.DESCRIPTION, InfoElement.ACHIEVEMENTS, InfoElement.PLAY_TIME)),
-    SWITCHER(listOf(InfoElement.DETAILS, InfoElement.ACHIEVEMENTS, InfoElement.PLAY_TIME)),
 }
 
 data class InfoKey(val page: InfoPage, val element: InfoElement) {

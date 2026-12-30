@@ -207,6 +207,7 @@ class SaveImporter(
             val slot = placed[p.slotKey] ?: continue   // its state was skipped, already here or not in the import
             val target = File(root, p.path.substringBeforeLast('/') + "/" + p.rom + ".$slot.bmp")
             val ok = runCatching { target.parentFile!!.mkdirs(); place(p.file, target, p.mtime, p.size) }.isSuccess
+            if (ok) File(target.path + NxPaths.PLACE_SUFFIX).delete()   // it was the picture's before
             if (!ok) { skipped += SkippedFile(p.path.substringAfterLast('/'), SkipReason.UNREADABLE); continue }
             s = s.copy(markers = s.markers + 1)
             onFile(p.path)

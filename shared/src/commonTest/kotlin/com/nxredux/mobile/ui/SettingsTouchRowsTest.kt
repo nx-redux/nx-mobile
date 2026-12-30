@@ -149,7 +149,7 @@ class SettingsTouchRowsTest {
     // Layouts' group rows say nothing on the row (no line, no info icon, no X Info); each group's page says it under its title.
     @Test fun layoutsGroupRowsHaveNoDescription() {
         val groups = SettingsSection.entries.filter { it.layoutGroup }
-        assertEquals(9, groups.size)
+        assertEquals(8, groups.size)
         for (g in groups) {
             val row = settingsTouchRow(SettingsRow(g.opener!!, g.label, "List"), null, SettingsSection.MAIN_MENU)
             assertEquals("", row.info, "$g"); assertEquals("", row.detail, "$g")
@@ -191,9 +191,6 @@ class SettingsTouchRowsTest {
         assertEquals(styles, row.fittedTo { false }.choices)
         val accent = NxSettingRow("Pad vibration", choices = listOf("Off", "Low", "High"), index = 0)
         assertEquals(accent, accent.fittedTo { false })                                       // a row not forced: as it is
-        // The Game Switcher's layout likewise: Full screen and List as segments, not a picker, though "Full screen" is long.
-        val switcher = settingsTouchRow(SettingsRow(SettingsKind.SWITCHER_LAYOUT, "Layout", "List"), SettingChoices(listOf("Full screen", "List"), 1))
-        assertEquals(NxSettingControl.SEGMENTED, switcher.control)
     }
 
     @Test fun aKeptRowShowsItsShortLine() {

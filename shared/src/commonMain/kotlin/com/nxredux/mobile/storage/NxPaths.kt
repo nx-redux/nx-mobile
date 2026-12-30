@@ -84,6 +84,8 @@ class NxPaths(
         require(slot in 0 until SLOT_COUNT || slot == AUTO_SLOT) { "slot $slot" }
         return "$statesDir/$romFileName.$slot.bmp"
     }
+    /** Beside [thumb]: where that picture sat in the game's window ([com.nxredux.mobile.runner.PicturePlace]). This device's own. */
+    fun thumbPlace(slot: Int): String = thumb(slot) + PLACE_SUFFIX
     val lastSlot = "$statesDir/$romFileName.txt"
 
     /** This phone's own (never synced), named as [statesDir]: each console keeps its Console Settings on Genesis Plus GX. */
@@ -94,6 +96,7 @@ class NxPaths(
     companion object {
         const val SLOT_COUNT = 8
         const val AUTO_SLOT = 9
+        const val PLACE_SUFFIX = ".place"
         const val PLATFORM = "android"
         const val RECENTS = ".userdata/$PLATFORM/recent.txt"
         const val GAME_TIME_DB = ".userdata/shared/game_time.db"

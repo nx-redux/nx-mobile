@@ -9,10 +9,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SyncAreasTest {
-    @Test fun the_rule_list_is_the_handhelds_plus_temp_files() {
+    @Test fun the_rule_list_is_the_handhelds_plus_this_apps_own_files() {
         assertEquals(
             listOf(
-                "- ._*", "- .DS_Store", "- *.tmp", "- *.part", "- /music-player/", "- /media-player/", "- /PORTS-portmaster/", "- /*-*/config/",
+                "- ._*", "- .DS_Store", "- *.tmp", "- *.part", "- *.place", "- /music-player/", "- /media-player/", "- /PORTS-portmaster/", "- /*-*/config/",
                 "- /DC-flycast/*/", "- /DC-flycast/nx-seeded.txt", "- /N64-mupen64plus/", "- /.*", "+ /*-*/", "+ /*-*/**", "- *",
             ),
             SyncAreas.SHARED_RULES,
@@ -39,6 +39,7 @@ class SyncAreasTest {
             "NDS-advanced-drastic/config/tg5040/drastic.cfg", "DC-flycast/data/vmu.bin", "DC-flycast/nx-seeded.txt",
             "N64-mupen64plus/x", "music-player/list.m3u", "media-player/x", "PORTS-portmaster/.bashrc",
             "GB-gambatte/._Tetris.gb.st0", "GB-gambatte/.DS_Store", "GB-gambatte/Tetris.gb.st0.1a2b3c4d.tmp", "GB-gambatte/Tetris.gb.txt.part",
+            "GB-gambatte/Tetris.gb.9.bmp.place",
             "minuisettings.txt", "game_logs.sqlite", "noshyphen/x",
         )
         inside.forEach { assertTrue(SyncAreas.inShared(it), it) }

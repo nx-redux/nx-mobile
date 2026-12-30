@@ -50,11 +50,13 @@ import com.nxredux.mobile.library.withFirstSeen
 import com.nxredux.mobile.library.withPlaylists
 import com.nxredux.mobile.netplay.NetplaySession
 import com.nxredux.mobile.options.EmulatorPage
+import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.options.TurboValues
 import com.nxredux.mobile.runner.Console
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.DsMenu
 import com.nxredux.mobile.runner.N3dsDownloadPlay
+import com.nxredux.mobile.runner.SwitcherRequest
 import com.nxredux.mobile.runner.withConsole
 import com.nxredux.mobile.runner.withEntry
 import com.nxredux.mobile.scraper.ArtSlot
@@ -678,12 +680,12 @@ class AppState(
     private var lastRa: Map<String, RaProgress> = emptyMap()      // likewise RetroAchievements progress
     /** The Game Switcher: its cards, its return after a game resumed from it, and Y Remove. */
     private val switcher: SwitcherController = SwitcherController(
-        scope, _screen, _selection, deps.settings, deps.userData, deps.switcherReturns,
+        scope, _screen, _selection, deps.settings, deps.userData, deps.switcherReturns, deps.switcherHandOver,
         host = object : SwitcherHost {
             override fun kidsLocked(): Boolean = kidsUi.kidsLocked
             override fun navStep(motion: NavMotion) = this@AppState.navStep(motion)
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
-            override fun launch(entry: Listed, resumeSlot: Int?, fromSwitcher: Boolean, fresh: Boolean): Job? = launches.launch(entry, resumeSlot, fromSwitcher = fromSwitcher, fresh = fresh, continuing = !fresh)
+            override fun launch(entry: Listed, fresh: Boolean): Job? = launches.launchFromSwitcher(entry, fresh)
             override fun launching(): Boolean = launches.inFlight
             override fun menuWithItsRow(): Pair<Screen, ListSelection> =
                 menuScreen().let { m -> m to menuRowOf(m) }
@@ -694,6 +696,7 @@ class AppState(
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
             override val recentsLock: Mutex get() = this@AppState.recentsLock
         },
+        compute = deps.compute,
     )
     /** Game launches, resume and a Minimal page's open. */
     private val launches: LaunchController = LaunchController(
@@ -937,6 +940,7 @@ class AppState(
      * left to a debounce a kill would lose.
      */
     fun onBackground() {
+        switcher.onBackground()
         kidsUi.kidsCloseUnlock()   // the unlock PIN or sheet never waits behind another app for the kid to come back to
         if ((_screen.value as? Screen.Settings)?.section in BIND_PAGES) { controlBindings.closeShortcuts(); settingsUi.refreshSettings() }
         scope.launch { libraryIndex.flushArt() }
@@ -1476,6 +1480,15 @@ class AppState(
 
     /** The game the cover was for has come and gone (or another screen took over): the menu shows again. */
     fun endLaunchCover() { _launchCover.value = null }
+
+    /** A running game asks for the switcher: its own launch cover, still up under it, would hide the switcher. */
+    private fun openSwitcherFromGame(request: SwitcherRequest) {
+        if (_launchCover.value?.launched == true) endLaunchCover()
+        switcher.openFromGame(request)
+    }
+
+    /** Where the pages are drawn, in window px: a game leaving for the switcher shrinks to the card of this area. */
+    fun onContentArea(area: PxRect, windowW: Int, windowH: Int) { deps.switcherHandOver?.menuArea(area, windowW, windowH) }
 
     /** The cover's game is back: the cover stays, black alone, until the menu takes it down. The cover as it is now. */
     fun launchCoverReturned(): LaunchCover? {
@@ -2878,8 +2891,16 @@ class AppState(
 
     fun openSwitcher() = switcher.openSwitcher()
 
-    /** A tap on the switcher List's row [index]. */
-    fun selectSwitcherRow(index: Int) = switcher.selectSwitcherRow(index)
+    fun onSwitcherSelect(index: Int) = switcher.selectCard(index)
+
+    /** The switcher's card has grown to its game's place ([Screen.Switcher.grown]): its launch goes on. */
+    fun onSwitcherGrown() = switcher.onSwitcherGrown()
+
+    /** A launch is on its way: the Game Switcher's row holds still under a swipe ([LaunchController.inFlight]). */
+    fun launchInFlight(): Boolean = launches.inFlight
+
+    /** A launched game's screen went without covering the menu: no [onForeground] tells of its end. */
+    fun onGameNotShown() = switcher.onGameNotShown()
 
     /** The Apps tab, on the tool last opened there. */
     fun openTools() {
@@ -2892,24 +2913,34 @@ class AppState(
 
     /**
      * Home pressed while this app is the launcher: the main menu on its first tab (Home). First setup and a rescan stay
-     * put. The switcher closes as B closes it (a Y Remove applies); a page under Library leaves as B would, reloading a
-     * stale library ([libraryStale], which also covers Default emulators' changed default) before landing.
+     * put. The switcher closes as B with no game to go back to closes it (a Y Remove applies), then the page it was over
+     * goes by these rules too; a page under Library leaves as B would, reloading a stale library ([libraryStale], which
+     * also covers Default emulators' changed default) before landing.
      */
     fun goHome() {
-        // Onboarding (and its embedded Device Sync) stays put, as first setup does.
-        if (_screen.value is Screen.Onboarding || (_screen.value == Screen.DeviceSync && onboardingUi.onboardingSync)) return
-        when (_screen.value) { Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker -> return; else -> Unit }
+        val under = switcher.pageUnder
+        if (homeStaysPut(under ?: _screen.value)) {
+            if (under != null) { switcher.cancelLoad(); switcher.dropSwitcherReturn(); switcher.closeSwitcher() }
+            return
+        }
         switcher.cancelLoad()
         loader.cancel()
         if (loader.active) return   // a non-cancellable load (the library rescan) runs on and lands by itself
         val first = menuTabs.firstOrNull { it.category != MenuCategory.WIDGETS }?.category ?: return   // never the Widgets page
         switcher.dropSwitcherReturn()   // Home over a game resumed from the switcher: Home, not the switcher, when it ends
+        if (_screen.value is Screen.Switcher) switcher.closeSwitcher()
         val s = _screen.value
-        if (s is Screen.Switcher) switcher.closeSwitcher()
         pushedTab = null   // Home lands on the menu's own first tab (shown just below: the screen follows)
         if (underLibrary(s) && libraryStale()) { load { showSystemsNow(first) }; return }
         rememberMenuSelection()
         showSystemsNow(first)
+    }
+
+    /** Home does not leave [s]: a load under way, first setup's steps, onboarding (and its embedded Device Sync), a file picker. */
+    private fun homeStaysPut(s: Screen): Boolean = when (s) {
+        Screen.Loading, is Screen.PermissionsStep, is Screen.PickFolder, Screen.AddFirstExtra, is Screen.AndroidGamesStep, is Screen.FilePicker, is Screen.Onboarding -> true
+        Screen.DeviceSync -> onboardingUi.onboardingSync
+        else -> false
     }
 
     /** Library, Emulators, their sub-pages and Emulator Settings (not a game's Game Settings modal): leaving them may reload. */
@@ -3192,7 +3223,7 @@ class AppState(
                     SettingsKind.EXTRA -> settingsUi.refreshSettings(confirm = row.extra)
                     SettingsKind.RESCAN -> rescanFromSettings(byUser = true)
                     SettingsKind.LAYOUT_HOME, SettingsKind.LAYOUT_GAMES_TAB, SettingsKind.LAYOUT_CONSOLES, SettingsKind.LAYOUT_COLLECTIONS, SettingsKind.LAYOUT_TOOLS,
-                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS, SettingsKind.LAYOUT_SWITCHER ->
+                    SettingsKind.LAYOUT_WIDGETS, SettingsKind.LAYOUT_TOP_ROW, SettingsKind.LAYOUT_BUTTON_HINTS ->
                         SettingsSection.entries.firstOrNull { it.opener == row.kind }?.let { settingsUi.openSubPage(s, it) }
                     SettingsKind.DEFAULTS -> settingsUi.openSubPage(s, SettingsSection.DEFAULT_EMULATORS)
                     SettingsKind.SAVES -> settingsUi.openSubPage(s, SettingsSection.SAVES)
@@ -3929,7 +3960,7 @@ class AppState(
     fun onSettingsTablet(tablet: Boolean) {
         if (settingsTablet == tablet) return
         settingsTablet = tablet
-        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_SWITCHER)   // their Info rows come or go
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB)   // their Info rows come or go
     }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
@@ -4087,7 +4118,7 @@ class AppState(
             if (settingsUi.selectedSettingShowsInfo()) showSettingInfo(_selection.value.index); return
         }
         if (artworkScreens?.onButton(_screen.value, button) == true) return
-        (_screen.value as? Screen.Switcher)?.let { switcher.onSwitcherButton(it, button, repeat); return }
+        (_screen.value as? Screen.Switcher)?.let { switcher.onSwitcherButton(it, button); return }
         // The summary: its move's confirmation takes every button first; the Move row is a switch, A flips it and LEFT / RIGHT
         // leave it alone (as on every settings page).
         (_screen.value as? Screen.FolderSummary)?.let { fs ->
@@ -4350,7 +4381,7 @@ class AppState(
                 true
             }
             is Screen.Switcher -> {
-                if (s.confirmRemove) _screen.value = s.copy(confirmRemove = false) else switcher.closeSwitcher()   // back dismisses the confirm first
+                switcher.onSwitcherButton(s, NxButton.B)   // dismisses the confirm first
                 true
             }
             is Screen.CheatDb -> { onCheatDbButton(s, NxButton.B); true }
@@ -4589,6 +4620,7 @@ class AppState(
         // Last in the class: the scope may run a collector up to its first suspension right here, during construction, so
         // every property the collectors below read is set by now.
         switcher.restoreReturn()
+        deps.switcherHandOver?.let { games -> scope.launch { games.requests.collect { it?.let(::openSwitcherFromGame) } } }
         updates.start()
         scope.launch { _error.collect { if (it != null) dropShortcut() } }   // an error under the launch cover would go unread
         // A started game was recorded: a first launch makes the Recently Played row appear, also when launched from the

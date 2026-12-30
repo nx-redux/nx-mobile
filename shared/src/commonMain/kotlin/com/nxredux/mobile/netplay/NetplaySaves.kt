@@ -90,6 +90,7 @@ object NetplaySaves {
         return buildList {
             addAll(p.stateCandidates(NxPaths.AUTO_SLOT).filter(exists))
             if (exists(p.thumb(NxPaths.AUTO_SLOT))) add(p.thumb(NxPaths.AUTO_SLOT))
+            if (exists(p.thumbPlace(NxPaths.AUTO_SLOT))) add(p.thumbPlace(NxPaths.AUTO_SLOT))
             if (ResumeInfo.slotFrom(markerText) == NxPaths.AUTO_SLOT && exists(p.lastSlot)) add(p.lastSlot)
         }
     }

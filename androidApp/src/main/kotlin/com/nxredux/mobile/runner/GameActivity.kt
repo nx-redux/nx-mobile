@@ -115,7 +115,7 @@ internal const val TAG_LOG = "NXAPP"
 
 internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     Res3dHost, ShortcutsMicHost, GameNetplayHost, WiiDolphinHost,
-    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameDialogsHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost {
+    SaveSessionHost, GameCheatsHost, GameNoticesHost, GameDialogsHost, GameAchievementsHost, SkinEditHost, GameKidsHost, N3dsCoreSyncHost, LocalWirelessHost, SwitcherExitHost {
 
     companion object {
         /** How long a quit waits for Save on quit's current value from the menu's process before using its own copy. */
@@ -151,8 +151,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         const val EXTRA_LAUNCH_ID = "launch_id"      // Long: the launcher's launch record (LaunchRecords), marked started once the game runs
         const val EXTRA_GAME_PATH = "game_path"      // the library path (GamePath): game time's identity; absent = not recorded
         const val EXTRA_ART_PATH = "art_path"        // the game's box art (GameSession.artPath): the game panel's header; absent = the console logo
+        private const val OPENING_HOLD_MS = 2_000L   // the menu stays on screen at most this long for a resume's picture ([OpeningHold])
         private const val FINISH_WHEN_HIDDEN_MS = 1_500L   // a quit still on screen this long after asking for the menu finishes anyway
         const val EXTRA_OWN_TASK = "own_task"        // Boolean: launcher mode, the game runs in its own task
+        const val EXTRA_NO_OPEN_ANIMATION = "no_open_animation"   // Boolean: opens as a cut (opensWithNoAnimation)
         const val EXTRA_FORCE_GLES = "force_gles"    // Boolean: the relaunch after Vulkan could not start (VulkanFallback)
         const val EXTRA_FORCE_SYSTEM_DRIVER = "force_system_driver"   // Boolean: the relaunch after a custom driver could not start
         /** The failure dialog's title unless a caller names another. */
@@ -200,11 +202,12 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         /**
          * [EndGameReceiver]: the menu starts another game, so this process's game quits as a handoff does (battery save,
          * auto state, then finish; its teardown ends the process). True while a screen is alive here (one already
-         * closing included); false: none, nothing will end the process. Main thread.
+         * closing included); false: none, nothing will end the process. [moveResume]: its next resume is from here, also
+         * after a manual save. Main thread.
          */
-        internal fun endForHandoff(): Boolean {
+        internal fun endForHandoff(moveResume: Boolean): Boolean {
             if (screens == 0) return false
-            latest?.get()?.takeIf { !it.isFinishing }?.onSessionHandedOff()
+            latest?.get()?.takeIf { !it.isFinishing }?.onSessionHandedOff(moveResume)
             return true
         }
 
@@ -288,6 +291,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override var focusPaused = false
         private set
     private val saves = SaveSession(this, renderer, menu, dual)
+    internal val switcher = SwitcherExit(this, saves, renderer, padLayout)
     /** The phone's motion sensors, which a Wii, 3DS or Wii U game's controller feeds from. */
     private val motion = PhoneMotion(this)
     private val wii = WiiDolphinController(this, input, saves, motion)
@@ -357,7 +361,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     override var canRewind = false
         private set
     /** The core saves states ([com.nxredux.mobile.runner.CoreDescriptor.saveStates]); set when the launch resolves the core. */
-    internal var canSaveStates = true
+    override var canSaveStates = true
         private set
     /**
      * Fast forward and rewind on the view; the shortcuts drive it ([onShortcut]), the speed rows configure it ([applyFrontend]).
@@ -446,11 +450,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         // The game fades in over the menu instead of the default slide-from-right, the menu holding still under it:
         // the bottom pad is identical and in the same position in both screens, so only the top (game) area changes
         // (LibretroRunner gives the same with the start: the :game process starts too late for this alone). Back to
-        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]).
+        // the menu the game fades to black over 150 ms (launch_return_out, see [finish]). A resume from the Game Switcher
+        // opens with neither ([opensWithNoAnimation]).
         // Only while the game shares the menu's task (launcher mode off); in launcher mode it has its own task, where
         // Android ignores these overrides, and opens with no animation at all (LibretroRunner's gameLaunchFlags).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.game_open_in, R.anim.game_open_out)
+            val still = intent.getBooleanExtra(EXTRA_NO_OPEN_ANIMATION, false)
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, if (still) 0 else R.anim.game_open_in, if (still) 0 else R.anim.game_open_out)
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, R.anim.launch_return_out)
         }
         // The game's own Recents entry (launcher mode) carries its title; sharing the menu's task, the entry stays the app's.
@@ -507,7 +513,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         screenShownInProcess = true
         // A netplay session launches cold: no saved or requested resume slot.
         saves.startFrom(SaveSession.startSlot(afterKill, savedSlot, launchSlot, settings.saveOnQuit, netplay != null))
-        val claim = sessions.claim(::onSessionHandedOff).also { sessionClaim = it }
+        val claim = sessions.claim { onSessionHandedOff(moveResume = false) }.also { sessionClaim = it }
         // From the claim to the final release: the menu reads this as "a game screen is alive" (playing, suspended, closing).
         // Not written (storage full): the game still starts, and the menu reads it as it reads a dead process's.
         runCatching {
@@ -562,12 +568,13 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
      * A newer game screen claimed the native session, or the menu starts another game ([endForHandoff]): leave through
      * the normal quit (battery save, auto state, RA stop, then finish; onDestroy's native destroy releases the session,
      * and in the game process ends it). Usually stopped here: the auto state is serialized off the GL thread as onStop
-     * does, and the thumbnail is skipped when the stopped surface cannot be copied.
+     * does, and the thumbnail is skipped when the stopped surface cannot be copied. [moveResume]: the slot file points at
+     * the auto state, as after a Quit the player picked.
      */
-    private fun onSessionHandedOff() {
+    private fun onSessionHandedOff(moveResume: Boolean) {
         if (isDestroyed) return
         NxLog.i(TAG_LOG, "another game takes over: quitting $intentTitle")
-        quitWithAutoState(chosen = false)
+        quitWithAutoState(chosen = moveResume)
     }
 
     internal val kids = GameKidsMode(this, dual)
@@ -580,8 +587,9 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /**
      * singleTop. In launcher mode launches clear the game task (CLEAR_TASK); sharing the menu's task, the menu (the
-     * only launcher) sits under this screen. So this only guards a launch that does reach this running game: it is
-     * ignored, and its launch record is dropped, not leaked.
+     * only launcher) sits under this screen. What does reach this running game is the menu bringing it back, under its
+     * own launch id ([GameProcessControl]): nothing to do. Any other launch is ignored, and its launch record is dropped,
+     * not leaked.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -602,6 +610,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun onResume() {
         super.onResume()
+        switcher.onResume()   // first: what follows asks whether the core is held
         // The core runs again only with the menu closed (closeMenu resumes it then); a quit never does. Focus held
         // elsewhere: focusResume does, once this window is the top one again.
         if (!corePaused()) {
@@ -660,7 +669,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (roomKept) wireless.recheckDownloadPlayHost()
         else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) wireless.rejoinSessionRoom()
         syncKeepScreenOn()
-        if (menuOpen || saveChoiceOpen || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (corePaused() || quitting || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         releaseCore()
     }
 
@@ -731,7 +740,29 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!saveChoiceOpen) releaseCore()
     }
 
-    override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen
+    override fun corePaused(): Boolean = menuOpen || focusPaused || saveChoiceOpen || switcher.holding
+
+    override val switcherHolds: Boolean get() = switcher.holding
+
+    override fun holdForSwitcher() {
+        input.releaseAllGameInput()
+        holdCore()
+        syncKeepScreenOn()
+        syncMotionSensors()
+    }
+
+    override fun playOnAfterSwitcher() {
+        input.releaseAllGameInput()   // pressed during the shrink, let go in the menu
+        syncKeepScreenOn()
+        syncMotionSensors()
+        if (!corePaused() && !quitting) releaseCore()
+    }
+
+    override fun showSwitcherSaving(): () -> Unit {
+        val id = notifications.push("Saving…", null, QUIT_WRITE_WAIT_MS, SystemClock.elapsedRealtime())
+        publishNotifications()
+        return { notifications.dismiss(id); publishNotifications() }
+    }
 
     // The resume's save question is up ([SaveSession]): the game stays held under it, whatever gives the focus back
     // or closes the menu meanwhile, until the chosen save is in place.
@@ -749,6 +780,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         if (!saveChoiceOpen) return
         saveChoiceOpen = false
         syncKeepScreenOn()
+        syncMotionSensors()
         if (!menuOpen && !focusPaused && !quitting) releaseCore()
     }
 
@@ -831,6 +863,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
         dual.onStop()
         super.onStop()
         finishIfWaiting()   // a quit behind the menu now ([finish])
+        switcher.onStop()
     }
 
     /** After a process kill the system recreates this activity with its original intent: what it resumes travels here. */
@@ -857,6 +890,7 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     override fun finish() {
         if (!relaunching) markClosing()
+        if (switcher.holdFinish(::finish)) return   // a quit into the Game Switcher: again once the menu is ready under it
         // Launcher mode, quit on screen (not a handoff behind the menu, not the GLES relaunch): back to NX Redux's
         // home.
         if (intent.getBooleanExtra(EXTRA_OWN_TASK, false) && !relaunching && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -869,9 +903,11 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
                 return
             }
         }
+        val cut = switcher.cutsToMenu
+        if (cut && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
         super.finish()
         // The fade to black over 150 ms back to the menu; from Android 14 onCreate sets it as the close override.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) @Suppress("DEPRECATION") overridePendingTransition(0, R.anim.launch_return_out)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) @Suppress("DEPRECATION") overridePendingTransition(0, if (cut) 0 else R.anim.launch_return_out)
     }
 
     /**
@@ -990,15 +1026,17 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     /**
      * The window opens translucent from Android 11 (Theme.NxMobile.Game, values-v30), the menu showing through until
-     * this screen's first frame is up; a frame after it, it turns opaque on black, so the menu behind can stop.
+     * this screen's first frame is up, which waits for a resume's picture ([OpeningHold]); a frame after it, it turns
+     * opaque on black, so the menu behind can stop.
      */
     private fun opaqueAfterFirstFrame() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val hold = OpeningHold(OPENING_HOLD_MS)
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
+                if (hold.holds(launchPipeline.coverDue, SystemClock.uptimeMillis())) return false
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
-                decor.postOnAnimation {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) decor.postOnAnimation {
                     decor.postOnAnimation {
                         if (isDestroyed) return@postOnAnimation
                         window.setBackgroundDrawable(android.graphics.Color.BLACK.toDrawable())
@@ -1358,8 +1396,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     }
 
     /**
-     * Quit: single-shot, then the quit's saves ([SaveSession.writeOnQuit]) and finish. [chosen]: the player picked Quit
-     * (the slot file then points at the auto state); [autoState] false keeps the resume point as is.
+     * Quit: single-shot, then the quit's saves ([SaveSession.writeOnQuit]) and finish. [chosen]: the player picked Quit,
+     * or another game in the Game Switcher (the slot file then points at the auto state); [autoState] false keeps the resume point as is.
      */
     internal fun quitWithAutoState(chosen: Boolean, autoState: Boolean = true) {
         if (quitting) return   // single-shot: a second job could serialize after the core is destroyed
@@ -1401,9 +1439,10 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
 
     internal fun refreshSlots(onLast: ((Int) -> Unit)? = null) = saves.refreshSlots(onLast)
 
-    override fun saveToSlot(slot: Int) = saves.saveToSlot(slot)
+    // Held for the Game Switcher, its resume point may be being written: no slot moves under it, as under a quit.
+    override fun saveToSlot(slot: Int) { if (!switcher.holding) saves.saveToSlot(slot) }
 
-    override fun loadFromSlot(slot: Int) = saves.loadFromSlot(slot)
+    override fun loadFromSlot(slot: Int) { if (!switcher.holding) saves.loadFromSlot(slot) }
 
     // ------------------------------------------------------------------ netplay
 
@@ -1525,6 +1564,8 @@ internal class GameActivity : ComponentActivity(), PadLayoutHost, FrontendHost,
     internal val skinEdit = SkinEditOverlay(this, padLayout, menu, saves)
 
     override fun quitGame(chosen: Boolean, autoState: Boolean) = quitWithAutoState(chosen, autoState)
+
+    override fun openSwitcher() = switcher.open()
 
     /**
      * The second-screen panel's All options: the in-game menu on its Options page (opened for it when closed). Not while

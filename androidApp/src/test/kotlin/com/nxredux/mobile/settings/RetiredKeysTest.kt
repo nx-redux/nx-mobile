@@ -21,4 +21,10 @@ class RetiredKeysTest {
         assertEquals("blue", p.getString("accent", null))
         assertEquals(1, writes)
     }
+
+    @Test fun theGameSwitchersLayoutIsDropped() {
+        val p = memoryPrefs("switcher_layout" to "LIST", owner = counting)
+        AndroidAppSettings.dropRetiredKeys(p)
+        assertFalse(p.contains("switcher_layout"))
+    }
 }

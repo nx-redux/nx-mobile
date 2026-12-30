@@ -172,9 +172,11 @@ The rules are in three layers, each adding to the one above:
     a Minimal list's names rising in, a progress bar to its new share (linear);
   - **follow, 300:** the content following the selection in every layout, Minimal's lit name, Home after setup;
   - **fade, 150, linear:** a scrim or a picture coming or going in place.
+- The Game Switcher over a main page, and back: the page lifts a quarter of the height as it fades out, the switcher
+  rises the last quarter as it fades in 50 later (follow, fade); closing is the reverse. From a game it is a cut.
 - Set apart: the page slide (250, ease-out cubic, NextUI's), a Minimal folder's morph (280), the Backdrop's crossfade
   (600), the wrong PIN's shake, the spinner, the caret, and the beat between parts that arrive one after another (an
-  empty page's, a Minimal list's names). A drag's release uses a spring.
+  empty page's, a Minimal list's names). A drag's release uses a spring, and so does the Game Switcher's row of cards.
 
 ## 1.2 Every main menu tab (and the Games tab)
 
@@ -194,11 +196,11 @@ The rules are in three layers, each adding to the one above:
   tabs. LEFT / RIGHT switch them too only where they scroll nothing (List, Minimal, a Vertical Carousel): scrolling
   never leaves the tab. A Horizontal Carousel or Backdrop row goes round past its ends on a fresh press and stops there
   on a held one, as UP / DOWN do in a list; a Grid's row, a tablet's dock and the Widgets page stop at their ends.
-- Each page's Info group (Home, Games and every game list, the Game Switcher) hides game info element by element on a
-  phone's single screen only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is
-  left out: the rest of its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for
-  what the settings show (title lines, info elements, Description), so the card and its caption centre on that; moving
-  between games never moves the card for a fact one game lacks.
+- Each page's Info group (Home, Games and every game list) hides game info element by element on a phone's single screen
+  only; on a tablet and on two screens everything shows. A hidden title part (Page title group) is left out: the rest of
+  its row closes up, and a row goes only with all of it hidden. A Carousel keeps room only for what the settings show
+  (title lines, info elements, Description), so the card and its caption centre on that; moving between games never
+  moves the card for a fact one game lacks.
 - Home on a game (Continue, a pin, a shelf game) with something to show adds the info icon at the end, on a small screen
   too, and an X Details hint: the game lists' Details panel on that game. A tool or a card selected: no icon, no hint.
 - The Layout panel opens right under the icons, wherever the top row puts them. Its option rows sit 6 under the layout
@@ -213,20 +215,32 @@ The rules are in three layers, each adding to the one above:
 - The row shows as many as fit its width, the least wanted left out first (A Open, Options, Details,
   Netplay, then Recent and Search), drawn in pad order.
 - The Games tab picks its hints by priority.
-- The Game Switcher's Full screen bottom row ([SwitcherInfoRow]): the selected game's stats on one line at the start
-  side's margin, the hints at the end, 24 at least between them ([SWITCHER_INFO_GAP]). The stats show only where the
-  whole line fits ([switcherInfoFits]); a line that does not fit is left out, never cut short and never wrapped onto
-  a second line, so the hints' row never grows for them. Button hints hidden: the row keeps its room and the stats
-  have its whole width. Touch only (no hint bar): the row is the stats' own, and there is none when they are left out.
-  The eased fade over the row (64, [NX_EASED_FADE_REACH]) is drawn only while the stats show.
+- The Game Switcher: a row of 4:3 cards, the selected one ([switcherCardSlot]) 60% of the width ([SWITCHER_CARD_WIDTH]),
+  480 at most, those beside it 90% of its size ([SWITCHER_CARD_SIDE_SCALE]) on its middle line, growing and shrinking as
+  the row slides; 8 between edges, corners 14 at either size, the tiles' hairline over each, so a dark picture keeps
+  its shape (none where the game's own picture takes over from the card or gives way to it), in the middle of the room between 12 from the top and the
+  two rows at the foot (76, [SWITCHER_CARD_ROWS_DP]). A picture of the game's screen fills its card, cut evenly; box
+  art, a wheel or "No preview" sits whole inside it. The neighbours fade out at the sides, the standard 20 fade, only
+  with a card beyond.
+  - At the foot, the name with its place among the recents, and right under it the bottom row ([SwitcherStateRow]): the
+    game's console and state joined by a dot (Nintendo DS · Saved 11 min ago) at the start side's margin, the hints at
+    the end, 24 at least between them ([SWITCHER_STATE_GAP]); no stats. Where it does not fit whole the console goes by
+    its short tag, then "Saved" goes (NDS · 11 min ago), then the console ([switcherLines], [switcherStateRoom]). With hints the name reaches 8 into the row's room,
+    closer to its line. The row is as tall with no state, with Button hints hidden and on touch only. It has no fade and no ground of its own.
+  - LEFT / RIGHT move the row on a spring with no bounce, and quick presses carry it on without a stop. A swipe keeps the
+    card under the finger and, let go, glides on at its speed as a Carousel's does, a hard one past several cards, a
+    short flick to the next at least ([SwitcherRow.swipeTarget]); the name, the line and hints that differ fade over (150, [NxMotion.fade]).
+  - A on a card showing the game's own frame grows it (180, [NxMotion.settle]) to where that game's picture will be,
+    uncut and with square corners at the end, all else fading out; the game then opens as a cut. The same way back to
+    the running game. A card showing art opens its game at once.
 
 **List and Minimal on every page** (Home, Consoles, Collections, Tools, the Games tab and a console's game list) share
 Home's frame ([FramedListBody], [FramedMinimal]): no header, the rows right under the top row, down to the content
 area's end over the bottom row, the hints over it, the two overlay fades only with more beyond. A console's game list
-has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the place), the page's icons at the end, on the 90%
-ground. Home alone adds its pinned tools and its stat cards. A row's tag on Home says why the game is there; a game
-list's and the Game Switcher's List row and Minimal name carry the game's badge; a Consoles List row its folder when
-two consoles share a name.
+has a top row as the tabs': its title and place ("3 / 15") at the start (on Grid too: its name line then drops the
+place), the page's icons at the end, on the 90% ground. Home alone adds its pinned tools and its stat cards. A row's tag
+on Home says why the game is there; a game list's List row and Minimal name carry the game's badge; a Consoles List row
+its folder when two consoles share a name.
 
 **Carousel stood on end** (Vertical, on every page) runs on under the top and bottom rows with the two overlay fades,
 each only with an item beyond ([CarouselGrounds]), laying out every item that fits up to both edges ([stackSteps]). On a
@@ -344,7 +358,7 @@ Every Home layout and the Games tab share one frame, top to bottom:
   is plain. The top and bottom rows' 90% grounds sit over it. A pinned tool or Pick a game selected: plain black.
 - The selection's name is one text role ([NxTextSizes.selectionName] and its steps), always in the accent: 18 sp, 16 on
   a small screen, on a name line, in a caption (Carousel and Backdrop, either orientation, the left-anchored rows) and
-  as the Game Switcher's Full screen name; 38, 30 on a short band or a small screen, where the name is the page
+  as the Game Switcher's name; 38, 30 on a short band or a small screen, where the name is the page
   (Minimal's names, the launch cover: [NxTextSizes.selectionNameLarge]); 40 where it is read from further away (a
   tablet's top block, the top screen's game title: [NxTextSizes.selectionNameDisplay]).
 - The selection's facts are one text role ([NxTextSizes.selectionFacts]), the text that goes with the name: its

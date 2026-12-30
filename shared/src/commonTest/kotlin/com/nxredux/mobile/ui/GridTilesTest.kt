@@ -276,8 +276,8 @@ class GridTilesTest {
         assertEquals(listOf(abstractAppArtUrl("a/A")), continuePictures(null, alpha))
     }
 
-    // A hero screenshot never fills a portrait Continue card or Switcher List background (the next picture shows); in
-    // landscape, and behind a resume frame, it stays in the chain.
+    // A hero screenshot never fills a portrait Continue card (the next picture shows); in landscape, and behind a resume
+    // frame, it stays in the chain.
     @Test fun continuePicturesDropAHeroInPortrait() {
         val hero = listed("Zelda", shot = "s").let { it.copy(game = it.game.copy(heroShot = true)) }
         val abstract = abstractArtUrl("GBA", "Zelda.gba")

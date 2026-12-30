@@ -166,6 +166,8 @@ class AppDeps(
     val updater: UpdateController? = null,
     /** The switcher return kept on disk (the game runs in another process, which may outlive this one); null: memory only. */
     val switcherReturns: com.nxredux.mobile.runner.SwitcherReturnMark? = null,
+    /** A running game's requests for the Game Switcher; null: a platform whose games never ask. */
+    val switcherHandOver: com.nxredux.mobile.runner.SwitcherHandOver? = null,
     /** The platform draws the NX keyboard ([AppState.textEntry]); off: every prompt types through the platform's own. */
     val ownKeyboard: Boolean = false,
     /** The device's own name (Android's About phone → Device name), the Player name until one is set; null: unknown. */

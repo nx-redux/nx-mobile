@@ -99,9 +99,11 @@ class GameInfoTextTest {
         assertEquals(emptyList(), gameInfoLines(null, now, full = false, meta))
     }
 
-    @Test fun switcherSubtitleNamesTheSystemAndThePosition() {
-        assertEquals("Super Nintendo ES   2 / 6", switcherSubtitle("Super Nintendo ES", 1, 6))
-        assertEquals("Nintendo DS   1 / 11", switcherSubtitle("Nintendo DS", 0, 11))
+    @Test fun theSwitchersLineGivesUpTheConsolesNameThenItsTag() {
+        assertEquals(listOf("Nintendo DS · Saved 3 d ago", "NDS · Saved 3 d ago", "NDS · 3 d ago", "Saved 3 d ago"), switcherLines("Nintendo DS", "NDS", "Saved 3 d ago"))
+        assertEquals("NDS · Just now", switcherLines("Nintendo DS", "NDS", "Saved just now")[2])
+        assertEquals(listOf("Nintendo DS · Playing now", "NDS · Playing now", "Playing now"), switcherLines("Nintendo DS", "NDS", "Playing now"))
+        assertEquals(listOf("Nintendo DS", "NDS"), switcherLines("Nintendo DS", "NDS", null))
     }
 
     @Test fun placeLabelCountsFromOneAndHidesForNoRows() {
