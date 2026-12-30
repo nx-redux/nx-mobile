@@ -11,9 +11,8 @@ import kotlin.math.max
  */
 data class HomeNavShape(val cells: List<HomeCell>, val centres: List<Float>, val strip: List<Int>, val stripX: List<Float>)
 
-/** The shape for grid cards [widths] units wide and the dock's rows [strip] at [stripX], on [u]. */
-internal fun homeNavShape(widths: List<Int>, u: HomeUnits, strip: List<Int> = emptyList(), stripX: List<Float> = emptyList()): HomeNavShape {
-    val cells = homePack(widths, u.cols)
+/** The shape for the grid's [cells] and the dock's rows [strip] at [stripX], on [u]. */
+internal fun homeNavShape(cells: List<HomeCell>, u: HomeUnits, strip: List<Int> = emptyList(), stripX: List<Float> = emptyList()): HomeNavShape {
     return HomeNavShape(cells, cells.map { u.x(it.col) + u.span(it.units) / 2 }, strip, stripX)
 }
 
@@ -41,7 +40,8 @@ internal fun homeGridRowStep(row: Int, cards: HomeCards, shape: HomeNavShape, bu
 
 /**
  * The d-pad on Home's grid cards, from [index] at [x] (its centre). LEFT / RIGHT walk a grid row or a tablet's dock and
- * stop at its ends. UP / DOWN go to the next grid row's card nearest in x (a tie to the left one). The dock sits under
+ * stop at its ends; a taller card is beside every row it spans. UP / DOWN go to the card nearest in x (a tie to the left
+ * one) in the next grid row that has another card. The dock sits under
  * the last row and wraps: UP from the first row and DOWN from the last reach it, DOWN from it returns to the first row
  * and UP to the last. With no dock the grid wraps on itself: UP from the first row to the last, DOWN from the last to
  * the first.
@@ -50,11 +50,13 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton, x: 
     val slot = shape.strip.indexOf(index)
     val cell = shape.cells.firstOrNull { it.index == index }
     if (slot < 0 && cell == null) return HomeMove.Stay
-    val lastRow = shape.cells.maxOfOrNull { it.row } ?: -1
-    fun inRow(row: Int, x: Float): HomeMove {
-        val best = shape.cells.filter { it.row == row }.minByOrNull { abs(shape.centres[shape.cells.indexOf(it)] - x) } ?: return HomeMove.Stay
-        return HomeMove.To(best.index)
-    }
+    val lastRow = shape.cells.maxOfOrNull { it.row + it.rows - 1 } ?: -1
+    fun HomeCell.spans(r: Int) = r in row until row + rows
+    fun nearest(cells: List<HomeCell>, x: Float): HomeCell? = cells.minByOrNull { abs(shape.centres[shape.cells.indexOf(it)] - x) }
+    fun inRow(row: Int, x: Float): HomeMove = nearest(shape.cells.filter { it.spans(row) }, x)?.let { HomeMove.To(it.index) } ?: HomeMove.Stay
+    /** The nearest card in the first of [rows] that has one not beside [from]. */
+    fun past(from: HomeCell, rows: IntProgression, x: Float): HomeMove? =
+        rows.firstNotNullOfOrNull { r -> nearest(shape.cells.filter { it.spans(r) && !it.spans(from.row) }, x) }?.let { HomeMove.To(it.index) }
     fun inStrip(x: Float): HomeMove =
         shape.stripX.indices.minByOrNull { abs(shape.stripX[it] - x) }?.let { HomeMove.To(shape.strip[it]) } ?: HomeMove.Stay
     if (slot >= 0) {
@@ -68,12 +70,12 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton, x: 
         }
     }
     val c = cell!!
-    val row = shape.cells.filter { it.row == c.row }
+    val row = shape.cells.filter { it.spans(c.row) }
     return when (button) {
         NxButton.LEFT -> row.lastOrNull { it.col < c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.Stay
         NxButton.RIGHT -> row.firstOrNull { it.col > c.col }?.let { HomeMove.To(it.index) } ?: HomeMove.Stay
-        NxButton.UP -> if (c.row > 0) inRow(c.row - 1, x) else if (shape.strip.isEmpty()) inRow(lastRow, x) else inStrip(x)
-        NxButton.DOWN -> if (c.row < lastRow) inRow(c.row + 1, x) else if (shape.strip.isEmpty()) inRow(0, x) else inStrip(x)
+        NxButton.UP -> past(c, c.row - 1 downTo 0, x) ?: if (shape.strip.isEmpty()) inRow(lastRow, x) else inStrip(x)
+        NxButton.DOWN -> past(c, c.row + c.rows..lastRow, x) ?: if (shape.strip.isEmpty()) inRow(0, x) else inStrip(x)
         else -> HomeMove.Stay
     }
 }
@@ -87,17 +89,17 @@ private const val HOME_TV_VIEW_TOP = 294f
 
 /** A tablet this tall or taller ([HomeUnits.h], dp) keeps room for a longer synopsis in its details area. */
 internal const val HOME_TV_TALL_H = 900f
-/** The synopsis lines a tablet's details area keeps: more on a tall one. */
-internal fun homeTvSynopsisLines(u: HomeUnits): Int = if (u.h >= HOME_TV_TALL_H) 5 else 3
+/** The synopsis lines a tablet's details area keeps: more on a tall one, fewer over Home Grid's block. */
+internal fun homeTvSynopsisLines(u: HomeUnits): Int = (if (u.h >= HOME_TV_TALL_H) 5 else 3).let { if (!u.homeGrid) it else if (it == 5) 3 else 2 }
 /** A tablet's details area's height, the grid's top: taller by the extra synopsis lines on a tall one (20 dp each). */
-internal fun homeTvGridTop(u: HomeUnits): Float = HOME_TV_GRID_TOP + (homeTvSynopsisLines(u) - 3) * 20f
-private val HOME_TV_DOCK_ROOM = HOME_STRIP_MARGIN + HOME_FADE
-
-/** [u]'s grid geometry: the handheld's under the top block, the tablet's under the details area and over the dock. */
-internal fun homeGridGeometry(u: HomeUnits): HomeGridGeometry = when (u.face) {
-    HomeFace.HANDHELD -> homeHandheldGeometry(u, homeViewBottom(u))
-    HomeFace.TV -> homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeDockTop(u) - HOME_TV_DOCK_ROOM) }
-}
+internal fun homeTvGridTop(u: HomeUnits): Float = if (u.homeGrid) homeTvDetailsFoot(u) else HOME_TV_GRID_TOP + (homeTvSynopsisLines(u) - 3) * 20f
+/** Where Home Grid's details end on a tablet: their top edge, then their lines at the font's scale. */
+internal fun homeTvDetailsFoot(u: HomeUnits): Float =
+    HOME_TV_DETAILS_TOP + (HOME_TV_DETAILS_H + (homeTvSynopsisLines(u) - 2) * HOME_TV_SYNOPSIS_LINE) * max(1f, u.fontScale)
+internal const val HOME_TV_DETAILS_TOP = 24f
+/** The kind, the name, the line, two synopsis lines and the stats. */
+private const val HOME_TV_DETAILS_H = 224f
+private const val HOME_TV_SYNOPSIS_LINE = 18f
 
 /** A tablet tab's or game list's grid: under the details area as Home's, its room to the content area's end (no dock). */
 internal fun homeTvListGeometry(u: HomeUnits): HomeGridGeometry =

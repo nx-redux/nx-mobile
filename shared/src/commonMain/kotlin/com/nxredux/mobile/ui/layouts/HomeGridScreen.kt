@@ -1,5 +1,41 @@
 package com.nxredux.mobile.ui.layouts
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import com.nxredux.mobile.ui.components.ditheredVerticalGradient
+import com.nxredux.mobile.ui.consolesLabel
+import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
+import com.nxredux.mobile.ui.games.HomeActionBar
+import com.nxredux.mobile.ui.games.HomeActionCard
+import com.nxredux.mobile.ui.games.HomeKind
+import com.nxredux.mobile.ui.games.SHOW_OTHERS
+import com.nxredux.mobile.ui.games.firstGenre
+import com.nxredux.mobile.ui.games.groupedGames
+import com.nxredux.mobile.ui.games.homeGridFacts
+import com.nxredux.mobile.ui.games.homeGridName
+import com.nxredux.mobile.ui.games.homeNameLine
+import com.nxredux.mobile.ui.menuTopWordsEnd
+import com.nxredux.mobile.ui.theme.NxMotion
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,20 +71,14 @@ import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.games.homeMostPlayedCardName
-import com.nxredux.mobile.ui.games.HomeDetailsLine
 import com.nxredux.mobile.ui.games.HomeGameTile
 import com.nxredux.mobile.ui.games.HomeKindBadge
 import com.nxredux.mobile.ui.games.HomeMonthCard
-import com.nxredux.mobile.ui.games.HomeMostPlayedCard
 import com.nxredux.mobile.ui.games.HomeNameOverReason
 import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.homeFacts
 import com.nxredux.mobile.ui.games.homeKindOf
-import com.nxredux.mobile.ui.games.homeNameLine
 import com.nxredux.mobile.ui.games.homePictures
-import com.nxredux.mobile.ui.games.homeReason
-import com.nxredux.mobile.ui.games.homeReasonFacts
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
 import com.nxredux.mobile.ui.games.homeTvLine
@@ -56,7 +86,6 @@ import com.nxredux.mobile.ui.games.homeTvStats
 import com.nxredux.mobile.ui.games.rememberBadgedTitle
 import com.nxredux.mobile.ui.games.tilePictures
 import com.nxredux.mobile.ui.games.word
-import com.nxredux.mobile.ui.homeCardUnits
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.theme.LocalNxColors
@@ -73,50 +102,36 @@ internal fun HomeGridScreen(
     gameInfo: (MainRow) -> GameInfo?, signedIn: Boolean, modifier: Modifier = Modifier, layoutKey: Any? = null,
     stored: (MainRow) -> StoredGameInfo? = { null }, now: () -> Long = { 0L },
     landscape: Boolean = false,
+    icons: Int = 0,   // the top icons on the name's line, which it ends clear of
 ) {
     HomePageShell(
         rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey,
-        adjustFrame = { it.copy(landscape = landscape, twoLineName = smallScreen()) },
+        adjustFrame = { it.copy(landscape = landscape, twoLineName = smallScreen() || it.nameLine, homeGrid = true) },
         overlay = { ctx ->
             if (ctx.tv) HomeTvDetails(rows, selection, ctx.stats, view, gameInfo, stored, signedIn, now, ctx.u, ctx.monthCells)
-            else HomeTopDetails(rows, selection, ctx.stats, view, gameInfo, signedIn, ctx.u, now)
+            else HomeGridDetails(rows, selection, ctx.stats, view, gameInfo, stored, ctx.u, ctx.frame.portrait, icons, now)
         },
     ) { ctx ->
         val u = ctx.u
         val tv = ctx.tv
         val grid = ctx.items
         val cards = remember(rows, tv) { homeCards(rows, tv) }
-        val cells = remember(grid, cards, u.cols, tv, u.landscape) { homePack(homeCardUnits(grid, cards, tv, u.landscape), u.cols) }
-        val gridRows = (cells.maxOfOrNull { it.row } ?: -1) + 1
-        val g = homeGridGeometry(u)
-        val tileH = u.span(2)
-        val pitch = tileH + u.gap
-        val focusRow by remember(cells, cards) { derivedStateOf { cells.getOrNull(cards.cardOf(selection()))?.row } }
+        val plan = remember(rows, u) { homeGridPlan(rows, u) }
+        val focus by remember(plan, cards) { derivedStateOf { plan.cells.getOrNull(cards.cardOf(selection())) } }
         val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
-        val nameShown = LocalLauncherChrome.current.toggles.title(TitlePage.HOME).name
-        UnitGridViewport(
-            gridRows = gridRows, u = u, g = g, focusRow = focusRow, selected = selection, layoutKey = layoutKey,
-            clipTop = if (tv) 0f else homeGridClipTop(u),
-            clipHeight = if (tv) homeDockTop(u) - HOME_STRIP_MARGIN else u.h,
-            topFadeTop = if (tv) 0f else homeTopFadeTop(u),
-            solidTop = tv,
-            bottomFade = { more ->
-                if (tv) HomeBottomFade(homeDockTop(u) - HOME_STRIP_MARGIN, fade = more)
-                else HomeBottomBand(u, fade = more)
-            },
-        ) {
-            cells.forEach { c ->
-                val place = Modifier.offset(u.x(c.col).dp, (g.top + c.row * pitch).dp).size(u.span(c.units).dp, tileH.dp)
+        HomeGridViewport(plan, { focus }, selection, layoutKey) { dimmed ->
+            plan.cells.forEach { c ->
+                val place = Modifier.offset(u.x(c.col).dp, plan.y(c).dp).size(u.span(c.units).dp, plan.height(c).dp).then(dimmed(c))
                 if (c.index == cards.groupCard) {
-                    HomeToolsGroup(rows, cards.group, selection, onSelect, onOpen, onLongPress, place)
+                    HomeToolsGroup(rows, cards.group, selection, onSelect, onOpen, onLongPress, place, gap = u.gap.dp)
                     return@forEach
                 }
                 val i = cards.rowOf(c.index)
                 val row = grid[i]
                 val at = place.homeTaps(i, selection, onSelect, onOpen, onLongPress)
                 HomeLitSquare(i, selection) { lit ->
-                    val tint = homeArtTint(mode, lit, focusRow == c.row)
+                    val tint = homeArtTint(mode, lit, focus?.let { c.row < it.row + it.rows && it.row < c.row + c.rows } == true)
                     when (row) {
                         is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), at)
                         is MainRow.Pin, is MainRow.Shelf ->
@@ -124,15 +139,109 @@ internal fun HomeGridScreen(
                             else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), at)
                         MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
-                        MainRow.MostPlayedCard -> HomeMostPlayedCard(
-                            homeMostPlayedCardName(ctx.stats, names = u.nameLine && nameShown), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at,
-                        )
+                        MainRow.ShowOthers -> HomeActionCard(row, SHOW_OTHERS, "Swap picks", lit, at)
+                        MainRow.AllGames -> {
+                            val games = groupedGames(view.libraryGames)
+                            val library = "$games on ${consolesLabel(view.libraryConsoles)}"
+                            when {
+                                c.units <= homeTileUnits(u) -> HomeActionCard(row, "Browse all", games, lit, at)
+                                plan.height(c) < HOME_ACTION_CARD_MIN_H -> HomeActionBar(row, BROWSE_ALL_GAMES, library, lit, at)
+                                else -> HomeActionCard(row, BROWSE_ALL_GAMES, library, lit, at)
+                            }
+                        }
                         else -> Unit
                     }
                 }
             }
         }
     }
+}
+
+/** Back from a pull past an end, with no bounce the other way. */
+private val PULL_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = HOME_PULL_OMEGA * HOME_PULL_OMEGA, visibilityThreshold = 0.1f)
+
+/** The lowest tile an action's icon and two lines fit in. */
+private const val HOME_ACTION_CARD_MIN_H = 72f
+
+/**
+ * Home Grid's scrolling: by whole rows ([HomeGridPlan.topRow]), a drag too once let go. A finger pulls the grid a little
+ * past either end ([HomeGridPlan.shown]), and a flick runs into it; both spring back. The rows past the page melt into
+ * black at both ends: each tile dims as it leaves the page ([HomeGridPlan.dim]), under a fade at the screen's edge.
+ */
+@Composable
+private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selected: () -> Int, layoutKey: Any?, content: @Composable (dimmed: (HomeCell) -> Modifier) -> Unit) {
+    val scroll = remember(layoutKey) { Animatable(0f) }
+    var topRow by remember(layoutKey) { mutableIntStateOf(0) }
+    val at by remember(selected) { derivedStateOf { selected() } }
+    LaunchedEffect(focus(), at, plan, scroll) {
+        topRow = focus()?.let { plan.topRow(it, topRow) } ?: topRow.coerceAtMost(plan.lastTop)
+        val to = plan.offset(topRow)
+        if (to != scroll.value) scroll.animateTo(to, NxMotion.follow())
+    }
+    val scope = rememberCoroutineScope()
+    val decay = rememberSplineBasedDecay<Float>()
+    val latest by rememberUpdatedState(plan)
+    val drag = Modifier.pointerInput(scroll) {
+        val tracker = VelocityTracker()
+        // At once, not queued: the last move and the lift can come together, and a move run after the release would stop it.
+        fun now(block: suspend () -> Unit) { scope.launch(start = CoroutineStart.UNDISPATCHED) { block() } }
+        fun settle(velocity: Float) {
+            val to = decay.calculateTargetValue(scroll.value, velocity)
+            topRow = latest.nearestTop(to)
+            val rest = latest.offset(topRow)
+            val room = 0f..latest.scrollEnd
+            now {
+                when {
+                    to in room -> scroll.animateTo(rest, NxMotion.follow())
+                    scroll.value !in room -> scroll.animateTo(rest, PULL_SPRING, homePullVelocity(scroll.value, rest, velocity))
+                    // Runs on at the finger's speed; the spring takes over at the end with what is left of it.
+                    else -> scroll.animateDecay(velocity, decay) {
+                        if (value !in room) now { animateTo(rest, PULL_SPRING, this@animateDecay.velocity) }
+                    }
+                }
+            }
+        }
+        detectVerticalDragGestures(
+            onDragStart = { tracker.resetTracking(); now { scroll.stop() } },
+            onDragEnd = { settle(-tracker.calculateVelocity().y / density) },
+            onDragCancel = { settle(0f) },
+        ) { change, dy ->
+            change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
+            now { scroll.snapTo(scroll.value - dy / density) }
+        }
+    }
+    val ground = LocalNxColors.current.background
+    // Reaches half the gap past the tile, over its ring; the ground there is as black.
+    fun dimmed(c: HomeCell) = Modifier.drawWithContent {
+        drawContent()
+        val alpha = plan.dim(c, plan.shown(scroll.value))
+        val out = plan.u.gap.dp.toPx() / 2
+        if (alpha > 0f) drawRect(ground, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), alpha)
+    }
+    // Derived: most of a scroll moves no stop, and a fade's gradient is only built again when one moves.
+    val topFade by remember(plan, scroll) { derivedStateOf { plan.topFade(plan.shown(scroll.value)) } }
+    val bottomFade by remember(plan, scroll) { derivedStateOf { plan.bottomFade(plan.shown(scroll.value)) } }
+    val end = if (plan.u.face == HomeFace.TV) homeDockTop(plan.u) - HOME_STRIP_MARGIN else plan.u.h
+    Box(Modifier.fillMaxWidth().height(end.dp).clipToBounds().then(drag)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -plan.shown(scroll.value).dp.toPx() }) { content(::dimmed) }
+        HomeEdgeFade({ topFade })
+        HomeEdgeFade({ bottomFade }) { plan.bottomShown(plan.shown(scroll.value)) }
+    }
+}
+
+/** Black over the grid along [stops] (dp down the body, alpha), eased between them, [shown] (0 to 1) strong. */
+@Composable
+private fun HomeEdgeFade(stops: () -> List<Pair<Float, Float>>, shown: () -> Float = { 1f }) {
+    val ground = LocalNxColors.current.background
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.drawWithCache {
+            val along = stops()
+            val from = along.first().first
+            val height = along.last().first - from
+            val colors = homeFadeCurve(along).map { (y, a) -> (y - from) / height to ground.copy(alpha = a) }   // role: the grid's edge fades
+            onDrawBehind(ditheredVerticalGradient(colors, from.dp.toPx(), height.dp.toPx()))
+        },
+    )
 }
 
 @Composable
@@ -149,13 +258,13 @@ internal fun HomeTvDetails(
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     TvDetailsBlock(
-        u, name = homeTopName(row, stats), line = line,
+        u, name = if (u.homeGrid) homeGridName(row, stats) else homeTopName(row, stats), line = line,
         synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
         stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
         badge = homeTopBadge(row, view),
         head = {
             HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-            Text(kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
+            Text(if (u.homeGrid && kind == HomeKind.ALL_GAMES) "Library" else kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
         },
     ) {
         if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
@@ -181,8 +290,8 @@ internal fun TvDetailsBlock(
         if (badged == null) 1
         else measurer.measure(badged.text, nameStyle, placeholders = badged.placeholders, constraints = Constraints(maxWidth = maxWidthPx)).lineCount.coerceIn(1, 2)
     }
-    val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(1)
-    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = 24.dp)) {
+    val synopsisLines = (homeTvSynopsisLines(u) - (nameLines - 1) * 2).coerceAtLeast(if (u.homeGrid) 0 else 1)
+    Box(Modifier.fillMaxWidth().height(homeTvGridTop(u).dp).padding(start = u.insetStart.dp, end = u.insetEnd.dp, top = HOME_TV_DETAILS_TOP.dp)) {
         Column(
             (if (centred) Modifier.align(Alignment.TopCenter) else Modifier).width(textW.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
@@ -194,14 +303,14 @@ internal fun TvDetailsBlock(
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
             )
             if (line.isNotEmpty()) Text(line, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-            synopsis?.let {
+            synopsis?.takeIf { synopsisLines > 0 }?.let {
                 Text(
                     it, color = colors.hint, fontFamily = font, fontSize = NxTextSizes.selectionSynopsis, lineHeight = NxTextSizes.selectionSynopsisLine(),
                     maxLines = synopsisLines, overflow = TextOverflow.Ellipsis,
                     textAlign = if (centred) TextAlign.Center else TextAlign.Start, modifier = Modifier.padding(top = 10.dp),
                 )
             }
-            if (stats != null) Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+            if (stats != null) Row(Modifier.padding(top = if (u.homeGrid) 13.dp else 26.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
                 stats.forEach { (label, value) ->
                     Column {
                         Text(value, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(), maxLines = 1)
@@ -214,27 +323,22 @@ internal fun TvDetailsBlock(
     }
 }
 
+/** The selection's name and, under it, what it is and why it is here ([homeGridFacts]), clear of the [icons] on their line. */
 @Composable
-internal fun HomeTopDetails(
+private fun HomeGridDetails(
     rows: List<MainRow>, selection: () -> Int, stats: HomeStats, view: HomeView, gameInfo: (MainRow) -> GameInfo?,
-    signedIn: Boolean, u: HomeUnits, now: () -> Long,
+    stored: (MainRow) -> StoredGameInfo?, u: HomeUnits, portrait: Boolean, icons: Int, now: () -> Long,
 ) {
     if (!u.nameLine) return
     val row = rows.getOrNull(selection()) ?: return
     if (homeKindOf(row) == null) return
-    val info = gameInfo(row)
-    val topConsole = view.top?.system?.displayName
-    val details = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles, topConsole)
-    val small = smallScreen()
     val title = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-    val facts = homeReasonFacts(row, homeReason(row, info, stats, now()), details, topConsole, small, console = title.console)
-    val badge = homeTopBadge(row, view)
+    val facts = homeGridFacts(row, gameInfo(row), stats, now(), firstGenre(stored(row)), narrow = portrait, console = title.console)
     Box(
-        Modifier.homeNameLine(u, u.insetStart.dp, u.insetEnd.dp),
+        Modifier.homeNameLine(u, u.insetStart.dp, menuTopWordsEnd(icons, u.insetEnd.dp)),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (u.twoLineName) HomeNameOverReason(homeTopName(row, stats), facts.takeIf { it !== details }, nameShown = title.name, badge = badge)
-        else HomeDetailsLine(homeTopName(row, stats), facts, shown = TitleShown(name = title.name, count = true), badge = badge)
+        HomeNameOverReason(homeGridName(row, stats), facts, nameShown = title.name, badge = homeTopBadge(row, view))
     }
 }
 

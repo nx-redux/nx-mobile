@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The squares in the pinned tools' group, two a row; more tools than that go behind "+N" in its last one. */
@@ -71,24 +72,25 @@ internal fun homeGroupEntry(tools: Int, button: NxButton, right: Boolean): Int {
 }
 
 /**
- * The pinned tools' group in one card's box ([modifier]'s): Home's [rows] in [group] as two lines of two, [HOME_GAP]
+ * The pinned tools' group in one card's box ([modifier]'s): Home's [rows] in [group] as two lines of two, [gap]
  * apart, filling it, a square each where the box is square, on the page's black over any Backdrop picture. A place past the last tool stays empty.
  */
 @Composable
 internal fun HomeToolsGroup(
     rows: List<MainRow>, group: IntRange, selection: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier,
+    gap: Dp = HOME_GAP.dp,
 ) {
     val ground = LocalNxColors.current.background
     BoxWithConstraints(modifier) {
-        val w = (maxWidth - HOME_GAP.dp) / 2
-        val h = (maxHeight - HOME_GAP.dp) / 2
+        val w = (maxWidth - gap) / 2
+        val h = (maxHeight - gap) / 2
         group.forEachIndexed { slot, i ->
             val row = rows.getOrNull(i) ?: return@forEachIndexed
             HomeLitSquare(i, selection) { lit ->
                 HomeStripSquare(
                     row, lit, w, height = h,
-                    modifier = Modifier.offset((w + HOME_GAP.dp) * (slot % 2), (h + HOME_GAP.dp) * (slot / 2)).homeTaps(i, selection, onSelect, onOpen, onLongPress)
+                    modifier = Modifier.offset((w + gap) * (slot % 2), (h + gap) * (slot / 2)).homeTaps(i, selection, onSelect, onOpen, onLongPress)
                         .background(ground, NX_TILE_SHAPE),
                 )
             }

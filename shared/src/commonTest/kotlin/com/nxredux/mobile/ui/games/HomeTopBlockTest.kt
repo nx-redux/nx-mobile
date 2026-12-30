@@ -149,11 +149,20 @@ class HomeTopBlockTest {
         assertEquals(null, homeShownGame(null, InfoShown.ALL))
     }
 
-    @Test fun home_console_hidden_leaves_the_reason() {
-        val row = MainRow.Pin(aw)
-        assertEquals(HomeFacts("Game Boy Advance", extra = listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null), null, small = false))
-        assertEquals(HomeFacts(null, extra = listOf("Pinned")), homeReasonFacts(row, "Pinned", HomeFacts(null), null, small = false, console = false))
+    @Test fun home_grids_line_says_what_and_why() {
+        fun words(row: MainRow, narrow: Boolean = false, console: Boolean = true) =
+            homeGridFacts(row, info.copy(totalMs = 11_520_000L), stats, 0L, "Adventure", narrow, console).let { listOfNotNull(it.console) + it.extra }
+        val last = MainRow.Continue(aw, ResumeInfo(1, null))
+        assertEquals(listOf("Game Boy Advance", "Continue playing", "3h 12m"), words(last))
+        assertEquals(listOf("Game Boy Advance", "Continue", "3h 12m"), words(last, narrow = true))
+        assertEquals(listOf("Pinned", "3h 12m"), words(MainRow.Pin(aw), console = false))
+        val pick = MainRow.Shelf(aw, HomeShelf.TRY)
+        assertEquals(listOf("Game Boy Advance", "Adventure", "Try this one"), words(pick))
+        assertEquals(listOf("Game Boy Advance", "Try this one"), words(pick, narrow = true))
+        assertEquals(listOf("Every console and collection"), words(MainRow.AllGames))
     }
+
+    @Test fun thousands_are_apart() = assertEquals(listOf("7", "999", "1,240", "12,034,567"), listOf(7, 999, 1240, 12034567).map(::grouped))
 
     @Test fun detailsLineDropsConsoleBeforeTruncatingLongName() {
         assertEquals(DetailsLineFit(200, dropConsole = false), fitDetailsLine(room = 1000, nameWant = 200, fullFactsWant = 400, shortFactsWant = 180, hasConsole = true))

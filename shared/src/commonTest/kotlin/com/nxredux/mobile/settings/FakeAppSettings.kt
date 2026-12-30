@@ -47,6 +47,7 @@ open class FakeAppSettings(
     override var widgetList = ""
     override var showNewShelf = true
     override var showPickUpShelf = true
+    override var showGameSuggestions = true
     override var showNotStartedShelf = true
     override var showNetplayHint = true
     override var consoleArt = ConsoleArt.DEFAULT

@@ -39,15 +39,6 @@ class HomeUnitsTest {
     }
     @Test fun xStepsByUnitAndGap() = assertEquals(38f + 6 * 72f, homeUnits(frame(640f, 436f, 38f)).x(6), 0.01f)
 
-    @Test fun packNova() = assertEquals(
-        listOf(HomeCell(0, 0, 0, 4), HomeCell(1, 4, 0, 2), HomeCell(2, 6, 0, 2), HomeCell(3, 0, 1, 2), HomeCell(4, 2, 1, 2), HomeCell(5, 4, 1, 2), HomeCell(6, 6, 1, 2)),
-        homePack(listOf(4, 2, 2, 2, 2, 2, 2), 8),
-    )
-    @Test fun packPocket() = assertEquals(
-        listOf(0 to 0, 4 to 0, 0 to 1, 2 to 1, 4 to 1), homePack(listOf(4, 2, 2, 2, 2), 6).map { it.col to it.row },
-    )
-    @Test fun packSkin() = assertEquals(listOf(0 to 0, 0 to 1, 2 to 1), homePack(listOf(4, 2, 2), 4).map { it.col to it.row })
-
     // The content area ends on the hints' row's top (436 − 44); with no hints the row is dropped, 12 above the bottom.
     @Test fun viewBottomFollowsTheHints() {
         val u = homeUnits(frame(640f, 436f, 38f))

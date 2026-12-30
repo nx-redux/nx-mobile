@@ -4,8 +4,8 @@ import androidx.compose.runtime.compositionLocalOf
 import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.components.PAGE_INSET_TOUCH
 
-/** Home's discovery shelves, in page order, with their labels. */
-enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started"), PICK_UP("Pick up again"), MOST_PLAYED("Most played") }
+/** Home's discovery shelves, in page order, with their labels; [RECENT] and [TRY]: Home Grid's games played last and its suggestions. */
+enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started"), PICK_UP("Pick up again"), MOST_PLAYED("Most played"), TRY("Try this"), RECENT("Recent") }
 
 internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: PAGE_INSET_TOUCH
 
@@ -13,7 +13,7 @@ internal fun homeInsetEnd(f: HomeFrame): Float = f.insetEnd ?: PAGE_INSET_TOUCH
 
 /**
  * Body bounds and layout flags as last measured ([w] × [h] dp between the bars).
- * [inSkin] disables the TV face; [nameLine] and [topRow] control reserved header space.
+ * [homeGrid]: Home Grid, sized by [homeGridUnits]. [inSkin] disables the TV face; [nameLine] and [topRow] control reserved header space.
  */
 data class HomeFrame(
     val w: Float, val h: Float, val portrait: Boolean,
@@ -26,6 +26,7 @@ data class HomeFrame(
     val topRow: Boolean = true,
     val row: Float = MENU_TAB_ROW_HEIGHT.value,
     val fontScale: Float = 1f,
+    val homeGrid: Boolean = false,
 )
 
 val LocalBottomHints = compositionLocalOf { true }

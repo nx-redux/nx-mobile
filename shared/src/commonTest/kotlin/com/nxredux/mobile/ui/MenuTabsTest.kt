@@ -44,7 +44,7 @@ class MenuTabsTest {
         val home = buildHome(MainRow.Continue(listed("Kirby"), ResumeInfo.NONE), listOf(listed("Zelda")), emptyList(), stats)
         val tabs = buildMenuTabs(home, games = emptyList(), consoles = consoles, collections = listOf(MainRow.Collection("Co-op", count = 2)), tools = tools)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), tabs.map { it.category })
-        assertEquals(home.top + MainRow.Pin(listed("Zelda")), tabs[0].rows)
+        assertEquals(home.top + MainRow.Pin(listed("Zelda")) + MainRow.AllGames, tabs[0].rows)
         assertEquals(listOf(MainRow.Collection("Co-op", count = 2)), tabs[2].rows)
         assertEquals(listOf(MainRow.Tool(tools.single())), tabs[3].rows)
     }

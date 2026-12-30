@@ -1,0 +1,118 @@
+package com.nxredux.mobile.ui
+
+/** Well-loved games by their console's tag, for Home Grid's suggestions ([HomePicks]). Titles as ROM sets write them. */
+internal val WELL_LOVED: Map<String, List<String>> = mapOf(
+    "FC" to listOf(
+        "Super Mario Bros.", "Super Mario Bros. 2", "Super Mario Bros. 3", "The Legend of Zelda", "Metroid", "Mega Man 2", "Mega Man 3",
+        "Castlevania", "Castlevania III - Dracula's Curse", "Contra", "Kirby's Adventure", "Punch-Out!!", "DuckTales", "Ninja Gaiden",
+        "Ninja Gaiden II - The Dark Sword of Chaos", "Final Fantasy", "Dragon Warrior III", "Batman - The Video Game", "Bionic Commando",
+        "Excitebike", "Bubble Bobble", "River City Ransom", "Blaster Master", "Crystalis", "Tetris", "StarTropics",
+    ),
+    "SFC" to listOf(
+        "Super Mario World", "Super Mario World 2 - Yoshi's Island", "The Legend of Zelda - A Link to the Past", "Super Metroid",
+        "Chrono Trigger", "Final Fantasy III", "Final Fantasy II", "EarthBound", "Donkey Kong Country", "Donkey Kong Country 2 - Diddy's Kong Quest",
+        "Super Mario Kart", "Super Mario RPG - Legend of the Seven Stars", "Mega Man X", "Mega Man X2", "Secret of Mana", "Super Castlevania IV",
+        "Contra III - The Alien Wars", "Star Fox", "F-Zero", "Kirby Super Star", "Street Fighter II Turbo", "Super Punch-Out!!",
+        "Teenage Mutant Ninja Turtles IV - Turtles in Time", "ActRaiser", "Super Mario All-Stars", "Terranigma",
+    ),
+    "GB" to listOf(
+        "Tetris", "Super Mario Land", "Super Mario Land 2 - 6 Golden Coins", "Wario Land - Super Mario Land 3", "Wario Land II",
+        "The Legend of Zelda - Link's Awakening", "Metroid II - Return of Samus", "Kirby's Dream Land", "Kirby's Dream Land 2",
+        "Pokemon - Red Version", "Pokemon - Blue Version", "Pokemon - Yellow Version - Special Pikachu Edition", "Donkey Kong",
+        "Donkey Kong Land", "Mega Man V", "Castlevania II - Belmont's Revenge", "Gargoyle's Quest", "Final Fantasy Adventure",
+        "The Final Fantasy Legend II", "Mole Mania", "Dr. Mario", "Kirby's Pinball Land", "Game & Watch Gallery", "DuckTales", "Harvest Moon GB",
+    ),
+    "GBC" to listOf(
+        "The Legend of Zelda - Link's Awakening DX", "The Legend of Zelda - Oracle of Ages", "The Legend of Zelda - Oracle of Seasons",
+        "Pokemon - Gold Version", "Pokemon - Silver Version", "Pokemon - Crystal Version", "Pokemon Trading Card Game", "Pokemon Pinball",
+        "Pokemon Puzzle Challenge", "Wario Land II", "Wario Land 3", "Super Mario Bros. Deluxe", "Tetris DX", "Metal Gear Solid", "Shantae",
+        "Mario Golf", "Mario Tennis", "Donkey Kong Country", "Dragon Warrior III", "Dragon Warrior Monsters", "Kirby Tilt 'n' Tumble",
+        "Mega Man Xtreme", "Harvest Moon 3 GBC", "Rayman", "Game & Watch Gallery 3",
+    ),
+    "GBA" to listOf(
+        "Metroid Fusion", "Metroid - Zero Mission", "The Legend of Zelda - The Minish Cap", "The Legend of Zelda - A Link to the Past & Four Swords",
+        "Castlevania - Aria of Sorrow", "Castlevania - Circle of the Moon", "Castlevania - Harmony of Dissonance", "Golden Sun",
+        "Golden Sun - The Lost Age", "Advance Wars", "Advance Wars 2 - Black Hole Rising", "Fire Emblem", "Fire Emblem - The Sacred Stones",
+        "Pokemon - Emerald Version", "Pokemon - FireRed Version", "Mario Kart - Super Circuit", "Mario & Luigi - Superstar Saga",
+        "Super Mario Advance 4 - Super Mario Bros. 3", "Wario Land 4", "WarioWare, Inc. - Mega Microgames!", "Kirby & The Amazing Mirror",
+        "Kirby - Nightmare in Dream Land", "Mega Man Zero", "Final Fantasy Tactics Advance", "Astro Boy - Omega Factor", "Drill Dozer",
+    ),
+    "MD" to listOf(
+        "Sonic The Hedgehog", "Sonic The Hedgehog 2", "Sonic The Hedgehog 3", "Sonic & Knuckles", "Streets of Rage", "Streets of Rage 2",
+        "Gunstar Heroes", "Shinobi III - Return of the Ninja Master", "The Revenge of Shinobi", "Golden Axe", "Phantasy Star IV",
+        "Shining Force", "Shining Force II", "Castlevania - Bloodlines", "Contra - Hard Corps", "Earthworm Jim", "Earthworm Jim 2", "Comix Zone",
+        "Ecco the Dolphin", "Vectorman", "Ristar", "ToeJam & Earl", "Rocket Knight Adventures", "Thunder Force IV", "Beyond Oasis", "Aladdin",
+    ),
+    "PS" to listOf(
+        "Castlevania - Symphony of the Night", "Final Fantasy VII", "Final Fantasy VIII", "Final Fantasy IX", "Final Fantasy Tactics",
+        "Metal Gear Solid", "Resident Evil", "Resident Evil 2", "Resident Evil 3 - Nemesis", "Silent Hill", "Crash Bandicoot",
+        "Crash Bandicoot 2 - Cortex Strikes Back", "Crash Bandicoot - Warped", "Crash Team Racing", "Spyro the Dragon", "Spyro - Year of the Dragon",
+        "Tekken 3", "Gran Turismo 2", "Tony Hawk's Pro Skater 2", "Chrono Cross", "Suikoden II", "Vagrant Story", "Ape Escape", "Mega Man X4",
+        "Xenogears", "PaRappa the Rapper", "Klonoa - Door to Phantomile", "Wipeout 3",
+    ),
+    "N64" to listOf(
+        "Super Mario 64", "The Legend of Zelda - Ocarina of Time", "The Legend of Zelda - Majora's Mask", "Mario Kart 64", "Super Smash Bros.",
+        "GoldenEye 007", "Perfect Dark", "Banjo-Kazooie", "Banjo-Tooie", "Paper Mario", "Star Fox 64", "F-Zero X", "Diddy Kong Racing",
+        "Donkey Kong 64", "Conker's Bad Fur Day", "Mario Party 2", "Mario Party 3", "Mario Tennis", "Kirby 64 - The Crystal Shards",
+        "Wave Race 64", "1080 Snowboarding", "Pokemon Snap", "Pokemon Stadium 2", "Yoshi's Story", "Sin and Punishment", "Mischief Makers",
+    ),
+    "NDS" to listOf(
+        "New Super Mario Bros.", "Mario Kart DS", "Super Mario 64 DS", "Mario & Luigi - Bowser's Inside Story", "Mario & Luigi - Partners in Time",
+        "The Legend of Zelda - Phantom Hourglass", "The Legend of Zelda - Spirit Tracks", "Pokemon - Platinum Version",
+        "Pokemon - HeartGold Version", "Pokemon - SoulSilver Version", "Pokemon - Black Version 2", "Castlevania - Dawn of Sorrow",
+        "Castlevania - Portrait of Ruin", "Castlevania - Order of Ecclesia", "Kirby Super Star Ultra", "Advance Wars - Dual Strike",
+        "Professor Layton and the Curious Village", "Phoenix Wright - Ace Attorney", "Ghost Trick - Phantom Detective",
+        "The World Ends with You", "Chrono Trigger", "Animal Crossing - Wild World", "Metroid Prime Hunters", "Elite Beat Agents",
+        "Nine Hours, Nine Persons, Nine Doors", "Dragon Quest IX - Sentinels of the Starry Skies",
+    ),
+    "PSP" to listOf(
+        "God of War - Chains of Olympus", "God of War - Ghost of Sparta", "Crisis Core - Final Fantasy VII", "Metal Gear Solid - Peace Walker",
+        "Metal Gear Solid - Portable Ops", "Final Fantasy Tactics - The War of the Lions", "Persona 3 Portable", "Patapon", "Patapon 2",
+        "LocoRoco", "LocoRoco 2", "Lumines - Puzzle Fusion", "Daxter", "Wipeout Pure", "Wipeout Pulse", "Grand Theft Auto - Vice City Stories",
+        "Grand Theft Auto - Liberty City Stories", "Monster Hunter Freedom Unite", "Castlevania - The Dracula X Chronicles",
+        "Ridge Racer", "Tekken - Dark Resurrection", "Burnout Legends", "Jeanne d'Arc", "Ys Seven", "Valkyria Chronicles II", "Mega Man - Powered Up",
+    ),
+    "SMS" to listOf(
+        "Sonic The Hedgehog", "Sonic The Hedgehog 2", "Sonic Chaos", "Phantasy Star", "Wonder Boy III - The Dragon's Trap",
+        "Wonder Boy in Monster Land", "Alex Kidd in Miracle World", "Shinobi", "Golvellius - Valley of Doom", "Castle of Illusion Starring Mickey Mouse",
+        "Land of Illusion Starring Mickey Mouse", "R-Type", "Fantasy Zone", "Power Strike", "Zillion", "Psycho Fox", "OutRun", "Hang-On",
+        "Master of Darkness", "Asterix", "Kenseiden", "Ys - The Vanished Omens", "Ninja Gaiden", "The Lucky Dime Caper Starring Donald Duck", "Penguin Land",
+    ),
+    "GG" to listOf(
+        "Sonic The Hedgehog", "Sonic The Hedgehog 2", "Sonic Chaos", "Sonic The Hedgehog - Triple Trouble", "Shinobi", "Shinobi II - The Silent Fury",
+        "Defenders of Oasis", "Shining Force - The Sword of Hajya", "Columns", "Gunstar Heroes", "Dragon Crystal", "Tails Adventure",
+        "Castle of Illusion Starring Mickey Mouse", "Land of Illusion Starring Mickey Mouse", "Legend of Illusion Starring Mickey Mouse",
+        "Mega Man", "Ristar", "Crystal Warriors", "GG Aleste", "Fantasy Zone", "Baku Baku", "Power Strike II", "Phantasy Star Gaiden", "Coca-Cola Kid", "Halley Wars",
+    ),
+    "PCE" to listOf(
+        "Bonk's Adventure", "Bonk's Revenge", "Bonk 3 - Bonk's Big Adventure", "Blazing Lazers", "R-Type", "Soldier Blade", "Super Star Soldier",
+        "Star Soldier", "Military Madness", "Neutopia", "Neutopia II", "Bomberman '93", "Bomberman '94", "Ninja Spirit", "The Legendary Axe",
+        "Devil's Crush", "Alien Crush", "Splatterhouse", "Air Zonk", "Dungeon Explorer", "New Adventure Island", "Aero Blasters", "Galaga '90",
+        "Castlevania - Rondo of Blood", "Ys Book I & II", "Gate of Thunder",
+    ),
+    "DC" to listOf(
+        "Sonic Adventure", "Sonic Adventure 2", "SoulCalibur", "Shenmue", "Shenmue II", "Jet Grind Radio", "Crazy Taxi", "Power Stone",
+        "Power Stone 2", "Skies of Arcadia", "Resident Evil - Code - Veronica", "Marvel vs. Capcom 2", "Street Fighter III - 3rd Strike",
+        "Ikaruga", "Rez", "Grandia II", "Phantasy Star Online", "Space Channel 5", "ChuChu Rocket!", "Samba de Amigo", "Dead or Alive 2",
+        "The House of the Dead 2", "Virtua Tennis", "Metropolis Street Racer", "Toy Commander",
+    ),
+    "SATURN" to listOf(
+        "Nights into Dreams...", "Panzer Dragoon", "Panzer Dragoon II Zwei", "Panzer Dragoon Saga", "Guardian Heroes", "Radiant Silvergun",
+        "Sega Rally Championship", "Virtua Fighter 2", "Daytona USA", "Virtua Cop", "Shining Force III", "Shining the Holy Ark", "Dragon Force",
+        "Burning Rangers", "Saturn Bomberman", "Fighters Megamix", "Mega Man X4", "Street Fighter Alpha 2", "Clockwork Knight", "Bug!",
+        "Albert Odyssey - Legend of Eldean", "Magic Knight Rayearth", "Astal", "Die Hard Arcade", "Grandia",
+    ),
+    "PS2" to listOf(
+        "Shadow of the Colossus", "Ico", "Final Fantasy X", "Final Fantasy XII", "Kingdom Hearts", "Kingdom Hearts II", "Metal Gear Solid 2 - Sons of Liberty",
+        "Metal Gear Solid 3 - Snake Eater", "Resident Evil 4", "Silent Hill 2", "God of War", "God of War II", "Devil May Cry", "Devil May Cry 3 - Dante's Awakening",
+        "Okami", "Persona 4", "Shin Megami Tensei - Persona 3", "Jak and Daxter - The Precursor Legacy", "Ratchet & Clank", "Sly Cooper and the Thievius Raccoonus",
+        "Grand Theft Auto - San Andreas", "Grand Theft Auto - Vice City", "Gran Turismo 4", "Burnout 3 - Takedown", "Katamari Damacy", "Dragon Quest VIII - Journey of the Cursed King",
+    ),
+    "GC" to listOf(
+        "Super Mario Sunshine", "Super Smash Bros. Melee", "The Legend of Zelda - The Wind Waker", "The Legend of Zelda - Twilight Princess",
+        "Metroid Prime", "Metroid Prime 2 - Echoes", "Resident Evil", "Resident Evil 4", "Luigi's Mansion", "Pikmin", "Pikmin 2", "F-Zero GX",
+        "Mario Kart - Double Dash!!", "Paper Mario - The Thousand-Year Door", "Animal Crossing", "Eternal Darkness - Sanity's Requiem", "Viewtiful Joe",
+        "Tales of Symphonia", "Fire Emblem - Path of Radiance", "SoulCalibur II", "Star Wars - Rogue Squadron II - Rogue Leader", "Skies of Arcadia Legends",
+        "Beyond Good & Evil", "Kirby Air Ride", "Super Monkey Ball", "Donkey Kong Jungle Beat",
+    ),
+)

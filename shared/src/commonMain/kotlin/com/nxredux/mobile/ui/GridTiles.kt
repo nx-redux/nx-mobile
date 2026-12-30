@@ -167,7 +167,7 @@ internal fun gridTiles(rows: List<MainRow>, controllerArt: Boolean = false, coun
         is MainRow.Collection -> GridTile.Collection(r.name, r.count.takeIf { counts }, r.previews)
         is MainRow.Tool -> GridTile.Tool(toolIcon(r.row.kind), toolDisplayLines(r.row.label), r.row.appId, name = r.row.label)
         is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf, is MainRow.PinnedTool,
-        MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
+        MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> homeOnly(r)
     }
 }
 

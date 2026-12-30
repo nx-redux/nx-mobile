@@ -109,6 +109,7 @@ class AppStateGameLaunchTest : AppStateRig() {
         val data = SlowUserData()
         val state = slowState(data, runner, CoroutineScope(StandardTestDispatcher(testScheduler)))
         state.load(); advanceUntilIdle()
+        state.onConsoles()
         state.select(assertIs<Screen.Systems>(state.screen.value).systems.indexOfFirst { it.tag == "GB" })
         state.onButton(NxButton.A); advanceUntilIdle()      // Game Boy
         state.onButton(NxButton.A)
@@ -320,7 +321,7 @@ class AppStateGameLaunchTest : AppStateRig() {
         assertTrue(data.recents.isEmpty())
         assertTrue(state.back())
         state.onButton(NxButton.L1); state.onButton(NxButton.L1)          // Home, past Games
-        assertEquals(listOf(MainRow.PickAGame), state.screen.value.homeRows.filterNot { it is MainRow.Shelf })   // no Continue
+        assertEquals(listOf<MainRow>(MainRow.AllGames), state.screen.value.homeRows.filterNot { it is MainRow.Shelf })   // no Continue
     }
 
     @Test fun a_launch_hands_the_recent_to_the_runner() = runTest {

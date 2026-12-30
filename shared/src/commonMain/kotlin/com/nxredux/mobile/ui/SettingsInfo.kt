@@ -152,11 +152,16 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         HomeShelf.NOT_STARTED -> SettingText("Games you have never played")   // the line says it all: no info icon
         HomeShelf.MOST_PLAYED -> SettingText("Games you have played the longest")
         HomeShelf.PICK_UP -> SettingText("Games you last played over two weeks ago")
+        HomeShelf.TRY -> SettingText(
+            "Three games you have not played, on Home",
+            "Three games of your library you have not played yet, well-loved ones first, after your pinned games. They " +
+                "change every day. Before you play your first game, Home suggests games either way.",
+        )
         else -> SettingText("")
     }
     SettingsKind.HOME_STATS -> SettingText(
         "This month and Most played",
-        "Hide removes the This month and Most played cards from Home's grid and carousel, and their chips from the dock " +
+        "Hide removes the This month card, and the Carousel's Most played, from Home, and their chips from the dock " +
             "on a tablet; the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
@@ -217,7 +222,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         val kept = " Hidden, the rest of the line closes the gap."
         when (row.title?.element) {
             TitleElement.NAME -> quiet(when (row.title.page) {
-                TitlePage.HOME -> "The selected item's name, above the Grid and under a Carousel's card. The note on why it is on Home, such as Pinned or Most played, stays either way."
+                TitlePage.HOME -> "The selected item's name, above the Grid and under a Carousel's card. The note on why it is on Home, such as Pinned, stays either way."
                 TitlePage.GAMES -> "The selected game's name, over the Grid and under a Carousel's card, on the Games tab and every console's and collection's game list."
                 TitlePage.CONSOLES -> "The selected console's name on the tab."
                 TitlePage.COLLECTIONS -> "The selected collection's name on the tab."
@@ -231,7 +236,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
                 TitlePage.TOOLS -> "Your place and the total, such as 3 / 15."
             } + kept)
             TitleElement.CONSOLE -> quiet(when (row.title.page) {
-                TitlePage.HOME -> "The selected game's console. A Carousel shows it above the game's name; the Grid shows it before the note on why the game is on Home, such as Pinned or Most played."
+                TitlePage.HOME -> "The selected game's console. A Carousel shows it above the game's name; the Grid shows it before the note on why the game is on Home, such as Pinned."
                 else -> "The selected game's console on the Games tab, over its name under a Carousel's card and before its facts over the Grid."
             } + kept)
             null -> SettingText("")

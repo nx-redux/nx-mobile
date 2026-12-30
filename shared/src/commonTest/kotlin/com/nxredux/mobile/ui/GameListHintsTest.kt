@@ -1,10 +1,15 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.SystemFolder
+import com.nxredux.mobile.runner.ContentRef
+import com.nxredux.mobile.storage.ResumeInfo
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.hintsThatFit
 import com.nxredux.mobile.ui.components.launcherTopActions
 import com.nxredux.mobile.ui.components.prioritisedHints
+import com.nxredux.mobile.ui.layouts.HomeShelf
 import com.nxredux.mobile.ui.layouts.LayoutToggles
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
@@ -113,6 +118,17 @@ class GameListHintsTest {
             listOf(Hint(NxButton.MENU, "Options"), Hint(NxButton.X, "Details"), Hint(NxButton.Y, "Netplay")),
             mainMenuHints(game, MenuCategory.HOME, tabMenu = false, netplay = true, canSearch = true, hasTopIcons = true, details = "Details"),
         )
+    }
+
+    @Test fun homeGridSaysWhatADoes() {
+        val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
+        val game = Listed(gba, GameEntry(ContentRef("r"), "G.gba", "G", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/GBA"))
+        fun a(row: MainRow, resumes: Boolean = false) =
+            mainMenuHints(row, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true, homeGrid = true, resumes = resumes).first { it.button == NxButton.A }.label
+        for (row in listOf(MainRow.Continue(game, ResumeInfo.NONE), MainRow.Pin(game), MainRow.Shelf(game, HomeShelf.RECENT))) {
+            assertEquals("Play", a(row)); assertEquals("Resume", a(row, resumes = true))
+        }
+        assertEquals("Swap", a(MainRow.ShowOthers)); assertEquals("Open", a(MainRow.AllGames)); assertEquals("Open", a(MainRow.MonthCard))
     }
 
     @Test fun mainMenuHintsAreContextualWhenTopIconsShow() {

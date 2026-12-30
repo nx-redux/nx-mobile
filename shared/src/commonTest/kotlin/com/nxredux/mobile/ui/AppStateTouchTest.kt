@@ -155,7 +155,7 @@ class AppStateTouchTest : AppStateRig() {
         assertEquals(mario, runner.launched.single().gamePath)
         runner.launched.clear()
         stepUntil({ state.screen.value is Screen.Systems }) { state.onButton(NxButton.B) }
-        state.selectHome { it is MainRow.Pin }                          // Tetris, back as a pin
+        state.selectHome { it is MainRow.Shelf }                        // Tetris, played before it
         mainTap(state, 0)                                               // Continue: highlights only
         assertTrue(runner.launched.isEmpty()); assertEquals(0, state.selection.value.index)
     }
@@ -378,12 +378,12 @@ class AppStateTouchTest : AppStateRig() {
 
     // A long press shows any row's description, even a line that fits with nothing more behind it; a row without one: nothing.
     @Test fun settings_long_press_shows_a_description_that_fits_and_nothing_without_one() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) }
         val state = state(settings)
         state.load()
         state.openSettings(SettingsSection.LAYOUT_HOME)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        val shelf = rows.indexOfFirst { it.kind == SettingsKind.SHELF_SHOWN && it.shelf == HomeShelf.NOT_STARTED }
+        val shelf = rows.indexOfFirst { it.kind == SettingsKind.SHELF_SHOWN && it.shelf == HomeShelf.NOT_STARTED }   // a List's: the Grid has no shelves
         val touch = touchRowAt(state, shelf)
         assertTrue(touch.info.isNotBlank()); assertFalse(nxShowsInfo(touch, state.settingInfoTruncated.value))   // fits: no icon, no X Info
         state.settingEvent(NxSettingEvent.Info(shelf))                            // the long press

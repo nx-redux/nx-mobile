@@ -22,11 +22,15 @@ internal val NO_STATS = HomeStats(null, null, signedIn = false, top = null, comp
 
 /**
  * The Home tab: the top section (Continue or Pick a game, any inline games), the row games, the
- * strip, the shelves' games and the pinned tools.
+ * strip, the shelves' games and the pinned tools. Home Grid's: [recents], the games played before the last one; [picks],
+ * suggestions while no game was played, the first in Pick a game's place; [morePicks], Show others has others to show;
+ * [tries], suggestions after the pinned games. No game is on it twice.
  */
 data class Home(
     val top: List<MainRow>, val pins: List<MainRow>, val strip: HomeStrip?, val freshInstall: Boolean,
     val shelves: List<MainRow.Shelf> = emptyList(), val tools: List<MainRow> = emptyList(),
+    val picks: List<MainRow.Shelf> = emptyList(), val morePicks: Boolean = false,
+    val recents: List<MainRow.Shelf> = emptyList(), val tries: List<MainRow.Shelf> = emptyList(),
 )
 
 /**
@@ -48,7 +52,7 @@ internal const val NO_PLAY_YET = "No play yet"
 internal const val STAT_PENDING = "\u2026"         // a stats value not computed yet
 
 /**
- * Home from the last game ([last]), the pins in their order and the stats. Continue's own game is never a pin.
+ * Home from the last game ([last]), the pins in their order and the stats. Continue's own game and the [recents] are never pins.
  * [Home.top] is Continue (or Pick a game), [Home.pins] the pinned games and [Home.tools] every pinned tool. [shelves]
  * ([homeShelves]) follow the pinned games, a fresh install's too (a library with nothing played still gets Not started).
  */
@@ -57,12 +61,15 @@ internal fun buildHome(
     shelves: List<Pair<HomeShelf, List<Listed>>> = emptyList(),
     tag: (HomeShelf, Listed) -> String? = { _, _ -> null },
     shot: (Listed) -> String? = { null },   // a game's hidden save state's frame ([HomeShot])
+    recents: List<Listed> = emptyList(),
 ): Home {
     val rows = shelves.flatMap { (k, games) -> games.map { MainRow.Shelf(it, k, tag(k, it), shot(it)) } }
     if (last == null && pinnedGames.isEmpty() && pinnedTools.isEmpty()) return Home(listOf(MainRow.PickAGame), emptyList(), strip = null, freshInstall = true, shelves = rows)
-    val games = pinnedGames.filterNot { it.game.path == last?.entry?.game?.path }.map { MainRow.Pin(it, shot(it)) }
+    val before = if (last == null) emptyList() else recents.filterNot { it.game.path == last.entry.game.path }
+    val shown = before.map { it.game.path }.toSet() + listOfNotNull(last?.entry?.game?.path)
+    val games = pinnedGames.filterNot { it.game.path in shown }.map { MainRow.Pin(it, shot(it)) }
     val tools = pinnedTools.map { MainRow.PinnedTool(it) }
-    return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, shelves = rows, tools = tools)
+    return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, shelves = rows, tools = tools, recents = before.map { MainRow.Shelf(it, HomeShelf.RECENT, null, shot(it)) })
 }
 
 /** Home with nothing read for it: Pick a game alone. What its tab holds while Layouts hides it. */
@@ -77,12 +84,15 @@ internal fun homeView(home: Home, rows: List<MainRow>): HomeView = HomeView(
 
 internal const val HOME_NEW_DAYS = 30
 internal const val HOME_PICK_UP_DAYS = 14
-/** The most games a shelf holds: Grid Home shows up to this many, the other Home layouts [HOME_SHELF_LIST_MAX]. */
+/** The most games a shelf holds; Home shows the first [HOME_SHELF_LIST_MAX] of them. */
 internal const val HOME_SHELF_MAX = 4
 /** The most games Not started holds: as many as the others. */
 internal const val HOME_NOT_STARTED_MAX = 4
 /** The most games a shelf shows on List, Minimal and Carousel Home. */
 internal const val HOME_SHELF_LIST_MAX = 3
+/** Home Grid's games played last, Continue's among them, and its suggestions. */
+internal const val HOME_RECENTS = 3
+internal const val HOME_TRIES = 3
 private const val SHELF_DAY_MS = 86_400_000L
 
 /** The most games [shelf] holds: Not started [HOME_NOT_STARTED_MAX], the others [HOME_SHELF_MAX] (4 each). */

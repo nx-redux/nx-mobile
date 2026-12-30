@@ -417,6 +417,8 @@ internal class SettingsRows(
                         HomeShelf.NOT_STARTED -> s.showNotStartedShelf = on
                         HomeShelf.MOST_PLAYED -> s.showMostPlayedShelf = on
                         HomeShelf.PICK_UP -> s.showPickUpShelf = on
+                        HomeShelf.TRY -> s.showGameSuggestions = on
+                        HomeShelf.RECENT -> Unit
                     }
                 }
             }
@@ -656,7 +658,10 @@ internal class SettingsRows(
         val options = when (c) {
             MenuCategory.HOME -> when {
                 style == MenuStyle.LIST -> listOf(SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label))
-                style == MenuStyle.GRID -> listOf(SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label))
+                style == MenuStyle.GRID -> listOf(
+                    SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label),
+                    SettingsRow(SettingsKind.SHELF_SHOWN, "Game suggestions", showHide(s.showGameSuggestions), shelf = HomeShelf.TRY),
+                )
                 MenuStyles.isCarousel(style) -> listOfNotNull(
                     orientation.copy(secondary = sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment).label).takeIf { style == MenuStyle.CAROUSEL },
                     SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label),
@@ -671,7 +676,8 @@ internal class SettingsRows(
                     .takeIf { c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },
             )
         }
-        val shelves = if (c != MenuCategory.HOME) emptyList() else group("Shelves", listOf(
+        // The Grid has no shelves: Browse all games is one press away.
+        val shelves = if (c != MenuCategory.HOME || style == MenuStyle.GRID) emptyList() else group("Shelves", listOf(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New", showHide(s.showNewShelf), shelf = HomeShelf.NEW),
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED),
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED),
@@ -780,6 +786,8 @@ internal class SettingsRows(
         HomeShelf.NOT_STARTED -> deps.settings.showNotStartedShelf
         HomeShelf.MOST_PLAYED -> deps.settings.showMostPlayedShelf
         HomeShelf.PICK_UP -> deps.settings.showPickUpShelf
+        HomeShelf.TRY -> deps.settings.showGameSuggestions
+        HomeShelf.RECENT -> true
     }
 
     /**

@@ -76,7 +76,7 @@ import com.nxredux.mobile.ui.theme.nxSelectionName
 import com.nxredux.mobile.ui.whenText
 import org.jetbrains.compose.resources.painterResource
 
-enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME }
+enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME, TRY, OTHERS, RECENT }
 
 internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
     is MainRow.Continue -> HomeKind.CONTINUE
@@ -86,10 +86,13 @@ internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
         HomeShelf.NOT_STARTED -> HomeKind.NOT_STARTED
         HomeShelf.PICK_UP -> HomeKind.PICK_UP
         HomeShelf.MOST_PLAYED -> HomeKind.MOST_PLAYED
+        HomeShelf.TRY -> HomeKind.TRY
+        HomeShelf.RECENT -> HomeKind.RECENT
     }
     MainRow.MonthCard -> HomeKind.THIS_MONTH
     MainRow.MostPlayedCard -> HomeKind.MOST_PLAYED
     MainRow.AllGames -> HomeKind.ALL_GAMES
+    MainRow.ShowOthers -> HomeKind.OTHERS
     is MainRow.PinnedTool, is MainRow.MoreTools -> HomeKind.TOOL
     MainRow.PickAGame -> HomeKind.WELCOME
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
@@ -104,6 +107,7 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
     MainRow.MonthCard -> "This month"
     MainRow.MostPlayedCard -> stats.top?.let { homeStripTitle(it.name) } ?: "Most played"
     MainRow.AllGames -> "All games"
+    MainRow.ShowOthers -> SHOW_OTHERS
     is MainRow.PinnedTool -> row.row.label
     is MainRow.MoreTools -> "Pinned apps"
     MainRow.PickAGame -> HOME_WELCOME
@@ -134,11 +138,46 @@ internal fun homeFacts(
     )
     MainRow.MostPlayedCard -> HomeFacts(topConsole)
     MainRow.AllGames -> HomeFacts(null, extra = listOf(gamesLabel(games), consolesLabel(consoles)))
+    MainRow.ShowOthers -> HomeFacts(null, extra = listOf(SHOW_OTHERS_LINE))
     MainRow.PickAGame -> HomeFacts(null, extra = listOf(homeWelcomeTitle(games)))
     is MainRow.PinnedTool -> HomeFacts(null, extra = listOf(if (row.row.appId != null) "Android app" else "App"))
     is MainRow.MoreTools -> HomeFacts(null, extra = listOf(homeMoreLabel(row.count)))
     is MainRow.System, is MainRow.Collection, is MainRow.Tool -> HomeFacts(null)
 }
+
+internal const val BROWSE_ALL_GAMES = "Browse all games"
+internal const val SHOW_OTHERS = "Show others"
+private const val SHOW_OTHERS_LINE = "Other games to start with"
+
+/** The name on Home Grid's details of [row]. */
+internal fun homeGridName(row: MainRow, stats: HomeStats): String =
+    if (row == MainRow.AllGames) BROWSE_ALL_GAMES else homeTopName(row, stats)
+
+/**
+ * Home Grid's line under the name: a game's console, a suggestion's [genre], why it is here ([homeReason]) and its play
+ * time. [narrow]: an upright screen, in fewer words.
+ */
+internal fun homeGridFacts(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long, genre: String?, narrow: Boolean, console: Boolean = true): HomeFacts {
+    val words = when (row) {
+        is MainRow.Continue -> listOfNotNull(if (narrow) "Continue" else "Continue playing", gameTime(info))
+        is MainRow.Pin -> listOfNotNull("Pinned", gameTime(info))
+        is MainRow.Shelf ->
+            if (row.shelf == HomeShelf.TRY) listOfNotNull(genre.takeIf { !narrow }, homeReason(row, info, stats, now))
+            else listOfNotNull(homeReason(row, info, stats, now), gameTime(info).takeIf { !narrow })
+        MainRow.AllGames -> listOf("Every console and collection")
+        MainRow.ShowOthers -> listOf(SHOW_OTHERS_LINE)
+        else -> return homeReason(row, info, stats, now)?.let { HomeFacts(null, extra = listOf(it)) } ?: homeFacts(row, stats, signedIn = false)
+    }
+    return HomeFacts(row.listed()?.system?.displayName?.takeIf { console }, extra = words)
+}
+
+/** The first of a [stored] game's genres ("Action / Adventure"). */
+internal fun firstGenre(stored: StoredGameInfo?): String? = stored?.genre?.split('/', ',')?.first()?.trim()?.ifEmpty { null }
+
+/** [n] with its thousands apart ("1,240"). */
+internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
+
+internal fun groupedGames(n: Int): String = if (n == 1) gamesLabel(1) else "${grouped(n)} games"
 
 /** What "+N" stands for: the [count] pinned tools past the last place. */
 internal fun homeMoreLabel(count: Int): String = "$count more"
@@ -153,6 +192,8 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
         HomeShelf.NEW -> row.entry.game.firstSeen?.let { "Added " + whenText(now, it).lowerFirst() } ?: HomeShelf.NEW.label
         HomeShelf.NOT_STARTED -> "Not started yet"
         HomeShelf.PICK_UP -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: HomeShelf.PICK_UP.label
+        HomeShelf.TRY -> "Try this one"
+        HomeShelf.RECENT -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: "Played recently"
     }
     MainRow.MostPlayedCard -> "Most played this month"
     MainRow.MonthCard -> "Played on ${stats.days.count { it > 0L }} of ${stats.days.size} days"
@@ -213,18 +254,6 @@ internal fun homeShownGame(info: GameInfo?, shown: InfoShown): GameInfo? = info?
     )
 }
 
-internal fun homeReasonFacts(row: MainRow, reason: String?, details: HomeFacts, topConsole: String?, small: Boolean, console: Boolean = true): HomeFacts {
-    reason ?: return details
-    val name = when (row) {
-        is MainRow.Continue -> row.entry.system.displayName
-        is MainRow.Pin -> row.entry.system.displayName
-        is MainRow.Shelf -> row.entry.system.displayName
-        MainRow.MostPlayedCard -> topConsole
-        else -> null
-    }
-    return HomeFacts(name.takeIf { !small && console }, extra = listOf(reason))
-}
-
 // 24-unit SVG paths (filled unless stroke = true).
 private class HomeGlyph(val path: String, val stroke: Boolean = false)
 
@@ -235,19 +264,33 @@ private val GLYPHS = mapOf(
     HomeKind.NEW to HomeGlyph("M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"),
     HomeKind.NOT_STARTED to HomeGlyph("M12 5a7 7 0 1 0 0.01 0z", stroke = true),
     HomeKind.PICK_UP to HomeGlyph("M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", stroke = true),
+    HomeKind.RECENT to HomeGlyph("M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", stroke = true),
     HomeKind.THIS_MONTH to HomeGlyph("M12 3a9 9 0 1 0 0.01 0zM12 7v5l3 2", stroke = true),
     HomeKind.ALL_GAMES to HomeGlyph("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"),
     HomeKind.WELCOME to HomeGlyph("M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"),
     HomeKind.TOOL to HomeGlyph("M12 5v14M5 12h14", stroke = true),
+    HomeKind.TRY to HomeGlyph("M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"),
+    HomeKind.OTHERS to HomeGlyph("M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6l3-3.6h4M18 3l3 3-3 3M18 15l3 3-3 3", stroke = true),
 )
 
 @Composable
-internal fun HomeKindGlyph(kind: HomeKind, size: Dp, color: Color, modifier: Modifier = Modifier) {
-    val glyph = GLYPHS.getValue(kind)
+internal fun HomeKindGlyph(kind: HomeKind, size: Dp, color: Color, modifier: Modifier = Modifier) =
+    HomeGlyphIcon(GLYPHS.getValue(kind), size, color, modifier)
+
+/** Books on a shelf: Browse all games. */
+private val SHELF_GLYPH = HomeGlyph("M4 4v16M9 4v16M14 4.6l5.4 15M2.5 20h19", stroke = true)
+
+/** The icon of Home Grid's Browse all games or Show others ([row]). */
+@Composable
+internal fun HomeActionGlyph(row: MainRow, size: Dp, color: Color, modifier: Modifier = Modifier) =
+    HomeGlyphIcon(if (row == MainRow.AllGames) SHELF_GLYPH else GLYPHS.getValue(HomeKind.OTHERS), size, color, modifier, stroke = 2f)
+
+@Composable
+private fun HomeGlyphIcon(glyph: HomeGlyph, size: Dp, color: Color, modifier: Modifier = Modifier, stroke: Float = 2.6f) {
     val path = remember(glyph) { PathParser().parsePathString(glyph.path).toPath() }
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, this.size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-            if (glyph.stroke) drawPath(path, color, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (glyph.stroke) drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
             else drawPath(path, color)
         }
     }
@@ -454,4 +497,7 @@ internal val HomeKind.word: String get() = when (this) {
     HomeKind.ALL_GAMES -> "All games"
     HomeKind.TOOL -> "App"
     HomeKind.WELCOME -> "Welcome"
+    HomeKind.TRY -> "Try this"
+    HomeKind.OTHERS -> SHOW_OTHERS
+    HomeKind.RECENT -> HomeShelf.RECENT.label
 }

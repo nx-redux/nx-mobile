@@ -403,6 +403,8 @@ class AppState(
             override fun libraryHome(): String? = libraryIndex.snapshot?.home
             override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
             override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
+            override fun picks(inputs: HomeInputs): List<Listed> = this@AppState.picksFor(inputs)
+            override fun suggestions(): Boolean = deps.settings.showGameSuggestions
             // Most played: its play time; Pick up again: when it was last played.
             override fun shelfTag(shelf: HomeShelf, game: Listed): String? = when (shelf) {
                 HomeShelf.MOST_PLAYED -> _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
@@ -674,6 +676,7 @@ class AppState(
     /** Stored ScreenScraper info by game path, for the games highlighted so far: a caption's genre and release. */
     val gameMeta: StateFlow<Map<String, StoredGameInfo>> get() = topScreen.gameMeta
     private var gameInfoDirty = false   // a refresh was asked for while one ran: it runs once more
+    private val picksCache = HomePicksCache()   // Home Grid's suggestions while their inputs hold ([picksFor])
     private val shelvesCache = HomeShelvesCache()   // Home's shelves while their inputs hold ([shelvesFor])
     private var gameInfoRead = false    // a [refreshGameInfo] pass has read play time: the shelves can go by play time
     private var lastTimes: Map<String, GameTotal> = emptyMap()   // the last play time read that worked ([refreshGameInfo])
@@ -1018,7 +1021,8 @@ class AppState(
         // a played game has one, so the recents and the pins are every candidate.
         val shots = homeShots(listOfNotNull(lastGame) + pinned + playedGames)
         val last = lastGame?.let { e -> MainRow.Continue(e, deps.userData.resumeInfo(e.system.tag, e.game.fileName), shots[e.game.path]) }
-        val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots)
+        if (homeStyle() == MenuStyle.GRID && (last == null || deps.settings.showGameSuggestions)) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
+        val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots, playedGames.filterNot { it.game.path == lastGame?.game?.path })
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the stats as they are now, after the reads
         homeTab.homeInputs = inputs
         allMenuTabs = menuTabsWith(built, homeTab.homeRows(built), lookup, tools)
@@ -1086,7 +1090,7 @@ class AppState(
     }
 
     /**
-     * Home's shelves for [inputs] now, in every layout on every frame: the library, game info and today, [homeShelves].
+     * Home's shelves for [inputs] now, in every layout but the Grid, on every frame: the library, game info and today, [homeShelves].
      * None before the first game info read ([gameInfoRead]): a cold start would otherwise show every game as Not
      * started, then swap the shelves; that read's rebuild adds them once. Kept between rebuilds ([shelvesCache]).
      */
@@ -1098,6 +1102,16 @@ class AppState(
         // A shelf Layouts hides drops after the pick, so its games never move to another shelf.
         val hidden = HomeShelf.entries.filterTo(HashSet()) { !settingsContent.shelfShown(it) }   // a hidden shelf takes no game: the others may show them
         return shelvesCache.shelves(systemsCache, _gameInfo.value, inputs.recent, exclude, now, deps.calendar.dayStart(now), hidden)
+    }
+
+    /**
+     * Home Grid's suggestions for [inputs] ([HomePicks]): never a game played, or one on Home. Once a game was played, none
+     * before the first game info read, as [shelvesFor]'s.
+     */
+    private fun picksFor(inputs: HomeInputs): List<Listed> {
+        if (inputs.last != null && !gameInfoRead) return emptyList()
+        val played = _gameInfo.value.filterValues { it.lastPlayedAt != null || (it.totalMs ?: 0L) > 0L }.keys
+        return picksCache.picks(systemsCache, deps.calendar.dayStart(clockNow()), inputs.recent + inputs.games.map { it.game.path } + played, ::allGames)
     }
 
     /**
@@ -3142,6 +3156,7 @@ class AppState(
             // This month's most played game, as a pin; gone from the library, its play time in Game Tracker.
             MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
             MainRow.AllGames -> showTab(MenuCategory.GAMES)
+            MainRow.ShowOthers -> homeTab.showOtherPicks()
             is MainRow.MoreTools -> homeTab.openToolsSheet()
             null -> Unit
         }

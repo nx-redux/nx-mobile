@@ -20,10 +20,13 @@ import com.nxredux.mobile.ui.layouts.homeCarouselStep
 import com.nxredux.mobile.ui.layouts.homeDockCentres
 import com.nxredux.mobile.ui.layouts.homeDockFit
 import com.nxredux.mobile.ui.layouts.homeNavShape
-import com.nxredux.mobile.ui.layouts.HomeCards
 import com.nxredux.mobile.ui.layouts.homeCards
 import com.nxredux.mobile.ui.layouts.homeCardsStep
+import com.nxredux.mobile.ui.layouts.homeDockChip
+import com.nxredux.mobile.ui.layouts.homeGridPlan
 import com.nxredux.mobile.ui.layouts.homeGridRowStep
+import com.nxredux.mobile.ui.layouts.homeHeroRows
+import com.nxredux.mobile.ui.layouts.homePickCount
 import com.nxredux.mobile.ui.layouts.homeUnits
 import com.nxredux.mobile.ui.layouts.pinnedSheetCols
 import com.nxredux.mobile.ui.pad.NxButton
@@ -47,21 +50,22 @@ private data class HomeBuild(val rows: List<MainRow>, val view: HomeView)
 
 /**
  * What [Home] was built from (to rebuild it with new stats or a new frame, no I/O): [recent] are recent.txt's paths, for
- * Not started; [shots] the hidden save states' frames by game path ([HomeShot]), for the pins and the shelves.
+ * Not started; [recents] the games played before [last], newest first; [shots] the hidden save states' frames by game path ([HomeShot]), for the pins and the shelves.
  */
 internal data class HomeInputs(
     val last: MainRow.Continue?, val games: List<Listed>, val tools: List<ToolRow>, val recent: Set<String>,
-    val shots: Map<String, String> = emptyMap(),
+    val shots: Map<String, String> = emptyMap(), val recents: List<Listed> = emptyList(),
 )
 
-/** [row], a Home row, in the new Home [rows]: itself; else a shelf game's pin when it was just pinned. Null: gone. */
+/** [row], a Home row, in the new Home [rows]: itself; else the game's pin or its
+ * place among the recent games. Null: gone (an unpinned game's suggestion is no place to follow it to). */
 internal fun homeRowIn(row: MainRow?, rows: List<MainRow>): Int? {
     if (row == null) return null
     rows.indexOf(row).takeIf { it >= 0 }?.let { return it }
-    return when (row) {
-        is MainRow.Shelf -> rows.indexOfFirst { it is MainRow.Pin && it.entry.game.path == row.entry.game.path }.takeIf { it >= 0 }
-        else -> null
-    }
+    val path = ((row as? MainRow.Shelf)?.entry ?: (row as? MainRow.Pin)?.entry ?: return null).game.path
+    return rows.indexOfFirst { r ->
+        ((r as? MainRow.Pin)?.entry ?: (r as? MainRow.Shelf)?.takeIf { it.shelf == HomeShelf.RECENT }?.entry)?.game?.path == path
+    }.takeIf { it >= 0 }
 }
 
 /**
@@ -89,6 +93,10 @@ internal interface HomeHost {
     fun resolveOne(path: String): Listed?
     /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
     fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>>
+    /** Home Grid's suggestions for [inputs], best first ([HomePicks]): no game played or on Home. */
+    fun picks(inputs: HomeInputs): List<Listed> = emptyList()
+    /** Layouts → Game suggestions: Home Grid suggests games once one was played. */
+    fun suggestions(): Boolean = true
     /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time, Pick up again's last played; null for the rest. */
     fun shelfTag(shelf: HomeShelf, game: Listed): String? = null
     /** The Home tab rebuilt from what it was last built from (new stats). */
@@ -144,20 +152,40 @@ internal class HomeController(
     private fun homeFrameNow(): HomeFrame = homeFrame ?: HOME_STAND_IN
 
     /**
-     * Home from its [inputs], with Home's shelves ([HomeHost.shelvesFor]): the Calm grid shows each whole, the other
-     * layouts up to [HOME_SHELF_LIST_MAX] a shelf.
+     * Home from its [inputs]: with its shelves ([HomeHost.shelvesFor]), up to [HOME_SHELF_LIST_MAX] games each, but the Grid
+     * with none: the games played last and suggestions ([withPicks]) instead.
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
-        val picked = host.shelvesFor(inputs)
-        val shelves = picked.map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
-        fun build(shown: List<Pair<HomeShelf, List<Listed>>>) =
-            buildHome(last, games, tools, homeStats, shown, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
-        when (host.homeStyle()) {
-            MenuStyle.LIST, MenuStyle.MINIMAL, MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> return build(shelves)
-            MenuStyle.GRID -> Unit
+        if (host.homeStyle() == MenuStyle.GRID) {
+            val built = buildHome(last, games, tools, homeStats, shot = { inputs.shots[it.game.path] }, recents = inputs.recents.take(HOME_RECENTS - 1))
+            return withPicks(built, inputs)
         }
-        return build(picked)   // the unit grid shows every shelf game ([homeShelfMax] each)
+        val shelves = host.shelvesFor(inputs).map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
+        return buildHome(last, games, tools, homeStats, shelves, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
+    }
+
+    /** How often Show others was pressed: each press turns to the next suggestions. */
+    private var picksRound = 0
+
+    /** Show others: Home with the next suggestions, the selection staying on it. */
+    fun showOtherPicks() { picksRound++; host.rebuildHomeTab() }
+
+    /**
+     * [built] with suggestions: a page of them on a fresh install; else [HOME_TRIES] at the end ([HomeHost.suggestions]),
+     * the first of them the big one while no game was played.
+     */
+    private fun withPicks(built: Home, inputs: HomeInputs): Home {
+        val first = inputs.last == null
+        if (!first && !host.suggestions()) return built
+        val all = host.picks(inputs)
+        fun rows(games: List<Listed>) = games.map { MainRow.Shelf(it, HomeShelf.TRY) }
+        if (built.freshInstall) {
+            val count = homePickCount(homeUnits(homeFrameNow().copy(homeGrid = true)))
+            return built.copy(picks = rows(picksOnTurn(all, picksRound, count)), morePicks = all.size > count)
+        }
+        val big = if (first) 1 else 0
+        return built.copy(picks = rows(all.take(big)), tries = if (host.suggestions()) rows(all.take(HOME_TRIES).drop(big)) else emptyList())
     }
 
     /**
@@ -169,8 +197,8 @@ internal class HomeController(
         val u = homeUnits(homeFrameNow())
         val tv = u.face == HomeFace.TV
         // The cards are the tablet dock's chips, every style there (its Carousel sits in the Grid's frame).
-        val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP)
-        return homeRows(built, style, host.homeCards(), tv, dockFit = if (tv) homeDockFit(u, chips) else 0)
+        val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP) || tv && style == MenuStyle.GRID
+        return homeRows(built, style, host.homeCards(), tv, dockFit = if (tv) homeDockFit(u, chips) else 0, low = u.homeGrid && homeHeroRows(u) == 1)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
@@ -331,7 +359,7 @@ internal class HomeController(
     }
 
     /**
-     * The d-pad on the Home tab. The Calm grid: [homeGridRowStep]; a held key's
+     * The d-pad on the Home tab. The Grid: [homeGridRowStep]; a held key's
      * [repeat] never wraps. False off Home (or with a menu open).
      */
     fun homeMove(button: NxButton, repeat: Boolean): Boolean {
@@ -488,37 +516,21 @@ internal fun homeToolIn(prev: MainRow, rows: List<MainRow>, pinned: List<ToolRow
 /** Whether [row] is a pinned tool or the "+N" after them. */
 internal fun homeStripRow(row: MainRow): Boolean = row is MainRow.PinnedTool || row is MainRow.MoreTools
 
-/**
- * A grid item's width in units: Continue (or Welcome) 4, every other 2; with [landscape] games every game and the
- * stat cards and the tools' group 4 too; on the tablet every game 2, six across, or with [landscape] games 4, three across.
- */
-internal fun homeItemUnits(row: MainRow, tv: Boolean = false, landscape: Boolean = false): Int = when {
-    tv -> if (landscape) 4 else 2
-    row is MainRow.Continue || row == MainRow.PickAGame -> 4
-    landscape && (homeStripRow(row) || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MonthCard || row == MainRow.MostPlayedCard) -> 4
-    else -> 2
-}
-
 /** Where Home's content ends in [rows]: on the tablet ([tv]) the dock's first tool or chip; elsewhere every row is content. */
 internal fun homeGridEnd(rows: List<MainRow>, tv: Boolean): Int =
-    rows.indexOfFirst { tv && (homeStripRow(it) || it == MainRow.MonthCard || it == MainRow.MostPlayedCard) }.takeIf { it >= 0 } ?: rows.size
+    rows.indexOfFirst { tv && (homeStripRow(it) || homeDockChip(it)) }.takeIf { it >= 0 } ?: rows.size
 
 /** The rows in [rows] apart from the games and cards: the pinned tools, or the tablet's ([tv]) whole dock. */
 private fun homeToolsPart(rows: List<MainRow>, tv: Boolean): IntRange =
     if (tv) homeGridEnd(rows, tv = true) until rows.size else homeCards(rows, tv = false).group
 
-/** The Calm grid's d-pad shape for Home's [rows] on [u]: its cards ([homeCards]), then the tablet's dock. */
+/** Home Grid's d-pad shape for Home's [rows] on [u]: its cards ([homeGridPlan]), then the tablet's dock. */
 internal fun homeGridShape(rows: List<MainRow>, u: HomeUnits): HomeNavShape {
-    val tv = u.face == HomeFace.TV
-    val widths = homeCardUnits(rows, homeCards(rows, tv), tv, u.landscape)
-    if (!tv) return homeNavShape(widths, u)
+    val cells = homeGridPlan(rows, u).cells
+    if (u.face != HomeFace.TV) return homeNavShape(cells, u)
     val end = homeGridEnd(rows, tv = true)
-    return homeNavShape(widths, u, (end until rows.size).toList(), homeDockCentres(rows.drop(end), u))
+    return homeNavShape(cells, u, (end until rows.size).toList(), homeDockCentres(rows.drop(end), u))
 }
-
-/** Each of [cards]' width on the grid ([homeItemUnits]). */
-internal fun homeCardUnits(rows: List<MainRow>, cards: HomeCards, tv: Boolean, landscape: Boolean): List<Int> =
-    List(cards.count) { homeItemUnits(rows[cards.rowOf(it)], tv, landscape) }
 
 /** Whether UP from [from] to [to] went down the list, or DOWN went up it: a wrap round its ends. */
 internal fun wrapped(button: NxButton, from: Int, to: Int): Boolean =

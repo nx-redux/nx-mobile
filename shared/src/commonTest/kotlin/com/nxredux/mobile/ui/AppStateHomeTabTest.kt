@@ -73,6 +73,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertTrue(rows.drop(2 + state.toolPins.size).all { it is MainRow.Shelf }, "$rows")
     }
 
+    private fun listHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) }
     private fun gridHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.GRID) }
     private val novaHome = HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f)
 
@@ -91,8 +92,8 @@ class AppStateHomeTabTest : AppStateRig() {
         assertTrue(MainRow.MonthCard !in assertIs<Screen.Systems>(state.screen.value).rows)
     }
 
-    // Calm grid: Continue, This month, the tools' group, then the pinned games.
-    @Test fun grid_home_rows_are_the_cards_the_tools_then_the_games() = runTest {
+    // Grid: Continue, This month, the pinned games, the suggestions, the tools' group, then Browse all games.
+    @Test fun grid_home_rows_are_the_games_the_tools_then_browse_all() = runTest {
         val state = homeFixture(gridHome())
         state.onHomeLayout(novaHome); advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
@@ -100,8 +101,9 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(MainRow.MonthCard, rows[1])
         val tools = state.toolPins.size
         assertTrue(tools in 1..HOME_GROUP_MAX, "fixture tools: $tools")
-        assertTrue(rows.subList(2, 2 + tools).all { it is MainRow.PinnedTool }, "$rows")
-        assertIs<MainRow.Pin>(rows[2 + tools])
+        assertIs<MainRow.Pin>(rows[2])
+        assertEquals(MainRow.AllGames, rows.last())
+        assertTrue(rows.dropLast(1).takeLast(tools).all { it is MainRow.PinnedTool }, "$rows")
     }
 
     // A on This month opens Game Tracker.
@@ -115,12 +117,12 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     // Most played whose game left the library: A opens Game Tracker, where its time still is.
-    @Test fun grid_home_most_played_gone_opens_game_tracker() = runTest {
+    @Test fun carousel_home_most_played_gone_opens_game_tracker() = runTest {
         val tracker = object : GameTimeData by NoGameTime {
             override suspend fun totals() = emptyList<GameTotal>()
             override suspend fun window(sinceMs: Long, nowMs: Long) = WindowTotals(3_600_000L, total("/Roms/Gone (GB)/Gone.gb", "Gone", 3_600_000L))
         }
-        val state = homeFixture(gridHome(), gameTime = tracker)
+        val state = homeFixture(carouselHome(), gameTime = tracker)
         state.onHomeLayout(novaHome); advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertTrue(MainRow.MostPlayedCard in rows, "$rows")
@@ -374,7 +376,8 @@ class AppStateHomeTabTest : AppStateRig() {
         resumable[("GBA" to "Mario.gba")] = ResumeInfo(2)                // it saved while playing
         state.onForeground(); advanceUntilIdle()                         // back from the game: Mario is Continue, out of the row
         assertEquals(mario, assertIs<MainRow.Continue>(state.screen.value.homeRows[0]).entry.game.path)
-        assertEquals(listOf(tetris), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.path })   // Tetris back
+        assertEquals(listOf(tetris), state.recentGames())                // Tetris, played before it
+        assertTrue(state.screen.value.homeRows.none { it is MainRow.Pin })   // both pins are among the recent games
         state.select(0); advanceUntilIdle()
         assertTrue(state.resumeInfo.value.canResume)                     // its new save: it resumes
         state.onButton(NxButton.A); advanceUntilIdle()
@@ -395,19 +398,44 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(ContextKind.UNPIN, menuKinds(state).first())       // pinned now: Unpin leads the full game menu
     }
 
-    // No pins: the shelves follow Continue and the cards on the grid; RIGHT walks from Continue to them.
-    @Test fun without_pins_the_shelves_follow_continue() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent(tetris))), gameTime = HomeGameTime())
+    private fun noSuggestions() = MemorySettings(ContentRef("Home")).apply { showGameSuggestions = false }
+    private fun AppState.shelfGames(shelf: HomeShelf) =
+        screen.value.homeRows.filterIsInstance<MainRow.Shelf>().filter { it.shelf == shelf }.map { it.entry.game.path }
+    private fun AppState.recentGames() = shelfGames(HomeShelf.RECENT)
+
+    // Continue and the two games before it, then the pins and the suggestions: no game twice, none played suggested.
+    @Test fun grid_home_shows_no_game_twice() = runTest {
+        val settings = gridHome()
+        val data = FakeUserData(recents = (1..4).map { Recent(b2Path(it)) }, pins = listOf(2, 5).map { Shortcut(b2Path(it), "G$it") })
+        val state = state(settings, src = b2Source, data = data)
+        state.load(); advanceUntilIdle()
+        state.onHomeLayout(LAND); advanceUntilIdle()
+        assertEquals(listOf(2, 3).map(b2Path), state.recentGames())
+        assertEquals(listOf(b2Path(5)), state.screen.value.homeRows.filterIsInstance<MainRow.Pin>().map { it.entry.game.path })
+        val tries = state.shelfGames(HomeShelf.TRY)
+        assertTrue(tries.isNotEmpty() && tries.none { t -> t in (1..5).map(b2Path) }, "$tries")
+        state.openSettings(SettingsSection.LAYOUT_HOME)
+        state.select(assertIs<Screen.Settings>(state.screen.value).rows.indexOfFirst { it.label == "Game suggestions" })
+        state.padStep(NxButton.RIGHT); advanceUntilIdle()
+        assertFalse(settings.showGameSuggestions)
+        repeat(4) { if (state.screen.value !is Screen.Systems) state.back() }
+        advanceUntilIdle()
+        assertEquals(emptyList(), state.shelfGames(HomeShelf.TRY))
+    }
+
+    // No pins: Browse all games follows Continue and This month on the grid; RIGHT walks from Continue to it.
+    @Test fun without_pins_browse_all_games_follows_continue() = runTest {
+        val state = state(noSuggestions(), data = FakeUserData(recents = listOf(Recent(tetris))), gameTime = HomeGameTime())
         state.load(); advanceUntilIdle()
         state.onHomeLayout(LAND); advanceUntilIdle()
         assertEquals(0, state.screen.value.homeRows.count { it is MainRow.Pin })   // Continue, no pins
         state.select(0)
-        repeat(3) { if (state.homeFocus() !is MainRow.Shelf) state.onButton(NxButton.RIGHT) }   // past the cards
-        assertIs<MainRow.Shelf>(state.homeFocus())
+        repeat(3) { if (state.homeFocus() != MainRow.AllGames) state.onButton(NxButton.RIGHT) }   // past This month
+        assertEquals(MainRow.AllGames, state.homeFocus())
     }
 
     // The rows skip the Continue game; when Continue moves to another game, that one leaves the rows and the previous
-    // one comes back on the rebuild. A focused pin still shown stays focused (the identity remap), and so does the
+    // one is the first recent game. A focused pin still shown stays focused (the identity remap), and so does the
     // remembered one.
     @Test fun the_pinned_rows_skip_the_continue_game_and_follow_it() = runTest {
         val data = FakeUserData(recents = listOf(Recent(tetris)), pins = listOf(Shortcut(tetris, "Tetris"), Shortcut(mario, "Mario"), Shortcut(mk, "Mario Kart DS")))
@@ -420,20 +448,21 @@ class AppStateHomeTabTest : AppStateRig() {
         data.recents = listOf(Recent(mario), Recent(tetris))                      // Mario played since
         state.onForeground(); advanceUntilIdle()
         assertEquals(mario, assertIs<MainRow.Continue>(state.screen.value.homeRows[0]).entry.game.path)
-        assertEquals(listOf(tetris, mk), pinPaths())                               // Tetris is back, Mario skipped
+        assertEquals(listOf(mk), pinPaths())                                       // Mario and Tetris are the recent games
+        assertEquals(listOf(tetris), state.recentGames())
         fun focused() = state.screen.value.homeRows[state.selection.value.index]
         assertEquals(mk, assertIs<MainRow.Pin>(focused()).entry.game.path)        // focus kept on Mario Kart
     }
 
-    // Continue's game the only pin: no pin row; RIGHT walks past the cards to the first shelf tile.
+    // Continue's game the only pin: no pin row; RIGHT walks past This month to Browse all games.
     @Test fun the_continue_game_as_the_only_pin_leaves_no_pinned_row() = runTest {
         val data = FakeUserData(recents = listOf(Recent(tetris)), pins = listOf(Shortcut(tetris, "Tetris")))
-        val state = state(MemorySettings(ContentRef("Home")), data = data)
+        val state = state(noSuggestions(), data = data)
         state.load(); advanceUntilIdle()
         assertEquals(0, state.screen.value.homeRows.count { it is MainRow.Pin })   // Continue, no pin row
         state.select(0)
-        repeat(3) { if (state.homeFocus() !is MainRow.Shelf) state.onButton(NxButton.RIGHT) }   // past the cards
-        assertIs<MainRow.Shelf>(state.homeFocus())
+        repeat(3) { if (state.homeFocus() != MainRow.AllGames) state.onButton(NxButton.RIGHT) }   // past This month
+        assertEquals(MainRow.AllGames, state.homeFocus())
     }
 
     // Home left open past midnight: the next Home show or focus move on a new day recomputes the stats (a date compare);
@@ -509,7 +538,7 @@ class AppStateHomeTabTest : AppStateRig() {
     @Test fun hiding_the_home_tab_drops_the_built_home_and_showing_it_builds_it_once() = runTest {
         val gameTime = HomeGameTime(WindowTotals(3_600_000L, total(tetris, "Tetris", 3_600_000L)))
         val data = HomeReadsData(listOf(Recent(tetris)))
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = listHome()
         val state = state(settings, data = data, gameTime = gameTime)
         state.load(); advanceUntilIdle()
         state.onHomeLayout(LAND); advanceUntilIdle()
@@ -597,7 +626,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertNull(state.strip.achievements)   // signed out: "Sign in"
     }
     @Test fun a_on_pick_a_game_lands_on_consoles() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
+        val state = state(listHome())
         state.load(); advanceUntilIdle()
         assertEquals(listOf(MainRow.PickAGame), state.screen.value.homeRows.filterNot { it is MainRow.Shelf })   // nothing played, no pins
         state.onButton(NxButton.A)
@@ -641,7 +670,7 @@ class AppStateHomeTabTest : AppStateRig() {
     // The page keys its animations on its layout, not on each Screen (App.kt): closing a menu swaps in what it held back
     // itself, without Home having to report its frame again.
     @Test fun closing_a_menu_swaps_in_the_home_rows_it_held_back() = runTest {
-        val state = b2Home(games = 3, tools = 7, recent = 3); state.load(); advanceUntilIdle()   // Continue: G3; pins G1 G2
+        val state = b2Home(games = 3, tools = 7, recent = 3, style = MenuStyle.LIST); state.load(); advanceUntilIdle()   // Continue: G3; pins G1 G2
         state.onHomeLayout(LAND); advanceUntilIdle()
         assertTrue(state.shelfRows.isNotEmpty())                         // every frame shows the shelves
         assertEquals(LAND, state.homeView.value.frame)
@@ -657,7 +686,7 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun shelves_show_on_the_large_frame() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))           // Tetris, Mario, Mario Kart: never played, no pins
+        val state = state(listHome())           // Tetris, Mario, Mario Kart: never played, no pins
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
         val rows = state.screen.value.homeRows
@@ -667,9 +696,9 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(listOf(HomeShelf.NOT_STARTED to 3), state.homeView.value.shelves)
     }
 
-    // Grid Home on the portrait type shows the shelves too (under the pin rows), once the game info is read.
-    @Test fun grid_home_on_a_portrait_frame_shows_shelves() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))           // Tetris, Mario, Mario Kart: never played, no pins
+    // List Home on the portrait type shows the shelves too, once the game info is read.
+    @Test fun list_home_on_a_portrait_frame_shows_shelves() = runTest {
+        val state = state(listHome())           // Tetris, Mario, Mario Kart: never played, no pins
         state.load(); advanceUntilIdle()
         state.onHomeLayout(HomeFrame(400f, 700f, portrait = true)); advanceUntilIdle()
         val rows = state.screen.value.homeRows
@@ -679,11 +708,11 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun shelves_follow_the_frame() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
+        val state = state(listHome())
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
         state.select(state.screen.value.homeRows.lastIndex); advanceUntilIdle()   // on the last shelf game
-        // Every frame shows the shelves (Grid Home); the focus stays in range as the rows are rebuilt.
+        // Every frame shows the shelves; the focus stays in range as the rows are rebuilt.
         for (f in listOf(LAND, PORT, FOLD)) {
             state.onHomeLayout(f); advanceUntilIdle()
             assertEquals(3, state.shelfRows.size, "$f")
@@ -693,7 +722,7 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun layouts_hides_the_not_started_shelf_and_reset_brings_it_back() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = listHome()
         val state = state(settings)
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
@@ -718,7 +747,7 @@ class AppStateHomeTabTest : AppStateRig() {
 
     // Reset to defaults rebuilds Home as the single rows do: the shelf hidden by its row comes back on Home, not only in the setting.
     @Test fun reset_to_defaults_rebuilds_home_with_the_shelves_back() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = listHome()
         val state = state(settings)
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
@@ -733,7 +762,7 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun the_shelf_rows_show_only_with_the_home_tab() = runTest {
-        val settings = MemorySettings(ContentRef("Home"))
+        val settings = listHome()
         val state = state(settings)
         state.load()
         fun shelves() = assertIs<Screen.Settings>(state.screen.value).rows.filter { it.kind == SettingsKind.SHELF_SHOWN }.map { it.shelf }
@@ -747,7 +776,7 @@ class AppStateHomeTabTest : AppStateRig() {
     @Test fun a_shelf_game_opens_like_a_pin() = runTest {
         val runner = RecordingRunner()
         val data = FakeUserData(resumable = tetrisResumable)            // Tetris has a save, Mario none
-        val state = state(MemorySettings(ContentRef("Home")), data = data, runner = runner)
+        val state = state(listHome(), data = data, runner = runner)
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
         state.selectHome { it is MainRow.Shelf && it.entry.game.path == tetris }; state.onButton(NxButton.A); advanceUntilIdle()
@@ -759,7 +788,7 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun the_shelf_menu_offers_full_game_options() = runTest {
-        val state = state(MemorySettings(ContentRef("Home")))
+        val state = state(listHome())
         state.load(); advanceUntilIdle()
         state.onHomeLayout(FOLD); advanceUntilIdle()
         val at = state.screen.value.homeRows.indexOfFirst { it is MainRow.Shelf }
@@ -782,7 +811,7 @@ class AppStateHomeTabTest : AppStateRig() {
             override suspend fun byPath(): Map<String, GameTotal> { gate.await(); return mapOf(tetris to total(tetris, "Tetris", 60_000L)) }
         }
         var clock = 0L
-        val state = state(MemorySettings(ContentRef("Home")), now = { clock }, gameTime = gameTime)
+        val state = state(listHome(), now = { clock }, gameTime = gameTime)
         state.onHomeLayout(FOLD)
         state.load(); advanceUntilIdle()
         clock = 100 * 86_400_000L
@@ -801,7 +830,7 @@ class AppStateHomeTabTest : AppStateRig() {
             override suspend fun byPath(): Map<String, GameTotal> { if (fail) throw IllegalStateException("db"); return mapOf(tetris to total(tetris, "Tetris", 60_000L)) }
         }
         var clock = 0L                                                   // scanned on day 0, so none is New on day 100
-        val state = state(MemorySettings(ContentRef("Home")), now = { clock }, gameTime = gameTime)
+        val state = state(listHome(), now = { clock }, gameTime = gameTime)
         state.onHomeLayout(FOLD)
         state.load(); advanceUntilIdle()
         clock = 100 * 86_400_000L
@@ -820,7 +849,7 @@ class AppStateHomeTabTest : AppStateRig() {
             override suspend fun byPath(): Map<String, GameTotal> { if (fail) throw IllegalStateException("db"); return mapOf(tetris to total(tetris, "Tetris", 60_000L)) }
         }
         var clock = 0L                                                   // scanned on day 0, so none is New on day 100
-        val state = state(MemorySettings(ContentRef("Home")), now = { clock }, gameTime = gameTime)
+        val state = state(listHome(), now = { clock }, gameTime = gameTime)
         state.onHomeLayout(FOLD)
         state.load(); advanceUntilIdle()
         clock = 100 * 86_400_000L
@@ -833,7 +862,7 @@ class AppStateHomeTabTest : AppStateRig() {
     // RetroAchievements failing alone still lets the shelves show (play time read).
     @Test fun a_failed_ra_read_alone_still_shows_the_shelves() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val settings = MemorySettings(ContentRef("Home")).apply { raUsername = "user"; raToken = "tok" }
+        val settings = listHome().apply { raUsername = "user"; raToken = "tok" }
         val store = FakeRaStore().apply { beforeList = { throw IllegalStateException("ra cache") } }   // not a RaStoreException: it escapes
         val controller = RaController(fakePlatform(store), settings, { null }, scope, now = { 0L })
         val gameTime = object : GameTimeData by NoGameTime {
@@ -913,11 +942,11 @@ class AppStateHomeTabTest : AppStateRig() {
         val data = FakeUserData(recents = listOf(Recent(mk)), pins = listOf(Shortcut(tetris, "Tetris"), Shortcut(mario, "Mario")))
         val state = state(MemorySettings(ContentRef("Home")), data = data)
         state.load(); advanceUntilIdle()
-        state.onHomeLayout(PORT)                                         // portrait: Tetris, Mario a row
-        state.selectHome { it is MainRow.Pin && it.entry.game.path == tetris }
+        state.onHomeLayout(PORT)                                         // portrait: Mario, Browse all games a row
+        state.selectHome { it is MainRow.Pin && it.entry.game.path == mario }
         state.onButton(NxButton.RIGHT)
         val last = state.screen.value.homeRows.lastIndex
-        assertEquals(last, state.selection.value.index)                  // Mario, the row's last item
+        assertEquals(last, state.selection.value.index)                  // Browse all games, the row's last item
         state.onButton(NxButton.RIGHT, repeat = true)                    // held: stops at the edge
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)   // still on Home
         assertEquals(last, state.selection.value.index)
@@ -953,11 +982,11 @@ class AppStateHomeTabTest : AppStateRig() {
         else -> r::class.simpleName.orEmpty()
     }
 
-    // Every pin is on Home whatever the frame, in the same order: the pinned tools, then every pinned game.
+    // Every pin is on Home whatever the frame, in the same order: every pinned game, then the pinned tools.
     @Test fun every_pin_is_on_home_whatever_the_frame() = runTest {
         val state = threeGamesTwoTools(); state.load(); advanceUntilIdle()
         fun pins() = state.screen.value.homeRows.mapNotNull { (it as? MainRow.Pin)?.entry?.game?.shownName ?: (it as? MainRow.PinnedTool)?.row?.kind?.name }
-        val expected = listOf("CHEAT_DB", "SETTINGS", "Tetris", "Mario", "Mario Kart DS")
+        val expected = listOf("Tetris", "Mario", "Mario Kart DS", "CHEAT_DB", "SETTINGS")
         assertEquals(expected, pins())                                   // before Home reports its frame: the landscape stand-in
         state.onHomeLayout(LAND); assertEquals(expected, pins())
         state.onHomeLayout(PORT); assertEquals(expected, pins())
@@ -978,15 +1007,22 @@ class AppStateHomeTabTest : AppStateRig() {
     private fun AppState.homeFocus(): MainRow = screen.value.homeRows[selection.value.index]
 
 
-    // Six GBA games, none pinned or played: Not started picks 4. Grid Home shows 4 on every frame; List and Carousel
-    // Home show 3.
-    @Test fun a_shelf_shows_four_on_grid_and_three_on_list_and_carousel() = runTest {
+    // Six GBA games, none pinned or played: the Grid suggests as many as its page holds, and Show others turns to the next.
+    @Test fun a_first_run_grid_suggests_games_and_swaps_them() = runTest {
         val grid = b2Home(games = 0, tools = 0, style = MenuStyle.GRID); grid.load(); advanceUntilIdle()
-        for ((f, n) in listOf(PORT to 4, LAND to 4, FOLD to 4)) {
-            grid.onHomeLayout(f); advanceUntilIdle()
-            assertEquals(listOf(HomeShelf.NOT_STARTED to n), grid.homeView.value.shelves, "grid $f")
-            assertEquals(n, grid.shelfRows.size, "grid $f")
-        }
+        grid.onHomeLayout(HomeFrame(640f, 480f, false, insetStart = 20f, insetEnd = 20f, edge = 5f, row = 35f, twoLineName = true, topRow = false, homeGrid = true)); advanceUntilIdle()
+        val first = grid.shelfRows
+        assertEquals(3, first.size)
+        val rows = grid.screen.value.homeRows
+        assertEquals(listOf(MainRow.ShowOthers, MainRow.AllGames), rows.takeLast(2))
+        grid.select(rows.indexOf(MainRow.ShowOthers))
+        grid.onButton(NxButton.A); advanceUntilIdle()
+        assertEquals(MainRow.ShowOthers, grid.homeFocus())
+        assertTrue(grid.shelfRows.none { it in first })
+    }
+
+    // Four Not started games: List and Carousel Home show 3.
+    @Test fun a_shelf_shows_three_on_list_and_carousel() = runTest {
         for (style in listOf(MenuStyle.LIST, MenuStyle.CAROUSEL)) {
             val state = b2Home(games = 0, tools = 0, style = style); state.load(); advanceUntilIdle()
             for (f in listOf(PORT, FOLD)) {
@@ -1003,10 +1039,10 @@ class AppStateHomeTabTest : AppStateRig() {
         for (f in listOf(TALL, PORT, LAND, FOLD)) {
             state.onHomeLayout(f); advanceUntilIdle()
             val rows = state.screen.value.homeRows
-            assertEquals(MainRow.PickAGame, rows[0])
-            assertEquals(MainRow.MoreTools(4), rows[HOME_GROUP_MAX], "$f")
-            assertEquals(1..HOME_GROUP_MAX, homeCards(rows, tv = false).group, "$f")
-            assertIs<MainRow.Pin>(rows[HOME_GROUP_MAX + 1])
+            assertEquals(HomeShelf.TRY, assertIs<MainRow.Shelf>(rows[0]).shelf)   // nothing played: one suggestion
+            assertIs<MainRow.Pin>(rows[1])
+            assertEquals(rows.lastIndex - HOME_GROUP_MAX until rows.lastIndex, homeCards(rows, tv = false).group, "$f")
+            assertEquals(listOf(MainRow.MoreTools(4), MainRow.AllGames), rows.takeLast(2), "$f")
         }
         assertEquals(7, state.homeSheetTools().size)
     }
@@ -1073,7 +1109,7 @@ class AppStateHomeTabTest : AppStateRig() {
     // rebuild on the real frame, by identity.
     @Test fun the_first_layout_keeps_a_moved_selection() = runTest {
         val state = b2Home(games = 4, tools = 0, recent = 1); state.load(); advanceUntilIdle()
-        state.onButton(NxButton.DOWN)                                    // Continue (G1) to the tile under it
+        state.onButton(NxButton.RIGHT)                                   // Continue (G1) to the card beside it
         val moved = state.homeFocus()
         assertTrue(moved !is MainRow.Continue, "moved: $moved")
         state.onHomeLayout(LAND); advanceUntilIdle()

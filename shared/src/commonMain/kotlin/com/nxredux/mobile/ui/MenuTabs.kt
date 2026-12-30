@@ -36,15 +36,17 @@ internal fun buildMenuTabs(
 
 /**
  * Home's rows in [style]: the games (Grid and Carousel with the stats cards) and the pinned tools.
- * Grid: Continue or Pick a game, This month and Most played, the tools' group ([HOME_GROUP_MAX]), the pinned games, the
- * shelves. List and Minimal: Continue, the pinned games, every tool as a row, the shelves. Carousel: All games, Most
+ * Grid: Continue, This month, the games played before ([Home.recents]), the pinned games, the suggestions
+ * ([Home.tries]), the tools' group ([HOME_GROUP_MAX]) and Browse all games ([MainRow.AllGames]); before a game is played
+ * [Home.picks] in Continue's place, then Show others, which [low] rows (a small screen's) have beside the big one. No
+ * shelves and no Most played. List and Minimal: Continue, the pinned games, every tool as a row, the shelves. Carousel: All games, Most
  * played, This month and the tools' group to the left of Continue, then the games; no All games beside Pick a game,
  * whose card has the same count. Most played and This month need a last game (no stats before the first play) and
  * [cards] (Layouts → Home stats); Most played also needs its time.
  * [tv]: a tablet, whose tools are in the dock's [dockFit] places after the games, its cards chips after them (List and
  * Minimal show them only there).
  */
-internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: Boolean = false, dockFit: Int = 0): List<MainRow> {
+internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: Boolean = false, dockFit: Int = 0, low: Boolean = false): List<MainRow> {
     val top = home.top.filterNot { it is MainRow.PinnedTool }
     val tools = home.tools + home.top.filterIsInstance<MainRow.PinnedTool>()
     val stats = home.strip?.takeIf { cards && top.firstOrNull() is MainRow.Continue }
@@ -53,16 +55,26 @@ internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: B
     val most = listOfNotNull(MainRow.MostPlayedCard.takeIf { stats?.most?.time != null })
     val games = home.pins + home.shelves
     val allGames = listOfNotNull(MainRow.AllGames.takeIf { top.firstOrNull() != MainRow.PickAGame })
+    if (style == MenuStyle.GRID) {
+        val browse = listOfNotNull(MainRow.AllGames.takeIf { home.picks.isNotEmpty() || top.firstOrNull() != MainRow.PickAGame })
+        val others = listOfNotNull(MainRow.ShowOthers.takeIf { home.morePicks })
+        val first = when {
+            home.picks.isEmpty() -> top
+            low -> home.picks.take(1) + others + home.picks.drop(1)
+            else -> home.picks + others
+        }
+        return if (tv) first + home.recents + home.pins + home.tries + homeStripRows(tools, dockFit) + month + browse
+        else first + month + home.recents + home.pins + home.tries + homeStripRows(tools, HOME_GROUP_MAX) + browse
+    }
     if (tv) {
-        // The tablet's Carousel sits in the Grid's frame, its games either side of Continue ([homeBalanced]), so the row
+        // The tablet's Carousel has its games either side of Continue ([homeBalanced]), so the row
         // opens balanced. The cards are the dock's chips, after its tools.
         val row = if (MenuStyles.isCarousel(style)) homeBalanced(top + games) else top + games
         return row + homeStripRows(tools, dockFit) + month + most
     }
     return when (style) {
-        MenuStyle.GRID -> top + month + most + homeStripRows(tools, HOME_GROUP_MAX) + games
         MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> allGames + most + month + homeStripRows(tools, HOME_GROUP_MAX) + top + games
-        MenuStyle.LIST, MenuStyle.MINIMAL -> top + home.pins + tools + home.shelves
+        MenuStyle.GRID, MenuStyle.LIST, MenuStyle.MINIMAL -> top + home.pins + tools + home.shelves   // the Grid returned above
     }
 }
 

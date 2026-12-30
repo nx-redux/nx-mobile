@@ -3,7 +3,6 @@ package com.nxredux.mobile.ui.layouts
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.ToolKind
 import com.nxredux.mobile.ui.ToolRow
-import com.nxredux.mobile.ui.homeCardUnits
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,7 +64,7 @@ class HomeToolsGroupTest {
 
     private val nova = homeUnits(HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f))
     private val grid = HomeCards(rows = 12, group = 3..6)
-    private val shape = homeNavShape(listOf(4, 2, 2, 2, 2, 2, 2, 2, 2), nova)
+    private val shape = homeNavShape(homePack(listOf(4, 2, 2, 2, 2, 2, 2, 2, 2).map { HomeSpan(it) }, nova.cols), nova)
     private fun from(row: Int, button: NxButton) = homeGridRowStep(row, grid, shape, button)
 
     @Test fun gridEntersTheGroupAtTheNearestSquare() {
@@ -83,14 +82,7 @@ class HomeToolsGroupTest {
         assertEquals(HomeMove.To(5), from(3, NxButton.DOWN))
     }
     @Test fun gridWithoutToolsIsTheCardsMove() =
-        assertEquals(HomeMove.To(3), homeGridRowStep(0, HomeCards(rows = 7), homeNavShape(listOf(4, 2, 2, 2, 2, 2, 2), nova), NxButton.DOWN))
-
-    // With Landscape games every card is four units, the group too, so it leaves no hole beside it.
-    @Test fun theGroupIsAsWideAsAGame() {
-        val rows = listOf(MainRow.PickAGame, tool(1), tool(2))
-        assertEquals(listOf(4, 2), homeCardUnits(rows, homeCards(rows, tv = false), tv = false, landscape = false))
-        assertEquals(listOf(4, 4), homeCardUnits(rows, homeCards(rows, tv = false), tv = false, landscape = true))
-    }
+        assertEquals(HomeMove.To(3), homeGridRowStep(0, HomeCards(rows = 7), homeNavShape(homePack(listOf(4, 2, 2, 2, 2, 2, 2).map { HomeSpan(it) }, nova.cols), nova), NxButton.DOWN))
 
     // --- Carousel: three stat cards, the group (rows 3..6), Continue (7), a game (8) ---
 

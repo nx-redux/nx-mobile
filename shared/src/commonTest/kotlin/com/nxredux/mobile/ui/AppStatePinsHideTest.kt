@@ -37,12 +37,12 @@ class AppStatePinsHideTest : AppStateRig() {
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.COLLECTIONS, MenuCategory.TOOLS), assertIs<Screen.Systems>(state.screen.value).tabs.map { it.category })
         assertEquals(listOf("pin:Mario", "games", "GB", "GBA", "NDS", "collections", "tools"), rowKinds(state))
         assertEquals("Tetris", assertIs<MainRow.Continue>(state.screen.value.homeRows[0]).entry.game.shownName)   // the gone recent is passed over
-        assertEquals(mario, assertIs<MainRow.Pin>(state.screen.value.homeRows.filterNot { it is MainRow.Shelf }.last()).entry.game.path)   // the pins end the rows (before the shelves): no All pinned tile
+        assertEquals(mario, assertIs<MainRow.Pin>(state.screen.value.homeRows.single { it is MainRow.Pin }).entry.game.path)
         assertEquals(2, data.pins.size)                                   // an unresolvable pin is hidden, not dropped
         val bare = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent("/Roms/Game Boy (GB)/gone.gb"))))
         bare.load()
         assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(bare))   // no resolvable recent, no Collections folder, no pins
-        assertEquals(listOf(MainRow.PickAGame), bare.screen.value.homeRows.filterNot { it is MainRow.Shelf })
+        assertEquals(listOf<MainRow>(MainRow.AllGames), bare.screen.value.homeRows.filterNot { it is MainRow.Shelf })
     }
 
     @Test fun a_pin_rows_menu_button_opens_its_menu() = runTest {
@@ -109,7 +109,7 @@ class AppStatePinsHideTest : AppStateRig() {
         val data = FakeUserData()
         val state = state(MemorySettings(ContentRef("Home")), data = data, runner = RecordingRunner())
         state.load()
-        assertEquals(listOf(MainRow.PickAGame), state.screen.value.homeRows.filterNot { it is MainRow.Shelf })
+        assertEquals(listOf<MainRow>(MainRow.AllGames), state.screen.value.homeRows.filterNot { it is MainRow.Shelf })
         state.onConsoles()
         state.onButton(NxButton.A); state.onButton(NxButton.A)           // GB -> Tetris
         assertTrue(state.back())
@@ -407,7 +407,7 @@ class AppStatePinsHideTest : AppStateRig() {
         val s = assertIs<Screen.Systems>(state.screen.value)
         assertEquals(listOf(MenuCategory.HOME, MenuCategory.GAMES, MenuCategory.CONSOLES, MenuCategory.TOOLS), s.tabs.map { it.category })
         assertEquals(MenuCategory.HOME, s.category)
-        assertEquals(listOf(MainRow.PickAGame), s.rows.filterNot { it is MainRow.Shelf })                  // nothing played, no pins left: a fresh Home
+        assertEquals(listOf<MainRow>(MainRow.AllGames), s.rows.filterNot { it is MainRow.Shelf })                  // nothing played, no pins left: a fresh Home
         assertTrue(state.selection.value.index in s.rows.indices)
     }
 }

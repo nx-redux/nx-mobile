@@ -101,7 +101,9 @@ sealed interface MainRow {
     data object MonthCard : MainRow
     /** Home: the month's most played game; A launches it. */
     data object MostPlayedCard : MainRow
-    /** Carousel Home: the whole library's card; A opens the Games tab. */
+    /** Home Grid before a game is played: A swaps the suggestions for others. */
+    data object ShowOthers : MainRow
+    /** Carousel Home's card of the whole library, Home Grid's Browse all games; A opens the Games tab. */
     data object AllGames : MainRow
     /** Home's tools' group or a tablet's dock: the [count] pinned tools past its last place; A opens the Pinned tools sheet. */
     data class MoreTools(val count: Int) : MainRow

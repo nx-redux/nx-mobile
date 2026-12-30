@@ -111,7 +111,7 @@ import androidx.compose.foundation.background
 
 /**
  * Main menu shell for Home, Consoles, Collections, and Apps tabs.
- * Selection-dependent inputs ([selectedIndex], [canNetplay]) are lambdas read only at leaf scopes.
+ * Selection-dependent inputs ([selectedIndex], [canNetplay], [canResume]) are lambdas read only at leaf scopes.
  */
 @Composable
 fun MainMenuScreen(
@@ -133,6 +133,7 @@ fun MainMenuScreen(
     onKidsLock: (() -> Unit)? = null,
     onTopScreen: (() -> Unit)? = null,
     canNetplay: () -> Boolean = { false },
+    canResume: () -> Boolean = { false },   // A resumes the selected game's save
     onPanel: (() -> Unit)? = null,
     panelOpen: Boolean = false,
     panelLabel: String = "Details",
@@ -162,7 +163,10 @@ fun MainMenuScreen(
     val selection = remember { { index.value() } }
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
-    val topRow = shown.toggles.topRowShown(
+    // Home Grid has its name on the icons' line in the tab words' place; its Browse all games leads to the other tabs. Not
+    // on two screens, where the top one has the name, nor pushed over the menu, where the row's title says what it is.
+    val tabless = home && style == MenuStyle.GRID && !dual && !screen.pushed
+    val topRow = !tabless && shown.toggles.topRowShown(
         words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
         touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), heldUpright()), kidsLock = onKidsLock != null,
         details = home && shown.toggles.detailsIcon,
@@ -218,7 +222,7 @@ fun MainMenuScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
                                 onLayout = onHomeLayout, gameInfo = homeGameInfo, signedIn = raSignedIn, modifier = Modifier.weight(1f), layoutKey = layoutKey,
                                 stored = homeStored, now = homeNow,
-                                landscape = homeGridLandscape,
+                                landscape = homeGridLandscape, icons = if (tabless) topIcons.size else 0,
                             )
                         }
                         return@CompositionLocalProvider
@@ -273,8 +277,9 @@ fun MainMenuScreen(
             ) {
                 val currentRow by remember(rows, selection) { derivedStateOf { rows.getOrNull(selection()) } }
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
-                remember(currentRow, screen.category, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed, homeShown) {
-                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown)
+                val resumeNow by remember(canResume) { derivedStateOf { canResume() } }
+                remember(currentRow, resumeNow, screen.category, style, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed, homeShown) {
+                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown, homeGrid = home && style == MenuStyle.GRID, resumes = resumeNow)
                 }
             }
             MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
@@ -446,7 +451,7 @@ internal fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Collection -> r.name
     is MainRow.Tool -> r.row.label
     is MainRow.PinnedTool -> r.row.label
-    is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> homeOnly(r)
+    is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> homeOnly(r)
 }
 
 internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?, homeShown: Boolean = true): Boolean = when (row) {
@@ -469,7 +474,10 @@ internal fun mainMenuHints(
     details: String? = null,
     pushed: Boolean = false,
     homeShown: Boolean = true,
+    homeGrid: Boolean = false,
+    resumes: Boolean = false,
 ): List<Hint> = buildList {
+    if (homeGrid) homeGridOpens(row, resumes)?.let { add(Hint(NxButton.A, it)) }
     if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
     if (tabMenu || mainRowHasMenu(row, category, homeShown)) add(Hint(NxButton.MENU, "Options"))
     details?.let { add(Hint(NxButton.X, it)) }
@@ -481,13 +489,21 @@ internal fun mainMenuHints(
     if (pushed) add(Hint(NxButton.B, "Back"))
 }
 
+/** What A does on Home Grid's [row]; [resumes]: its game has a save A resumes. */
+private fun homeGridOpens(row: MainRow?, resumes: Boolean): String? = when (row) {
+    null -> null
+    is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> if (resumes) "Resume" else "Play"
+    MainRow.ShowOthers -> "Swap"
+    else -> "Open"
+}
+
 internal fun mainRowLaunchesGame(row: MainRow?): Boolean = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
 
 /** Games and Home pinned tiles/cards require a second tap to open so stray taps never launch; folders and tools open on one tap. */
 internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool || homeSquare(row)
 
 private fun homeSquare(row: MainRow?): Boolean =
-    row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row is MainRow.MoreTools
+    row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row == MainRow.ShowOthers || row is MainRow.MoreTools
 
 @Composable
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
