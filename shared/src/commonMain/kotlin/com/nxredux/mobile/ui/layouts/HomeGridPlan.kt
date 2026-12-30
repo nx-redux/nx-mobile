@@ -13,6 +13,9 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
+/** The shortest fade tiles move under, dp, and the scroll from rest it comes in over. */
+private const val HOME_FADE_MIN = 36f
+private const val HOME_FADE_REACH_OVER = 24f
 /** The most a pull past an end moves the grid, dp: under half a tile, so it never looks like a row to scroll to. */
 private const val HOME_PULL_GIVE = 64f
 
@@ -173,9 +176,6 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
 
     /** The scroll that rests with [row] at the top. */
     fun offset(row: Int): Float = min(row * pitch, scrollEnd)
-    /** The scroll a fade comes in over; on a page that fits, a pull's. */
-    val fadeOver: Float = if (scrollEnd > 0f) min(pitch, scrollEnd).coerceAtLeast(1f) else HOME_PULL_GIVE
-
     /** Where the grid is drawn for a finger's [scroll]: the same, but less and less past an end, never [HOME_PULL_GIVE]. */
     fun shown(scroll: Float): Float = swipeRubber(scroll, 0f, scrollEnd, HOME_PULL_GIVE)
 
@@ -193,17 +193,44 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
     /** The row a drag let go at [scroll] dp rests at. */
     fun nearestTop(scroll: Float): Int = (0..lastTop).filter { it == rest(it, down = true) }.minBy { abs(offset(it) - scroll) }
 
-    /** The black over the rows above the page: (dp, alpha) from the screen's top to just over the first row's ring. */
-    fun topFade(): List<Pair<Float, Float>> =
-        if (u.face == HomeFace.TV) listOf(0f to 1f, foot to 1f, top - u.gap to HOME_NEXT_ROW_ALPHA, top - HOME_RING_OUT to 0f)
-        else listOf(0f to 1f, u.edge to HOME_EDGE_ALPHA, foot to MENU_TOP_ROW_ALPHA, top - u.gap to HOME_NEXT_ROW_ALPHA, top - HOME_RING_OUT to 0f)
+    /** How strong [bottomFade] is at [scroll]: whole, but on a small screen, where it lies over the last row, gone with the last rows. */
+    fun bottomShown(scroll: Float): Float =
+        if (peek) ((scrollEnd - scroll) / if (scrollEnd > 0f) min(pitch, scrollEnd) else HOME_PULL_GIVE).coerceIn(0f, 1f) else 1f
 
-    /** The same over the rows below the page, from just under the last row's ring to the screen's foot (a tablet: its dock). */
-    fun bottomFade(): List<Pair<Float, Float>> =
+    /**
+     * The black over [c] with the grid scrolled to [scroll]: even over the whole tile and growing as it leaves the page, to
+     * [HOME_NEXT_ROW_ALPHA] once it is out. The screen's own fades are only what is left, so none cuts a moving tile in two.
+     */
+    fun dim(c: HomeCell, scroll: Float): Float {
+        val above = top - (y(c) - scroll)
+        val below = if (peek) 0f else y(c) - scroll + height(c) - blockEnd
+        return HOME_NEXT_ROW_ALPHA * (max(above, below) / (height(c) + u.gap)).coerceIn(0f, 1f)
+    }
+
+    private val rests: List<Float> = (0..lastTop).filter { it == rest(it, down = true) }.map(::offset)
+
+    /**
+     * How far, dp, a fade with [room] of its own reaches into the page at [scroll]: enough for [HOME_FADE_MIN] in all while
+     * the grid moves, or tiles would run into an edge under the name; nothing at rest, where it would shade the first row.
+     */
+    private fun reach(room: Float, scroll: Float): Float =
+        (HOME_FADE_MIN - room).coerceAtLeast(0f) * (rests.minOf { abs(it - scroll) } / HOME_FADE_REACH_OVER).coerceAtMost(1f)
+
+    /** The black over the rows above the page, on top of their [dim]: (dp, alpha) from the screen's top to the first of them. */
+    fun topFade(scroll: Float): List<Pair<Float, Float>> = (top - u.gap).let { it + reach(it - foot, scroll) }.let { end ->
+        if (u.face == HomeFace.TV) listOf(0f to 1f, foot to 1f, end to 0f)
+        else listOf(0f to 1f, u.edge to overDim(HOME_EDGE_ALPHA), foot to overDim(MENU_TOP_ROW_ALPHA), end to 0f)
+    }
+
+    /** The same over the rows below the page, to the screen's foot (a tablet: its dock). */
+    fun bottomFade(scroll: Float): List<Pair<Float, Float>> =
         if (peek) listOf(bottom - HOME_SMALL_FADE to 0f, bottom to HOME_EDGE_ALPHA, u.h to 1f)
-        else if (u.face == HomeFace.TV) listOf(blockEnd + HOME_RING_OUT to 0f, blockEnd + u.gap to HOME_NEXT_ROW_ALPHA, bottom - HOME_STRIP_MARGIN to 1f, u.h to 1f)
-        else listOf(blockEnd + HOME_RING_OUT to 0f, blockEnd + u.gap to HOME_NEXT_ROW_ALPHA, bottom to MENU_TOP_ROW_ALPHA, u.h - u.edge to HOME_EDGE_ALPHA, u.h to 1f)
+        else if (u.face == HomeFace.TV) (bottom - HOME_STRIP_MARGIN).let { end -> listOf(blockEnd + u.gap - reach(end - blockEnd - u.gap, scroll) to 0f, end to 1f, u.h to 1f) }
+        else listOf(blockEnd + u.gap to 0f, bottom to overDim(MENU_TOP_ROW_ALPHA), u.h - u.edge to overDim(HOME_EDGE_ALPHA), u.h to 1f)
 }
+
+/** The alpha that over a tile out of the page ([HomeGridPlan.dim]) comes to [alpha] in all. */
+private fun overDim(alpha: Float): Float = 1f - (1f - alpha) / (1f - HOME_NEXT_ROW_ALPHA)
 
 /**
  * [stops] (dp, alpha) with a smoothstep between each two, so no stop shows as an edge. A very large font can push the rows
@@ -220,7 +247,7 @@ private const val FADE_STEPS = 8
 
 /** Float slack in a room cut to hold exactly a number of rows. */
 private const val ROUNDING = 0.01f
-/** The fades' black where the next row's edge peeks, and at the screen's frame. */
+/** The black over a row out of the page, and in all at the screen's frame. */
 private const val HOME_NEXT_ROW_ALPHA = 0.62f
 private const val HOME_EDGE_ALPHA = 0.96f
 

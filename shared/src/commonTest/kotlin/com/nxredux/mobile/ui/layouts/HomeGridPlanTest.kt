@@ -133,11 +133,35 @@ class HomeGridPlanTest {
     @Test fun theFadesStartClearOfTheRingAndOnlyDarken() {
         for (u in listOf(small, nova, wide, phone, fold, tabletUp)) {
             val p = plan(u, 20)
-            assertTrue(p.bottomFade().first().first >= p.blockEnd + 5f, "$u")
-            assertTrue(p.topFade().last().first <= p.top - 5f)
-            for (stops in listOf(homeFadeCurve(p.bottomFade()), homeFadeCurve(p.topFade()).reversed().map { -it.first to it.second }))
+            assertTrue(p.bottomFade(0f).first().first >= p.blockEnd + 5f, "$u")
+            assertTrue(p.topFade(0f).last().first <= p.top - 5f)
+            for (stops in listOf(homeFadeCurve(p.bottomFade(0f)), homeFadeCurve(p.topFade(0f)).reversed().map { -it.first to it.second }))
                 stops.zipWithNext { a, b -> assertTrue(b.first >= a.first && b.second >= a.second - 0.001f, "$u: $a $b") }
         }
+    }
+
+    @Test fun aTileDimsEvenlyAsItLeavesThePage() {
+        val p = plan(nova, 20)
+        val hero = p.cells.first(); val next = p.cells.first { it.row == p.page }
+        assertEquals(0f, p.dim(hero, 0f)); assertEquals(0.62f, p.dim(next, 0f), 0.001f)
+        assertEquals(0.62f, p.dim(hero, 2 * p.pitch), 0.001f); assertEquals(0f, p.dim(next, p.pitch), 0.001f)
+        val going = (0..20).map { p.dim(hero, 2 * p.pitch * it / 20) }
+        going.zipWithNext { a, b -> assertTrue(b > a && b - a < 0.04f, "$a $b") }
+    }
+
+    // With little room of its own a fade reaches into the page, but never over a row at rest.
+    @Test fun aTightFadeReachesInWhileTheGridMoves() {
+        for (u in listOf(small, fold)) {
+            val p = plan(u, 20); val rest = p.topFade(0f).last().first; val moving = p.topFade(p.pitch / 2).last().first
+            assertTrue(rest <= p.top - 5f && moving - p.foot >= 35.9f, "$rest $moving")
+            assertEquals(rest, p.topFade(p.scrollEnd).last().first)
+        }
+    }
+
+    // Only a small screen's lies over the rows, so only it goes with the last one.
+    @Test fun theBottomFadeStaysButOnASmallScreen() {
+        val p = plan(nova, 20); assertEquals(1f, p.bottomShown(0f)); assertEquals(1f, p.bottomShown(p.scrollEnd))
+        val s = plan(small, 20); assertEquals(1f, s.bottomShown(0f)); assertEquals(0f, s.bottomShown(s.scrollEnd))
     }
 
     @Test fun aPullGivesLessAndLessPastEitherEnd() {
@@ -146,7 +170,6 @@ class HomeGridPlanTest {
             val little = -p.shown(-50f); val far = -p.shown(-500f)
             assertTrue(little in 1f..50f && far > little && far < 64f, "$little $far")
             assertEquals(far, p.shown(p.scrollEnd + 500f) - p.scrollEnd, 0.01f)
-            assertTrue(p.fadeOver >= 1f)
         }
     }
 

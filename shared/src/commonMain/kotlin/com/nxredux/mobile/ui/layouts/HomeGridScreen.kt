@@ -14,6 +14,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -117,9 +120,9 @@ internal fun HomeGridScreen(
         val focus by remember(plan, cards) { derivedStateOf { plan.cells.getOrNull(cards.cardOf(selection())) } }
         val portrait = ctx.frame.portrait
         val mode = LocalUnselectedArt.current
-        HomeGridViewport(plan, { focus }, selection, layoutKey) {
+        HomeGridViewport(plan, { focus }, selection, layoutKey) { dimmed ->
             plan.cells.forEach { c ->
-                val place = Modifier.offset(u.x(c.col).dp, plan.y(c).dp).size(u.span(c.units).dp, plan.height(c).dp)
+                val place = Modifier.offset(u.x(c.col).dp, plan.y(c).dp).size(u.span(c.units).dp, plan.height(c).dp).then(dimmed(c))
                 if (c.index == cards.groupCard) {
                     HomeToolsGroup(rows, cards.group, selection, onSelect, onOpen, onLongPress, place, gap = u.gap.dp)
                     return@forEach
@@ -162,11 +165,12 @@ private const val HOME_ACTION_CARD_MIN_H = 72f
 
 /**
  * Home Grid's scrolling: by whole rows ([HomeGridPlan.topRow]), a drag too once let go, with the rows past the page
- * melting into black at both ends. The fades come in with the first row scrolled and go with the last. A finger pulls the
+ * melting into black at both ends: each tile dims as it leaves the page ([HomeGridPlan.dim]), under a fade at the screen's
+ * edge. A finger pulls the
  * grid a little past either end ([HomeGridPlan.shown]), and a flick runs into it; both spring back.
  */
 @Composable
-private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selected: () -> Int, layoutKey: Any?, content: @Composable () -> Unit) {
+private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selected: () -> Int, layoutKey: Any?, content: @Composable (dimmed: (HomeCell) -> Modifier) -> Unit) {
     val scroll = remember(layoutKey) { Animatable(0f) }
     var topRow by remember(layoutKey) { mutableIntStateOf(0) }
     val at by remember(selected) { derivedStateOf { selected() } }
@@ -207,23 +211,32 @@ private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selecte
             now { scroll.snapTo(scroll.value - dy / density) }
         }
     }
+    val ground = LocalNxColors.current.background
+    // Reaches half the gap past the tile, over its ring; the ground there is as black.
+    fun dimmed(c: HomeCell) = Modifier.drawWithContent {
+        drawContent()
+        val alpha = plan.dim(c, plan.shown(scroll.value))
+        val out = plan.u.gap.dp.toPx() / 2
+        if (alpha > 0f) drawRect(ground, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), alpha)
+    }
     val end = if (plan.u.face == HomeFace.TV) homeDockTop(plan.u) - HOME_STRIP_MARGIN else plan.u.h
     Box(Modifier.fillMaxWidth().height(end.dp).clipToBounds().then(drag)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -plan.shown(scroll.value).dp.toPx() }) { content() }
-        HomeEdgeFade(remember(plan) { plan.topFade() }) { plan.shown(scroll.value) / plan.fadeOver }
-        HomeEdgeFade(remember(plan) { plan.bottomFade() }) { (plan.scrollEnd - plan.shown(scroll.value)) / plan.fadeOver }
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -plan.shown(scroll.value).dp.toPx() }) { content(::dimmed) }
+        HomeEdgeFade({ plan.topFade(plan.shown(scroll.value)) })
+        HomeEdgeFade({ plan.bottomFade(plan.shown(scroll.value)) }) { plan.bottomShown(plan.shown(scroll.value)) }
     }
 }
 
-/** Black over the grid along [stops] (dp down the body, alpha), eased between them, as strong as [shown] (0 to 1) rows lie past it. */
+/** Black over the grid along [stops] (dp down the body, alpha), eased between them, [shown] (0 to 1) strong. */
 @Composable
-private fun HomeEdgeFade(stops: List<Pair<Float, Float>>, shown: () -> Float) {
+private fun HomeEdgeFade(stops: () -> List<Pair<Float, Float>>, shown: () -> Float = { 1f }) {
     val ground = LocalNxColors.current.background
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = shown().coerceIn(0f, 1f) }.drawWithCache {
-            val from = stops.first().first
-            val height = stops.last().first - from
-            val colors = homeFadeCurve(stops).map { (y, a) -> (y - from) / height to ground.copy(alpha = a) }   // role: the grid's edge fades
+        Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.drawWithCache {
+            val along = stops()
+            val from = along.first().first
+            val height = along.last().first - from
+            val colors = homeFadeCurve(along).map { (y, a) -> (y - from) / height to ground.copy(alpha = a) }   // role: the grid's edge fades
             onDrawBehind(ditheredVerticalGradient(colors, from.dp.toPx(), height.dp.toPx()))
         },
     )

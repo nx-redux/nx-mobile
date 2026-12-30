@@ -505,8 +505,10 @@ Adds to Parts 1 and 2.
 - **Scrolling**: by whole rows, never resting with the big tile cut. A small screen shows one whole row and the next one
   under it, and ends with its last row just over the hints. A finger pulls the grid a little past either end, less and
   less, and a flick runs into it; both spring back with no bounce the other way. The pad never does.
-- **Fades**: the rows past the page show at their own place under a deep fade, 62% black at the near edge to full black
-  at the screen's edge, starting outside the ring. None on a side with no more rows.
+- **Fades**: the rows past the page show at their own place, each tile under an even 62% black, with a fade over them to
+  full black at the screen's edge. A moving tile dims as a whole as it leaves the page: no shade's edge ever crosses it.
+  Where the fade has under 36 of its own, it reaches into the page while the grid moves and draws back as it rests.
+  None on a side with no more rows.
 
 The rest of this part is the Games tab's grid, and Home Grid's where 3.0 says nothing else.
 
