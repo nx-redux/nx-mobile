@@ -47,12 +47,12 @@ internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { 
         MainRow.PickAGame -> NxRow(PICK_A_GAME)
         is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge)
         is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = when (r.shelf) {
-            HomeShelf.NEW, HomeShelf.NOT_STARTED -> r.shelf.label
+            HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.TRY, HomeShelf.RECENT -> r.shelf.label
             HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP -> r.tag   // its play time, or when it was last played, so each shelf reads apart
         })
         is MainRow.PinnedTool -> NxRow(r.row.label, tag = TOOL_TAG)
         is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
-        MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, is MainRow.MoreTools -> null
+        MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> null
     }
 }
 

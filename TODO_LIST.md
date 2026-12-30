@@ -21,6 +21,9 @@ Changed:
 - MENU + SELECT in a game opens the Game Switcher, now a row of cards: B goes back to the game, A on another card
   switches to that one where it was left. A controller's MENU opens the in-game menu as it is let go. The switcher's List
   layout is gone, and Layouts → Game Switcher with it.
+- Home's Grid is simpler: a big Continue, This month, your last games, your pinned games, three games to try (Layouts →
+  Home → Game suggestions), your apps and Browse all games, with no tab names and no shelves. A new library opens on
+  games to start with, and Show others for more.
 - Pinned apps and tools sit with your games on Home, large enough to tap: a group of four in the Grid and beside
   Continue in the Carousel, rows in List and Minimal; past four, the last square opens the rest. Tablets keep their dock.
 - Carousel: a game's text is shorter and in order. Horizontal, three lines: console, name, and when you played or why it
@@ -210,6 +213,18 @@ Unit-tested; the library's return after a restart was checked by #451's author o
       a game list open.
 - [ ] The same restart, and the card taken out and put back while the app runs: Home's New shelf and All games' newest
       are as before. Games already dated wrongly by 0.9.0 stay in New until 30 days after that date.
+
+## Home Grid redesign (feat/home-grid-unified): checks and docs owed
+
+Unit-tested; looked at on emulators the size of a 3.3" 4:3 handheld, the Nova, 16:9, an upright phone, the Fold and a
+tablet, and on the Nova.
+
+- [ ] A real tablet and the Fold: the dock with tools, This month and Browse all games by touch and with a controller, and
+      folding or turning while scrolled.
+- [ ] Two screens: Home as a Grid, its top row kept and the details on the top screen.
+- [ ] Kids Mode: Home Grid's recent games, suggestions and Browse all games show only what the kid may play.
+- [ ] A library of thousands of games: Home opens and pins a game without a hitch.
+- [ ] Docs: Home's page (the Grid's order, suggestions, the first run), Layouts → Home and every picture of Home's Grid.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 

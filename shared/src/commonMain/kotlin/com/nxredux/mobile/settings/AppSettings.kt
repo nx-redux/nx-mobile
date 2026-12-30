@@ -381,6 +381,8 @@ interface AppSettings {
     var showPickUpShelf: Boolean
         get() = true
         set(value) {}
+    /** Layouts → Game suggestions: Home Grid suggests games not played yet (true, the default) or not. */
+    var showGameSuggestions: Boolean
     /** Layouts → Netplay hint: Y Netplay shows in a game list's hint bar (true, the default) or not; hidden, it leads a game's context menu. */
     var showNetplayHint: Boolean
     /** Layouts → Consoles background ([ConsoleArt.DEFAULT] Controller). */

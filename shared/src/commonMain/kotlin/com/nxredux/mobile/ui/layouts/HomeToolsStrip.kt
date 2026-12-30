@@ -46,6 +46,10 @@ import com.nxredux.mobile.ui.components.nxTap
 import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.components.rememberAppIcon
 import com.nxredux.mobile.ui.components.smoothFadeStops
+import com.nxredux.mobile.ui.consolesLabel
+import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
+import com.nxredux.mobile.ui.games.HomeActionGlyph
+import com.nxredux.mobile.ui.games.groupedGames
 import com.nxredux.mobile.ui.games.homeTopName
 import com.nxredux.mobile.ui.games.toolIcon
 import com.nxredux.mobile.ui.homeMonthAchievements
@@ -190,31 +194,34 @@ internal fun HomeMonthGrid(cells: List<HomeMonthCell>, lit: Boolean, cell: Dp, g
 
 /**
  * The TV dock on the tab row: the pinned tools among [rows] from [end] as 56 dp squares from the left, then the This month
- * and Most played chips (absent when Home stats is off) at the right; with no tools the chips start at the left.
+ * and Most played chips (absent when Home stats is off; Home Grid's are This month and Browse all games) at the right; with no tools the chips start at the left.
  */
 @Composable
 internal fun BoxScope.HomeDock(
     rows: List<MainRow>, end: Int, view: HomeView, stats: HomeStats, cells: List<HomeMonthCell>, mostArt: String?,
     selection: () -> Int, u: HomeUnits, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
-    val tools = (end until rows.size).filter { rows[it] != MainRow.MonthCard && rows[it] != MainRow.MostPlayedCard }
+    val dock = remember(rows, end) { rows.drop(end) }
+    val lefts = remember(dock, u) { homeDockLefts(dock, u) }
+    fun left(row: Int) = lefts[row - end].dp
+    val tools = (end until rows.size).filter { !homeDockChip(rows[it]) }
+    val browseRow = rows.indexOf(MainRow.AllGames).takeIf { it >= end }
     val monthRow = rows.indexOf(MainRow.MonthCard).takeIf { it >= end }
     val mostRow = rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end }
     val strip = view.strip
     val mostName = homeTopName(MainRow.MostPlayedCard, stats)
     val top = homeDockTop(u)
-    tools.forEachIndexed { k, i ->
-        val row = rows.getOrNull(i) ?: return@forEachIndexed
+    tools.forEach { i ->
+        val row = rows.getOrNull(i) ?: return@forEach
         HomeLitSquare(i, selection) { lit ->
-            HomeStripSquare(row, lit, HOME_DOCK_SQUARE.dp, Modifier.offset((u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)).dp, top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
+            HomeStripSquare(row, lit, HOME_DOCK_SQUARE.dp, Modifier.offset(left(i), top.dp).homeTaps(i, selection, onSelect, onOpen, onLongPress))
         }
     }
-    val chipsX = if (tools.isEmpty()) u.insetStart else u.w - u.insetEnd - 2 * HOME_DOCK_CHIP_W - HOME_GAP
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
     if (monthRow != null && strip != null) HomeLitSquare(monthRow, selection) { lit ->
         Row(
-            Modifier.offset(chipsX.dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
+            Modifier.offset(left(monthRow), top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
                 .homeTaps(monthRow, selection, onSelect, onOpen, onLongPress).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -225,9 +232,22 @@ internal fun BoxScope.HomeDock(
             }
         }
     }
+    if (browseRow != null) HomeLitSquare(browseRow, selection) { lit ->
+        Row(
+            Modifier.offset(left(browseRow), top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
+                .homeTaps(browseRow, selection, onSelect, onOpen, onLongPress).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HomeActionGlyph(MainRow.AllGames, 18.dp, colors.listText)
+            Column {
+                Text(BROWSE_ALL_GAMES, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${groupedGames(view.libraryGames)} · ${consolesLabel(view.libraryConsoles)}", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
     if (mostRow != null) HomeLitSquare(mostRow, selection) { lit ->
         Row(
-            Modifier.offset((chipsX + HOME_DOCK_CHIP_W + HOME_GAP).dp, top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
+            Modifier.offset(left(mostRow), top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
                 .homeTaps(mostRow, selection, onSelect, onOpen, onLongPress),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -197,6 +197,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var showNotStartedShelf: Boolean by bool(KEY_SHOW_NOT_STARTED_SHELF, true)
     override var showMostPlayedShelf: Boolean by bool(KEY_SHOW_MOST_PLAYED_SHELF, true)
     override var showPickUpShelf: Boolean by bool(KEY_SHOW_PICK_UP_SHELF, true)
+    override var showGameSuggestions: Boolean by bool(KEY_SHOW_GAME_SUGGESTIONS, true)
     override var showNetplayHint: Boolean by bool(KEY_SHOW_NETPLAY_HINT, true)
 
     override var consoleArt: ConsoleArt
@@ -518,6 +519,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
         private const val KEY_SHOW_PICK_UP_SHELF = "show_pick_up_shelf"
+        private const val KEY_SHOW_GAME_SUGGESTIONS = "show_game_suggestions"
         private const val KEY_SHOW_NETPLAY_HINT = "show_netplay_hint"
         private const val KEY_CONSOLE_ART = "console_art"
         private const val KEY_UNSELECTED_ART = "unselected_art"

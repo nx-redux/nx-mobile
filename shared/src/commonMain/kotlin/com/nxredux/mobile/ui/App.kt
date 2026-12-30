@@ -918,6 +918,7 @@ internal fun PageContent(
                         homeCarouselAlignment = homeArt.homeAlignment,
                         homeSheet = homeSheet.value?.let { at -> HomeSheetUi(state.homeSheetTools(), at, state::homeSheetSelect, state::homeSheetOpen, state::homeSheetClose) },
                         canNetplay = { state.canNetplay(s.rows.getOrNull(selection.value.index).listed()) },
+                        canResume = { resume.value.canResume },
                         // Home on a game with details: its Details panel, by the info icon or X.
                         onPanel = state::toggleRaPanel.takeIf { s.category == MenuCategory.HOME && homePanel && toggles.detailsIcon },   // Top row → Details icon
                         panelOpen = raPanelHome != null, panelLabel = panelLabel(state.dualMenu.collectAsState().value),

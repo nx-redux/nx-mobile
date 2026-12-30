@@ -13,19 +13,20 @@ enum class HomeFace { HANDHELD, TV }
 
 /**
  * Home's unit grid on a body [w] × [h] dp (from the page's top edge to the tab row): [cols] square units of [unit] dp,
- * [gap] apart, from [insetStart]. A game is 2 × 2 units, Continue 4 × 2, a tool 1 × 1.
+ * [gap] apart, from [insetStart]. A game is 2 × 2 units, Home Grid's first one larger, a tool 1 × 1.
  */
 data class HomeUnits(
     val face: HomeFace, val cols: Int, val unit: Float, val gap: Float, val insetStart: Float, val insetEnd: Float, val w: Float, val h: Float,
     val edge: Float = 0f,   // the margin above the top row and below the bottom row ([menuEdge])
     val hints: Boolean = true,   // the bottom row's button hints ([homeViewBottom])
-    val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeItemUnits])
+    val landscape: Boolean = false,   // Home Grid's games two squares wide ([homeTileUnits])
     val twoLineName: Boolean = false,   // the name over its facts line, a taller name line ([homeDetailsHeight])
     val smallFacts: Boolean = false,   // a small screen: that facts line at the role's small step ([nxSelectionBlockFacts])
     val nameLine: Boolean = true,   // a grid's name line at all: none on two screens ([homeDetailsHeight] 0)
     val topRow: Boolean = true,   // the top row at all: dropped, the content starts near the screen's top ([homeUntitledTop])
     val row: Float = MENU_TAB_ROW_HEIGHT.value,   // the top and bottom rows' height ([com.nxredux.mobile.ui.menuBarHeight])
     val fontScale: Float = 1f,   // the text's font scale: a larger one makes the two-line name line taller ([homeDetailsHeight])
+    val homeGrid: Boolean = false,   // Home Grid ([homeGridUnits])
 )
 
 internal const val HOME_GAP = 12f
@@ -50,8 +51,9 @@ private const val HOME_NAME_GAP = 10f
 /** How far a tabbed page's body starts down the page: the top row's room ([HomeUnits.row]), none with the row dropped. */
 internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) u.row else 0f
 
-/** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row. */
-internal fun homeDetailsTop(u: HomeUnits): Float = homeUntitledTop(u) - homeTopRowRoom(u)
+/** The name's line's top in a tabbed page's body (which starts [homeTopRowRoom] down): right under the top row; Home Grid has no such row, its name on the top icons' line. */
+internal fun homeDetailsTop(u: HomeUnits): Float =
+    if (u.homeGrid && !u.topRow) u.edge + u.row / 2 - HOME_NAME_ROW / 2 else homeUntitledTop(u) - homeTopRowRoom(u)
 
 /** The name line's height; with [HomeUnits.twoLineName] the facts line under the name too, as tall as a larger font draws both. */
 internal fun homeDetailsHeight(u: HomeUnits): Float = when {
@@ -60,6 +62,8 @@ internal fun homeDetailsHeight(u: HomeUnits): Float = when {
     else -> HOME_NAME_H
 }
 private const val HOME_NAME_H = 24f
+/** The name's own row in it. */
+private const val HOME_NAME_ROW = 20f
 /**
  * The facts line under the name in a two-line block: a 13 sp line's row (about 17.2) and what the name's row takes
  * past the 20 it has of [HOME_NAME_H], the rest being [HOME_NAME_PAD] (about 1.7: [HomeNameText]'s row is a 16 sp
@@ -132,9 +136,10 @@ internal fun homeUnits(f: HomeFrame): HomeUnits {
         while (homeFirstScreen(unitFor(w, n)) > f.h && unitFor(w, n + 2) >= HOME_SHORT_MIN_UNIT) n += 2
         n
     }
-    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, smallFacts = f.smallFacts, nameLine = f.nameLine, topRow = f.topRow, row = f.row, fontScale = f.fontScale)
+    val units = HomeUnits(if (tv) HomeFace.TV else HomeFace.HANDHELD, cols, unitFor(w, cols), HOME_GAP, start, end, f.w, f.h, f.edge, f.hints, twoLineName = f.twoLineName && !tv, smallFacts = f.smallFacts, nameLine = f.nameLine, topRow = f.topRow, row = f.row, fontScale = f.fontScale, homeGrid = f.homeGrid)
+    if (f.homeGrid) return homeGridUnits(units.copy(landscape = f.landscape))
     // Landscape games: the game lists' landscape grid on Home's width, so whole two-square tiles fill each row.
-    // A tablet keeps its twelve columns: a landscape game takes four of them ([homeItemUnits]).
+    // A tablet keeps its twelve columns: a landscape game takes four of them ([gamesGridTileUnits]).
     return when {
         f.landscape && !tv -> gamesGridUnits(units, GridArt.LANDSCAPE).copy(landscape = true)
         f.landscape -> units.copy(landscape = true)
@@ -148,21 +153,8 @@ internal fun HomeUnits.x(col: Int): Float = insetStart + col * (unit + gap)
 /** [n] units and the gaps between them. */
 internal fun HomeUnits.span(n: Int): Float = n * unit + (n - 1) * gap
 
-/** Item [index] at unit column [col] of grid row [row], [units] wide; every item is 2 units tall. */
-data class HomeCell(val index: Int, val col: Int, val row: Int, val units: Int)
-
-/** Items of [widths] units in reading order, in rows of [cols]: an item that does not fit starts the next row. */
-internal fun homePack(widths: List<Int>, cols: Int): List<HomeCell> {
-    var row = 0
-    var col = 0
-    return widths.mapIndexed { i, w ->
-        if (col + w > cols && col > 0) { row++; col = 0 }
-        HomeCell(i, col, row, w).also {
-            col += w
-            if (col >= cols) { row++; col = 0 }
-        }
-    }
-}
+/** Item [index] at unit column [col] of grid row [row], [units] wide and [rows] tall. */
+data class HomeCell(val index: Int, val col: Int, val row: Int, val units: Int, val rows: Int = 1)
 
 /**
  * The bottom of the content's visible room: the bottom row's top, so its fade ends clear of the hints in it.
@@ -187,20 +179,26 @@ internal fun homeDockFit(u: HomeUnits, chips: Boolean): Int {
     return max(1, ((room + HOME_GAP) / (HOME_DOCK_SQUARE + HOME_GAP)).toInt())
 }
 
-/** The tablet dock's tool squares and chips, left edges in order for its [dock] rows (tools first, then the chips). */
+/** Whether [row] is one of the dock's chips: This month, then Most played or Home Grid's Browse all games. */
+internal fun homeDockChip(row: MainRow): Boolean = row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames
+
+/**
+ * The tablet dock's tool squares and chips, left edges in order for its [dock] rows (tools first, then the chips). Beside
+ * tools each chip keeps its own place at the end; with none the chips start at the left.
+ */
 internal fun homeDockLefts(dock: List<MainRow>, u: HomeUnits): List<Float> {
-    val tools = dock.count { it !is MainRow.MonthCard && it !is MainRow.MostPlayedCard }
+    val tools = dock.count { !homeDockChip(it) }
     val chipsX = if (tools == 0) u.insetStart else u.w - u.insetEnd - 2 * HOME_DOCK_CHIP_W - HOME_GAP
-    var chip = 0
     return dock.mapIndexed { k, r ->
-        if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) chipsX + (chip++) * (HOME_DOCK_CHIP_W + HOME_GAP)
-        else u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)
+        if (!homeDockChip(r)) return@mapIndexed u.insetStart + k * (HOME_DOCK_SQUARE + HOME_GAP)
+        val place = if (tools == 0) k else if (r == MainRow.MonthCard) 0 else 1
+        chipsX + place * (HOME_DOCK_CHIP_W + HOME_GAP)
     }
 }
 
 /** The dock's [homeDockLefts] as centres, for the d-pad. */
 internal fun homeDockCentres(dock: List<MainRow>, u: HomeUnits): List<Float> =
-    homeDockLefts(dock, u).zip(dock) { x, r -> x + if (r is MainRow.MonthCard || r is MainRow.MostPlayedCard) HOME_DOCK_CHIP_W / 2 else HOME_DOCK_SQUARE / 2 }
+    homeDockLefts(dock, u).zip(dock) { x, r -> x + (if (homeDockChip(r)) HOME_DOCK_CHIP_W else HOME_DOCK_SQUARE) / 2 }
 
 /**
  * The tablet dock's top: a band right over the bottom row's hints; with none ([HomeUnits.hints] off, a touch-only screen)

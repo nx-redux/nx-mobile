@@ -8,8 +8,9 @@ class HomeUnitNavTest {
     private val nova = homeUnits(HomeFrame(640f, 436f, false, insetStart = 38f, insetEnd = 38f))
     // Continue, This month, Most played, then four games; a dock under them: seven squares 40 apart (rows 7..13).
     private val widths = listOf(4, 2, 2, 2, 2, 2, 2)
-    private val shape = homeNavShape(widths, nova, strip = (7..13).toList(), stripX = List(7) { 54f + 40f * it })
-    private val bare = homeNavShape(widths, nova)
+    private val cells = homePack(widths.map { HomeSpan(it) }, nova.cols)
+    private val shape = homeNavShape(cells, nova, strip = (7..13).toList(), stripX = List(7) { 54f + 40f * it })
+    private val bare = homeNavShape(cells, nova)
 
     @Test fun rightAlongRow() = assertEquals(HomeMove.To(2), homeGridStep(1, shape, NxButton.RIGHT))
     @Test fun pastARowsEndsStays() {
@@ -35,7 +36,7 @@ class HomeUnitNavTest {
     }
     @Test fun otherButtonsStay() = assertEquals(HomeMove.Stay, homeGridStep(1, shape, NxButton.A))
 
-    private val novaGrid = homeGridGeometry(nova)
+    private val novaGrid = homeHandheldGeometry(nova, homeViewBottom(nova))
 
     @Test fun scrollFirstRowIsZero() {
         assertEquals(0f, homeGridScroll(0, rows = 4, u = nova, g = novaGrid))
@@ -43,12 +44,23 @@ class HomeUnitNavTest {
     }
     @Test fun scrollRowTwoCentres() = assertEquals(180f, homeGridScroll(2, rows = 4, u = nova, g = novaGrid), 0.01f)
     @Test fun scrollClampsAtEnd() = assertEquals(231f, homeGridScroll(3, rows = 4, u = nova, g = novaGrid), 0.01f)
-    private val tablet = homeUnits(HomeFrame(1316f, 779f, false, insetStart = 38f, insetEnd = 38f))
-    @Test fun tvScrollCentresBetweenDetailsAndDock() {
-        val g = homeGridGeometry(tablet)
-        assertEquals(300f, g.top); assertEquals(294f, g.viewTop); assertEquals(651f, g.viewBottom)
-        val tile = tablet.span(2)
-        val expected = 300f + tile + 12f - (294f + (651f - 294f - tile) / 2)
-        assertEquals(expected, homeGridScroll(1, rows = 3, u = tablet, g = g), 0.01f)
+
+    // The big tile (0) two rows tall, four tiles beside it, then a row of four.
+    private val tall = homeNavShape(homePack(listOf(HomeSpan(4, 2)) + List(8) { HomeSpan(2) }, 8), nova)
+    @Test fun theBigTileIsBesideBothItsRows() {
+        assertEquals(HomeMove.To(0), homeGridStep(1, tall, NxButton.LEFT))
+        assertEquals(HomeMove.To(0), homeGridStep(3, tall, NxButton.LEFT))
+        assertEquals(HomeMove.To(1), homeGridStep(0, tall, NxButton.RIGHT))
+        assertEquals(HomeMove.To(5), homeGridStep(0, tall, NxButton.DOWN))
+        assertEquals(HomeMove.To(0), homeGridStep(6, tall, NxButton.UP))
+        assertEquals(HomeMove.To(3), homeGridStep(1, tall, NxButton.DOWN))
+        assertEquals(HomeMove.To(3), homeGridStep(7, tall, NxButton.UP))
+        assertEquals(HomeMove.To(5), homeGridStep(0, tall, NxButton.UP))   // round to the last row
+    }
+    // One tile beside the big one: DOWN from it goes on to the next row, not sideways to the big tile.
+    @Test fun downNeverGoesSideways() {
+        val few = homeNavShape(homePack(listOf(HomeSpan(4, 2), HomeSpan(2)), 8), nova)
+        assertEquals(HomeMove.To(0), homeGridStep(1, few, NxButton.LEFT))
+        assertEquals(HomeMove.To(1), homeGridStep(1, few, NxButton.DOWN))
     }
 }

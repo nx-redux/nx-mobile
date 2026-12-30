@@ -44,6 +44,12 @@ class HomeControllerTest {
         assertNull(homeRowIn(MainRow.Shelf(g2, shelf), rows))
     }
 
+    // A pin among the recent games now is followed there; an unpinned game is not followed to its suggestion.
+    @Test fun aPinFollowsItsRecentGameButNotItsSuggestion() {
+        assertEquals(1, homeRowIn(MainRow.Pin(g1), listOf(MainRow.PinnedTool(t1), MainRow.Shelf(g1, HomeShelf.RECENT))))
+        assertNull(homeRowIn(MainRow.Pin(g1), listOf(MainRow.PinnedTool(t1), MainRow.Shelf(g1, HomeShelf.TRY))))
+    }
+
     // A tool still pinned but now behind +N lands on +N.
     @Test fun aToolBehindMoreLandsOnIt() {
         val rows = listOf(MainRow.Continue(g1, ResumeInfo.NONE), MainRow.PinnedTool(t1), MainRow.MoreTools(2))

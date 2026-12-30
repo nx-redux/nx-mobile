@@ -23,6 +23,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -276,6 +278,40 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
         }
     }
 }
+
+/** Home Grid's Show others or Browse all games ([row]) as a tile: its icon at the top, [title] over [line] at the foot. */
+@Composable
+internal fun HomeActionCard(row: MainRow, title: String, line: String, selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    BoxWithConstraints(modifier.nxTileFrame(selected).background(colors.background, NX_TILE_SHAPE).padding(10.dp)) {
+        val size = NxTextSizes.cardTitle(smallCard(maxWidth + 20.dp, maxHeight + 20.dp))
+        HomeActionGlyph(row, 18.dp, colors.listText)
+        Column(Modifier.align(Alignment.BottomStart)) {
+            CardLine(title, colors.listText, size)
+            CardLine(line, colors.hint, NxTextSizes.cardSmall)
+        }
+    }
+}
+
+/** Browse all games ([row]) as a bar on a row of its own: its icon and [title] at the start, [line] at the end. */
+@Composable
+internal fun HomeActionBar(row: MainRow, title: String, line: String, selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalNxColors.current
+    Row(
+        modifier.nxTileFrame(selected).background(colors.background, NX_TILE_SHAPE).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HomeActionGlyph(row, 18.dp, colors.listText)
+        CardLine(title, colors.listText, NxTextSizes.cardTitle(), Modifier.weight(1f))
+        CardLine(line, colors.hint, NxTextSizes.cardSmall)
+    }
+}
+
+@Composable
+private fun CardLine(text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier) = Text(
+    text, color = color, fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = NxTextSizes.line(size),
+    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
+)
 
 internal fun homeWelcomeTitle(games: Int): String = "${gamesLabel(games)} ready"
 
