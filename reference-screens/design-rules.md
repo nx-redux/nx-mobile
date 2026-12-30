@@ -503,7 +503,8 @@ Adds to Parts 1 and 2.
 - **Place** ([HomeGridPlan]): the rows in view are centred between the name and the bottom row (a tablet: the details and
   the dock), a little higher on an upright phone.
 - **Scrolling**: by whole rows, never resting with the big tile cut. A small screen shows one whole row and the next one
-  under it, and ends with its last row just over the hints.
+  under it, and ends with its last row just over the hints. A finger pulls the grid a little past either end, less and
+  less, and a flick runs into it; both spring back with no bounce the other way. The pad never does.
 - **Fades**: the rows past the page show at their own place under a deep fade, 62% black at the near edge to full black
   at the screen's edge, starting outside the ring. None on a side with no more rows.
 

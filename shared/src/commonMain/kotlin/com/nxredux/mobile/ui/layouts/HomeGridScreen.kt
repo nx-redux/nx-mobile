@@ -2,7 +2,9 @@ package com.nxredux.mobile.ui.layouts
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import com.nxredux.mobile.ui.games.homeGridName
 import com.nxredux.mobile.ui.games.homeNameLine
 import com.nxredux.mobile.ui.menuTopWordsEnd
 import com.nxredux.mobile.ui.theme.NxMotion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,12 +154,16 @@ internal fun HomeGridScreen(
     }
 }
 
+/** Back from a pull past an end, with no bounce the other way. */
+private val PULL_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.1f)
+
 /** The lowest tile an action's icon and two lines fit in. */
 private const val HOME_ACTION_CARD_MIN_H = 72f
 
 /**
  * Home Grid's scrolling: by whole rows ([HomeGridPlan.topRow]), a drag too once let go, with the rows past the page
- * melting into black at both ends. The fades come in with the first row scrolled and go with the last.
+ * melting into black at both ends. The fades come in with the first row scrolled and go with the last. A finger pulls the
+ * grid a little past either end ([HomeGridPlan.shown]), and a flick runs into it; both spring back.
  */
 @Composable
 private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selected: () -> Int, layoutKey: Any?, content: @Composable () -> Unit) {
@@ -173,24 +180,38 @@ private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selecte
     val latest by rememberUpdatedState(plan)
     val drag = Modifier.pointerInput(scroll) {
         val tracker = VelocityTracker()
+        // At once, not queued: the last move and the lift can come together, and a move run after the release would stop it.
+        fun now(block: suspend () -> Unit) { scope.launch(start = CoroutineStart.UNDISPATCHED) { block() } }
         fun settle(velocity: Float) {
-            topRow = latest.nearestTop(decay.calculateTargetValue(scroll.value, velocity))
-            scope.launch { scroll.animateTo(latest.offset(topRow), NxMotion.follow()) }
+            val to = decay.calculateTargetValue(scroll.value, velocity)
+            topRow = latest.nearestTop(to)
+            val rest = latest.offset(topRow)
+            val room = 0f..latest.scrollEnd
+            now {
+                when {
+                    to in room -> scroll.animateTo(rest, NxMotion.follow())
+                    scroll.value !in room -> scroll.animateTo(rest, PULL_SPRING, velocity)
+                    // Runs on at the finger's speed; the spring takes over at the end with what is left of it.
+                    else -> scroll.animateDecay(velocity, decay) {
+                        if (value !in room) now { animateTo(rest, PULL_SPRING, this@animateDecay.velocity) }
+                    }
+                }
+            }
         }
         detectVerticalDragGestures(
-            onDragStart = { tracker.resetTracking(); scope.launch { scroll.stop() } },
+            onDragStart = { tracker.resetTracking(); now { scroll.stop() } },
             onDragEnd = { settle(-tracker.calculateVelocity().y / density) },
             onDragCancel = { settle(0f) },
         ) { change, dy ->
             change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
-            scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, latest.scrollEnd)) }
+            now { scroll.snapTo(scroll.value - dy / density) }
         }
     }
     val end = if (plan.u.face == HomeFace.TV) homeDockTop(plan.u) - HOME_STRIP_MARGIN else plan.u.h
     Box(Modifier.fillMaxWidth().height(end.dp).clipToBounds().then(drag)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.dp.toPx() }) { content() }
-        HomeEdgeFade(remember(plan) { plan.topFade() }) { scroll.value / plan.fadeOver }
-        HomeEdgeFade(remember(plan) { plan.bottomFade() }) { (plan.scrollEnd - scroll.value) / plan.fadeOver }
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -plan.shown(scroll.value).dp.toPx() }) { content() }
+        HomeEdgeFade(remember(plan) { plan.topFade() }) { plan.shown(scroll.value) / plan.fadeOver }
+        HomeEdgeFade(remember(plan) { plan.bottomFade() }) { (plan.scrollEnd - plan.shown(scroll.value)) / plan.fadeOver }
     }
 }
 

@@ -140,6 +140,16 @@ class HomeGridPlanTest {
         }
     }
 
+    @Test fun aPullGivesLessAndLessPastEitherEnd() {
+        for (p in listOf(plan(nova, 20), plan(nova, 0))) {
+            assertEquals(p.scrollEnd, p.shown(p.scrollEnd)); assertEquals(0f, p.shown(0f))
+            val little = -p.shown(-50f); val far = -p.shown(-500f)
+            assertTrue(little in 1f..50f && far > little && far < 64f, "$little $far")
+            assertEquals(far, p.shown(p.scrollEnd + 500f) - p.scrollEnd, 0.01f)
+            assertTrue(p.fadeOver >= 1f)
+        }
+    }
+
     @Test fun aFadeNeverGoesBack() {
         val curve = homeFadeCurve(listOf(0f to 0f, 14f to 0.6f, 10f to 0.9f, 30f to 1f))
         curve.zipWithNext { a, b -> assertTrue(b.first >= a.first && b.second >= a.second - 0.001f, "$a $b") }

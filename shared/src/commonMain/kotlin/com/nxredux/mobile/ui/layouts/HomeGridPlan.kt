@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
+import com.nxredux.mobile.ui.components.swipeRubber
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.MainRow
@@ -11,6 +12,9 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+
+/** The most a pull past an end moves the grid, dp: under half a tile, so it never looks like a row to scroll to. */
+private const val HOME_PULL_GIVE = 64f
 
 /** The gap between Home Grid's tiles on a small screen; [HOME_GAP] on every other. */
 private const val HOME_GAP_SMALL = 10f
@@ -169,8 +173,11 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
 
     /** The scroll that rests with [row] at the top. */
     fun offset(row: Int): Float = min(row * pitch, scrollEnd)
-    /** The scroll a fade comes in over. */
-    val fadeOver: Float = min(pitch, scrollEnd).coerceAtLeast(1f)
+    /** The scroll a fade comes in over; on a page that fits, a pull's. */
+    val fadeOver: Float = if (scrollEnd > 0f) min(pitch, scrollEnd).coerceAtLeast(1f) else HOME_PULL_GIVE
+
+    /** Where the grid is drawn for a finger's [scroll]: the same, but less and less past an end, never [HOME_PULL_GIVE]. */
+    fun shown(scroll: Float): Float = swipeRubber(scroll, 0f, scrollEnd, HOME_PULL_GIVE)
 
     /** The row at the top once [c] is selected, [from] the one there now: moved only as far as shows all of [c]. */
     fun topRow(c: HomeCell, from: Int): Int {
