@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.ui.components.swipeRubber
+import com.nxredux.mobile.ui.components.swipeSettleVelocity
 import com.nxredux.mobile.settings.GridArt
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.MainRow
@@ -16,7 +17,7 @@ import kotlin.math.min
 /** The shortest fade tiles move under, dp, and the scroll from rest it comes in over. */
 private const val HOME_FADE_MIN = 36f
 private const val HOME_FADE_REACH_OVER = 24f
-/** The most a pull past an end moves the grid, dp: under half a tile, so it never looks like a row to scroll to. */
+/** The most a pull past an end moves the grid, dp. */
 private const val HOME_PULL_GIVE = 64f
 
 /** The gap between Home Grid's tiles on a small screen; [HOME_GAP] on every other. */
@@ -217,7 +218,7 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
         (HOME_FADE_MIN - room).coerceAtLeast(0f) * (rests.minOf { abs(it - scroll) } / HOME_FADE_REACH_OVER).coerceAtMost(1f)
 
     /** The black over the rows above the page, on top of their [dim]: (dp, alpha) from the screen's top to the first of them. */
-    fun topFade(scroll: Float): List<Pair<Float, Float>> = (top - u.gap).let { it + reach(it - foot, scroll) }.let { end ->
+    fun topFade(scroll: Float): List<Pair<Float, Float>> = max(foot, top - u.gap).let { it + reach(it - foot, scroll) }.let { end ->
         if (u.face == HomeFace.TV) listOf(0f to 1f, foot to 1f, end to 0f)
         else listOf(0f to 1f, u.edge to overDim(HOME_EDGE_ALPHA), foot to overDim(MENU_TOP_ROW_ALPHA), end to 0f)
     }
@@ -226,7 +227,7 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
     fun bottomFade(scroll: Float): List<Pair<Float, Float>> =
         if (peek) listOf(bottom - HOME_SMALL_FADE to 0f, bottom to HOME_EDGE_ALPHA, u.h to 1f)
         else if (u.face == HomeFace.TV) (bottom - HOME_STRIP_MARGIN).let { end -> listOf(blockEnd + u.gap - reach(end - blockEnd - u.gap, scroll) to 0f, end to 1f, u.h to 1f) }
-        else listOf(blockEnd + u.gap to 0f, bottom to overDim(MENU_TOP_ROW_ALPHA), u.h - u.edge to overDim(HOME_EDGE_ALPHA), u.h to 1f)
+        else listOf(blockEnd + u.gap - reach(u.h - blockEnd - u.gap, scroll) to 0f, bottom to overDim(MENU_TOP_ROW_ALPHA), u.h - u.edge to overDim(HOME_EDGE_ALPHA), u.h to 1f)
 }
 
 /** The alpha that over a tile out of the page ([HomeGridPlan.dim]) comes to [alpha] in all. */
@@ -244,6 +245,16 @@ internal fun homeFadeCurve(stops: List<Pair<Float, Float>>): List<Pair<Float, Fl
 } + (stops.maxOf { it.first } to stops.last().second)
 
 private const val FADE_STEPS = 8
+
+/**
+ * The speed a pull let go at [from] with [velocity] springs back to [rest] with: on its way out the finger's own, on its way
+ * back no more than the spring ([HOME_PULL_OMEGA]) can stop at [rest], or on a page that fits it would swing past the other end.
+ */
+internal fun homePullVelocity(from: Float, rest: Float, velocity: Float): Float =
+    if (velocity * (rest - from) > 0f) swipeSettleVelocity(from, rest, velocity, HOME_PULL_OMEGA) else velocity
+
+/** The pull's spring's frequency, rad/s: its stiffness is the square. */
+internal const val HOME_PULL_OMEGA = 20f
 
 /** Float slack in a room cut to hold exactly a number of rows. */
 private const val ROUNDING = 0.01f

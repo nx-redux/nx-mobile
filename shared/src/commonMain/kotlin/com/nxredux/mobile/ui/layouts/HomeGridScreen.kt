@@ -158,16 +158,15 @@ internal fun HomeGridScreen(
 }
 
 /** Back from a pull past an end, with no bounce the other way. */
-private val PULL_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.1f)
+private val PULL_SPRING = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = HOME_PULL_OMEGA * HOME_PULL_OMEGA, visibilityThreshold = 0.1f)
 
 /** The lowest tile an action's icon and two lines fit in. */
 private const val HOME_ACTION_CARD_MIN_H = 72f
 
 /**
- * Home Grid's scrolling: by whole rows ([HomeGridPlan.topRow]), a drag too once let go, with the rows past the page
- * melting into black at both ends: each tile dims as it leaves the page ([HomeGridPlan.dim]), under a fade at the screen's
- * edge. A finger pulls the
- * grid a little past either end ([HomeGridPlan.shown]), and a flick runs into it; both spring back.
+ * Home Grid's scrolling: by whole rows ([HomeGridPlan.topRow]), a drag too once let go. A finger pulls the grid a little
+ * past either end ([HomeGridPlan.shown]), and a flick runs into it; both spring back. The rows past the page melt into
+ * black at both ends: each tile dims as it leaves the page ([HomeGridPlan.dim]), under a fade at the screen's edge.
  */
 @Composable
 private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selected: () -> Int, layoutKey: Any?, content: @Composable (dimmed: (HomeCell) -> Modifier) -> Unit) {
@@ -194,7 +193,7 @@ private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selecte
             now {
                 when {
                     to in room -> scroll.animateTo(rest, NxMotion.follow())
-                    scroll.value !in room -> scroll.animateTo(rest, PULL_SPRING, velocity)
+                    scroll.value !in room -> scroll.animateTo(rest, PULL_SPRING, homePullVelocity(scroll.value, rest, velocity))
                     // Runs on at the finger's speed; the spring takes over at the end with what is left of it.
                     else -> scroll.animateDecay(velocity, decay) {
                         if (value !in room) now { animateTo(rest, PULL_SPRING, this@animateDecay.velocity) }
@@ -219,11 +218,14 @@ private fun HomeGridViewport(plan: HomeGridPlan, focus: () -> HomeCell?, selecte
         val out = plan.u.gap.dp.toPx() / 2
         if (alpha > 0f) drawRect(ground, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), alpha)
     }
+    // Derived: most of a scroll moves no stop, and a fade's gradient is only built again when one moves.
+    val topFade by remember(plan, scroll) { derivedStateOf { plan.topFade(plan.shown(scroll.value)) } }
+    val bottomFade by remember(plan, scroll) { derivedStateOf { plan.bottomFade(plan.shown(scroll.value)) } }
     val end = if (plan.u.face == HomeFace.TV) homeDockTop(plan.u) - HOME_STRIP_MARGIN else plan.u.h
     Box(Modifier.fillMaxWidth().height(end.dp).clipToBounds().then(drag)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -plan.shown(scroll.value).dp.toPx() }) { content(::dimmed) }
-        HomeEdgeFade({ plan.topFade(plan.shown(scroll.value)) })
-        HomeEdgeFade({ plan.bottomFade(plan.shown(scroll.value)) }) { plan.bottomShown(plan.shown(scroll.value)) }
+        HomeEdgeFade({ topFade })
+        HomeEdgeFade({ bottomFade }) { plan.bottomShown(plan.shown(scroll.value)) }
     }
 }
 

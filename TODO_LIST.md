@@ -224,6 +224,7 @@ tablet, and on the Nova.
 - [ ] Two screens: Home as a Grid, its top row kept and the details on the top screen.
 - [ ] Kids Mode: Home Grid's recent games, suggestions and Browse all games show only what the kid may play.
 - [ ] A library of thousands of games: Home opens and pins a game without a hitch.
+- [ ] Scrolling the Grid on the perf build (ui_bench): the tiles dim as they move, which draws them again each frame.
 - [ ] Docs: Home's page (the Grid's order, suggestions, the first run), Layouts → Home and every picture of Home's Grid.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed

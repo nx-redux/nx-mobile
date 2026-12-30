@@ -149,6 +149,26 @@ class HomeGridPlanTest {
         going.zipWithNext { a, b -> assertTrue(b > a && b - a < 0.04f, "$a $b") }
     }
 
+    @Test fun theFadesStayInOrderWhileTheGridMoves() {
+        val sideways = touch(890f, 411f); val landscapeArt = framed(427f, 320f, small = true, landscape = true).copy(fontScale = 1.7f)
+        for (u in listOf(small, nova, wide, phone, sideways, fold, tablet, tabletUp, landscapeArt)) {
+            val p = plan(u, 20)
+            for (i in -4..24) for (stops in p.shown(p.scrollEnd * i / 20).let { listOf(p.topFade(it), p.bottomFade(it)) }) {
+                val curve = homeFadeCurve(stops)
+                curve.zipWithNext { a, b -> assertTrue(b.first >= a.first, "$u: $stops") }
+                assertEquals(stops.last().first, curve.last().first, "$u: drawn to the last stop")
+            }
+        }
+        val p = plan(sideways, 20)
+        assertTrue(sideways.h - p.bottomFade(p.pitch / 2).first().first >= 35.9f && p.bottomFade(0f).first().first > p.blockEnd)
+    }
+
+    @Test fun aPullNeverSwingsPastTheOtherEnd() {
+        assertEquals(800f, homePullVelocity(-40f, 0f, 2000f)); assertEquals(-800f, homePullVelocity(40f, 0f, -2000f))
+        assertEquals(300f, homePullVelocity(-40f, 0f, 300f))
+        assertEquals(-2000f, homePullVelocity(-1f, 0f, -2000f))   // on its way out: the flick's own
+    }
+
     // With little room of its own a fade reaches into the page, but never over a row at rest.
     @Test fun aTightFadeReachesInWhileTheGridMoves() {
         for (u in listOf(small, fold)) {
