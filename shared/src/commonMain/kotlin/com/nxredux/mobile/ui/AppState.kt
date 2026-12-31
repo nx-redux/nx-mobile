@@ -662,7 +662,6 @@ class AppState(
             override fun systems(): List<SystemFolder> = systemsCache
             override fun consoleEntries(systems: List<SystemFolder>): List<Listed> = this@AppState.consoleEntries(systems)
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
-            override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
             override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = artLibrary.artworkRef(tag, g, homeFolder = artLibrary.homeConsoleFolder(tag))
@@ -1021,7 +1020,7 @@ class AppState(
         // a played game has one, so the recents and the pins are every candidate.
         val shots = homeShots(listOfNotNull(lastGame) + pinned + playedGames)
         val last = lastGame?.let { e -> MainRow.Continue(e, deps.userData.resumeInfo(e.system.tag, e.game.fileName), shots[e.game.path]) }
-        if (homeStyle() == MenuStyle.GRID && (last == null || deps.settings.showGameSuggestions)) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
+        if (homeSuggests(homeStyle()) && (last == null || deps.settings.showGameSuggestions)) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
         val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots, playedGames.filterNot { it.game.path == lastGame?.game?.path })
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the stats as they are now, after the reads
         homeTab.homeInputs = inputs
@@ -1090,7 +1089,7 @@ class AppState(
     }
 
     /**
-     * Home's shelves for [inputs] now, in every layout but the Grid, on every frame: the library, game info and today, [homeShelves].
+     * Home's shelves for [inputs] now, in every layout but the Grid and the Carousel, on every frame: the library, game info and today, [homeShelves].
      * None before the first game info read ([gameInfoRead]): a cold start would otherwise show every game as Not
      * started, then swap the shelves; that read's rebuild adds them once. Kept between rebuilds ([shelvesCache]).
      */
@@ -1105,14 +1104,22 @@ class AppState(
     }
 
     /**
-     * Home Grid's suggestions for [inputs] ([HomePicks]): never a game played, or one on Home. Once a game was played, none
-     * before the first game info read, as [shelvesFor]'s.
+     * Home Grid's and Carousel's suggestions for [inputs] ([HomePicks]): never a game played, or one on Home. Once a game was played, none
+     * before the first game info read, as [shelvesFor]'s. Not ready (Home just became one of the two, or a new day): Home
+     * is rebuilt with them once they are, since reading every title here would hold up the menu.
      */
     private fun picksFor(inputs: HomeInputs): List<Listed> {
         if (inputs.last != null && !gameInfoRead) return emptyList()
         val played = _gameInfo.value.filterValues { it.lastPlayedAt != null || (it.totalMs ?: 0L) > 0L }.keys
-        return picksCache.picks(systemsCache, deps.calendar.dayStart(clockNow()), inputs.recent + inputs.games.map { it.game.path } + played, ::allGames)
+        val day = deps.calendar.dayStart(clockNow())
+        if (!picksCache.ready(systemsCache, day) && picksJob?.isActive != true) picksJob = scope.launch {
+            picksCache.prepare(systemsCache, day, allGames(), deps.compute)
+            rebuildHomeTab()
+        }
+        return picksCache.picks(systemsCache, inputs.recent + inputs.games.map { it.game.path } + played)
     }
+
+    private var picksJob: Job? = null
 
     /**
      * Home's body as laid out: a new frame rebuilds the Home tab (its board, strip lines and moves follow it;
@@ -3153,8 +3160,6 @@ class AppState(
             // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
             MainRow.MonthCard -> openGameTracker()
-            // This month's most played game, as a pin; gone from the library, its play time in Game Tracker.
-            MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
             MainRow.AllGames -> showTab(MenuCategory.GAMES)
             MainRow.ShowOthers -> homeTab.showOtherPicks()
             is MainRow.MoreTools -> homeTab.openToolsSheet()
@@ -3188,7 +3193,7 @@ class AppState(
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
         val stats = topScreen.topStats.value ?: return null
-        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index, homeView.value.top))) return null
+        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index))) return null
         if (stats.shelf.none { it.entry.game.path == entry.game.path }) return null
         return launchPinned(entry)
     }
@@ -3565,7 +3570,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeListBadges, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() {
         _artLayout.value = artLayoutNow()

@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
-import com.nxredux.mobile.gametime.GameTotal
+import com.nxredux.mobile.ui.layouts.HomeFace
+import com.nxredux.mobile.ui.layouts.HomeUnits
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.ui.layouts.HomeFrame
@@ -8,21 +9,21 @@ import com.nxredux.mobile.ui.layouts.HomeShelf
 import kotlin.random.Random
 
 /**
- * What Home's stats ([homeStrip]) show. [playedMs], [unlocks] and [top] cover the calendar month so far;
+ * What Home's stats ([homeStrip]) show. [playedMs] and [unlocks] cover the calendar month so far;
  * [unlocks] is null when signed out or not counted. [computed] false = nothing computed yet: every value shows "…".
  * [days]: the play time of each day of the month so far (index 0 the 1st); [monthDays]: the days the month has.
  */
 data class HomeStats(
-    val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val top: GameTotal?, val computed: Boolean,
+    val playedMs: Long?, val unlocks: Int?, val signedIn: Boolean, val computed: Boolean,
     val days: List<Long> = emptyList(), val monthDays: Int = 0,
 )
 
 /** Home's stats before any are computed: a screen draws these until [HomeView.stats] arrives. */
-internal val NO_STATS = HomeStats(null, null, signedIn = false, top = null, computed = false)
+internal val NO_STATS = HomeStats(null, null, signedIn = false, computed = false)
 
 /**
  * The Home tab: the top section (Continue or Pick a game, any inline games), the row games, the
- * strip, the shelves' games and the pinned tools. Home Grid's: [recents], the games played before the last one; [picks],
+ * strip, the shelves' games and the pinned tools. Home Grid's and Carousel's: [recents], the games played before the last one; [picks],
  * suggestions while no game was played, the first in Pick a game's place; [morePicks], Show others has others to show;
  * [tries], suggestions after the pinned games. No game is on it twice.
  */
@@ -35,16 +36,14 @@ data class Home(
 
 /**
  * What Home's screens need beside the rows: the [strip] (the stats' texts) and the pinned counts. [frame]: the frame the
- * rows were built for (null before Home's first layout report). [stats]: the month's, for the cards; [top]: Most
- * played's game in the library (null: gone from it); [libraryGames] / [libraryConsoles]: All games' counts, [newest]
- * its mosaic (Carousel Home). [shelves]:
- * Home's non-empty shelves and their sizes, in page order.
+ * rows were built for (null before Home's first layout report). [stats]: the month's, for the cards;
+ * [libraryGames] / [libraryConsoles]: All games' counts, [newest] its mosaic (Carousel Home). [shelves]: Home's non-empty shelves and their sizes, in page order.
  */
 data class HomeView(
     val strip: HomeStrip?, val tools: Int, val games: Int,
     val frame: HomeFrame? = null,
     val shelves: List<Pair<HomeShelf, Int>> = emptyList(),
-    val stats: HomeStats? = null, val top: Listed? = null, val libraryGames: Int = 0, val libraryConsoles: Int = 0,
+    val stats: HomeStats? = null, val libraryGames: Int = 0, val libraryConsoles: Int = 0,
     val newest: List<Listed> = emptyList(),
 )
 
@@ -88,11 +87,19 @@ internal const val HOME_PICK_UP_DAYS = 14
 internal const val HOME_SHELF_MAX = 4
 /** The most games Not started holds: as many as the others. */
 internal const val HOME_NOT_STARTED_MAX = 4
-/** The most games a shelf shows on List, Minimal and Carousel Home. */
+/** The most games a shelf shows on List and Minimal Home. */
 internal const val HOME_SHELF_LIST_MAX = 3
-/** Home Grid's games played last, Continue's among them, and its suggestions. */
+/** Home Grid's and Carousel's games played last, Continue's among them, and its suggestions. */
 internal const val HOME_RECENTS = 3
 internal const val HOME_TRIES = 3
+/** The games a first run suggests on Carousel Home; a tablet's row takes enough to fill both sides of the first. */
+private const val CAROUSEL_PICKS = 3
+private const val CAROUSEL_PICKS_TV = 5
+
+internal fun carouselPickCount(u: HomeUnits): Int = if (u.face == HomeFace.TV) CAROUSEL_PICKS_TV else CAROUSEL_PICKS
+
+/** Suggestions with the first in Continue's place ([MainRow.Shelf.lead]). */
+internal fun List<MainRow.Shelf>.leading(): List<MainRow.Shelf> = mapIndexed { i, r -> if (i == 0) r.copy(lead = true) else r }
 private const val SHELF_DAY_MS = 86_400_000L
 
 /** The most games [shelf] holds: Not started [HOME_NOT_STARTED_MAX], the others [HOME_SHELF_MAX] (4 each). */

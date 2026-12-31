@@ -17,7 +17,7 @@ class HomeModelTest {
     private fun listed(name: String) = Listed(gba, GameEntry(ContentRef("r/$name"), "$name.gba", name, folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/Game Boy Advance (GBA)"))
     private val zelda = GameTotal(1, "Zelda", "GBA", "Roms/Game Boy Advance (GBA)/Zelda.gba", totalMs = 5_400_000, plays = 3, lastPlayedAt = 10)
     private val cont = MainRow.Continue(listed("Kirby"), ResumeInfo(9, "file:///shot.png"))
-    private val stats = HomeStats(playedMs = 7_200_000, unlocks = 4, signedIn = true, top = zelda, computed = true)
+    private val stats = HomeStats(playedMs = 7_200_000, unlocks = 4, signedIn = true, computed = true)
 
     private val g1 = listed("G1"); private val g2 = listed("G2"); private val g3 = listed("G3")
     private val t1 = ToolRow(ToolKind.SETTINGS, "Settings", null)
@@ -45,8 +45,8 @@ class HomeModelTest {
     @Test fun freshInstallShowsPickAGameWithoutStripOrStats() {
         for (s in listOf(
             stats,
-            HomeStats(playedMs = 0, unlocks = 0, signedIn = true, top = null, computed = true),
-            HomeStats(null, null, signedIn = false, top = null, computed = false),
+            HomeStats(playedMs = 0, unlocks = 0, signedIn = true, computed = true),
+            HomeStats(null, null, signedIn = false, computed = false),
         )) {
             val h = buildHome(null, emptyList(), emptyList(), s)
             assertTrue(h.freshInstall)
@@ -69,7 +69,7 @@ class HomeModelTest {
     }
 
     @Test fun pinsWithOnlyToolsAreNotAFreshInstall() {
-        val home = buildHome(null, emptyList(), listOf(t2, t1), HomeStats(playedMs = 0, unlocks = 0, signedIn = true, top = null, computed = true))
+        val home = buildHome(null, emptyList(), listOf(t2, t1), HomeStats(playedMs = 0, unlocks = 0, signedIn = true, computed = true))
         assertFalse(home.freshInstall)
         assertEquals(listOf<MainRow>(MainRow.PickAGame), home.top)
         assertEquals(listOf(MainRow.PinnedTool(t2), MainRow.PinnedTool(t1)), home.tools)
@@ -91,7 +91,7 @@ class HomeModelTest {
 
     @Test fun onlyUnavailableToolPinnedIsAFreshInstall() {
         val rows = pinnedToolRows(listOf("ARTWORK"), listOf(t1))
-        val home = buildHome(null, emptyList(), rows, HomeStats(0, 0, signedIn = true, top = null, computed = true))
+        val home = buildHome(null, emptyList(), rows, HomeStats(0, 0, signedIn = true, computed = true))
         assertTrue(home.freshInstall)
     }
 }

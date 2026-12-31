@@ -2,7 +2,6 @@ package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.achievements.RaController
 import com.nxredux.mobile.gametime.GameTimeData
-import com.nxredux.mobile.gametime.GameTotal
 import com.nxredux.mobile.gametime.LocalCalendar
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.MenuCategory
@@ -93,9 +92,9 @@ internal interface HomeHost {
     fun resolveOne(path: String): Listed?
     /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
     fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>>
-    /** Home Grid's suggestions for [inputs], best first ([HomePicks]): no game played or on Home. */
+    /** Home Grid's and Carousel's suggestions for [inputs], best first ([HomePicks]): no game played or on Home. */
     fun picks(inputs: HomeInputs): List<Listed> = emptyList()
-    /** Layouts → Game suggestions: Home Grid suggests games once one was played. */
+    /** Layouts → Game suggestions: Home Grid and Carousel suggest games once one was played. */
     fun suggestions(): Boolean = true
     /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time, Pick up again's last played; null for the rest. */
     fun shelfTag(shelf: HomeShelf, game: Listed): String? = null
@@ -140,7 +139,7 @@ internal class HomeController(
     /** The last Home builds, newest first ([HOME_BUILDS_KEPT]): rows on screen may be older than the newest (a menu holds the swap back). */
     private val homeBuilds = ArrayDeque<HomeBuild>()
     /** Home's stats strip: the last result, kept while a newer one computes; "…" until the first (no achievements signed out). */
-    private var homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), top = null, computed = false)
+    private var homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), computed = false)
     private var homeStatsDay = Long.MIN_VALUE   // the local day (its midnight) the last stats computation was asked on
     private var homeStatsHome: String? = null   // the library's home when they were last asked for
     private var homeStatsJob: Job? = null
@@ -153,11 +152,11 @@ internal class HomeController(
 
     /**
      * Home from its [inputs]: with its shelves ([HomeHost.shelvesFor]), up to [HOME_SHELF_LIST_MAX] games each, but the Grid
-     * with none: the games played last and suggestions ([withPicks]) instead.
+     * and the Carousel with none: the games played last and suggestions ([withPicks]) instead.
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
-        if (host.homeStyle() == MenuStyle.GRID) {
+        if (homeSuggests(host.homeStyle())) {
             val built = buildHome(last, games, tools, homeStats, shot = { inputs.shots[it.game.path] }, recents = inputs.recents.take(HOME_RECENTS - 1))
             return withPicks(built, inputs)
         }
@@ -172,20 +171,22 @@ internal class HomeController(
     fun showOtherPicks() { picksRound++; host.rebuildHomeTab() }
 
     /**
-     * [built] with suggestions: a page of them on a fresh install; else [HOME_TRIES] at the end ([HomeHost.suggestions]),
-     * the first of them the big one while no game was played.
+     * [built] with suggestions: a page of them on a fresh install, and on the Carousel, whose row has room beside the pins,
+     * whenever no game was played; else [HOME_TRIES] at the end ([HomeHost.suggestions]), the first of them the big one
+     * while no game was played.
      */
     private fun withPicks(built: Home, inputs: HomeInputs): Home {
         val first = inputs.last == null
         if (!first && !host.suggestions()) return built
         val all = host.picks(inputs)
         fun rows(games: List<Listed>) = games.map { MainRow.Shelf(it, HomeShelf.TRY) }
-        if (built.freshInstall) {
-            val count = homePickCount(homeUnits(homeFrameNow().copy(homeGrid = true)))
-            return built.copy(picks = rows(picksOnTurn(all, picksRound, count)), morePicks = all.size > count)
+        val grid = host.homeStyle() == MenuStyle.GRID
+        if (built.freshInstall || first && !grid) {
+            val count = homeUnits(homeFrameNow().copy(homeGrid = grid)).let { if (grid) homePickCount(it) else carouselPickCount(it) }
+            return built.copy(picks = rows(picksOnTurn(all, picksRound, count)).leading(), morePicks = all.size > count)
         }
         val big = if (first) 1 else 0
-        return built.copy(picks = rows(all.take(big)), tries = if (host.suggestions()) rows(all.take(HOME_TRIES).drop(big)) else emptyList())
+        return built.copy(picks = rows(all.take(big)).leading(), tries = if (host.suggestions()) rows(all.take(HOME_TRIES).drop(big)) else emptyList())
     }
 
     /**
@@ -196,16 +197,14 @@ internal class HomeController(
         val style = host.homeStyle()
         val u = homeUnits(homeFrameNow())
         val tv = u.face == HomeFace.TV
-        // The cards are the tablet dock's chips, every style there (its Carousel sits in the Grid's frame).
-        val chips = host.homeCards() && (tv || style != MenuStyle.CAROUSEL && style != MenuStyle.BACKDROP) || tv && style == MenuStyle.GRID
-        return homeRows(built, style, host.homeCards(), tv, dockFit = if (tv) homeDockFit(u, chips) else 0, low = u.homeGrid && homeHeroRows(u) == 1)
+        return homeRows(built, style, host.homeCards(), tv, dockFit = if (tv) homeDockFit(u, chips = true) else 0, low = u.homeGrid && homeHeroRows(u) == 1)
     }
 
     /** [built] is the Home tab now: its view shows once the screen shows its rows ([publishHomeView]). */
     fun noteHomeBuilt(built: Home, rows: List<MainRow> = homeRows(built)) {
         val (games, consoles) = host.libraryCounts()
         val view = homeView(built, rows).copy(
-            frame = homeFrame, stats = homeStats, top = homeStats.top?.let { host.resolveOne(it.romPath) },
+            frame = homeFrame, stats = homeStats,
             libraryGames = games, libraryConsoles = consoles,
             newest = if (host.homeStyle() == MenuStyle.CAROUSEL) host.newestGames() else emptyList(),
         )
@@ -253,12 +252,11 @@ internal class HomeController(
     }
 
     /**
-     * Home's stats now, or null when the play-time read failed (the caller keeps what it had). The most played game goes
-     * by its library name when its path is still in the library, else by Game Tracker's.
+     * Home's stats now, or null when the play-time read failed (the caller keeps what it had).
      */
     private suspend fun computeHomeStats(): HomeStats? {
         val signedIn = host.raSignedIn()
-        val data = gameTime ?: return HomeStats(null, null, signedIn, null, computed = true)
+        val data = gameTime ?: return HomeStats(null, null, signedIn, computed = true)
         val now = host.clockNow()
         val computed = tryOr({ return null }) {
             withContext(compute) {
@@ -271,9 +269,7 @@ internal class HomeController(
             }
         }
         val (window, unlocks, month) = computed
-        val named = { t: GameTotal -> host.resolveOne(t.romPath)?.let { t.copy(name = it.game.shownName) } ?: t }
-        val top = window.top?.let(named)
-        return HomeStats(window.totalMs, unlocks, signedIn, top, computed = true, days = month.first, monthDays = month.second)
+        return HomeStats(window.totalMs, unlocks, signedIn, computed = true, days = month.first, monthDays = month.second)
     }
 
     /** [row] in the new Home [rows] ([homeRowIn]). */
@@ -315,7 +311,7 @@ internal class HomeController(
         _homeView.value = HomeView(null, 0, 0)
         homeStatsJob?.cancel()
         homeStatsJob = null
-        homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), top = null, computed = false)
+        homeStats = HomeStats(null, null, signedIn = host.raSignedIn(), computed = false)
         homeStatsDay = Long.MIN_VALUE
         homeStatsDirty = false
         homeStatsAsked = false
@@ -334,7 +330,7 @@ internal class HomeController(
         homeFind(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
         homeSelRow?.takeIf { it is MainRow.PinnedTool || it is MainRow.MoreTools }?.let { homeToolIn(it, rows, pinnedTools()) }?.let { return ListSelection(it, rows.size) }
         homeLaunchedPin(homeSelRow, rows)?.let { return ListSelection(it, rows.size) }
-        if (homeSelRow is MainRow.Continue || homeSelRow == MainRow.PickAGame) return ListSelection(homeInitialIndex(rows), rows.size)
+        if (homeLead(homeSelRow)) return ListSelection(homeInitialIndex(rows), rows.size)
         return ListSelection(r.index.coerceIn(0, (rows.size - 1).coerceAtLeast(0)), rows.size)
     }
 
@@ -349,7 +345,7 @@ internal class HomeController(
         val prev = from.rows.getOrNull(at)
         (prev as? MainRow.Shelf)?.let { homeFind(it, to.rows) }?.let { return it }
         if (prev is MainRow.PinnedTool || prev is MainRow.MoreTools) homeToolIn(prev, to.rows, pinnedTools())?.let { return it }
-        if (prev is MainRow.Continue || prev == MainRow.PickAGame) return homeInitialIndex(to.rows)
+        if (homeLead(prev)) return homeInitialIndex(to.rows)
         homeFind(prev, to.rows)?.let { return it }
         val tv = homeUnits(homeFrameNow()).face == HomeFace.TV
         val tools = homeToolsPart(to.rows, tv)
@@ -492,7 +488,6 @@ internal class HomeController(
         if (repeat && m is HomeCarouselMove.To && (m.index in strip) != (sel.index in strip)) return true
         when (m) {
             is HomeCarouselMove.To -> if (m.index != sel.index) { selection.value = sel.copy(index = m.index); noteHomeFocus(m.index, s.rows); host.refreshResume() }
-            is HomeCarouselMove.SwitchTab -> if (!repeat) host.switchTab(m.step)
             HomeCarouselMove.Stay -> Unit
         }
         return true

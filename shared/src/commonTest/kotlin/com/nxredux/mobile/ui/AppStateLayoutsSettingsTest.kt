@@ -69,7 +69,7 @@ class AppStateLayoutsSettingsTest : AppStateRig() {
             listOf("Tabs", "Home", "Games", "Consoles", "Collections", "Apps", "Every page", "Top row", "Button hints", "Reset to defaults"),
             page(SettingsSection.MAIN_MENU),
         )
-        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Shelves", "New", "Not started", "Most played", "Pick up again", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page(SettingsSection.LAYOUT_HOME))   // Home's Carousel: its orientation, its own Art type and Backdrop
+        assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Art type", "Backdrop", "Game suggestions", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), page(SettingsSection.LAYOUT_HOME))   // Home's Carousel: its orientation, its own Art type and Backdrop
         assertEquals(listOf("Visible", "Layout", "Carousel", "Orientation", "Background", "Page title", "Name", "Count"), page(SettingsSection.LAYOUT_CONSOLES))
         assertEquals(listOf("Visible", "Layout", "Page title", "Name", "Count"), page(SettingsSection.LAYOUT_COLLECTIONS))   // only Consoles' Carousel turns
         assertEquals(listOf("Visible", "Layout", "Page title", "Name", "Count", "App icons"), page(SettingsSection.LAYOUT_TOOLS))
@@ -91,14 +91,14 @@ class AppStateLayoutsSettingsTest : AppStateRig() {
         val shelves = listOf("Shelves", "New", "Not started", "Most played", "Pick up again")
         val rest = listOf("Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats")
         val home = mapOf(
-            MenuStyle.CAROUSEL to listOf("Carousel", "Orientation", "Art type", "Backdrop"),
+            MenuStyle.CAROUSEL to listOf("Carousel", "Orientation", "Art type", "Backdrop", "Game suggestions"),
             MenuStyle.GRID to listOf("Grid", "Art type", "Game suggestions"),
-            MenuStyle.LIST to listOf("List", "List art"),
+            MenuStyle.LIST to listOf("List", "List art", "Show badge"),
             MenuStyle.MINIMAL to emptyList(),
         )
         for ((style, options) in home) {
             settings.menuStyles = mapOf(MenuCategory.HOME to style)
-            assertEquals(listOf("Visible", "Layout") + options + (if (style == MenuStyle.GRID) emptyList() else shelves) + rest, page(SettingsSection.LAYOUT_HOME), "Home $style")
+            assertEquals(listOf("Visible", "Layout") + options + (if (homeSuggests(style)) emptyList() else shelves) + rest, page(SettingsSection.LAYOUT_HOME), "Home $style")
         }
         val games = mapOf(
             MenuStyle.CAROUSEL to listOf("Carousel", "Orientation", "Art type", "Backdrop"),
@@ -172,7 +172,7 @@ class AppStateLayoutsSettingsTest : AppStateRig() {
         val state = state(MemorySettings(ContentRef("Home")).apply { menuStyles = mapOf(MenuCategory.HOME to MenuStyle.CAROUSEL) })
         state.load()
         val rows = state.openLayoutsPage(SettingsSection.LAYOUT_HOME)
-        assertEquals(listOf("Pick up again", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), rows.map { it.label }.takeLast(10))
+        assertEquals(listOf("Game suggestions", "Page title", "Console", "Name", "Info", "Details", "Description", "Achievements", "Play time", "Stats"), rows.map { it.label }.takeLast(10))
         assertEquals(SettingsKind.SECTION, rows[rows.size - 6].kind)
     }
 

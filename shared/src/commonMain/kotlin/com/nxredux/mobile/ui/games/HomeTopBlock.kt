@@ -41,11 +41,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nxredux.mobile.runner.CoreRegistry
+import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.ui.GameInfo
 import com.nxredux.mobile.ui.HomeStats
-import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.INFO_SEPARATOR
 import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
@@ -59,7 +60,6 @@ import com.nxredux.mobile.ui.consolesLabel
 import com.nxredux.mobile.ui.gameInfoLines
 import com.nxredux.mobile.ui.gamesLabel
 import com.nxredux.mobile.ui.homeStrip
-import com.nxredux.mobile.ui.homeStripTitle
 import com.nxredux.mobile.ui.layouts.HomeShelf
 import com.nxredux.mobile.ui.layouts.HomeUnits
 import com.nxredux.mobile.ui.layouts.InfoShown
@@ -90,7 +90,6 @@ internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
         HomeShelf.RECENT -> HomeKind.RECENT
     }
     MainRow.MonthCard -> HomeKind.THIS_MONTH
-    MainRow.MostPlayedCard -> HomeKind.MOST_PLAYED
     MainRow.AllGames -> HomeKind.ALL_GAMES
     MainRow.ShowOthers -> HomeKind.OTHERS
     is MainRow.PinnedTool, is MainRow.MoreTools -> HomeKind.TOOL
@@ -100,12 +99,11 @@ internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
 
 internal const val HOME_WELCOME = "Welcome to NX Redux"
 
-internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
+internal fun homeTopName(row: MainRow): String = when (row) {
     is MainRow.Continue -> row.entry.game.shownName
     is MainRow.Pin -> row.entry.game.shownName
     is MainRow.Shelf -> row.entry.game.shownName
     MainRow.MonthCard -> "This month"
-    MainRow.MostPlayedCard -> stats.top?.let { homeStripTitle(it.name) } ?: "Most played"
     MainRow.AllGames -> "All games"
     MainRow.ShowOthers -> SHOW_OTHERS
     is MainRow.PinnedTool -> row.row.label
@@ -116,8 +114,7 @@ internal fun homeTopName(row: MainRow, stats: HomeStats): String = when (row) {
     is MainRow.Tool -> row.row.label
 }
 
-internal fun homeTopBadge(row: MainRow, view: HomeView): String? =
-    row.listed()?.game?.badge ?: view.top?.game?.badge.takeIf { row == MainRow.MostPlayedCard }
+internal fun homeTopBadge(row: MainRow): String? = row.listed()?.game?.badge
 
 data class HomeFacts(
     val console: String?, val time: String? = null, val extra: List<String> = emptyList(),
@@ -127,7 +124,7 @@ data class HomeFacts(
 
 internal fun homeFacts(
     row: MainRow, stats: HomeStats, signedIn: Boolean,
-    games: Int = 0, consoles: Int = 0, topConsole: String? = null,
+    games: Int = 0, consoles: Int = 0,
 ): HomeFacts = when (row) {
     is MainRow.Continue -> HomeFacts(row.entry.system.displayName)
     is MainRow.Pin -> HomeFacts(row.entry.system.displayName)
@@ -136,7 +133,6 @@ internal fun homeFacts(
         null, homeStrip(stats).played,
         listOfNotNull(stats.unlocks?.takeIf { signedIn }?.let { "$it achievements" }, "${stats.days.count { it > 0L }} of ${stats.days.size} days"),
     )
-    MainRow.MostPlayedCard -> HomeFacts(topConsole)
     MainRow.AllGames -> HomeFacts(null, extra = listOf(gamesLabel(games), consolesLabel(consoles)))
     MainRow.ShowOthers -> HomeFacts(null, extra = listOf(SHOW_OTHERS_LINE))
     MainRow.PickAGame -> HomeFacts(null, extra = listOf(homeWelcomeTitle(games)))
@@ -150,8 +146,8 @@ internal const val SHOW_OTHERS = "Show others"
 private const val SHOW_OTHERS_LINE = "Other games to start with"
 
 /** The name on Home Grid's details of [row]. */
-internal fun homeGridName(row: MainRow, stats: HomeStats): String =
-    if (row == MainRow.AllGames) BROWSE_ALL_GAMES else homeTopName(row, stats)
+internal fun homeGridName(row: MainRow): String =
+    if (row == MainRow.AllGames) BROWSE_ALL_GAMES else homeTopName(row)
 
 /**
  * Home Grid's line under the name: a game's console, a suggestion's [genre], why it is here ([homeReason]) and its play
@@ -164,8 +160,6 @@ internal fun homeGridFacts(row: MainRow, info: GameInfo?, stats: HomeStats, now:
         is MainRow.Shelf ->
             if (row.shelf == HomeShelf.TRY) listOfNotNull(genre.takeIf { !narrow }, homeReason(row, info, stats, now))
             else listOfNotNull(homeReason(row, info, stats, now), gameTime(info).takeIf { !narrow })
-        MainRow.AllGames -> listOf("Every console and collection")
-        MainRow.ShowOthers -> listOf(SHOW_OTHERS_LINE)
         else -> return homeReason(row, info, stats, now)?.let { HomeFacts(null, extra = listOf(it)) } ?: homeFacts(row, stats, signedIn = false)
     }
     return HomeFacts(row.listed()?.system?.displayName?.takeIf { console }, extra = words)
@@ -195,53 +189,48 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
         HomeShelf.TRY -> "Try this one"
         HomeShelf.RECENT -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: "Played recently"
     }
-    MainRow.MostPlayedCard -> "Most played this month"
+    MainRow.AllGames -> "Every console and collection"
+    MainRow.ShowOthers -> SHOW_OTHERS_LINE
     MainRow.MonthCard -> "Played on ${stats.days.count { it > 0L }} of ${stats.days.size} days"
     is MainRow.PinnedTool -> "Pinned app"
     else -> null
 }
 
 /**
- * Carousel Home's one line under the name: why the game is here with when or how long it was played, never what its
- * card says already (Most played's title and month's time). [info] as the settings show it ([homeShownGame]).
+ * Carousel Home's one line under the name: a game's [console], why it is here and when or how long it was played, never
+ * what its card says already. [info] as the settings show it ([homeShownGame]).
  */
-internal fun homeCaptionLine(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long): List<InfoLine> {
+internal fun homeCaptionLine(row: MainRow, info: GameInfo?, stats: HomeStats, now: Long, console: String? = null): List<InfoLine> {
     val played = info?.lastPlayedAt?.let { whenText(now, it).lowerFirst() }
-    fun facts(vararg kinds: InfoKind) = gameInfoLines(info, now, full = true).filter { it.kind in kinds }
     val reason = homeReason(row, info, stats, now)?.takeIf { it.isNotEmpty() }?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty()
-    return when (row) {
+    val line = when (row) {
         is MainRow.Continue -> reason + listOfNotNull(played?.let { InfoLine(InfoKind.COUNT, it) })
-        is MainRow.Pin -> facts(InfoKind.TIME).ifEmpty { reason }
-        MainRow.MostPlayedCard ->
-            if (played != null) listOf(InfoLine(InfoKind.COUNT, "Last played $played"))
-            else facts(InfoKind.ACHIEVEMENTS, InfoKind.NEXT).ifEmpty { reason }
+        is MainRow.Pin -> gameInfoLines(info, now, full = true).filter { it.kind == InfoKind.TIME }.ifEmpty { reason }
         else -> reason
     }
+    if (console == null) return line
+    val first = line.firstOrNull()
+    // One segment with the reason: a small screen keeps only the first ([com.nxredux.mobile.ui.layouts.leftCaptionLine]).
+    return if (first?.kind == InfoKind.COUNT) listOf(first.copy(text = console + INFO_SEPARATOR + first.text)) + line.drop(1)
+    else listOf(InfoLine(InfoKind.COUNT, console)) + line
 }
 
-/**
- * The name on Most played's card: none where the page [names] the selected item (the Grid's name line, the Carousel's
- * caption), so only with Page title's Name off and on two screens, where the top screen has the names.
- */
-internal fun homeMostPlayedCardName(stats: HomeStats, names: Boolean): String? =
-    if (names) null else homeTopName(MainRow.MostPlayedCard, stats)
+/** [system]'s name for a column too narrow for most: its console's tag (GBA), or its own name where that is as short ("Doom", not PRBOOM). */
+internal fun shortConsoleName(system: SystemFolder): String =
+    system.displayName.takeIf { it.length <= SHORT_CONSOLE_NAME } ?: CoreRegistry.consoleTag(system.tag)
+
+private const val SHORT_CONSOLE_NAME = 7
 
 /**
- * Why a game is on a vertical Carousel Home, without a time (the play time's row has it); null for Most played, whose
- * card says it, and for a card with no game, which has its own under the name.
+ * Why a game is on a vertical Carousel Home, without a time (the play time's row has it); null for a card with no game,
+ * which has its own under the name.
  */
 internal fun homeStackReason(row: MainRow, stats: HomeStats, now: Long): String? =
     if (row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf) homeReason(row, null, stats, now)?.ifEmpty { null } else null
 
-/**
- * A vertical Carousel Home's rows under the name: a game's [facts], or the reason of a card with no game. Most played's
- * card has the month's time, so its play time row says only when.
- */
+/** A vertical Carousel Home's rows under the name: a game's [facts], or the reason of a card with no game. */
 internal fun homeStackInfo(row: MainRow, facts: List<InfoLine>, info: GameInfo?, stats: HomeStats, now: Long): List<InfoLine> = when (row) {
     is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> facts
-    MainRow.MostPlayedCard -> facts.mapNotNull { l ->
-        if (l.kind != InfoKind.TIME) l else info?.lastPlayedAt?.let { l.copy(text = "Last played " + whenText(now, it).lowerFirst()) }
-    }
     else -> homeReason(row, info, stats, now)?.let { listOf(InfoLine(InfoKind.COUNT, it)) }.orEmpty()
 }
 

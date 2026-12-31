@@ -152,6 +152,7 @@ fun MainMenuScreen(
     homeSynopsis: (MainRow) -> String? = { null },
     homeNow: () -> Long = { 0L },
     homeListBoxed: Boolean = false,
+    homeListBadges: Boolean = false,
     homeGridLandscape: Boolean = false,
     homeCarouselArt: CarouselArt = CarouselArt.DEFAULT,
     homeCarouselAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,
@@ -163,11 +164,12 @@ fun MainMenuScreen(
     val selection = remember { { index.value() } }
     val shown = LocalLauncherChrome.current
     val chrome = remember(shown) { mainMenuBodyChrome(shown) }
-    // Home Grid has its name on the icons' line in the tab words' place; its Browse all games leads to the other tabs. Not
-    // on two screens, where the top one has the name, nor pushed over the menu, where the row's title says what it is.
-    val tabless = home && style == MenuStyle.GRID && !dual && !screen.pushed
-    val topRow = !tabless && shown.toggles.topRowShown(
-        words = mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName,
+    // Home has no tab words: its All games leads to the other tabs. Not on two screens, where the
+    // top one has the name, nor pushed over the menu, where the row's title says what it is.
+    val tabless = home && !dual && !screen.pushed
+    // List and Minimal keep the row's room for the top icons, so a long name never scrolls under them.
+    val topRow = !(tabless && homeSuggests(style)) && shown.toggles.topRowShown(
+        words = !tabless && (mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName),
         touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), heldUpright()), kidsLock = onKidsLock != null,
         details = home && shown.toggles.detailsIcon,
     )
@@ -178,9 +180,10 @@ fun MainMenuScreen(
         val cards = remember(rows, home, dock) { if (home) homeCards(rows, tv = dock) else HomeCards(rows.size) }
         val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
             enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
-            style = style, orientation = orientation, selection = { cards.cardOf(selection()) },
+            // A tablet's Home is a row whatever its Orientation: a swipe scrolls it.
+            style = style, orientation = if (dock) MenuOrientation.HORIZONTAL else orientation, selection = { cards.cardOf(selection()) },
             itemCount = { cards.count },
-            onTabSwipe = onTabSwipe, allowVerticalSwipe = !home,
+            onTabSwipe = onTabSwipe,
         )
         Box(swipeModifier) {
             val touchscreen = LocalHasTouchscreen.current
@@ -204,7 +207,7 @@ fun MainMenuScreen(
                         when (style) {
                             MenuStyle.LIST -> HomeListScreen(
                                 rows, selection, homeView, onSelect, onOpen, onLongPress, onHomeLayout,
-                                Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey, artBox = homeListBoxed,
+                                Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey, artBox = homeListBoxed, badges = homeListBadges,
                             )
                             MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> HomeCarouselScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
@@ -279,10 +282,10 @@ fun MainMenuScreen(
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
                 val resumeNow by remember(canResume) { derivedStateOf { canResume() } }
                 remember(currentRow, resumeNow, screen.category, style, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed, homeShown) {
-                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown, homeGrid = home && style == MenuStyle.GRID, resumes = resumeNow)
+                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown, homeOpens = home && homeSuggests(style), resumes = resumeNow)
                 }
             }
-            MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
+            if (!tabless) MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)
             MenuTopIcons(topIcons)
             if (home) NxOverlayExit(homeSheet) { CompositionLocalProvider(LocalNxTapOpens provides NxTapNeverOpens) { PinnedToolsSheet(it.tools, it.selected, it.onSelect, it.onOpen, it.onClose) } }
             onTopScreen?.takeIf { LocalHasTouchscreen.current }?.let {
@@ -421,10 +424,9 @@ internal fun Modifier.menuTabSwipe(
     selection: () -> Int,
     itemCount: () -> Int,
     onTabSwipe: (Int) -> Unit,
-    allowVerticalSwipe: Boolean = true,
 ): Modifier {
     val carousel = MenuStyles.isCarousel(style)
-    val swipeable = !carousel || (orientation == MenuOrientation.VERTICAL && allowVerticalSwipe)
+    val swipeable = !carousel || orientation == MenuOrientation.VERTICAL
     val rowEnds = rememberCarouselEnds(selection, itemCount)
     val ends = rowEnds.takeIf { !swipeable && carousel }
     return tabSwipe((swipeable || ends != null) && enabled, onTabSwipe, ends)
@@ -451,7 +453,7 @@ internal fun mainRowName(r: MainRow): String = when (r) {
     is MainRow.Collection -> r.name
     is MainRow.Tool -> r.row.label
     is MainRow.PinnedTool -> r.row.label
-    is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> homeOnly(r)
+    is MainRow.Continue, MainRow.PickAGame, MainRow.MonthCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> homeOnly(r)
 }
 
 internal fun mainRowHasMenu(row: MainRow?, category: MenuCategory?, homeShown: Boolean = true): Boolean = when (row) {
@@ -474,10 +476,10 @@ internal fun mainMenuHints(
     details: String? = null,
     pushed: Boolean = false,
     homeShown: Boolean = true,
-    homeGrid: Boolean = false,
+    homeOpens: Boolean = false,   // Home Grid and Carousel: A's own word leads
     resumes: Boolean = false,
 ): List<Hint> = buildList {
-    if (homeGrid) homeGridOpens(row, resumes)?.let { add(Hint(NxButton.A, it)) }
+    if (homeOpens) homeOpensWord(row, resumes)?.let { add(Hint(NxButton.A, it)) }
     if (row is MainRow.System || row is MainRow.Collection || row is MainRow.Tool) add(Hint(NxButton.A, "Open"))
     if (tabMenu || mainRowHasMenu(row, category, homeShown)) add(Hint(NxButton.MENU, "Options"))
     details?.let { add(Hint(NxButton.X, it)) }
@@ -489,8 +491,8 @@ internal fun mainMenuHints(
     if (pushed) add(Hint(NxButton.B, "Back"))
 }
 
-/** What A does on Home Grid's [row]; [resumes]: its game has a save A resumes. */
-private fun homeGridOpens(row: MainRow?, resumes: Boolean): String? = when (row) {
+/** What A does on Home's [row]; [resumes]: its game has a save A resumes. */
+private fun homeOpensWord(row: MainRow?, resumes: Boolean): String? = when (row) {
     null -> null
     is MainRow.Continue, is MainRow.Pin, is MainRow.Shelf -> if (resumes) "Resume" else "Play"
     MainRow.ShowOthers -> "Swap"
@@ -503,7 +505,7 @@ internal fun mainRowLaunchesGame(row: MainRow?): Boolean = row is MainRow.Contin
 internal fun mainRowTakesTwoTaps(row: MainRow?): Boolean = mainRowLaunchesGame(row) || row is MainRow.PinnedTool || homeSquare(row)
 
 private fun homeSquare(row: MainRow?): Boolean =
-    row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames || row == MainRow.ShowOthers || row is MainRow.MoreTools
+    row == MainRow.MonthCard || row == MainRow.AllGames || row == MainRow.ShowOthers || row is MainRow.MoreTools
 
 @Composable
 private fun TopScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {

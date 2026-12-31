@@ -199,8 +199,8 @@ class SettingsTouchRowsTest {
         val notStarted = settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", shelf = HomeShelf.NOT_STARTED), null)
         assertEquals("Games you have never played", notStarted.info); assertFalse(notStarted.hasMoreInfo)   // the line alone: no info icon
         val stats = settingsTouchRow(SettingsRow(SettingsKind.HOME_STATS, "Stats"), null)
-        assertEquals("This month and Most played", stats.info)
-        assertTrue("cards" in stats.detail && "tablet" in stats.detail && "stats strip" !in stats.detail, stats.detail)
+        assertEquals("This month's play time", stats.info)
+        assertTrue("card" in stats.detail && "tablet" in stats.detail && "stats strip" !in stats.detail, stats.detail)
         // All files access: a line only for the warning.
         assertEquals("", settingsInfo(SettingsRow(SettingsKind.ALL_FILES, "All files access")).line)
         assertEquals("Off: some ROM folders can't be read", settingsInfo(SettingsRow(SettingsKind.ALL_FILES, "All files access", note = "Off: some ROM folders can't be read")).line)

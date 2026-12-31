@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,9 +34,7 @@ import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.MainRow
-import com.nxredux.mobile.ui.components.InView
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
-import com.nxredux.mobile.ui.components.NX_TILE_RADIUS
 import com.nxredux.mobile.ui.components.ToolIcon
 import com.nxredux.mobile.ui.components.ditheredVerticalGradient
 import com.nxredux.mobile.ui.components.nxTap
@@ -57,7 +52,6 @@ import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxTextSizes
 import com.nxredux.mobile.ui.theme.pinned
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,7 +64,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 
 /** Taps on Home's row [i]: the first selects, the next opens ([nxTap]); a long press its menu. */
 @Composable
@@ -194,11 +187,11 @@ internal fun HomeMonthGrid(cells: List<HomeMonthCell>, lit: Boolean, cell: Dp, g
 
 /**
  * The TV dock on the tab row: the pinned tools among [rows] from [end] as 56 dp squares from the left, then the This month
- * and Most played chips (absent when Home stats is off; Home Grid's are This month and Browse all games) at the right; with no tools the chips start at the left.
+ * chip (absent when Home stats is off) and All games at the right; with no tools the chips start at the left.
  */
 @Composable
 internal fun BoxScope.HomeDock(
-    rows: List<MainRow>, end: Int, view: HomeView, stats: HomeStats, cells: List<HomeMonthCell>, mostArt: String?,
+    rows: List<MainRow>, end: Int, view: HomeView, stats: HomeStats, cells: List<HomeMonthCell>,
     selection: () -> Int, u: HomeUnits, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
 ) {
     val dock = remember(rows, end) { rows.drop(end) }
@@ -207,9 +200,7 @@ internal fun BoxScope.HomeDock(
     val tools = (end until rows.size).filter { !homeDockChip(rows[it]) }
     val browseRow = rows.indexOf(MainRow.AllGames).takeIf { it >= end }
     val monthRow = rows.indexOf(MainRow.MonthCard).takeIf { it >= end }
-    val mostRow = rows.indexOf(MainRow.MostPlayedCard).takeIf { it >= end }
     val strip = view.strip
-    val mostName = homeTopName(MainRow.MostPlayedCard, stats)
     val top = homeDockTop(u)
     tools.forEach { i ->
         val row = rows.getOrNull(i) ?: return@forEach
@@ -240,23 +231,8 @@ internal fun BoxScope.HomeDock(
         ) {
             HomeActionGlyph(MainRow.AllGames, 18.dp, colors.listText)
             Column {
-                Text(BROWSE_ALL_GAMES, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (u.homeGrid) BROWSE_ALL_GAMES else homeTopName(MainRow.AllGames), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${groupedGames(view.libraryGames)} · ${consolesLabel(view.libraryConsoles)}", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-    if (mostRow != null) HomeLitSquare(mostRow, selection) { lit ->
-        Row(
-            Modifier.offset(left(mostRow), top.dp).size(HOME_DOCK_CHIP_W.dp, HOME_DOCK_SQUARE.dp).nxTileFrame(lit)
-                .homeTaps(mostRow, selection, onSelect, onOpen, onLongPress),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.width(76.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = NX_TILE_RADIUS, bottomStart = NX_TILE_RADIUS))) {
-                InView { AsyncImage(mostArt, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            }
-            Column(Modifier.padding(end = 12.dp)) {
-                Text(mostName.orEmpty(), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull("Most played", strip?.most?.time).joinToString(" · "), color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

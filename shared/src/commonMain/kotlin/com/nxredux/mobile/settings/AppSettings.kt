@@ -395,6 +395,8 @@ interface AppSettings {
     var gameListArt: GameListArt
     /** Layouts → Home → List art: List Home's picture, apart from the game lists' ([GameListArt.DEFAULT] Screenshot). */
     var homeListArt: GameListArt
+    /** Layouts → Home → Show badge: List Home's word after each name, why it is there (default off). */
+    var homeListBadges: Boolean
     /** Layouts → Home → Art type: Home Grid's game tiles, square or landscape, apart from the game lists' ([GridArt.DEFAULT] Square art). */
     var homeGridArt: GridArt
     /** Layouts → Home → Art type under Carousel: Carousel Home's cards or cut-outs, apart from the game lists' ([CarouselArt.DEFAULT]). */

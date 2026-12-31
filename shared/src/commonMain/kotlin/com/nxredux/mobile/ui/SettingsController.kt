@@ -396,7 +396,7 @@ internal class SettingsController(
             s.lockWidgets = false
             s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true; s.showPickUpShelf = true; s.showGameSuggestions = true
             s.showNetplayHint = true
-            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
+            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeListBadges = false; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS

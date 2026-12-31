@@ -76,11 +76,11 @@ class HomeShelvesTest {
     }
     @Test fun buildHomeAppendsShelvesAfterPins() {
         val a = g("A"); val b = g("B")
-        val h = buildHome(MainRow.Continue(g("K"), ResumeInfo.NONE), listOf(a), emptyList(), HomeStats(null, null, false, null, false),
+        val h = buildHome(MainRow.Continue(g("K"), ResumeInfo.NONE), listOf(a), emptyList(), HomeStats(null, null, false, false),
             shelves = listOf(HomeShelf.NOT_STARTED to listOf(b)))
         assertEquals(listOf(MainRow.Shelf(b, HomeShelf.NOT_STARTED)), h.shelves)
         val rows = homeRows(h, MenuStyle.LIST, cards = false)
-        assertEquals(listOf(MainRow.Pin(a), MainRow.Shelf(b, HomeShelf.NOT_STARTED)), rows.drop(1))
+        assertEquals(listOf(MainRow.Pin(a), MainRow.Shelf(b, HomeShelf.NOT_STARTED), MainRow.AllGames), rows.drop(1))
         assertEquals(listOf(HomeShelf.NOT_STARTED to 1), homeView(h, rows).shelves)
     }
     @Test fun shelfBandsGroupInOrder() {
@@ -112,7 +112,7 @@ class HomeShelvesTest {
 
     // A shelf game carries its own tag (Most played: its play time).
     @Test fun shelfGamesCarryTheirTag() {
-        val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, false, null, false), listOf(HomeShelf.MOST_PLAYED to listOf(g("A"))), tag = { _, _ -> "1h" })
+        val home = buildHome(null, emptyList(), emptyList(), HomeStats(null, null, false, false), listOf(HomeShelf.MOST_PLAYED to listOf(g("A"))), tag = { _, _ -> "1h" })
         assertEquals("1h", home.shelves.single().tag)
     }
 

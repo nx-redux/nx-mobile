@@ -38,11 +38,12 @@ internal fun HomeMinimalScreen(
             toBoxBottom = true, leaving = leaving, sizeRoomBelow = bottom.dp,
             lit = { selection() in names.indices },
         ) else {
-            FramedMinimal(
-                u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected,
-                leaving = leaving, lit = { selection() in names.indices },
-            ) { more = it }
-            FramedListFades(u, more)
+            HomeNamesFade(u, { more }) {
+                FramedMinimal(
+                    u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected,
+                    leaving = leaving, lit = { selection() in names.indices },
+                ) { more = it }
+            }
         }
     }
 }

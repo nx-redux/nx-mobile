@@ -31,6 +31,9 @@ class HomeListRowsTest {
         ))
         assertEquals(listOf("Continue", null, "New", "2h", "Not started", null, "App", null), rows.map { it.tag })
         assertEquals(cont.entry.game.shownName, rows[0].label)
+        val plain = homeListRows(listOf(cont, MainRow.Pin(a), MainRow.PinnedTool(t1)), badges = false)   // Show badge off
+        assertEquals(listOf(null, null, null), plain.map { it.tag })
+        assertEquals(cont.entry.game.shownName, plain[0].label)
         assertEquals(t1.label, rows[6].label)
         assertNull(rows[2].secondary)
         assertNull(rows[6].secondary)

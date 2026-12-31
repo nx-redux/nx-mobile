@@ -73,9 +73,10 @@ sealed interface MainRow {
     }
     /**
      * Home on the large face: a game on a discovery shelf ([HomeShelf]); A launches it, as a pin. [tag]: its own badge
-     * (Most played: its play time; Pick up again: when it was last played), else none.
+     * (Most played: its play time; Pick up again: when it was last played), else none. [lead]: the suggestion in
+     * Continue's place, which Home opens on.
      */
-    data class Shelf(val entry: Listed, val shelf: HomeShelf, val tag: String? = null) : MainRow, HomeShot {
+    data class Shelf(val entry: Listed, val shelf: HomeShelf, val tag: String? = null, val lead: Boolean = false) : MainRow, HomeShot {
         override var shot: String? = null; private set
         constructor(entry: Listed, shelf: HomeShelf, tag: String?, shot: String?) : this(entry, shelf, tag) { this.shot = shot }
     }
@@ -99,9 +100,7 @@ sealed interface MainRow {
     data object PickAGame : MainRow
     /** Home: the month's play time card; A opens Game Tracker. */
     data object MonthCard : MainRow
-    /** Home: the month's most played game; A launches it. */
-    data object MostPlayedCard : MainRow
-    /** Home Grid before a game is played: A swaps the suggestions for others. */
+    /** Home Grid and Carousel before a game is played: A swaps the suggestions for others. */
     data object ShowOthers : MainRow
     /** Carousel Home's card of the whole library, Home Grid's Browse all games; A opens the Games tab. */
     data object AllGames : MainRow

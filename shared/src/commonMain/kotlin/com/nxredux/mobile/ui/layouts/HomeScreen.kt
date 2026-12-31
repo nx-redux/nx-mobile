@@ -8,10 +8,8 @@ import com.nxredux.mobile.ui.NO_STATS
 import com.nxredux.mobile.ui.abstractAccentArtUrl
 import com.nxredux.mobile.ui.components.InView
 import com.nxredux.mobile.ui.components.nxPageInset
-import com.nxredux.mobile.ui.games.HomePictures
 import com.nxredux.mobile.ui.games.NX_CARD_CORNER
 import com.nxredux.mobile.ui.games.NX_DRAIN_EDGE
-import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.nxDrain
 import com.nxredux.mobile.ui.games.nxLitness
 import com.nxredux.mobile.ui.homeGridEnd
@@ -99,7 +97,6 @@ internal class HomePageContext(
     val items: List<MainRow>,
     val stats: HomeStats,
     val monthCells: List<HomeMonthCell>,
-    val mostPictures: HomePictures,
     val parkedSelection: () -> Int,
 )
 
@@ -134,12 +131,9 @@ internal fun HomePageShell(
         }
         val stats = view.stats ?: NO_STATS
         val monthCells = remember(stats) { homeMonthCells(stats.days, stats.monthDays) }
-        val mostPictures = remember(view.top, frame.portrait) {
-            view.top?.let { gamePictures(it, null, frame.portrait) } ?: HomePictures(emptyList(), null)
-        }
-        val ctx = HomePageContext(frame, u, tv, end, items, stats, monthCells, mostPictures, parkedSelection)
+        val ctx = HomePageContext(frame, u, tv, end, items, stats, monthCells, parkedSelection)
         content(ctx)
-        if (tv) HomeDock(rows, end, view, stats, monthCells, mostPictures.urls.firstOrNull(), selection, u, onSelect, onOpen, onLongPress)
+        if (tv) HomeDock(rows, end, view, stats, monthCells, selection, u, onSelect, onOpen, onLongPress)
         overlay(ctx)
     }
 }

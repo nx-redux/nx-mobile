@@ -62,15 +62,17 @@ class AppStateHomeTabTest : AppStateRig() {
         return AppState(deps(files), scope).also { it.load(); advanceUntilIdle() }
     }
 
-    @Test fun home_list_rows_put_every_tool_after_the_pinned_games() = runTest {
+    @Test fun home_list_rows_put_every_tool_before_browse_all_games() = runTest {
         val settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) }
         val state = homeFixture(settings)
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
         assertIs<MainRow.Continue>(rows[0])
         assertIs<MainRow.Pin>(rows[1])
         assertTrue(state.toolPins.isNotEmpty())
-        assertTrue(rows.subList(2, 2 + state.toolPins.size).all { it is MainRow.PinnedTool }, "$rows")
-        assertTrue(rows.drop(2 + state.toolPins.size).all { it is MainRow.Shelf }, "$rows")
+        assertEquals(MainRow.AllGames, rows.last())
+        val (tools, games) = rows.drop(2).dropLast(1).let { it.takeLast(state.toolPins.size) to it.dropLast(state.toolPins.size) }
+        assertTrue(tools.all { it is MainRow.PinnedTool }, "$rows")
+        assertTrue(games.all { it is MainRow.Shelf }, "$rows")
     }
 
     private fun listHome() = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) }
@@ -116,19 +118,32 @@ class AppStateHomeTabTest : AppStateRig() {
         assertIs<Screen.GameTime>(state.screen.value)
     }
 
-    // Most played whose game left the library: A opens Game Tracker, where its time still is.
-    @Test fun carousel_home_most_played_gone_opens_game_tracker() = runTest {
-        val tracker = object : GameTimeData by NoGameTime {
-            override suspend fun totals() = emptyList<GameTotal>()
-            override suspend fun window(sinceMs: Long, nowMs: Long) = WindowTotals(3_600_000L, total("/Roms/Gone (GB)/Gone.gb", "Gone", 3_600_000L))
+    // List and Minimal have no tab names either: Browse all games, the last row and a chip of the tablet's dock, opens Games.
+    @Test fun list_and_minimal_home_browse_all_games_opens_games() = runTest {
+        for (style in listOf(MenuStyle.LIST, MenuStyle.MINIMAL)) for (frame in listOf(novaHome, HomeFrame(933f, 700f, false, insetStart = 38f, insetEnd = 38f))) {
+            val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to style) })
+            state.onHomeLayout(frame); advanceUntilIdle()
+            val rows = assertIs<Screen.Systems>(state.screen.value).rows
+            assertEquals(MainRow.AllGames, rows.last(), "$style $frame")
+            state.select(rows.lastIndex)
+            state.onButton(NxButton.A); advanceUntilIdle()
+            assertEquals(MenuCategory.GAMES, state.screen.value.menuTab, "$style $frame")
         }
-        val state = homeFixture(carouselHome(), gameTime = tracker)
-        state.onHomeLayout(novaHome); advanceUntilIdle()
-        val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        assertTrue(MainRow.MostPlayedCard in rows, "$rows")
-        state.select(rows.indexOf(MainRow.MostPlayedCard))
-        state.onButton(NxButton.A); advanceUntilIdle()
-        assertIs<Screen.GameTime>(state.screen.value)
+    }
+
+    // List Home's Layout panel: Show badge, off by default, under List art.
+    @Test fun list_home_layout_panel_shows_the_badges() = runTest {
+        val settings = listHome()
+        val state = homeFixture(settings)
+        assertFalse(state.artLayout.value.homeListBadges)
+        state.toggleLayoutMenu()
+        repeat(2) { state.onButton(NxButton.DOWN) }
+        assertEquals(LayoutPanelItem(LayoutSection.BADGES), assertIs<Screen.Systems>(state.screen.value).layoutMenu)
+        state.onButton(NxButton.RIGHT)
+        assertTrue(settings.homeListBadges)
+        assertTrue(state.artLayout.value.homeListBadges)
+        state.onButton(NxButton.A)
+        assertFalse(settings.homeListBadges)
     }
 
     // Carousel's All games card: A opens the Games tab.
@@ -199,7 +214,7 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(0, state.selection.value.index); assertEquals(MenuCategory.HOME, state.category())
     }
 
-    // Carousel Home opens on Continue; LEFT goes through the tools' group beside it to the stats card.
+    // Carousel Home opens on Continue; LEFT goes to This month, through the tools' group, to All games.
     @Test fun carousel_home_starts_on_continue_and_left_goes_through_the_tools() = runTest {
         val state = homeFixture(MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.CAROUSEL) })
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
@@ -207,11 +222,12 @@ class AppStateHomeTabTest : AppStateRig() {
         val contIdx = rows.indexOfFirst { it is MainRow.Continue }
         assertEquals(contIdx, state.selection.value.index)
         assertEquals(2, state.toolPins.size)
-        val first = contIdx - 2
+        val first = contIdx - 3
+        state.onButton(NxButton.LEFT); assertEquals(MainRow.MonthCard, state.homeFocus())
         state.onButton(NxButton.LEFT); assertEquals(first + 1, state.selection.value.index)   // the group's right-hand square
         assertTrue(homeStripRow(state.homeFocus()))
         state.onButton(NxButton.LEFT); assertEquals(first, state.selection.value.index)
-        state.onButton(NxButton.LEFT); assertEquals(MainRow.MonthCard, state.homeFocus())
+        state.onButton(NxButton.LEFT); assertEquals(MainRow.AllGames, state.homeFocus())
     }
 
     @Test fun list_and_carousel_home_taps_select_then_open_a_pinned_game() = runTest {
@@ -266,13 +282,11 @@ class AppStateHomeTabTest : AppStateRig() {
     }
 
     @Test fun carousel_home_unpinning_the_last_row_card_clamps_to_the_card_before_it() = runTest {
-        // Every library game played (no Not started shelf) and two pinned: no shelf after the last pinned card.
-        val boulder = "/Roms/Commodore 64 (C64)/Boulder Dash 2.chd"
-        val data = FakeUserData(recents = listOf(Recent(tetris), Recent(mario), Recent(mk), Recent(boulder)), pins = listOf(Shortcut(mario, "Mario"), Shortcut(mk, "Mario Kart")))
-        val state = homeFixture(carouselHome(), data = data)
+        // One game pinned, last in the row after the recent ones.
+        val data = FakeUserData(recents = listOf(Recent(tetris), Recent(mario)), pins = listOf(Shortcut(mk, "Mario Kart")))
+        val state = homeFixture(carouselHome().apply { showGameSuggestions = false }, data = data)
         advanceUntilIdle()
         val rows = assertIs<Screen.Systems>(state.screen.value).rows
-        assertTrue(rows.none { it is MainRow.Shelf }, "$rows")
         val last = rows.lastIndex
         assertEquals(mk, assertIs<MainRow.Pin>(rows[last]).entry.game.path)
         state.select(last)
@@ -423,6 +437,33 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(emptyList(), state.shelfGames(HomeShelf.TRY))
     }
 
+    // Nothing played yet: the Carousel opens on the first suggestion, and Show others swaps them, the focus staying on it.
+    @Test fun carousel_home_before_the_first_game_suggests_games_beside_the_pins() = runTest {
+        val state = state(carouselHome(), src = b2Source, data = FakeUserData(recents = emptyList(), pins = listOf(Shortcut(b2Path(1), "G1"))))
+        state.load(); advanceUntilIdle()
+        state.onHomeLayout(LAND); advanceUntilIdle()
+        val tries = state.shelfGames(HomeShelf.TRY)
+        assertEquals(3, tries.size)
+        assertFalse(b2Path(1) in tries)
+        assertEquals(tries[0], assertIs<MainRow.Shelf>(state.homeFocus()).entry.game.path)
+        assertFalse(MainRow.MonthCard in state.screen.value.homeRows)
+        state.selectHome { it == MainRow.ShowOthers }
+        state.onButton(NxButton.A); advanceUntilIdle()
+        assertEquals(MainRow.ShowOthers, state.homeFocus())
+        assertNotEquals(tries, state.shelfGames(HomeShelf.TRY))
+    }
+
+    // The suggestions read every title, so a List turned into a Carousel is built without them and again once they are ready.
+    @Test fun a_list_home_made_a_carousel_gets_its_suggestions_once_they_are_ready() = runTest {
+        val settings = carouselHome().apply { menuStyles = menuStyles + (MenuCategory.HOME to MenuStyle.LIST) }
+        val state = state(settings, src = b2Source, data = FakeUserData(recents = emptyList()))
+        state.load(); advanceUntilIdle()
+        state.onHomeLayout(LAND); advanceUntilIdle()
+        settings.menuStyles = settings.menuStyles + (MenuCategory.HOME to MenuStyle.CAROUSEL)
+        state.onHomeLayout(FOLD); advanceUntilIdle()
+        assertTrue(state.shelfGames(HomeShelf.TRY).isNotEmpty())
+    }
+
     // No pins: Browse all games follows Continue and This month on the grid; RIGHT walks from Continue to it.
     @Test fun without_pins_browse_all_games_follows_continue() = runTest {
         val state = state(noSuggestions(), data = FakeUserData(recents = listOf(Recent(tetris))), gameTime = HomeGameTime())
@@ -562,7 +603,7 @@ class AppStateHomeTabTest : AppStateRig() {
         state.goHome(); advanceUntilIdle()
         assertIs<MainRow.Continue>(state.screen.value.homeRows[0])
         assertTrue(state.homeView.value.shelves.isNotEmpty())
-        assertEquals("Tetris", state.homeView.value.stats?.top?.name)    // computed again, nothing kept from before
+        assertEquals(true, state.homeView.value.stats?.computed)    // computed again, nothing kept from before
         assertEquals(2, gameTime.windowCalls)
         assertEquals(reads + 1, data.recentReads)
     }
@@ -656,8 +697,8 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(1, gameTime.windowCalls)
         // The calendar month so far: epoch day 100 is 11 April 1970, so from 1 April (day 90) 00:00 (UTC here) through now.
         assertEquals(90 * 86_400_000L to 100 * 86_400_000L, gameTime.windows.single())
-        // Signed out: no count ("Sign in"); Most played by the library's name, not the tracker's.
-        assertEquals(HomeStrip("1h 0m", false, null, HomeStripMost("Tetris", "1h 0m")), state.strip)
+        // Signed out: no count.
+        assertEquals(HomeStrip("1h 0m", false, null), state.strip)
         state.onButton(NxButton.R1); state.onButton(NxButton.L1)
         assertEquals(1, gameTime.windowCalls)                            // a tab switch does not recompute
         state.onForeground(); advanceUntilIdle()
@@ -891,30 +932,20 @@ class AppStateHomeTabTest : AppStateRig() {
         assertEquals(game, focus.entry.game.path)
     }
 
-    // The month's top game reaches the strip by its library name when it is still in the library.
-    @Test fun the_top_game_reaches_the_strip_by_its_library_name() = runTest {
-        val tops = listOf(total(tetris, "Tetris DX", 7_200_000L), total("/Roms/gone.gb", "Gone Game", 3_600_000L), total(mario, "Mario (USA)", 60_000L))
-        val gameTime = HomeGameTime(WindowTotals(10_860_000L, tops.first(), tops))
-        val state = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent(tetris))), now = { 100 * 86_400_000L }, gameTime = gameTime)
-        state.load(); advanceUntilIdle()
-        assertEquals(HomeStripMost("Tetris", "2h 0m"), state.strip.most)   // the library's "Tetris", not the tracker's "Tetris DX"
-    }
-
     @Test fun stats_keep_their_values_while_a_new_computation_runs_and_show_dots_only_before_the_first() = runTest {
         val gameTime = HomeGameTime(WindowTotals(60_000L, total("/Roms/gone.gb", "Gone Game", 60_000L)))
         gameTime.gate = CompletableDeferred()
         val state = state(MemorySettings(ContentRef("Home")), data = FakeUserData(recents = listOf(Recent(tetris))), now = { 0L }, gameTime = gameTime)
         state.load()
-        assertEquals(HomeStrip("…", false, null, HomeStripMost("…", null)), state.strip)   // "…" before the first (signed out: "Sign in")
+        assertEquals(HomeStrip("…", false, null), state.strip)   // "…" before the first (signed out: "Sign in")
         gameTime.gate!!.complete(Unit); advanceUntilIdle()
         val first = state.strip
-        assertEquals(HomeStripMost("Gone Game", "1m 0s"), first.most)    // not in the library: the tracker's name
         gameTime.gate = CompletableDeferred()
         gameTime.window = WindowTotals(0L, null)
         state.onForeground()
         assertEquals(first, state.strip)                                 // the old values while it runs
         gameTime.gate!!.complete(Unit); advanceUntilIdle()
-        assertEquals(HomeStrip(NO_PLAY_YET, true, null, null), state.strip)   // nothing played: one line; signed out: Sign in
+        assertEquals(HomeStrip(NO_PLAY_YET, true, null), state.strip)   // nothing played: one line; signed out: Sign in
     }
 
     @Test fun a_played_games_unlock_in_the_window_counts_on_the_achievements_card() = runTest {

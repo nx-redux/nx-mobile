@@ -387,6 +387,7 @@ internal class SettingsRows(
             // Art types: only the fetched ones (Apps → Artwork → Art to fetch), and the one in use.
             SettingsKind.LIST_ART -> cycle(s.offeredListArts(s.gameListArt), s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.HOME_LIST_ART -> cycle(s.offeredListArts(s.homeListArt), s.homeListArt, { it.label }) { s.homeListArt = it }
+            SettingsKind.HOME_LIST_BADGES -> flip(s.homeListBadges) { s.homeListBadges = it }
             SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
             SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
             SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
@@ -655,17 +656,19 @@ internal class SettingsRows(
         if (!on) return listOfNotNull(visible, appIcons)
         val style = MenuStyles.styleOf(s.menuStyles, c)
         val orientation = SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", "", category = c)
+        val suggestions = SettingsRow(SettingsKind.SHELF_SHOWN, "Game suggestions", showHide(s.showGameSuggestions), shelf = HomeShelf.TRY)
         val options = when (c) {
             MenuCategory.HOME -> when {
-                style == MenuStyle.LIST -> listOf(SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label))
-                style == MenuStyle.GRID -> listOf(
-                    SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label),
-                    SettingsRow(SettingsKind.SHELF_SHOWN, "Game suggestions", showHide(s.showGameSuggestions), shelf = HomeShelf.TRY),
+                style == MenuStyle.LIST -> listOf(
+                    SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label),
+                    SettingsRow(SettingsKind.HOME_LIST_BADGES, SHOW_BADGE, onOff(s.homeListBadges)),
                 )
+                style == MenuStyle.GRID -> listOf(SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label), suggestions)
                 MenuStyles.isCarousel(style) -> listOfNotNull(
                     orientation.copy(secondary = sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment).label).takeIf { style == MenuStyle.CAROUSEL },
                     SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label),
                     SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)),
+                    suggestions,
                 )
                 else -> emptyList()
             }
@@ -676,14 +679,13 @@ internal class SettingsRows(
                     .takeIf { c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },
             )
         }
-        // The Grid has no shelves: Browse all games is one press away.
-        val shelves = if (c != MenuCategory.HOME || style == MenuStyle.GRID) emptyList() else group("Shelves", listOf(
+        val shelves = if (c != MenuCategory.HOME || homeSuggests(style)) emptyList() else group("Shelves", listOf(
             SettingsRow(SettingsKind.SHELF_SHOWN, "New", showHide(s.showNewShelf), shelf = HomeShelf.NEW),
             SettingsRow(SettingsKind.SHELF_SHOWN, "Not started", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED),
             SettingsRow(SettingsKind.SHELF_SHOWN, "Most played", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED),
             SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP),
         ))
-        // Home's This month and Most played cards (the tablet's dock chips).
+        // Home's This month card, and on a tablet its dock's chips.
         val stats = SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { c == MenuCategory.HOME }
         val info = if (c != MenuCategory.HOME) emptyList() else group("Info", infoRows(InfoPage.HOME) + listOfNotNull(stats))
         return listOf(visible, SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c)) +

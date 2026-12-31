@@ -160,9 +160,9 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         else -> SettingText("")
     }
     SettingsKind.HOME_STATS -> SettingText(
-        "This month and Most played",
-        "Hide removes the This month card, and the Carousel's Most played, from Home, and their chips from the dock " +
-            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
+        "This month's play time",
+        "Hide removes the This month card from Home, and on a tablet the This month chip from the dock; " +
+            "the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
@@ -193,6 +193,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "What each game shows in Home's Carousel",
         "As a game list's Carousel Art type, for Home alone: 3D box art, 2D box art, Wheel or Mix as cut-outs; Square, " +
             "Landscape or Portrait art as cards. The stat cards before Continue stay cards.",
+    )
+    SettingsKind.HOME_LIST_BADGES -> quiet(
+        "Why each row is on Home's List",
+        "On: a badge after the name says why it is there, as Continue, New, Not started or its play time, and App for a " +
+            "pinned app. Off: the names alone.",
     )
     SettingsKind.HOME_CAROUSEL_BACKDROP -> quiet(
         "The selected game's picture behind Home's Carousel",

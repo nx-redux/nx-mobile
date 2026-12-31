@@ -336,7 +336,7 @@ internal class LaunchController(
         val row = minimalRow(s, index) ?: return
         val game = row !is MainRow || row is MainRow.Pin || row is MainRow.Shelf || row is MainRow.Continue
         val tool = row is MainRow.Tool || row is MainRow.PinnedTool || row is MainRow.MoreTools
-        val card = row == MainRow.MonthCard || row == MainRow.MostPlayedCard
+        val card = row == MainRow.MonthCard
         if (game || tool || card) {
             clearMinimalOpening()
             when (s) {

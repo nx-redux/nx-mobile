@@ -223,36 +223,6 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
 }
 
 /**
- * Most played this month: the label band at the top, the game's picture through the middle (greyed with its row),
- * a bottom fade under its [name] (two lines at most, one on a low card) and its [time] this month. No [name], where
- * the page says it ([homeMostPlayedCardName]): the time at the other cards' figure size.
- */
-@Composable
-internal fun HomeMostPlayedCard(name: String?, time: String?, pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
-    val colors = LocalNxColors.current
-    val font = LocalNxFont.current
-    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
-        val small = smallCard(maxWidth, maxHeight)
-        val fade = rememberArtFade(tint, instant)
-        HomePicture(pictures, Modifier.padding(top = CARD_ART_TOP).fillMaxSize().then(fade.layer), fade.filter)
-        CardTopFade()
-        CardFade(Modifier.align(Alignment.BottomCenter))
-        CardLabel("Most played", Modifier.padding(start = 10.dp, top = 8.dp))
-        val title = NxTextSizes.cardTitle(small)
-        val lines = if (maxHeight < TWO_LINE_CARD_MIN_H) 1 else 2
-        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            if (name == null) {
-                val figure = NxTextSizes.cardFigure(small)
-                time?.let { Text(it, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = figure, lineHeight = NxTextSizes.line(figure), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                return@Column
-            }
-            Text(name, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = title, lineHeight = NxTextSizes.line(title), maxLines = lines, overflow = TextOverflow.Ellipsis)
-            time?.let { Text(it, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-}
-
-/**
  * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of black between them (greyed with the row), the
  * label band, then the big [count] and "[consoles] consoles" over a bottom fade.
  */

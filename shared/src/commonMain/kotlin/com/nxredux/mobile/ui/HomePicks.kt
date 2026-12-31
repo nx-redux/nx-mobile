@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 private typealias PickKey = Pair<String, String>
 
 /**
- * The games of [library] Home Grid may suggest on [day], best first: the well-loved ones ([WELL_LOVED]), then the others,
+ * The games of [library] Home Grid and Carousel may suggest on [day], best first: the well-loved ones ([WELL_LOVED]), then the others,
  * each part in the day's order and those with a cover before those without. One per title and console; no hack,
  * translation, prototype, beta, demo, homebrew, Android game or game without a core. It reads every title: built off the
  * main thread ([HomePicksCache.prepare]).
@@ -51,15 +51,16 @@ internal class HomePicksCache {
     private class Kept(val systems: List<SystemFolder>, val day: Long, val picks: HomePicks)
     private var kept: Kept? = null
 
-    private fun keptFor(systems: List<SystemFolder>, day: Long): HomePicks? = kept?.takeIf { it.systems === systems && it.day == day }?.picks
+    fun ready(systems: List<SystemFolder>, day: Long): Boolean = kept?.let { it.systems === systems && it.day == day } == true
 
     /** Builds what [picks] needs on [context], unless it is kept. */
     suspend fun prepare(systems: List<SystemFolder>, day: Long, library: List<Listed>, context: CoroutineContext) {
-        if (keptFor(systems, day) == null) kept = Kept(systems, day, withContext(context) { HomePicks(library, day) })
+        if (!ready(systems, day)) kept = Kept(systems, day, withContext(context) { HomePicks(library, day) })
     }
 
-    fun picks(systems: List<SystemFolder>, day: Long, taken: Set<String>, library: () -> List<Listed>): List<Listed> =
-        (keptFor(systems, day) ?: HomePicks(library(), day).also { kept = Kept(systems, day, it) }).without(taken)
+    /** The suggestions kept for [systems], another day's too: they stay until that day's are ready. None before the first. */
+    fun picks(systems: List<SystemFolder>, taken: Set<String>): List<Listed> =
+        kept?.takeIf { it.systems === systems }?.picks?.without(taken).orEmpty()
 }
 
 private val ARTICLE_LAST = Regex("^(.*), (The|A|An)\\b(.*)$", RegexOption.IGNORE_CASE)

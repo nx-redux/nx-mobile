@@ -169,6 +169,7 @@ internal class LayoutPanelController(
                     else -> applyGameListLayout(row, art = target.look.arts[next])
                 }
                 LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
+                LayoutSection.BADGES -> Unit   // Home's alone
             }
             return
         }
@@ -190,6 +191,11 @@ internal class LayoutPanelController(
             }
             LayoutSection.BACKDROP -> {
                 deps.settings.homeCarouselBackdrop = next == 0
+                host.syncArtLayout()
+                applyMenuTabLayout(c, row)
+            }
+            LayoutSection.BADGES -> {
+                deps.settings.homeListBadges = next == 0
                 host.syncArtLayout()
                 applyMenuTabLayout(c, row)
             }

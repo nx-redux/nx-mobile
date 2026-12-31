@@ -7,6 +7,7 @@ import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GameInfoTextTest {
     private val day = 86_400_000L
@@ -147,5 +148,14 @@ class GameInfoTextTest {
         assertEquals(listOf("Recently played", "Game", "1m 31s · Today"), shownInfo(lines, on.copy(achievements = false)).map { it.text })
         assertEquals(listOf("Recently played", "0 of 35", "Next: That Was Easy", "1m 31s · Today"), shownInfo(lines, on).map { it.text })
         assertEquals(listOf("Recently played", "1m 31s · Today"), shownInfo(lines, on.copy(achievements = false, details = false)).map { it.text })
+    }
+
+    // A pill wider than its row would leave only the row's ellipsis: a short form, else the word cut inside its pill.
+    @Test fun aGenreTooWideForItsRowIsShortened() {
+        assertEquals("Role Playing Game", genreToFit("Role Playing Game") { it.length <= 17 })
+        assertEquals("RPG", genreToFit("Role Playing Game") { it.length <= 12 })
+        val cut = genreToFit("Miscellaneous") { it.length <= 8 }
+        assertTrue(cut.length <= 8 && cut.startsWith("Misc") && cut.endsWith("\u2026"), cut)
+        assertEquals("", genreToFit("") { false })
     }
 }

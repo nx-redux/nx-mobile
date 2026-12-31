@@ -61,9 +61,12 @@ internal fun Modifier.nxEdgeFades(
             fun out(first: Boolean) = if (room == null) 0f else (margin + fade - room(first)).coerceIn(0f, margin + fade)
             onDrawWithContent {
                 drawContent()
+                // Read before the buffer's check: a draw that reads neither is not run again when one of them changes.
+                val atStart = start()
+                val atEnd = end()
                 if (!buffered[0]) return@onDrawWithContent
-                if (start()) out(true).let { translate(if (vertical) 0f else -it, if (vertical) -it else 0f) { first() } }
-                if (end()) out(false).let { translate(if (vertical) 0f else it, if (vertical) it else 0f) { last() } }
+                if (atStart) out(true).let { translate(if (vertical) 0f else -it, if (vertical) -it else 0f) { first() } }
+                if (atEnd) out(false).let { translate(if (vertical) 0f else it, if (vertical) it else 0f) { last() } }
             }
         }
 }

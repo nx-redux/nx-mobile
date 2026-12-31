@@ -28,7 +28,11 @@ Changed:
   Continue in the Carousel, rows in List and Minimal; past four, the last square opens the rest. Tablets keep their dock.
 - Carousel: a game's text is shorter and in order. Horizontal, three lines: console, name, and when you played or why it
   is there. Vertical: the game, its description, then your play; a small screen leaves the description out.
-- Home's Most played card shows the play time large and leaves the name to the page.
+- Home's Carousel is simpler too: no tab names, All games, your apps and This month before Continue, then your last
+  games, your pinned games and games to try, with no shelves. A new library opens on games to start with.
+- Home as a List or Minimal has no tab names, and Browse all games comes last, after your apps. L1 / R1 still switch tabs.
+- Home's List shows only the names; Continue, New and play time badges are back with Layouts → Home → Show badge.
+- Home's Most played card is gone. Game Tracker still has the month's most played games.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
 - Saves that v0.3.0 and earlier kept inside the app are no longer moved into the home folder: update through v0.4.0
@@ -227,18 +231,32 @@ tablet, and on the Nova.
 - [ ] Scrolling the Grid on the perf build (ui_bench): the tiles dim as they move, which draws them again each frame.
 - [ ] Docs: Home's page (the Grid's order, suggestions, the first run), Layouts → Home and every picture of Home's Grid.
 
+## Home Carousel redesign, List and Minimal without tabs (feat/home-carousel-unified): checks and docs owed
+
+Unit-tested; looked at on emulators the size of a 3.3" 4:3 handheld, the Nova and a tablet, and in part on the Nova.
+Stills only: the motion was not looked at.
+
+- [ ] Scrolling and swiping: the Carousel's shades at both ends, and List's and Minimal's names fading under the icons and
+      over the hints; the other pages with the same fade (it now follows a change at either end).
+- [ ] A vertical Carousel on touch: a sideways swipe changes the tab.
+- [ ] A new library: Show others brings other games and keeps the selection in place.
+- [ ] Two screens: Home as a Carousel, a List and Minimal, the details on the top screen.
+- [ ] A real tablet and the Fold: All games in the dock in List and Minimal, by touch and with a controller.
+- [ ] A long console name in a vertical Carousel wraps and is not cut.
+- [ ] Docs: Home's page (the Carousel's order, no tab names, Most played gone), Layouts → Home (Show badge) and the
+      pictures of Home as a Carousel, List and Minimal.
+
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 
 Unit-tested; looked at on emulators the size of the Nova, a 3.3" 4:3 handheld and an upright phone, and on the Nova up
-to the vertical Carousel's text (not the small-screen rows or the Most played card).
+to the vertical Carousel's text (not the small-screen rows).
 
-- [ ] A tablet: the dock unchanged, no pinned group in the Grid or Carousel, the Most played card without the name, and a
-      vertical Carousel's text on the game lists.
-- [ ] Two screens: Home as a Grid and a Carousel with pinned tools; the Most played card beside the top screen's details.
+- [ ] A tablet: no pinned group in the Grid or Carousel, and a vertical Carousel's text on the game lists.
+- [ ] Two screens: Home as a Grid and a Carousel with pinned tools.
 - [ ] A game with achievements in a vertical Carousel (the count and the next goal over the play time), and a pinned game
       in both directions.
 - [ ] The group's ring while the Carousel slides, with Wheel, Mix and Square art and on a short, wide screen.
-- [ ] Docs: Home's page (pinned tools, the Carousel's text, the Most played card) and the Layouts pictures.
+- [ ] Docs: Home's page (pinned tools, the Carousel's text) and the Layouts pictures.
 
 ## Folders by console and emulator (feat/state-folders-per-console): checks, docs and the handheld owed
 

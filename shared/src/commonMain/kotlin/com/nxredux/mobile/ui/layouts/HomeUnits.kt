@@ -179,8 +179,8 @@ internal fun homeDockFit(u: HomeUnits, chips: Boolean): Int {
     return max(1, ((room + HOME_GAP) / (HOME_DOCK_SQUARE + HOME_GAP)).toInt())
 }
 
-/** Whether [row] is one of the dock's chips: This month, then Most played or Home Grid's Browse all games. */
-internal fun homeDockChip(row: MainRow): Boolean = row == MainRow.MonthCard || row == MainRow.MostPlayedCard || row == MainRow.AllGames
+/** Whether [row] is one of the dock's chips: This month, then Most played or All games. */
+internal fun homeDockChip(row: MainRow): Boolean = row == MainRow.MonthCard || row == MainRow.AllGames
 
 /**
  * The tablet dock's tool squares and chips, left edges in order for its [dock] rows (tools first, then the chips). Beside
